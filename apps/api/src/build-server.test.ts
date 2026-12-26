@@ -1,46 +1,15 @@
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { createDatabase } from '@swift-wing/database';
 import { afterAll, expect, test } from 'vitest';
+import { clerk, createToken, unknownPrivateKey } from '../tests/session-tokens.ts';
 import { buildServer } from './build-server.ts';
 
-const sessionTokenCategory = 'cl_B7d4PD111AAA';
-const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const { privateKey: unknownPrivateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-
-const server = buildServer({
-  clerk: {
-    jwtKey: publicKey.export({ format: 'pem', type: 'spki' }).toString(),
-    publishableKey: `pk_test_${Buffer.from('clerk.example.com$').toString('base64')}`,
-    secretKey: 'sk_test_example',
-  },
-});
+const { database, close } = createDatabase('postgres://127.0.0.1:1/unused');
+const server = buildServer({ clerk, database, monthlyAllowanceMicros: null });
 
 afterAll(async () => {
   await server.close();
+  await close();
 });
-
-function encode(value: object) {
-  return Buffer.from(JSON.stringify(value)).toString('base64url');
-}
-
-function createToken({ key = privateKey, lifetime = 60 } = {}) {
-  const now = Math.floor(Date.now() / 1000);
-  const header = encode({
-    alg: 'RS256',
-    cat: sessionTokenCategory,
-    kid: 'ins_example',
-    typ: 'JWT',
-  });
-  const payload = encode({
-    exp: now + lifetime,
-    iat: now - 120,
-    iss: 'https://clerk.example.com',
-    nbf: now - 120,
-    sid: 'sess_example',
-    sub: 'user_example',
-  });
-  const signature = sign('sha256', Buffer.from(`${header}.${payload}`), key).toString('base64url');
-  return `${header}.${payload}.${signature}`;
-}
 
 function getCurrentUser(token?: string) {
   return server.inject({
@@ -74,4 +43,15 @@ test.each([
 
   expect(response.statusCode).toBe(401);
   expect(response.json()).toEqual({ error: 'Unauthenticated' });
+});
+
+test('hides the cause of an unexpected failure', async () => {
+  const response = await server.inject({
+    method: 'GET',
+    url: '/sheets',
+    headers: { authorization: `Bearer ${createToken({ organizationId: 'org_example' })}` },
+  });
+
+  expect(response.statusCode).toBe(500);
+  expect(response.json()).toEqual({ error: 'Something went wrong on our side. Try again.' });
 });

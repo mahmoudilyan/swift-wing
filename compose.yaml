@@ -5,6 +5,10 @@ services:
       POSTGRES_DB: swiftwing
       POSTGRES_PASSWORD: swiftwing
       POSTGRES_USER: swiftwing
+    healthcheck:
+      test: [CMD-SHELL, pg_isready --username swiftwing --dbname swiftwing --host 127.0.0.1]
+      interval: 2s
+      retries: 30
     ports:
       - 127.0.0.1:5433:5432
     volumes:
