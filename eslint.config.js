@@ -1,0 +1,88 @@
+import { join } from 'node:path';
+import css from '@eslint/css';
+import js from '@eslint/js';
+import checkFile from 'eslint-plugin-check-file';
+import reactHooks from 'eslint-plugin-react-hooks';
+import { defineConfig, globalIgnores, includeIgnoreFile } from 'eslint/config';
+import tseslint from 'typescript-eslint';
+import { maxFileLines } from './tooling/eslint-rules/max-file-lines.ts';
+import { noComments } from './tooling/eslint-rules/no-comments.ts';
+
+const scripts = ['**/*.{js,ts,tsx}'];
+const styles = ['**/*.css'];
+const documents = ['**/*.{elyx,html,json,svg,yaml,yml}', '**/!(README|pull_request_template).md'];
+
+export default defineConfig([
+  includeIgnoreFile(join(import.meta.dirname, '.gitignore')),
+  globalIgnores(['pnpm-lock.yaml']),
+  {
+    linterOptions: { noInlineConfig: true },
+    plugins: {
+      'check-file': checkFile,
+      css,
+      'swift-wing': { rules: { 'max-file-lines': maxFileLines, 'no-comments': noComments } },
+    },
+  },
+  {
+    files: documents,
+    processor: 'check-file/eslint-processor-check-file',
+  },
+  {
+    files: styles,
+    language: 'css/css',
+  },
+  {
+    files: scripts,
+    extends: [
+      js.configs.recommended,
+      tseslint.configs.strictTypeChecked,
+      tseslint.configs.stylisticTypeChecked,
+    ],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      complexity: ['error', { max: 10 }],
+      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
+      '@typescript-eslint/consistent-type-definitions': ['error', 'type'],
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'MemberExpression[object.name=/^(describe|it|test)$/][property.name=/^(fails|fixme|only|skip|todo)$/]',
+          message: 'Fix or delete the test instead of bypassing it.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['**/*.js'],
+    extends: [tseslint.configs.disableTypeChecked],
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [reactHooks.configs.flat.recommended],
+  },
+  {
+    files: [...scripts, ...styles],
+    rules: {
+      'swift-wing/max-file-lines': 'error',
+      'swift-wing/no-comments': 'error',
+    },
+  },
+  {
+    files: [...scripts, ...styles, ...documents],
+    rules: {
+      'check-file/filename-naming-convention': [
+        'error',
+        { '**/*': 'KEBAB_CASE' },
+        { ignoreMiddleExtensions: true },
+      ],
+      'check-file/folder-naming-convention': [
+        'error',
+        { '**/': '?(.)+([a-z])*([a-z0-9])*(-+([a-z0-9]))' },
+      ],
+    },
+  },
+]);

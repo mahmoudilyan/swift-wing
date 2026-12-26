@@ -1,0 +1,28 @@
+{
+  "name": "@swift-wing/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Swiftwing Temporal worker",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "dev": "node --env-file-if-exists=.env --watch src/main.ts",
+    "start": "node --env-file-if-exists=.env dist/main.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@swift-wing/shared": "workspace:*",
+    "@swift-wing/workflows": "workspace:*",
+    "@temporalio/worker": "catalog:",
+    "long": "catalog:",
+    "protobufjs": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@temporalio/testing": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
