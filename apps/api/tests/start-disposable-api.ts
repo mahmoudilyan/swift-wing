@@ -10,7 +10,7 @@ const { CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, HOST, PORT } = parseEnvironment
   { ...process.env, DATABASE_URL: connectionString },
 );
 await migrateDatabase(connectionString);
-const { database, close } = createDatabase(connectionString);
+const { database, close } = createDatabase(connectionString, console.error);
 const server = buildServer({
   clerk: { publishableKey: CLERK_PUBLISHABLE_KEY, secretKey: CLERK_SECRET_KEY },
   database,

@@ -1,3 +1,4 @@
+import { hideRowValues } from '@swift-wing/database';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 import { UnreadableFileError } from './imports/read-csv.ts';
@@ -25,7 +26,7 @@ export async function answerError(
 ) {
   const { status, message } = describeError(error);
   if (status >= 500) {
-    request.log.error(error);
+    request.log.error({ err: hideRowValues(error) }, 'Request failed');
   }
   await reply.code(status).send({ error: message });
 }

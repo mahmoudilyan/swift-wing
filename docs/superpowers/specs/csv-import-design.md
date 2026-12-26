@@ -42,20 +42,20 @@ Code says "sheet", as the database does. Users see "table".
 - UTF-8 only, with or without a byte order mark. Anything else is unreadable, and so is a file with null characters or a quote that is never closed.
 - The separator is whichever of comma, semicolon or tab appears most in the header, outside quotes. Comma wins a tie.
 - Windows, Unix and old Mac line endings work, even mixed in one file. Line breaks inside quoted values become `\n`.
-- A line with only spaces is blank. A line such as `,,` is not blank.
+- A line with only spaces is blank. A line that holds the separator, such as `,,`, is not blank.
 - The row number is the line in the file where the row starts, counting every line from 1.
 - Values are stored as written, without trimming.
 - The header is the first line that is not blank.
 
 ### Choices the criteria do not mention
 
-- A file over 25 MB or 50,000 rows is refused whole, with the reason.
+- A file over 25 MB, 50,000 rows or 500 columns is refused whole, with the reason.
 - Included columns need a name of 1 to 200 characters, and no two may match when case and outer spaces are ignored. At least one column must be included.
 - If every row is rejected, the table is still created with 0 rows, because the file did have data rows.
 - Excluded columns are never stored.
 
 ## Access
 
-A workspace is a Clerk organization, created on its first request. Clerk already requires every user to have one, so teammates share tables. Every query filters by workspace, so another organization's table answers 404. The browser never calls the API directly. The web server forwards requests with the user's Clerk session token, so the API needs no cross-origin access.
+A workspace is a Clerk organization, created on its first request. The Clerk application must have Organizations enabled with membership required, so every user has one and teammates share tables. Every query filters by workspace, so another organization's table answers 404. The browser never calls the API directly. The web server forwards requests with the user's Clerk session token, so the API needs no cross-origin access.
 
 New workspaces take `DEFAULT_MONTHLY_ALLOWANCE_MICROS`. Without it they are unlimited and the API logs a warning at start.

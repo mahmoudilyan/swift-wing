@@ -1,5 +1,6 @@
+import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { FileChooser, Page } from '@playwright/test';
 import { signedInState } from './signed-in-state.ts';
 import { findWcagViolations } from './wcag-violations.ts';
 
@@ -11,13 +12,21 @@ const leads = [
   'One,too,many,values,here',
 ].join('\r\n');
 
-async function pickFile(page: Page, content: string | Buffer, name: string) {
+type ChosenFile = Parameters<FileChooser['setFiles']>[0];
+
+async function pick(page: Page, file: ChosenFile) {
   const button = page.getByRole('button', { name: 'CSV file' });
   await expect(async () => {
-    const chooser = page.waitForEvent('filechooser', { timeout: 1000 });
-    await button.click();
-    await (await chooser).setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(content) });
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser', { timeout: 1000 }),
+      button.click({ timeout: 1000 }),
+    ]);
+    await chooser.setFiles(file);
   }).toPass();
+}
+
+function pickFile(page: Page, content: string | Buffer, name: string) {
+  return pick(page, { name, mimeType: 'text/csv', buffer: Buffer.from(content) });
 }
 
 async function chooseFile(page: Page, content: string | Buffer, name = 'spring-leads.csv') {
@@ -151,8 +160,90 @@ test.describe('signed in', () => {
 
     await expect(page.getByRole('heading', { name: 'Check your columns' })).toBeVisible();
     await page.getByRole('button', { name: 'Choose another file' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'New table' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'New table' })).toBeFocused();
     await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('checks a corrected file that was saved under the same name', async ({ page }, testInfo) => {
+    const path = testInfo.outputPath('leads.csv');
+    await writeFile(path, '');
+    await page.goto('/tables/new');
+    await pick(page, path);
+    await expect(page.getByRole('alert')).toContainText('The file is empty.');
+
+    await writeFile(path, 'a\n1\n');
+    await pick(page, path);
+    await expect(page.getByRole('heading', { name: 'Check your columns' })).toBeVisible();
+  });
+
+  test('never shows the columns of the previous file', async ({ page }) => {
+    await chooseFile(page, 'Old column\n1\n', 'old.csv');
+    await page.getByRole('button', { name: 'Choose another file' }).click();
+    await page.evaluate(() => {
+      document.body.dataset['previews'] = '0';
+      new MutationObserver(() => {
+        if (document.body.textContent.includes('Check your columns')) {
+          document.body.dataset['previews'] = '1';
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await pickFile(page, '', 'new.csv');
+
+    await expect(page.getByRole('alert')).toContainText('The file is empty.');
+    await expect(page.locator('body')).toHaveAttribute('data-previews', '0');
+  });
+
+  test('announces that a file is being checked', async ({ page }) => {
+    await page.route(/step=preview/, async (route) => {
+      await expect(page.getByRole('status')).toHaveText('Checking the file');
+      await route.continue();
+    });
+    await chooseFile(page, 'a\n1\n');
+
+    await expect(page.getByRole('heading', { name: 'Check your columns' })).toBeVisible();
+  });
+
+  test('keeps the edited columns when the connection drops', async ({ page, context }) => {
+    await chooseFile(page, 'a\n1\n');
+    const column = page.getByRole('textbox', { name: 'Name of column 1' });
+    await column.fill('Renamed');
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Import' }).click();
+
+    await expect(page.getByRole('alert')).toContainText('We could not send this.');
+    await expect(column).toHaveValue('Renamed');
+
+    await context.setOffline(false);
+    await page.getByRole('button', { name: 'Import' }).click();
+    await expect(page.getByRole('heading', { name: 'Import finished' })).toBeVisible();
+  });
+
+  test('fits a long table name on a narrow screen', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await chooseFile(page, 'a\n1\n', `${'long_name_'.repeat(6)}.csv`);
+    await page.getByRole('button', { name: 'Import' }).click();
+    await expect(page.getByRole('heading', { name: 'Import finished' })).toBeVisible();
+    const findOverflow = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+    expect(await findOverflow()).toBeLessThanOrEqual(0);
+    await page.getByRole('link', { name: 'Open table' }).click();
+    await expect(page.getByText('1 row, 1 column')).toBeVisible();
+    expect(await findOverflow()).toBeLessThanOrEqual(0);
+    await page.goto('/tables');
+    expect(await findOverflow()).toBeLessThanOrEqual(0);
+  });
+
+  test('returns to the same page after signing in again', async ({ page, context }) => {
+    await page.goto('/tables');
+    await expect(page.getByRole('heading', { level: 1, name: 'Tables' })).toBeVisible();
+    await context.clearCookies();
+    await page.getByRole('main').getByRole('link', { name: 'New table' }).click();
+
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/sign-in' && url.searchParams.get('redirect_url') === '/tables/new',
+    );
   });
 
   test('pages through a long table and its rejected rows', async ({ page }) => {
@@ -162,6 +253,7 @@ test.describe('signed in', () => {
 
     await expect(page.getByText('Page 1 of 2')).toBeVisible();
     await page.getByRole('link', { name: 'Next page' }).click();
+    await expect(page.getByText('Page 2 of 2')).toBeFocused();
     await expect(page.getByRole('row')).toHaveText([
       'RowReason',
       '203It has 1 value, but the header has 2.',

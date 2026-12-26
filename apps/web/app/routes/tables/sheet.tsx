@@ -21,7 +21,9 @@ export default function Sheet({ loaderData: { page, sheet } }: Route.ComponentPr
   return (
     <Container component="main" size="xl" py="xl">
       <Stack>
-        <Title order={1}>{sheet.name}</Title>
+        <Title order={1} style={{ overflowWrap: 'anywhere' }}>
+          {sheet.name}
+        </Title>
         <Text>
           {formatCount(sheet.rowCount, 'row')}, {formatCount(sheet.columns.length, 'column')}
         </Text>

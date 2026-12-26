@@ -1,13 +1,15 @@
 import { Container, Divider, Stack, Title } from '@mantine/core';
-import { createdSheetSchema, maximumFileSize } from '@swift-wing/shared';
+import { maximumFileSize } from '@swift-wing/shared';
 import { useState } from 'react';
-import { redirect, useFetcher } from 'react-router';
-import { requireToken, submitToApi } from '../../call-api.server.ts';
+import { useFetcher } from 'react-router';
+import { requireToken } from '../../call-api.server.ts';
+import { catchSendFailure } from '../../catch-send-failure.ts';
 import { EmptyTableForm } from '../../components/empty-table-form.tsx';
 import { FileChooser } from '../../components/file-chooser.tsx';
+import { FocusedTitle } from '../../components/focused-title.tsx';
 import { ImportForm } from '../../components/import-form.tsx';
+import { createEmptyTable, importFile, previewFile } from '../../create-table.server.ts';
 import type { Route } from './+types/new';
-import type { action as previewAction } from './preview.ts';
 
 export function meta() {
   return [{ title: 'New table | Swiftwing' }];
@@ -19,22 +21,21 @@ export async function loader(args: Route.LoaderArgs) {
 }
 
 export async function action(args: Route.ActionArgs) {
-  const form = await args.request.formData();
-  const { error, value } = await submitToApi(args, {
-    path: '/sheets',
-    schema: createdSheetSchema,
-    init: {
-      body: JSON.stringify({ name: form.get('name') }),
-      headers: { 'content-type': 'application/json' },
-    },
-  });
-  if (error !== undefined) {
-    return { error };
+  switch (args.url.searchParams.get('step')) {
+    case 'preview':
+      return previewFile(args);
+    case 'import':
+      return importFile(args);
+    default:
+      return createEmptyTable(args);
   }
-  return redirect(`/tables/${value.id}`);
 }
 
-type PreviewAnswer = Awaited<ReturnType<typeof previewAction>>;
+export function clientAction({ serverAction }: Route.ClientActionArgs) {
+  return catchSendFailure(() => serverAction());
+}
+
+type PreviewAnswer = Awaited<ReturnType<typeof previewFile>>;
 
 function findAnswer(
   file: File | null,
@@ -49,23 +50,27 @@ function findAnswer(
 }
 
 export default function NewTable({ actionData }: Route.ComponentProps) {
-  const previewer = useFetcher<typeof previewAction>();
+  const previewer = useFetcher<typeof previewFile>();
   const [file, setFile] = useState<File | null>(null);
+  const [hasReturned, setHasReturned] = useState(false);
   const isChecking = previewer.state !== 'idle';
   const answer = isChecking ? undefined : findAnswer(file, previewer.data);
 
   async function chooseFile(chosen: File | null) {
-    setFile(chosen);
     if (chosen === null || chosen.size > maximumFileSize) {
+      setFile(chosen);
       return;
     }
     const body = new FormData();
     body.set('file', chosen);
-    await previewer.submit(body, {
-      action: '/tables/new/preview',
+    const checked = previewer.submit(body, {
+      action: '/tables/new?step=preview',
       encType: 'multipart/form-data',
+      flushSync: true,
       method: 'post',
     });
+    setFile(chosen);
+    await checked;
   }
 
   if (file !== null && answer?.value !== undefined) {
@@ -76,6 +81,7 @@ export default function NewTable({ actionData }: Route.ComponentProps) {
           preview={answer.value}
           onCancel={() => {
             setFile(null);
+            setHasReturned(true);
           }}
         />
       </Container>
@@ -85,7 +91,7 @@ export default function NewTable({ actionData }: Route.ComponentProps) {
   return (
     <Container component="main" size="sm" py="xl">
       <Stack gap="xl">
-        <Title order={1}>New table</Title>
+        {hasReturned ? <FocusedTitle>New table</FocusedTitle> : <Title order={1}>New table</Title>}
         <FileChooser
           error={answer?.error}
           file={file}

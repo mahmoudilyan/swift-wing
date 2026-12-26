@@ -13,7 +13,7 @@ import { buildServer } from '../build-server.ts';
 
 const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
 await migrateDatabase(connectionString);
-const { database, close } = createDatabase(connectionString);
+const { database, close } = createDatabase(connectionString, console.error);
 const server = buildServer({ clerk, database, monthlyAllowanceMicros: 10_000_000 });
 const address = await server.listen({ host: '127.0.0.1', port: 0 });
 
@@ -200,6 +200,14 @@ describe('refused choices', () => {
 
     expect(response.status).toBe(400);
   });
+});
+
+test('refuses a file that is not sent as form data', async () => {
+  for (const path of ['/sheets/imports/preview', '/sheets/imports']) {
+    const response = await post(createOrganization(), path, { file: null });
+
+    expect(response.status).toBe(415);
+  }
 });
 
 describe('access', () => {

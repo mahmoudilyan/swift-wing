@@ -4,8 +4,8 @@ import type { ImportPreview } from '@swift-wing/shared';
 import { useRef, useState } from 'react';
 import type { SyntheticEvent } from 'react';
 import { useFetcher } from 'react-router';
+import type { importFile } from '../create-table.server.ts';
 import { formatCount } from '../format-count.ts';
-import type { action } from '../routes/tables/import.ts';
 import { FocusedTitle } from './focused-title.tsx';
 import { PreviewTable } from './preview-table.tsx';
 import type { EditedColumn } from './preview-table.tsx';
@@ -29,7 +29,7 @@ function describeRows({ importableCount, rejectedCount }: ImportPreview) {
 
 export function ImportForm({ file, onCancel, preview }: ImportFormProps) {
   const form = useRef<HTMLFormElement>(null);
-  const fetcher = useFetcher<typeof action>();
+  const fetcher = useFetcher<typeof importFile>();
   const [name, setName] = useState(() => suggestName(file.name));
   const [columns, setColumns] = useState<EditedColumn[]>(() =>
     preview.columns.map((column, index) => ({ index, name: column, isIncluded: true })),
@@ -62,7 +62,7 @@ export function ImportForm({ file, onCancel, preview }: ImportFormProps) {
     );
     body.set('file', file);
     await fetcher.submit(body, {
-      action: '/tables/new/import',
+      action: '/tables/new?step=import',
       encType: 'multipart/form-data',
       method: 'post',
     });
@@ -72,7 +72,7 @@ export function ImportForm({ file, onCancel, preview }: ImportFormProps) {
     <form ref={form} noValidate onSubmit={(event) => void submit(event)}>
       <Stack>
         <FocusedTitle>Check your columns</FocusedTitle>
-        <Text>
+        <Text style={{ overflowWrap: 'anywhere' }}>
           {file.name}: {describeRows(preview)}
         </Text>
         <TextInput

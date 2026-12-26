@@ -3,8 +3,14 @@ import { afterAll, expect, test } from 'vitest';
 import { clerk, createToken, unknownPrivateKey } from '../tests/session-tokens.ts';
 import { buildServer } from './build-server.ts';
 
-const { database, close } = createDatabase('postgres://127.0.0.1:1/unused');
-const server = buildServer({ clerk, database, monthlyAllowanceMicros: null });
+const { database, close } = createDatabase('postgres://127.0.0.1:1/unused', console.error);
+const logLines: string[] = [];
+const server = buildServer({
+  clerk,
+  database,
+  logger: { stream: { write: (line) => logLines.push(line) } },
+  monthlyAllowanceMicros: null,
+});
 
 afterAll(async () => {
   await server.close();
@@ -45,7 +51,7 @@ test.each([
   expect(response.json()).toEqual({ error: 'Unauthenticated' });
 });
 
-test('hides the cause of an unexpected failure', async () => {
+test('logs an unexpected failure without the query values, and hides it from the user', async () => {
   const response = await server.inject({
     method: 'GET',
     url: '/sheets',
@@ -54,4 +60,6 @@ test('hides the cause of an unexpected failure', async () => {
 
   expect(response.statusCode).toBe(500);
   expect(response.json()).toEqual({ error: 'Something went wrong on our side. Try again.' });
+  expect(logLines.join('')).toContain('ECONNREFUSED');
+  expect(logLines.join('')).not.toContain('org_example');
 });

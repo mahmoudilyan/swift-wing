@@ -21,8 +21,8 @@ export async function requireToken(args: LoaderFunctionArgs) {
   const { getToken } = await getAuth(args);
   const token = await getToken();
   if (token === null) {
-    const { pathname, search } = new URL(args.request.url);
-    const page = args.request.method === 'GET' ? `${pathname}${search}` : '/tables/new';
+    const page =
+      args.request.method === 'GET' ? `${args.url.pathname}${args.url.search}` : '/tables/new';
     throw redirect(`/sign-in?${new URLSearchParams({ redirect_url: page }).toString()}`);
   }
   return token;
