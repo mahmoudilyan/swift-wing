@@ -53,6 +53,8 @@ describe('comments', () => {
     ['tooling/sample.js', '// note\nexport const value = 1;\n'],
     ['tooling/sample.js', '/* note */\nexport const value = 1;\n'],
     ['tooling/sample.js', '/* eslint-disable */\nexport const value = 1;\n'],
+    ['tooling/sample.mjs', '// note\nexport const value = 1;\n'],
+    ['tooling/sample.jsx', '// note\nexport const value = 1;\n'],
     ['packages/ui/src/sample.css', '/* note */\na { color: red; }\n'],
   ])('rejects one in %s: %j', async (filePath, code) => {
     await expect(lint(code, filePath)).resolves.toContain('swift-wing/no-comments');
@@ -89,8 +91,17 @@ describe('kebab-case', () => {
 });
 
 describe('workarounds', () => {
-  test.each(['only', 'skip', 'todo'])('rejects test.%s', async (modifier) => {
-    const code = `import { test } from 'vitest';\ntest.${modifier}('name');\n`;
+  test.each([
+    "test.only('name', run);",
+    "test.todo('name');",
+    "test.describe.skip('name', run);",
+    "test.describe.fixme('name', run);",
+    "test.concurrent.skip('name', run);",
+    "test.skipIf(true)('name', run);",
+    "test('name', { skip: true }, run);",
+    "test('name', (context) => context.skip());",
+  ])('rejects %s', async (statement) => {
+    const code = `import { run, test } from './support.js';\nrun();\n${statement}\n`;
     await expect(lint(code, 'tooling/sample.js')).resolves.toEqual(['no-restricted-syntax']);
   });
 });

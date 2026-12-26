@@ -47,11 +47,11 @@ The pre-commit hook lints and formats staged files.
 
 ## Rules
 
-ESLint enforces these and cannot be disabled inline:
+`pnpm verify` enforces these, and ESLint rules cannot be disabled inline:
 
-- kebab-case for every file and folder
+- kebab-case for every file and folder, except `README.md`, `LICENSE` and `pull_request_template.md`
 - Cyclomatic complexity of at most 10
-- At most 600 lines per file
+- At most 600 lines per code file
 - No comments
 - No type assertions, and no focused or skipped tests
 

@@ -1,6 +1,10 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
-const timeouts = { hookTimeout: 60_000, testTimeout: 60_000 };
+const shared = {
+  exclude: [...configDefaults.exclude, 'apps/web/e2e/**'],
+  hookTimeout: 60_000,
+  testTimeout: 60_000,
+};
 
 export default defineConfig({
   test: {
@@ -8,17 +12,17 @@ export default defineConfig({
     projects: [
       {
         test: {
-          ...timeouts,
+          ...shared,
           name: 'node',
-          include: ['{apps,packages}/*/src/**/*.test.ts', 'tests/**/*.test.ts'],
+          include: ['**/*.{test,spec}.{mts,ts}'],
         },
       },
       {
         test: {
-          ...timeouts,
+          ...shared,
           name: 'dom',
           environment: 'jsdom',
-          include: ['{apps,packages}/*/{app,src}/**/*.test.tsx'],
+          include: ['**/*.{test,spec}.tsx'],
         },
       },
     ],

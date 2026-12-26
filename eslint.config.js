@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
 import { maxFileLines } from './tooling/eslint-rules/max-file-lines.ts';
 import { noComments } from './tooling/eslint-rules/no-comments.ts';
 
-const scripts = ['**/*.{js,ts,tsx}'];
+const scripts = ['**/*.{cjs,cts,js,jsx,mjs,mts,ts,tsx}'];
 const styles = ['**/*.css'];
 const documents = ['**/*.{elyx,html,json,svg,yaml,yml}', '**/!(README|pull_request_template).md'];
 
@@ -50,18 +50,23 @@ export default defineConfig([
         'error',
         {
           selector:
-            'MemberExpression[object.name=/^(describe|it|test)$/][property.name=/^(fails|fixme|only|skip|todo)$/]',
+            'MemberExpression[property.name=/^(fails|fixme|only|runIf|skip|skipIf|todo)$/]:has(Identifier[name=/^(context|describe|it|test)$/])',
+          message: 'Fix or delete the test instead of bypassing it.',
+        },
+        {
+          selector:
+            'CallExpression[callee.name=/^(describe|it|test)$/] > ObjectExpression > Property[key.name=/^(fails|only|skip|todo)$/]',
           message: 'Fix or delete the test instead of bypassing it.',
         },
       ],
     },
   },
   {
-    files: ['**/*.js'],
+    files: ['**/*.{cjs,js,jsx,mjs}'],
     extends: [tseslint.configs.disableTypeChecked],
   },
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ['**/*.{cts,jsx,mts,ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
   },
   {

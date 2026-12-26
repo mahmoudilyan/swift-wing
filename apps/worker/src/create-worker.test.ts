@@ -1,5 +1,4 @@
-import { enrichmentTaskQueue } from '@swift-wing/workflows';
-import type { enrichmentWaterfall } from '@swift-wing/workflows/workflows';
+import { enrichmentTaskQueue, enrichmentWaterfall } from '@swift-wing/workflows';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createWorker } from './create-worker.ts';
@@ -22,7 +21,7 @@ test('runs the enrichment workflow with the registered providers', async () => {
   });
 
   const result = await worker.runUntil(
-    environment.client.workflow.execute<typeof enrichmentWaterfall>('enrichmentWaterfall', {
+    environment.client.workflow.execute(enrichmentWaterfall, {
       args: [{ domain: 'example.com', providerIds: ['directory'] }],
       taskQueue: enrichmentTaskQueue,
       workflowId: 'registered-providers',

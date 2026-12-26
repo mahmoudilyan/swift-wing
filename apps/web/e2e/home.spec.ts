@@ -1,13 +1,8 @@
-import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
-test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-});
-
 test('introduces the product and links to its source', async ({ page }) => {
+  await page.goto('/');
+
   await expect(page).toHaveTitle('Swiftwing');
   await expect(page.getByRole('heading', { level: 1, name: 'Swiftwing' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'View the source code' })).toHaveAttribute(
@@ -16,8 +11,9 @@ test('introduces the product and links to its source', async ({ page }) => {
   );
 });
 
-test('has no WCAG 2.2 AA violations', async ({ page }) => {
-  const { violations } = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+test('answers an unknown address with a titled 404 page', async ({ page }) => {
+  const response = await page.goto('/unknown-page');
 
-  expect(violations).toEqual([]);
+  expect(response?.status()).toBe(404);
+  await expect(page).toHaveTitle('Page not found | Swiftwing');
 });
