@@ -6,7 +6,7 @@ export function createDatabase(
   reportConnectionError: (error: Error) => void,
 ) {
   const pool = new Pool({ connectionString });
-  pool.on('error', reportConnectionError);
+  pool.on('error', () => undefined);
   pool.on('connect', (client) => {
     client.on('error', reportConnectionError);
   });

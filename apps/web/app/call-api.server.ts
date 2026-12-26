@@ -51,7 +51,7 @@ export async function loadFromApi<Schema extends z.ZodType>(
 
 export async function submitToApi<Schema extends z.ZodType>(
   args: LoaderFunctionArgs,
-  { path, schema, init }: ApiRequest<Schema>,
+  { failure, path, schema, init }: ApiRequest<Schema> & { failure: string },
 ): Promise<ApiAnswer<z.output<Schema>>> {
   const token = await requireToken(args);
   try {
@@ -60,7 +60,7 @@ export async function submitToApi<Schema extends z.ZodType>(
     return response.ok ? { value: schema.parse(body) } : { error: errorSchema.parse(body).error };
   } catch (error) {
     console.error(error);
-    return { error: 'We could not reach our server. Try again.' };
+    return { error: failure };
   }
 }
 

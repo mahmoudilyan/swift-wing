@@ -25,7 +25,9 @@ export default function ImportResult({
   return (
     <Container component="main" size="sm" py="xl">
       <Stack align="flex-start">
-        <FocusedTitle>Import finished</FocusedTitle>
+        <FocusedTitle key={page} isPageTitle>
+          Import finished
+        </FocusedTitle>
         <Text style={{ overflowWrap: 'anywhere' }}>
           {result.fileName} is now the table {result.sheetName}.
         </Text>

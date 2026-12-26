@@ -26,7 +26,7 @@ export function EmptyTableForm({ error }: EmptyTableFormProps) {
             w="100%"
           />
           {error !== undefined && (
-            <Alert role="alert" color="red" title="The table was not created">
+            <Alert role="alert" color="red" title="We could not open the new table">
               {error}
             </Alert>
           )}

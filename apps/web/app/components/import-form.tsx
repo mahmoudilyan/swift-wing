@@ -93,7 +93,7 @@ export function ImportForm({ file, onCancel, preview }: ImportFormProps) {
         />
         {included.length === 0 && <Alert role="alert">Include at least one column.</Alert>}
         {fetcher.state === 'idle' && fetcher.data?.error !== undefined && (
-          <Alert role="alert" color="red" title="Nothing was imported">
+          <Alert role="alert" color="red" title="The import did not finish">
             {fetcher.data.error}
           </Alert>
         )}

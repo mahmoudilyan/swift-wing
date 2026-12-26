@@ -12,7 +12,7 @@ const {
   PORT,
 } = parseEnvironment(environmentSchema, process.env);
 const { database, close } = createDatabase(DATABASE_URL, (error) => {
-  server.log.error({ err: error }, 'A Postgres connection was lost');
+  server.log.error({ reason: error.message }, 'A Postgres connection was lost');
 });
 const server = buildServer({
   clerk: {

@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, expect, test, vi } from 'vitest';
@@ -22,6 +23,8 @@ test('reconnects after Postgres drops an idle connection', async () => {
   await vi.waitFor(() => {
     expect(reportError).toHaveBeenCalled();
   });
+  await setTimeout(100);
+  expect(reportError).toHaveBeenCalledTimes(1);
 
   expect((await database.execute(sql`select 1 as answer`)).rows).toEqual([{ answer: 1 }]);
 });
