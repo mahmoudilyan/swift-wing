@@ -13,3 +13,4 @@ blob-report/
 !.env.example
 .DS_Store
 .impeccable/
+.clerk/

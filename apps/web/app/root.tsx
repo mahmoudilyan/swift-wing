@@ -1,3 +1,5 @@
+import { ClerkProvider } from '@clerk/react-router';
+import { clerkMiddleware, rootAuthLoader } from '@clerk/react-router/server';
 import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
 import { SwiftwingProvider } from '@swift-wing/ui';
 import '@swift-wing/ui/styles.css';
@@ -11,6 +13,16 @@ import {
   ScrollRestoration,
 } from 'react-router';
 import type { Route } from './+types/root';
+import { clerkAppearance } from './clerk-appearance.ts';
+import { AppHeader } from './components/app-header.tsx';
+
+export const middleware: Route.MiddlewareFunction[] = [
+  clerkMiddleware({ signInUrl: '/sign-in', signUpUrl: '/sign-up' }),
+];
+
+export async function loader(args: Route.LoaderArgs) {
+  return rootAuthLoader(args);
+}
 
 type LayoutProps = {
   children: ReactNode;
@@ -43,6 +55,11 @@ export function Layout({ children }: LayoutProps) {
   );
 }
 
-export default function Root() {
-  return <Outlet />;
+export default function Root({ loaderData }: Route.ComponentProps) {
+  return (
+    <ClerkProvider loaderData={loaderData} appearance={clerkAppearance}>
+      <AppHeader />
+      <Outlet />
+    </ClerkProvider>
+  );
 }

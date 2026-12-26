@@ -12,6 +12,9 @@ allowBuilds:
 
 catalog:
   '@axe-core/playwright': ^4.14.1
+  '@clerk/fastify': ^3.1.122
+  '@clerk/react-router': ^3.7.24
+  '@clerk/testing': ^2.3.22
   '@eslint/css': ^2.0.1
   '@eslint/js': ^10.0.1
   '@mantine/core': ^9.9.2

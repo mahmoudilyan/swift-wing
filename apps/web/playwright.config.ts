@@ -1,4 +1,11 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+
+const environmentFile = join(import.meta.dirname, '.env.local');
+if (existsSync(environmentFile)) {
+  process.loadEnvFile(environmentFile);
+}
 
 const baseURL = 'http://127.0.0.1:4317';
 

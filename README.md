@@ -7,15 +7,19 @@ Open source lead enrichment with provider waterfalls. A self-hostable alternativ
 - Node.js 24 (`nvm install`)
 - pnpm 10 or 11. The exact version is pinned in `package.json` and pnpm switches to it.
 - [Temporal CLI](https://docs.temporal.io/cli) to run the worker locally
+- A [Clerk](https://clerk.com) application for authentication. A free development instance is enough.
 
 ## Setup
 
 ```sh
 pnpm install
 pnpm --filter @swift-wing/web exec playwright install chromium
+cp apps/web/.env.example apps/web/.env.local
 cp apps/api/.env.example apps/api/.env
 cp apps/worker/.env.example apps/worker/.env
 ```
+
+Add the publishable key and secret key of your Clerk development instance to `apps/web/.env.local` and `apps/api/.env`. The web app, the API and the Playwright tests need them.
 
 Start Temporal in one terminal and every app in another:
 
@@ -30,8 +34,8 @@ The web app runs on <http://localhost:5173> and the API on <http://127.0.0.1:300
 
 | Path                  | Purpose                                        |
 | --------------------- | ---------------------------------------------- |
-| `apps/web`            | React, React Router and Mantine web app        |
-| `apps/api`            | Fastify HTTP API                               |
+| `apps/web`            | React, React Router, Mantine and Clerk web app |
+| `apps/api`            | Fastify HTTP API that verifies Clerk sessions  |
 | `apps/worker`         | Temporal worker process                        |
 | `packages/enrichment` | Waterfall domain logic, free of infrastructure |
 | `packages/workflows`  | Temporal workflows and activities              |

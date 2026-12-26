@@ -1,0 +1,22 @@
+export const clerkAppearance = {
+  options: {
+    unsafe_disableDevelopmentModeWarnings: import.meta.env.PROD,
+  },
+  variables: {
+    colorBackground: 'var(--mantine-color-body)',
+    colorDanger: 'var(--mantine-color-error)',
+    colorForeground: 'var(--mantine-color-text)',
+    colorInput: 'var(--mantine-color-default)',
+    colorInputForeground: 'var(--mantine-color-text)',
+    colorMutedForeground: 'var(--mantine-color-dimmed)',
+    colorNeutral: 'var(--mantine-color-text)',
+    colorPrimary: 'var(--mantine-primary-color-filled)',
+    colorPrimaryForeground: 'var(--mantine-primary-color-contrast)',
+    fontFamily: 'var(--mantine-font-family)',
+  },
+  elements: {
+    footerActionLink: { color: 'var(--mantine-color-anchor)' },
+    formButtonPrimary: { '&::after': { display: 'none' } },
+    socialButtonsBlockButtonText: { color: 'var(--mantine-color-text)' },
+  },
+};
