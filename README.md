@@ -21,6 +21,8 @@ cp apps/worker/.env.example apps/worker/.env
 
 Add the publishable key and secret key of your Clerk development instance to `apps/web/.env.local` and `apps/api/.env`. The web app, the API and the Playwright tests need them.
 
+The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization.
+
 Start Temporal in one terminal and every app in another:
 
 ```sh

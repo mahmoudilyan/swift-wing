@@ -1,7 +1,5 @@
-import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-
-const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+import { findWcagViolations } from './wcag-violations.ts';
 
 for (const { path, title } of [
   { path: '/', title: 'Swiftwing' },
@@ -14,8 +12,6 @@ for (const { path, title } of [
     await expect(page).toHaveTitle(title);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-    const { violations } = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
-
-    expect(violations).toEqual([]);
+    expect(await findWcagViolations(page)).toEqual([]);
   });
 }

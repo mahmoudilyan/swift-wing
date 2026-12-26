@@ -16,8 +16,17 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [
-    { name: 'light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' } },
-    { name: 'dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' } },
+    { name: 'clerk', testMatch: 'clerk.setup.ts' },
+    {
+      name: 'light',
+      dependencies: ['clerk'],
+      use: { ...devices['Desktop Chrome'], colorScheme: 'light' },
+    },
+    {
+      name: 'dark',
+      dependencies: ['clerk'],
+      use: { ...devices['Desktop Chrome'], colorScheme: 'dark' },
+    },
   ],
   webServer: {
     command: 'pnpm run start',

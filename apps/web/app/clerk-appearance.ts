@@ -18,5 +18,6 @@ export const clerkAppearance = {
     footerActionLink: { color: 'var(--mantine-color-anchor)' },
     formButtonPrimary: { '&::after': { display: 'none' } },
     socialButtonsBlockButtonText: { color: 'var(--mantine-color-text)' },
+    userButtonPopoverActionButton: { color: 'var(--mantine-color-text)' },
   },
 };
