@@ -161,7 +161,7 @@ Deleting a sheet, row or column sets `deleted_at`, so undo can restore it. Delet
 The API accepts all rows, filtered rows or selected rows, and saves the exact list in `run_cells`. By default it leaves out found, not found and edited cells. The user can include each group. The estimate is the sum of every included row's enabled step prices.
 
 - One run fills one column. Several columns can run at once as separate runs.
-- A run cannot start while another unfinished run fills one of its input columns.
+- A run cannot start if it reads a column that another unfinished run fills, or fills a column that one reads, where reading covers input columns and the condition column except a condition on the waterfall's own column.
 - Records are inserted in row ID order. A unique violation becomes "these cells are already in a run".
 - **Inputs are frozen.** When a row starts, its input values are copied to `run_cells.inputs`. Later edits do not change a lookup already paid for. Only "Retry errors" clears them.
 - **Tests** use 1 to 10 chosen rows and unsaved settings. They make real calls, hold no cells and never change the sheet. `runs.column_name` keeps the name when the column does not exist yet.

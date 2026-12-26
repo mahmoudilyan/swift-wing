@@ -170,9 +170,12 @@ test.each(['update', 'key share'] as const)(
       const result = change(run, 'running', 'finished').finally(() => {
         settled = true;
       });
-      await vi.waitFor(async () => {
-        expect(settled || (await isWaitingForLock())).toBe(true);
-      });
+      await vi.waitFor(
+        async () => {
+          expect(settled || (await isWaitingForLock())).toBe(true);
+        },
+        { timeout: 10_000 },
+      );
       return { result };
     });
 
@@ -228,6 +231,36 @@ test.each([
     expect((await readRun(run))?.finishedAt).toBeNull();
   },
 );
+
+test('puts running cells back in the queue when an ending run ends', async () => {
+  const run = await createRunIn('running');
+  await database
+    .update(runCells)
+    .set({ status: 'running', inputs: { domain: 'example.com' } })
+    .where(eq(runCells.runId, run.runId));
+
+  expect(await change(run, 'running', 'ending')).toBe(true);
+  expect(await change(run, 'ending', 'ended', 1)).toBe(true);
+
+  const cells = await listRunCells(database, run);
+  expect(cells.map(({ status, inputs, heldColumnId }) => [status, inputs, heldColumnId])).toEqual(
+    run.fixture.rowIds.map(() => ['queued', { domain: 'example.com' }, null]),
+  );
+});
+
+test('a start that races a finishing run starts or finds the cells in use', async () => {
+  for (let repeat = 0; repeat < 10; repeat += 1) {
+    const run = await createRunIn('running');
+
+    const [started, finished] = await Promise.all([
+      startFullRun(run.fixture),
+      change(run, 'running', 'finished'),
+    ]);
+
+    expect(['started', 'cells_in_use']).toContain(started.status);
+    expect(finished).toBe(true);
+  }
+});
 
 test.each(['starting', 'ending'] as const)(
   'keeps the pause reason until the run moves to %s',

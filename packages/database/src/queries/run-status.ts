@@ -1,5 +1,5 @@
 import { and, eq, notExists, sql } from 'drizzle-orm';
-import type { Database } from '../create-database.ts';
+import type { Database, Transaction } from '../create-database.ts';
 import { lookups, pauseReason, runCells, runs, runStatus, sheets } from '../schema/index.ts';
 
 export type RunStatus = (typeof runStatus.enumValues)[number];
@@ -20,8 +20,6 @@ export type RunStatusChange = {
     }
 );
 
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
-
 const allowedChanges: Record<RunStatus, readonly RunStatus[]> = {
   starting: ['running', 'ending'],
   running: ['paused', 'stopping', 'finished', 'ending'],
@@ -33,9 +31,9 @@ const allowedChanges: Record<RunStatus, readonly RunStatus[]> = {
   finished: [],
 };
 
+export const finishedStatuses: readonly RunStatus[] = ['finished', 'ended'];
 const needsClosedLookups: readonly RunStatus[] = ['finished', 'stopped', 'ended'];
-const releasesCells: readonly RunStatus[] = ['finished', 'ended'];
-const requeuesCells: readonly RunStatus[] = ['paused', 'stopped'];
+const requeuesCells: readonly RunStatus[] = ['paused', 'stopped', 'ended'];
 
 async function isChangeable(
   transaction: Transaction,
@@ -79,13 +77,13 @@ async function updateRun(transaction: Transaction, change: RunStatusChange) {
       status: change.to,
       revision: change.revision + 1,
       ...pauseColumns(change),
-      ...(releasesCells.includes(change.to) ? { finishedAt: sql`clock_timestamp()` } : {}),
+      ...(finishedStatuses.includes(change.to) ? { finishedAt: sql`clock_timestamp()` } : {}),
     })
     .where(eq(runs.id, change.runId));
 }
 
 async function updateCells(transaction: Transaction, { runId, to }: RunStatusChange) {
-  if (releasesCells.includes(to)) {
+  if (finishedStatuses.includes(to)) {
     await transaction.update(runCells).set({ heldColumnId: null }).where(eq(runCells.runId, runId));
   }
   if (requeuesCells.includes(to)) {

@@ -1,6 +1,18 @@
-import { and, asc, eq, isNull, notInArray, sql, TransactionRollbackError } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  isNull,
+  notInArray,
+  or,
+  sql,
+  TransactionRollbackError,
+} from 'drizzle-orm';
+import type { SQLWrapper } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
-import type { Database } from '../create-database.ts';
+import type { Database, Transaction } from '../create-database.ts';
+import { finishedStatuses } from './run-status.ts';
 import {
   enrichedCells,
   runCells,
@@ -24,8 +36,6 @@ export type StartRunInput = {
 export type StartRunResult =
   | { status: 'started'; runId: string }
   | { status: 'not_found' | 'no_rows' | 'cells_in_use' | 'input_in_use' };
-
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 type Waterfall = { sheetId: string; columnId: string | null };
 
@@ -63,7 +73,26 @@ function unfinishedFullRun(sheetId: string) {
   return and(
     eq(runs.sheetId, sheetId),
     eq(runs.kind, 'full'),
-    notInArray(runs.status, ['finished', 'ended']),
+    notInArray(runs.status, [...finishedStatuses]),
+  );
+}
+
+function readsColumn(transaction: Transaction, column: SQLWrapper) {
+  const input = transaction
+    .select({ name: waterfallInputs.name })
+    .from(waterfallInputs)
+    .where(
+      and(
+        eq(waterfallInputs.versionId, waterfallVersions.id),
+        eq(waterfallInputs.columnId, column),
+      ),
+    );
+  return or(
+    exists(input),
+    and(
+      eq(waterfallVersions.conditionColumnId, column),
+      sql`${waterfallVersions.columnId} is distinct from ${column}`,
+    ),
   );
 }
 
@@ -75,8 +104,8 @@ async function isInputInUse(
   const [filled] = await transaction
     .select({ id: runs.id })
     .from(runs)
-    .innerJoin(waterfallInputs, eq(waterfallInputs.columnId, runs.columnId))
-    .where(and(unfinishedFullRun(sheetId), eq(waterfallInputs.versionId, versionId)))
+    .innerJoin(waterfallVersions, eq(waterfallVersions.id, versionId))
+    .where(and(unfinishedFullRun(sheetId), readsColumn(transaction, runs.columnId)))
     .limit(1);
   if (filled !== undefined) {
     return true;
@@ -87,8 +116,8 @@ async function isInputInUse(
   const [read] = await transaction
     .select({ id: runs.id })
     .from(runs)
-    .innerJoin(waterfallInputs, eq(waterfallInputs.versionId, runs.versionId))
-    .where(and(unfinishedFullRun(sheetId), eq(waterfallInputs.columnId, columnId)))
+    .innerJoin(waterfallVersions, eq(waterfallVersions.id, runs.versionId))
+    .where(and(unfinishedFullRun(sheetId), readsColumn(transaction, sql`${columnId}::uuid`)))
     .limit(1);
   return read !== undefined;
 }

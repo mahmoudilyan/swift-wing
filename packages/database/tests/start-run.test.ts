@@ -78,6 +78,31 @@ async function addDomainWaterfall({ sheetId, versionId, domainColumnId }: Fixtur
   return { columnName: 'Company domain', versionId: version.id };
 }
 
+async function addPhoneWaterfall({ sheetId, emailColumnId }: Fixture) {
+  const [column] = await database
+    .insert(sheetColumns)
+    .values({ sheetId, key: 3, kind: 'waterfall', name: 'Phone', position: 3 })
+    .returning({ id: sheetColumns.id });
+  if (column === undefined) {
+    throw new Error('The column was not created');
+  }
+  const [version] = await database
+    .insert(waterfallVersions)
+    .values({
+      sheetId,
+      columnId: column.id,
+      number: 1,
+      output: 'phone_number',
+      conditionColumnId: emailColumnId,
+      conditionOperator: 'is_empty',
+    })
+    .returning({ id: waterfallVersions.id });
+  if (version === undefined) {
+    throw new Error('The waterfall was not created');
+  }
+  return { columnName: 'Phone', versionId: version.id };
+}
+
 test('starts a run with one queued cell per row', async () => {
   const fixture = await createSheetFixture(database);
   const rowIds = fixture.rowIds.toReversed();
@@ -182,6 +207,36 @@ test('does not fill a column that an unfinished run reads, or read one that it f
   expect(await start(filling)).toEqual({ status: 'input_in_use' });
   expect(await start(filling, { kind: 'test' })).toEqual({ status: 'input_in_use' });
   expect(await start(reading, { ...readingDomain, kind: 'test' })).toMatchObject({
+    status: 'started',
+  });
+});
+
+test('does not read a condition column that an unfinished run fills', async () => {
+  const fixture = await createSheetFixture(database);
+  const phone = await addPhoneWaterfall(fixture);
+  await startedRunId(fixture);
+
+  expect(await start(fixture, phone)).toEqual({ status: 'input_in_use' });
+  expect(await start(fixture, { ...phone, kind: 'test' })).toEqual({ status: 'input_in_use' });
+});
+
+test('does not fill a column that the condition of an unfinished run reads', async () => {
+  const fixture = await createSheetFixture(database);
+  const phone = await addPhoneWaterfall(fixture);
+  await startedRunId(fixture, phone);
+
+  expect(await start(fixture)).toEqual({ status: 'input_in_use' });
+});
+
+test('ignores a condition on the column that the run fills', async () => {
+  const fixture = await createSheetFixture(database);
+  await database
+    .update(waterfallVersions)
+    .set({ conditionColumnId: fixture.emailColumnId, conditionOperator: 'is_empty' })
+    .where(eq(waterfallVersions.id, fixture.versionId));
+  await startedRunId(fixture, { rowIds: fixture.rowIds.slice(0, 2) });
+
+  expect(await start(fixture, { rowIds: fixture.rowIds.slice(2) })).toMatchObject({
     status: 'started',
   });
 });
