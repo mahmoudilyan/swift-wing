@@ -1,0 +1,103 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+
+// One saved step in a run history, for night backgrounds. The rail continues into the next step.
+@variants(failedEvent, currentEvent, aheadEvent)
+export runEvent = frame {
+  left: 0px,
+  top: 0px,
+  width: 196px,
+  height: 92px,
+  children: [rail, marker, eventTime, eventLabel],
+
+  rail = frame {
+    left: 0px,
+    top: 8px,
+    width: 196px,
+    height: 3px,
+    fill: colors.color.on-night-soft
+  }
+
+  marker = frame {
+    left: 0px,
+    top: 0px,
+    width: 19px,
+    height: 19px,
+    fill: colors.color.paper
+  }
+
+  eventTime = text : styles.cell {
+    left: 0px,
+    top: 36px,
+    contents: "02:14:05",
+    fill[0].color: colors.color.on-night-soft
+  }
+
+  eventLabel = text : styles.label {
+    left: 0px,
+    top: 58px,
+    contents: "Rolodesk, no match",
+    font-size: 18,
+    fill[0].color: colors.color.paper
+  }
+}
+
+// A step that broke.
+export failedEvent = frame : runEvent {
+  left: 296px,
+  top: 120px,
+
+  eventLabel {
+    fill[0].color: colors.color.miss-on-night,
+    contents: "Timed out"
+  }
+
+  marker {
+    fill[0].color: colors.color.miss-on-night
+  }
+
+  eventTime {
+    contents: "02:14:36"
+  }
+}
+
+// The step the run is on, or the one that answered.
+export currentEvent = frame : runEvent {
+  left: 396px,
+  top: 240px,
+
+  eventLabel {
+    fill[0].color: colors.color.dusk,
+    contents: "Resumed, matched"
+  }
+
+  marker {
+    fill[0].color: colors.color.dusk
+  }
+
+  eventTime {
+    contents: "02:14:41"
+  }
+}
+
+// A step still ahead.
+export aheadEvent = frame : runEvent {
+  left: 496px,
+  top: 360px,
+
+  marker {
+    fill[0].color: colors.color.night-line
+  }
+
+  rail {
+    fill[0].color: colors.color.night-line
+  }
+
+  eventLabel {
+    contents: ""
+  }
+
+  eventTime {
+    contents: ""
+  }
+}

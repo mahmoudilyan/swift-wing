@@ -1,0 +1,134 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/components/option-row.elyx" as options
+import "design/components/dialog.elyx" as dialogs
+import "design/screens/ads-empty.elyx" as emptyAds
+
+// Comes up after signing in to LinkedIn, to pick which of its ad accounts to use.
+export connectAdAccount = frame : emptyAds.adsEmpty {
+  doc: "Connect an ad account, after signing in to LinkedIn in its own window. The dialog says what Swiftwing can and can't do with the account before it is connected.",
+  left: 0px,
+  top: 0px,
+  overrides: [insert(accountDialog, after = emptyAds.adsEmpty.main)],
+
+  accountDialog = frame : dialogs.dialog {
+    ignore-stack: .true,
+
+    dialogBox {
+      width: 560px,
+
+      dialogHeader {
+        dialogNames {
+          dialogTitle {
+            contents: "Choose a LinkedIn ad account"
+          }
+
+          dialogNote {
+            contents: "Signed in as Ines Falk"
+          }
+        }
+      }
+
+      dialogBody {
+        overrides: [
+          insert(accounts, after = .nil),
+          insert(permissions, after = accounts)
+        ]
+      }
+
+      dialogFooter {
+        footerNote {
+          display: .none
+        }
+
+        layout.stack.justify-content: .end,
+
+        footerActions {
+          confirm {
+            buttonLabel {
+              contents: "Connect account"
+            }
+          }
+        }
+      }
+    }
+
+    accounts = frame {
+      width: 100%,
+      layout: {stack: {direction: .column}},
+      children: [firstAccount, secondAccount],
+
+      firstAccount = frame : options.chosenOptionRow {
+        width: 512px,
+
+        optionNames {
+          width: 380px,
+
+          optionName {
+            contents: "Kestrel Robotics EMEA"
+          }
+
+          optionNote {
+            contents: "508211946, billed in euros"
+          }
+        }
+
+        optionEnd {
+          display: .none
+        }
+      }
+
+      secondAccount = frame : options.optionRow {
+        width: 512px,
+
+        optionNames {
+          width: 380px,
+
+          optionName {
+            contents: "Kestrel Robotics North America"
+          }
+
+          optionNote {
+            contents: "508377102, billed in US dollars"
+          }
+        }
+
+        optionEnd {
+          display: .none
+        }
+      }
+    }
+
+    permissions = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      padding: [lengths.space.l, 0px, 0px],
+      children: [permissionTitle, canRead, canChange, cannotSpend],
+
+      permissionTitle = text : styles.controlLabel {
+        contents: "What Swiftwing can do"
+      }
+
+      canRead = frame : badges.statusBadge {
+        badgeLabel {
+          contents: "See your audiences and how many people matched"
+        }
+      }
+
+      canChange = frame : badges.statusBadge {
+        badgeLabel {
+          contents: "Make audiences, and add or remove people in them"
+        }
+      }
+
+      cannotSpend = frame : badges.noMatchBadge {
+        badgeLabel {
+          contents: "It can't make ads or spend your budget"
+        }
+      }
+    }
+  }
+}

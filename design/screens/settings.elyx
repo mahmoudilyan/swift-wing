@@ -1,0 +1,219 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/toolbar-button.elyx" as buttons
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/components/choice-row.elyx" as choices
+import "design/components/text-field.elyx" as fields
+import "design/blocks/page-bar.elyx" as bars
+import "design/blocks/settings-tabs.elyx" as parts
+
+// Settings of the workspace. Limits set here fill in every new run, which can still change them.
+export settings = frame {
+  doc: "Settings, Workspace page. The two limits are what a new run starts with. Deleting asks for the workspace's name first.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.settingsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, pages, namePart, limitPart, mailPart, deletePart],
+
+    titleBar = frame : bars.pageBar {
+      pagePlace {
+        pageCount {
+          display: .none
+        }
+
+        pageTitle {
+          contents: "Settings"
+        }
+      }
+
+      pageActions {
+        secondAction {
+          display: .none
+        }
+
+        mainAction {
+          buttonIcon {
+            display: .none
+          }
+
+          buttonLabel {
+            contents: "Save changes"
+          }
+        }
+      }
+    }
+
+    pages = frame : parts.settingsTabs {}
+
+    namePart = frame : parts.settingPart {
+      settingFields {
+        overrides: [insert(workspaceName, after = .nil)]
+      }
+
+      workspaceName = frame : fields.textField {
+        width: 480px
+      }
+    }
+
+    limitPart = frame : parts.settingPart {
+      settingNames {
+        settingTitle {
+          contents: "Limits"
+        }
+
+        settingNote {
+          contents: "A run pauses before it would go over. Each run can set its own."
+        }
+      }
+
+      settingFields {
+        overrides: [insert(limitLine, after = .nil)]
+      }
+
+      limitLine = frame {
+        width: 100%,
+        layout: {stack: {item-gap: lengths.space.l}},
+        children: [runLimit, leadLimit],
+
+        runLimit = frame : fields.textField {
+          width: 232px,
+
+          fieldLabel {
+            contents: "Credits for one run"
+          }
+
+          fieldBox {
+            fieldValue {
+              contents: "500"
+            }
+          }
+        }
+
+        leadLimit = frame : fields.textField {
+          width: 232px,
+
+          fieldLabel {
+            contents: "Credits for one lead"
+          }
+
+          fieldBox {
+            fieldValue {
+              contents: "12"
+            }
+          }
+        }
+      }
+    }
+
+    mailPart = frame : parts.settingPart {
+      settingFields {
+        layout.stack.item-gap: lengths.space.s,
+        overrides: [
+          insert(finishedMail, after = .nil),
+          insert(pausedMail, after = finishedMail),
+          insert(failedMail, after = pausedMail),
+          insert(creditMail, after = failedMail)
+        ]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "Emails to you"
+        }
+
+        settingNote {
+          contents: "They go to ines@kestrelrobotics.com."
+        }
+      }
+
+      finishedMail = frame : choices.choiceRow {
+        choiceCount {
+          display: .none
+        }
+
+        choice {
+          choiceLabel {
+            contents: "A run finishes"
+          }
+        }
+      }
+
+      pausedMail = frame : choices.checkedChoiceRow {
+        choiceCount {
+          display: .none
+        }
+
+        choice {
+          choiceLabel {
+            contents: "A run pauses"
+          }
+        }
+      }
+
+      failedMail = frame : choices.checkedChoiceRow {
+        choiceCount {
+          display: .none
+        }
+
+        choice {
+          choiceLabel {
+            contents: "A workflow or an ad sync fails"
+          }
+        }
+      }
+
+      creditMail = frame : choices.checkedChoiceRow {
+        choiceCount {
+          display: .none
+        }
+
+        choice {
+          choiceLabel {
+            contents: "Fewer than 1,000 credits are left"
+          }
+        }
+      }
+    }
+
+    deletePart = frame : parts.settingPart {
+      border[0].visible: .false,
+
+      settingNames {
+        settingTitle {
+          contents: "Delete workspace"
+        }
+
+        settingNote {
+          contents: "Removes every list, workflow and audience. It can't be undone after 30 days."
+        }
+      }
+
+      settingFields {
+        overrides: [insert(deleteWorkspace, after = .nil)]
+      }
+
+      deleteWorkspace = frame : buttons.toolbarButton {
+        buttonLabel {
+          fill[0].color: colors.status.failed,
+          contents: "Delete workspace"
+        }
+
+        buttonIcon {
+          display: .none
+        }
+      }
+    }
+  }
+}

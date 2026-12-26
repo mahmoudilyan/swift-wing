@@ -1,0 +1,49 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/chevron-right.svg" as goIcon
+
+// A rule of a query on a phone, read as a sentence. Pressing it opens the field, the comparison and the values on a page of their own.
+export phoneRule = frame {
+  left: 0px,
+  top: 0px,
+  width: 358px,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: lengths.space.m
+    }
+  },
+  fill: colors.color.paper,
+  border: colors.color.rule,
+  corner-radius: lengths.radius.control,
+  padding: lengths.space.m,
+  children: [ruleWords, ruleGo],
+
+  ruleWords = frame {
+    width: 302px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+    children: [ruleSubject, ruleValues],
+
+    ruleSubject = text : styles.denseCell {
+      width: 100%,
+      contents: "Job title is any of",
+      fill[0].color: colors.color.ink-soft
+    }
+
+    ruleValues = text : styles.cell {
+      width: 100%,
+      contents: "Plant manager, Head of production, Operations manager",
+      font-style: "Medium",
+      line-height: 1.35
+    }
+  }
+
+  ruleGo = asset {
+    width: lengths.size.icon,
+    height: lengths.size.icon,
+    fill: colors.color.ink-soft,
+    contents: goIcon
+  }
+}

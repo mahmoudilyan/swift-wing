@@ -1,0 +1,93 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/search.svg" as searchIcon
+import "design/assets/icons/cross.svg" as clearIcon
+
+@variants(
+  hoverSearchField,
+  focusSearchField,
+  filledSearchField,
+  disabledSearchField
+)
+export searchField = frame {
+  left: 0px,
+  top: 0px,
+  width: 220px,
+  height: lengths.size.control,
+  layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+  fill: colors.color.paper,
+  border: colors.color.rule,
+  corner-radius: lengths.radius.control,
+  padding: [0px, lengths.space.m],
+  children: [fieldIcon, placeholder],
+
+  fieldIcon = asset {
+    width: lengths.size.icon,
+    height: lengths.size.icon,
+    fill: colors.color.ink-soft,
+    contents: searchIcon
+  }
+
+  placeholder = text : styles.denseCell {
+    contents: "Search leads",
+    fill[0].color: colors.color.ink-soft
+  }
+}
+
+// The pointer is over it.
+export hoverSearchField = frame : searchField {
+  left: 260px,
+  top: 0px,
+  border[0].color: colors.color.ink-soft
+}
+
+// Ready to type in.
+export focusSearchField = frame : searchField {
+  left: 520px,
+  top: 0px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px,
+  overrides: [insert(caret, after = searchField.fieldIcon)],
+
+  caret = frame {
+    width: 1px,
+    height: 18px,
+    fill: colors.color.ink
+  }
+}
+
+// Searching. The table shows only the leads that match, and the cross clears it.
+export filledSearchField = frame : searchField {
+  left: 780px,
+  top: 0px,
+  overrides: [insert(clear, after = searchField.placeholder)],
+
+  placeholder {
+    fill[0].color: colors.color.ink,
+    width: 148px,
+    contents: "logistics"
+  }
+
+  clear = asset {
+    width: lengths.size.icon,
+    height: lengths.size.icon,
+    fill: colors.color.ink-soft,
+    contents: clearIcon
+  }
+}
+
+// Can't be used, because the list has no leads.
+export disabledSearchField = frame : searchField {
+  left: 1040px,
+  top: 0px,
+  border[0].color: colors.color.rule-soft,
+
+  fieldIcon {
+    fill[0].color: colors.state.disabled
+  }
+
+  placeholder {
+    fill[0].color: colors.state.disabled
+  }
+}

@@ -1,0 +1,30 @@
+import "design/screens/leads-table.elyx" as leads
+import "design/blocks/cell-panel.elyx" as panels
+
+// Opens from any enriched cell, over the leads table.
+export cellInspector = frame : leads.leadsTable {
+  doc: "Cell inspector, open on Ruth Okafor's work email while a run goes on. It says whether the value was verified, what it was looked up with, how long it took and what it cost. The run bar stays in reach.",
+  left: 0px,
+  top: 0px,
+  overrides: [insert(inspector, after = leads.leadsTable.main)],
+
+  main {
+    sheet {
+      sheetGrid {
+        row5 {
+          workEmail {
+            border[0].color: rgb(9.8039%, 44.3137%, 76.0784%),
+            border[0].width: 2px,
+            border[0].sides: .nil
+          }
+        }
+      }
+    }
+  }
+
+  inspector = frame : panels.cellPanel {
+    left: 1100px,
+    top: 108px,
+    ignore-stack: .true
+  }
+}

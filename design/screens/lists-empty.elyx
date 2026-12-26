@@ -1,0 +1,48 @@
+import "design/tokens/colors.elyx" as colors
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/components/empty-state.elyx" as empties
+import "design/blocks/page-bar.elyx" as bars
+
+// Lists right after signing up. The two ways to start are the only actions.
+export listsEmpty = frame {
+  doc: "Lists in a new workspace, with nothing in it yet. The actions sit with the explanation, so the title line has none.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.newWorkspaceNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, content],
+
+    titleBar = frame : bars.pageBar {
+      pagePlace {
+        pageCount {
+          display: .none
+        }
+      }
+
+      pageActions {
+        display: .none
+      }
+    }
+
+    content = frame {
+      width: 100%,
+      height: 840px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: start,
+
+      start = frame : empties.emptyState {}
+    }
+  }
+}

@@ -1,0 +1,66 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+import "design/assets/logos/halden.svg" as halden
+import "design/assets/logos/kestrel.svg" as kestrel
+import "design/assets/logos/mirador.svg" as mirador
+import "design/assets/logos/northgate.svg" as northgate
+import "design/assets/logos/tallow-finch.svg" as tallowFinch
+
+// Customer names under the hero. The companies are placeholders.
+export customerLogos = frame {
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 172px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  fill: colors.color.paper,
+  padding: [0px, 80px],
+  children: [
+    intro,
+    haldenLogo,
+    northgateLogo,
+    tallowLogo,
+    kestrelLogo,
+    miradorLogo
+  ],
+
+  intro = text : styles.body {
+    width: 170px,
+    contents: "Sales teams that finish their lists here"
+  }
+
+  haldenLogo = asset {
+    width: 118px,
+    height: 30px,
+    fill: colors.color.ink,
+    contents: halden
+  }
+
+  northgateLogo = asset {
+    width: 160px,
+    height: 24px,
+    fill: colors.color.ink,
+    contents: northgate
+  }
+
+  tallowLogo = asset {
+    width: 208px,
+    height: 23px,
+    fill: colors.color.ink,
+    contents: tallowFinch
+  }
+
+  kestrelLogo = asset {
+    width: 212px,
+    height: 21px,
+    fill: colors.color.ink,
+    contents: kestrel
+  }
+
+  miradorLogo = asset {
+    width: 187px,
+    height: 23px,
+    fill: colors.color.ink,
+    contents: mirador
+  }
+}

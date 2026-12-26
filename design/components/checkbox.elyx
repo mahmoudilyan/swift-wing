@@ -1,0 +1,83 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/assets/icons/check.svg" as checkIcon
+import "design/assets/icons/dash.svg" as dashIcon
+
+// Selects a lead. This base is not selected.
+@variants(
+  hoverCheckbox,
+  focusCheckbox,
+  checkedCheckbox,
+  mixedCheckbox,
+  disabledCheckbox
+)
+export checkbox = frame {
+  left: 0px,
+  top: 0px,
+  width: lengths.size.icon,
+  height: lengths.size.icon,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: colors.color.paper,
+  border: colors.color.ink-soft,
+  corner-radius: lengths.radius.badge,
+  children: checkMark,
+
+  checkMark = asset {
+    width: 12px,
+    height: 12px,
+    display: .none,
+    fill: colors.color.paper,
+    contents: checkIcon
+  }
+}
+
+// The pointer is over it.
+export hoverCheckbox = frame : checkbox {
+  left: 60px,
+  top: 0px,
+  border[0].color: colors.color.ink,
+  fill[0].color: colors.state.pressed
+}
+
+// Reached with the keyboard.
+export focusCheckbox = frame : checkbox {
+  left: 120px,
+  top: 0px,
+  shadow[0].drop-shadow.blur-radius: 0px,
+  shadow[0].drop-shadow.color: colors.state.focus,
+  shadow[0].drop-shadow.offset: [0px, 0px],
+  shadow[0].drop-shadow.spread: 2px
+}
+
+// Selected.
+export checkedCheckbox = frame : checkbox {
+  left: 180px,
+  top: 0px,
+  border[0].color: colors.color.ink,
+  fill[0].color: colors.color.ink,
+
+  checkMark {
+    display: .visible
+  }
+}
+
+// Some leads are selected and some aren't, for the checkbox over the table.
+export mixedCheckbox = frame : checkbox {
+  left: 240px,
+  top: 0px,
+  border[0].color: colors.color.ink,
+  fill[0].color: colors.color.ink,
+
+  checkMark {
+    display: .visible,
+    contents: dashIcon
+  }
+}
+
+// Can't be selected, such as while an import is still adding leads.
+export disabledCheckbox = frame : checkbox {
+  left: 300px,
+  top: 0px,
+  border[0].color: colors.color.rule,
+  fill[0].color: colors.state.hover
+}

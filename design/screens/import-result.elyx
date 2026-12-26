@@ -1,0 +1,184 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/dialog.elyx" as dialogs
+import "design/screens/lists.elyx" as listScreens
+import "design/components/mapping-row.elyx" as rows
+
+// Last step of an import: what came in, and which rows didn't.
+export importResult = frame : listScreens.lists {
+  doc: "Import a CSV, done. The rows that could not become a lead are listed with the line they are on in the file, so they can be fixed there and imported again.",
+  left: 0px,
+  top: 0px,
+  overrides: [insert(resultDialog, after = listScreens.lists.main)],
+
+  resultDialog = frame : dialogs.dialog {
+    ignore-stack: .true,
+
+    dialogBox {
+      width: 760px,
+
+      dialogHeader {
+        dialogNames {
+          dialogTitle {
+            contents: "314 leads imported"
+          }
+
+          dialogNote {
+            contents: "4 of the 318 rows in partner-referrals.csv were left out."
+          }
+        }
+      }
+
+      dialogBody {
+        overrides: [insert(leftOut, after = .nil)]
+      }
+
+      dialogFooter {
+        footerNote {
+          contents: "Importing costs no credits"
+        }
+
+        footerActions {
+          cancel {
+            buttonLabel {
+              contents: "Download the 4 rows"
+            }
+          }
+
+          confirm {
+            buttonLabel {
+              contents: "Open list"
+            }
+          }
+        }
+      }
+    }
+
+    leftOut = frame {
+      layout: {stack: {direction: .column}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [header, line41, line87, line203, line266],
+
+      header = frame : rows.mappingHeader {
+        fileHead {
+          columnTitle {
+            columnName {
+              contents: "Line"
+            }
+          }
+        }
+
+        exampleHead {
+          columnTitle {
+            columnName {
+              contents: "Row"
+            }
+          }
+        }
+
+        targetHead {
+          columnTitle {
+            columnName {
+              contents: "Why it was left out"
+            }
+          }
+        }
+      }
+
+      line41 = frame : rows.mappingRow {
+        target {
+          choiceArrow {
+            display: .none
+          }
+
+          cellValue {
+            contents: "No name"
+          }
+        }
+
+        fileColumn {
+          cellValue {
+            contents: "41"
+          }
+        }
+
+        example {
+          cellValue {
+            contents: "Halvorsen Marine"
+          }
+        }
+      }
+
+      line87 = frame : rows.mappingRow {
+        target {
+          choiceArrow {
+            display: .none
+          }
+
+          cellValue {
+            contents: "No company and no website"
+          }
+        }
+
+        fileColumn {
+          cellValue {
+            contents: "87"
+          }
+        }
+
+        example {
+          cellValue {
+            contents: "Yusuf Demirel"
+          }
+        }
+      }
+
+      line203 = frame : rows.mappingRow {
+        target {
+          choiceArrow {
+            display: .none
+          }
+
+          cellValue {
+            contents: "Same person as line 17"
+          }
+        }
+
+        fileColumn {
+          cellValue {
+            contents: "203"
+          }
+        }
+
+        example {
+          cellValue {
+            contents: "Paula Reinholt, Stennis Glass"
+          }
+        }
+      }
+
+      line266 = frame : rows.mappingRow {
+        target {
+          choiceArrow {
+            display: .none
+          }
+
+          cellValue {
+            contents: "Not a website address"
+          }
+        }
+
+        fileColumn {
+          cellValue {
+            contents: "266"
+          }
+        }
+
+        example {
+          cellValue {
+            contents: "Colm Devane, colmdevane"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,231 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/assets/icons/check.svg" as checkIcon
+import "design/assets/icons/running.svg" as runningIcon
+import "design/assets/icons/retry.svg" as retryIcon
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/play.svg" as playIcon
+import "design/assets/icons/pause.svg" as pauseIcon
+
+@variants(pausedRunBar, resumingRunBar, finishedRunBar)
+export runBar = frame {
+  left: 0px,
+  top: 0px,
+  width: 1232px,
+  height: lengths.size.bar,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  fill: colors.color.paper,
+  border: {color: colors.color.rule-soft, sides: .top},
+  padding: [0px, lengths.space.l],
+  children: [runProgress, runResults, runControls],
+
+  runProgress = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.m}},
+    children: [runIcon, runTitle, track, leadsDone],
+
+    runTitle = text : styles.controlLabel {
+      contents: "Running"
+    }
+
+    track = frame {
+      width: 160px,
+      height: 4px,
+      fill: colors.color.rule-soft,
+      children: trackDone,
+
+      trackDone = frame {
+        left: 0px,
+        top: 0px,
+        width: 17px,
+        height: 4px,
+        fill: colors.color.ink
+      }
+    }
+
+    leadsDone = text : styles.denseCell {
+      contents: "13 of 120 leads",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  runControls = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.l}},
+    children: [runCost, runAction],
+
+    runCost = text : styles.denseCell {
+      contents: "184 credits used",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  runIcon = asset {
+    width: lengths.size.badge-icon,
+    height: lengths.size.badge-icon,
+    fill: colors.color.ink-soft,
+    contents: runningIcon
+  }
+
+  runResults = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.l}},
+    children: [foundCount, noMatchCount, failedCount],
+
+    foundCount = frame : badges.statusBadge {
+      layout.stack.item-gap: lengths.space.xs,
+
+      badgeLabel {
+        contents: "23 found"
+      }
+    }
+
+    noMatchCount = frame : badges.noMatchBadge {
+      layout.stack.item-gap: lengths.space.xs,
+
+      badgeLabel {
+        contents: "3 no match"
+      }
+    }
+
+    failedCount = frame : badges.failedBadge {
+      layout.stack.item-gap: lengths.space.xs,
+
+      badgeLabel {
+        contents: "3 failed"
+      }
+    }
+  }
+
+  runAction = frame : buttons.toolbarButton {
+    buttonIcon {
+      contents: pauseIcon
+    }
+
+    buttonLabel {
+      contents: "Pause run"
+    }
+  }
+}
+
+// Paused by someone. Lookups already sent finish, and nothing new is asked.
+export pausedRunBar = frame : runBar {
+  left: 0px,
+  top: 100px,
+
+  runProgress {
+    track {
+      trackDone {
+        fill[0].color: colors.color.ink-soft
+      }
+    }
+
+    runIcon {
+      contents: pauseIcon
+    }
+
+    runTitle {
+      contents: "Paused"
+    }
+  }
+
+  runControls {
+    runAction {
+      buttonIcon {
+        contents: playIcon
+      }
+
+      buttonLabel {
+        contents: "Resume run"
+      }
+    }
+  }
+}
+
+// The worker stopped and came back. The run carries on from the lead it was on.
+export resumingRunBar = frame : runBar {
+  left: 0px,
+  top: 200px,
+
+  runControls {
+    @with-variant(buttons.disabledToolbarButton)
+    runAction {}
+  }
+
+  runProgress {
+    track {
+      trackDone {
+        fill[0].color: colors.color.ink-soft
+      }
+    }
+
+    runIcon {
+      contents: retryIcon
+    }
+
+    runTitle {
+      contents: "Resuming at lead 14"
+    }
+  }
+}
+
+// Every lead has an answer. If some failed, they can be tried again.
+export finishedRunBar = frame : runBar {
+  left: 0px,
+  top: 300px,
+
+  runProgress {
+    track {
+      trackDone {
+        width: 160px
+      }
+    }
+
+    runIcon {
+      contents: checkIcon
+    }
+
+    leadsDone {
+      contents: "120 of 120 leads"
+    }
+
+    runTitle {
+      contents: "Finished"
+    }
+  }
+
+  runControls {
+    runAction {
+      buttonIcon {
+        contents: retryIcon
+      }
+
+      buttonLabel {
+        contents: "Retry 15 failed"
+      }
+    }
+
+    runCost {
+      contents: "1,742 credits used"
+    }
+  }
+
+  runResults {
+    failedCount {
+      badgeLabel {
+        contents: "15 failed"
+      }
+    }
+
+    noMatchCount {
+      badgeLabel {
+        contents: "24 no match"
+      }
+    }
+
+    foundCount {
+      badgeLabel {
+        contents: "201 found"
+      }
+    }
+  }
+}

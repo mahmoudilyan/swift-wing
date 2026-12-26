@@ -1,0 +1,224 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+
+// One lead in the sheet: row number, company, domain, work email, the provider that answered, and what the row has cost so far.
+@variants(sheetHeader, activeRow, waitingRow)
+export sheetRow = frame {
+  left: 0px,
+  top: 0px,
+  width: 1240px,
+  height: 44px,
+  layout: {stack: {align-items: .stretch}},
+  fill: colors.color.paper,
+  border: {color: colors.color.rule, sides: .bottom},
+  children: [
+    numberCell,
+    companyCell,
+    domainCell,
+    emailCell,
+    sourceCell,
+    costCell
+  ],
+
+  numberCell = frame {
+    width: 56px,
+    height: 44px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: colors.color.sky-pale,
+    border: {color: colors.color.rule, sides: .right},
+    children: number,
+
+    number = text : styles.cell {
+      contents: "1",
+      font-size: 13,
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  companyCell = frame {
+    width: 220px,
+    height: 44px,
+    layout: {stack: {align-items: .center}},
+    border: {color: colors.color.rule, sides: .right},
+    padding: [0px, 14px],
+    children: company,
+
+    company = text : styles.cell {
+      contents: "Company",
+      font-style: "Medium"
+    }
+  }
+
+  domainCell = frame {
+    width: 210px,
+    height: 44px,
+    layout: {stack: {align-items: .center}},
+    border: {color: colors.color.rule, sides: .right},
+    padding: [0px, 14px],
+    children: domain,
+
+    domain = text : styles.cell {
+      contents: "company.com",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  emailCell = frame {
+    width: 290px,
+    height: 44px,
+    layout: {stack: {align-items: .center}},
+    border: {color: colors.color.rule, sides: .right},
+    padding: [0px, 14px],
+    children: email,
+
+    email = text : styles.cell {
+      contents: "name@company.com"
+    }
+  }
+
+  sourceCell = frame {
+    width: 230px,
+    height: 44px,
+    layout: {stack: {align-items: .center}},
+    border: {color: colors.color.rule, sides: .right},
+    padding: [0px, 14px],
+    children: source,
+
+    source = text : styles.cell {
+      contents: "Mailfinch"
+    }
+  }
+
+  costCell = frame {
+    width: 234px,
+    height: 44px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 14px],
+    children: cost,
+
+    cost = text : styles.cell {
+      contents: "$0.03"
+    }
+  }
+}
+
+// Column names.
+export sheetHeader = frame : sheetRow {
+  left: 1340px,
+  top: 64px,
+  height: 48px,
+  fill[0].color: colors.color.sky-line,
+
+  domainCell {
+    domain {
+      fill[0].color: colors.color.ink,
+      contents: "Domain",
+      font-style: "SemiBold"
+    }
+
+    height: 48px
+  }
+
+  numberCell {
+    fill[0].color: colors.color.sky-line,
+    height: 48px,
+
+    number {
+      contents: ""
+    }
+  }
+
+  costCell {
+    height: 48px,
+
+    cost {
+      contents: "Cost so far",
+      font-style: "SemiBold"
+    }
+  }
+
+  sourceCell {
+    height: 48px,
+
+    source {
+      contents: "Answered by",
+      font-style: "SemiBold"
+    }
+  }
+
+  emailCell {
+    height: 48px,
+
+    email {
+      contents: "Work email",
+      font-style: "SemiBold"
+    }
+  }
+
+  companyCell {
+    height: 48px,
+
+    company {
+      font-style: "SemiBold"
+    }
+  }
+}
+
+// The lead being looked up: its open cell is marked.
+export activeRow = frame : sheetRow {
+  left: 1440px,
+  top: 132px,
+
+  emailCell {
+    fill[0].color: colors.color.dusk-pale,
+    border[0].color: colors.color.dusk,
+    border[0].width: 3px,
+
+    email {
+      contents: "Trying Mailfinch",
+      font-style: "Medium"
+    }
+
+    border[0].sides: .nil
+  }
+
+  numberCell {
+    fill[0].color: colors.color.dusk,
+
+    number {
+      fill[0].color: colors.color.ink,
+      contents: "4",
+      font-style: "SemiBold"
+    }
+  }
+
+  sourceCell {
+    source {
+      contents: ""
+    }
+  }
+}
+
+// A lead the run hasn't reached.
+export waitingRow = frame : sheetRow {
+  left: 1540px,
+  top: 196px,
+
+  costCell {
+    cost {
+      contents: ""
+    }
+  }
+
+  sourceCell {
+    source {
+      contents: ""
+    }
+  }
+
+  emailCell {
+    email {
+      contents: ""
+    }
+  }
+}

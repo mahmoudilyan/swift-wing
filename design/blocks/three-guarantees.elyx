@@ -1,0 +1,345 @@
+use "design/fonts/DMMono-Regular.ttf"
+
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+
+// One provider's share of the row's cost, for the cap chart. The bar starts where the last provider's ended.
+costStep = frame {
+  left: 0px,
+  top: -300px,
+  width: 346px,
+  height: 46px,
+  children: [stepProvider, stepPrice, bar],
+
+  stepProvider = text : styles.cell {
+    left: 0px,
+    top: 0px,
+    contents: "Rolodesk",
+    font-size: 16,
+    font-style: "Medium"
+  }
+
+  stepPrice = text : styles.cell {
+    top: 0px,
+    right: 0px,
+    contents: "$0.01",
+    font-size: 16
+  }
+
+  bar = frame {
+    left: 0px,
+    top: 26px,
+    width: 22px,
+    height: 14px,
+    fill: colors.color.sky
+  }
+}
+
+// Three columns, each showing one thing Swiftwing does when a run goes wrong.
+export threeGuarantees = frame {
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  layout: {stack: {direction: .column, item-gap: 52px}},
+  fill: colors.color.paper,
+  padding: [104px, 80px, 136px],
+  children: [guaranteesTitle, columns],
+
+  guaranteesTitle = text : styles.sectionTitle {
+    width: 1280px,
+    contents: "Built for the run that goes wrong"
+  }
+
+  columns = frame {
+    width: 1280px,
+    layout: {stack: {}},
+    children: [capColumn, crashColumn, hostColumn],
+
+    capColumn = frame {
+      width: 426px,
+      layout: {stack: {direction: .column, item-gap: 32px}},
+      children: [capChart, capCopy],
+
+      capChart = frame {
+        width: 426px,
+        height: 340px,
+        fill: colors.color.sky-pale,
+        children: [capLine, capLabel, step1, step2, step3, step4],
+
+        capLabel = text : styles.label {
+          top: 30px,
+          right: 134px,
+          contents: "Row cap $0.12"
+        }
+
+        capLine = frame {
+          left: 299px,
+          top: 28px,
+          width: 3px,
+          height: 284px,
+          fill: colors.color.dusk
+        }
+
+        step1 = frame : costStep {
+          left: 40px,
+          top: 72px
+        }
+
+        step2 = frame : costStep {
+          left: 40px,
+          top: 134px,
+
+          bar {
+            left: 22px,
+            width: 65px
+          }
+
+          stepProvider {
+            contents: "Mailfinch"
+          }
+
+          stepPrice {
+            contents: "$0.03"
+          }
+        }
+
+        step3 = frame : costStep {
+          left: 40px,
+          top: 196px,
+
+          bar {
+            left: 87px,
+            width: 108px
+          }
+
+          stepProvider {
+            contents: "Domainwise"
+          }
+
+          stepPrice {
+            contents: "$0.05"
+          }
+        }
+
+        step4 = frame : costStep {
+          left: 40px,
+          top: 258px,
+
+          bar {
+            border[0].color: colors.color.ink-soft,
+            fill[0].color: opacity(colors.color.paper, 0%),
+            border[0].width: 1.5px,
+            border[0].dash: [4px, 4px],
+            left: 195px,
+            width: 130px
+          }
+
+          stepPrice {
+            fill[0].color: colors.color.ink-soft,
+            contents: "$0.06"
+          }
+
+          stepProvider {
+            fill[0].color: colors.color.ink-soft,
+            contents: "Contactry, not called"
+          }
+        }
+      }
+
+      capCopy = frame {
+        width: 100%,
+        layout: {stack: {direction: .column, item-gap: 10px}},
+        padding: [0px, 44px, 0px, 0px],
+        children: [capTitle, capBody],
+
+        capTitle = text : styles.itemTitle {
+          width: 100%,
+          contents: "A waterfall with a cost cap"
+        }
+
+        capBody = text : styles.body {
+          width: 100%,
+          contents: "Put your providers in order and set the most a row may cost. Swiftwing stops before the call that would go over."
+        }
+      }
+    }
+
+    crashColumn = frame {
+      width: 428px,
+      layout: {stack: {direction: .column, item-gap: 32px}},
+      children: [crashChart, crashCopy],
+
+      crashChart = frame {
+        width: 428px,
+        height: 340px,
+        fill: colors.color.night,
+        children: [
+          listSize,
+          firstTrack,
+          firstRun,
+          crashMark,
+          handoff,
+          secondTrack,
+          secondRun,
+          crashTime,
+          crashRow,
+          resumeTime,
+          resumeRow
+        ],
+
+        listSize = text : styles.cell {
+          left: 40px,
+          top: 30px,
+          contents: "12,000 rows",
+          font-size: 16,
+          fill[0].color: colors.color.on-night-soft
+        }
+
+        firstTrack = frame {
+          left: 40px,
+          top: 76px,
+          width: 348px,
+          height: 22px,
+          fill: colors.color.night-raised
+        }
+
+        firstRun = frame {
+          left: 40px,
+          top: 76px,
+          width: 215px,
+          height: 22px,
+          fill: colors.color.paper
+        }
+
+        crashMark = frame {
+          left: 255px,
+          top: 68px,
+          width: 6px,
+          height: 38px,
+          fill: colors.color.miss-on-night
+        }
+
+        handoff = frame {
+          left: 257px,
+          top: 106px,
+          width: 2px,
+          height: 92px,
+          fill: colors.color.on-night-soft
+        }
+
+        crashTime = text : styles.cell {
+          left: 40px,
+          top: 116px,
+          contents: "02:14:38",
+          fill[0].color: colors.color.on-night-soft
+        }
+
+        crashRow = text : styles.label {
+          left: 40px,
+          top: 137px,
+          contents: "Crashed on row 7,413",
+          font-size: 18,
+          fill[0].color: colors.color.miss-on-night
+        }
+
+        secondTrack = frame {
+          left: 40px,
+          top: 198px,
+          width: 348px,
+          height: 22px,
+          fill: colors.color.night-raised
+        }
+
+        secondRun = frame {
+          left: 257px,
+          top: 198px,
+          width: 131px,
+          height: 22px,
+          fill: colors.color.dusk
+        }
+
+        resumeTime = text : styles.cell {
+          left: 257px,
+          top: 236px,
+          contents: "02:14:41",
+          fill[0].color: colors.color.on-night-soft
+        }
+
+        resumeRow = text : styles.label {
+          left: 257px,
+          top: 257px,
+          width: 131px,
+          contents: "Resumed on row 7,413",
+          font-size: 18,
+          fill[0].color: colors.color.dusk
+        }
+      }
+
+      crashCopy = frame {
+        width: 100%,
+        layout: {stack: {direction: .column, item-gap: 10px}},
+        padding: [0px, 44px, 0px, 0px],
+        children: [crashTitle, crashBody],
+
+        crashTitle = text : styles.itemTitle {
+          width: 100%,
+          contents: "Crash recovery, to the row"
+        }
+
+        crashBody = text : styles.body {
+          width: 100%,
+          contents: "Each step is saved before the next one starts. When a server restarts, the run carries on from the same row."
+        }
+      }
+    }
+
+    hostColumn = frame {
+      width: 426px,
+      layout: {stack: {direction: .column, item-gap: 32px}},
+      children: [terminal, hostCopy],
+
+      terminal = frame {
+        width: 426px,
+        height: 340px,
+        layout: {stack: {direction: .column, justify-content: .space-between}},
+        fill: colors.color.dusk-pale,
+        padding: [34px, 40px],
+        children: [commands, services],
+
+        commands = text {
+          fill: colors.color.ink,
+          contents: "$ gh repo clone mahmoudilyan/swift-wing\n$ cd swift-wing\n$ pnpm install\n$ pnpm dev",
+          font-size: 14.5,
+          font-family: "DM Mono",
+          font-style: "Regular",
+          line-height: 2.1
+        }
+      }
+
+      hostCopy = frame {
+        width: 100%,
+        layout: {stack: {direction: .column, item-gap: 10px}},
+        children: [hostTitle, hostBody],
+
+        hostTitle = text : styles.itemTitle {
+          width: 100%,
+          contents: "Open source, on your servers"
+        }
+
+        hostBody = text : styles.body {
+          width: 100%,
+          contents: "The code is public under AGPL-3.0. Host it yourself, bring your own provider keys, and keep every lead in your own database."
+        }
+      }
+    }
+  }
+
+  services = text {
+    fill: colors.color.ink-soft,
+    contents: "web     localhost:5173\napi     localhost:3001\nworker  waiting for rows",
+    font-size: 14.5,
+    font-family: "DM Mono",
+    font-style: "Regular",
+    line-height: 1.8
+  }
+}

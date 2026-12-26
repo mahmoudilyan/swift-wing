@@ -1,0 +1,223 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/switch.elyx" as switches
+import "design/assets/icons/lists.svg" as triggerIcon
+import "design/assets/icons/more.svg" as moreIcon
+import "design/assets/icons/ads.svg" as adsIcon
+import "design/components/segmented.elyx" as segments
+import "design/components/workflow-step.elyx" as steps
+import "design/assets/icons/branch.svg" as branchIcon
+import "design/assets/logos/hubspot.svg" as hubspotLogo
+import "design/components/phone-parts.elyx" as phones
+
+// One workflow at phone width, for watching it and turning it off. It shows one way through at a time.
+export phoneWorkflow = frame {
+  doc: "A workflow on a phone. Yes and No swap the steps below, since two ways don't fit side by side. Steps are added and changed on a bigger screen.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [topBar, stateLine, stepColumn, places],
+
+  topBar = frame : phones.phoneBar {
+    barAction {
+      barActionIcon {
+        contents: moreIcon
+      }
+    }
+
+    barNames {
+      barTitle {
+        contents: "Enrich and route new leads",
+        font-size: 18
+      }
+
+      barBack {
+        display: .visible
+      }
+    }
+  }
+
+  stateLine = frame {
+    width: 390px,
+    height: 56px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    border: {color: colors.color.rule-soft, sides: .bottom},
+    padding: [0px, lengths.space.l],
+    children: [stateWords, inUse],
+
+    stateWords = text : styles.denseCell {
+      contents: "120 leads and 897 credits this month",
+      fill[0].color: colors.color.ink-soft
+    }
+
+    inUse = frame : switches.onSwitch {}
+  }
+
+  stepColumn = frame {
+    width: 390px,
+    height: 668px,
+    layout: {stack: {direction: .column}},
+    fill: colors.color.wash,
+    overflow: .scroll,
+    padding: [20px, lengths.space.l],
+    children: [
+      trigger,
+      gap1,
+      findEmail,
+      gap2,
+      checkEmail,
+      gap3,
+      answers,
+      gap4,
+      addToAds,
+      gap5,
+      sendToCrm
+    ],
+
+    trigger = frame : steps.workflowStep {
+      width: 358px,
+
+      stepBody {
+        stepIcon {
+          contents: triggerIcon
+        }
+
+        stepNames {
+          stepName {
+            contents: "When a lead joins a list"
+          }
+
+          stepNote {
+            contents: "Clinic owners, north west"
+          }
+        }
+      }
+    }
+
+    gap1 = frame : phoneGap {}
+
+    findEmail = frame : steps.workflowStep {
+      width: 358px
+    }
+
+    gap2 = frame : phoneGap {}
+
+    checkEmail = frame : steps.workflowStep {
+      width: 358px,
+
+      stepBody {
+        stepIcon {
+          contents: branchIcon
+        }
+
+        stepNames {
+          stepName {
+            contents: "If / else"
+          }
+
+          stepNote {
+            contents: "Verified email and a job title"
+          }
+        }
+      }
+    }
+
+    gap3 = frame : phoneGap {}
+
+    answers = frame : segments.segmentedControl {
+      width: 358px,
+      height: 44px,
+
+      firstSegment {
+        width: 175px,
+        height: 38px,
+
+        segmentLabel {
+          contents: "Yes, 96"
+        }
+      }
+
+      secondSegment {
+        width: 175px,
+        height: 38px,
+
+        segmentLabel {
+          contents: "No, 24"
+        }
+      }
+    }
+
+    gap4 = frame : phoneGap {}
+
+    addToAds = frame : steps.workflowStep {
+      width: 358px,
+
+      stepBody {
+        stepIcon {
+          contents: adsIcon
+        }
+
+        stepNames {
+          stepName {
+            contents: "Add to ad audience"
+          }
+
+          stepNote {
+            contents: "Verified contacts"
+          }
+        }
+      }
+
+      stepCount {
+        contents: "96"
+      }
+    }
+
+    gap5 = frame : phoneGap {}
+
+    sendToCrm = frame : steps.workflowStep {
+      width: 358px,
+
+      stepBody {
+        stepIcon {
+          contents: hubspotLogo
+        }
+
+        stepNames {
+          stepName {
+            contents: "Send to HubSpot"
+          }
+
+          stepNote {
+            contents: "Create or update a contact"
+          }
+        }
+      }
+
+      stepCount {
+        contents: "96"
+      }
+    }
+
+    phoneGap = frame {
+      width: 358px,
+      height: 24px,
+      children: gapLine,
+
+      gapLine = frame {
+        left: 178px,
+        top: 0px,
+        width: 2px,
+        height: 24px,
+        fill: colors.color.rule
+      }
+    }
+  }
+
+  places = frame : phones.workflowsPhoneTabs {}
+}

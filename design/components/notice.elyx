@@ -1,0 +1,55 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/failed.svg" as failedIcon
+import "design/components/toolbar-button.elyx" as buttons
+
+// A problem that needs someone, across the top of the content it affects. One sentence on what happened, one on what it means, and the way out.
+export notice = frame {
+  left: 0px,
+  top: 0px,
+  width: 1232px,
+  height: 52px,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: lengths.space.l
+    }
+  },
+  fill: colors.color.wash,
+  border: {color: colors.color.rule-soft, sides: .top},
+  padding: [0px, lengths.space.l],
+  children: [noticeWords, noticeAction],
+
+  noticeWords = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+    children: [noticeIcon, noticeTitle, noticeText],
+
+    noticeIcon = asset {
+      width: lengths.size.icon,
+      height: lengths.size.icon,
+      fill: colors.status.failed,
+      contents: failedIcon
+    }
+
+    noticeTitle = text : styles.controlLabel {
+      contents: "Meta signed you out"
+    }
+
+    noticeText = text : styles.denseCell {
+      contents: "2 audiences stopped updating on 24 December.",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  noticeAction = frame : buttons.toolbarButton {
+    buttonIcon {
+      display: .none
+    }
+
+    buttonLabel {
+      contents: "Sign in to Meta again"
+    }
+  }
+}

@@ -1,0 +1,137 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/status-badge.elyx" as badges
+import "design/assets/icons/dash.svg" as offIcon
+import "design/components/phone-parts.elyx" as phones
+
+// Workflows at phone width.
+export phoneWorkflows = frame {
+  doc: "Workflows on a phone. The state line says what needs somebody before anything else.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [topBar, workflowRows, places],
+
+  topBar = frame : phones.phoneBar {
+    barAction {
+      display: .none
+    }
+
+    barNames {
+      barTitle {
+        contents: "Workflows"
+      }
+    }
+  }
+
+  workflowRows = frame {
+    width: 390px,
+    height: 724px,
+    layout: {stack: {direction: .column}},
+    overflow: .scroll,
+    children: [route, freshAds, callList, weekly, tidy],
+
+    route = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Enrich and route new leads"
+        }
+
+        rowNote {
+          contents: "A lead joins Clinic owners"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "Finished, 4 minutes ago"
+          }
+        }
+      }
+    }
+
+    freshAds = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Keep ad audiences fresh"
+        }
+
+        rowNote {
+          contents: "Every day at 06:00"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "Finished, 06:00 today"
+          }
+        }
+      }
+    }
+
+    callList = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.failedBadge)
+        rowState {
+          badgeLabel {
+            contents: "Failed, Slack signed out"
+          }
+        }
+
+        rowNote {
+          contents: "A work email lookup finds nothing"
+        }
+
+        rowTitle {
+          contents: "Call the ones with no email"
+        }
+      }
+    }
+
+    weekly = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Weekly handover to sales"
+        }
+
+        rowNote {
+          contents: "Every Monday at 08:00"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "Finished, 21 Dec"
+          }
+        }
+      }
+    }
+
+    tidy = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          fill[0].color: colors.color.ink-soft,
+          contents: "Tidy up after a trade show"
+        }
+
+        rowState {
+          mark {
+            markIcon {
+              contents: offIcon
+            }
+          }
+
+          badgeLabel {
+            contents: "Off"
+          }
+        }
+
+        rowNote {
+          contents: "Started by hand"
+        }
+      }
+    }
+  }
+
+  places = frame : phones.workflowsPhoneTabs {}
+}

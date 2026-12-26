@@ -1,0 +1,216 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/brand.elyx" as brands
+import "design/components/text-field.elyx" as fields
+import "design/assets/logos/google.svg" as googleLogo
+
+// Signing in. The form is Clerk's, dressed in the app's own fields and buttons.
+export signIn = frame {
+  doc: "Sign in. Clerk runs the form, so its errors and extra steps, such as a code by email, show in the same place.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [formSide, wingSide],
+
+  formSide = frame {
+    width: 640px,
+    height: 900px,
+    layout: {stack: {direction: .column, justify-content: .space-between}},
+    padding: [40px, 80px],
+    children: [authBrand, authForm, authNote],
+
+    authBrand = frame : brands.inkBrand {}
+
+    authForm = frame {
+      width: 360px,
+      layout: {stack: {direction: .column, item-gap: 20px}},
+      children: [
+        authTitle,
+        withGoogle,
+        orLine,
+        nameField,
+        emailField,
+        passwordField,
+        continueAction,
+        otherWay
+      ],
+
+      authTitle = text : styles.itemTitle {
+        contents: "Sign in",
+        font-size: 28,
+        line-height: 0
+      }
+
+      withGoogle = frame : buttons.toolbarButton {
+        width: 360px,
+        height: 40px,
+
+        buttonIcon {
+          contents: googleLogo,
+          sizing: .fit
+        }
+
+        buttonLabel {
+          contents: "Continue with Google"
+        }
+      }
+
+      orLine = frame {
+        width: 360px,
+        layout: {stack: {justify-content: .space-between, align-items: .center}},
+        children: [orLeft, orWord, orRight],
+
+        orLeft = frame {
+          width: 160px,
+          height: 1px,
+          fill: colors.color.rule
+        }
+
+        orWord = text : styles.denseNote {
+          contents: "or"
+        }
+
+        orRight = frame {
+          width: 160px,
+          height: 1px,
+          fill: colors.color.rule
+        }
+      }
+
+      nameField = frame : fields.textField {
+        width: 360px,
+        display: .none,
+
+        fieldBox {
+          height: 40px,
+
+          fieldValue {
+            contents: "Ines Falk"
+          }
+        }
+
+        fieldLabel {
+          contents: "Name"
+        }
+      }
+
+      emailField = frame : fields.textField {
+        width: 360px,
+
+        fieldBox {
+          height: 40px,
+
+          fieldValue {
+            contents: "ines@kestrelrobotics.com"
+          }
+        }
+
+        fieldLabel {
+          contents: "Work email"
+        }
+      }
+
+      passwordField = frame : fields.textField {
+        width: 360px,
+
+        fieldBox {
+          height: 40px,
+
+          fieldValue {
+            contents: "••••••••••••"
+          }
+        }
+
+        fieldLabel {
+          contents: "Password"
+        }
+
+        fieldNote {
+          contents: "At least 8 characters."
+        }
+      }
+
+      continueAction = frame : buttons.primaryToolbarButton {
+        width: 360px,
+        height: 40px,
+
+        buttonIcon {
+          display: .none
+        }
+
+        menuIcon {
+          display: .none
+        }
+
+        buttonLabel {
+          contents: "Sign in"
+        }
+      }
+
+      otherWay = frame {
+        layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+        children: [otherQuestion, otherLink],
+
+        otherQuestion = text : styles.denseCell {
+          contents: "New to Swiftwing?",
+          fill[0].color: colors.color.ink-soft
+        }
+
+        otherLink = text : styles.controlLabel {
+          contents: "Create an account",
+          underline: .single
+        }
+      }
+    }
+
+    authNote = text : styles.denseNote {
+      contents: "Forgot your password? We can email you a code instead."
+    }
+  }
+
+  wingSide = frame {
+    width: 800px,
+    height: 900px,
+    fill: {
+      linear-gradient: {
+        angle: 180deg,
+        stops: [stop(0%, colors.color.sky-high), stop(100%, colors.color.sky)]
+      }
+    },
+    overflow: .clip,
+    children: [lowFeather, middleFeather, topFeather],
+
+    topFeather = frame {
+      left: 90px,
+      top: 330px,
+      width: 1100px,
+      height: 150px,
+      transform: [0.961, 0.276, 0, -0.215, 0.75, 0],
+      fill: colors.color.dusk
+    }
+
+    middleFeather = frame {
+      left: 150px,
+      top: 500px,
+      width: 820px,
+      height: 150px,
+      transform: [0.961, 0.276, 0, -0.215, 0.75, 0],
+      fill: colors.color.paper
+    }
+
+    lowFeather = frame {
+      left: 210px,
+      top: 670px,
+      width: 520px,
+      height: 150px,
+      transform: [0.961, 0.276, 0, -0.215, 0.75, 0],
+      fill: colors.color.night
+    }
+  }
+}

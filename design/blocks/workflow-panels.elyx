@@ -1,0 +1,844 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/assets/icons/dash.svg" as dashIcon
+import "design/assets/icons/retry.svg" as retryIcon
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/play.svg" as playIcon
+import "design/components/search-field.elyx" as fields
+import "design/assets/icons/plus.svg" as plusIcon
+import "design/assets/icons/lists.svg" as listsIcon
+import "design/assets/icons/history.svg" as waitIcon
+import "design/assets/icons/account.svg" as personIcon
+import "design/components/select-field.elyx" as selects
+import "design/assets/icons/ads.svg" as adsIcon
+import "design/components/fact-row.elyx" as facts
+import "design/components/side-panel.elyx" as panels
+import "design/components/rule-row.elyx" as rules
+import "design/assets/icons/add-to-list.svg" as listIcon
+import "design/assets/icons/branch.svg" as branchIcon
+import "design/assets/icons/phone.svg" as phoneIcon
+import "design/assets/logos/hubspot.svg" as hubspotLogo
+import "design/assets/icons/trash.svg" as trashIcon
+import "design/assets/icons/mail.svg" as mailIcon
+import "design/assets/icons/company.svg" as companyIcon
+import "design/assets/icons/webhook.svg" as webhookIcon
+import "design/assets/logos/slack.svg" as slackLogo
+
+// Settings of an If / else step. It uses the same rules as the list builder, on two lines each to fit.
+export branchPanel = frame : panels.sidePanel {
+  left: 0px,
+  top: 0px,
+  height: 788px,
+  overrides: [
+    insert(ruleSection, after = panels.sidePanel.panelHeader),
+    insert(pathSection, after = ruleSection),
+    insert(removeSection, after = pathSection)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelNote {
+        contents: "Sends each lead one of two ways"
+      }
+
+      panelTitle {
+        contents: "If / else"
+      }
+    }
+  }
+
+  ruleSection = frame : panels.panelSection {
+    layout.stack.item-gap: lengths.space.m,
+    overrides: [
+      insert(emailRule, after = panels.panelSection.sectionTitle),
+      insert(joinLine, after = emailRule),
+      insert(sizeRule, after = joinLine),
+      insert(addPanelRule, after = sizeRule)
+    ],
+
+    sectionTitle {
+      contents: "Yes, when"
+    }
+
+    emailRule = frame : rules.panelRule {}
+
+    joinLine = frame {
+      layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+      children: [joinChoice, joinNote],
+
+      joinChoice = frame : selects.selectField {
+        width: 80px,
+
+        selectedValue {
+          contents: "and"
+        }
+      }
+
+      joinNote = text : styles.denseNote {
+        contents: "both have to be true"
+      }
+    }
+
+    sizeRule = frame : rules.panelRule {
+      panelRuleLine {
+        panelRuleValue {
+          selectedValue {
+            contents: "Empty"
+          }
+        }
+
+        panelRuleOperator {
+          selectedValue {
+            contents: "is not"
+          }
+        }
+      }
+
+      panelRuleField {
+        selectedValue {
+          contents: "Job title"
+        }
+      }
+    }
+
+    addPanelRule = frame : buttons.toolbarButton {
+      buttonIcon {
+        contents: plusIcon
+      }
+
+      buttonLabel {
+        contents: "Add rule"
+      }
+    }
+  }
+
+  pathSection = frame : panels.panelSection {
+    overrides: [
+      insert(yesFact, after = panels.panelSection.sectionTitle),
+      insert(noFact, after = yesFact)
+    ],
+
+    sectionTitle {
+      contents: "This month"
+    }
+
+    yesFact = frame : facts.factRow {
+      factValue {
+        contents: "96 leads"
+      }
+
+      factName {
+        contents: "Yes"
+      }
+    }
+
+    noFact = frame : facts.factRow {
+      factValue {
+        contents: "24 leads"
+      }
+
+      factName {
+        contents: "No"
+      }
+    }
+  }
+
+  removeSection = frame : panels.panelSection {
+    overrides: [insert(removeStep, after = panels.panelSection.sectionTitle)],
+
+    sectionTitle {
+      display: .none
+    }
+
+    removeStep = frame : buttons.quietToolbarButton {
+      buttonIcon {
+        contents: trashIcon
+      }
+
+      buttonLabel {
+        contents: "Remove step"
+      }
+    }
+  }
+}
+
+// A step that can be added. The whole line can be pressed, or dragged onto the canvas.
+export stepChoice = frame {
+  left: 800px,
+  top: 0px,
+  width: 308px,
+  height: 44px,
+  layout: {stack: {align-items: .center, item-gap: lengths.space.m}},
+  corner-radius: lengths.radius.control,
+  padding: 0px,
+  children: [choiceIcon, choiceNames],
+
+  choiceIcon = asset {
+    width: lengths.size.icon,
+    height: lengths.size.icon,
+    fill: colors.color.ink,
+    contents: mailIcon,
+    sizing: .fit
+  }
+
+  choiceNames = frame {
+    layout: {stack: {direction: .column, item-gap: 1px}},
+    children: [choiceName, choiceNote],
+
+    choiceName = text : styles.denseCell {
+      contents: "Find work email",
+      font-style: "Medium"
+    }
+
+    choiceNote = text : styles.denseNote {
+      contents: "Up to 9 credits a lead"
+    }
+  }
+}
+
+// Opens from a plus on the canvas. Pressing a step puts it there and opens its settings.
+export addStepPanel = frame : panels.sidePanel {
+  left: 400px,
+  top: 0px,
+  height: 788px,
+  overrides: [
+    insert(searchPart, after = panels.sidePanel.panelHeader),
+    insert(lookUpGroup, after = searchPart),
+    insert(decideGroup, after = lookUpGroup),
+    insert(sendGroup, after = decideGroup)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelNote {
+        contents: "After Add to ad audience"
+      }
+
+      panelTitle {
+        contents: "Add a step"
+      }
+    }
+
+    padding-bottom: lengths.space.s
+  }
+
+  searchPart = frame {
+    width: 100%,
+    layout: {stack: {}},
+    padding: [0px, lengths.space.l, lengths.space.m],
+    children: stepSearch,
+
+    stepSearch = frame : fields.focusSearchField {
+      width: 308px,
+
+      placeholder {
+        contents: "Search steps"
+      }
+    }
+  }
+
+  lookUpGroup = frame : panels.panelSection {
+    padding-top: lengths.space.m,
+    padding-bottom: lengths.space.xs,
+    layout.stack.item-gap: 0,
+    overrides: [
+      insert(emailChoice, after = panels.panelSection.sectionTitle),
+      insert(phoneChoice, after = emailChoice),
+      insert(domainChoice, after = phoneChoice),
+      insert(titleChoice, after = domainChoice)
+    ],
+
+    sectionTitle {
+      left: 8px,
+      contents: "Look up"
+    }
+
+    emailChoice = frame : stepChoice {}
+
+    phoneChoice = frame : stepChoice {
+      choiceIcon {
+        contents: phoneIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "Find phone"
+        }
+
+        choiceNote {
+          contents: "Up to 15 credits a lead"
+        }
+      }
+    }
+
+    domainChoice = frame : stepChoice {
+      choiceIcon {
+        contents: companyIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "Find company domain"
+        }
+
+        choiceNote {
+          contents: "Up to 6 credits a lead"
+        }
+      }
+    }
+
+    titleChoice = frame : stepChoice {
+      choiceIcon {
+        contents: personIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "Find job title"
+        }
+
+        choiceNote {
+          contents: "4 credits a lead"
+        }
+      }
+    }
+  }
+
+  decideGroup = frame : panels.panelSection {
+    padding-top: lengths.space.m,
+    padding-bottom: lengths.space.xs,
+    layout.stack.item-gap: 0,
+    overrides: [
+      insert(ifChoice, after = panels.panelSection.sectionTitle),
+      insert(waitChoice, after = ifChoice)
+    ],
+
+    sectionTitle {
+      contents: "Decide"
+    }
+
+    ifChoice = frame : stepChoice {
+      choiceIcon {
+        contents: branchIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "If / else"
+        }
+
+        choiceNote {
+          contents: "Two ways on, by your rules"
+        }
+      }
+    }
+
+    waitChoice = frame : stepChoice {
+      choiceIcon {
+        contents: waitIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "Wait"
+        }
+
+        choiceNote {
+          contents: "For a time, or until a day"
+        }
+      }
+    }
+  }
+
+  sendGroup = frame : panels.panelSection {
+    padding-top: lengths.space.m,
+    padding-bottom: lengths.space.xs,
+    layout.stack.item-gap: 0,
+    overrides: [
+      insert(adsChoice, after = panels.panelSection.sectionTitle),
+      insert(hubspotChoice, after = adsChoice),
+      insert(slackChoice, after = hubspotChoice),
+      insert(webhookChoice, after = slackChoice),
+      insert(listChoice, after = webhookChoice)
+    ],
+
+    sectionTitle {
+      contents: "Send on"
+    }
+
+    adsChoice = frame : stepChoice {
+      choiceIcon {
+        contents: adsIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "Add to ad audience"
+        }
+
+        choiceNote {
+          contents: "LinkedIn, Meta or Google Ads"
+        }
+      }
+    }
+
+    hubspotChoice = frame : stepChoice {
+      choiceIcon {
+        contents: hubspotLogo
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "Send to HubSpot"
+        }
+
+        choiceNote {
+          contents: "Create or update a contact"
+        }
+      }
+    }
+
+    slackChoice = frame : stepChoice {
+      choiceIcon {
+        contents: slackLogo
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "Post to Slack"
+        }
+
+        choiceNote {
+          contents: "One message, or one a lead"
+        }
+      }
+    }
+
+    webhookChoice = frame : stepChoice {
+      choiceIcon {
+        contents: webhookIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "Call a webhook"
+        }
+
+        choiceNote {
+          contents: "Sends the lead as JSON"
+        }
+      }
+    }
+
+    listChoice = frame : stepChoice {
+      choiceIcon {
+        contents: listIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "Add to list"
+        }
+
+        choiceNote {
+          contents: "Or take out of one"
+        }
+      }
+    }
+  }
+}
+
+// Opens on a step where some leads didn't get through: why, which ones, and one button to send them again.
+export failedStepPanel = frame : panels.sidePanel {
+  left: 1200px,
+  top: 0px,
+  height: 788px,
+  overrides: [
+    insert(reasonSection, after = panels.sidePanel.panelHeader),
+    insert(leadSection, after = reasonSection),
+    insert(retrySection, after = leadSection)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelNote {
+        contents: "6 of 96 leads refused"
+      }
+
+      panelTitle {
+        contents: "Send to HubSpot"
+      }
+    }
+  }
+
+  reasonSection = frame : panels.panelSection {
+    overrides: [
+      insert(reasonText, after = panels.panelSection.sectionTitle),
+      insert(fixField, after = reasonText)
+    ],
+
+    sectionTitle {
+      contents: "HubSpot needs a country"
+    }
+
+    reasonText = text : styles.denseCell {
+      width: 308px,
+      contents: "These leads have none, and your HubSpot account requires one. Fill the column in, or send a fixed value.",
+      line-height: 1.45,
+      fill[0].color: colors.color.ink-soft
+    }
+
+    fixField = frame : buttons.toolbarButton {
+      buttonIcon {
+        display: .none
+      }
+
+      buttonLabel {
+        contents: "Change what is sent"
+      }
+    }
+  }
+
+  leadSection = frame : panels.panelSection {
+    overrides: [
+      insert(lead1, after = panels.panelSection.sectionTitle),
+      insert(lead2, after = lead1),
+      insert(lead3, after = lead2),
+      insert(lead4, after = lead3),
+      insert(lead5, after = lead4),
+      insert(lead6, after = lead5)
+    ],
+
+    sectionTitle {
+      contents: "Leads that didn't arrive"
+    }
+
+    lead1 = frame : facts.factRow {
+      factValue {
+        contents: "Brookfield Physio"
+      }
+
+      factName {
+        contents: "Helen Strand"
+      }
+    }
+
+    lead2 = frame : facts.factRow {
+      factValue {
+        contents: "Lune Valley Dental"
+      }
+
+      factName {
+        contents: "Imran Qureshi"
+      }
+    }
+
+    lead3 = frame : facts.factRow {
+      factValue {
+        contents: "Fylde Eye Clinic"
+      }
+
+      factName {
+        contents: "Moira Tattersall"
+      }
+    }
+
+    lead4 = frame : facts.factRow {
+      factValue {
+        contents: "Marple Vets"
+      }
+
+      factName {
+        contents: "Gwen Pryce"
+      }
+    }
+
+    lead5 = frame : facts.factRow {
+      factValue {
+        contents: "Salford Skin Clinic"
+      }
+
+      factName {
+        contents: "Adebayo Coker"
+      }
+    }
+
+    lead6 = frame : facts.factRow {
+      factValue {
+        contents: "Ormskirk Orthodontics"
+      }
+
+      factName {
+        contents: "Rosalind Hesketh"
+      }
+    }
+  }
+
+  retrySection = frame : panels.panelSection {
+    overrides: [insert(retryLeads, after = panels.panelSection.sectionTitle)],
+
+    sectionTitle {
+      display: .none
+    }
+
+    retryLeads = frame : buttons.toolbarButton {
+      buttonIcon {
+        contents: retryIcon
+      }
+
+      buttonLabel {
+        contents: "Send 6 leads again"
+      }
+    }
+  }
+}
+
+// What one lead went through in a test. Lookups are real and use credits, and nothing is sent anywhere.
+export testPanel = frame : panels.sidePanel {
+  left: 1600px,
+  top: 0px,
+  height: 788px,
+  overrides: [
+    insert(testLead, after = panels.sidePanel.panelHeader),
+    insert(testSteps, after = testLead),
+    insert(testTotal, after = testSteps)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelNote {
+        contents: "Nothing is sent or saved"
+      }
+
+      panelTitle {
+        contents: "Test with a lead"
+      }
+    }
+  }
+
+  testLead = frame : panels.panelSection {
+    overrides: [
+      insert(leadChoice, after = panels.panelSection.sectionTitle),
+      insert(testAgain, after = leadChoice)
+    ],
+
+    sectionTitle {
+      contents: "Lead"
+    }
+
+    leadChoice = frame : selects.selectField {
+      width: 308px,
+
+      selectedValue {
+        contents: "Helen Strand, Brookfield Physio"
+      }
+    }
+
+    testAgain = frame : buttons.toolbarButton {
+      buttonIcon {
+        contents: retryIcon
+      }
+
+      buttonLabel {
+        contents: "Test again"
+      }
+    }
+  }
+
+  testSteps = frame : panels.panelSection {
+    layout.stack.item-gap: lengths.space.m,
+    overrides: [
+      insert(emailResult, after = panels.panelSection.sectionTitle),
+      insert(branchResult, after = emailResult),
+      insert(adsResult, after = branchResult),
+      insert(crmResult, after = adsResult)
+    ],
+
+    sectionTitle {
+      contents: "What happened"
+    }
+
+    emailResult = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Found h.strand@brookfieldphysio.com"
+      }
+    }
+
+    branchResult = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Verified, so it took Yes"
+      }
+    }
+
+    adsResult = frame : badges.noMatchBadge {
+      badgeLabel {
+        contents: "Would join Verified contacts"
+      }
+    }
+
+    crmResult = frame : badges.noMatchBadge {
+      badgeLabel {
+        contents: "Would update a HubSpot contact"
+      }
+    }
+  }
+
+  testTotal = frame : panels.panelSection {
+    overrides: [
+      insert(testTime, after = panels.panelSection.sectionTitle),
+      insert(testCost, after = testTime)
+    ],
+
+    sectionTitle {
+      display: .none
+    }
+
+    testTime = frame : facts.factRow {
+      factName {
+        contents: "Time"
+      }
+
+      factValue {
+        contents: "3.4 s"
+      }
+    }
+
+    testCost = frame : facts.totalFactRow {}
+  }
+}
+
+// Opens on a new workflow. The start decides which leads go through and when.
+export startPanel = frame : panels.sidePanel {
+  left: 2000px,
+  top: 0px,
+  height: 788px,
+  overrides: [
+    insert(leadStarts, after = panels.sidePanel.panelHeader),
+    insert(timeStarts, after = leadStarts)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelNote {
+        contents: "Every workflow has one start"
+      }
+
+      panelTitle {
+        contents: "What starts it?"
+      }
+    }
+  }
+
+  leadStarts = frame : panels.panelSection {
+    padding-top: lengths.space.m,
+    padding-bottom: lengths.space.xs,
+    layout.stack.item-gap: 0,
+    overrides: [
+      insert(joinsChoice, after = panels.panelSection.sectionTitle),
+      insert(foundChoice, after = joinsChoice),
+      insert(nothingChoice, after = foundChoice)
+    ],
+
+    sectionTitle {
+      contents: "Something happens to a lead"
+    }
+
+    joinsChoice = frame : stepChoice {
+      choiceIcon {
+        contents: listsIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "A lead joins a list"
+        }
+
+        choiceNote {
+          contents: "By import, search or a live list"
+        }
+      }
+    }
+
+    foundChoice = frame : stepChoice {
+      choiceIcon {
+        contents: mailIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "A value is found"
+        }
+
+        choiceNote {
+          contents: "In an enrichment column you pick"
+        }
+      }
+    }
+
+    nothingChoice = frame : stepChoice {
+      choiceIcon {
+        contents: dashIcon
+      }
+
+      choiceNames {
+        choiceNote {
+          contents: "No email, phone or other value"
+        }
+
+        choiceName {
+          contents: "A lookup finds nothing"
+        }
+      }
+    }
+  }
+
+  timeStarts = frame : panels.panelSection {
+    padding-top: lengths.space.m,
+    padding-left: lengths.space.l,
+    padding-bottom: lengths.space.xs,
+    padding-right: lengths.space.l,
+    layout.stack.item-gap: 0,
+    overrides: [
+      insert(scheduleChoice, after = panels.panelSection.sectionTitle),
+      insert(handChoice, after = scheduleChoice)
+    ],
+
+    sectionTitle {
+      contents: "You decide when"
+    }
+
+    scheduleChoice = frame : stepChoice {
+      choiceIcon {
+        contents: waitIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "On a schedule"
+        }
+
+        choiceNote {
+          contents: "Every day, week or month"
+        }
+      }
+    }
+
+    handChoice = frame : stepChoice {
+      choiceIcon {
+        contents: playIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "By hand"
+        }
+
+        choiceNote {
+          contents: "From a list, on the leads you select"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+import "design/tokens/colors.elyx" as colors
+import "design/assets/icons/failed.svg" as failedIcon
+import "design/components/workflow-step.elyx" as steps
+import "design/blocks/workflow-panels.elyx" as panels
+import "design/screens/workflow-builder.elyx" as builders
+
+// A step let some leads down. The rest went on.
+export workflowFailed = frame : builders.workflowBuilder {
+  doc: "Workflow builder with a failed step. HubSpot refused 6 leads, so the step is marked and its panel says why, which leads, and how to send them again. The other 90 went through.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    workflowStatus {
+      runProgress {
+        runIcon {
+          fill[0].color: colors.status.failed,
+          contents: failedIcon
+        }
+
+        leadsDone {
+          contents: "The other 90 went through"
+        }
+
+        runTitle {
+          contents: "6 leads stopped at Send to HubSpot"
+        }
+      }
+    }
+
+    builder {
+      overrides: [
+        insert(
+          failure,
+          after = builders.workflowBuilder.main.builder.stepSettings
+        )
+      ],
+
+      steps {
+        sendToCrm {
+          border[0].color: colors.status.failed,
+
+          stepBody {
+            stepIcon {
+              fill[0].color: colors.status.failed,
+              contents: failedIcon
+            }
+
+            stepNames {
+              stepNote {
+                contents: "6 of 96 refused"
+              }
+            }
+          }
+        }
+
+        @with-variant(steps.workflowStep)
+        checkEmail {}
+      }
+
+      stepSettings {
+        display: .none
+      }
+    }
+  }
+
+  failure = frame : panels.failedStepPanel {
+    border[1].color: colors.color.rule-soft,
+    border[1].sides: .top
+  }
+}

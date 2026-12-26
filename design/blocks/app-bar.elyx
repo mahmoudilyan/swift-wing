@@ -1,0 +1,91 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/brand.elyx" as brands
+
+// A place in the app. This base is a place you aren't in.
+@variants(currentNavItem)
+navItem = frame {
+  left: 0px,
+  top: 100px,
+  height: lengths.size.control,
+  layout: {stack: {align-items: .center}},
+  fill: opacity(colors.color.paper, 0%),
+  corner-radius: lengths.radius.control,
+  padding: [0px, lengths.space.m],
+  children: navLabel,
+
+  navLabel = text : styles.controlLabel {
+    contents: "Run history",
+    fill[0].color: colors.color.paper
+  }
+}
+
+// The place you are in.
+currentNavItem = frame : navItem {
+  left: 120px,
+  top: 100px,
+  fill[0].color: colors.color.paper,
+
+  navLabel {
+    fill[0].color: colors.color.sky-high,
+    contents: "Lists"
+  }
+}
+
+// Bar at the top of every screen in the app.
+export appBar = frame {
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: lengths.size.bar,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  fill: colors.color.sky-high,
+  padding: [0px, lengths.space.l],
+  children: [places, account],
+
+  places = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.xl}},
+    children: [appBrand, placeLinks],
+
+    appBrand = frame : brands.compactBrand {}
+
+    placeLinks = frame {
+      layout: {stack: {align-items: .center, item-gap: lengths.space.xs}},
+      children: [lists, runs],
+
+      lists = frame : currentNavItem {}
+
+      runs = frame : navItem {
+        navLabel {
+          contents: "Run history"
+        }
+      }
+    }
+  }
+
+  account = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.m}},
+    children: [workspaceName, avatar],
+
+    workspaceName = text : styles.denseCell {
+      contents: "Kestrel Robotics",
+      fill[0].color: colors.color.on-sky-soft
+    }
+
+    avatar = frame {
+      width: 28px,
+      height: 28px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: colors.color.sky-line,
+      corner-radius: 14px,
+      children: initials,
+
+      initials = text : styles.controlLabel {
+        contents: "IF",
+        font-size: 12,
+        fill[0].color: colors.color.sky-high
+      }
+    }
+  }
+}

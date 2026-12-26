@@ -1,0 +1,43 @@
+// Gaps and padding in the app.
+export space = tokens {
+  xs: 4,
+  s: 8,
+  m: 12,
+  l: 16,
+  xl: 24
+}
+
+export size = tokens {
+  icon: 16,
+  badge-icon: 14,
+  control: 32,
+  row: 32,
+  header-row: 36,
+  bar: 52,
+  title-bar: 60,
+  step-row: 72,
+  step-gap: 56,
+  marker: 24,
+  side-nav: 208
+}
+
+// Corner radii. The sheet itself has none.
+export radius = tokens {
+  badge: 3,
+  control: 6
+}
+
+export column = tokens {
+  number: 44,
+  lead-name: 160,
+  company: 176,
+  job-title: 208,
+  work-email: 304,
+  phone: 252,
+  cost: 88
+}
+
+export step-column = tokens {
+  in-use: 88,
+  move-on: 216
+}

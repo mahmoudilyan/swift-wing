@@ -1,0 +1,87 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/segmented.elyx" as tabs
+
+// The pages of settings, under the title line. This base is on Workspace.
+@variants(planTabs, accountTabs)
+export settingsTabs = frame {
+  left: 0px,
+  top: 0px,
+  width: 1232px,
+  height: 48px,
+  layout: {stack: {item-gap: lengths.space.xl}},
+  fill: colors.color.paper,
+  border: {color: colors.color.rule-soft, sides: .bottom},
+  padding: [0px, lengths.space.l],
+  children: [workspaceTab, planTab, accountsTab],
+
+  workspaceTab = frame : tabs.currentTab {}
+
+  planTab = frame : tabs.tab {
+    tabLabel {
+      contents: "Plan and credits"
+    }
+  }
+
+  accountsTab = frame : tabs.tab {
+    tabLabel {
+      contents: "Connected accounts"
+    }
+  }
+}
+
+export planTabs = frame : settingsTabs {
+  left: 0px,
+  top: 80px,
+
+  @with-variant(tabs.currentTab)
+  planTab {}
+
+  @with-variant(tabs.tab)
+  workspaceTab {}
+}
+
+export accountTabs = frame : settingsTabs {
+  left: 0px,
+  top: 160px,
+
+  @with-variant(tabs.currentTab)
+  accountsTab {}
+
+  @with-variant(tabs.tab)
+  workspaceTab {}
+}
+
+// One subject in settings: what it is on the left, its fields on the right. Insert them in settingFields.
+export settingPart = frame {
+  left: 0px,
+  top: 260px,
+  width: 1232px,
+  layout: {stack: {item-gap: 40px}},
+  border: {color: colors.color.rule-soft, sides: .bottom},
+  padding: [lengths.space.xl, lengths.space.l],
+  children: [settingNames, settingFields],
+
+  settingNames = frame {
+    width: 280px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+    children: [settingTitle, settingNote],
+
+    settingTitle = text : styles.controlLabel {
+      contents: "Workspace"
+    }
+
+    settingNote = text : styles.denseCell {
+      width: 100%,
+      contents: "What it is called in the app and on invoices.",
+      line-height: 1.45,
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  settingFields = frame {
+    width: 480px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.l}}
+  }
+}

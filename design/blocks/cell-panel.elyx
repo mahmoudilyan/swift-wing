@@ -1,0 +1,85 @@
+import "design/components/type.elyx" as styles
+import "design/components/fact-row.elyx" as facts
+import "design/components/side-panel.elyx" as panels
+
+// Explains one enriched cell: its value, what it was looked up with, and what it cost.
+export cellPanel = frame : panels.sidePanel {
+  left: 0px,
+  top: 0px,
+  overrides: [
+    insert(valueSection, after = panels.sidePanel.panelHeader),
+    insert(inputSection, after = valueSection),
+    insert(totalSection, after = inputSection)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelNote {
+        contents: "Work email, lead 5"
+      }
+
+      panelTitle {
+        contents: "Ruth Okafor"
+      }
+    }
+  }
+
+  valueSection = frame : panels.panelSection {
+    overrides: [insert(valueNote, after = panels.panelSection.sectionTitle)],
+
+    sectionTitle {
+      contents: "ruth@ospreytile.co",
+      font-size: 16
+    }
+
+    valueNote = text : styles.denseNote {
+      contents: "Verified"
+    }
+  }
+
+  inputSection = frame : panels.panelSection {
+    overrides: [
+      insert(inputName, after = panels.panelSection.sectionTitle),
+      insert(inputDomain, after = inputName)
+    ],
+
+    sectionTitle {
+      contents: "Looked up with"
+    }
+
+    inputName = frame : facts.factRow {
+      factName {
+        contents: "Name"
+      }
+
+      factValue {
+        contents: "Ruth Okafor"
+      }
+    }
+
+    inputDomain = frame : facts.factRow {}
+  }
+
+  totalSection = frame : panels.panelSection {
+    overrides: [
+      insert(totalTime, after = panels.panelSection.sectionTitle),
+      insert(totalCost, after = totalTime)
+    ],
+
+    sectionTitle {
+      display: .none
+    }
+
+    totalTime = frame : facts.factRow {
+      factName {
+        contents: "Time"
+      }
+
+      factValue {
+        contents: "2.9 s"
+      }
+    }
+
+    totalCost = frame : facts.totalFactRow {}
+  }
+}

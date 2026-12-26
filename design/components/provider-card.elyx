@@ -1,0 +1,120 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+import "design/assets/icons/cross.svg" as crossIcon
+import "design/assets/icons/check.svg" as checkIcon
+
+// One provider in a waterfall, with its price and answer. This base is a provider that had no match.
+@variants(matchedCard, skippedCard)
+export providerCard = frame {
+  left: 0px,
+  top: 0px,
+  width: 300px,
+  height: 92px,
+  layout: {
+    stack: {direction: .column, justify-content: .center, item-gap: 10px}
+  },
+  fill: colors.color.sky-line,
+  shadow: {
+    drop-shadow: {
+      color: opacity(colors.color.ink, 28%),
+      offset: point(-6px, 34px),
+      blur-radius: 26px
+    }
+  },
+  padding: [0px, 20px],
+  children: [cardTop, cardAnswer],
+
+  cardTop = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    children: [provider, price],
+
+    provider = text : styles.label {
+      contents: "Rolodesk",
+      font-size: 19
+    }
+
+    price = text : styles.cell {
+      contents: "$0.01",
+      font-size: 17,
+      font-style: "Medium"
+    }
+  }
+
+  cardAnswer = frame {
+    width: 100%,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [answerIcon, answer],
+
+    answerIcon = asset {
+      width: 16px,
+      height: 16px,
+      fill: colors.color.miss,
+      contents: crossIcon
+    }
+
+    answer = text : styles.cell {
+      contents: "No match",
+      font-size: 16
+    }
+  }
+}
+
+// The provider that answered, where the waterfall stops.
+export matchedCard = frame : providerCard {
+  left: 400px,
+  top: 132px,
+  fill[0].color: colors.color.dusk,
+
+  cardAnswer {
+    answerIcon {
+      fill[0].color: colors.color.ink,
+      contents: checkIcon
+    }
+
+    answer {
+      contents: "t.abara@cinderpark.com",
+      font-style: "SemiBold"
+    }
+  }
+
+  cardTop {
+    price {
+      contents: "$0.03"
+    }
+
+    provider {
+      contents: "Mailfinch"
+    }
+  }
+}
+
+// A provider the waterfall never called.
+export skippedCard = frame : providerCard {
+  left: 500px,
+  top: 264px,
+  fill[0].color: colors.color.paper,
+
+  cardAnswer {
+    answer {
+      fill[0].color: colors.color.ink-soft,
+      contents: "Not called"
+    }
+
+    answerIcon {
+      display: .none
+    }
+  }
+
+  cardTop {
+    price {
+      fill[0].color: colors.color.ink-soft,
+      contents: "$0.05"
+    }
+
+    provider {
+      fill[0].color: colors.color.ink-soft,
+      contents: "Domainwise"
+    }
+  }
+}

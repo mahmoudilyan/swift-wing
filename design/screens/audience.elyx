@@ -1,0 +1,452 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/retry.svg" as syncIcon
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/pause.svg" as pauseIcon
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/components/fact-row.elyx" as facts
+import "design/components/side-panel.elyx" as panels
+import "design/blocks/page-bar.elyx" as bars
+import "design/assets/icons/mail.svg" as mailIcon
+import "design/assets/logos/meta.svg" as metaLogo
+import "design/components/platform-row.elyx" as platforms
+import "design/components/sync-row.elyx" as rows
+
+// One audience: how many people each platform recognised, and every sync so far.
+export audience = frame {
+  doc: "An audience. Platforms never say who matched, only how many, so there is no list of names here. Meta matches few because most of the list has no email yet.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.adsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, content],
+
+    titleBar = frame : bars.innerPageBar {
+      pageActions {
+        secondAction {
+          buttonIcon {
+            contents: pauseIcon
+          }
+
+          buttonLabel {
+            contents: "Pause sync"
+          }
+        }
+
+        mainAction {
+          buttonIcon {
+            contents: syncIcon
+          }
+
+          buttonLabel {
+            contents: "Sync now"
+          }
+        }
+      }
+
+      pagePlace {
+        parentLink {
+          contents: "Ad audiences"
+        }
+
+        pageTitle {
+          contents: "Freight buyers"
+        }
+      }
+    }
+
+    content = frame {
+      width: 100%,
+      height: 840px,
+      layout: {stack: {}},
+      children: [results, settings],
+
+      results = frame {
+        width: 892px,
+        height: 840px,
+        layout: {stack: {direction: .column}},
+        border: {color: colors.color.rule-soft, sides: .top},
+        children: [matchPart, historyPart],
+
+        matchPart = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: 20px}},
+          padding: [20px, lengths.space.l, lengths.space.xl],
+          children: [matchTitle, linkedinMatch, metaMatch, matchAdvice],
+
+          matchTitle = text : styles.controlLabel {
+            contents: "People matched, of 400 leads"
+          }
+
+          linkedinMatch = frame : platforms.matchBar {
+            width: 860px,
+
+            matchMeter {
+              meterFill {
+                width: 78%
+              }
+            }
+
+            matchLine {
+              matchValue {
+                contents: "312, 78%"
+              }
+            }
+          }
+
+          metaMatch = frame : platforms.matchBar {
+            width: 860px,
+
+            matchMeter {
+              meterFill {
+                width: 17%
+              }
+            }
+
+            matchLine {
+              matchName {
+                contents: "Meta"
+              }
+
+              matchValue {
+                contents: "68, 17%"
+              }
+            }
+          }
+
+          matchAdvice = frame {
+            width: 860px,
+            layout: {
+              stack: {justify-content: .space-between, align-items: .center}
+            },
+            fill: colors.color.wash,
+            corner-radius: lengths.radius.control,
+            padding: [lengths.space.m, lengths.space.l],
+            children: [adviceText, findEmails],
+
+            adviceText = text : styles.denseCell {
+              contents: "242 of these leads have no email, so Meta can't look for them."
+            }
+
+            findEmails = frame : buttons.toolbarButton {
+              buttonIcon {
+                contents: mailIcon
+              }
+
+              buttonLabel {
+                contents: "Find 242 emails"
+              }
+            }
+          }
+        }
+
+        historyPart = frame {
+          width: 100%,
+          layout: {stack: {direction: .column}},
+          border: {color: colors.color.rule-soft, sides: .top},
+          children: [header, sync1, sync2, sync3, sync4, sync5, sync6],
+
+          header = frame : rows.syncHeader {}
+
+          sync1 = frame : rows.syncRow {}
+
+          sync2 = frame : rows.syncRow {
+            platform {
+              logo {
+                contents: metaLogo
+              }
+
+              logoName {
+                contents: "Meta"
+              }
+            }
+
+            added {
+              cellValue {
+                contents: "5"
+              }
+            }
+
+            removed {
+              cellValue {
+                contents: "1"
+              }
+            }
+
+            result {
+              cellState {
+                badgeLabel {
+                  contents: "Up to date, 7 had no email"
+                }
+              }
+            }
+          }
+
+          sync3 = frame : rows.syncRow {
+            syncedAt {
+              cellValue {
+                contents: "Yesterday, 17:40"
+              }
+            }
+
+            added {
+              cellValue {
+                contents: "0"
+              }
+            }
+
+            removed {
+              cellValue {
+                contents: "0"
+              }
+            }
+
+            result {
+              cellState {
+                badgeLabel {
+                  contents: "Nothing had changed"
+                }
+              }
+            }
+          }
+
+          sync4 = frame : rows.syncRow {
+            platform {
+              logo {
+                contents: metaLogo
+              }
+
+              logoName {
+                contents: "Meta"
+              }
+            }
+
+            syncedAt {
+              cellValue {
+                contents: "Yesterday, 17:40"
+              }
+            }
+
+            added {
+              cellValue {
+                contents: "0"
+              }
+            }
+
+            removed {
+              cellValue {
+                contents: "0"
+              }
+            }
+
+            result {
+              cellState {
+                badgeLabel {
+                  contents: "Nothing had changed"
+                }
+              }
+            }
+          }
+
+          sync5 = frame : rows.syncRow {
+            syncedAt {
+              cellValue {
+                contents: "19 Dec, 09:52"
+              }
+            }
+
+            added {
+              cellValue {
+                contents: "391"
+              }
+            }
+
+            removed {
+              cellValue {
+                contents: "0"
+              }
+            }
+
+            result {
+              cellState {
+                badgeLabel {
+                  contents: "Audience made"
+                }
+              }
+            }
+          }
+
+          sync6 = frame : rows.syncRow {
+            platform {
+              logo {
+                contents: metaLogo
+              }
+
+              logoName {
+                contents: "Meta"
+              }
+            }
+
+            syncedAt {
+              cellValue {
+                contents: "19 Dec, 09:52"
+              }
+            }
+
+            added {
+              cellValue {
+                contents: "154"
+              }
+            }
+
+            removed {
+              cellValue {
+                contents: "0"
+              }
+            }
+
+            result {
+              cellState {
+                badgeLabel {
+                  contents: "Audience made, 237 had no email"
+                }
+              }
+            }
+          }
+        }
+      }
+
+      settings = frame : panels.sidePanel {
+        height: 840px,
+        border[1].color: colors.color.rule-soft,
+        border[1].sides: .top,
+        overrides: [
+          insert(sourceSection, after = panels.sidePanel.panelHeader),
+          insert(accountSection, after = sourceSection),
+          insert(changeSection, after = accountSection)
+        ],
+
+        panelHeader {
+          closePanel {
+            display: .none
+          }
+
+          panelNames {
+            panelNote {
+              contents: "Made by Ines Falk, 19 Dec"
+            }
+
+            panelTitle {
+              contents: "Settings"
+            }
+          }
+        }
+
+        sourceSection = frame : panels.panelSection {
+          overrides: [
+            insert(listFact, after = panels.panelSection.sectionTitle),
+            insert(matchFact, after = listFact),
+            insert(stepFact, after = matchFact)
+          ],
+
+          sectionTitle {
+            contents: "People"
+          }
+
+          listFact = frame : facts.factRow {
+            factName {
+              contents: "From list"
+            }
+
+            factValue {
+              contents: "Freight buyers"
+            }
+          }
+
+          matchFact = frame : facts.factRow {
+            factName {
+              contents: "Matched by"
+            }
+
+            factValue {
+              contents: "Email, name and company"
+            }
+          }
+
+          stepFact = frame : facts.factRow {
+            factName {
+              contents: "Checks the list"
+            }
+
+            factValue {
+              contents: "Every day at 17:40"
+            }
+          }
+        }
+
+        accountSection = frame : panels.panelSection {
+          overrides: [
+            insert(linkedinFact, after = panels.panelSection.sectionTitle),
+            insert(metaFact, after = linkedinFact)
+          ],
+
+          sectionTitle {
+            contents: "Accounts"
+          }
+
+          linkedinFact = frame : facts.factRow {
+            factName {
+              contents: "LinkedIn"
+            }
+
+            factValue {
+              contents: "Kestrel Robotics EMEA"
+            }
+          }
+
+          metaFact = frame : facts.factRow {
+            factName {
+              contents: "Meta"
+            }
+
+            factValue {
+              contents: "Kestrel Robotics"
+            }
+          }
+        }
+
+        changeSection = frame : panels.panelSection {
+          overrides: [
+            insert(changeSettings, after = panels.panelSection.sectionTitle)
+          ],
+
+          sectionTitle {
+            display: .none
+          }
+
+          changeSettings = frame : buttons.toolbarButton {
+            buttonIcon {
+              display: .none
+            }
+
+            buttonLabel {
+              contents: "Change settings"
+            }
+          }
+        }
+      }
+    }
+  }
+}

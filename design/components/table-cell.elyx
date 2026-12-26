@@ -1,0 +1,368 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/assets/icons/chevron-down.svg" as chevronIcon
+import "design/components/switch.elyx" as switches
+import "design/components/checkbox.elyx" as checkboxes
+
+@variants(
+  nameCell,
+  numberCell,
+  costCell,
+  hoverLeadCell,
+  selectedLeadCell,
+  editingLeadCell,
+  emptyLeadCell,
+  choiceCell,
+  switchCell
+)
+export leadCell = frame {
+  left: 0px,
+  top: 0px,
+  width: lengths.column.company,
+  height: lengths.size.row,
+  layout: {stack: {align-items: .center}},
+  border: {color: colors.color.rule-soft, sides: [.bottom, .right]},
+  padding: [0px, lengths.space.m],
+  children: cellValue,
+
+  cellValue = text : styles.denseCell {
+    contents: "Alder & Rowe"
+  }
+}
+
+// The lead's name, which leads the row.
+export nameCell = frame : leadCell {
+  left: 0px,
+  top: 56px,
+  width: lengths.column.lead-name,
+
+  cellValue {
+    contents: "Judith Whitlock",
+    font-style: "Medium"
+  }
+}
+
+// Row number at the start of a row.
+@variants(hoverNumberCell, checkedNumberCell)
+export numberCell = frame : leadCell {
+  left: 0px,
+  top: 112px,
+  width: lengths.column.number,
+  layout.stack.justify-content: .center,
+
+  cellValue {
+    fill[0].color: colors.color.ink-soft,
+    contents: "1",
+    font-size: 13
+  }
+}
+
+// What the row has cost so far, aligned right so amounts compare.
+export costCell = frame : leadCell {
+  left: 0px,
+  top: 168px,
+  width: lengths.column.cost,
+  border[0].sides: .bottom,
+  layout.stack.justify-content: .end,
+
+  cellValue {
+    contents: "19"
+  }
+}
+
+@variants(
+  runningCell,
+  noMatchCell,
+  failedCell,
+  queuedCell,
+  notRunCell,
+  retryingCell,
+  cappedCell,
+  hoverEnrichedCell,
+  selectedEnrichedCell
+)
+export enrichedCell = frame {
+  left: 300px,
+  top: 0px,
+  width: lengths.column.work-email,
+  height: lengths.size.row,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  border: {color: colors.color.rule-soft, sides: [.bottom, .right]},
+  padding: [0px, lengths.space.m],
+  children: [foundValue, cellStatus, cellNote, retryAction],
+
+  foundValue = text : styles.denseCell {
+    contents: "j.whitlock@alderrowe.com"
+  }
+
+  cellStatus = frame : badges.statusBadge {
+    display: .none
+  }
+
+  cellNote = text : styles.denseNote {
+    display: .none,
+    contents: "Unverified"
+  }
+
+  retryAction = text : styles.controlLabel {
+    display: .none,
+    contents: "Retry",
+    font-size: 13,
+    font-style: "Medium",
+    underline: .single
+  }
+}
+
+// Being looked up right now.
+export runningCell = frame : enrichedCell {
+  left: 300px,
+  top: 56px,
+
+  @with-variant(badges.runningBadge)
+  cellStatus {
+    badgeLabel {
+      contents: "Looking up"
+    }
+
+    display: .visible
+  }
+
+  foundValue {
+    display: .none
+  }
+}
+
+// The lookup finished and there was nothing to find.
+export noMatchCell = frame : enrichedCell {
+  left: 300px,
+  top: 112px,
+
+  @with-variant(badges.noMatchBadge)
+  cellStatus {
+    display: .visible
+  }
+
+  foundValue {
+    display: .none
+  }
+}
+
+// The lookup broke before it got an answer. Retry puts it back in the queue.
+export failedCell = frame : enrichedCell {
+  left: 300px,
+  top: 168px,
+
+  retryAction {
+    display: .visible
+  }
+
+  @with-variant(badges.failedBadge)
+  cellStatus {
+    badgeLabel {
+      contents: "Timed out"
+    }
+
+    display: .visible
+  }
+
+  foundValue {
+    display: .none
+  }
+}
+
+// The run hasn't reached it.
+export queuedCell = frame : enrichedCell {
+  left: 300px,
+  top: 224px,
+
+  cellNote {
+    display: .none
+  }
+
+  @with-variant(badges.queuedBadge)
+  cellStatus {
+    display: .visible
+  }
+
+  foundValue {
+    display: .none
+  }
+}
+
+// The pointer is over it.
+export hoverLeadCell = frame : leadCell {
+  left: 0px,
+  top: 224px,
+  fill[0].color: colors.state.hover
+}
+
+// Clicked once, or reached with the arrow keys. Enter starts editing.
+export selectedLeadCell = frame : leadCell {
+  left: 0px,
+  top: 280px,
+  border[0].color: colors.state.focus,
+  border[0].sides: .nil,
+  border[0].width: 2px
+}
+
+// Being typed in. Enter saves and Escape puts the old value back.
+export editingLeadCell = frame : leadCell {
+  left: 0px,
+  top: 336px,
+  border[0].color: colors.state.focus,
+  border[0].sides: .nil,
+  border[0].width: 2px,
+  fill[0].color: colors.color.paper,
+  layout.stack.item-gap: 1px,
+  overrides: [insert(caret, after = leadCell.cellValue)],
+  shadow[0].drop-shadow.blur-radius: 8px,
+  shadow[0].drop-shadow.color: opacity(colors.color.ink, 16%),
+  shadow[0].drop-shadow.offset: [0px, 2px],
+
+  caret = frame {
+    width: 1px,
+    height: 18px,
+    fill: colors.color.ink
+  }
+}
+
+// The import had nothing for this lead.
+export emptyLeadCell = frame : leadCell {
+  left: 0px,
+  top: 392px,
+
+  cellValue {
+    contents: ""
+  }
+}
+
+// The pointer is over the row, so its number gives way to a checkbox.
+export hoverNumberCell = frame : numberCell {
+  left: 0px,
+  top: 448px,
+  overrides: [insert(rowCheckbox, after = leadCell.cellValue)],
+
+  cellValue {
+    display: .none
+  }
+
+  rowCheckbox = frame : checkboxes.checkbox {}
+}
+
+// The row is selected.
+export checkedNumberCell = frame : numberCell {
+  left: 0px,
+  top: 504px,
+  overrides: [insert(rowCheckbox, after = leadCell.cellValue)],
+
+  cellValue {
+    display: .none
+  }
+
+  rowCheckbox = frame : checkboxes.checkedCheckbox {}
+}
+
+// The column was added and nobody has run it yet.
+export notRunCell = frame : enrichedCell {
+  left: 300px,
+  top: 280px,
+
+  foundValue {
+    display: .none
+  }
+
+  cellNote {
+    display: .none
+  }
+}
+
+// The lookup timed out and is being tried again. After three tries the cell fails.
+export retryingCell = frame : enrichedCell {
+  left: 300px,
+  top: 336px,
+
+  cellNote {
+    display: .visible,
+    contents: "Try 2"
+  }
+
+  @with-variant(badges.retryingBadge)
+  cellStatus {
+    badgeLabel {
+      contents: "Trying again"
+    }
+
+    display: .visible
+  }
+
+  foundValue {
+    display: .none
+  }
+}
+
+// Looking further would have gone over the credit limit for one lead.
+export cappedCell = frame : enrichedCell {
+  left: 300px,
+  top: 392px,
+
+  @with-variant(badges.cappedBadge)
+  cellStatus {
+    display: .visible
+  }
+
+  foundValue {
+    display: .none
+  }
+}
+
+// The pointer is over it.
+export hoverEnrichedCell = frame : enrichedCell {
+  left: 300px,
+  top: 448px,
+  fill[0].color: colors.state.hover
+}
+
+// Clicked once, or reached with the arrow keys.
+export selectedEnrichedCell = frame : enrichedCell {
+  left: 300px,
+  top: 504px,
+  border[0].color: colors.state.focus,
+  border[0].sides: .nil,
+  border[0].width: 2px
+}
+
+// Value picked from a short list. Pressing the cell opens the list.
+export choiceCell = frame : leadCell {
+  left: 0px,
+  top: 560px,
+  width: lengths.step-column.move-on,
+  layout.stack.justify-content: .space-between,
+  overrides: [insert(choiceArrow, after = leadCell.cellValue)],
+
+  cellValue {
+    contents: "No match or unverified"
+  }
+
+  choiceArrow = asset {
+    width: 14px,
+    height: 14px,
+    fill: colors.color.ink-soft,
+    contents: chevronIcon
+  }
+}
+
+// Turns the row on or off. Pressing anywhere in the cell flips it.
+export switchCell = frame : leadCell {
+  left: 0px,
+  top: 616px,
+  width: lengths.step-column.in-use,
+  overrides: [insert(rowSwitch, after = leadCell.cellValue)],
+
+  cellValue {
+    display: .none
+  }
+
+  rowSwitch = frame : switches.onSwitch {}
+}

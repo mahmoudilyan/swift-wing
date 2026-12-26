@@ -1,0 +1,127 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+import "design/components/button.elyx" as buttons
+import "design/components/brand.elyx" as brands
+
+// Last call to action and footer. The hero's three layers come back together as the wing.
+export closing = frame {
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 760px,
+  fill: colors.color.night,
+  overflow: .clip,
+  children: [
+    historyFeather,
+    sheetFeather,
+    cardsFeather,
+    closingMessage,
+    footerRule,
+    footer
+  ],
+
+  cardsFeather = frame {
+    left: 800px,
+    top: 268px,
+    width: 900px,
+    height: 110px,
+    transform: [0.961, 0.276, 0, -0.215, 0.75, 0],
+    fill: colors.color.dusk
+  }
+
+  sheetFeather = frame {
+    left: 846px,
+    top: 392px,
+    width: 680px,
+    height: 110px,
+    transform: [0.961, 0.276, 0, -0.215, 0.75, 0],
+    fill: colors.color.paper
+  }
+
+  historyFeather = frame {
+    left: 892px,
+    top: 516px,
+    width: 440px,
+    height: 110px,
+    transform: [0.961, 0.276, 0, -0.215, 0.75, 0],
+    fill: colors.color.sky
+  }
+
+  closingMessage = frame {
+    left: 80px,
+    top: 136px,
+    width: 700px,
+    layout: {stack: {direction: .column, item-gap: 28px}},
+    children: [closingTitle, closingLead, closingActions],
+
+    closingTitle = text : styles.heroTitle {
+      width: 100%,
+      contents: "Hand over\nthe list.",
+      fill[0].color: colors.color.paper
+    }
+
+    closingLead = text : styles.lead {
+      width: 460px,
+      contents: "Bring your provider keys and a CSV. Your first run can start today.",
+      fill[0].color: colors.color.on-night-soft
+    }
+
+    closingActions = frame {
+      layout: {stack: {item-gap: 14px}},
+      padding: [8px, 0px, 0px],
+      children: [closingStart, closingSource],
+
+      closingStart = frame : buttons.button {}
+
+      closingSource = frame : buttons.outlineButton {}
+    }
+  }
+
+  footerRule = frame {
+    left: 80px,
+    top: 656px,
+    width: 1280px,
+    height: 1px,
+    fill: colors.color.night-line
+  }
+
+  footer = frame {
+    left: 80px,
+    top: 657px,
+    width: 1280px,
+    height: 103px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    children: [footerBrand, footerLinks],
+
+    footerBrand = frame : brands.brand {}
+
+    footerLinks = frame {
+      layout: {stack: {align-items: .center, item-gap: 32px}},
+      children: [footerFeatures, footerSolutions, footerSource, footerLicense],
+
+      footerFeatures = text : styles.body {
+        contents: "Features",
+        font-size: 16,
+        fill[0].color: colors.color.on-night-soft
+      }
+
+      footerSolutions = text : styles.body {
+        contents: "Solutions",
+        font-size: 16,
+        fill[0].color: colors.color.on-night-soft
+      }
+
+      footerSource = text : styles.body {
+        contents: "Source on GitHub",
+        font-size: 16,
+        fill[0].color: colors.color.on-night-soft
+      }
+
+      footerLicense = text : styles.body {
+        contents: "AGPL-3.0 license",
+        font-size: 16,
+        fill[0].color: colors.color.on-night-soft
+      }
+    }
+  }
+}

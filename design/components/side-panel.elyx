@@ -1,0 +1,68 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/cross.svg" as closeIcon
+
+// Panel at the right of the app, over the table. Its width covers the Phone and Cost columns exactly, so Work email stays in view. Insert the content after panelHeader.
+export sidePanel = frame {
+  left: 0px,
+  top: 0px,
+  width: 340px,
+  height: 740px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  border: {color: colors.color.rule, sides: .left},
+  overflow: .clip,
+  children: panelHeader,
+
+  panelHeader = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .space-between}},
+    padding: [lengths.space.l, lengths.space.l, lengths.space.m],
+    children: [panelNames, closePanel],
+
+    panelNames = frame {
+      layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+      children: [panelTitle, panelNote],
+
+      panelTitle = text : styles.itemTitle {
+        contents: "Panel title",
+        font-size: 18,
+        line-height: 0
+      }
+
+      panelNote = text : styles.denseNote {
+        contents: "What the panel is about"
+      }
+    }
+
+    closePanel = frame {
+      width: 24px,
+      height: 24px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: closeMark,
+
+      closeMark = asset {
+        width: lengths.size.icon,
+        height: lengths.size.icon,
+        fill: colors.color.ink-soft,
+        contents: closeIcon
+      }
+    }
+  }
+}
+
+// Titled group of rows in a panel, under a thin line. Insert the rows after sectionTitle.
+export panelSection = frame {
+  left: 400px,
+  top: 0px,
+  width: 340px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  border: {color: colors.color.rule-soft, sides: .top},
+  padding: lengths.space.l,
+  children: sectionTitle,
+
+  sectionTitle = text : styles.controlLabel {
+    contents: "Section"
+  }
+}

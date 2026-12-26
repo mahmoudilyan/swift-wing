@@ -1,0 +1,35 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+
+// Takes a number of credits. The unit stays in place while the number is typed.
+@variants(focusAmountField)
+export amountField = frame {
+  left: 0px,
+  top: 0px,
+  width: 308px,
+  height: lengths.size.control,
+  layout: {stack: {align-items: .center, item-gap: lengths.space.xs}},
+  fill: colors.color.paper,
+  border: colors.color.ink-soft,
+  corner-radius: lengths.radius.control,
+  padding: [0px, lengths.space.m],
+  children: [amount, unit],
+
+  unit = text : styles.denseCell {
+    contents: "credits",
+    fill[0].color: colors.color.ink-soft
+  }
+
+  amount = text : styles.denseCell {
+    contents: "800"
+  }
+}
+
+// Ready to type in.
+export focusAmountField = frame : amountField {
+  left: 0px,
+  top: 80px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}

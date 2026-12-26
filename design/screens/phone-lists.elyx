@@ -1,0 +1,160 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/status-badge.elyx" as badges
+import "design/assets/icons/pause.svg" as pauseIcon
+import "design/assets/icons/cross.svg" as endedIcon
+import "design/components/phone-parts.elyx" as phones
+
+// Lists at phone width.
+export phoneLists = frame {
+  doc: "Lists on a phone. Each table row becomes three lines, and the plus offers a search or a CSV.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [topBar, listRows, places],
+
+  topBar = frame : phones.phoneBar {}
+
+  listRows = frame {
+    width: 390px,
+    height: 724px,
+    layout: {stack: {direction: .column}},
+    overflow: .scroll,
+    children: [
+      operations,
+      clinics,
+      freight,
+      tradeShow,
+      food,
+      verified,
+      callFirst
+    ],
+
+    operations = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.runningBadge)
+        rowState {
+          badgeLabel {
+            contents: "Running, 13 of 120"
+          }
+        }
+      }
+    }
+
+    clinics = frame : phones.phoneRow {
+      rowWords {
+        rowState {
+          mark {
+            markIcon {
+              contents: pauseIcon
+            }
+          }
+
+          badgeLabel {
+            contents: "Paused, 64 of 120"
+          }
+        }
+
+        rowTitle {
+          contents: "Clinic owners, north west"
+        }
+
+        rowNote {
+          contents: "120 leads, 96 emails found"
+        }
+      }
+    }
+
+    freight = frame : phones.phoneRow {
+      rowWords {
+        rowState {
+          mark {
+            markIcon {
+              contents: endedIcon
+            }
+          }
+
+          badgeLabel {
+            contents: "Ended, 210 of 400"
+          }
+        }
+
+        rowTitle {
+          contents: "Freight buyers"
+        }
+
+        rowNote {
+          contents: "400 leads, 158 emails found"
+        }
+      }
+    }
+
+    tradeShow = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Trade show contacts"
+        }
+
+        rowNote {
+          contents: "86 leads, 71 emails found"
+        }
+      }
+    }
+
+    food = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.noMatchBadge)
+        rowState {
+          badgeLabel {
+            contents: "Not run"
+          }
+        }
+
+        rowNote {
+          contents: "2,100 leads"
+        }
+
+        rowTitle {
+          contents: "Food producers, DACH"
+        }
+      }
+    }
+
+    verified = frame : phones.phoneRow {
+      rowWords {
+        rowState {
+          display: .none
+        }
+
+        rowTitle {
+          contents: "Verified emails, every list"
+        }
+
+        rowNote {
+          contents: "338 leads, live"
+        }
+      }
+    }
+
+    callFirst = frame : phones.phoneRow {
+      rowWords {
+        rowState {
+          display: .none
+        }
+
+        rowTitle {
+          contents: "No email, call first"
+        }
+
+        rowNote {
+          contents: "41 leads, live"
+        }
+      }
+    }
+  }
+
+  places = frame : phones.phoneTabs {}
+}

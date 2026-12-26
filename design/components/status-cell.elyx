@@ -1,0 +1,47 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/assets/logos/linkedin.svg" as linkedinLogo
+
+// A status in a table that isn't about one lookup, such as a list's last run. Switch cellState to another status badge.
+export statusCell = frame {
+  left: 0px,
+  top: 0px,
+  width: 196px,
+  height: lengths.size.row,
+  layout: {stack: {align-items: .center}},
+  border: {color: colors.color.rule-soft, sides: [.bottom, .right]},
+  padding: [0px, lengths.space.m],
+  children: cellState,
+
+  cellState = frame : badges.statusBadge {
+    badgeLabel {
+      contents: "Finished"
+    }
+  }
+}
+
+// Another product a table names, by its logo and its name.
+export logoCell = frame {
+  left: 240px,
+  top: 0px,
+  width: 160px,
+  height: lengths.size.row,
+  layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+  border: {color: colors.color.rule-soft, sides: [.bottom, .right]},
+  padding: [0px, lengths.space.m],
+  children: [logo, logoName],
+
+  logo = asset {
+    width: 14px,
+    height: 14px,
+    fill: colors.color.ink,
+    contents: linkedinLogo,
+    sizing: .fit
+  }
+
+  logoName = text : styles.denseCell {
+    contents: "LinkedIn"
+  }
+}

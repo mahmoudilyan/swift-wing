@@ -1,0 +1,300 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/plus.svg" as plusIcon
+import "design/assets/icons/chevron-right.svg" as goIcon
+import "design/assets/icons/lists.svg" as listsIcon
+import "design/assets/icons/history.svg" as runsIcon
+import "design/assets/icons/workflow.svg" as workflowIcon
+import "design/assets/icons/ads.svg" as adsIcon
+import "design/assets/icons/arrow-left.svg" as backIcon
+import "design/assets/icons/menu.svg" as moreIcon
+
+// Title line of a page on a phone. Show barBack on a page inside another, and barAction where something can be added.
+export phoneBar = frame {
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 56px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  fill: colors.color.paper,
+  border: {color: colors.color.rule-soft, sides: .bottom},
+  padding: [0px, lengths.space.xs, 0px, lengths.space.l],
+  children: [barNames, barAction],
+
+  barNames = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.m}},
+    children: [barBack, barTitle],
+
+    barBack = asset {
+      width: 20px,
+      height: 20px,
+      display: .none,
+      fill: colors.color.ink,
+      contents: backIcon,
+      sizing: .fit
+    }
+
+    barTitle = text : styles.itemTitle {
+      contents: "Lists",
+      font-size: 20,
+      line-height: 0
+    }
+  }
+
+  barAction = frame {
+    width: 48px,
+    height: 48px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: barActionIcon,
+
+    barActionIcon = asset {
+      width: 20px,
+      height: 20px,
+      fill: colors.color.ink,
+      contents: plusIcon,
+      sizing: .fit
+    }
+  }
+}
+
+// A place in the app, at the bottom of a phone.
+@variants(currentPhoneTab)
+export phoneTab = frame {
+  left: 0px,
+  top: 100px,
+  width: 78px,
+  height: 60px,
+  layout: {
+    stack: {
+      direction: .column,
+      justify-content: .center,
+      align-items: .center,
+      item-gap: lengths.space.xs
+    }
+  },
+  children: [tabIcon, tabName],
+
+  tabIcon = asset {
+    width: 20px,
+    height: 20px,
+    fill: colors.color.ink-soft,
+    contents: listsIcon,
+    sizing: .fit
+  }
+
+  tabName = text : styles.denseNote {
+    contents: "Lists",
+    font-size: 12
+  }
+}
+
+export currentPhoneTab = frame : phoneTab {
+  left: 100px,
+  top: 100px,
+
+  tabIcon {
+    fill[0].color: colors.color.ink
+  }
+
+  tabName {
+    fill[0].color: colors.color.ink,
+    font-style: "SemiBold"
+  }
+}
+
+// The places in the app, always at the bottom. More holds settings and credits. This base is on Lists.
+@variants(workflowsPhoneTabs, adsPhoneTabs, morePhoneTabs, runsPhoneTabs)
+export phoneTabs = frame {
+  left: 0px,
+  top: 200px,
+  width: 390px,
+  height: 64px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  border: {color: colors.color.rule, sides: .top},
+  children: [listsTab, workflowsTab, adsTab, runsTab, moreTab],
+
+  listsTab = frame : currentPhoneTab {}
+
+  workflowsTab = frame : phoneTab {
+    tabIcon {
+      contents: workflowIcon
+    }
+
+    tabName {
+      contents: "Workflows"
+    }
+  }
+
+  adsTab = frame : phoneTab {
+    tabIcon {
+      contents: adsIcon
+    }
+
+    tabName {
+      contents: "Ads"
+    }
+  }
+
+  runsTab = frame : phoneTab {
+    tabIcon {
+      contents: runsIcon
+    }
+
+    tabName {
+      contents: "Runs"
+    }
+  }
+
+  moreTab = frame : phoneTab {
+    tabIcon {
+      contents: moreIcon
+    }
+
+    tabName {
+      contents: "More"
+    }
+  }
+}
+
+export workflowsPhoneTabs = frame : phoneTabs {
+  left: 420px,
+  top: 200px,
+
+  @with-variant(currentPhoneTab)
+  workflowsTab {}
+
+  @with-variant(phoneTab)
+  listsTab {}
+}
+
+export adsPhoneTabs = frame : phoneTabs {
+  left: 840px,
+  top: 200px,
+
+  @with-variant(currentPhoneTab)
+  adsTab {}
+
+  @with-variant(phoneTab)
+  listsTab {}
+}
+
+export morePhoneTabs = frame : phoneTabs {
+  left: 1260px,
+  top: 200px,
+
+  @with-variant(currentPhoneTab)
+  moreTab {}
+
+  @with-variant(phoneTab)
+  listsTab {}
+}
+
+// A table row on a phone: what it is, one line about it, and where it stands. Pressing it opens it.
+export phoneRow = frame {
+  left: 0px,
+  top: 320px,
+  width: 390px,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: lengths.space.s
+    }
+  },
+  fill: colors.color.paper,
+  border: {color: colors.color.rule-soft, sides: .bottom},
+  padding: [lengths.space.m, lengths.space.l],
+  children: [rowWords, rowGo],
+
+  rowWords = frame {
+    width: 326px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+    children: [rowTitle, rowNote, rowState],
+
+    rowTitle = text : styles.cell {
+      width: 100%,
+      contents: "Operations leaders, spring outbound",
+      font-size: 16,
+      font-style: "Medium"
+    }
+
+    rowNote = text : styles.denseCell {
+      width: 100%,
+      contents: "120 leads, 13 emails found",
+      fill[0].color: colors.color.ink-soft
+    }
+
+    rowState = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Finished"
+      }
+    }
+  }
+
+  rowGo = asset {
+    width: lengths.size.icon,
+    height: lengths.size.icon,
+    fill: colors.color.ink-soft,
+    contents: goIcon
+  }
+}
+
+export runsPhoneTabs = frame : phoneTabs {
+  left: 1680px,
+  top: 200px,
+
+  @with-variant(currentPhoneTab)
+  runsTab {}
+
+  @with-variant(phoneTab)
+  listsTab {}
+}
+
+// The one action of a phone page, across the bottom, with what it costs or changes above it.
+export phoneAction = frame {
+  left: 420px,
+  top: 320px,
+  width: 390px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.m}},
+  fill: colors.color.paper,
+  border: {color: colors.color.rule, sides: .top},
+  padding: lengths.space.l,
+  children: [actionLine, actionButton],
+
+  actionLine = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    children: [actionName, actionValue],
+
+    actionName = text : styles.controlLabel {
+      contents: "1,864 people match"
+    }
+
+    actionValue = text : styles.denseCell {
+      contents: "500 credits of 4,347",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  actionButton = frame : buttons.primaryToolbarButton {
+    width: 358px,
+    height: 48px,
+
+    buttonIcon {
+      display: .none
+    }
+
+    menuIcon {
+      display: .none
+    }
+
+    buttonLabel {
+      contents: "Add 500 people",
+      font-size: 16
+    }
+  }
+}

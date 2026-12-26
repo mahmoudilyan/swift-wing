@@ -1,0 +1,105 @@
+use "design/fonts/SpecialGothicExpandedOne-Regular.ttf"
+use "design/fonts/SpecialGothic-Variable.ttf"
+
+import "design/tokens/colors.elyx" as colors
+
+export heroTitle = text {
+  left: 0px,
+  top: 0px,
+  fill: colors.color.ink,
+  contents: "Lead enrichment",
+  font-size: 80,
+  font-family: "Special Gothic Expanded One",
+  font-style: "Regular",
+  line-height: 1.02,
+  letter-spacing: -1%
+}
+
+export sectionTitle = text {
+  left: 0px,
+  top: 120px,
+  fill: colors.color.ink,
+  contents: "Section headline",
+  font-size: 52,
+  font-family: "Special Gothic Expanded One",
+  font-style: "Regular",
+  line-height: 1.08,
+  letter-spacing: -0.5%
+}
+
+export itemTitle = text {
+  left: 0px,
+  top: 210px,
+  fill: colors.color.ink,
+  contents: "Item headline",
+  font-size: 26,
+  font-family: "Special Gothic",
+  font-style: "Bold",
+  line-height: 1.2
+}
+
+export lead = text {
+  left: 0px,
+  top: 270px,
+  fill: colors.color.ink-soft,
+  contents: "Lead paragraph",
+  font-size: 21,
+  font-family: "Special Gothic",
+  font-style: "Regular",
+  line-height: 1.45
+}
+
+export body = text {
+  left: 0px,
+  top: 330px,
+  fill: colors.color.ink-soft,
+  contents: "Body text",
+  font-size: 17,
+  font-family: "Special Gothic",
+  font-style: "Regular",
+  line-height: 1.5
+}
+
+export label = text {
+  left: 0px,
+  top: 380px,
+  fill: colors.color.ink,
+  contents: "Label",
+  font-size: 16,
+  font-family: "Special Gothic",
+  font-style: "SemiBold"
+}
+
+export cell = text {
+  left: 0px,
+  top: 420px,
+  fill: colors.color.ink,
+  contents: "Cell 0123",
+  font-size: 15,
+  font-family: "Special Gothic",
+  font-style: "Regular",
+  font-features: .tabular-figures
+}
+
+export controlLabel = text : label {
+  left: 0px,
+  top: 460px,
+  contents: "Control label",
+  font-size: 14
+}
+
+export denseCell = text : cell {
+  left: 0px,
+  top: 500px,
+  contents: "Dense cell 0123",
+  font-size: 14
+}
+
+// Quiet detail beside or under a dense value.
+export denseNote = text : cell {
+  left: 0px,
+  top: 540px,
+  contents: "Dense note 0123",
+  font-size: 13,
+  fill[0].color: colors.color.ink-soft
+}

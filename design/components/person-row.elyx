@@ -1,0 +1,61 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/table-cell.elyx" as cells
+import "design/components/column-header.elyx" as headers
+
+export personHeader = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {}},
+  children: [personHead, titleHead, companyHead],
+
+  personHead = frame : headers.columnHeader {
+    width: 152px,
+
+    columnTitle {
+      columnName {
+        contents: "Name"
+      }
+    }
+  }
+
+  titleHead = frame : headers.columnHeader {
+    width: 188px,
+
+    columnTitle {
+      columnName {
+        contents: "Job title"
+      }
+    }
+  }
+
+  companyHead = frame : headers.columnHeader {
+    width: 172px,
+    border[0].sides: .bottom
+  }
+}
+
+// A person a query matches, before the list is made.
+export personRow = frame {
+  left: 0px,
+  top: 80px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [person, personTitle, personCompany],
+
+  person = frame : cells.nameCell {
+    width: 152px
+  }
+
+  personTitle = frame : cells.leadCell {
+    width: 188px,
+
+    cellValue {
+      contents: "Plant manager"
+    }
+  }
+
+  personCompany = frame : cells.leadCell {
+    width: 172px,
+    border[0].sides: .bottom
+  }
+}

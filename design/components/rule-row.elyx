@@ -1,0 +1,209 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/cross.svg" as removeIcon
+import "design/assets/icons/plus.svg" as plusIcon
+import "design/components/select-field.elyx" as fields
+import "design/components/chip.elyx" as chips
+
+// One rule of a query: a field, how to compare it, and the values. The word in front says how it joins the rule above. Show as many chips as the rule has values, or ruleText for a value that is typed.
+@variants(groupedRuleRow)
+export ruleRow = frame {
+  left: 0px,
+  top: 0px,
+  width: 688px,
+  layout: {stack: {item-gap: lengths.space.s}},
+  children: [joiner, ruleField, ruleOperator, ruleValue, removeRule],
+
+  joiner = frame {
+    width: 44px,
+    height: lengths.size.control,
+    layout: {stack: {align-items: .center}},
+    children: joinerWord,
+
+    joinerWord = text : styles.denseCell {
+      contents: "Where",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  ruleField = frame : fields.selectField {
+    width: 156px,
+
+    selectedValue {
+      contents: "Job title"
+    }
+  }
+
+  ruleOperator = frame : fields.selectField {
+    width: 116px,
+
+    selectedValue {
+      contents: "is any of"
+    }
+  }
+
+  ruleValue = frame {
+    width: 316px,
+    min-height: lengths.size.control,
+    layout: {
+      stack: {
+        align-items: .center,
+        item-gap: lengths.space.xs,
+        wrap: .true,
+        line-gap: lengths.space.xs
+      }
+    },
+    fill: colors.color.paper,
+    border: colors.color.ink-soft,
+    corner-radius: lengths.radius.control,
+    padding: 4px,
+    children: [value1, value2, value3, value4, ruleText],
+
+    value1 = frame : chips.chip {}
+
+    value2 = frame : chips.chip {
+      display: .none
+    }
+
+    value3 = frame : chips.chip {
+      display: .none
+    }
+
+    value4 = frame : chips.chip {
+      display: .none
+    }
+
+    ruleText = text : styles.denseCell {
+      height: 24px,
+      display: .none,
+      contents: "200 to 5,000 people",
+      vertical-align: .center
+    }
+  }
+
+  removeRule = frame {
+    width: 24px,
+    height: lengths.size.control,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: removeMark,
+
+    removeMark = asset {
+      width: lengths.size.icon,
+      height: lengths.size.icon,
+      fill: colors.color.ink-soft,
+      contents: removeIcon
+    }
+  }
+}
+
+// A rule inside a group, which leaves it less room.
+export groupedRuleRow = frame : ruleRow {
+  left: 0px,
+  top: 60px,
+  width: 612px,
+
+  ruleValue {
+    width: 240px
+  }
+}
+
+// Rules that count as one. Match says whether a lead needs all of them or any of them. Insert the rules after groupMatch.
+export ruleGroup = frame {
+  left: 0px,
+  top: 140px,
+  width: 688px,
+  layout: {stack: {item-gap: lengths.space.s}},
+  children: [groupJoiner, groupBody],
+
+  groupJoiner = frame {
+    width: 44px,
+    height: 48px,
+    layout: {stack: {align-items: .center}},
+    children: groupJoinerWord,
+
+    groupJoinerWord = text : styles.denseCell {
+      contents: "and",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  groupBody = frame {
+    width: 636px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    fill: colors.color.wash,
+    border: colors.color.rule,
+    corner-radius: lengths.radius.control,
+    padding: [lengths.space.s, lengths.space.m, lengths.space.xs],
+    children: [groupMatch, addToGroup],
+
+    groupMatch = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+      children: [groupMatchChoice, groupMatchWords],
+
+      groupMatchChoice = frame : fields.selectField {
+        width: 80px,
+
+        selectedValue {
+          contents: "any"
+        }
+      }
+
+      groupMatchWords = text : styles.denseCell {
+        contents: "of these",
+        fill[0].color: colors.color.ink-soft
+      }
+    }
+
+    addToGroup = frame : buttons.quietToolbarButton {
+      buttonIcon {
+        contents: plusIcon
+      }
+
+      buttonLabel {
+        contents: "Add rule"
+      }
+    }
+  }
+}
+
+// A rule in a side panel, on two lines.
+export panelRule = frame {
+  left: 0px,
+  top: 320px,
+  width: 308px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+  children: [panelRuleField, panelRuleLine],
+
+  panelRuleField = frame : fields.selectField {
+    width: 308px,
+
+    selectedValue {
+      contents: "Work email"
+    }
+  }
+
+  panelRuleLine = frame {
+    width: 100%,
+    layout: {stack: {item-gap: lengths.space.xs}},
+    children: [panelRuleOperator, panelRuleValue],
+
+    panelRuleOperator = frame : fields.selectField {
+      width: 112px,
+
+      selectedValue {
+        contents: "is"
+      }
+    }
+
+    panelRuleValue = frame : fields.selectField {
+      width: 192px,
+
+      selectedValue {
+        contents: "Verified"
+      }
+    }
+  }
+}

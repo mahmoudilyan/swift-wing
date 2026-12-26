@@ -1,0 +1,299 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/plus.svg" as plusIcon
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/blocks/page-bar.elyx" as bars
+import "design/blocks/settings-tabs.elyx" as parts
+import "design/components/plan-row.elyx" as rows
+
+// What the credits went on this month, the plans, and past invoices.
+export plan = frame {
+  doc: "Settings, Plan and credits. The bar splits this month's credits by what they were spent on, and the parts add up to the total. Prices here are placeholders until you set them.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.settingsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, pages, usagePart, planPart, invoicePart],
+
+    titleBar = frame : bars.pageBar {
+      pagePlace {
+        pageCount {
+          display: .none
+        }
+
+        pageTitle {
+          contents: "Settings"
+        }
+      }
+
+      pageActions {
+        secondAction {
+          display: .none
+        }
+
+        mainAction {
+          buttonIcon {
+            contents: plusIcon
+          }
+
+          buttonLabel {
+            contents: "Buy credits"
+          }
+        }
+      }
+    }
+
+    pages = frame : parts.planTabs {}
+
+    usagePart = frame : parts.settingPart {
+      settingFields {
+        width: 880px,
+        overrides: [
+          insert(usageNumbers, after = .nil),
+          insert(usageBar, after = usageNumbers),
+          insert(usageKey, after = usageBar)
+        ]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "Credits in December"
+        }
+
+        settingNote {
+          contents: "10,000 more arrive on 1 January."
+        }
+      }
+
+      usageNumbers = frame {
+        width: 100%,
+        layout: {stack: {justify-content: .space-between, align-items: .end}},
+        children: [leftNumber, usedNumber],
+
+        leftNumber = text : styles.itemTitle {
+          contents: "4,347 left",
+          font-size: 24,
+          line-height: 0
+        }
+
+        usedNumber = text : styles.denseCell {
+          contents: "5,653 of 10,000 used",
+          fill[0].color: colors.color.ink-soft
+        }
+      }
+
+      usageBar = frame {
+        width: 880px,
+        height: 12px,
+        layout: {stack: {}},
+        fill: colors.color.rule-soft,
+        children: [lookupBar, searchBar],
+
+        lookupBar = frame {
+          width: 277px,
+          height: 12px,
+          fill: colors.color.ink
+        }
+
+        searchBar = frame {
+          width: 220px,
+          height: 12px,
+          fill: colors.color.sky-mid
+        }
+      }
+
+      usageKey = frame {
+        layout: {stack: {align-items: .center, item-gap: lengths.space.xl}},
+        children: [lookupKey, searchKey],
+
+        lookupKey = frame {
+          layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+          children: [lookupMark, lookupWords],
+
+          lookupMark = frame {
+            width: 12px,
+            height: 12px,
+            fill: colors.color.ink
+          }
+
+          lookupWords = text : styles.denseCell {
+            contents: "Lookups, 3,153"
+          }
+        }
+
+        searchKey = frame {
+          layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+          children: [searchMark, searchWords],
+
+          searchMark = frame {
+            width: 12px,
+            height: 12px,
+            fill: colors.color.sky-mid
+          }
+
+          searchWords = text : styles.denseCell {
+            contents: "New people from search, 2,500"
+          }
+        }
+      }
+    }
+
+    planPart = frame : parts.settingPart {
+      settingFields {
+        width: 880px,
+        overrides: [insert(planTable, after = .nil)]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "Plan"
+        }
+
+        settingNote {
+          contents: "A bigger plan starts today. A smaller one starts next month."
+        }
+      }
+
+      planTable = frame {
+        layout: {stack: {direction: .column}},
+        border: {color: colors.color.rule-soft, sides: .top},
+        children: [header, starter, growth, scale],
+
+        header = frame : rows.planHeader {}
+
+        starter = frame : rows.planRow {}
+
+        growth = frame : rows.currentPlanRow {}
+
+        scale = frame : rows.planRow {
+          planName {
+            cellValue {
+              contents: "Scale"
+            }
+          }
+
+          monthCredits {
+            cellValue {
+              contents: "40,000"
+            }
+          }
+
+          monthPrice {
+            cellValue {
+              contents: "$399"
+            }
+          }
+
+          extraPrice {
+            cellValue {
+              contents: "$12"
+            }
+          }
+
+          planAction {
+            switchPlan {
+              buttonLabel {
+                contents: "Change to Scale"
+              }
+            }
+          }
+        }
+      }
+    }
+
+    invoicePart = frame : parts.settingPart {
+      border[0].visible: .false,
+
+      settingFields {
+        width: 880px,
+        overrides: [insert(invoiceTable, after = .nil)]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "Invoices"
+        }
+
+        settingNote {
+          contents: "Paid with the Visa card ending in 4417."
+        }
+      }
+
+      invoiceTable = frame {
+        layout: {stack: {direction: .column}},
+        border: {color: colors.color.rule-soft, sides: .top},
+        children: [header, december, extra, november, october],
+
+        header = frame : rows.invoiceHeader {}
+
+        december = frame : rows.invoiceRow {}
+
+        extra = frame : rows.invoiceRow {
+          paidOn {
+            cellValue {
+              contents: "18 Nov 2026"
+            }
+          }
+
+          paidFor {
+            cellValue {
+              contents: "2,000 more credits"
+            }
+          }
+
+          paidAmount {
+            cellValue {
+              contents: "$36.00"
+            }
+          }
+        }
+
+        november = frame : rows.invoiceRow {
+          paidOn {
+            cellValue {
+              contents: "1 Nov 2026"
+            }
+          }
+
+          paidFor {
+            cellValue {
+              contents: "Growth, November"
+            }
+          }
+        }
+
+        october = frame : rows.invoiceRow {
+          paidOn {
+            cellValue {
+              contents: "1 Oct 2026"
+            }
+          }
+
+          paidFor {
+            cellValue {
+              contents: "Starter, October"
+            }
+          }
+
+          paidAmount {
+            cellValue {
+              contents: "$49.00"
+            }
+          }
+        }
+      }
+    }
+  }
+}

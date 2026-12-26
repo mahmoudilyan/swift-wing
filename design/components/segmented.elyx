@@ -1,0 +1,98 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+
+// One choice in a segmented control. This base isn't chosen.
+@variants(currentSegment)
+export segment = frame {
+  left: 0px,
+  top: 0px,
+  height: 26px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: opacity(colors.color.paper, 0%),
+  corner-radius: lengths.radius.badge,
+  padding: [0px, lengths.space.m],
+  children: segmentLabel,
+
+  segmentLabel = text : styles.denseCell {
+    contents: "Your leads",
+    fill[0].color: colors.color.ink-soft
+  }
+}
+
+export currentSegment = frame : segment {
+  left: 120px,
+  top: 0px,
+  fill[0].color: colors.color.ink,
+
+  segmentLabel {
+    fill[0].color: colors.color.paper,
+    contents: "New people",
+    font-style: "Medium"
+  }
+}
+
+// Picks one of two views of the same screen. This base has the first one chosen.
+@variants(secondChosenControl)
+export segmentedControl = frame {
+  left: 0px,
+  top: 60px,
+  height: lengths.size.control,
+  layout: {stack: {align-items: .center, item-gap: 2px}},
+  fill: colors.color.paper,
+  border: colors.color.rule,
+  corner-radius: lengths.radius.control,
+  padding: [0px, 3px],
+  children: [firstSegment, secondSegment],
+
+  firstSegment = frame : currentSegment {}
+
+  secondSegment = frame : segment {}
+}
+
+export secondChosenControl = frame : segmentedControl {
+  left: 240px,
+  top: 60px,
+
+  @with-variant(currentSegment)
+  secondSegment {
+    segmentLabel {
+      contents: "Your leads"
+    }
+  }
+
+  @with-variant(segment)
+  firstSegment {
+    segmentLabel {
+      contents: "New people"
+    }
+  }
+}
+
+// A page of settings, in the row of tabs under the title.
+@variants(currentTab)
+export tab = frame {
+  left: 0px,
+  top: 130px,
+  height: 48px,
+  layout: {stack: {align-items: .center}},
+  children: tabLabel,
+
+  tabLabel = text : styles.denseCell {
+    contents: "Workspace",
+    fill[0].color: colors.color.ink-soft
+  }
+}
+
+export currentTab = frame : tab {
+  left: 120px,
+  top: 130px,
+  border[0].color: colors.color.ink,
+  border[0].sides: .bottom,
+  border[0].width: 2px,
+
+  tabLabel {
+    fill[0].color: colors.color.ink,
+    font-style: "Medium"
+  }
+}

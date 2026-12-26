@@ -1,0 +1,278 @@
+import "design/blocks/list-query.elyx" as queries
+import "design/screens/new-list.elyx" as newLists
+
+// The same builder with "Your leads" chosen, so it filters what you already have.
+export newListFromLeads = frame : newLists.newList {
+  doc: "New list from leads you already have. It costs nothing. With Keep in step ticked the list stays live: leads join and leave as they start or stop matching.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    builder {
+      preview {
+        createPart {
+          createFields {
+            listName {
+              width: 480px,
+
+              fieldBox {
+                fieldValue {
+                  contents: "Decision makers with an email"
+                }
+              }
+            }
+
+            howMany {
+              display: .none
+            }
+          }
+
+          createLine {
+            createCost {
+              costNote {
+                contents: "These leads are already yours."
+              }
+
+              costTotal {
+                contents: "No credits"
+              }
+            }
+          }
+        }
+
+        matches {
+          people {
+            person14 {
+              display: .none
+            }
+
+            person13 {
+              display: .none
+            }
+
+            person12 {
+              display: .none
+            }
+
+            person11 {
+              display: .none
+            }
+
+            person10 {
+              personCompany {
+                cellValue {
+                  contents: "Fjordline Cargo"
+                }
+              }
+
+              personTitle {
+                cellValue {
+                  contents: "Chief Buyer"
+                }
+              }
+
+              person {
+                cellValue {
+                  contents: "Ingrid Solheim"
+                }
+              }
+            }
+
+            person9 {
+              personCompany {
+                cellValue {
+                  contents: "Brackwater Freight"
+                }
+              }
+
+              personTitle {
+                cellValue {
+                  contents: "Director of Purchasing"
+                }
+              }
+
+              person {
+                cellValue {
+                  contents: "Owen Castell"
+                }
+              }
+            }
+
+            person8 {
+              personCompany {
+                cellValue {
+                  contents: "Portside Cold Chain"
+                }
+              }
+
+              personTitle {
+                cellValue {
+                  contents: "Head of Procurement"
+                }
+              }
+
+              person {
+                cellValue {
+                  contents: "Farah Siddiqui"
+                }
+              }
+            }
+
+            person7 {
+              personCompany {
+                cellValue {
+                  contents: "Nordkai Werft"
+                }
+              }
+
+              personTitle {
+                cellValue {
+                  contents: "Head of Production"
+                }
+              }
+
+              person {
+                cellValue {
+                  contents: "Jens Petersen"
+                }
+              }
+            }
+
+            person6 {
+              personCompany {
+                cellValue {
+                  contents: "Sable Creek Brewing"
+                }
+              }
+
+              personTitle {
+                cellValue {
+                  contents: "Chief Operating Officer"
+                }
+              }
+
+              person {
+                cellValue {
+                  contents: "Megan Tilley"
+                }
+              }
+            }
+
+            person5 {
+              personCompany {
+                cellValue {
+                  contents: "Pelican Freight"
+                }
+              }
+
+              personTitle {
+                cellValue {
+                  contents: "Director of Warehousing"
+                }
+              }
+
+              person {
+                cellValue {
+                  contents: "Andre Broussard"
+                }
+              }
+            }
+
+            person4 {
+              personCompany {
+                cellValue {
+                  contents: "Casa Olmo Furniture"
+                }
+              }
+
+              personTitle {
+                cellValue {
+                  contents: "Head of Fulfilment"
+                }
+              }
+
+              person {
+                cellValue {
+                  contents: "Lucía Benítez"
+                }
+              }
+            }
+
+            person3 {
+              personCompany {
+                cellValue {
+                  contents: "Lindqvist Foods"
+                }
+              }
+
+              personTitle {
+                cellValue {
+                  contents: "Supply Chain Director"
+                }
+              }
+
+              person {
+                cellValue {
+                  contents: "Erik Lind"
+                }
+              }
+            }
+
+            person2 {
+              personCompany {
+                cellValue {
+                  contents: "Cinderpark"
+                }
+              }
+
+              personTitle {
+                cellValue {
+                  contents: "Chief Operating Officer"
+                }
+              }
+
+              person {
+                cellValue {
+                  contents: "Tunde Abara"
+                }
+              }
+            }
+
+            person1 {
+              personCompany {
+                cellValue {
+                  contents: "Fennimore Clinics"
+                }
+              }
+
+              personTitle {
+                cellValue {
+                  contents: "Director of Operations"
+                }
+              }
+
+              person {
+                cellValue {
+                  contents: "Sanaa Rahimi"
+                }
+              }
+            }
+          }
+
+          matchCount {
+            countWords {
+              contents: "of 2,826 leads match. The first 10 are below."
+            }
+
+            countNumber {
+              contents: "188"
+            }
+          }
+        }
+      }
+
+      @with-variant(queries.leadsQuery)
+      query {}
+    }
+  }
+}

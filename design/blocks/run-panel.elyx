@@ -1,0 +1,109 @@
+import "design/components/fact-row.elyx" as facts
+import "design/components/side-panel.elyx" as panels
+
+// What one run did and what it cost.
+export runPanel = frame : panels.sidePanel {
+  left: 0px,
+  top: 0px,
+  height: 840px,
+  overrides: [
+    insert(resultSection, after = panels.sidePanel.panelHeader),
+    insert(costSection, after = resultSection)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelNote {
+        contents: "Clinic owners, north west. 23 Dec, 16:05"
+      }
+
+      panelTitle {
+        contents: "Work email"
+      }
+    }
+  }
+
+  resultSection = frame : panels.panelSection {
+    overrides: [
+      insert(foundFact, after = panels.panelSection.sectionTitle),
+      insert(noMatchFact, after = foundFact),
+      insert(failedFact, after = noMatchFact)
+    ],
+
+    sectionTitle {
+      contents: "Results for 120 leads"
+    }
+
+    foundFact = frame : facts.factRow {
+      factName {
+        contents: "Found"
+      }
+
+      factValue {
+        contents: "96"
+      }
+    }
+
+    noMatchFact = frame : facts.factRow {
+      factName {
+        contents: "No match"
+      }
+
+      factValue {
+        contents: "16"
+      }
+    }
+
+    failedFact = frame : facts.factRow {
+      factName {
+        contents: "Failed"
+      }
+
+      factValue {
+        contents: "8"
+      }
+    }
+  }
+
+  costSection = frame : panels.panelSection {
+    overrides: [
+      insert(totalCost, after = panels.panelSection.sectionTitle),
+      insert(perFound, after = totalCost),
+      insert(runLimit, after = perFound)
+    ],
+
+    sectionTitle {
+      contents: "Credits"
+    }
+
+    totalCost = frame : facts.totalFactRow {
+      factValue {
+        contents: "587 credits"
+      }
+
+      factName {
+        contents: "Spent"
+      }
+    }
+
+    perFound = frame : facts.factRow {
+      factValue {
+        contents: "6.1 credits"
+      }
+
+      factName {
+        contents: "For each email found"
+      }
+    }
+
+    runLimit = frame : facts.factRow {
+      factValue {
+        contents: "800 credits"
+      }
+
+      factName {
+        contents: "Spending limit"
+      }
+    }
+  }
+}

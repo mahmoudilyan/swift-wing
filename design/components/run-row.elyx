@@ -1,0 +1,154 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/table-cell.elyx" as cells
+import "design/components/status-badge.elyx" as badges
+import "design/components/column-header.elyx" as headers
+
+export runHeader = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {}},
+  children: [
+    startedHeader,
+    listNameHeader,
+    columnHeader,
+    statusHeader,
+    leadsHeader,
+    costHeader
+  ],
+
+  startedHeader = frame : headers.columnHeader {
+    width: 148px,
+
+    columnTitle {
+      columnName {
+        contents: "Started"
+      }
+    }
+  }
+
+  listNameHeader = frame : headers.columnHeader {
+    width: 288px,
+
+    columnTitle {
+      columnName {
+        contents: "List"
+      }
+    }
+  }
+
+  columnHeader = frame : headers.columnHeader {
+    width: 120px,
+
+    columnTitle {
+      columnName {
+        contents: "Column"
+      }
+    }
+  }
+
+  statusHeader = frame : headers.columnHeader {
+    width: 148px,
+
+    columnTitle {
+      columnName {
+        contents: "Status"
+      }
+    }
+  }
+
+  leadsHeader = frame : headers.columnHeader {
+    width: 100px,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Leads"
+      }
+    }
+  }
+
+  costHeader = frame : headers.columnHeader {
+    width: 88px,
+    border[0].sides: .bottom,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Credits"
+      }
+    }
+  }
+}
+
+// One past run. Pressing it opens its results and what it cost.
+@variants(selectedRunRow)
+export runRow = frame {
+  left: 0px,
+  top: 80px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [started, listName, column, status, leads, cost],
+
+  started = frame : cells.leadCell {
+    width: 148px,
+
+    cellValue {
+      contents: "23 Dec, 16:05"
+    }
+  }
+
+  listName = frame : cells.leadCell {
+    width: 288px,
+
+    cellValue {
+      contents: "Clinic owners, north west"
+    }
+  }
+
+  column = frame : cells.leadCell {
+    width: 120px,
+
+    cellValue {
+      contents: "Work email"
+    }
+  }
+
+  status = frame {
+    width: 148px,
+    height: lengths.size.row,
+    layout: {stack: {align-items: .center}},
+    border: {color: colors.color.rule-soft, sides: [.bottom, .right]},
+    padding: [0px, lengths.space.m],
+    children: runState,
+
+    runState = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Finished"
+      }
+    }
+  }
+
+  leads = frame : cells.leadCell {
+    width: 100px,
+    layout.stack.justify-content: .end,
+
+    cellValue {
+      contents: "120"
+    }
+  }
+
+  cost = frame : cells.costCell {
+    width: 88px,
+
+    cellValue {
+      contents: "587"
+    }
+  }
+}
+
+export selectedRunRow = frame : runRow {
+  left: 0px,
+  top: 136px,
+  fill[0].color: colors.state.selected
+}

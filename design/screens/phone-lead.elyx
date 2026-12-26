@@ -1,0 +1,173 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/more.svg" as moreIcon
+import "design/components/fact-row.elyx" as facts
+import "design/assets/icons/phone.svg" as phoneIcon
+import "design/assets/icons/mail.svg" as mailIcon
+import "design/components/phone-parts.elyx" as phones
+
+// One lead at phone width: how to reach them, then where the email came from.
+export phoneLead = frame {
+  doc: "A lead on a phone. Email and Call come first, because that is why somebody opens a lead away from a desk. Under them is the same account of the lookup as in the cell inspector.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [topBar, leadHead, reachPart, resultPart],
+
+  topBar = frame : phones.phoneBar {
+    barAction {
+      barActionIcon {
+        contents: moreIcon
+      }
+    }
+
+    barNames {
+      barTitle {
+        contents: "Lead 5 of 120",
+        font-size: 18
+      }
+
+      barBack {
+        display: .visible
+      }
+    }
+  }
+
+  leadHead = frame {
+    width: 390px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.l}},
+    padding: [20px, lengths.space.l],
+    children: [leadNames, leadActions],
+
+    leadNames = frame {
+      layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+      children: [leadName, leadRole],
+
+      leadName = text : styles.itemTitle {
+        contents: "Ruth Okafor"
+      }
+
+      leadRole = text : styles.cell {
+        contents: "Operations Manager, Osprey Tile",
+        fill[0].color: colors.color.ink-soft
+      }
+    }
+
+    leadActions = frame {
+      layout: {stack: {item-gap: lengths.space.m}},
+      children: [sendEmail, callLead],
+
+      sendEmail = frame : buttons.primaryToolbarButton {
+        width: 173px,
+        height: 48px,
+
+        menuIcon {
+          display: .none
+        }
+
+        buttonIcon {
+          contents: mailIcon
+        }
+
+        buttonLabel {
+          contents: "Email"
+        }
+      }
+
+      callLead = frame : buttons.toolbarButton {
+        width: 173px,
+        height: 48px,
+
+        buttonIcon {
+          contents: phoneIcon
+        }
+
+        buttonLabel {
+          contents: "Call"
+        }
+      }
+    }
+  }
+
+  reachPart = frame {
+    width: 390px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.m}},
+    border: {color: colors.color.rule-soft, sides: .top},
+    padding: lengths.space.l,
+    children: [emailFact, phoneFact, companyFact],
+
+    emailFact = frame : facts.factRow {
+      width: 358px,
+
+      factName {
+        contents: "Work email"
+      }
+
+      factValue {
+        contents: "ruth@ospreytile.co"
+      }
+    }
+
+    phoneFact = frame : facts.factRow {
+      width: 358px,
+
+      factName {
+        contents: "Phone"
+      }
+
+      factValue {
+        contents: "+1 404 555 0163"
+      }
+    }
+
+    companyFact = frame : facts.factRow {
+      width: 358px
+    }
+  }
+
+  resultPart = frame {
+    width: 390px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.m}},
+    border: {color: colors.color.rule-soft, sides: .top},
+    padding: lengths.space.l,
+    children: [resultTitle, statusFact, timeFact, resultTotal],
+
+    resultTitle = text : styles.controlLabel {
+      contents: "Work email lookup"
+    }
+
+    statusFact = frame : facts.factRow {
+      width: 358px,
+
+      factName {
+        contents: "Result"
+      }
+
+      factValue {
+        contents: "Verified"
+      }
+    }
+
+    timeFact = frame : facts.factRow {
+      width: 358px,
+
+      factName {
+        contents: "Time"
+      }
+
+      factValue {
+        contents: "2.9 s"
+      }
+    }
+
+    resultTotal = frame : facts.totalFactRow {
+      width: 358px
+    }
+  }
+}

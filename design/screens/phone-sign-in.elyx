@@ -1,0 +1,62 @@
+import "design/screens/sign-in.elyx" as signIns
+
+// Sign in at phone width: the form alone.
+export phoneSignIn = frame : signIns.signIn {
+  doc: "Sign in on a phone. The form keeps its order and takes the full width.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+
+  formSide {
+    width: 390px,
+
+    authForm {
+      width: 358px,
+
+      withGoogle {
+        width: 358px,
+        height: 48px
+      }
+
+      orLine {
+        width: 358px
+      }
+
+      emailField {
+        width: 358px,
+
+        fieldBox {
+          height: 48px
+        }
+      }
+
+      passwordField {
+        width: 358px,
+
+        fieldBox {
+          height: 48px
+        }
+      }
+
+      continueAction {
+        width: 358px,
+        height: 48px
+      }
+    }
+
+    authNote {
+      width: 358px
+    }
+
+    height: 844px,
+    padding-top: 24px,
+    padding-left: 16px,
+    padding-bottom: 24px,
+    padding-right: 16px
+  }
+
+  wingSide {
+    display: .none
+  }
+}

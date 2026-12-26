@@ -1,0 +1,156 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/fact-row.elyx" as facts
+import "design/components/option-row.elyx" as options
+import "design/components/dialog.elyx" as dialogs
+import "design/screens/plan.elyx" as plans
+
+// Buys credits on top of the plan's. Runs that ran out carry on as soon as it is paid.
+export buyCredits = frame : plans.plan {
+  doc: "Buy credits, over the plan page. It also opens from a run that ran out. Paused runs carry on by themselves once the payment goes through.",
+  left: 0px,
+  top: 0px,
+  overrides: [insert(buyDialog, after = plans.plan.main)],
+
+  buyDialog = frame : dialogs.dialog {
+    ignore-stack: .true,
+
+    dialogBox {
+      width: 480px,
+
+      dialogFooter {
+        footerActions {
+          confirm {
+            buttonLabel {
+              contents: "Pay $90"
+            }
+          }
+        }
+
+        footerNote {
+          contents: "Visa ending in 4417"
+        }
+      }
+
+      dialogBody {
+        overrides: [
+          insert(amounts, after = .nil),
+          insert(balance, after = amounts)
+        ]
+      }
+
+      dialogHeader {
+        dialogNames {
+          dialogNote {
+            contents: "$18 for 1,000 on the Growth plan"
+          }
+
+          dialogTitle {
+            contents: "Buy credits"
+          }
+        }
+      }
+    }
+
+    amounts = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+      children: [small, medium, large],
+
+      small = frame : options.optionRow {
+        width: 432px,
+
+        optionNames {
+          width: 304px,
+
+          optionNote {
+            display: .none
+          }
+
+          optionName {
+            contents: "1,000 credits"
+          }
+        }
+
+        optionEnd {
+          contents: "$18",
+          font-size: 14
+        }
+      }
+
+      medium = frame : options.chosenOptionRow {
+        width: 432px,
+
+        optionNames {
+          width: 304px,
+
+          optionNote {
+            display: .none
+          }
+
+          optionName {
+            contents: "5,000 credits"
+          }
+        }
+
+        optionEnd {
+          contents: "$90",
+          font-size: 14
+        }
+      }
+
+      large = frame : options.optionRow {
+        width: 432px,
+
+        optionNames {
+          width: 304px,
+
+          optionNote {
+            display: .none
+          }
+
+          optionName {
+            contents: "10,000 credits"
+          }
+        }
+
+        optionEnd {
+          contents: "$180",
+          font-size: 14
+        }
+      }
+    }
+
+    balance = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      padding: [lengths.space.l, 0px, 0px],
+      children: [before, afterwards],
+
+      before = frame : facts.factRow {
+        width: 432px,
+
+        factName {
+          contents: "Left now"
+        }
+
+        factValue {
+          contents: "4,347 credits"
+        }
+      }
+
+      afterwards = frame : facts.totalFactRow {
+        width: 432px,
+
+        factName {
+          contents: "Left after paying"
+        }
+
+        factValue {
+          contents: "9,347 credits"
+        }
+      }
+    }
+  }
+}

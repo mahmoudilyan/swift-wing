@@ -1,0 +1,194 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/select-field.elyx" as fields
+import "design/components/fact-row.elyx" as facts
+import "design/components/amount-field.elyx" as amounts
+import "design/components/side-panel.elyx" as panels
+import "design/components/choice-row.elyx" as choices
+
+// Opens before a run starts: which leads, the most it can cost, and where to pause. Leads that already have an answer are left out until they are ticked.
+export startRunPanel = frame : panels.sidePanel {
+  left: 0px,
+  top: 0px,
+  height: 900px,
+  overrides: [
+    insert(leadsSection, after = panels.sidePanel.panelHeader),
+    insert(costSection, after = leadsSection),
+    insert(limitSection, after = costSection),
+    insert(panelActions, after = limitSection)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelNote {
+        contents: "Operations leaders, spring outbound"
+      }
+
+      panelTitle {
+        contents: "Run Work email"
+      }
+    }
+  }
+
+  leadsSection = frame : panels.panelSection {
+    overrides: [
+      insert(leadsChoice, after = panels.panelSection.sectionTitle),
+      insert(includeLabel, after = leadsChoice),
+      insert(includeFailed, after = includeLabel),
+      insert(includeNoMatch, after = includeFailed),
+      insert(includeFound, after = includeNoMatch),
+      insert(includeTyped, after = includeFound)
+    ],
+
+    sectionTitle {
+      contents: "Leads"
+    }
+
+    leadsChoice = frame : fields.selectField {
+      width: 308px,
+
+      selectedValue {
+        contents: "All 120 leads"
+      }
+    }
+
+    includeLabel = text : styles.denseNote {
+      width: 308px,
+      contents: "104 will run. Leads with an answer are left out unless you include them."
+    }
+
+    includeFailed = frame : choices.checkedChoiceRow {
+      choice {
+        choiceLabel {
+          contents: "Failed last time"
+        }
+      }
+    }
+
+    includeNoMatch = frame : choices.choiceRow {}
+
+    includeFound = frame : choices.choiceRow {
+      choice {
+        choiceLabel {
+          contents: "Found"
+        }
+      }
+
+      choiceCount {
+        contents: "13"
+      }
+    }
+
+    includeTyped = frame : choices.choiceRow {
+      choice {
+        choiceLabel {
+          contents: "Typed in by you"
+        }
+      }
+
+      choiceCount {
+        contents: "2"
+      }
+    }
+  }
+
+  costSection = frame : panels.panelSection {
+    overrides: [
+      insert(perLead, after = panels.panelSection.sectionTitle),
+      insert(mostCost, after = perLead),
+      insert(costNote, after = mostCost)
+    ],
+
+    sectionTitle {
+      contents: "Cost"
+    }
+
+    perLead = frame : facts.factRow {
+      factValue {
+        contents: "9 credits"
+      }
+
+      factName {
+        contents: "Most for one lead"
+      }
+    }
+
+    mostCost = frame : facts.totalFactRow {
+      factValue {
+        contents: "936 credits"
+      }
+
+      factName {
+        contents: "Most for 104 leads"
+      }
+    }
+
+    costNote = text : styles.denseNote {
+      width: 308px,
+      contents: "Most leads take less. You only use what the run needs."
+    }
+  }
+
+  limitSection = frame : panels.panelSection {
+    overrides: [
+      insert(limitField, after = panels.panelSection.sectionTitle),
+      insert(limitNote, after = limitField),
+      insert(allowanceLeft, after = limitNote)
+    ],
+
+    sectionTitle {
+      contents: "Spending limit"
+    }
+
+    limitField = frame : amounts.amountField {
+      amount {
+        contents: "500"
+      }
+    }
+
+    limitNote = text : styles.denseNote {
+      width: 308px,
+      contents: "The run pauses before it would go over."
+    }
+
+    allowanceLeft = frame : facts.factRow {
+      factValue {
+        contents: "4,347 of 10,000"
+      }
+
+      factName {
+        contents: "Left this month"
+      }
+    }
+  }
+
+  panelActions = frame {
+    width: 100%,
+    layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+    border: {color: colors.color.rule-soft, sides: .top},
+    padding: lengths.space.l,
+    children: [startRun, cancelRun],
+
+    startRun = frame : buttons.primaryToolbarButton {
+      menuIcon {
+        display: .none
+      }
+
+      buttonLabel {
+        contents: "Run 104 leads"
+      }
+    }
+
+    cancelRun = frame : buttons.toolbarButton {
+      buttonIcon {
+        display: .none
+      }
+
+      buttonLabel {
+        contents: "Cancel"
+      }
+    }
+  }
+}

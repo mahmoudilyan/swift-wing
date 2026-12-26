@@ -1,0 +1,169 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/side-panel.elyx" as panels
+import "design/components/text-field.elyx" as fields
+import "design/components/option-row.elyx" as options
+
+// Sets up a new enrichment column: what to find, and which column to look it up with. Swiftwing does the looking, so there is nothing else to choose.
+export addColumnPanel = frame : panels.sidePanel {
+  left: 0px,
+  top: 0px,
+  height: 900px,
+  overrides: [
+    insert(findSection, after = panels.sidePanel.panelHeader),
+    insert(inputSection, after = findSection),
+    insert(panelActions, after = inputSection)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelNote {
+        contents: "Finds one value for every lead"
+      }
+
+      panelTitle {
+        contents: "Add enrichment column"
+      }
+    }
+  }
+
+  findSection = frame : panels.panelSection {
+    overrides: [
+      insert(findEmail, after = panels.panelSection.sectionTitle),
+      insert(findPhone, after = findEmail),
+      insert(findDomain, after = findPhone),
+      insert(findTitle, after = findDomain)
+    ],
+
+    sectionTitle {
+      contents: "What to find"
+    }
+
+    findEmail = frame : options.optionRow {
+      optionNames {
+        optionName {
+          fill[0].color: colors.color.ink-soft,
+          contents: "Work email"
+        }
+
+        optionNote {
+          contents: "Already in this list"
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    findPhone = frame : options.optionRow {
+      optionNames {
+        optionName {
+          fill[0].color: colors.color.ink-soft
+        }
+
+        optionNote {
+          contents: "Already in this list"
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    findDomain = frame : options.chosenOptionRow {
+      optionEnd {
+        contents: "Up to 6 credits"
+      }
+
+      optionNames {
+        optionNote {
+          contents: "Needs a company"
+        }
+
+        optionName {
+          contents: "Company domain"
+        }
+      }
+    }
+
+    findTitle = frame : options.optionRow {
+      optionEnd {
+        contents: "Up to 4 credits"
+      }
+
+      optionNames {
+        optionName {
+          contents: "Job title"
+        }
+      }
+    }
+  }
+
+  inputSection = frame : panels.panelSection {
+    overrides: [insert(companyInput, after = panels.panelSection.sectionTitle)],
+
+    sectionTitle {
+      display: .none
+    }
+
+    companyInput = frame : fields.selectTextField {
+      width: 308px,
+
+      fieldLabel {
+        contents: "Take the company from"
+      }
+
+      fieldBox {
+        fieldValue {
+          contents: "Company"
+        }
+      }
+    }
+  }
+
+  panelActions = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.m}},
+    border: {color: colors.color.rule-soft, sides: .top},
+    padding: lengths.space.l,
+    children: [costNote, actionLine],
+
+    costNote = text : styles.denseNote {
+      width: 308px,
+      contents: "Adding the column is free. Credits are used when you run it."
+    }
+
+    actionLine = frame {
+      layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+      children: [addColumn, cancelColumn],
+
+      addColumn = frame : buttons.primaryToolbarButton {
+        buttonIcon {
+          display: .none
+        }
+
+        menuIcon {
+          display: .none
+        }
+
+        buttonLabel {
+          contents: "Add column"
+        }
+      }
+
+      cancelColumn = frame : buttons.toolbarButton {
+        buttonIcon {
+          display: .none
+        }
+
+        buttonLabel {
+          contents: "Cancel"
+        }
+      }
+    }
+  }
+}

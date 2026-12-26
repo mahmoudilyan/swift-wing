@@ -1,0 +1,36 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+import "design/components/button.elyx" as buttons
+import "design/components/brand.elyx" as brands
+
+// Site navigation, for blue and night backgrounds.
+export nav = frame {
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 88px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  padding: [0px, 80px],
+  children: [navBrand, navLinks],
+
+  navBrand = frame : brands.brand {}
+
+  navLinks = frame {
+    layout: {stack: {align-items: .center, item-gap: 36px}},
+    children: [featuresLink, solutionsLink, signIn],
+
+    featuresLink = text : styles.label {
+      contents: "Features",
+      font-size: 17,
+      fill[0].color: colors.color.paper
+    }
+
+    solutionsLink = text : styles.label {
+      contents: "Solutions",
+      font-size: 17,
+      fill[0].color: colors.color.paper
+    }
+
+    signIn = frame : buttons.paperButton {}
+  }
+}

@@ -1,0 +1,336 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+import "design/components/sheet-row.elyx" as rows
+import "design/components/provider-card.elyx" as cards
+import "design/components/run-event.elyx" as events
+import "design/assets/icons/retry.svg" as retryIcon
+
+// Middle layer of the hero: the list being enriched.
+export sheetLayer = frame {
+  left: 0px,
+  top: 0px,
+  width: 1240px,
+  height: 356px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  shadow: {
+    drop-shadow: {
+      color: opacity(colors.color.ink, 35%),
+      offset: point(-10px, 60px),
+      blur-radius: 44px
+    }
+  },
+  children: [header, row1, row2, row3, row4, row5, row6, row7],
+
+  header = frame : rows.sheetHeader {}
+
+  row1 = frame : rows.sheetRow {
+    numberCell {
+      number {
+        contents: "1"
+      }
+    }
+
+    companyCell {
+      company {
+        contents: "Alder & Rowe"
+      }
+    }
+
+    domainCell {
+      domain {
+        contents: "alderrowe.com"
+      }
+    }
+
+    emailCell {
+      email {
+        contents: "j.whitlock@alderrowe.com"
+      }
+    }
+
+    sourceCell {
+      source {
+        contents: "Mailfinch"
+      }
+    }
+
+    costCell {
+      cost {
+        contents: "$0.04"
+      }
+    }
+  }
+
+  row2 = frame : rows.sheetRow {
+    numberCell {
+      number {
+        contents: "2"
+      }
+    }
+
+    companyCell {
+      company {
+        contents: "Fennimore Clinics"
+      }
+    }
+
+    domainCell {
+      domain {
+        contents: "fennimore.health"
+      }
+    }
+
+    emailCell {
+      email {
+        contents: "sanaa@fennimore.health"
+      }
+    }
+
+    sourceCell {
+      source {
+        contents: "Rolodesk"
+      }
+    }
+
+    costCell {
+      cost {
+        contents: "$0.01"
+      }
+    }
+  }
+
+  row3 = frame : rows.sheetRow {
+    sourceCell {
+      source {
+        fill[0].color: colors.color.ink-soft,
+        contents: "Nobody"
+      }
+    }
+
+    emailCell {
+      email {
+        fill[0].color: colors.color.ink-soft,
+        contents: "No match"
+      }
+    }
+
+    costCell {
+      cost {
+        contents: "$0.09"
+      }
+    }
+
+    domainCell {
+      domain {
+        contents: "portvellmarine.com"
+      }
+    }
+
+    companyCell {
+      company {
+        contents: "Port Vell Marine"
+      }
+    }
+
+    numberCell {
+      number {
+        contents: "3"
+      }
+    }
+  }
+
+  row4 = frame : rows.activeRow {
+    companyCell {
+      company {
+        contents: "Cinderpark"
+      }
+    }
+
+    domainCell {
+      domain {
+        contents: "cinderpark.com"
+      }
+    }
+
+    costCell {
+      cost {
+        contents: "$0.01"
+      }
+    }
+  }
+
+  row5 = frame : rows.waitingRow {
+    numberCell {
+      number {
+        contents: "5"
+      }
+    }
+
+    companyCell {
+      company {
+        contents: "Osprey Tile"
+      }
+    }
+
+    domainCell {
+      domain {
+        contents: "ospreytile.co"
+      }
+    }
+  }
+
+  row6 = frame : rows.waitingRow {
+    numberCell {
+      number {
+        contents: "6"
+      }
+    }
+
+    companyCell {
+      company {
+        contents: "Lindqvist Foods"
+      }
+    }
+
+    domainCell {
+      domain {
+        contents: "lindqvistfoods.se"
+      }
+    }
+  }
+
+  row7 = frame : rows.waitingRow {
+    numberCell {
+      number {
+        contents: "7"
+      }
+    }
+
+    companyCell {
+      company {
+        contents: "Harrow Street Gym"
+      }
+    }
+
+    domainCell {
+      domain {
+        contents: "harrowstreet.fit"
+      }
+    }
+  }
+}
+
+// Top layer of the hero: the providers tried for row 4, in order.
+export cardsLayer = frame {
+  left: 0px,
+  top: 440px,
+  width: 420px,
+  height: 324px,
+  children: [elbow1, elbow2, card1, card2, card3],
+
+  elbow1 = frame {
+    left: 26px,
+    top: 92px,
+    width: 34px,
+    height: 70px,
+    border: {color: colors.color.paper, width: 3px, sides: [.bottom, .left]}
+  }
+
+  elbow2 = frame {
+    left: 86px,
+    top: 208px,
+    width: 34px,
+    height: 70px,
+    border: {color: colors.color.paper, width: 3px, sides: [.bottom, .left]}
+  }
+
+  card1 = frame : cards.providerCard {
+    left: 0px,
+    top: 0px
+  }
+
+  card2 = frame : cards.matchedCard {
+    left: 60px,
+    top: 116px,
+
+    cardAnswer {
+      answerIcon {
+        contents: retryIcon
+      }
+
+      answer {
+        contents: "Retrying, 2 of 3"
+      }
+    }
+  }
+
+  card3 = frame : cards.skippedCard {
+    left: 120px,
+    top: 232px,
+
+    cardAnswer {
+      answer {
+        contents: "Not called yet"
+      }
+    }
+  }
+}
+
+// Bottom layer of the hero: every step of row 4's run, saved as it happens.
+export historyLayer = frame {
+  left: 0px,
+  top: 840px,
+  width: 1300px,
+  height: 196px,
+  layout: {stack: {direction: .column, item-gap: 24px}},
+  fill: colors.color.night,
+  shadow: {
+    drop-shadow: {
+      color: opacity(colors.color.ink, 30%),
+      offset: point(-8px, 40px),
+      blur-radius: 40px
+    }
+  },
+  padding: [28px, 0px, 0px, 40px],
+  children: [historyTitle, history],
+
+  historyTitle = text : styles.cell {
+    contents: "Run history, row 4",
+    font-size: 17,
+    fill[0].color: colors.color.on-night-soft
+  }
+
+  history = frame {
+    layout: {stack: {}},
+    children: [event1, event2, event3, event4, event5, event6],
+
+    event1 = frame : events.runEvent {}
+
+    event2 = frame : events.runEvent {
+      eventTime {
+        contents: "02:14:06"
+      }
+
+      eventLabel {
+        contents: "Mailfinch called"
+      }
+    }
+
+    event3 = frame : events.failedEvent {}
+
+    event4 = frame : events.currentEvent {
+      eventLabel {
+        contents: "Retry 2 of 3"
+      }
+
+      eventTime {
+        contents: "02:14:37"
+      }
+    }
+
+    event5 = frame : events.aheadEvent {}
+
+    event6 = frame : events.aheadEvent {}
+  }
+}

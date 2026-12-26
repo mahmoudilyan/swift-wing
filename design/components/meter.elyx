@@ -1,0 +1,19 @@
+import "design/tokens/colors.elyx" as colors
+
+// How much of something is used or matched. Set the width of meterFill to show how much.
+export meter = frame {
+  left: 0px,
+  top: 0px,
+  width: 160px,
+  height: 4px,
+  fill: colors.color.rule-soft,
+  children: meterFill,
+
+  meterFill = frame {
+    left: 0px,
+    top: 0px,
+    width: 57%,
+    height: 4px,
+    fill: colors.color.ink
+  }
+}

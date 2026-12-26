@@ -1,0 +1,844 @@
+import "design/screens/leads-table.elyx" as leadsTableFile
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+import "design/screens/run-history.elyx" as runHistoryFile
+import "design/screens/start-run.elyx" as startRunFile
+import "design/screens/cell-inspector.elyx" as inspectorFile
+import "design/screens/landing.elyx" as landingFile
+import "design/screens/lists.elyx" as listsFile
+import "design/screens/lists-empty.elyx" as listsEmptyFile
+import "design/screens/new-list.elyx" as newListFile
+import "design/screens/new-list-from-leads.elyx" as fromLeadsFile
+import "design/screens/new-list-no-match.elyx" as noMatchFile
+import "design/screens/import-file.elyx" as importFileFile
+import "design/screens/import-columns.elyx" as importColumnsFile
+import "design/screens/import-result.elyx" as importResultFile
+import "design/screens/run-paused.elyx" as runPausedFile
+import "design/screens/out-of-credits.elyx" as outOfCreditsFile
+import "design/screens/add-column.elyx" as addColumnFile
+import "design/screens/empty-list.elyx" as emptyListFile
+import "design/screens/workflows.elyx" as workflowsFile
+import "design/screens/workflow-builder.elyx" as builderFile
+import "design/screens/workflow-add-step.elyx" as addStepFile
+import "design/screens/workflow-test.elyx" as testFile
+import "design/screens/workflow-failed.elyx" as failedFile
+import "design/screens/new-workflow.elyx" as newWorkflowFile
+import "design/screens/workflows-empty.elyx" as workflowsEmptyFile
+import "design/screens/ads.elyx" as adsFile
+import "design/screens/ads-empty.elyx" as adsEmptyFile
+import "design/screens/connect-ad-account.elyx" as connectFile
+import "design/screens/new-audience.elyx" as newAudienceFile
+import "design/screens/audience.elyx" as audienceFile
+import "design/screens/ads-sync-failed.elyx" as syncFailedFile
+import "design/screens/settings.elyx" as settingsFile
+import "design/screens/plan.elyx" as planFile
+import "design/screens/connected-accounts.elyx" as accountsFile
+import "design/screens/sign-in.elyx" as signInFile
+import "design/screens/sign-up.elyx" as signUpFile
+import "design/screens/phone-sign-in.elyx" as phoneSignInFile
+import "design/screens/phone-lists.elyx" as phoneListsFile
+import "design/screens/phone-leads.elyx" as phoneLeadsFile
+import "design/screens/phone-lead.elyx" as phoneLeadFile
+import "design/screens/phone-new-list.elyx" as phoneNewListFile
+import "design/screens/phone-workflow.elyx" as phoneWorkflowFile
+import "design/screens/phone-workflows.elyx" as phoneWorkflowsFile
+import "design/screens/phone-ads.elyx" as phoneAdsFile
+import "design/screens/phone-runs.elyx" as phoneRunsFile
+import "design/screens/phone-more.elyx" as phoneMoreFile
+import "design/screens/buy-credits.elyx" as buyCreditsFile
+
+file {
+  draw-connections: .true
+}
+
+landing = frame : landingFile.landing {
+  left: 0px,
+  top: 0px,
+
+  heroSection {
+    heroNav {
+      navLinks {
+        signIn {
+          connections[0].target: ::signIn,
+          connections[0].label: "Sign in"
+        }
+      }
+    }
+
+    message {
+      actions {
+        startButton {
+          connections[0].target: ::signUp,
+          connections[0].label: "Start enriching"
+        }
+      }
+    }
+  }
+}
+
+signUp = frame : signUpFile.signUp {
+  left: 1960px,
+  top: 0px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  formSide {
+    authForm {
+      otherWay {
+        otherLink {
+          connections[0].target: ::signIn,
+          connections[0].label: "Has an account"
+        }
+      }
+
+      continueAction {
+        connections[0].target: ::listsEmpty,
+        connections[0].label: "New account"
+      }
+    }
+  }
+}
+
+signIn = frame : signInFile.signIn {
+  left: 3760px,
+  top: 0px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  formSide {
+    authForm {
+      continueAction {
+        connections[0].target: ::lists,
+        connections[0].label: "Signed in"
+      }
+    }
+  }
+}
+
+listsEmpty = frame : listsEmptyFile.listsEmpty {
+  left: 3760px,
+  top: 1240px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    content {
+      start {
+        emptyActions {
+          secondAction {
+            connections[0].target: ::importFile,
+            connections[0].label: "Import a CSV"
+          }
+
+          firstAction {
+            connections[0].target: ::newList,
+            connections[0].label: "New list"
+          }
+        }
+      }
+    }
+  }
+}
+
+lists = frame : listsFile.lists {
+  left: 1960px,
+  top: 1240px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    titleBar {
+      pageActions {
+        mainAction {
+          connections[0].target: ::newList,
+          connections[0].label: "New list"
+        }
+
+        secondAction {
+          connections[0].target: ::importFile,
+          connections[0].label: "Import a CSV"
+        }
+      }
+    }
+  }
+
+  navigation {
+    navBottom {
+      settings {
+        connections[0].target: ::settings,
+        connections[0].label: "Settings",
+        connections[0].route: [{x: -612px}]
+      }
+    }
+
+    navTop {
+      places {
+        runs {
+          connections[0].target: ::runHistory,
+          connections[0].label: "Run history",
+          connections[0].route: [{x: -492px}]
+        }
+
+        ads {
+          connections[0].target: ::ads,
+          connections[0].label: "Ads",
+          connections[0].route: [{x: -572px}]
+        }
+
+        workflows {
+          connections[0].target: ::workflows,
+          connections[0].label: "Workflows",
+          connections[0].route: [{x: -532px}]
+        }
+      }
+    }
+  }
+}
+
+startTitle = text : styles.sectionTitle {
+  left: 1960px,
+  top: -160px,
+  contents: "Get in"
+}
+
+listTitle = text : styles.sectionTitle {
+  left: 1960px,
+  top: 2640px,
+  contents: "Make a list"
+}
+
+enrichTitle = text : styles.sectionTitle {
+  left: 1960px,
+  top: 5440px,
+  contents: "Fill the list in"
+}
+
+workflowTitle = text : styles.sectionTitle {
+  left: 1960px,
+  top: 8240px,
+  contents: "Workflows"
+}
+
+adsTitle = text : styles.sectionTitle {
+  left: 1960px,
+  top: 11040px,
+  contents: "Ads"
+}
+
+settingsTitle = text : styles.sectionTitle {
+  left: 1960px,
+  top: 13840px,
+  contents: "Settings and credits"
+}
+
+phoneTitle = text : styles.sectionTitle {
+  left: 1960px,
+  top: 16640px,
+  contents: "On a phone"
+}
+
+newList = frame : newListFile.newList {
+  left: 1960px,
+  top: 2800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    builder {
+      preview {
+        createPart {
+          createLine {
+            createList {
+              connections[0].target: ::leadsTable,
+              connections[0].label: "Create list"
+            }
+          }
+        }
+      }
+
+      query {
+        rulesPart {
+          rule3 {
+            connections[0].target: ::newListNoMatch,
+            connections[0].label: "Nobody matches"
+          }
+        }
+
+        sourceLine {
+          sourceControl {
+            secondSegment {
+              connections[0].target: ::newListFromLeads,
+              connections[0].label: "Your leads"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+newListFromLeads = frame : fromLeadsFile.newListFromLeads {
+  left: 3760px,
+  top: 2800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+newListNoMatch = frame : noMatchFile.newListNoMatch {
+  left: 5560px,
+  top: 2800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+importFile = frame : importFileFile.importFile {
+  left: 3760px,
+  top: 4040px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  importDialog {
+    dialogBox {
+      dialogBody {
+        dropArea {
+          chooseFile {
+            connections[0].target: ::importColumns,
+            connections[0].label: "File chosen"
+          }
+        }
+      }
+    }
+  }
+}
+
+importColumns = frame : importColumnsFile.importColumns {
+  left: 5560px,
+  top: 4040px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  importDialog {
+    dialogBox {
+      dialogFooter {
+        footerActions {
+          confirm {
+            connections[0].target: ::importResult,
+            connections[0].label: "Import"
+          }
+        }
+      }
+    }
+  }
+}
+
+importResult = frame : importResultFile.importResult {
+  left: 7360px,
+  top: 4040px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  resultDialog {
+    dialogBox {
+      dialogFooter {
+        footerActions {
+          confirm {
+            connections[0].target: ::leadsTable,
+            connections[0].label: "Open list"
+          }
+        }
+      }
+    }
+  }
+}
+
+leadsTable = frame : leadsTableFile.leadsTable {
+  left: 1960px,
+  top: 5600px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    runStatus {
+      runProgress {
+        connections[0].target: ::runPaused,
+        connections[0].label: "Limit reached"
+      }
+    }
+
+    toolbar {
+      actionLine {
+        listActions {
+          addEnrichment {
+            connections[0].target: ::addColumn,
+            connections[0].label: "Add enrichment column"
+          }
+        }
+      }
+    }
+  }
+}
+
+addColumn = frame : addColumnFile.addColumn {
+  left: 3760px,
+  top: 5600px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  columnPanel {
+    panelActions {
+      actionLine {
+        addColumn {
+          connections[0].target: ::startRun,
+          connections[0].label: "Add column, then run it"
+        }
+      }
+    }
+  }
+}
+
+startRun = frame : startRunFile.startRun {
+  left: 5560px,
+  top: 5600px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  startPanel {
+    panelActions {
+      startRun {
+        connections[0].target: ::cellInspector,
+        connections[0].label: "Run, then press a cell"
+      }
+    }
+  }
+}
+
+cellInspector = frame : inspectorFile.cellInspector {
+  left: 7360px,
+  top: 5600px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+runHistory = frame : runHistoryFile.runHistory {
+  left: 1960px,
+  top: 6840px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+runPaused = frame : runPausedFile.runPaused {
+  left: 3760px,
+  top: 6840px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+outOfCredits = frame : outOfCreditsFile.outOfCredits {
+  left: 5560px,
+  top: 6840px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    runStatus {
+      runControls {
+        runAction {
+          connections[0].target: ::buyCredits,
+          connections[0].label: "Get more credits",
+          connections[0].route: [{x: 590px}]
+        }
+      }
+    }
+  }
+}
+
+emptyList = frame : emptyListFile.emptyList {
+  left: 7360px,
+  top: 6840px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+workflows = frame : workflowsFile.workflows {
+  left: 1960px,
+  top: 8400px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    workflowTable {
+      route {
+        connections[0].target: ::workflowBuilder,
+        connections[0].label: "Open a workflow"
+      }
+    }
+
+    titleBar {
+      pageActions {
+        mainAction {
+          connections[0].target: ::newWorkflow,
+          connections[0].label: "New workflow"
+        }
+      }
+    }
+  }
+}
+
+workflowBuilder = frame : builderFile.workflowBuilder {
+  left: 3760px,
+  top: 8400px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    builder {
+      steps {
+        sendToCrm {
+          connections[0].target: ::workflowFailed,
+          connections[0].label: "HubSpot refuses some leads"
+        }
+
+        yesLink {
+          addStep {
+            connections[0].target: ::workflowAddStep,
+            connections[0].label: "Add a step"
+          }
+        }
+      }
+    }
+
+    titleBar {
+      pageActions {
+        secondAction {
+          connections[0].target: ::workflowTest,
+          connections[0].label: "Test with a lead"
+        }
+      }
+    }
+  }
+}
+
+workflowAddStep = frame : addStepFile.workflowAddStep {
+  left: 5560px,
+  top: 8400px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+workflowTest = frame : testFile.workflowTest {
+  left: 7360px,
+  top: 8400px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+workflowsEmpty = frame : workflowsEmptyFile.workflowsEmpty {
+  left: 1960px,
+  top: 9640px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    content {
+      start {
+        emptyActions {
+          firstAction {
+            connections[0].target: ::newWorkflow,
+            connections[0].label: "New workflow"
+          }
+        }
+      }
+    }
+  }
+}
+
+newWorkflow = frame : newWorkflowFile.newWorkflow {
+  left: 3760px,
+  top: 9640px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    builder {
+      blank {
+        startSlot {
+          connections[0].target: ::workflowBuilder,
+          connections[0].label: "Choose a start, then add steps"
+        }
+      }
+    }
+  }
+}
+
+workflowFailed = frame : failedFile.workflowFailed {
+  left: 5560px,
+  top: 9640px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+ads = frame : adsFile.ads {
+  left: 1960px,
+  top: 11200px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    audienceTable {
+      verifiedMeta {
+        connections[0].target: ::adsSyncFailed,
+        connections[0].label: "Meta signs out"
+      }
+
+      freightLinkedin {
+        connections[0].target: ::audience,
+        connections[0].label: "Open an audience"
+      }
+    }
+
+    titleBar {
+      pageActions {
+        mainAction {
+          connections[0].target: ::newAudience,
+          connections[0].label: "New audience"
+        }
+      }
+    }
+  }
+}
+
+newAudience = frame : newAudienceFile.newAudience {
+  left: 3760px,
+  top: 11200px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    builder {
+      estimate {
+        createPart {
+          createLine {
+            createAudience {
+              connections[0].target: ::ads,
+              connections[0].label: "Create audience"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+audience = frame : audienceFile.audience {
+  left: 5560px,
+  top: 11200px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+adsEmpty = frame : adsEmptyFile.adsEmpty {
+  left: 1960px,
+  top: 12440px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    content {
+      platformList {
+        linkedin {
+          platformAction {
+            connections[0].target: ::connectAdAccount,
+            connections[0].label: "Connect LinkedIn"
+          }
+        }
+      }
+    }
+  }
+}
+
+connectAdAccount = frame : connectFile.connectAdAccount {
+  left: 3760px,
+  top: 12440px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  accountDialog {
+    dialogBox {
+      dialogFooter {
+        footerActions {
+          confirm {
+            connections[0].target: ::newAudience,
+            connections[0].label: "Connected"
+          }
+        }
+      }
+    }
+  }
+}
+
+adsSyncFailed = frame : syncFailedFile.adsSyncFailed {
+  left: 5560px,
+  top: 12440px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+settings = frame : settingsFile.settings {
+  left: 1960px,
+  top: 14000px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    pages {
+      accountsTab {
+        connections[0].target: ::connectedAccounts,
+        connections[0].label: "Connected accounts"
+      }
+
+      planTab {
+        connections[0].target: ::plan,
+        connections[0].label: "Plan and credits"
+      }
+    }
+  }
+}
+
+plan = frame : planFile.plan {
+  left: 3760px,
+  top: 14000px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    titleBar {
+      pageActions {
+        mainAction {
+          connections[0].target: ::buyCredits,
+          connections[0].label: "Buy credits"
+        }
+      }
+    }
+  }
+}
+
+buyCredits = frame : buyCreditsFile.buyCredits {
+  left: 5560px,
+  top: 14000px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+connectedAccounts = frame : accountsFile.connectedAccounts {
+  left: 1960px,
+  top: 15240px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+phoneSignIn = frame : phoneSignInFile.phoneSignIn {
+  left: 1960px,
+  top: 16800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  formSide {
+    authForm {
+      continueAction {
+        connections[0].target: ::phoneLists,
+        connections[0].label: "Signed in"
+      }
+    }
+  }
+}
+
+phoneLists = frame : phoneListsFile.phoneLists {
+  left: 2620px,
+  top: 16800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  listRows {
+    operations {
+      connections[0].target: ::phoneLeads,
+      connections[0].label: "Open a list"
+    }
+  }
+
+  topBar {
+    barAction {
+      connections[0].target: ::phoneNewList,
+      connections[0].label: "New list"
+    }
+  }
+}
+
+phoneNewList = frame : phoneNewListFile.phoneNewList {
+  left: 2620px,
+  top: 17940px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+phoneLeads = frame : phoneLeadsFile.phoneLeads {
+  left: 3280px,
+  top: 16800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  leadRows {
+    ruth {
+      connections[0].target: ::phoneLead,
+      connections[0].label: "Open a lead"
+    }
+  }
+}
+
+phoneLead = frame : phoneLeadFile.phoneLead {
+  left: 3940px,
+  top: 16800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+phoneWorkflows = frame : phoneWorkflowsFile.phoneWorkflows {
+  left: 4600px,
+  top: 16800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  workflowRows {
+    route {
+      connections[0].target: ::phoneWorkflow,
+      connections[0].label: "Open a workflow"
+    }
+  }
+}
+
+phoneWorkflow = frame : phoneWorkflowFile.phoneWorkflow {
+  left: 5260px,
+  top: 16800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+phoneAds = frame : phoneAdsFile.phoneAds {
+  left: 5920px,
+  top: 16800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+phoneRuns = frame : phoneRunsFile.phoneRuns {
+  left: 6580px,
+  top: 16800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+phoneMore = frame : phoneMoreFile.phoneMore {
+  left: 7240px,
+  top: 16800px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}

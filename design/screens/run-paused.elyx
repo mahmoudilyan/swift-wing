@@ -1,0 +1,172 @@
+import "design/screens/leads-table.elyx" as leads
+import "design/assets/icons/queued.svg" as queuedIcon
+import "design/components/toolbar-button.elyx" as buttons
+import "design/blocks/run-bar.elyx" as runBars
+
+// The run stopped itself at the limit set when it started. Every other pause reason is in design/blocks/run-bar-pauses.elyx.
+export runPaused = frame : leads.leadsTable {
+  doc: "Leads table after the run paused at its limit. The next lookup would have gone over 200 credits. Leads that were being looked up are back in the queue, and nothing already answered is asked again.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    @with-variant(runBars.pausedRunBar)
+    runStatus {
+      runControls {
+        overrides: [insert(endRun, after = runBars.runBar.runControls.runCost)],
+
+        runAction {
+          buttonIcon {
+            display: .none
+          }
+
+          buttonLabel {
+            contents: "Raise limit"
+          }
+        }
+      }
+
+      runProgress {
+        track {
+          display: .none
+        }
+
+        runTitle {
+          contents: "Paused at your 200 credit limit"
+        }
+      }
+    }
+
+    sheet {
+      sheetGrid {
+        row18 {
+          workEmail {
+            cellNote {
+              display: .none
+            }
+
+            cellStatus {
+              mark {
+                markIcon {
+                  contents: queuedIcon
+                }
+              }
+
+              badgeLabel {
+                contents: "Queued"
+              }
+            }
+          }
+        }
+
+        row17 {
+          phone {
+            cellNote {
+              display: .none
+            }
+
+            cellStatus {
+              mark {
+                markIcon {
+                  contents: queuedIcon
+                }
+              }
+
+              badgeLabel {
+                contents: "Queued"
+              }
+            }
+          }
+
+          workEmail {
+            cellNote {
+              display: .none
+            }
+
+            cellStatus {
+              mark {
+                markIcon {
+                  contents: queuedIcon
+                }
+              }
+
+              badgeLabel {
+                contents: "Queued"
+              }
+            }
+          }
+        }
+
+        row16 {
+          workEmail {
+            cellNote {
+              display: .none
+            }
+
+            cellStatus {
+              mark {
+                markIcon {
+                  contents: queuedIcon
+                }
+              }
+
+              badgeLabel {
+                contents: "Queued"
+              }
+            }
+          }
+        }
+
+        row15 {
+          phone {
+            cellNote {
+              display: .none
+            }
+
+            cellStatus {
+              mark {
+                markIcon {
+                  contents: queuedIcon
+                }
+              }
+
+              badgeLabel {
+                contents: "Queued"
+              }
+            }
+          }
+        }
+
+        row14 {
+          phone {
+            cellNote {
+              display: .none
+            }
+
+            cellStatus {
+              mark {
+                markIcon {
+                  contents: queuedIcon
+                }
+              }
+
+              badgeLabel {
+                contents: "Queued"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  endRun = frame : buttons.toolbarButton {
+    buttonIcon {
+      display: .none
+    }
+
+    buttonLabel {
+      contents: "End run"
+    }
+  }
+}
