@@ -1,4 +1,4 @@
-use "design/fonts/DMMono-Regular.ttf"
+use "design/fonts/dm-mono-regular.ttf"
 
 import "design/tokens/colors.elyx" as colors
 import "design/components/type.elyx" as styles

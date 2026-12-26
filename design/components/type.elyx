@@ -1,5 +1,5 @@
-use "design/fonts/SpecialGothicExpandedOne-Regular.ttf"
-use "design/fonts/SpecialGothic-Variable.ttf"
+use "design/fonts/special-gothic-expanded-one-regular.ttf"
+use "design/fonts/special-gothic-variable.ttf"
 
 import "design/tokens/colors.elyx" as colors
 
