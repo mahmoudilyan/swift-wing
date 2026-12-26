@@ -1,8 +1,9 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { expect, test, vi } from 'vitest';
 import { changeRunStatus, findRun, listRunCells, startRun } from '../src/index.ts';
 import type { RunStatus, RunStatusChange } from '../src/index.ts';
 import { lookups, runCells, runs, runStatus } from '../src/schema/index.ts';
+import { countLockWaits } from './lock-waits.ts';
 import { openTestDatabase } from './open-test-database.ts';
 import { createSheetFixture } from './sheet-fixture.ts';
 
@@ -93,14 +94,6 @@ function closeLookups({ runId }: CreatedRun) {
     .where(eq(lookups.runId, runId));
 }
 
-async function isWaitingForLock() {
-  const { rows } = await database.execute(
-    sql`select 1 from pg_stat_activity
-      where datname = current_database() and wait_event_type = 'Lock'`,
-  );
-  return rows.length > 0;
-}
-
 test('applies one of 10 parallel changes', async () => {
   const run = await createRunIn('running');
 
@@ -172,7 +165,7 @@ test.each(['update', 'key share'] as const)(
       });
       await vi.waitFor(
         async () => {
-          expect(settled || (await isWaitingForLock())).toBe(true);
+          expect(settled || (await countLockWaits(database)) > 0).toBe(true);
         },
         { timeout: 10_000 },
       );

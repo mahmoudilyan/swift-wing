@@ -35,6 +35,10 @@ export const finishedStatuses: readonly RunStatus[] = ['finished', 'ended'];
 const needsClosedLookups: readonly RunStatus[] = ['finished', 'stopped', 'ended'];
 const requeuesCells: readonly RunStatus[] = ['paused', 'stopped', 'ended'];
 
+export async function lockRun(transaction: Transaction, runId: string) {
+  await transaction.select({ id: runs.id }).from(runs).where(eq(runs.id, runId)).for('update');
+}
+
 async function isChangeable(
   transaction: Transaction,
   { workspaceId, runId, revision, from, to }: RunStatusChange,
@@ -99,11 +103,7 @@ export async function changeRunStatus(database: Database, change: RunStatusChang
     return false;
   }
   return database.transaction(async (transaction) => {
-    await transaction
-      .select({ id: runs.id })
-      .from(runs)
-      .where(eq(runs.id, change.runId))
-      .for('update');
+    await lockRun(transaction, change.runId);
     if (!(await isChangeable(transaction, change))) {
       return false;
     }

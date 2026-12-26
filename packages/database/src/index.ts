@@ -6,6 +6,14 @@ export { listAttempts, listEnrichedCells } from './queries/cells.ts';
 export type { Attempt, EnrichedCell, Lookup } from './queries/cells.ts';
 export { findImportPage, importSheet } from './queries/imports.ts';
 export type { SheetImport } from './queries/imports.ts';
+export { recoverLookup, releaseLookup, reserveLookup, settleLookup } from './queries/lookups.ts';
+export type {
+  LookupAnswer,
+  LookupReference,
+  LookupRequest,
+  LookupSettlement,
+  Reservation,
+} from './queries/lookups.ts';
 export { findRun, findWaterfall, listRunCells } from './queries/runs.ts';
 export type {
   CellStatus,
