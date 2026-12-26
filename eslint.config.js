@@ -71,6 +71,20 @@ export default defineConfig([
     extends: [reactHooks.configs.flat.recommended],
   },
   {
+    files: ['apps/web/app/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/only-throw-error': [
+        'error',
+        {
+          allow: [
+            { from: 'lib', name: 'Response' },
+            { from: 'package', name: 'DataWithResponseInit', package: 'react-router' },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: [...scripts, ...styles],
     rules: {
       'swift-wing/max-file-lines': 'error',

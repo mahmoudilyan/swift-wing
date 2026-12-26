@@ -41,7 +41,6 @@ export function listSheets(database: Database, workspaceId: string) {
     .select({
       id: sheets.id,
       name: sheets.name,
-      createdAt: sheets.createdAt,
       rowCount: count(sheetRows.id),
     })
     .from(sheets)
