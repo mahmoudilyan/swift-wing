@@ -16,6 +16,10 @@ export type {
   WaterfallStep,
   WaterfallVersion,
 } from './queries/runs.ts';
+export { changeRunStatus } from './queries/run-status.ts';
+export type { PauseReason, RunStatus, RunStatusChange } from './queries/run-status.ts';
 export { createSheet, findSheetPage, listSheets } from './queries/sheets.ts';
+export { startRun } from './queries/start-run.ts';
+export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
 export { findUsage, usageMonth } from './queries/usage.ts';
 export { ensureWorkspace } from './queries/workspaces.ts';
