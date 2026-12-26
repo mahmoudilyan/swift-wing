@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: swiftwing
+      POSTGRES_PASSWORD: swiftwing
+      POSTGRES_USER: swiftwing
+    ports:
+      - 127.0.0.1:5433:5432
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  postgres:

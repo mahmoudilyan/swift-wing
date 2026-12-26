@@ -1,0 +1,76 @@
+import { and, asc, count, desc, eq, isNull } from 'drizzle-orm';
+import type { Database } from '../create-database.ts';
+import { sheetColumns, sheetRows, sheets } from '../schema/index.ts';
+
+export type SheetPageRequest = {
+  workspaceId: string;
+  sheetId: string;
+  page: number;
+  pageSize: number;
+};
+
+type NewSheet = {
+  workspaceId: string;
+  name: string;
+  nextColumnKey?: number;
+};
+
+export async function createSheet(database: Pick<Database, 'insert'>, sheet: NewSheet) {
+  const [created] = await database.insert(sheets).values(sheet).returning({ id: sheets.id });
+  if (created === undefined) {
+    throw new Error('The sheet was not created');
+  }
+  return created.id;
+}
+
+export async function findSheet(
+  database: Database,
+  { workspaceId, sheetId }: Pick<SheetPageRequest, 'workspaceId' | 'sheetId'>,
+) {
+  const [sheet] = await database
+    .select({ id: sheets.id, name: sheets.name })
+    .from(sheets)
+    .where(
+      and(eq(sheets.id, sheetId), eq(sheets.workspaceId, workspaceId), isNull(sheets.deletedAt)),
+    );
+  return sheet;
+}
+
+export function listSheets(database: Database, workspaceId: string) {
+  return database
+    .select({
+      id: sheets.id,
+      name: sheets.name,
+      createdAt: sheets.createdAt,
+      rowCount: count(sheetRows.id),
+    })
+    .from(sheets)
+    .leftJoin(sheetRows, and(eq(sheetRows.sheetId, sheets.id), isNull(sheetRows.deletedAt)))
+    .where(and(eq(sheets.workspaceId, workspaceId), isNull(sheets.deletedAt)))
+    .groupBy(sheets.id)
+    .orderBy(desc(sheets.createdAt), desc(sheets.id));
+}
+
+export async function findSheetPage(database: Database, request: SheetPageRequest) {
+  const sheet = await findSheet(database, request);
+  if (sheet === undefined) {
+    return undefined;
+  }
+  const liveRows = and(eq(sheetRows.sheetId, sheet.id), isNull(sheetRows.deletedAt));
+  const [columns, rows, rowCount] = await Promise.all([
+    database
+      .select({ id: sheetColumns.id, key: sheetColumns.key, name: sheetColumns.name })
+      .from(sheetColumns)
+      .where(and(eq(sheetColumns.sheetId, sheet.id), isNull(sheetColumns.deletedAt)))
+      .orderBy(asc(sheetColumns.position)),
+    database
+      .select({ id: sheetRows.id, values: sheetRows.values })
+      .from(sheetRows)
+      .where(liveRows)
+      .orderBy(asc(sheetRows.position), asc(sheetRows.id))
+      .limit(request.pageSize)
+      .offset((request.page - 1) * request.pageSize),
+    database.$count(sheetRows, liveRows),
+  ]);
+  return { ...sheet, columns, rows, rowCount };
+}

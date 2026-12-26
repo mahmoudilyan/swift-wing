@@ -1,0 +1,12 @@
+import { createEmptyDatabase } from '@swift-wing/database-testing';
+import { afterAll } from 'vitest';
+import { createDatabase } from '../src/create-database.ts';
+import { migrateDatabase } from '../src/migrate-database.ts';
+
+export async function openTestDatabase() {
+  const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
+  await migrateDatabase(connectionString);
+  const { database, close } = createDatabase(connectionString);
+  afterAll(close);
+  return database;
+}

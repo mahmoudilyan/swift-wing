@@ -9,6 +9,8 @@ allowBuilds:
   '@swc/core': true
   esbuild: true
   protobufjs: false
+  cpu-features: false
+  ssh2: false
 
 catalog:
   '@axe-core/playwright': ^4.14.1
@@ -17,6 +19,7 @@ catalog:
   '@clerk/testing': ^2.3.22
   '@eslint/css': ^2.0.1
   '@eslint/js': ^10.0.1
+  '@fastify/multipart': ^10.1.10
   '@mantine/core': ^9.9.2
   '@mantine/hooks': ^9.9.2
   '@playwright/test': ^1.66.1
@@ -27,11 +30,16 @@ catalog:
   '@temporalio/testing': ^1.28.0
   '@temporalio/worker': ^1.28.0
   '@temporalio/workflow': ^1.28.0
+  '@testcontainers/postgresql': ^12.2.3
   '@testing-library/dom': ^10.4.2
   '@testing-library/react': ^16.3.3
   '@types/node': ^24.19.5
+  '@types/pg': ^8.23.1
   '@types/react': ^19.3.4
   '@types/react-dom': ^19.3.0
+  csv-parse: ^7.0.3
+  drizzle-kit: ^0.31.11
+  drizzle-orm: ^0.45.4
   eslint: ^10.17.0
   eslint-plugin-check-file: ^3.3.2
   eslint-plugin-react-hooks: ^7.1.1
@@ -41,6 +49,7 @@ catalog:
   jsdom: ^31.3.0
   lint-staged: ^17.7.1
   long: ^5.3.2
+  pg: ^8.23.1
   postcss: ^8.5.35
   postcss-preset-mantine: ^1.18.0
   prettier: ^3.10.3
