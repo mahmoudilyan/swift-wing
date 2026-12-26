@@ -15,7 +15,7 @@ const documents = ['**/*.{elyx,html,json,svg,yaml,yml}', '**/!(README|pull_reque
 
 export default defineConfig([
   includeIgnoreFile(join(import.meta.dirname, '.gitignore')),
-  globalIgnores(['pnpm-lock.yaml']),
+  globalIgnores(['pnpm-lock.yaml', 'packages/database/migrations']),
   {
     linterOptions: { noInlineConfig: true },
     plugins: {
