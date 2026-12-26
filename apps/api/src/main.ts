@@ -11,7 +11,9 @@ const {
   HOST,
   PORT,
 } = parseEnvironment(environmentSchema, process.env);
-const { database, close } = createDatabase(DATABASE_URL);
+const { database, close } = createDatabase(DATABASE_URL, (error) => {
+  server.log.error({ err: error }, 'A Postgres connection was lost');
+});
 const server = buildServer({
   clerk: {
     publishableKey: CLERK_PUBLISHABLE_KEY,

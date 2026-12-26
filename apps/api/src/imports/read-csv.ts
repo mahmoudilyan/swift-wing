@@ -1,8 +1,12 @@
+import { Readable } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
 import { CsvError, parse } from 'csv-parse';
 import { z } from 'zod';
+import { findSeparator } from './find-separator.ts';
 
+const chunkSize = 64 * 1024;
+const maximumColumnCount = 500;
 const maximumRowCount = 50_000;
-const separators = [',', ';', '\t'];
 
 const recordSchema = z.object({
   info: z.object({ lines: z.number() }),
@@ -39,13 +43,12 @@ function decode(content: Uint8Array) {
   return text.replace(/\r\n?/g, '\n');
 }
 
-function findSeparator(text: string) {
-  const [header = ''] = text
-    .trimStart()
-    .replace(/"[^"]*"/g, '')
-    .split('\n', 1);
-  const counts = separators.map((separator) => header.split(separator).length);
-  return separators[counts.indexOf(Math.max(...counts))] ?? ',';
+async function* splitIntoChunks(text: string) {
+  const bytes = Buffer.from(text);
+  for (let start = 0; start < bytes.length; start += chunkSize) {
+    yield bytes.subarray(start, start + chunkSize);
+    await setImmediate();
+  }
 }
 
 function describeOpenQuote(lastReadLine: number) {
@@ -55,8 +58,9 @@ function describeOpenQuote(lastReadLine: number) {
 
 async function* readLines(text: string): AsyncGenerator<CsvLine> {
   let lastReadLine = 0;
-  const parser = parse(text, {
-    delimiter: findSeparator(text),
+  const separator = findSeparator(text);
+  const parser = parse({
+    delimiter: separator,
     info: true,
     on_record: (record, { lines }) => {
       lastReadLine = lines;
@@ -69,10 +73,10 @@ async function* readLines(text: string): AsyncGenerator<CsvLine> {
     skip_empty_lines: true,
   });
   try {
-    for await (const item of parser) {
+    for await (const item of Readable.from(splitIntoChunks(text)).pipe(parser)) {
       const { info, raw, record } = recordSchema.parse(item);
       const source = raw.replace(/^\n+/, '').replace(/\n$/, '');
-      if (source.trim() !== '') {
+      if (source.includes(separator) || source.trim() !== '') {
         yield { lineNumber: info.lines - source.split('\n').length + 1, values: record };
       }
     }
@@ -97,6 +101,9 @@ export async function readCsv(content: Uint8Array): Promise<CsvFile> {
     throw new UnreadableFileError('The file is empty.');
   }
   const columns = header.value.values;
+  if (columns.length > maximumColumnCount) {
+    throw new UnreadableFileError('The file has more than 500 columns. Remove some of them first.');
+  }
   const rows: CsvRow[] = [];
   for await (const line of lines) {
     if (rows.length === maximumRowCount) {
@@ -104,7 +111,11 @@ export async function readCsv(content: Uint8Array): Promise<CsvFile> {
         'The file has more than 50,000 rows. Split it into smaller files.',
       );
     }
-    rows.push({ ...line, reason: describeMismatch(line.values.length, columns.length) });
+    rows.push({
+      lineNumber: line.lineNumber,
+      values: line.values.slice(0, columns.length),
+      reason: describeMismatch(line.values.length, columns.length),
+    });
   }
   if (rows.length === 0) {
     throw new UnreadableFileError('The file has a header but no rows below it.');

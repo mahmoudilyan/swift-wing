@@ -50,6 +50,13 @@ function requireFound<Value>(value: Value | undefined) {
   return value;
 }
 
+function readForm(request: FastifyRequest) {
+  if (!request.isMultipart()) {
+    throw new HttpError(415, 'Send the file as form data.');
+  }
+  return request.formData();
+}
+
 async function readFile(file: File) {
   return readCsv(new Uint8Array(await file.arrayBuffer()));
 }
@@ -93,7 +100,7 @@ export async function registerSheetRoutes(
   });
 
   server.post('/sheets/imports/preview', async (request): Promise<ImportPreview> => {
-    const { file } = readPreviewForm(await request.formData());
+    const { file } = readPreviewForm(await readForm(request));
     const { columns, rows } = await readFile(file);
     const rejectedCount = rows.filter(({ reason }) => reason !== null).length;
     return {
@@ -105,7 +112,7 @@ export async function registerSheetRoutes(
   });
 
   server.post('/sheets/imports', async (request, reply) => {
-    const { file, name, columns } = readImportForm(await request.formData());
+    const { file, name, columns } = readImportForm(await readForm(request));
     const workspaceId = await requireWorkspace(request);
     const content = await readFile(file);
     if (columns.some(({ index }) => index >= content.columns.length)) {

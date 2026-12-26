@@ -39,7 +39,12 @@ export default function TableList({ loaderData: sheets }: Route.ComponentProps) 
               {sheets.map(({ id, name, rowCount }) => (
                 <Table.Tr key={id}>
                   <Table.Td>
-                    <Anchor component={Link} to={`/tables/${id}`} underline="always">
+                    <Anchor
+                      component={Link}
+                      to={`/tables/${id}`}
+                      underline="always"
+                      style={{ overflowWrap: 'anywhere' }}
+                    >
                       {name}
                     </Anchor>
                   </Table.Td>

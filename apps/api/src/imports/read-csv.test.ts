@@ -23,7 +23,7 @@ describe('rows', () => {
     expect(rows).toEqual([
       { lineNumber: 2, values: ['1'], reason: 'It has 1 value, but the header has 2.' },
       accepted(3, '1', '2'),
-      { lineNumber: 4, values: ['1', '2', '3'], reason: 'It has 3 values, but the header has 2.' },
+      { lineNumber: 4, values: ['1', '2'], reason: 'It has 3 values, but the header has 2.' },
       accepted(5, '', ''),
     ]);
   });
@@ -32,6 +32,17 @@ describe('rows', () => {
     expect(await read('\n\na,b\n\n1,2\n   \n\t\n3,4\n\n')).toEqual({
       columns: ['a', 'b'],
       rows: [accepted(5, '1', '2'), accepted(8, '3', '4')],
+    });
+  });
+
+  test('counts tab-separated rows without values', async () => {
+    expect(await read('a\tb\tc\n\t\t\n   \n1\t2\t3\n\t\n')).toEqual({
+      columns: ['a', 'b', 'c'],
+      rows: [
+        accepted(2, '', '', ''),
+        accepted(4, '1', '2', '3'),
+        { lineNumber: 5, values: ['', ''], reason: 'It has 2 values, but the header has 3.' },
+      ],
     });
   });
 
@@ -86,6 +97,14 @@ describe('header', () => {
       'Name\tCompany, legal\tCity\nJudith\tAlder\tBoston',
       ['Name', 'Company, legal', 'City'],
     ],
+    ['tabs after an unnamed first column', '\tname\n1\tBob', ['', 'name']],
+    ['tabs below blank lines', '\n  \n\tname\n1\tBob', ['', 'name']],
+    [
+      'semicolons when a name has an inch mark',
+      'Size (");Price\n1;"a"\n2;b',
+      ['Size (")', 'Price'],
+    ],
+    ['semicolons when a name has escaped quotes', '"a ""b,c,d"" e";f\n1;2', ['a "b,c,d" e', 'f']],
     ['commas on a tie', 'Name;Title,Company\nJudith,Alder', ['Name;Title', 'Company']],
     [
       'commas after a line break in a name',
@@ -137,8 +156,45 @@ describe('refused files', () => {
       Buffer.from(`a\n${'1\n'.repeat(50_001)}`),
       'The file has more than 50,000 rows. Split it into smaller files.',
     ],
+    [
+      'has too many rows for its size',
+      Buffer.alloc(25 * 1024 * 1024, 'a\n'),
+      'The file has more than 50,000 rows. Split it into smaller files.',
+    ],
+    [
+      'has too many columns',
+      Buffer.from(`a${','.repeat(500)}\n1`),
+      'The file has more than 500 columns. Remove some of them first.',
+    ],
+    [
+      'has only separators',
+      Buffer.alloc(25 * 1024 * 1024, ','),
+      'The file has more than 500 columns. Remove some of them first.',
+    ],
   ])('refuses a file that %s', async (_name, content, message) => {
     await expect(readCsv(content)).rejects.toThrow(new UnreadableFileError(message));
+  });
+
+  test('accepts 500 columns', async () => {
+    const { columns } = await read(`a${','.repeat(499)}\n1`);
+
+    expect(columns).toHaveLength(500);
+  });
+
+  test('reads a large file without changing it or blocking other work', async () => {
+    const row = ['Zo\u00eb \u{1F426}', 'line one\nline two', 'said "hi", twice', 'x'.repeat(997)];
+    const line = row.map((value) => `"${value.replaceAll('"', '""')}"`).join(',');
+    let turnCount = 0;
+    const timer = setInterval(() => {
+      turnCount += 1;
+    });
+    const { rows } = await read(`a,b,c,d\n${`${line}\n`.repeat(5000)}`);
+    clearInterval(timer);
+
+    expect(rows).toHaveLength(5000);
+    expect(rows.every(({ values }) => values.join('|') === row.join('|'))).toBe(true);
+    expect(rows.at(-1)?.lineNumber).toBe(10_000);
+    expect(turnCount).toBeGreaterThan(10);
   });
 
   test('accepts 50,000 rows', async () => {

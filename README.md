@@ -21,6 +21,8 @@ cp apps/worker/.env.example apps/worker/.env
 cp packages/database/.env.example packages/database/.env
 ```
 
+In the [Clerk dashboard](https://dashboard.clerk.com), enable Organizations and require membership. New Clerk applications have it switched off, and Swiftwing keeps the tables of each organization apart.
+
 Add the publishable key and secret key of your Clerk development instance to `apps/web/.env.local` and `apps/api/.env`. The web app, the API and the Playwright tests need them.
 
 Start Postgres, then create the tables. Run the second and third commands again whenever a pull request adds a migration:
