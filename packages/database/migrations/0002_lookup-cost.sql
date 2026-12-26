@@ -1,0 +1,1 @@
+ALTER TABLE "lookups" ADD CONSTRAINT "lookups_cost" CHECK ("lookups"."cost_micros" >= 0);

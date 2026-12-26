@@ -204,6 +204,31 @@ test.each(['found', 'not_found'] as const)('reuses a %s answer in a later pass',
   expect(await money(run)).toEqual({ reservedMicros: 0, spentMicros: 7000, costMicros: 7000 });
 });
 
+test('asks the next provider although the first one answered the same input', async () => {
+  const run = await startRunning();
+  const request = { inputHash: 'same' };
+  const firstId = await run.send(0, request);
+  await run.settle(0, firstId, { status: 'not_found', costMicros: 7000 });
+
+  const secondId = await run.send(0, { ...request, position: 2, endpointId: 'other' });
+
+  expect(secondId).not.toBe(firstId);
+  expect(await readLookup(secondId)).toMatchObject({ endpointId: 'other', status: 'in_progress' });
+});
+
+test('a saved answer needs neither room nor a running run', async () => {
+  const run = await startRunning({ spendingLimitMicros: 7000 });
+  const request = { inputHash: 'same' };
+  const lookupId = await run.send(0, request);
+  await run.settle(0, lookupId);
+
+  expect(await run.reserve(1, request)).toEqual({ kind: 'closed', lookupId });
+  await run.stop();
+  expect(await run.reserve(2, request)).toEqual({ kind: 'closed', lookupId });
+
+  expect(await money(run)).toEqual({ reservedMicros: 0, spentMicros: 7000, costMicros: 7000 });
+});
+
 test('a released lookup holds no money', async () => {
   const run = await startRunning({ spendingLimitMicros: 7000 });
   const lookupId = await run.send(0);
@@ -280,6 +305,21 @@ test('a waiting retry is sent even if the first pass was recovered meanwhile', a
   expect(await run.reserve(0, { pass: 2 })).toEqual({ kind: 'send', lookupId: retryId });
 });
 
+test('a recovered answer is shared while a later pass is still asking', async () => {
+  const run = await startRunning();
+  const request = { inputHash: 'same' };
+  const firstId = await run.send(0, request);
+  await run.settle(0, firstId, noAnswer);
+  await run.send(0, { ...request, pass: 2 });
+  expect(await run.reserve(1, { ...request, pass: 2 })).toEqual({ kind: 'wait' });
+  expect(await recover(run, firstId)).toBe(true);
+
+  expect(await run.reserve(1, { ...request, pass: 2 })).toEqual({
+    kind: 'closed',
+    lookupId: firstId,
+  });
+});
+
 test('10 parallel recoveries correct the total once', async () => {
   const run = await startRunning();
   const lookupId = await run.send(0);
@@ -308,6 +348,24 @@ test('records a charge above the reserved price in full', async () => {
 
   expect(await money(run)).toEqual({ reservedMicros: 0, spentMicros: 12_000, costMicros: 12_000 });
   expect(await run.reserve(1)).toEqual({ kind: 'no_room' });
+});
+
+test('refuses a negative cost and changes nothing', async () => {
+  const run = await startRunning({ spendingLimitMicros: 14_000 });
+  const unknownId = await run.send(0);
+  await run.settle(0, unknownId, noAnswer);
+  const openId = await run.send(1);
+  const before = await money(run);
+  const answer = { ...found, costMicros: -7000 };
+  const violation = { cause: { code: '23514', constraint: 'lookups_cost' } };
+
+  await expect(run.settle(1, openId, answer)).rejects.toMatchObject(violation);
+  await expect(recover(run, unknownId, answer)).rejects.toMatchObject(violation);
+
+  expect(await money(run)).toEqual(before);
+  expect(await readLookup(openId)).toMatchObject({ status: 'in_progress', costMicros: null });
+  expect(await readLookup(unknownId)).toMatchObject({ status: 'unknown', costMicros: 7000 });
+  expect(await run.reserve(2)).toEqual({ kind: 'no_room' });
 });
 
 test('a late answer changes nothing', async () => {

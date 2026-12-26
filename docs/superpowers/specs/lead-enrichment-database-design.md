@@ -824,6 +824,7 @@ export const lookups = pgTable(
       'lookups_reserved',
       sql`${t.reservedMicros} >= 0 and (${t.status} = 'in_progress' or ${t.reservedMicros} = 0)`,
     ),
+    check('lookups_cost', sql`${t.costMicros} >= 0`),
     check(
       'lookups_settled',
       sql`(${t.status} in ('waiting', 'in_progress')) = (${t.costMicros} is null)`,
