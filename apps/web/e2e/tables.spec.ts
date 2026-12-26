@@ -210,7 +210,7 @@ test.describe('signed in', () => {
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Import' }).click();
 
-    await expect(page.getByRole('alert')).toContainText('We could not send this.');
+    await expect(page.getByRole('alert')).toContainText('the table may already exist');
     await expect(column).toHaveValue('Renamed');
 
     await context.setOffline(false);
@@ -253,7 +253,8 @@ test.describe('signed in', () => {
 
     await expect(page.getByText('Page 1 of 2')).toBeVisible();
     await page.getByRole('link', { name: 'Next page' }).click();
-    await expect(page.getByText('Page 2 of 2')).toBeFocused();
+    await expect(page.getByText('Page 2 of 2')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Import finished' })).toBeFocused();
     await expect(page.getByRole('row')).toHaveText([
       'RowReason',
       '203It has 1 value, but the header has 2.',
@@ -263,6 +264,10 @@ test.describe('signed in', () => {
     await page.getByRole('link', { name: 'Open table' }).click();
     await page.getByRole('link', { name: 'Next page' }).click();
     await expect(page.getByRole('row').nth(1)).toHaveText('101Lead 101x');
+    await page.getByRole('link', { name: 'Previous page' }).click();
+    await expect(page.getByRole('row').nth(1)).toHaveText('1Lead 1x');
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await expect(page.getByRole('row').nth(1)).toBeInViewport();
     expect(await findWcagViolations(page)).toEqual([]);
   });
 

@@ -169,7 +169,12 @@ describe('refused files', () => {
     [
       'has only separators',
       Buffer.alloc(25 * 1024 * 1024, ','),
-      'The file has more than 500 columns. Remove some of them first.',
+      'The row on the first line with text has more than 10,000 values. Remove the extra separators first.',
+    ],
+    [
+      'has a row of separators',
+      Buffer.concat([Buffer.from('a\n1\n'), Buffer.alloc(25 * 1024 * 1024 - 4, ',')]),
+      'The row after line 2 has more than 10,000 values. Remove the extra separators first.',
     ],
   ])('refuses a file that %s', async (_name, content, message) => {
     await expect(readCsv(content)).rejects.toThrow(new UnreadableFileError(message));

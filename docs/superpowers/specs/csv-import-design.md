@@ -49,7 +49,7 @@ Code says "sheet", as the database does. Users see "table".
 
 ### Choices the criteria do not mention
 
-- A file over 25 MB, 50,000 rows or 500 columns is refused whole, with the reason.
+- A file over 25 MB, 50,000 rows or 500 columns is refused whole, with the reason. So is a file with a row of more than 10,000 values.
 - Included columns need a name of 1 to 200 characters, and no two may match when case and outer spaces are ignored. At least one column must be included.
 - If every row is rejected, the table is still created with 0 rows, because the file did have data rows.
 - Excluded columns are never stored.

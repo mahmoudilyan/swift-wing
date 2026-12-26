@@ -1,6 +1,7 @@
-import { Container, Stack, Table, Text, Title } from '@mantine/core';
+import { Container, Stack, Table, Text } from '@mantine/core';
 import { pageSize, sheetPageSchema } from '@swift-wing/shared';
 import { loadFromApi } from '../../call-api.server.ts';
+import { FocusedTitle } from '../../components/focused-title.tsx';
 import { PageLinks } from '../../components/page-links.tsx';
 import { ScrollRegion } from '../../components/scroll-region.tsx';
 import { formatCount } from '../../format-count.ts';
@@ -21,9 +22,9 @@ export default function Sheet({ loaderData: { page, sheet } }: Route.ComponentPr
   return (
     <Container component="main" size="xl" py="xl">
       <Stack>
-        <Title order={1} style={{ overflowWrap: 'anywhere' }}>
+        <FocusedTitle key={page} isPageTitle>
           {sheet.name}
-        </Title>
+        </FocusedTitle>
         <Text>
           {formatCount(sheet.rowCount, 'row')}, {formatCount(sheet.columns.length, 'column')}
         </Text>

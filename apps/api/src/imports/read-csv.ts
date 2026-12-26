@@ -7,6 +7,7 @@ import { findSeparator } from './find-separator.ts';
 const chunkSize = 64 * 1024;
 const maximumColumnCount = 500;
 const maximumRowCount = 50_000;
+const maximumValueCount = 10_000;
 
 const recordSchema = z.object({
   info: z.object({ lines: z.number() }),
@@ -51,15 +52,22 @@ async function* splitIntoChunks(text: string) {
   }
 }
 
-function describeOpenQuote(lastReadLine: number) {
-  const place = lastReadLine === 0 ? 'on the first line with text' : `after line ${lastReadLine}`;
-  return `A quotation mark opened ${place} is never closed.`;
+function describePlace(lastReadLine: number) {
+  return lastReadLine === 0 ? 'on the first line with text' : `after line ${lastReadLine}`;
 }
 
 async function* readLines(text: string): AsyncGenerator<CsvLine> {
   let lastReadLine = 0;
   const separator = findSeparator(text);
   const parser = parse({
+    cast: (value, { index }) => {
+      if (index >= maximumValueCount) {
+        throw new UnreadableFileError(
+          `The row ${describePlace(lastReadLine)} has more than 10,000 values. Remove the extra separators first.`,
+        );
+      }
+      return value;
+    },
     delimiter: separator,
     info: true,
     on_record: (record, { lines }) => {
@@ -82,7 +90,9 @@ async function* readLines(text: string): AsyncGenerator<CsvLine> {
     }
   } catch (error) {
     if (error instanceof CsvError && error.code === 'CSV_QUOTE_NOT_CLOSED') {
-      throw new UnreadableFileError(describeOpenQuote(lastReadLine));
+      throw new UnreadableFileError(
+        `A quotation mark opened ${describePlace(lastReadLine)} is never closed.`,
+      );
     }
     throw error;
   }

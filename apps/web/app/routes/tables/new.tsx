@@ -9,6 +9,7 @@ import { FileChooser } from '../../components/file-chooser.tsx';
 import { FocusedTitle } from '../../components/focused-title.tsx';
 import { ImportForm } from '../../components/import-form.tsx';
 import { createEmptyTable, importFile, previewFile } from '../../create-table.server.ts';
+import { describeSendFailure } from '../../send-failures.ts';
 import type { Route } from './+types/new';
 
 export function meta() {
@@ -31,8 +32,9 @@ export async function action(args: Route.ActionArgs) {
   }
 }
 
-export function clientAction({ serverAction }: Route.ClientActionArgs) {
-  return catchSendFailure(() => serverAction());
+export function clientAction({ serverAction, url }: Route.ClientActionArgs) {
+  const failure = describeSendFailure(url.searchParams.get('step'));
+  return catchSendFailure(failure, () => serverAction());
 }
 
 type PreviewAnswer = Awaited<ReturnType<typeof previewFile>>;
