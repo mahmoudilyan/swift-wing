@@ -15,6 +15,7 @@ import type {
 
 const rounds = proxyActivities<Pick<AutomationActivities, 'dispatchOnce'>>({
   startToCloseTimeout: '5 minutes',
+  heartbeatTimeout: '1 minute',
   retry: { maximumAttempts: 1 },
 });
 const records = proxyActivities<

@@ -24,6 +24,7 @@ import { createDispatchOnce } from '../automations/dispatch-once.ts';
 import { createFailDigest, createPostDigest, createSendStep } from '../automations/send-step.ts';
 import { nudgeAutomations, signalDigest } from '../automations/signal-automations.ts';
 import { signalRun } from '../client/signal-run.ts';
+import { keepAlive } from '../runs/keep-alive.ts';
 import type { AreaActivities, AreaContext, Job } from './area-activities.ts';
 
 const dayMs = 24 * 60 * 60_000;
@@ -47,8 +48,9 @@ export function createAutomationTools(
 export function createAutomationActivities(tools: AutomationTools): AutomationActivities {
   const { access, database, now, signalWithStart } = tools;
   const { platformsSetUp } = access;
+  const dispatchOnce = createDispatchOnce(tools);
   return {
-    dispatchOnce: createDispatchOnce(tools),
+    dispatchOnce: () => keepAlive(dispatchOnce()),
     openEnrollmentStep: async (enrollmentId) => {
       const step = await openStep(database, { enrollmentId, at: now(), platformsSetUp });
       if (step.kind === 'wait' && step.digestId !== undefined) {

@@ -26,6 +26,7 @@ import {
   createAutomationTools,
 } from '../src/areas/automations-activities.ts';
 import type { AutomationTools } from '../src/automations/automation-tools.ts';
+import { createDispatchOnce } from '../src/automations/dispatch-once.ts';
 import type { SignalWithStart } from '../src/client/create-signaler.ts';
 import type { AreaContext, TaskQueue } from '../src/index.ts';
 import { createAreaContext } from './area-context.ts';
@@ -259,7 +260,7 @@ export async function openAutomations() {
     createList,
     createWorkspace,
     database,
-    dispatchOnce: () => openActivities().dispatchOnce(),
+    dispatchOnce: createDispatchOnce(tools),
     fake,
     finishAll,
     getTemporal: () => temporal,
