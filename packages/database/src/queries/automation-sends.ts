@@ -52,6 +52,12 @@ const maybePosted: Verdict = { kind: 'fail', code: 'maybe_posted' };
 
 export type Claim = { kind: 'send'; sendId: string } | { kind: 'known'; verdict: Verdict };
 
+function isSendOf(owner: SendOwner) {
+  return 'digestId' in owner
+    ? eq(workflowSends.digestId, owner.digestId)
+    : eq(workflowSends.stepResultId, owner.stepResultId);
+}
+
 export async function claim(
   transaction: Transaction,
   { attempt, canRepeat, ...owner }: SendOwner & { attempt: number; canRepeat: boolean },
@@ -67,14 +73,7 @@ export async function claim(
   const [existing] = await transaction
     .select({ id: workflowSends.id, status: workflowSends.status })
     .from(workflowSends)
-    .where(
-      and(
-        'digestId' in owner
-          ? eq(workflowSends.digestId, owner.digestId)
-          : eq(workflowSends.stepResultId, owner.stepResultId),
-        eq(workflowSends.attempt, attempt),
-      ),
-    )
+    .where(and(isSendOf(owner), eq(workflowSends.attempt, attempt)))
     .for('update');
   if (existing === undefined) {
     throw new Error('A send disappeared while it was claimed');
@@ -95,6 +94,19 @@ export async function claim(
     unknown: maybePosted,
   } as const;
   return { kind: 'known', verdict: verdicts[existing.status] };
+}
+
+export async function wasInterrupted(
+  transaction: Transaction,
+  { attempt, ...owner }: SendOwner & { attempt: number },
+) {
+  const [open] = await transaction
+    .select({ id: workflowSends.id })
+    .from(workflowSends)
+    .where(
+      and(isSendOf(owner), eq(workflowSends.attempt, attempt), eq(workflowSends.status, 'sending')),
+    );
+  return open !== undefined;
 }
 
 async function lockResult(transaction: Transaction, stepResultId: string) {
@@ -165,14 +177,15 @@ export function claimSend(
       return { kind: 'done' };
     }
     const { found, lead } = read;
-    const before = await findVerdictBefore(transaction, locked, { lead, options });
+    const send = { stepResultId, attempt: result.attempt };
+    const canRepeat = step.type !== 'post_to_slack';
+    const mayBePosted = !canRepeat && (await wasInterrupted(transaction, send));
+    const before = mayBePosted
+      ? undefined
+      : await findVerdictBefore(transaction, locked, { lead, options });
     const claimed =
       before === undefined
-        ? await claim(transaction, {
-            stepResultId,
-            attempt: result.attempt,
-            canRepeat: step.type !== 'post_to_slack',
-          })
+        ? await claim(transaction, { ...send, canRepeat })
         : { kind: 'known' as const, verdict: before };
     if (claimed.kind === 'known') {
       const { verdict } = claimed;

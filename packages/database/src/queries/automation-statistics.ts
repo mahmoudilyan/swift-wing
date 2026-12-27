@@ -109,7 +109,14 @@ async function findPauses(database: Reader, ids: readonly string[]) {
       ),
     )
     .innerJoin(workflowLookups, eq(workflowLookups.stepResultId, workflowStepResults.id))
-    .innerJoin(runs, and(eq(runs.id, workflowLookups.runId), eq(runs.status, 'paused')))
+    .innerJoin(
+      runs,
+      and(
+        eq(runs.id, workflowLookups.runId),
+        eq(runs.status, 'paused'),
+        sql`${runs.pauseReason} is distinct from 'spending_limit'`,
+      ),
+    )
     .where(
       and(isOneOf(workflowEnrollments.workflowId, ids), eq(workflowEnrollments.status, 'active')),
     )

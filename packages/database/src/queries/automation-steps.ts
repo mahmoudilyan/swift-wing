@@ -181,6 +181,25 @@ async function endEnrollment(
     .where(eq(workflowEnrollments.id, enrollmentId));
 }
 
+export async function findFailedStatus(
+  transaction: Transaction,
+  { workflowId, stepId }: { workflowId: string; stepId: string },
+): Promise<'stopped' | 'cancelled'> {
+  const [current] = await transaction
+    .select({ definition: workflowVersions.definition })
+    .from(workflows)
+    .innerJoin(
+      workflowVersions,
+      and(
+        eq(workflowVersions.workflowId, workflows.id),
+        eq(workflowVersions.number, workflows.currentVersion),
+      ),
+    )
+    .where(eq(workflows.id, workflowId));
+  const isReachable = current !== undefined && findStep(current.definition, stepId) !== undefined;
+  return isReachable ? 'stopped' : 'cancelled';
+}
+
 export async function noteFailure(
   transaction: Transaction,
   {
@@ -199,6 +218,9 @@ export async function noteFailure(
     at: Date;
   },
 ) {
+  if ((await findFailedStatus(transaction, { workflowId, stepId: step.id })) === 'cancelled') {
+    return;
+  }
   const [known] = await transaction
     .select({ id: workflowStepResults.id })
     .from(workflowStepResults)
@@ -263,7 +285,8 @@ export async function closeStep(
         finishedAt: at,
       })
       .where(eq(workflowStepResults.id, resultId));
-    await endEnrollment(transaction, { enrollmentId, status: 'stopped', at });
+    const status = await findFailedStatus(transaction, { workflowId, stepId: step.id });
+    await endEnrollment(transaction, { enrollmentId, status, at });
     return undefined;
   }
   const { outcome, branch = null } = verdict;

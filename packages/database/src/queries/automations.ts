@@ -185,6 +185,12 @@ function isSameStart(left: WorkflowDefinition, right: WorkflowDefinition) {
   return isDeepStrictEqual(describe(left), describe(right));
 }
 
+function isSameSchedule(left: WorkflowDefinition, right: WorkflowDefinition) {
+  const describe = ({ start, timeZone }: WorkflowDefinition) =>
+    start?.type === 'schedule' ? { every: start.every, time: start.time, timeZone } : undefined;
+  return isDeepStrictEqual(describe(left), describe(right));
+}
+
 async function saveStart(
   transaction: Transaction,
   current: LockedWorkflow,
@@ -193,12 +199,14 @@ async function saveStart(
   const isOn = current.enabledSince !== null;
   const at = await readClock(transaction);
   const isRestarted = isOn && !isSameStart(current.definition, saved);
+  const isStillDue = !isRestarted && isSameSchedule(current.definition, saved);
+  const nextStartAt = isStillDue ? current.nextStartAt : findNextStart(saved, at);
   await transaction
     .update(workflows)
     .set({
       ...readStart(saved),
       currentVersion: current.currentVersion + 1,
-      nextStartAt: isOn ? findNextStart(saved, at) : null,
+      nextStartAt: isOn ? nextStartAt : null,
       updatedAt: at,
       ...(isRestarted ? { enabledSince: sql`clock_timestamp()`, lastStartAt: null } : {}),
     })

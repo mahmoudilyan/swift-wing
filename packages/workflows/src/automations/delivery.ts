@@ -45,10 +45,12 @@ export function readPlatformError(
   return refused('refused');
 }
 
-export function askToRepeat({ retryAfterMs }: { retryAfterMs?: number | undefined }) {
+const shortestPauseMs = 5000;
+
+export function askToRepeat({ retryAfterMs = 0 }: { retryAfterMs?: number | undefined }) {
   return ApplicationFailure.create({
     message: 'The receiver did not answer yet',
     type: 'NoAnswer',
-    ...(retryAfterMs === undefined ? {} : { nextRetryDelay: retryAfterMs }),
+    ...(retryAfterMs > shortestPauseMs ? { nextRetryDelay: retryAfterMs } : {}),
   });
 }

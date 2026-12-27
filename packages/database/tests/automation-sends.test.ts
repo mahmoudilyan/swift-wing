@@ -13,12 +13,14 @@ import {
   listOverdueDigests,
   saveDigest,
   saveSend,
+  saveWorkflow,
 } from '../src/index.ts';
 import type { SendAnswer } from '../src/index.ts';
 import {
   connections,
   dataSource,
   notices,
+  sheets,
   workflowSends,
   workspaces,
 } from '../src/schema/index.ts';
@@ -148,6 +150,30 @@ test('sends a contact again under the same ID after a crash, but never a message
     .from(workflowSends)
     .where(eq(workflowSends.stepResultId, message.stepResultId));
   expect(sends).toMatchObject([{ status: 'unknown' }]);
+});
+
+test('says that a message may be posted, even when Slack signed out after the crash', async () => {
+  const { stepResultId, workflowId, workspaceId } = await startSend([make.slack()]);
+  const group = await startDigest(2);
+  const at = new Date(Date.now() + 5 * minuteMs);
+  const claimGroup = () =>
+    claimDigest(database, { digestId: group.digestId, at, platformsSetUp: everyPlatform });
+  await claimToSend(stepResultId);
+  await closeDigest(database, { digestId: group.digestId, at });
+  expect((await claimGroup()).kind).toBe('send');
+  for (const owner of [workspaceId, group.workspaceId]) {
+    await database.delete(connections).where(eq(connections.workspaceId, owner));
+  }
+
+  await claim(stepResultId);
+  await claimGroup();
+
+  for (const { failureCode } of [
+    ...(await listResults(database, workflowId)),
+    ...(await listResults(database, group.workflowId)),
+  ]) {
+    expect(failureCode).toBe('maybe_posted');
+  }
 });
 
 test('sends a message again that certainly was not posted, until time runs out', async () => {
@@ -323,4 +349,46 @@ test('leaves out of a group who was deleted or may not be contacted', async () =
     finished: 1,
     stopped: 1,
   });
+});
+
+test('posts nobody of a list that was deleted while the group was gathered', async () => {
+  const { digestId, list, workflowId } = await startDigest(2);
+  await database.update(sheets).set({ deletedAt: new Date() }).where(eq(sheets.id, list.sheetId));
+  const at = new Date(Date.now() + 5 * minuteMs);
+  await closeDigest(database, { digestId, at });
+
+  const claimed = await claimDigest(database, { digestId, at, platformsSetUp: everyPlatform });
+
+  expect(claimed.kind).toBe('done');
+  expect(countByStatus(await listEnrollments(database, workflowId))).toEqual({ cancelled: 2 });
+});
+
+test('a step that was removed meanwhile leaves no failure nobody can reach', async () => {
+  const single = await startSend([make.slack()]);
+  const group = await startDigest(2);
+  for (const { list, workflowId, workspaceId } of [single, group]) {
+    const definition = define({ type: 'lead_joins_list', sheetId: list.sheetId }, [make.wait()]);
+    await saveWorkflow(database, {
+      workspaceId,
+      workflowId,
+      userId: 'user_1',
+      baseVersion: 1,
+      definition,
+      findProblems: () => [],
+    });
+  }
+  const at = new Date(Date.now() + 5 * minuteMs);
+  await failStep(database, { stepResultId: single.stepResultId, at });
+  await closeDigest(database, { digestId: group.digestId, at });
+  await failDigest(database, { digestId: group.digestId, at });
+
+  for (const { workflowId, workspaceId } of [single, group]) {
+    const [enrollment] = await listEnrollments(database, workflowId);
+    expect(enrollment?.status).toBe('cancelled');
+    expect(await listResults(database, workflowId)).toContainEqual(
+      expect.objectContaining({ status: 'failed', failureCode: 'no_answer' }),
+    );
+    const told = await database.select().from(notices).where(eq(notices.workspaceId, workspaceId));
+    expect(told).toEqual([]);
+  }
 });

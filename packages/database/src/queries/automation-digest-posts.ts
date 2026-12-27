@@ -11,9 +11,14 @@ import {
 } from '../schema/index.ts';
 import { readWorkflowLeads } from './automation-leads.ts';
 import type { WorkflowLead } from './automation-leads.ts';
-import { answerSend, claim, sent } from './automation-sends.ts';
+import { answerSend, claim, sent, wasInterrupted } from './automation-sends.ts';
 import type { Claim, SendAnswer, SendOptions } from './automation-sends.ts';
-import { findAccountFailure, noteFailure, wasTakenOut } from './automation-steps.ts';
+import {
+  findAccountFailure,
+  findFailedStatus,
+  noteFailure,
+  wasTakenOut,
+} from './automation-steps.ts';
 import type { Verdict } from './automation-steps.ts';
 import { findDoNotContact } from './do-not-contact.ts';
 import { isOneOf } from './id-lists.ts';
@@ -74,9 +79,11 @@ async function readDigest(transaction: Transaction, digestId: string) {
 
 type PostingDigest = NonNullable<Awaited<ReturnType<typeof readDigest>>>;
 
+type ClosingStep = { definition: WorkflowDefinition; step: WorkflowStep; workflowId: string };
+
 async function closeMembers(
   transaction: Transaction,
-  { definition, step }: { definition: WorkflowDefinition; step: WorkflowStep },
+  { definition, step, workflowId }: ClosingStep,
   { members, verdict, at }: { members: readonly Member[]; verdict: Verdict; at: Date },
 ) {
   if (members.length === 0) {
@@ -91,6 +98,7 @@ async function closeMembers(
     members.map(({ enrollmentId }) => enrollmentId),
   );
   if (verdict.kind === 'fail') {
+    const status = await findFailedStatus(transaction, { workflowId, stepId: step.id });
     await transaction
       .update(workflowStepResults)
       .set({
@@ -102,7 +110,7 @@ async function closeMembers(
       .where(ofResults);
     await transaction
       .update(workflowEnrollments)
-      .set({ status: 'stopped', finishedAt: at, wakeAt: null })
+      .set({ status, finishedAt: at, wakeAt: null })
       .where(ofEnrollments);
     return;
   }
@@ -138,19 +146,30 @@ async function cancelMembers(
   }
 }
 
-async function readMemberLeads(
+async function findLeads(
   transaction: Transaction,
-  { workspaceId, definition }: PostingDigest,
+  { workspaceId }: PostingDigest,
   members: readonly Member[],
 ) {
   const leads = new Map<string, WorkflowLead>();
   for (const sheetId of new Set(members.map((member) => member.sheetId))) {
     const rowIds = members.filter((member) => member.sheetId === sheetId).map(({ rowId }) => rowId);
     const found = await readWorkflowLeads(transaction, { workspaceId, sheetId, rowIds });
+    const isListDeleted = found?.list.isDeleted ?? true;
     for (const lead of found?.leads ?? []) {
-      leads.set(lead.rowId, lead);
+      leads.set(lead.rowId, { ...lead, isDeleted: lead.isDeleted || isListDeleted });
     }
   }
+  return leads;
+}
+
+async function readMemberLeads(
+  transaction: Transaction,
+  digest: PostingDigest,
+  members: readonly Member[],
+) {
+  const { workspaceId, definition } = digest;
+  const leads = await findLeads(transaction, digest, members);
   const keys = [...leads.values()].flatMap((lead) => lead.keys);
   const entries = await findDoNotContact(transaction, { workspaceId, keys });
   const gone: Member[] = [];
@@ -218,8 +237,12 @@ async function claimPost(
     platformsSetUp,
   }: { digestId: string; isEmpty: boolean; platformsSetUp: readonly Platform[] },
 ): Promise<Claim> {
+  const send = { digestId, attempt: 1 };
   if (isEmpty) {
     return { kind: 'known', verdict: sent };
+  }
+  if (await wasInterrupted(transaction, send)) {
+    return claim(transaction, { ...send, canRepeat: false });
   }
   const code = await findAccountFailure(transaction, {
     workspaceId,
@@ -227,7 +250,7 @@ async function claimPost(
     platformsSetUp,
   });
   return code === undefined
-    ? claim(transaction, { digestId, attempt: 1, canRepeat: false })
+    ? claim(transaction, { ...send, canRepeat: false })
     : { kind: 'known', verdict: { kind: 'fail', code } };
 }
 
@@ -245,7 +268,11 @@ export function claimDigest(
     const { gone, refused, reached } = await readMemberLeads(transaction, digest, locked);
     await cancelMembers(transaction, { members: gone, at });
     const verdict: Verdict = { kind: 'pass', outcome: 'do_not_contact' };
-    await closeMembers(transaction, { definition, step }, { members: refused, verdict, at });
+    await closeMembers(
+      transaction,
+      { definition, step, workflowId },
+      { members: refused, verdict, at },
+    );
     const claimed = await claimPost(transaction, digest, {
       digestId,
       platformsSetUp,

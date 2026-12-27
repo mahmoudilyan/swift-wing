@@ -5,6 +5,7 @@ import {
   activateEnrollments,
   deliverNextEvent,
   recordEvents,
+  saveWorkflow,
   startByHand,
   startNextSchedule,
   switchWorkflow,
@@ -299,7 +300,15 @@ async function createScheduled(leads: 'all' | 'new', time = '06:00', timeZone = 
       .where(eq(workflows.id, workflow.workflowId));
     return saved?.nextStartAt?.toISOString();
   };
-  return { ...workflow, list, setNext, run, finishAll, readNext };
+  const save = (baseVersion: number, time: string) =>
+    saveWorkflow(database, {
+      ...workflow,
+      userId: 'user_1',
+      baseVersion,
+      definition: define(make.daily(list.sheetId, leads, time), [make.wait()], timeZone),
+      findProblems: () => [],
+    });
+  return { ...workflow, list, setNext, run, finishAll, readNext, save };
 }
 
 test('starts a schedule once, however many dispatchers look, over both clock changes', async () => {
@@ -316,6 +325,17 @@ test('starts a schedule once, however many dispatchers look, over both clock cha
     expect(await schedule.readNext()).toBe(next);
     await schedule.finishAll();
   }
+});
+
+test('still starts what was due when somebody saves first, unless the schedule changed', async () => {
+  const schedule = await createScheduled('all');
+  const due = new Date(Date.now() - 5000).toISOString();
+  await schedule.setNext(due);
+
+  expect(await schedule.save(1, '06:00')).toMatchObject({ status: 'saved', version: 2 });
+  expect(await schedule.readNext()).toBe(due);
+  expect(await schedule.save(2, '07:30')).toMatchObject({ status: 'saved', version: 3 });
+  expect(Date.parse((await schedule.readNext()) ?? '')).toBeGreaterThan(Date.now());
 });
 
 test('starts a daily schedule once after 3 days without a worker', async () => {

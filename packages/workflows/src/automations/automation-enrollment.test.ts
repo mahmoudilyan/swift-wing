@@ -45,6 +45,18 @@ it('tries a webhook three times with one ID and a valid signature each time', as
   expect(await automation.listResults()).toMatchObject([{ status: 'passed', outcome: 'sent' }]);
 });
 
+it('waits between tries, even when a webhook asks to be called again at once', async () => {
+  receiver.answerWith((_call, count) =>
+    count < 12 ? { status: 429, headers: { 'retry-after': '0' } } : 200,
+  );
+  await automations.withWorker(async () => {
+    await automations.finishAll(await start([make.webhook(receiver.url)], [ada]));
+  });
+  const times = receiver.calls.map(({ headers }) => Number(headers['swiftwing-timestamp']));
+  expect(times).toHaveLength(12);
+  expect((times.at(-1) ?? 0) - (times[0] ?? 0)).toBeGreaterThanOrEqual(50);
+});
+
 it('gives a webhook up after a day without an answer', async () => {
   receiver.answerWith(() => 503);
   const automation = await automations.withWorker(async () => {

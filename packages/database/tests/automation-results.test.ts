@@ -135,12 +135,15 @@ test('counts the refused leads, and sends exactly those again on the newest vers
   const step = { ...reference, stepId: hook.id };
   const page = { at: new Date(), limit: 4, offset: 0 };
 
-  expect(await findStepFailures(database, { ...step, ...page })).toMatchObject({
+  const failures = await findStepFailures(database, { ...step, ...page });
+  expect(failures).toMatchObject({
     reached: 96,
     failed: 6,
     reasons: [{ code: 'address_refused', detail: { httpStatus: 400 }, count: 6 }],
-    leads: [{ company: 'Company 0' }, {}, {}, {}],
   });
+  const missing = failures?.leads.map(({ rowId }) => rowId) ?? [];
+  expect(missing).toHaveLength(4);
+  expect(refused).toEqual(expect.arrayContaining(missing));
   expect(await readState(reference)).toMatchObject({
     state: { kind: 'failed', failedStepId: hook.id, leadCount: 6 },
     statistics: {
@@ -235,6 +238,8 @@ test('sums what the lookups of a workflow cost', async () => {
     .set({ status: 'paused', pauseReason: 'workspace_allowance' })
     .where(eq(runs.id, runId));
   expect((await readState(reference)).state).toMatchObject({ kind: 'no_credits', leadCount: 3 });
+  await database.update(runs).set({ pauseReason: 'spending_limit' }).where(eq(runs.id, runId));
+  expect((await readState(reference)).state).toMatchObject({ kind: 'running', leadCount: 3 });
   await database
     .update(runs)
     .set({ status: 'running', pauseReason: null })
