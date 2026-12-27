@@ -6,7 +6,7 @@ import type { BillingContext, SyncContext } from './billing-context.ts';
 import { readId } from './create-stripe.ts';
 import type { Catalog, CatalogPlan } from './load-catalog.ts';
 import { describeFailure } from './log.ts';
-import { isWaitingForBank } from './pay-in-place.ts';
+import { readProgress } from './read-progress.ts';
 import { findCreditPrice, findStatus, readSituation } from './read-situation.ts';
 import type { Situation } from './read-situation.ts';
 import { syncBilling } from './sync-billing.ts';
@@ -252,9 +252,11 @@ function describePacks(catalog: Catalog | undefined, situation: Situation): Bill
 
 async function readStatus(context: BillingContext, situation: Situation) {
   const invoice = situation.account?.openInvoiceId ?? null;
-  const isWaiting =
-    invoice !== null && (await orElse(context, () => isWaitingForBank(context, invoice), false));
-  return findStatus(situation, isWaiting);
+  const progress =
+    invoice === null
+      ? 'stopped'
+      : await orElse(context, () => readProgress(context, invoice), 'stopped');
+  return findStatus(situation, progress === 'confirming');
 }
 
 export async function describeBilling(

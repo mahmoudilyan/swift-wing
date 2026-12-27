@@ -1,4 +1,5 @@
 import type { CreditPurchase, CreditPurchaseAnswer } from '@swift-wing/shared';
+import type Stripe from 'stripe';
 import type { BillingContext, Buyer } from './billing-context.ts';
 import { BillingError } from './billing-error.ts';
 import { reachStripe, readStripeError } from './create-stripe.ts';
@@ -58,8 +59,9 @@ async function payInPlace(
   if (invoice === undefined) {
     throw new BillingError('price_changed');
   }
+  let paid: Stripe.Invoice;
   try {
-    await sendPayment(context, customer, () =>
+    paid = await sendPayment(context, customer, () =>
       stripe.invoices.pay(
         invoice,
         { payment_method: method, off_session: false },
@@ -84,7 +86,7 @@ async function payInPlace(
     );
   }
   await syncAfterPayment(context, customer);
-  return { status: 'paid', credits };
+  return paid.status === 'paid' ? { status: 'paid', credits } : { status: 'processing' };
 }
 
 export async function buyCredits(

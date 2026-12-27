@@ -25,5 +25,12 @@ export async function changePlan(args: ActionFunctionArgs, planKey: string) {
   if (error !== undefined) {
     return { error };
   }
-  return value.status === 'changed' ? redirect('/settings/plan?done=plan') : goToStripe(value.url);
+  switch (value.status) {
+    case 'changed':
+      return redirect('/settings/plan?done=plan');
+    case 'processing':
+      return redirect('/settings/plan?done=processing');
+    case 'redirect':
+      return goToStripe(value.url);
+  }
 }

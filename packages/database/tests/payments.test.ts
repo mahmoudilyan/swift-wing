@@ -7,6 +7,7 @@ import {
   deleteFinishedStripeEvents,
   ensureWorkspace,
   findBillingAccount,
+  findCredits,
   findMonthPlan,
   findPayment,
   findWorkspaceByCustomer,
@@ -15,11 +16,13 @@ import {
   listPayments,
   postponeSync,
   recordStripeEvent,
+  reserveSearchCredits,
   reversePayment,
   savePayments,
+  settleSearchCredits,
 } from '../src/index.ts';
 import type { AccountState, NewPayment } from '../src/index.ts';
-import { billingAccounts, stripeEvents } from '../src/schema/index.ts';
+import { billingAccounts, creditMonths, stripeEvents } from '../src/schema/index.ts';
 import { openTestDatabase } from './open-test-database.ts';
 
 const database = await openTestDatabase();
@@ -252,4 +255,67 @@ test('keeps an event open until it is done, and gives up after 100 attempts', as
   expect(await database.$count(stripeEvents)).toBe(1);
   await deleteFinishedStripeEvents(database, { processedBefore: later });
   expect(await database.$count(stripeEvents)).toBe(0);
+});
+
+test('a plan paid after bought credits were used gives those credits back for later months', async () => {
+  const { workspaceId } = await createAccount();
+  const save = (payment: NewPayment) =>
+    savePayments(database, {
+      workspaceId,
+      readAt: noon,
+      account,
+      invoiceIds: [payment.stripeInvoiceId],
+      readPayment: () => payment,
+    });
+  await save({
+    ...planPayment(`in_${randomUUID()}`),
+    kind: 'credits',
+    month: null,
+    planKey: null,
+    creditMicros: 5_000_000,
+  });
+  await database.transaction(async (transaction) => {
+    const usage = { workspaceId, month: '2026-12-01' };
+    await reserveSearchCredits(transaction, { ...usage, micros: 3_000_000 });
+    await settleSearchCredits(transaction, {
+      ...usage,
+      releasedMicros: 3_000_000,
+      spentMicros: 3_000_000,
+    });
+  });
+
+  await save(planPayment(`in_${randomUUID()}`));
+
+  expect(await findCredits(database, { workspaceId, month: '2027-01-01' })).toMatchObject({
+    boughtMicros: 5_000_000,
+  });
+});
+
+test('a plan and a reservation at the same moment both count', async () => {
+  const { workspaceId } = await createAccount();
+  await database.transaction((transaction) =>
+    reserveSearchCredits(transaction, { workspaceId, month: '2026-12-01', micros: 1000 }),
+  );
+  const payment = planPayment(`in_${randomUUID()}`);
+
+  await Promise.all([
+    savePayments(database, {
+      workspaceId,
+      readAt: noon,
+      account,
+      invoiceIds: [payment.stripeInvoiceId],
+      readPayment: () => payment,
+    }),
+    ...Array.from({ length: 10 }, () =>
+      database.transaction((transaction) =>
+        reserveSearchCredits(transaction, { workspaceId, month: '2026-12-01', micros: 1000 }),
+      ),
+    ),
+  ]);
+
+  const [month] = await database
+    .select({ monthlyMicros: creditMonths.monthlyMicros })
+    .from(creditMonths)
+    .where(eq(creditMonths.workspaceId, workspaceId));
+  expect(month).toEqual({ monthlyMicros: 10_000_000 });
 });

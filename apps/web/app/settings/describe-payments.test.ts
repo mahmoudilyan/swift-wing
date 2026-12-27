@@ -75,6 +75,7 @@ test.each<[Done, Billing['current'], string]>([
   ['plan', current, 'You are on Middle'],
   ['plan', { ...current, nextPlanName: 'Small' }, 'Small starts on 1 January'],
   ['kept', current, 'You keep Middle'],
+  ['processing', current, 'Your payment is on its way'],
   ['invoice-failed', null, 'We could not open this invoice'],
 ])('after %s with %j it says "%s"', (done, plan, title) => {
   expect(describeDone(done, { ...billingExample, current: plan }).title).toBe(title);

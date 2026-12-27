@@ -18,7 +18,7 @@ export type FakeCustomer = {
   name: string | null;
 };
 
-export type CardBehaviour = 'declined' | 'ok' | 'requires_action';
+export type CardBehaviour = 'declined' | 'ok' | 'requires_action' | 'slow';
 
 export type FakeMethod = {
   id: string;
@@ -34,7 +34,7 @@ export type FakeIntent = {
   object: 'payment_intent';
   amount: number;
   customer: string;
-  status: 'requires_action' | 'requires_payment_method' | 'succeeded';
+  status: 'processing' | 'requires_action' | 'requires_payment_method' | 'succeeded';
 };
 
 export type FakeCharge = {

@@ -1,6 +1,7 @@
 import { findBillingAccount } from '@swift-wing/database';
 import type { BillingContext, SyncContext } from './billing-context.ts';
 import { isRefusedByStripe, reachStripe } from './create-stripe.ts';
+import { expireOpenPlanSessions } from './open-checkout.ts';
 import { clearedEnd, isLive } from './read-account.ts';
 import { syncBilling } from './sync-billing.ts';
 
@@ -24,6 +25,7 @@ export async function endPlanWithWorkspace(
     return;
   }
   await reachStripe(async () => {
+    await expireOpenPlanSessions(context, account.stripeCustomerId);
     await syncBilling(context, account.stripeCustomerId);
     const plan = await findPlan(context, workspaceId);
     if (plan === undefined) {

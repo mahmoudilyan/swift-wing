@@ -8,15 +8,10 @@ import { ensureCustomer } from './customer.ts';
 import type { CatalogPlan } from './load-catalog.ts';
 import { describeFailure } from './log.ts';
 import { openPlanCheckout } from './open-checkout.ts';
-import {
-  cancelInvoice,
-  findPaymentPage,
-  isWaitingForBank,
-  sendPayment,
-  syncAfterPayment,
-} from './pay-in-place.ts';
-import { clearedEnd, readItem } from './read-account.ts';
+import { cancelInvoice, findPaymentPage, sendPayment, syncAfterPayment } from './pay-in-place.ts';
+import { clearedEnd, isLive, readItem } from './read-account.ts';
 import { creditsOfShare, shareOfMonth } from './read-payment.ts';
+import { readProgress } from './read-progress.ts';
 import { isBigger, readSituation } from './read-situation.ts';
 import type { Situation } from './read-situation.ts';
 import { syncBilling } from './sync-billing.ts';
@@ -207,6 +202,24 @@ async function payUpgrade(
   }
 }
 
+async function settlePendingUpgrade(
+  context: BillingContext,
+  { customer, invoice }: { customer: string; invoice: string },
+): Promise<PlanChangeAnswer> {
+  const progress = await reachStripe(() => readProgress(context, invoice));
+  if (progress === 'confirming') {
+    return { status: 'redirect', url: await reachStripe(() => findPaymentPage(context, invoice)) };
+  }
+  if (progress === 'stopped') {
+    await cancelInvoice(context, invoice);
+  }
+  await syncAfterPayment(context, customer);
+  if (progress === 'stopped') {
+    throw new BillingError('card_declined');
+  }
+  return { status: 'processing' };
+}
+
 async function upgrade(
   context: BillingContext,
   choice: Subscribed & { plan: CatalogPlan; situation: Situation },
@@ -233,15 +246,7 @@ async function upgrade(
   );
   const invoice = readId(updated.latest_invoice);
   if (updated.pending_update !== null && invoice !== null) {
-    if (await reachStripe(() => isWaitingForBank(context, invoice))) {
-      return {
-        status: 'redirect',
-        url: await reachStripe(() => findPaymentPage(context, invoice)),
-      };
-    }
-    await cancelInvoice(context, invoice);
-    await syncAfterPayment(context, customer);
-    throw new BillingError('card_declined');
+    return settlePendingUpgrade(context, { customer, invoice });
   }
   await clearEnd(context, updated);
   await syncAfterPayment(context, customer);
@@ -251,8 +256,8 @@ async function upgrade(
 async function startPlan(context: BillingContext, buyer: Buyer, priceId: string) {
   const customer = await ensureCustomer(context, buyer);
   await reachStripe(() => syncBilling(context, customer));
-  const { current } = await readSituation(context, buyer.workspaceId);
-  if (current !== undefined) {
+  const { account } = await readSituation(context, buyer.workspaceId);
+  if (isLive(account?.subscriptionStatus ?? null)) {
     throw new BillingError('price_changed');
   }
   return openPlanCheckout(context, customer, priceId);

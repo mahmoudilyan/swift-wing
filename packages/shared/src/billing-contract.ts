@@ -106,6 +106,7 @@ export type PlanChange = z.output<typeof planChangeSchema>;
 
 export const planChangeAnswerSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('changed') }),
+  z.object({ status: z.literal('processing') }),
   z.object({ status: z.literal('redirect'), url: z.url() }),
 ]);
 
@@ -122,6 +123,7 @@ export type CreditPurchase = z.output<typeof creditPurchaseSchema>;
 
 export const creditPurchaseAnswerSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('paid'), credits: creditPackSchema }),
+  z.object({ status: z.literal('processing') }),
   z.object({ status: z.literal('redirect'), url: z.url() }),
 ]);
 
