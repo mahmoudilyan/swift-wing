@@ -1,7 +1,7 @@
 import { request } from '@playwright/test';
 import type { APIResponse } from '@playwright/test';
 
-const { E2E_ADS_API_PORT = '4338' } = process.env;
+const { E2E_ADS_API_PORT = '4358' } = process.env;
 const baseURL = `http://127.0.0.1:${E2E_ADS_API_PORT}`;
 
 export type PlatformName = 'google_ads' | 'hubspot' | 'linkedin' | 'meta' | 'slack';

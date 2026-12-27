@@ -82,11 +82,17 @@ test('a workflow built here sends the chosen leads to another list', async ({ pa
   const leads = page.getByRole('rowheader');
   await expect(leads).toHaveCount(3);
   expect((await leads.allTextContents()).toSorted()).toEqual(['Ada Moss', 'Cleo Ruiz', 'Ivy Lane']);
+
+  await page.getByRole('button', { name: 'List actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete list' }).click();
+  await expect(page.getByRole('dialog', { name: `Delete ${target}?` })).toContainText(
+    `The workflow ${name} uses this list and needs another one.`,
+  );
 });
 
 test('the second of two people to save is asked first', async ({ context, page }, { testId }) => {
   const list = `Shared ${testId}`;
-  await importLeads(page, { content: 'Name\nAda Moss', name: list });
+  await importLeads(page, { content: 'Name,Company\nAda Moss,Kestrel', name: list });
   await page.goto('/workflows/new');
   await page.getByRole('button', { name: 'By hand' }).click();
   await choose(page, 'List', list);
