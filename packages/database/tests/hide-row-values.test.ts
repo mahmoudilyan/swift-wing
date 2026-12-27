@@ -23,7 +23,7 @@ test('describes a failed query without the values it was given', async () => {
 test('leaves out a value that Postgres repeats in its message', async () => {
   const error: unknown = await database
     .insert(importRejections)
-    .values({ importId: secret, lineNumber: 1, reason: secret })
+    .values({ importId: secret, lineNumber: 1, summary: secret, reason: secret })
     .catch((reason: unknown) => reason);
 
   expect(inspect(hideRowValues(error), { depth: null, showHidden: true })).not.toContain(secret);

@@ -191,6 +191,7 @@ export const lookups = pgTable(
   (t) => [
     unique().on(t.runId, t.id),
     unique().on(t.runId, t.endpointId, t.inputHash, t.pass),
+    index().on(t.ownerRowId),
     index('lookups_open')
       .on(t.runId)
       .where(sql`${t.status} in ('waiting', 'in_progress')`),

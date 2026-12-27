@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { asc, desc, eq } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { importRejections, imports, sheetColumns, sheetRows } from '../schema/index.ts';
@@ -61,7 +62,9 @@ export function importSheet(
       .insert(imports)
       .values({
         sheetId,
+        requestId: randomUUID(),
         fileName,
+        columns,
         importedCount: rows.length,
         rejectedCount: rejections.length,
       })
@@ -72,7 +75,7 @@ export function importSheet(
     for (const { items } of splitIntoBatches(rejections)) {
       await transaction
         .insert(importRejections)
-        .values(items.map((rejection) => ({ ...rejection, importId: created.id })));
+        .values(items.map((rejection) => ({ ...rejection, summary: '', importId: created.id })));
     }
     return sheetId;
   });
