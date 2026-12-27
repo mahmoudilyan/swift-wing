@@ -192,10 +192,27 @@ function countSteps(steps: readonly WorkflowStep[]): number {
   );
 }
 
-export const workflowDefinitionSchema = z.object({
-  schema: z.literal(1),
-  timeZone: z.string().min(1).max(64),
-  start: workflowStartSchema.nullable(),
-  steps: pathSchema.refine((steps) => countSteps(steps) <= maximumReadableSteps),
-});
+const maximumNesting = 64;
+
+function isReadablyNested(value: unknown): boolean {
+  let layer = [value];
+  for (let depth = 0; depth < maximumNesting && layer.length > 0; depth += 1) {
+    layer = layer.flatMap((item): unknown[] =>
+      typeof item === 'object' && item !== null ? Object.values(item) : [],
+    );
+  }
+  return layer.length === 0;
+}
+
+export const workflowDefinitionSchema = z
+  .unknown()
+  .refine(isReadablyNested)
+  .pipe(
+    z.object({
+      schema: z.literal(1),
+      timeZone: z.string().min(1).max(64),
+      start: workflowStartSchema.nullable(),
+      steps: pathSchema.refine((steps) => countSteps(steps) <= maximumReadableSteps),
+    }),
+  );
 export type WorkflowDefinition = z.output<typeof workflowDefinitionSchema>;
