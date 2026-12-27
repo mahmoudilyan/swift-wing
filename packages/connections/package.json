@@ -1,0 +1,36 @@
+{
+  "name": "@swift-wing/connections",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ad platform, HubSpot and Slack adapters with OAuth and token encryption",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/fake-platforms.d.ts",
+      "default": "./dist/testing/fake-platforms.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "dev": "tsc --project tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@swift-wing/shared": "workspace:*",
+    "libphonenumber-js": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

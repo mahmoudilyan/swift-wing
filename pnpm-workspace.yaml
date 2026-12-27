@@ -47,6 +47,7 @@ catalog:
   husky: ^9.1.7
   isbot: ^5.2.8
   jsdom: ^31.3.0
+  libphonenumber-js: ^1.13.19
   lint-staged: ^17.7.1
   long: ^5.3.2
   pg: ^8.23.1

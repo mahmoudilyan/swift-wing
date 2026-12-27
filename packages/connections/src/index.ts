@@ -1,0 +1,68 @@
+export type {
+  AdAccount,
+  AdAccountAccess,
+  AdPlatform,
+  AdPlatformLimits,
+  AudienceResult,
+  LeadDetails,
+  MatchDetails,
+  SendInput,
+  SendResult,
+} from './ad-platform.ts';
+export type {
+  Destination,
+  HubspotContact,
+  HubspotContactResult,
+  HubspotDestination,
+  SlackDestination,
+  SlackPostResult,
+} from './destination.ts';
+export type { ConnectedPlace, OAuthClient, SignedInPerson, Tokens } from './oauth-client.ts';
+export { PlatformError, isSignedOut } from './platform-error.ts';
+export type {
+  AdPlatformName,
+  DestinationName,
+  PlatformErrorKind,
+  PlatformName,
+} from './platform-error.ts';
+export type { PlatformDependencies, PlatformReport } from './http.ts';
+export { listPlatformsSetUp, readConnectionSettings } from './platform-settings.ts';
+export type {
+  ConnectionSettings,
+  GoogleAdsSettings,
+  HubspotSettings,
+  LinkedinSettings,
+  MetaSettings,
+  SlackSettings,
+} from './platform-settings.ts';
+export { createPlatforms } from './create-platforms.ts';
+export type { Platforms } from './create-platforms.ts';
+export { createLinkedin } from './linkedin/create-linkedin.ts';
+export { createMeta } from './meta/create-meta.ts';
+export { createGoogleAds } from './google-ads/create-google-ads.ts';
+export { createHubspot, hubspotBatchSize } from './hubspot/create-hubspot.ts';
+export { createSlack } from './slack/create-slack.ts';
+export {
+  accountChoiceExpiresAfterMs,
+  buildRedirectUrl,
+  finishSignIn,
+  hashState,
+  readSignInCallback,
+  signInExpiresAfterMs,
+  startSignIn,
+} from './sign-in.ts';
+export type { FinishedSignIn, SignInCallback, StartedSignIn } from './sign-in.ts';
+export { createTokenVault } from './token-vault.ts';
+export type { SealedPlace, TokenVault } from './token-vault.ts';
+export { withAccessToken } from './with-access-token.ts';
+export type { ConnectionStore, StoredConnection } from './with-access-token.ts';
+export { chooseWaitMs, splitIntoBatches } from './sending-limits.ts';
+export {
+  keepMatchWays,
+  normalizeEmail,
+  normalizePhone,
+  readIdentifiers,
+  readMemberKey,
+  splitPersonName,
+} from './match-keys.ts';
+export type { MatchWays } from './match-keys.ts';
