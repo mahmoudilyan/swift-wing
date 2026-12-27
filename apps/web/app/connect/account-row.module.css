@@ -1,0 +1,11 @@
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: var(--sw-space-s);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}

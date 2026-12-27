@@ -1,0 +1,55 @@
+import type { AudienceDetail, PlatformConnection } from '@swift-wing/shared';
+import { Button, Notice } from '@swift-wing/ui';
+import { AccountNotices } from '../connect/account-notices.tsx';
+import type { Moments } from '../describe-time.ts';
+import { listFailureNotices } from './describe-audience.ts';
+
+type AudienceNoticesProps = {
+  accounts: readonly PlatformConnection[];
+  audience: AudienceDetail;
+  isDeleting: boolean;
+  moments: Moments;
+  onDelete: () => void;
+};
+
+export function AudienceNotices({
+  accounts,
+  audience,
+  isDeleting,
+  moments,
+  onDelete,
+}: AudienceNoticesProps) {
+  const { id, isDeleted, isPaused, targets } = audience;
+  return (
+    <>
+      {listFailureNotices(targets).map(({ link, platform, text, title }) => (
+        <Notice
+          key={platform}
+          title={title}
+          action={
+            isDeleted ? (
+              <Button isBusy={isDeleting} onClick={onDelete}>
+                Delete again
+              </Button>
+            ) : (
+              link && (
+                <Button component="a" href={link.to} target="_blank" rel="noreferrer">
+                  {link.words}
+                </Button>
+              )
+            )
+          }
+        >
+          {text}
+        </Notice>
+      ))}
+      <AccountNotices accounts={accounts} moments={moments} returnTo={`/ads/${id}`} isForOne />
+      {isPaused && !isDeleted && (
+        <Notice tone="plain" title="The sync is paused">
+          Changes in the list reach the platforms after you resume it. People who asked not to be
+          contacted are still taken out.
+        </Notice>
+      )}
+    </>
+  );
+}

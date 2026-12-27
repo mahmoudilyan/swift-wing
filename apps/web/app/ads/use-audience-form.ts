@@ -1,0 +1,82 @@
+import { adPlatforms } from '@swift-wing/shared';
+import { useState } from 'react';
+import type { SubmitEvent } from 'react';
+import { checkValues, findNobody, isAudienceField, readValues } from './audience-draft.ts';
+import type { AudienceDraft, AudienceErrors, DraftContext } from './audience-draft.ts';
+import { useEstimate } from './use-estimate.ts';
+
+export type FormAnswer = { error: string; field?: string | undefined } | undefined;
+
+type AudienceFormOptions = {
+  answer: FormAnswer;
+  context: Omit<DraftContext, 'withPhone'>;
+  start: AudienceDraft;
+};
+
+function readRefusal(answer: FormAnswer): { errors: AudienceErrors; problem?: string } {
+  if (answer === undefined) {
+    return { errors: {} };
+  }
+  const { error, field } = answer;
+  return isAudienceField(field) ? { errors: { [field]: error } } : { errors: {}, problem: error };
+}
+
+export function useAudienceForm({ answer, context, start }: AudienceFormOptions) {
+  const [draft, setDraft] = useState(start);
+  const [withPhone, setWithPhone] = useState(0);
+  const [pressCount, setPressCount] = useState(0);
+  const [sent, setSent] = useState<string | null>(null);
+
+  const values = readValues(draft, { ...context, withPhone });
+  const counting = useEstimate(values);
+  const { estimate } = counting;
+  if (estimate !== undefined && estimate.withPhone !== withPhone) {
+    setWithPhone(estimate.withPhone);
+  }
+
+  const body = JSON.stringify(values);
+  const refusal = readRefusal(sent === body ? answer : undefined);
+  const ownErrors = pressCount === 0 ? {} : checkValues(values, context.names);
+  const errors: AudienceErrors = { ...refusal.errors, ...ownErrors };
+  const refusedField = Object.keys(refusal.errors)[0];
+
+  const consent = {
+    listId: values.listId,
+    match: values.match,
+    platforms: values.platforms,
+  };
+  const change = (next: Partial<AudienceDraft>) => {
+    setDraft((current) => ({ ...current, ...next }));
+  };
+
+  return {
+    accounts: adPlatforms.flatMap((platform) => {
+      const account = context.accounts.find((candidate) => candidate.platform === platform);
+      return account === undefined ? [] : [{ account, platform }];
+    }),
+    body,
+    change,
+    consent,
+    context,
+    counting,
+    errors,
+    focusKey:
+      pressCount === 0 && refusedField === undefined ? null : `${pressCount} ${refusedField ?? ''}`,
+    hasNobody: findNobody(estimate),
+    matchChoices: draft.match,
+    platformChoices: draft.platforms,
+    isChanged: JSON.stringify(draft) !== JSON.stringify(start),
+    problem: refusal.problem,
+    values,
+    submit: (event: SubmitEvent<HTMLFormElement>) => {
+      if (Object.keys(checkValues(values, context.names)).length > 0) {
+        event.preventDefault();
+        setPressCount((count) => count + 1);
+        return;
+      }
+      setSent(body);
+    },
+  };
+}
+
+export type AudienceForm = ReturnType<typeof useAudienceForm>;

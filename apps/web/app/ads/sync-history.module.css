@@ -1,0 +1,58 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.phoneTitle,
+.lines {
+  display: none;
+}
+
+.nothing {
+  margin: 0;
+  padding: var(--sw-space-l);
+  color: var(--sw-color-ink-soft);
+}
+
+.more {
+  display: flex;
+  gap: var(--sw-space-s);
+  padding: var(--sw-space-l);
+}
+
+@media (max-width: 47.99em) {
+  .phoneTitle {
+    display: block;
+    margin: 0;
+    padding: var(--sw-space-l) var(--sw-space-l) var(--sw-space-s);
+    border-top: 1px solid var(--sw-color-rule-soft);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .lines {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .line {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sw-space-xs);
+    padding: var(--sw-space-m) var(--sw-space-l);
+    border-bottom: 1px solid var(--sw-color-rule-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .moment {
+    font-weight: 600;
+  }
+
+  .note {
+    color: var(--sw-color-ink-soft);
+  }
+}

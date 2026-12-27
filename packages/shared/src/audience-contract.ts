@@ -102,6 +102,8 @@ export const createAudienceSchema = audienceInputSchema.extend({
 });
 export type CreateAudience = z.output<typeof createAudienceSchema>;
 
+export const createdAudienceSchema = z.object({ id: z.uuid() });
+
 export const estimateInputSchema = z.object({
   listId: z.uuid(),
   platforms: adPlatformsSchema,
