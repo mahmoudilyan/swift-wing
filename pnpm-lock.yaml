@@ -396,6 +396,13 @@ importers:
         version: 5.1.2(@types/node@24.19.5)(jsdom@31.3.0)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(sugarss@5.0.2(postcss@8.5.35))(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/enrichment:
+    dependencies:
+      '@swift-wing/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

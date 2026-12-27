@@ -106,3 +106,24 @@ describe('workarounds', () => {
     await expect(lint(code, 'tooling/sample.js')).resolves.toEqual(['no-restricted-syntax']);
   });
 });
+
+describe('data source', () => {
+  const code = (name: string) =>
+    `import { value } from '@swift-wing/enrichment/${name}';\nvalue();\n`;
+
+  test.each([
+    'apps/api/src/sample.js',
+    'apps/web/app/sample.js',
+    'packages/workflows/src/sample.js',
+  ])('cannot be called from %s', async (filePath) => {
+    await expect(lint(code('treg'), filePath)).resolves.toEqual(['no-restricted-imports']);
+    await expect(lint(code('fake-treg'), filePath)).resolves.toEqual(['no-restricted-imports']);
+  });
+
+  test.each(['apps/worker/src/sample.js', 'packages/workflows/src/sample-activities.js'])(
+    'can be called from %s',
+    async (filePath) => {
+      await expect(lint(code('treg'), filePath)).resolves.toEqual([]);
+    },
+  );
+});

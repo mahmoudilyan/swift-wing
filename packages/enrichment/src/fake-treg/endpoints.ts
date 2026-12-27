@@ -1,0 +1,92 @@
+import { isLookupEndpointId, readListPriceMicros } from '../provider-catalog.ts';
+import type { LookupEndpointId } from '../provider-catalog.ts';
+
+export type EmailCheckId =
+  'millionphones.people.email.verify' | 'millionverifier.people.email.verify';
+export type SearchId = 'dropleads.people.search' | 'dropleads.people.search.count';
+export type SampleEndpointId = LookupEndpointId | EmailCheckId | SearchId;
+export type Parameters = Readonly<Record<string, unknown>>;
+
+type Endpoint = {
+  method: 'GET' | 'POST';
+  accepts: readonly (readonly string[])[];
+  optional?: readonly string[];
+};
+
+const crawl4ai: Endpoint = { method: 'GET', accepts: [['linkedin'], ['name', 'domain']] };
+const quickenrich: Endpoint = {
+  method: 'GET',
+  accepts: [['linkedin_url'], ['company_url', 'first_name', 'last_name']],
+};
+
+const endpoints: Readonly<Record<SampleEndpointId, Endpoint>> = {
+  'crawl4ai.people.email.find': crawl4ai,
+  'trykitt.people.email.find': {
+    method: 'POST',
+    accepts: [['fullName', 'domain']],
+    optional: ['realtime', 'linkedinStandardProfileURL'],
+  },
+  'quickenrich.people.email.find': quickenrich,
+  'tomba.people.email.find': { method: 'GET', accepts: [['domain', 'full_name']] },
+  'blitzapi.people.phone.find': { method: 'POST', accepts: [['person_linkedin_url']] },
+  'quickenrich.people.phone.find': quickenrich,
+  'aiark.people.phone.find': { method: 'POST', accepts: [['linkedin'], ['domain', 'name']] },
+  'hunter.domain-finder': { method: 'GET', accepts: [['company']], optional: ['limit'] },
+  'getleadsio.companies.enrich': { method: 'GET', accepts: [['company_name'], ['domain']] },
+  'crawl4ai.people.enrich': crawl4ai,
+  'dropleads.people.enrich': {
+    method: 'POST',
+    accepts: [
+      ['linkedin_url'],
+      ['name', 'domain'],
+      ['name', 'organization_name'],
+      ['name', 'organization_name', 'domain'],
+    ],
+  },
+  'millionphones.people.email.verify': { method: 'GET', accepts: [['email']] },
+  'millionverifier.people.email.verify': {
+    method: 'GET',
+    accepts: [['email']],
+    optional: ['timeout'],
+  },
+  'dropleads.people.search': { method: 'POST', accepts: [['filters', 'pagination']] },
+  'dropleads.people.search.count': { method: 'POST', accepts: [['filters']] },
+};
+
+const otherPrices: Readonly<Partial<Record<string, number>>> = {
+  'millionphones.people.email.verify': 750,
+  'millionverifier.people.email.verify': 1780,
+};
+
+export function isSampleEndpointId(value: string): value is SampleEndpointId {
+  return Object.hasOwn(endpoints, value);
+}
+
+export function readSamplePrice(endpointId: SampleEndpointId) {
+  return isLookupEndpointId(endpointId)
+    ? readListPriceMicros(endpointId)
+    : (otherPrices[endpointId] ?? 0);
+}
+
+function isEmpty(value: unknown) {
+  return value === null || (typeof value === 'string' && value.trim() === '');
+}
+
+export function acceptsRequest(
+  endpointId: SampleEndpointId,
+  method: string,
+  parameters: Parameters,
+) {
+  const endpoint = endpoints[endpointId];
+  const names = Object.keys(parameters).filter(
+    (name) => endpoint.optional?.includes(name) !== true,
+  );
+  return (
+    method === endpoint.method &&
+    !Object.values(parameters).some(isEmpty) &&
+    endpoint.accepts.some(
+      (accepted) =>
+        accepted.length === names.length && accepted.every((name) => names.includes(name)),
+    )
+  );
+}
