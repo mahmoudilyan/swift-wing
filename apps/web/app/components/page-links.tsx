@@ -1,6 +1,7 @@
-import { Button, Group, Text } from '@mantine/core';
 import { pageSize } from '@swift-wing/shared';
+import { Button, Text } from '@swift-wing/ui';
 import { Link } from 'react-router';
+import classes from './page-links.module.css';
 
 type PageLinksProps = {
   itemCount: number;
@@ -13,20 +14,20 @@ export function PageLinks({ itemCount, page }: PageLinksProps) {
     return null;
   }
   return (
-    <Group component="nav" aria-label="Pages">
+    <nav aria-label="Pages" className={classes['root']}>
       {page > 1 && (
-        <Button component={Link} to={`?page=${Math.min(page - 1, pageCount)}`} variant="default">
+        <Button component={Link} to={`?page=${Math.min(page - 1, pageCount)}`}>
           Previous page
         </Button>
       )}
-      <Text>
+      <Text look="dense-cell">
         Page {page} of {pageCount}
       </Text>
       {page < pageCount && (
-        <Button component={Link} to={`?page=${page + 1}`} variant="default">
+        <Button component={Link} to={`?page=${page + 1}`}>
           Next page
         </Button>
       )}
-    </Group>
+    </nav>
   );
 }

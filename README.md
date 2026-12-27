@@ -21,7 +21,11 @@ cp apps/worker/.env.example apps/worker/.env
 cp packages/database/.env.example packages/database/.env
 ```
 
-In the [Clerk dashboard](https://dashboard.clerk.com), enable Organizations and require membership. New Clerk applications have it switched off, and Swiftwing keeps the tables of each organization apart.
+In the [Clerk dashboard](https://dashboard.clerk.com):
+
+- Enable Organizations and require membership. New Clerk applications have it switched off. Every organization is a workspace, and Swiftwing keeps the lists of each one apart.
+- Let users sign in with an email address, a password and an email verification code. The sign-in page offers the code to people who forgot their password.
+- Enable Google, and first and last names, to match the design.
 
 Add the publishable key and secret key of your Clerk development instance to `apps/web/.env.local` and `apps/api/.env`. The web app, the API and the Playwright tests need them.
 
@@ -33,7 +37,7 @@ pnpm --filter "./packages/*" run build
 pnpm --filter @swift-wing/database migrate
 ```
 
-The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and a throwaway Postgres database, so they never touch your local tables.
+The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and a throwaway Postgres database, so they never touch your local tables. They use the ports 4317 and 4318. Set `E2E_WEB_PORT` and `E2E_API_PORT` to use others.
 
 Start Temporal in one terminal and every app in another:
 
@@ -52,6 +56,7 @@ The `.env.example` files list every required setting. These ones have effects wo
 | ---------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `DATABASE_URL`                     | `apps/api`, `packages/database` | Postgres connection. The API does not start without it.                                                                        |
 | `API_URL`                          | `apps/web`                      | Address of the API. Defaults to `http://127.0.0.1:3001`.                                                                       |
+| `TERMS_URL`, `PRIVACY_URL`         | `apps/web`                      | Addresses of your terms and privacy policy. The sign-up page mentions them only when both are set.                             |
 | `DEFAULT_MONTHLY_ALLOWANCE_MICROS` | `apps/api`                      | Monthly enrichment allowance of a new workspace, in millionths of a dollar. Without it, new workspaces have no spending limit. |
 
 ## Structure

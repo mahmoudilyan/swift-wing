@@ -1,19 +1,23 @@
-import { Container, Divider, Stack, Title } from '@mantine/core';
 import { maximumFileSize } from '@swift-wing/shared';
+import { CrumbLink, Page, PageBar } from '@swift-wing/ui';
 import { useState } from 'react';
-import { useFetcher } from 'react-router';
+import { Link, useFetcher } from 'react-router';
 import { requireToken } from '../../call-api.server.ts';
 import { catchSendFailure } from '../../catch-send-failure.ts';
-import { EmptyTableForm } from '../../components/empty-table-form.tsx';
+import { EmptyListForm } from '../../components/empty-list-form.tsx';
 import { FileChooser } from '../../components/file-chooser.tsx';
-import { FocusedTitle } from '../../components/focused-title.tsx';
 import { ImportForm } from '../../components/import-form.tsx';
-import { createEmptyTable, importFile, previewFile } from '../../create-table.server.ts';
+import { PageBody } from '../../components/page-body.tsx';
+import { createEmptyList, importFile, previewFile } from '../../create-list.server.ts';
 import { describeSendFailure } from '../../send-failures.ts';
+import type { PageHandle } from '../../shell/read-page-frame.ts';
+import { useTitleFocus } from '../../use-title-focus.ts';
 import type { Route } from './+types/new';
 
+export const handle: PageHandle = { hidesPhoneTabs: true };
+
 export function meta() {
-  return [{ title: 'New table | Swiftwing' }];
+  return [{ title: 'New list | Swiftwing' }];
 }
 
 export async function loader(args: Route.LoaderArgs) {
@@ -28,7 +32,7 @@ export async function action(args: Route.ActionArgs) {
     case 'import':
       return importFile(args);
     default:
-      return createEmptyTable(args);
+      return createEmptyList(args);
   }
 }
 
@@ -51,10 +55,9 @@ function findAnswer(
     : answer;
 }
 
-export default function NewTable({ actionData }: Route.ComponentProps) {
+export default function NewList({ actionData }: Route.ComponentProps) {
   const previewer = useFetcher<typeof previewFile>();
   const [file, setFile] = useState<File | null>(null);
-  const [hasReturned, setHasReturned] = useState(false);
   const isChecking = previewer.state !== 'idle';
   const answer = isChecking ? undefined : findAnswer(file, previewer.data);
 
@@ -66,7 +69,7 @@ export default function NewTable({ actionData }: Route.ComponentProps) {
     const body = new FormData();
     body.set('file', chosen);
     const checked = previewer.submit(body, {
-      action: '/tables/new?step=preview',
+      action: '/lists/new?step=preview',
       encType: 'multipart/form-data',
       flushSync: true,
       method: 'post',
@@ -75,34 +78,41 @@ export default function NewTable({ actionData }: Route.ComponentProps) {
     await checked;
   }
 
-  if (file !== null && answer?.value !== undefined) {
-    return (
-      <Container component="main" size="xl" py="xl">
-        <ImportForm
-          file={file}
-          preview={answer.value}
-          onCancel={() => {
-            setFile(null);
-            setHasReturned(true);
-          }}
-        />
-      </Container>
-    );
-  }
+  const preview = file === null ? undefined : answer?.value;
+  const title = preview === undefined ? 'New list' : 'Check your columns';
+  useTitleFocus(title);
 
   return (
-    <Container component="main" size="sm" py="xl">
-      <Stack gap="xl">
-        {hasReturned ? <FocusedTitle>New table</FocusedTitle> : <Title order={1}>New table</Title>}
-        <FileChooser
-          error={answer?.error}
-          file={file}
-          isChecking={isChecking}
-          onChoose={(chosen) => void chooseFile(chosen)}
-        />
-        <Divider label="or" />
-        <EmptyTableForm error={actionData?.error} />
-      </Stack>
-    </Container>
+    <Page>
+      <PageBar
+        title={title}
+        parent={
+          <CrumbLink component={Link} to="/lists">
+            Lists
+          </CrumbLink>
+        }
+      />
+      {file !== null && preview !== undefined ? (
+        <PageBody>
+          <ImportForm
+            file={file}
+            preview={preview}
+            onCancel={() => {
+              setFile(null);
+            }}
+          />
+        </PageBody>
+      ) : (
+        <PageBody isNarrow>
+          <FileChooser
+            error={answer?.error}
+            file={file}
+            isChecking={isChecking}
+            onChoose={(chosen) => void chooseFile(chosen)}
+          />
+          <EmptyListForm error={actionData?.error} />
+        </PageBody>
+      )}
+    </Page>
   );
 }

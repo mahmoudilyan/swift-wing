@@ -2,7 +2,7 @@ import { createdSheetSchema, importPreviewSchema } from '@swift-wing/shared';
 import { redirect } from 'react-router';
 import type { ActionFunctionArgs } from 'react-router';
 import { forwardBody, submitToApi } from './call-api.server.ts';
-import { emptyTableFailure, importFailure, previewFailure } from './send-failures.ts';
+import { emptyListFailure, importFailure, previewFailure } from './send-failures.ts';
 
 export function previewFile(args: ActionFunctionArgs) {
   return submitToApi(args, {
@@ -23,13 +23,13 @@ export async function importFile(args: ActionFunctionArgs) {
   if (error !== undefined) {
     return { error };
   }
-  return redirect(`/tables/${value.id}/import`);
+  return redirect(`/lists/${value.id}/import`);
 }
 
-export async function createEmptyTable(args: ActionFunctionArgs) {
+export async function createEmptyList(args: ActionFunctionArgs) {
   const form = await args.request.formData();
   const { error, value } = await submitToApi(args, {
-    failure: emptyTableFailure,
+    failure: emptyListFailure,
     path: '/sheets',
     schema: createdSheetSchema,
     init: {
@@ -40,5 +40,5 @@ export async function createEmptyTable(args: ActionFunctionArgs) {
   if (error !== undefined) {
     return { error };
   }
-  return redirect(`/tables/${value.id}`);
+  return redirect(`/lists/${value.id}`);
 }

@@ -1,0 +1,24 @@
+import { expect, test } from 'vitest';
+import { findReturnPath } from './find-return-path.ts';
+
+const address = 'https://example.com/lists/new?step=preview';
+
+test('returns to the page that was asked for', () => {
+  expect(findReturnPath(new Request(address), new URL(address))).toBe('/lists/new?step=preview');
+});
+
+test('returns to the page a form was sent from', () => {
+  const headers = { referer: 'https://example.com/lists/new?into=1' };
+
+  expect(findReturnPath(new Request(address, { method: 'POST', headers }), new URL(address))).toBe(
+    '/lists/new?into=1',
+  );
+});
+
+test.each([undefined, 'nowhere'])('returns to the lists when the page is %s', (referer) => {
+  const headers = referer === undefined ? {} : { referer };
+
+  expect(findReturnPath(new Request(address, { method: 'POST', headers }), new URL(address))).toBe(
+    '/lists',
+  );
+});
