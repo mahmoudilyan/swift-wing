@@ -5,14 +5,12 @@ import { alias } from 'drizzle-orm/pg-core';
 import type { Transaction } from '../create-database.ts';
 import { leads, liveListLeads, people, personKeys, sheetRows } from '../schema/index.ts';
 import { recordEvents } from './events.ts';
-import { isOneOf, splitIntoBatches } from './id-lists.ts';
+import { isOneOf } from './id-lists.ts';
 import { listPeopleKeys } from './known-people.ts';
 
 export type KeyedLead = { rowId: string; keys: readonly LeadKey[] };
 
 type Person = { id: string | null };
-
-const keyBatchSize = 5000;
 
 function compareAge(left: Person, right: Person) {
   if (left.id === null || right.id === null) {
@@ -140,7 +138,15 @@ async function createPeople(
   }
   const created = await transaction
     .insert(people)
-    .values(newPeople.map(() => ({ workspaceId })))
+    .select(
+      transaction
+        .select({
+          id: sql`uuidv7()`.as('id'),
+          workspaceId: sql`${workspaceId}::uuid`.as('workspace_id'),
+          createdAt: sql`now()`.as('created_at'),
+        })
+        .from(sql`generate_series(1, ${newPeople.length}::integer)`),
+    )
     .returning({ id: people.id });
   for (const [index, { id }] of created.entries()) {
     const person = newPeople[index];
@@ -155,6 +161,29 @@ function requireId({ id }: Person) {
     throw new Error('The person was not created');
   }
   return id;
+}
+
+async function saveKeys(
+  transaction: Transaction,
+  workspaceId: string,
+  keys: readonly (LeadKey & { personId: string })[],
+) {
+  const sent = sql`jsonb_to_recordset(${JSON.stringify(keys)}::jsonb) as sent(
+    "kind" person_key_kind, "key" text, "personId" uuid
+  )`;
+  await transaction
+    .insert(personKeys)
+    .select(
+      transaction
+        .select({
+          workspaceId: sql`${workspaceId}::uuid`.as('workspace_id'),
+          kind: sql`sent."kind"`.as('kind'),
+          key: sql`sent."key"`.as('key'),
+          personId: sql`sent."personId"`.as('person_id'),
+        })
+        .from(sent),
+    )
+    .onConflictDoNothing();
 }
 
 export async function resolvePeople(
@@ -180,10 +209,8 @@ export async function resolvePeople(
     }
   }
   const newKeys = found.flatMap(({ keys, person }) =>
-    keys.map((key) => ({ ...key, workspaceId, personId: requireId(person) })),
+    keys.map(({ kind, key }) => ({ kind, key, personId: requireId(person) })),
   );
-  for (const { items } of splitIntoBatches(newKeys, keyBatchSize)) {
-    await transaction.insert(personKeys).values(items).onConflictDoNothing();
-  }
+  await saveKeys(transaction, workspaceId, newKeys);
   return new Map(found.map(({ rowId, person }) => [rowId, requireId(person)]));
 }
