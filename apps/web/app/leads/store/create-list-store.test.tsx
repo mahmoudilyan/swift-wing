@@ -217,24 +217,21 @@ test('shows an edit at once and an older answer never brings the old value back'
   expect(store.getState().head.leadCount).toBe(501);
 });
 
-test('saves the edits of a lead one after another, so a slow answer never undoes a later one', async () => {
-  const first = hold<{ value: { lead: Lead } }>();
-  const answers = [
-    first.promise,
-    Promise.resolve({ value: { lead: makeLead(0, { values: { 1: 'Ada', 3: 'ada@b.co' } }) } }),
-  ];
-  const saveCell = vi.fn<ListApi['saveCell']>(() => answers.shift() ?? first.promise);
+test('sends edits of two cells at once, and a slow answer never undoes the later one', async () => {
+  const first = hold<Awaited<ReturnType<ListApi['saveCell']>>>();
+  const second = { lead: makeLead(0, { values: { 3: 'ada@b.co' } }) };
+  const saveCell = vi.fn<ListApi['saveCell']>(({ columnId }) =>
+    columnId === nameColumn ? first.promise : Promise.resolve({ value: second }),
+  );
   const { store } = openStore({ saveCell });
   const leadId = idOf(1, 1);
-  const saves = [
-    store.saveCell({ leadId, columnId: nameColumn, value: 'Ada' }),
-    store.saveCell({ leadId, columnId: emailColumn, value: 'ada@b.co' }),
-  ];
-  await vi.advanceTimersByTimeAsync(0);
+  const slow = store.saveCell({ leadId, columnId: nameColumn, value: 'Ada' });
+  const quick = store.saveCell({ leadId, columnId: emailColumn, value: 'ada@b.co' });
+  expect(saveCell).toHaveBeenCalledTimes(2);
+  await quick;
   first.resolve({ value: { lead: makeLead(0, { values: { 1: 'Ada' } }) } });
 
-  expect(await Promise.all(saves)).toEqual([true, true]);
-  expect(saveCell.mock.calls.map(([{ value }]) => value)).toEqual(['Ada', 'ada@b.co']);
+  expect(await slow).toBe(true);
   expect(findLeadAt(store.getState(), 0)?.values).toEqual({ 1: 'Ada', 3: 'ada@b.co' });
   expect(store.getState().drafts.size).toBe(0);
 });

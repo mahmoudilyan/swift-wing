@@ -12,6 +12,7 @@ import {
   listMissingBlocks,
   listShownIds,
   openList,
+  replaceCell,
   replaceLeads,
 } from './list-state.ts';
 import type { LeadRange, ListState, LoadedList } from './list-state.ts';
@@ -121,12 +122,13 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
   }
 
   async function sendInOrder(edit: CellEdit) {
-    const before = lastSaves.get(edit.leadId);
+    const key = draftKey(edit.leadId, edit.columnId);
+    const before = lastSaves.get(key);
     const save = before === undefined ? api.saveCell(edit) : before.then(() => api.saveCell(edit));
-    lastSaves.set(edit.leadId, save);
+    lastSaves.set(key, save);
     const answer = await save;
-    if (lastSaves.get(edit.leadId) === save) {
-      lastSaves.delete(edit.leadId);
+    if (lastSaves.get(key) === save) {
+      lastSaves.delete(key);
     }
     return answer;
   }
@@ -135,6 +137,7 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
     const key = draftKey(edit.leadId, edit.columnId);
     const draft = { value: edit.value, problem: null };
     set(changeDraft(state, key, draft));
+    const savedBefore = savedCount;
     const { value } = await sendInOrder(edit);
     const isLatest = state.drafts.get(key) === draft;
     if (value === undefined) {
@@ -143,8 +146,11 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
       }
       return false;
     }
+    const isNewest = savedBefore === savedCount;
     savedCount += 1;
-    const saved = replaceLeads(state, [value.lead]);
+    const saved = isNewest
+      ? replaceLeads(state, [value.lead])
+      : replaceCell(state, value.lead, edit.columnId);
     set(isLatest ? changeDraft(saved, key, null) : saved);
     return true;
   }

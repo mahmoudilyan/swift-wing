@@ -106,6 +106,27 @@ export function replaceLeads(state: ListState, leads: readonly Lead[]): ListStat
   return hasChanges ? { ...state, blocks } : state;
 }
 
+function takeKey<Value>(
+  current: Readonly<Record<string, Value>>,
+  fresh: Readonly<Record<string, Value>>,
+  key: string,
+): Record<string, Value> {
+  const others = Object.entries(current).filter(([name]) => name !== key);
+  const value = fresh[key];
+  return Object.fromEntries(value === undefined ? others : [...others, [key, value]]);
+}
+
+export function replaceCell(state: ListState, fresh: Lead, columnId: string): ListState {
+  const lead = findLoadedLead(state, fresh.id)?.lead;
+  const key = state.head.columns.find(({ id }) => id === columnId)?.key;
+  if (lead === undefined || key === undefined) {
+    return state;
+  }
+  const values = takeKey(lead.values, fresh.values, String(key));
+  const cells = takeKey(lead.cells, fresh.cells, String(key));
+  return replaceLeads(state, [{ ...lead, values, cells }]);
+}
+
 export function applyLive(state: ListState, { leads, ...head }: LiveLeads): ListState {
   const merged = { ...state.head, ...head };
   const isGrown = isEmptyLeadView(state.view) && head.leadCount > state.matchCount;
