@@ -24,7 +24,6 @@ const tokenSchema = z.object({
 const personSchema = z.object({
   sub: z.string().min(1),
   name: z.string().optional(),
-  email: z.string().optional(),
 });
 
 export function createGoogleAdsOAuth({
@@ -92,7 +91,7 @@ export function createGoogleAdsOAuth({
         timeoutMs: signInTimeoutMs,
         schema: personSchema,
       });
-      return { id: data.sub, name: data.name ?? data.email };
+      return { id: data.sub, name: data.name };
     },
     revoke: ({ tokens }) =>
       ignoreSignedOut(

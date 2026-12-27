@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Directory } from '@swift-wing/billing';
+import { clerkPlugin } from '@clerk/fastify';
 import { createConnectionAccess, readConnectionSettings } from '@swift-wing/connections';
 import type { PlatformName } from '@swift-wing/connections';
 import { approveSignIn, connectAccount, startFakePlatforms } from '@swift-wing/connections/testing';
@@ -11,9 +11,14 @@ import {
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
 import type { LeadField } from '@swift-wing/shared';
+import type { Log, SignalWithStart } from '@swift-wing/workflows/client';
+import fastify from 'fastify';
 import { afterAll, beforeEach, vi } from 'vitest';
-import { buildServer } from '../src/build-server.ts';
-import { offlineTemporal } from './offline-temporal.ts';
+import { answerError } from '../src/answer-error.ts';
+import { registerAudienceRoutes } from '../src/audiences/register-audience-routes.ts';
+import { registerConnectionRoutes } from '../src/connections/register-connection-routes.ts';
+import { createRequireWorkspace } from '../src/require-workspace.ts';
+import { registerWorkspaceRoutes } from '../src/workspaces/register-workspace-routes.ts';
 import { clerk, createToken } from './session-tokens.ts';
 
 type Method = 'GET' | 'POST';
@@ -55,29 +60,42 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
     ),
   });
   const logLines: string[] = [];
-  const directory: Directory = {
-    deleteOrganization: () => Promise.resolve(),
-    findEmail: () => Promise.resolve(null),
-    listMembers: () => Promise.resolve([]),
-    renameOrganization: () => Promise.resolve(),
-  };
   const findUserName = vi.fn(() => Promise.resolve('Ada Lovelace'));
-  const server = buildServer({
-    clerk,
-    connections: settings,
+  const isEnrichmentAvailable = vi.fn(() => Promise.resolve(false));
+  const signals: string[] = [];
+  const signalWithStart: SignalWithStart = (_workflow, { workflowId }) => {
+    signals.push(workflowId);
+    return Promise.resolve(true);
+  };
+  const server = fastify({ logger: { stream: { write: (line) => logLines.push(line) } } });
+  const log: Log = (level, message, details) => {
+    server.log[level](details, message);
+  };
+  const access = createConnectionAccess({ database, settings, log, now });
+  const options = {
+    access,
+    billing: null,
     database,
-    directory,
-    findOrganizationName: () => Promise.resolve('Kestrel Robotics'),
     findUserName,
-    logger: { stream: { write: (line) => logLines.push(line) } },
-    monthlyAllowanceMicros: null,
+    isEnrichmentAvailable,
+    log,
     now,
-    temporal: offlineTemporal,
-  });
-  const access = createConnectionAccess({ database, settings, log: () => undefined, now });
+    requireWorkspace: createRequireWorkspace({
+      database,
+      findOrganizationName: () => Promise.resolve('Kestrel Robotics'),
+      monthlyAllowanceMicros: null,
+    }),
+    signalWithStart,
+  };
+  server.setErrorHandler(answerError);
+  await server.register(clerkPlugin, { ...clerk, hookName: 'onRequest' });
+  registerAudienceRoutes(server, options);
+  registerConnectionRoutes(server, options);
+  registerWorkspaceRoutes(server, options);
 
   beforeEach(() => {
     clock.aheadMs = 0;
+    signals.length = 0;
     fake.clearInterruptions();
     fake.requests.length = 0;
   });
@@ -150,9 +168,11 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
     database,
     fake,
     findUserName,
+    isEnrichmentAvailable,
     logLines,
     openWorkspace,
     query,
+    signals,
   };
 }
 
