@@ -15,6 +15,7 @@ import { loadFromApi } from '../../call-api.server.ts';
 import { PageBody } from '../../components/page-body.tsx';
 import { PageLinks } from '../../components/page-links.tsx';
 import { formatCount, formatNumber } from '../../format-count.ts';
+import { useCreditsAfter } from '../../shell/workspace-summary.tsx';
 import { useClock } from '../../use-clock.ts';
 import { useLive } from '../../use-live.ts';
 import { useTitleFocus } from '../../use-title-focus.ts';
@@ -93,6 +94,7 @@ export default function Workflows({ loaderData }: Route.ComponentProps) {
     readPause: ({ workflows }) =>
       workflows.some(({ state }) => isMoving(state)) ? movingPause : quietPause,
   });
+  useCreditsAfter(value.workflows.map(({ creditMicros }) => creditMicros).join(' '));
   const switches = useSwitches(refresh);
   useTitleFocus(view.page);
 
