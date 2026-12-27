@@ -10,6 +10,13 @@ export default [
   route('webhooks/stripe', 'routes/stripe-webhook.ts'),
   route('workspace-deleted', 'routes/workspace-deleted.tsx'),
   route('workspace-summary', 'routes/workspace-summary.ts'),
+  route('lists/:listId/rows', 'routes/leads/rows.ts'),
+  route('lists/:listId/live', 'routes/leads/live.ts'),
+  route('lists/:listId/commands', 'routes/leads/commands.ts'),
+  route('lists/:listId/export', 'routes/leads/export.ts'),
+  route('lists/:listId/leads/:leadId/detail', 'routes/leads/lead-detail.ts'),
+  route('runs/:runId/live', 'routes/runs/live.ts'),
+  route('runs/:runId/commands', 'routes/runs/commands.ts'),
   layout('routes/app-shell.tsx', [
     layout('routes/app-page.tsx', [
       route('lists', 'routes/lists/lists.tsx'),
