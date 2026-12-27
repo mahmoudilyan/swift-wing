@@ -147,6 +147,7 @@ test('one audience shows its history and can be paused', async ({ page, openScen
   await page.getByRole('button', { name: 'Resume sync' }).press('Enter');
   await expect(page.getByText('The sync is paused')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Syncing' })).toBeVisible();
+  await expect(page.getByText('We could not change the audience.')).toHaveCount(0);
 });
 
 test('a phone keeps every action of an audience', async ({ page, openScenario }) => {

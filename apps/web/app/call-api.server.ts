@@ -42,7 +42,8 @@ async function send(token: string, path: string, init: RequestInit) {
 }
 
 async function readAnswer(response: Response) {
-  const body: unknown = response.status === 204 ? undefined : await response.json();
+  const text = await response.text();
+  const body: unknown = text === '' ? undefined : JSON.parse(text);
   if (response.ok) {
     return { body };
   }
