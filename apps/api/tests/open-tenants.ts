@@ -2,7 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { signEvent, startFakeStripe } from '@swift-wing/billing/testing';
 import { readConnectionSettings } from '@swift-wing/connections';
 import { approveSignIn, startFakePlatforms } from '@swift-wing/connections/testing';
-import { claimDataSource, createDatabase, migrateDatabase } from '@swift-wing/database';
+import {
+  beginRun,
+  claimDataSource,
+  createDatabase,
+  migrateDatabase,
+  saveAttemptOutcome,
+  saveCellResult,
+  takeRows,
+} from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
 import type { Platform } from '@swift-wing/shared';
 import { afterAll } from 'vitest';
@@ -194,6 +202,13 @@ export async function openTenants() {
         limitMicros: 100_000,
       },
     );
+    const { id: workspaceId } = await read(createdSchema, person, 'GET', '/workspace');
+    const run = { workspaceId, runId };
+    await beginRun(database, run);
+    await takeRows(database, { ...run, openRowIds: [], limit: 25, at: now() });
+    const attempt = { ...run, rowId, pass: 1, position: 1, outcome: 'missing_input' } as const;
+    await saveAttemptOutcome(database, attempt);
+    await saveCellResult(database, { ...run, rowId, result: { status: 'error' } });
     await ask(person, 'POST', '/people-searches', {
       rules: titleRules(`${name} buyer`),
       leaveOutKnown: true,
@@ -229,7 +244,6 @@ export async function openTenants() {
       sheetId: listId,
       rowId,
     });
-    const { id: workspaceId } = await read(createdSchema, person, 'GET', '/workspace');
     return {
       audienceId,
       columnId,
