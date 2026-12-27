@@ -95,7 +95,7 @@ export {
   recordStripeEvent,
 } from './queries/stripe-events.ts';
 export type { StripeEvent } from './queries/stripe-events.ts';
-export { createSheet, findSheetPage, listSheets } from './queries/sheets.ts';
+export { createSheet, findSheetPage, listSheets, purgeSheet } from './queries/sheets.ts';
 export { startRun } from './queries/start-run.ts';
 export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
 export { usageMonth } from './queries/usage.ts';
