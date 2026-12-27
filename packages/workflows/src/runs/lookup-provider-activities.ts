@@ -157,7 +157,7 @@ export async function lookUpStep(context: LookupContext, step: StepInput): Promi
     return { kind: 'ended' };
   }
   const { attempt } = input;
-  if (attempt === null) {
+  if (attempt === null || attempt.lookupStatus === 'waiting') {
     const refusal = await checkNewStep(context, step, input);
     if (refusal !== undefined) {
       return refusal;

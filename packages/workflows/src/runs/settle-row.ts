@@ -1,4 +1,4 @@
-import { findRowAttempts, saveCellResult } from '@swift-wing/database';
+import { addRunLeadToDoNotContact, findRowAttempts, saveCellResult } from '@swift-wing/database';
 import type { CellResult, Database } from '@swift-wing/database';
 import { decideRowStatus } from '@swift-wing/enrichment';
 import type { RowInput } from './run-steps.ts';
@@ -23,6 +23,9 @@ export async function settleRow(
 ): Promise<void> {
   const { rowId, runId, workspaceId } = row;
   const found = await findRowAttempts(database, row);
+  if (found?.attempts.some(({ outcome }) => outcome === 'opted_out') === true) {
+    await addRunLeadToDoNotContact(database, { workspaceId, runId, rowId });
+  }
   if (found !== undefined) {
     await saveCellResult(database, {
       workspaceId,

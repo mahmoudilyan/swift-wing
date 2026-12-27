@@ -77,8 +77,14 @@ async function findAttempt(
   { runId, rowId, pass, position }: AttemptKey,
 ) {
   const [attempt] = await database
-    .select({ lookupId: attempts.lookupId, outcome: attempts.outcome, reason: attempts.reason })
+    .select({
+      lookupId: attempts.lookupId,
+      lookupStatus: lookups.status,
+      outcome: attempts.outcome,
+      reason: attempts.reason,
+    })
     .from(attempts)
+    .leftJoin(lookups, eq(lookups.id, attempts.lookupId))
     .where(
       and(
         eq(attempts.runId, runId),

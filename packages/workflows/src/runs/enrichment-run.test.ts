@@ -1,6 +1,9 @@
 import {
   changeRunStatus,
+  countDoNotContact,
   deleteColumn,
+  deleteLeads,
+  isDoNotContact,
   listRunsToSignal,
   raiseRunLimit,
   readRun,
@@ -11,6 +14,7 @@ import {
 import { createFakeTreg } from '@swift-wing/enrichment/fake-treg';
 import type { FakeTreg } from '@swift-wing/enrichment/fake-treg';
 import { createTregClient, tokenFingerprint } from '@swift-wing/enrichment/treg';
+import { leadKeys } from '@swift-wing/shared';
 import { expect, test, vi } from 'vitest';
 import { openRunFixture } from '../../tests/run-fixture.ts';
 
@@ -265,6 +269,64 @@ test('waits for a busy provider without paying or giving up', async () => {
 
   expect(run).toMatchObject({ status: 'finished', spentMicros: sumCosts(fake) });
   expect(counts.error).toBe(0);
+});
+
+test('looks up nothing more for a lead that is deleted while it waits for a provider', async () => {
+  const { fake, source } = openSource();
+  const busy = { kind: 'refusal', status: 429, code: 'provider_rate_limited' } as const;
+  fake.script(
+    crawl,
+    Array.from({ length: 20 }, () => busy),
+  );
+  const list = await createList({ leads: people(1) });
+  const run = await list.startRun();
+  const [lead] = await list.readLeads();
+
+  let callCount = 0;
+
+  const { counts, run: stored } = await withWorker({ source }, async () => {
+    const handle = await signal(run);
+    await vi.waitFor(
+      () => {
+        expect(fake.calls.length).toBeGreaterThan(0);
+      },
+      { timeout: 10_000 },
+    );
+    const { sheetId, workspaceId } = list;
+    const selection = { kind: 'rows' as const, rowIds: [lead?.id ?? ''] };
+    await deleteLeads(database, { workspaceId, sheetId, selection });
+    callCount = fake.calls.length;
+    await handle.result();
+    return readStoredRun(run);
+  });
+
+  expect(stored).toMatchObject({ status: 'finished', spentMicros: 0, reservedMicros: 0 });
+  expect(counts).toMatchObject({ skipped: 1 });
+  expect(fake.calls).toHaveLength(callCount);
+});
+
+test('never looks up or contacts someone again who opted out', async () => {
+  const { source } = openSource();
+  const list = await createList({
+    leads: [
+      ['Grace Hopper', 'optedout.example'],
+      ['Alan Turing', 'miss.example'],
+    ],
+  });
+  const { workspaceId } = list;
+
+  await withWorker({ source }, async () => runToRest(await list.startRun()));
+
+  const isBlocked = (name: string, domain: string, workspace = workspaceId) =>
+    isDoNotContact(database, {
+      workspaceId: workspace,
+      leadKeys: leadKeys({ name, company_domain: domain }),
+    });
+  expect(await isBlocked('Grace Hopper', 'optedout.example')).toBe(true);
+  expect(await isBlocked('Alan Turing', 'miss.example')).toBe(false);
+  expect(await countDoNotContact(database, workspaceId)).toBe(1);
+  const other = await createList({ leads: people(1) });
+  expect(await isBlocked('Grace Hopper', 'optedout.example', other.workspaceId)).toBe(false);
 });
 
 test('leaves out a provider that costs more than agreed and names it only to us', async () => {

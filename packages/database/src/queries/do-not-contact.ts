@@ -3,10 +3,21 @@ import { createLeadKeyIndex, leadKeys, strongKeyKinds } from '@swift-wing/shared
 import type { LeadKey } from '@swift-wing/shared';
 import { and, countDistinct, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
-import { doNotContact, leads, liveListLeads, personKeys, sheetRows } from '../schema/index.ts';
+import {
+  doNotContact,
+  leads,
+  liveListLeads,
+  personKeys,
+  runCells,
+  runs,
+  sheetRows,
+  sheets,
+} from '../schema/index.ts';
 import { isOneOf, unnestKeys } from './id-lists.ts';
 import { listColumns, readFieldKeys } from './list-columns.ts';
 import { readLeadValues } from './read-lead-values.ts';
+import { ownsRun } from './run-reference.ts';
+import type { RunReference } from './run-reference.ts';
 import { findSheet } from './sheets.ts';
 
 type KeyRequest = { workspaceId: string; keys: readonly LeadKey[] };
@@ -155,4 +166,33 @@ export async function addLeadsToDoNotContact(
     total += isAdded ? 1 : 0;
   }
   return total;
+}
+
+export async function addRunLeadToDoNotContact(
+  database: Database,
+  { rowId, ...reference }: RunReference & { rowId: string },
+): Promise<boolean> {
+  const [lead] = await database
+    .select({ sheetId: runCells.sheetId, inputs: runCells.inputs, values: sheetRows.values })
+    .from(runCells)
+    .innerJoin(sheetRows, eq(sheetRows.id, runCells.rowId))
+    .innerJoin(runs, eq(runs.id, runCells.runId))
+    .innerJoin(sheets, eq(sheets.id, runs.sheetId))
+    .where(and(ownsRun(reference), eq(runCells.rowId, rowId)));
+  if (lead === undefined) {
+    return false;
+  }
+  const [columns, strongKeysOf] = await Promise.all([
+    listColumns(database, lead.sheetId),
+    listStrongKeys(database, [rowId]),
+  ]);
+  const { domain, ...inputs } = lead.inputs ?? {};
+  return addToDoNotContact(database, {
+    workspaceId: reference.workspaceId,
+    leadKeys: [
+      ...leadKeys({ ...inputs, company_domain: domain ?? null }),
+      ...leadKeys(readLeadValues(lead.values, readFieldKeys(columns))),
+      ...strongKeysOf(rowId),
+    ],
+  });
 }
