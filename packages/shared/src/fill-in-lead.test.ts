@@ -41,7 +41,7 @@ test('writes the values of the lead into a message', () => {
   const message = `New lead  {{company}}: {{column:${columnId}}} {{column:${crypto.randomUUID()}}}`;
 
   expect(fillMessage(message, facts)).toBe('New lead Alder & Rowe: Asked for a call');
-  expect(fillMessage('{{company}}', facts, (value) => value.replace('&', '&amp;'))).toBe(
+  expect(fillMessage('{{company}}', facts, (value) => value.replaceAll('&', '&amp;'))).toBe(
     'Alder &amp; Rowe',
   );
 });

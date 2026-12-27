@@ -46,6 +46,8 @@ const orders: Record<SortKey, Order> = {
 
 const risingKeys: readonly SortKey[] = ['name', 'source'];
 
+const ordersByKey = new Map(Object.entries(orders));
+
 function newestFirst(left: ListSummary, right: ListSummary) {
   return orders.changed(right, left) || (left.id < right.id ? -1 : 1);
 }
@@ -55,11 +57,11 @@ function liveLast(left: ListSummary, right: ListSummary) {
 }
 
 function chooseOrder({ sort, direction }: ListQuery): Order {
-  if (sort === undefined) {
+  const order = sort === undefined ? undefined : ordersByKey.get(sort);
+  if (sort === undefined || order === undefined) {
     return liveLast;
   }
   const isRising = (direction ?? (risingKeys.includes(sort) ? 'asc' : 'desc')) === 'asc';
-  const order = orders[sort];
   return isRising ? order : (left, right) => order(right, left);
 }
 
