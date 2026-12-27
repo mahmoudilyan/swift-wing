@@ -16,10 +16,11 @@ for (const { action, path } of [
   });
 }
 
-test('a signed-in user gets the user menu and can sign out', async ({ page }) => {
+test('the session survives a reload until the user signs out', async ({ page }) => {
   const header = page.getByRole('banner');
   await page.goto('/');
   await clerk.signIn({ page, emailAddress: 'swiftwing+clerk_test@example.com' });
+  await expect(header.getByRole('button', { name: 'Open user menu' })).toBeVisible();
   await page.reload();
 
   await expect(header.getByRole('button', { name: 'Sign in' })).toBeHidden();
