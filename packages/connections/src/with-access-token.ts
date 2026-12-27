@@ -65,7 +65,10 @@ export async function withAccessToken<Result>(
       const tokens = await oauth.refresh({ refreshToken: connection.refreshToken });
       await store.saveTokens({ tokens, tokenVersion });
     } catch (error) {
-      if (isSignedOut(error)) await store.markSignedOut({ tokenVersion });
+      if (!isSignedOut(error)) throw error;
+      const latest = await readUsable();
+      if (latest.tokenVersion !== tokenVersion) return latest;
+      await store.markSignedOut({ tokenVersion });
       throw error;
     }
     return readUsable();
@@ -90,7 +93,7 @@ export async function withAccessToken<Result>(
     try {
       return await refreshClaimed(connection.tokenVersion);
     } catch (error) {
-      if (isSignedOut(error)) throw error;
+      if (!(error instanceof PlatformError) || isSignedOut(error)) throw error;
       return connection;
     }
   }

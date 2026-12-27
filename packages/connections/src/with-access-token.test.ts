@@ -182,6 +182,30 @@ test('a refresh without an answer does not sign out', async () => {
   expect(connection.status).toBe('connected');
 });
 
+test('uses the new sign-in when the old refresh token is refused', async () => {
+  const { clock, connection, refresh, use } = setUp();
+  clock.move(3_600_001);
+  refresh.mockImplementationOnce(() => {
+    Object.assign(connection, {
+      accessToken: 'new-access',
+      accessTokenExpiresAt: new Date(clock.now().getTime() + 3_600_000),
+      tokenVersion: 2,
+    });
+    return Promise.reject(fail('signed_out'));
+  });
+  await expect(use(echo)).resolves.toBe('new-access');
+  expect(connection.status).toBe('connected');
+});
+
+test('does not hide that new tokens could not be saved', async () => {
+  const { clock, store, use } = setUp();
+  clock.move(3_600_000 - 60_000);
+  store.saveTokens = () => Promise.reject(new Error('Database is away'));
+  const call = vi.fn(echo);
+  await expect(use(call)).rejects.toThrow('Database is away');
+  expect(call).not.toHaveBeenCalled();
+});
+
 test('gives up waiting for a refresh that never ends', async () => {
   const { clock, connection, store, use } = setUp();
   clock.move(3_600_001);
