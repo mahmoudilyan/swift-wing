@@ -1,0 +1,40 @@
+.dropdown {
+  padding: var(--sw-space-xs);
+  border: 1px solid var(--sw-color-rule);
+  border-radius: var(--sw-radius-control);
+  background-color: var(--sw-color-paper);
+  box-shadow: var(--sw-shadow-raised);
+}
+
+.options {
+  overflow-y: auto;
+  color: var(--sw-color-ink);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 var(--sw-space-s);
+  border-radius: var(--sw-radius-badge);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.option:is(:hover, [data-combobox-selected]) {
+  background-color: var(--sw-state-hover);
+  color: var(--sw-color-ink);
+}
+
+.empty {
+  padding: var(--sw-space-s);
+  color: var(--sw-color-ink-soft);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+@media (max-width: 47.99em) {
+  .option {
+    min-height: 2.75rem;
+  }
+}

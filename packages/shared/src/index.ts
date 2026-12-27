@@ -19,7 +19,7 @@ export * from './format-moment.ts';
 export * from './lead-contract.ts';
 export { findMappingProblems } from './find-mapping-problems.ts';
 export type { MappingProblem } from './find-mapping-problems.ts';
-export { guessColumns } from './guess-columns.ts';
+export { guessColumns, nameNewColumn } from './guess-columns.ts';
 export type { ExistingColumn } from './guess-columns.ts';
 export * from './lead-fields.ts';
 export { createLeadKeyIndex } from './lead-key-index.ts';

@@ -1,14 +1,17 @@
-import { pageSize, sheetPageSchema } from '@swift-wing/shared';
+import { listHeadSchema, pageSize, sheetPageSchema } from '@swift-wing/shared';
 import {
+  Button,
   ColumnHeader,
   CrumbLink,
   DataTable,
+  IconButton,
+  Menu,
   Page,
   PageBar,
   TableCell,
   TableRow,
 } from '@swift-wing/ui';
-import { Link } from 'react-router';
+import { Link, Outlet } from 'react-router';
 import { loadFromApi } from '../../call-api.server.ts';
 import { PageBody } from '../../components/page-body.tsx';
 import { PageLinks } from '../../components/page-links.tsx';
@@ -23,11 +26,46 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export async function loader(args: Route.LoaderArgs) {
   const page = readPage(args.request);
-  const path = `/sheets/${encodeURIComponent(args.params.sheetId)}?page=${page}`;
-  return { page, sheet: await loadFromApi(args, { path, schema: sheetPageSchema }) };
+  const listId = encodeURIComponent(args.params.listId);
+  const [{ isLive }, sheet] = await Promise.all([
+    loadFromApi(args, { path: `/lists/${listId}`, schema: listHeadSchema }),
+    loadFromApi(args, { path: `/sheets/${listId}?page=${page}`, schema: sheetPageSchema }),
+  ]);
+  return { isLive, page, sheet };
 }
 
-export default function Sheet({ loaderData: { page, sheet } }: Route.ComponentProps) {
+function ListActions() {
+  return (
+    <Menu>
+      <Menu.Target>
+        <IconButton icon="chevron-down" label="List actions" />
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item component={Link} to="rename" preventScrollReset>
+          Rename list
+        </Menu.Item>
+        <Menu.Item component={Link} to="delete" preventScrollReset data-danger="">
+          Delete list
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+
+function AddLeads({ listId }: { listId: string }) {
+  return (
+    <>
+      <Button icon="import" component={Link} to="import" preventScrollReset>
+        Import leads
+      </Button>
+      <Button icon="search" component={Link} to={`/lists/new?into=${listId}`}>
+        Find people
+      </Button>
+    </>
+  );
+}
+
+export default function Sheet({ loaderData: { isLive, page, sheet } }: Route.ComponentProps) {
   useTitleFocus(page);
   return (
     <Page>
@@ -39,6 +77,8 @@ export default function Sheet({ loaderData: { page, sheet } }: Route.ComponentPr
             Lists
           </CrumbLink>
         }
+        titleEnd={<ListActions />}
+        actions={!isLive && <AddLeads listId={sheet.id} />}
       />
       {sheet.columns.length === 0 ? (
         <PageBody>
@@ -75,6 +115,7 @@ export default function Sheet({ loaderData: { page, sheet } }: Route.ComponentPr
           <PageLinks itemCount={sheet.rowCount} page={page} />
         </PageBody>
       )}
+      <Outlet />
     </Page>
   );
 }

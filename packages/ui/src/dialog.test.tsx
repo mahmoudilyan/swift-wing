@@ -93,3 +93,18 @@ test('a busy dialog stays open', () => {
 
   expect(close).not.toHaveBeenCalled();
 });
+
+test('focus can start on the title', () => {
+  renderUi(
+    <Dialog
+      isOpen
+      onClose={vi.fn()}
+      title="Import a CSV"
+      startsAt="title"
+      actions={<Button>Cancel</Button>}
+    >
+      <TextField label="Name" />
+    </Dialog>,
+  );
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Import a CSV' }));
+});

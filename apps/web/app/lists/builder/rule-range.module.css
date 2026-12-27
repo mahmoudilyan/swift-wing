@@ -1,0 +1,14 @@
+.root {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.25em;
+  min-height: 1.5rem;
+  padding: 0 calc(var(--sw-space-m) - var(--sw-space-xs));
+  cursor: text;
+}
+
+.root input::placeholder {
+  color: var(--sw-color-ink-soft);
+}

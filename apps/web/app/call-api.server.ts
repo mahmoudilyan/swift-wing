@@ -18,11 +18,17 @@ type ApiRequest<Schema extends z.ZodType> = {
 
 type ApiSubmission<Schema extends z.ZodType> = ApiRequest<Schema> & {
   failure: string;
-  method?: 'PATCH' | 'POST';
+  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST';
 };
 
 type ApiAnswer<Value> =
-  { value: Value; error?: never } | { value?: never; error: string; code?: string | undefined };
+  | { value: Value; error?: never }
+  | {
+      value?: never;
+      error: string;
+      code?: string | undefined;
+      ruleId?: string | null | undefined;
+    };
 
 export async function requireToken(args: LoaderFunctionArgs) {
   const { getToken } = await getAuth(args);
@@ -77,7 +83,9 @@ export async function submitToApi<Schema extends z.ZodType>(
     if (error instanceof Response) {
       throw error;
     }
-    console.error(error);
+    if (!args.request.signal.aborted) {
+      console.error(error);
+    }
     return { error: failure };
   }
 }
