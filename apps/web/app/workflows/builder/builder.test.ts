@@ -117,6 +117,16 @@ test('offers fields, columns without a field, and a deleted column that is still
   expect(readReference('field:shoe_size')).toBeNull();
 });
 
+test('offers every field of a lead in a message, with or without a list', () => {
+  const withoutList = listMessageFields(undefined).map(({ label }) => label);
+  expect(withoutList).toEqual(expect.arrayContaining(['Name', 'Company', 'Work email']));
+  expect(listMessageFields(list).map(({ label }) => label)).toEqual([
+    ...withoutList,
+    'Notes',
+    'Notes 2',
+  ]);
+});
+
 test('shows names in a message and stores keys', () => {
   const fields = listMessageFields(list);
   const stored = 'New: {{company}}, {{column:c2}}, {{column:c3}} and {{other}}';

@@ -1,5 +1,6 @@
 import { readReference } from './evaluate-rules.ts';
 import type { LeadFacts } from './evaluate-rules.ts';
+import { workflowFieldSchema } from './workflow-definition.ts';
 import type { WorkflowStep } from './workflow-definition.ts';
 
 type Mapping = Extract<WorkflowStep, { type: 'send_to_hubspot' }>['mapping'];
@@ -20,13 +21,18 @@ export function fillMessage(
   write: (value: string) => string = (value) => value,
 ): string {
   return message
-    .replace(/\{\{(?:column:([\da-f-]{36})|company)\}\}/gi, (_, columnId?: string) => {
-      const reference =
-        columnId === undefined
-          ? ({ kind: 'field', field: 'company' } as const)
-          : ({ kind: 'column', columnId: columnId.toLowerCase() } as const);
-      return write(readReference(reference, facts));
-    })
+    .replace(
+      /\{\{(?:column:([\da-f-]{36})|([a-z_]+))\}\}/gi,
+      (slot, columnId?: string, key?: string) => {
+        const field = workflowFieldSchema.safeParse(key?.toLowerCase());
+        if (columnId !== undefined) {
+          return write(readReference({ kind: 'column', columnId: columnId.toLowerCase() }, facts));
+        }
+        return field.success
+          ? write(readReference({ kind: 'field', field: field.data }, facts))
+          : slot;
+      },
+    )
     .replace(/[^\S\n]{2,}/g, ' ')
     .trim();
 }

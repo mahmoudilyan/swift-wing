@@ -1,3 +1,4 @@
+import { workflowFieldLabels, workflowFields } from '@swift-wing/shared';
 import type { WorkflowOptions } from '@swift-wing/shared';
 
 export type MessageField = { key: string; label: string };
@@ -7,8 +8,12 @@ const slot = /\{\{([^{}]+)\}\}/gu;
 export function listMessageFields(
   list: WorkflowOptions['lists'][number] | undefined,
 ): MessageField[] {
-  const columns = (list?.columns ?? []).filter(({ field }) => field !== 'company');
-  return [{ key: 'company', name: 'Company' }]
+  const columns = (list?.columns ?? []).filter(({ field }) => field === null);
+  return workflowFields
+    .map((field): { key: string; name: string } => ({
+      key: field,
+      name: workflowFieldLabels[field],
+    }))
     .concat(
       columns.map(({ id, name }) => ({ key: `column:${id}`, name: name.replaceAll(/[{}]/gu, '') })),
     )
