@@ -1,0 +1,246 @@
+import { readDomain, readEmail } from '@swift-wing/shared';
+import type { PeopleFilters } from '../people-query.ts';
+import { readListPriceMicros } from '../provider-catalog.ts';
+import type { LookupEndpointId } from '../provider-catalog.ts';
+import type { EnrichmentInputs } from '../usable-inputs.ts';
+import { lookupAdapters } from './adapters/index.ts';
+import { callEndpoint } from './call-endpoint.ts';
+import { noCharge, noTrace } from './outcomes.ts';
+import type {
+  CallReader,
+  FinalReason,
+  FoundValue,
+  TregOutcome,
+  TregSettings,
+  Verification,
+} from './outcomes.ts';
+import { countReader, createPageReader, peoplePageSize } from './people-search.ts';
+import type { PeoplePage } from './people-search.ts';
+import { createRateGate } from './rate-gate.ts';
+import { recoverAnswer } from './recover-answer.ts';
+import { sendRequest } from './send-request.ts';
+import type { TregRequest } from './send-request.ts';
+import { readCatalogPrice, readSpendReport } from './usage-report.ts';
+import type { PriceReading, SpendReport } from './usage-report.ts';
+import { emailCheckReader, mainEmailCheck, spareEmailCheck } from './verify-email.ts';
+
+export type LookUpRequest = {
+  endpointId: LookupEndpointId;
+  inputs: EnrichmentInputs;
+  workspaceId: string;
+  lookupId: string;
+  maximumMicros: number;
+};
+export type VerifyEmailRequest = { workspaceId: string; lookupId: string; email: string };
+export type SearchRequest = {
+  workspaceId: string;
+  filters: PeopleFilters;
+  page: number;
+  purpose: 'preview' | 'build';
+  idempotencyKey?: string;
+};
+export type CountRequest = { workspaceId: string; filters: PeopleFilters };
+export type RecoverCallRequest = {
+  tregCallId: string;
+  endpointId: LookupEndpointId;
+  inputs: EnrichmentInputs;
+};
+
+export type TregClient = {
+  lookUp: (request: LookUpRequest) => Promise<TregOutcome<FoundValue>>;
+  findCompanyDomain: (request: {
+    workspaceId: string;
+    company: string;
+  }) => Promise<TregOutcome<FoundValue>>;
+  verifyEmail: (request: VerifyEmailRequest) => Promise<TregOutcome<Verification>>;
+  searchPeople: (request: SearchRequest) => Promise<TregOutcome<PeoplePage>>;
+  countPeople: (request: CountRequest) => Promise<TregOutcome<number>>;
+  recoverCall: (request: RecoverCallRequest) => Promise<TregOutcome<FoundValue>>;
+  readSpendByWorkspace: (day: string) => Promise<SpendReport | null>;
+  readPrice: (endpointId: string) => Promise<PriceReading>;
+};
+
+const lookupTimeoutMs = 90_000;
+const searchTimeoutMs = 60_000;
+const otherTimeoutMs = 20_000;
+const domainFinderId = 'hunter.domain-finder';
+const companyEndpointIds: ReadonlySet<string> = new Set([
+  domainFinderId,
+  'getleadsio.companies.enrich',
+]);
+const skippedChecks: ReadonlySet<FinalReason> = new Set(['source_unavailable', 'provider_failed']);
+
+function createLookupReader(
+  endpointId: LookupEndpointId,
+  inputs: EnrichmentInputs,
+  isFree: boolean,
+): CallReader<FoundValue> {
+  const { missStatuses, readAnswer, throttleStatuses } = lookupAdapters[endpointId];
+  return {
+    isFree,
+    missStatuses,
+    throttleStatuses,
+    read: (body) => {
+      const answer = readAnswer(body, inputs);
+      return answer.kind === 'found'
+        ? { kind: 'found', value: { value: answer.value, verification: answer.verification } }
+        : answer;
+    },
+  };
+}
+
+function refuseEmptyFilters(filters: PeopleFilters) {
+  const hasFilter = Object.values(filters).some((filter) => Object.keys(filter).length > 0);
+  if (!hasFilter) {
+    throw new Error('A people search needs at least one filter.');
+  }
+}
+
+export function createTregClient(settings: TregSettings): TregClient {
+  if (!/^[\x21-\x7e]+$/.test(settings.token)) {
+    throw new Error('The treg token contains characters that are not allowed.');
+  }
+  const gate = createRateGate(settings.now);
+
+  async function lookUp(
+    request: Omit<LookUpRequest, 'lookupId'>,
+    lookupId: string | undefined,
+  ): Promise<TregOutcome<FoundValue>> {
+    const { endpointId, inputs, maximumMicros, workspaceId } = request;
+    const domain = companyEndpointIds.has(endpointId)
+      ? readDomain(inputs.company ?? '')
+      : undefined;
+    if (domain !== undefined) {
+      const value = { value: domain, verification: null };
+      return { kind: 'found', value, charge: noCharge, trace: noTrace };
+    }
+    const adapter = lookupAdapters[endpointId];
+    const parameters = adapter.toRequest(inputs);
+    if (parameters === null) {
+      return {
+        kind: 'failed_final',
+        reason: 'missing_input',
+        charge: noCharge,
+        trace: noTrace,
+      };
+    }
+    return callEndpoint(settings, gate, {
+      endpointId,
+      method: adapter.method,
+      parameters,
+      workspaceId,
+      idempotencyKey: lookupId,
+      maximumMicros,
+      timeoutMs: lookupTimeoutMs,
+      isBackground: true,
+      reader: createLookupReader(endpointId, inputs, lookupId === undefined),
+    });
+  }
+
+  function checkEmail(
+    { email, lookupId, workspaceId }: VerifyEmailRequest,
+    check: typeof mainEmailCheck,
+  ) {
+    return callEndpoint(settings, gate, {
+      endpointId: check.endpointId,
+      method: 'GET',
+      parameters: { email, ...check.parameters },
+      workspaceId,
+      idempotencyKey: `${lookupId}${check.keySuffix}`,
+      maximumMicros: check.priceMicros,
+      timeoutMs: otherTimeoutMs,
+      isBackground: true,
+      reader: emailCheckReader,
+    });
+  }
+
+  async function readRecord(request: Pick<TregRequest, 'path' | 'parameters' | 'isPublic'>) {
+    const answer = await sendRequest(settings, {
+      ...request,
+      method: 'GET',
+      timeoutMs: otherTimeoutMs,
+      workspaceId: null,
+    });
+    const isRead = answer.kind === 'answer' && answer.status >= 200 && answer.status < 300;
+    return isRead && answer.body.kind === 'json' ? answer.body.value : undefined;
+  }
+
+  return {
+    lookUp: ({ lookupId, ...request }) => lookUp(request, lookupId),
+    findCompanyDomain: ({ workspaceId, company }) =>
+      lookUp(
+        { endpointId: domainFinderId, inputs: { company }, workspaceId, maximumMicros: 0 },
+        undefined,
+      ),
+    verifyEmail: async (request) => {
+      const email = readEmail(request.email);
+      if (email === undefined) {
+        return {
+          kind: 'failed_final',
+          reason: 'missing_input',
+          charge: noCharge,
+          trace: noTrace,
+        };
+      }
+      const outcome = await checkEmail({ ...request, email }, mainEmailCheck);
+      const needsSpare =
+        outcome.kind === 'failed_final' &&
+        outcome.charge.micros === 0 &&
+        skippedChecks.has(outcome.reason);
+      return needsSpare ? checkEmail({ ...request, email }, spareEmailCheck) : outcome;
+    },
+    searchPeople: async ({ filters, idempotencyKey, page, purpose, workspaceId }) => {
+      refuseEmptyFilters(filters);
+      return callEndpoint(settings, gate, {
+        endpointId: 'dropleads.people.search',
+        method: 'POST',
+        parameters: { filters, pagination: { page, limit: peoplePageSize } },
+        workspaceId,
+        idempotencyKey,
+        maximumMicros: 0,
+        timeoutMs: searchTimeoutMs,
+        isBackground: purpose === 'build',
+        reader: createPageReader(page),
+      });
+    },
+    countPeople: async ({ filters, workspaceId }) => {
+      refuseEmptyFilters(filters);
+      return callEndpoint(settings, gate, {
+        endpointId: 'dropleads.people.search.count',
+        method: 'POST',
+        parameters: { filters },
+        workspaceId,
+        maximumMicros: 0,
+        timeoutMs: searchTimeoutMs,
+        isBackground: false,
+        reader: countReader,
+      });
+    },
+    recoverCall: ({ endpointId, inputs, tregCallId }) =>
+      recoverAnswer(settings, {
+        tregCallId,
+        reader: createLookupReader(endpointId, inputs, false),
+        priceMicros: readListPriceMicros(endpointId),
+        timeoutMs: lookupTimeoutMs,
+      }),
+    readSpendByWorkspace: async (day) => {
+      const { organizationId } = settings;
+      if (organizationId === null || organizationId === undefined) {
+        return null;
+      }
+      const body = await readRecord({
+        path: `/orgs/${encodeURIComponent(organizationId)}/usage/by-tag`,
+        parameters: { key: 'workspace', days: 2 },
+      });
+      return readSpendReport(body, day);
+    },
+    readPrice: async (endpointId) => {
+      const body = await readRecord({
+        path: `/catalog/endpoints/${encodeURIComponent(endpointId)}`,
+        parameters: {},
+        isPublic: true,
+      });
+      return readCatalogPrice(body);
+    },
+  };
+}
