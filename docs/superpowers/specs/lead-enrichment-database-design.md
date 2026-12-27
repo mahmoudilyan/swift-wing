@@ -267,7 +267,7 @@ paused | stopped → ending → ended
 - Each change names the expected status and `revision`, and adds 1 to `revision`. A change based on old information does nothing, so a pause cannot overwrite a stop.
 - `finished`, `stopped` and `ended` require that no lookup is in progress.
 - Cells are released only at `finished` and `ended`.
-- When a run pauses or stops, unfinished rows go back to `queued` and keep their frozen inputs.
+- When a run pauses, stops or ends, unfinished rows go back to `queued` and keep their frozen inputs.
 - Deleting the sheet or column moves any unfinished run to `ending`.
 - "Retry errors" takes back its error cells, adds 1 to their `pass` and freezes fresh inputs. It is refused if another run holds one of those cells.
 

@@ -2,7 +2,8 @@ import { and, asc, desc, eq, getTableColumns, inArray, ne, or, sql } from 'drizz
 import type { SQL } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../create-database.ts';
-import { attempts, lookups, runCells, runs, sheets, workspaceUsage } from '../schema/index.ts';
+import { attempts, lookups, runs, sheets, workspaceUsage } from '../schema/index.ts';
+import { hasCell } from './cells.ts';
 import type { Lookup } from './cells.ts';
 import { lockRun } from './run-status.ts';
 import { findUsage, lockUsage, usageMonth } from './usage.ts';
@@ -44,21 +45,6 @@ export type LookupSettlement = LookupReference & {
 };
 
 type Money = { reservedMicros: number; spentMicros: number };
-
-async function hasCell(transaction: Transaction, { workspaceId, runId, rowId }: LookupRequest) {
-  const [cell] = await transaction
-    .select({ rowId: runCells.rowId })
-    .from(runCells)
-    .innerJoin(sheets, eq(sheets.id, runCells.sheetId))
-    .where(
-      and(
-        eq(runCells.runId, runId),
-        eq(runCells.rowId, rowId),
-        eq(sheets.workspaceId, workspaceId),
-      ),
-    );
-  return cell !== undefined;
-}
 
 async function findTriedLookup(
   transaction: Transaction,
@@ -119,13 +105,18 @@ function isOver(limitMicros: number | null, money: Money, priceMicros: number) {
   );
 }
 
-async function findRefusal(
+async function fitsThisMonth(
   transaction: Transaction,
-  { workspaceId, runId, priceMicros, at }: LookupRequest,
+  { workspaceId, priceMicros, at }: Pick<LookupRequest, 'workspaceId' | 'priceMicros' | 'at'>,
 ) {
-  const [run] = await transaction.select().from(runs).where(eq(runs.id, runId));
   const usage = await findUsage(transaction, { workspaceId, at });
-  if (run === undefined || usage === undefined) {
+  return usage !== undefined && !isOver(usage.allowanceMicros, usage, priceMicros);
+}
+
+async function findRefusal(transaction: Transaction, request: LookupRequest) {
+  const { runId, priceMicros } = request;
+  const [run] = await transaction.select().from(runs).where(eq(runs.id, runId));
+  if (run === undefined) {
     return 'not_found';
   }
   if (run.status !== 'running') {
@@ -134,7 +125,7 @@ async function findRefusal(
   if (isOver(run.spendingLimitMicros, run, priceMicros)) {
     return 'no_room';
   }
-  return isOver(usage.allowanceMicros, usage, priceMicros) ? 'no_allowance' : undefined;
+  return (await fitsThisMonth(transaction, request)) ? undefined : 'no_allowance';
 }
 
 async function insertAttempt(

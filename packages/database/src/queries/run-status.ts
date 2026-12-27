@@ -98,7 +98,7 @@ async function updateCells(transaction: Transaction, { runId, to }: RunStatusCha
   }
 }
 
-export async function changeRunStatus(database: Database, change: RunStatusChange) {
+export async function changeRunStatus(database: Database | Transaction, change: RunStatusChange) {
   if (!allowedChanges[change.from].includes(change.to)) {
     return false;
   }

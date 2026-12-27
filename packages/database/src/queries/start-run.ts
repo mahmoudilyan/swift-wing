@@ -194,7 +194,10 @@ function refusalFor(error: unknown): StartRunResult {
   throw error;
 }
 
-export async function startRun(database: Database, input: StartRunInput): Promise<StartRunResult> {
+export async function startRun(
+  database: Database | Transaction,
+  input: StartRunInput,
+): Promise<StartRunResult> {
   try {
     return await database.transaction(async (transaction): Promise<StartRunResult> => {
       const waterfall = await lockWaterfall(transaction, input);
