@@ -52,12 +52,13 @@ The web app runs on <http://localhost:5173> and the API on <http://127.0.0.1:300
 
 The `.env.example` files list every required setting. These ones have effects worth knowing:
 
-| Setting                            | Where                           | Purpose                                                                                                                        |
-| ---------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                     | `apps/api`, `packages/database` | Postgres connection. The API does not start without it.                                                                        |
-| `API_URL`                          | `apps/web`                      | Address of the API. Defaults to `http://127.0.0.1:3001`.                                                                       |
-| `TERMS_URL`, `PRIVACY_URL`         | `apps/web`                      | Addresses of your terms and privacy policy. The sign-up page mentions them only when both are set.                             |
-| `DEFAULT_MONTHLY_ALLOWANCE_MICROS` | `apps/api`                      | Monthly enrichment allowance of a new workspace, in millionths of a dollar. Without it, new workspaces have no spending limit. |
+| Setting                            | Where                           | Purpose                                                                                                                                                  |
+| ---------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                     | `apps/api`, `packages/database` | Postgres connection. The API does not start without it.                                                                                                  |
+| `API_URL`                          | `apps/web`                      | Address of the API. Defaults to `http://127.0.0.1:3001`.                                                                                                 |
+| `APP_URL`                          | `apps/web`                      | Public address of the web app, for example `https://swiftwing.example`. Without it, the landing page has no canonical address, sharing image or sitemap. |
+| `TERMS_URL`, `PRIVACY_URL`         | `apps/web`                      | Addresses of your terms and privacy policy. The sign-up page mentions them only when both are set.                                                       |
+| `DEFAULT_MONTHLY_ALLOWANCE_MICROS` | `apps/api`                      | Monthly enrichment allowance of a new workspace, in millionths of a dollar. Without it, new workspaces have no spending limit.                           |
 
 ## Structure
 

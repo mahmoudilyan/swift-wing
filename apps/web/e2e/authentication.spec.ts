@@ -104,6 +104,9 @@ test('a signed-in user stays signed in until signing out', async ({ page, isMobi
 
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/');
+  await expect(
+    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Sign in' }),
+  ).toBeVisible();
   await page.goto('/more');
   await expect(page).toHaveURL(
     (url) => url.pathname === '/sign-in' && url.searchParams.get('redirect_url') === '/more',

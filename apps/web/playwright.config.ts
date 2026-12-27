@@ -38,7 +38,7 @@ export default defineConfig({
     },
     {
       command: 'pnpm run start',
-      env: { API_URL: apiURL, HOST: '127.0.0.1', PORT: E2E_WEB_PORT },
+      env: { API_URL: apiURL, APP_URL: baseURL, HOST: '127.0.0.1', PORT: E2E_WEB_PORT },
       url: baseURL,
       reuseExistingServer: false,
       timeout: 180_000,
