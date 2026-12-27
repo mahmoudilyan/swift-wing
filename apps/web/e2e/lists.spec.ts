@@ -5,6 +5,7 @@ import { findOverflow } from './find-overflow.ts';
 import { signedInState } from './signed-in-state.ts';
 import { findWcagViolations } from './wcag-violations.ts';
 
+const wide = { width: 1440, height: 900 };
 const leads = [
   'Name,Company,Notes,',
   ...Array.from({ length: 12 }, (_, index) => `Lead ${index + 1},Alder & Rowe,Private,`),
@@ -47,7 +48,7 @@ test.describe('signed in', () => {
 
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page).toHaveTitle(`${name} | Swiftwing`);
-    await expect(page.getByText('This list is empty.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This list is empty' })).toBeVisible();
     expect(await findWcagViolations(page)).toEqual([]);
 
     await page.goto('/lists');
@@ -90,10 +91,11 @@ test.describe('signed in', () => {
     ]);
     expect(await findWcagViolations(page)).toEqual([]);
 
+    await page.setViewportSize(wide);
     await page.getByRole('link', { name: 'Open list' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-    await expect(page.getByRole('columnheader')).toHaveText(['Name', 'Employer']);
-    await expect(page.getByRole('row').nth(1)).toHaveText('Lead 1Alder & Rowe');
+    await expect(page.getByRole('columnheader')).toHaveText(['Name', 'Employer', 'Credits']);
+    await expect(page.getByRole('row').nth(1)).toHaveText('1Lead 1Alder & Rowe');
     expect(await findWcagViolations(page)).toEqual([]);
   });
 
@@ -225,7 +227,7 @@ test.describe('signed in', () => {
     await expect(page.getByRole('heading', { name: 'Import finished' })).toBeVisible();
     expect(await findOverflow(page)).toBeLessThanOrEqual(0);
     await page.getByRole('link', { name: 'Open list' }).click();
-    await expect(page.getByRole('columnheader', { name: 'a' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Lead 1' })).toBeVisible();
     expect(await findOverflow(page)).toBeLessThanOrEqual(0);
     await page.goto('/lists');
     expect(await findOverflow(page)).toBeLessThanOrEqual(0);
@@ -242,7 +244,7 @@ test.describe('signed in', () => {
     );
   });
 
-  test('pages through a long list and its rejected rows', async ({ page }) => {
+  test('pages through rejected rows and reaches the end of a long list', async ({ page }) => {
     const rows = Array.from({ length: 101 }, (_, index) => `Lead ${index + 1},x\nshort`);
     await chooseFile(page, `Name,Company\n${rows.join('\n')}\n`);
     await page.getByRole('button', { name: 'Import' }).click();
@@ -257,13 +259,12 @@ test.describe('signed in', () => {
     ]);
     expect(await findWcagViolations(page)).toEqual([]);
 
+    await page.setViewportSize(wide);
     await page.getByRole('link', { name: 'Open list' }).click();
-    await page.getByRole('link', { name: 'Next page' }).click();
-    await expect(page.getByRole('row').nth(1)).toHaveText('Lead 101x');
-    await page.getByRole('link', { name: 'Previous page' }).click();
-    await expect(page.getByRole('row').nth(1)).toHaveText('Lead 1x');
-    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await expect(page.getByRole('row').nth(1)).toBeInViewport();
+    await expect(page.getByRole('grid')).toHaveAttribute('aria-rowcount', '102');
+    await page.getByRole('row').nth(1).getByRole('rowheader').click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await expect(page.getByRole('row').last()).toHaveText('101Lead 101x');
     expect(await findWcagViolations(page)).toEqual([]);
   });
 

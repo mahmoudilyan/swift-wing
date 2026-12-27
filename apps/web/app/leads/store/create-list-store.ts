@@ -33,6 +33,7 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
   let loading: { controller: AbortController; view: LeadView } | null = null;
   let settling: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
+  const lastSaves = new Map<string, ReturnType<ListApi['saveCell']>>();
 
   function set(next: ListState) {
     if (next !== state) {
@@ -119,11 +120,22 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
     }
   }
 
+  async function sendInOrder(edit: CellEdit) {
+    const before = lastSaves.get(edit.leadId);
+    const save = before === undefined ? api.saveCell(edit) : before.then(() => api.saveCell(edit));
+    lastSaves.set(edit.leadId, save);
+    const answer = await save;
+    if (lastSaves.get(edit.leadId) === save) {
+      lastSaves.delete(edit.leadId);
+    }
+    return answer;
+  }
+
   async function saveCell(edit: CellEdit) {
     const key = draftKey(edit.leadId, edit.columnId);
     const draft = { value: edit.value, problem: null };
     set(changeDraft(state, key, draft));
-    const { value } = await api.saveCell(edit);
+    const { value } = await sendInOrder(edit);
     const isLatest = state.drafts.get(key) === draft;
     if (value === undefined) {
       if (isLatest) {

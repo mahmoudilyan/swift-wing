@@ -147,6 +147,7 @@ export { claimDataSource, readDataSource, reportDataSourceProblem } from './quer
 export type { DataSourceClaim, DataSourceProblem } from './queries/data-source.ts';
 export {
   addLeadsToDoNotContact,
+  addRunLeadToDoNotContact,
   addToDoNotContact,
   countDoNotContact,
   isDoNotContact,

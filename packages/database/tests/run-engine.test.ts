@@ -301,6 +301,22 @@ test('allows three sends within a day, with one token', async () => {
   expect(await send()).toEqual({ kind: 'expired' });
 });
 
+test('gives a lookup back when every send was refused, so nothing is charged for it', async () => {
+  const { lookup, send } = await openLookup();
+  const refuse = () =>
+    recordRefusedSend(database, { ...lookup, countsAsSend: true, rateLimitedUntil: null });
+  await send();
+  await refuse();
+
+  expect(await send(at, 'other')).toEqual({ kind: 'unsent' });
+  expect(await send(new Date(at.getTime() + day))).toEqual({ kind: 'unsent' });
+  for (const sendCount of [2, 3]) {
+    expect(await send()).toEqual({ kind: 'send', sendCount });
+    await refuse();
+  }
+  expect(await send()).toEqual({ kind: 'unsent' });
+});
+
 test('never sends more than three times in parallel', async () => {
   const { send } = await openLookup();
 
