@@ -36,7 +36,6 @@ export {
   isDoNotContact,
 } from './queries/do-not-contact.ts';
 export { findListBuild } from './queries/build-status.ts';
-export { endSheetRuns } from './queries/end-sheet-runs.ts';
 export { recordEvents } from './queries/events.ts';
 export type { EventCause, NewEvent } from './queries/events.ts';
 export type { ImportRejection, ImportRow } from './queries/choose-import-rows.ts';
@@ -114,3 +113,54 @@ export { startRun } from './queries/start-run.ts';
 export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
 export { usageMonth } from './queries/usage.ts';
 export { ensureWorkspace, findWorkspaceSummary } from './queries/workspaces.ts';
+export { deleteColumn, renameColumn } from './queries/change-column.ts';
+export type { DeleteColumnResult } from './queries/change-column.ts';
+export { ensureEnrichmentColumn, saveWaterfallVersion } from './queries/enrichment-columns.ts';
+export type { EnsuredColumn, NewEnrichmentColumn } from './queries/enrichment-columns.ts';
+export { findLead } from './queries/lead-detail.ts';
+export { listLiveColumns } from './queries/lead-filters.ts';
+export type { LiveColumn, SheetReference } from './queries/lead-filters.ts';
+export { findListHead, findListKind } from './queries/list-head.ts';
+export { deleteLeads, listLeads, listLeadsById, streamLeads } from './queries/list-rows.ts';
+export {
+  findLookup,
+  listLookups,
+  listUnansweredRows,
+  maximumSends,
+  recordRecoverySend,
+  recordRefusedSend,
+  recordSend,
+} from './queries/lookup-sends.ts';
+export type { SavedLookup, SendPermission, SendState } from './queries/lookup-sends.ts';
+export { endSheetRuns, raiseRunLimit, retryFailedCells } from './queries/run-control.ts';
+export type { RetryRequest, RetryResult } from './queries/run-control.ts';
+export {
+  beginRun,
+  findLookupInput,
+  findRowAttempts,
+  findRowInputs,
+  readRun,
+  requeueRow,
+  saveResolvedDomain,
+  skipEndpoint,
+} from './queries/run-engine.ts';
+export type { LookupInput } from './queries/run-engine.ts';
+export {
+  estimateRun,
+  findDefaultLimits,
+  findEnrichedOutput,
+  listRunnableRows,
+  mostForOneLead,
+  startColumnRun,
+} from './queries/run-estimate.ts';
+export type { RunScope, StartColumnRunResult } from './queries/run-estimate.ts';
+export {
+  listRunsToSignal,
+  resumeRunsWithCredits,
+  resumeServicePausedRuns,
+  sumLookupCosts,
+} from './queries/run-maintenance.ts';
+export { countRunLeads, findRunSummary, listRunBarRuns, listRuns } from './queries/run-progress.ts';
+export type { RunReference } from './queries/run-reference.ts';
+export { takeRows } from './queries/take-rows.ts';
+export type { TakenRow, TakenRows } from './queries/take-rows.ts';

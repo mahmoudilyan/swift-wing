@@ -9,3 +9,4 @@ export { ensureSchedules } from './ensure-schedules.ts';
 export { runListBuild, runPeopleSearch, signalLeadIndex } from './list-signals.ts';
 export { describeFailure } from './log.ts';
 export type { Log } from './log.ts';
+export { signalRun } from './signal-run.ts';

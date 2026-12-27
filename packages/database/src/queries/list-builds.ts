@@ -9,7 +9,7 @@ import { recordEvents } from './events.ts';
 import { leaveOutPeople, readPersonKeys } from './known-people.ts';
 import { indexRows, lockWorkspaceLeads } from './leads.ts';
 import { listColumns } from './list-columns.ts';
-import { appendRows, listRowKeys } from './list-rows.ts';
+import { appendRows, listRowKeys } from './append-rows.ts';
 import { refreshSheetStats } from './list-stats.ts';
 import { lockUsage } from './usage.ts';
 

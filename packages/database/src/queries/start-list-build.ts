@@ -6,7 +6,7 @@ import { listBuilds, sheets } from '../schema/index.ts';
 import { findCredits, reserveSearchCredits } from './credits.ts';
 import type { LeaveOut } from './known-people.ts';
 import { ensureFieldColumns } from './list-columns.ts';
-import { countRows } from './list-rows.ts';
+import { countRows } from './append-rows.ts';
 import { refreshSheetStats } from './list-stats.ts';
 import { lockList, lockRequest } from './lock-list.ts';
 import { usageMonth } from './usage.ts';

@@ -1,6 +1,25 @@
-import { createEnrichmentActivities } from '../enrichment-activities.ts';
-import type { AreaActivities } from './area-activities.ts';
+import { createPriceCheck, createSpendCheck } from '../runs/check-treg-activities.ts';
+import { createEnrichmentRunActivities } from '../runs/enrichment-run-activities.ts';
+import { createRunSignals } from '../runs/maintain-runs.ts';
+import type { AreaActivities, AreaContext } from './area-activities.ts';
 
-export function createRunsActivities(): AreaActivities {
-  return { activities: { enrichment: createEnrichmentActivities(new Map()) } };
+export function createRunsActivities(context: AreaContext): AreaActivities {
+  const { dataSource, database, log, now } = context;
+  const maintenance = { signalRuns: createRunSignals(context) };
+  if (dataSource.mode === 'off') {
+    return { maintenance };
+  }
+  const lookupContext = { database, log, now, source: dataSource };
+  return {
+    activities: { enrichment: createEnrichmentRunActivities(lookupContext) },
+    maintenance,
+    ...(dataSource.mode === 'live'
+      ? {
+          purge: {
+            checkTregSpend: createSpendCheck(lookupContext),
+            checkTregPrices: createPriceCheck(lookupContext),
+          },
+        }
+      : {}),
+  };
 }

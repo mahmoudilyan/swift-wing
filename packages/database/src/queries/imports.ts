@@ -9,7 +9,7 @@ import { recordEvents } from './events.ts';
 import { splitIntoBatches } from './id-lists.ts';
 import { addColumns, describeFieldColumns, listColumns } from './list-columns.ts';
 import type { ListColumn, NewColumn } from './list-columns.ts';
-import { appendRows, listRowKeys } from './list-rows.ts';
+import { appendRows, listRowKeys } from './append-rows.ts';
 import { refreshSheetStats } from './list-stats.ts';
 import { lockList, lockRequest } from './lock-list.ts';
 import { createSheet, findSheet } from './sheets.ts';

@@ -1,105 +1,157 @@
-import { leadKeys } from '@swift-wing/shared';
-import type { LeadKey } from '@swift-wing/shared';
-import { and, eq, gte, isNull, max, sql } from 'drizzle-orm';
-import type { Database, Transaction } from '../create-database.ts';
-import { enrichedCells, sheetColumns, sheetRows } from '../schema/index.ts';
-import { splitIntoBatches } from './id-lists.ts';
-import { readFieldKeys } from './list-columns.ts';
-import type { ListColumn } from './list-columns.ts';
-import { readLeadValues } from './read-lead-values.ts';
+import type { Lead, LeadSelection, LeadView } from '@swift-wing/shared';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { Database } from '../create-database.ts';
+import { sheetRows } from '../schema/index.ts';
+import { recordEvents } from './events.ts';
+import { describeLeads } from './lead-cells.ts';
+import type { NumberedRow } from './lead-cells.ts';
+import { listLiveColumns, liveRowsOf, matchSelection, matchView, valueOf } from './lead-filters.ts';
+import type { SheetReference } from './lead-filters.ts';
+import { findSheet } from './sheets.ts';
 
-const batchSize = 5000;
+type Page = { offset: number; limit: number };
 
-export async function listRowKeys(
-  transaction: Transaction,
-  sheetId: string,
-  columns: readonly ListColumn[],
-): Promise<LeadKey[][]> {
-  const fieldKeys = readFieldKeys(columns);
-  const rows = await transaction
-    .select({ values: sheetRows.values })
+const streamBatchSize = 5000;
+const listOrder = [asc(sheetRows.position), asc(sheetRows.id)];
+
+function numberRows(database: Pick<Database, 'select'>, sheetId: string) {
+  return database
+    .select({
+      id: sheetRows.id,
+      number: sql`row_number() over (order by ${sheetRows.position}, ${sheetRows.id})`
+        .mapWith(Number)
+        .as('number'),
+    })
     .from(sheetRows)
-    .where(and(eq(sheetRows.sheetId, sheetId), isNull(sheetRows.deletedAt)));
-  return rows.map(({ values }) => leadKeys(readLeadValues(values, fieldKeys)));
+    .where(liveRowsOf(sheetId))
+    .as('numbered');
 }
 
-export function countRows(transaction: Pick<Database, '$count'>, sheetId: string) {
-  return transaction.$count(
-    sheetRows,
-    and(eq(sheetRows.sheetId, sheetId), isNull(sheetRows.deletedAt)),
-  );
+async function listPlainRows(database: Database, sheetId: string, { limit, offset }: Page) {
+  const rows = await database
+    .select({ id: sheetRows.id, values: sheetRows.values })
+    .from(sheetRows)
+    .where(liveRowsOf(sheetId))
+    .orderBy(...listOrder)
+    .limit(limit)
+    .offset(offset);
+  return rows.map((row, index) => ({ ...row, number: offset + index + 1 }));
 }
 
-function toStoredValues(columns: readonly ListColumn[], cells: readonly string[]) {
-  return Object.fromEntries(
-    columns.flatMap(({ key }, index) => {
-      const value = cells[index] ?? '';
-      return value === '' ? [] : [[String(key), value]];
-    }),
-  );
+function orderBy(sort: LeadView['sort']) {
+  if (sort === null) {
+    return listOrder;
+  }
+  const value = sql`${valueOf(sort.key)} collate "unicode"`;
+  const direction = sort.direction === 'asc' ? asc(value) : desc(value);
+  return [sql`${direction} nulls last`, ...listOrder];
 }
 
-async function markTypedValues(transaction: Transaction, sheetId: string, firstPosition: number) {
-  await transaction.insert(enrichedCells).select(
-    transaction
-      .select({
-        sheetId: sheetRows.sheetId,
-        rowId: sheetRows.id,
-        columnId: sheetColumns.id,
-        status: sql`null::cell_status`.as('status'),
-        runId: sql`null::uuid`.as('run_id'),
-        valueRunId: sql`null::uuid`.as('value_run_id'),
-        valueEndpointId: sql`null::text`.as('value_endpoint_id'),
-        editedAt: sql`now()`.as('edited_at'),
-        updatedAt: sql`now()`.as('updated_at'),
-      })
+export async function listLeads(
+  database: Database,
+  { limit, offset, view, ...reference }: SheetReference & Page & { view: LeadView },
+): Promise<{ leads: Lead[]; matchCount: number } | undefined> {
+  const sheet = await findSheet(database, reference);
+  if (sheet === undefined) {
+    return undefined;
+  }
+  const columns = await listLiveColumns(database, sheet.id);
+  const { filters, search, sort } = view;
+  const isPlain = search === '' && filters.length === 0 && sort === null;
+  const matching = and(liveRowsOf(sheet.id), matchView(view, columns));
+  const isSortable = sort !== null && columns.some(({ key }) => key === sort.key);
+  const numbered = numberRows(database, sheet.id);
+  const [rows, matchCount] = await Promise.all([
+    isPlain
+      ? listPlainRows(database, sheet.id, { limit, offset })
+      : database
+          .select({ id: sheetRows.id, number: numbered.number, values: sheetRows.values })
+          .from(sheetRows)
+          .innerJoin(numbered, eq(numbered.id, sheetRows.id))
+          .where(matching)
+          .orderBy(...orderBy(isSortable ? sort : null))
+          .limit(limit)
+          .offset(offset),
+    database.$count(sheetRows, matching),
+  ]);
+  return { leads: await describeLeads(database, { columns, rows }), matchCount };
+}
+
+export async function listLeadsById(
+  database: Database,
+  { rowIds, sheetId, workspaceId }: SheetReference & { rowIds: readonly string[] },
+): Promise<Lead[]> {
+  const sheet = await findSheet(database, { workspaceId, sheetId });
+  if (sheet === undefined || rowIds.length === 0) {
+    return [];
+  }
+  const numbered = numberRows(database, sheet.id);
+  const [columns, rows] = await Promise.all([
+    listLiveColumns(database, sheet.id),
+    database
+      .select({ id: sheetRows.id, number: numbered.number, values: sheetRows.values })
       .from(sheetRows)
-      .innerJoin(
-        sheetColumns,
-        and(
-          eq(sheetColumns.sheetId, sheetRows.sheetId),
-          eq(sheetColumns.kind, 'waterfall'),
-          isNull(sheetColumns.deletedAt),
-        ),
-      )
-      .where(
-        and(
-          eq(sheetRows.sheetId, sheetId),
-          gte(sheetRows.position, firstPosition),
-          sql`${sheetRows.values} ? ${sheetColumns.key}::text`,
-        ),
-      ),
-  );
+      .innerJoin(numbered, eq(numbered.id, sheetRows.id))
+      .where(and(liveRowsOf(sheet.id), inArray(sheetRows.id, [...rowIds])))
+      .orderBy(...listOrder),
+  ]);
+  return describeLeads(database, { columns, rows });
 }
 
-export async function appendRows(
-  transaction: Transaction,
-  sheetId: string,
-  { columns, rows }: { columns: readonly ListColumn[]; rows: readonly (readonly string[])[] },
-): Promise<string[]> {
-  const [last] = await transaction
-    .select({ position: max(sheetRows.position) })
-    .from(sheetRows)
-    .where(eq(sheetRows.sheetId, sheetId));
-  const firstPosition = (last?.position ?? 0) + 1;
-  const rowIds: string[] = [];
-  for (const { start, items } of splitIntoBatches(rows, batchSize)) {
-    const added = await transaction
-      .insert(sheetRows)
-      .values(
-        items.map((cells, index) => ({
-          sheetId,
-          position: firstPosition + start + index,
-          values: toStoredValues(columns, cells),
-        })),
-      )
-      .returning({ id: sheetRows.id });
-    for (const { id } of added) {
-      rowIds.push(id);
+export function deleteLeads(
+  database: Database,
+  { selection, sheetId, workspaceId }: SheetReference & { selection: LeadSelection },
+): Promise<number> {
+  return database.transaction(async (transaction) => {
+    if ((await findSheet(transaction, { workspaceId, sheetId })) === undefined) {
+      return 0;
     }
+    const columns = await listLiveColumns(transaction, sheetId);
+    const selected = await transaction
+      .select({ id: sheetRows.id })
+      .from(sheetRows)
+      .where(and(liveRowsOf(sheetId), matchSelection(selection, { columns })))
+      .orderBy(asc(sheetRows.id))
+      .for('update');
+    const rowIds = selected.map(({ id }) => id);
+    if (rowIds.length > 0) {
+      await transaction
+        .update(sheetRows)
+        .set({ deletedAt: sql`clock_timestamp()` })
+        .where(sql`${sheetRows.id} = any(${sql.param(rowIds)}::uuid[])`);
+      await recordEvents(transaction, [{ kind: 'lead_left_list', workspaceId, sheetId, rowIds }]);
+    }
+    return rowIds.length;
+  });
+}
+
+export async function* streamLeads(
+  database: Database,
+  { selection, sheetId, workspaceId }: SheetReference & { selection: LeadSelection },
+): AsyncGenerator<Pick<NumberedRow, 'id' | 'values'>[]> {
+  if ((await findSheet(database, { workspaceId, sheetId })) === undefined) {
+    return;
   }
-  if (rowIds.length > 0 && columns.some(({ kind }) => kind === 'waterfall')) {
-    await markTypedValues(transaction, sheetId, firstPosition);
+  const columns = await listLiveColumns(database, sheetId);
+  const matching = and(liveRowsOf(sheetId), matchSelection(selection, { columns }));
+  let last: { position: number; id: string } | undefined;
+  for (;;) {
+    const after =
+      last === undefined
+        ? undefined
+        : sql`(${sheetRows.position}, ${sheetRows.id}) > (${last.position}::bigint, ${last.id}::uuid)`;
+    const rows = await database
+      .select({ id: sheetRows.id, position: sheetRows.position, values: sheetRows.values })
+      .from(sheetRows)
+      .where(and(matching, after))
+      .orderBy(...listOrder)
+      .limit(streamBatchSize);
+    if (rows.length > 0) {
+      yield rows.map(({ id, values }) => ({ id, values }));
+    }
+    if (rows.length < streamBatchSize) {
+      return;
+    }
+    last = rows.at(-1);
   }
-  return rowIds;
 }

@@ -66,3 +66,25 @@ test('logs an unexpected failure without the query values, and hides it from the
   expect(logLines.join('')).toContain('ECONNREFUSED');
   expect(logLines.join('')).not.toContain('org_example');
 });
+
+const missingId = '00000000-0000-4000-8000-000000000000';
+
+test.each([
+  ['GET', `/lists/${missingId}`],
+  ['GET', `/lists/${missingId}/live`],
+  ['POST', `/lists/${missingId}/export`],
+  ['PATCH', `/lists/${missingId}/columns/${missingId}`],
+  ['POST', `/lists/${missingId}/columns/${missingId}/runs`],
+  ['GET', '/runs'],
+  ['POST', `/runs/${missingId}/pause`],
+] as const)('asks for a session and a workspace on %s %s', async (method, url) => {
+  const anonymous = await server.inject({ method, url });
+  const withoutWorkspace = await server.inject({
+    method,
+    url,
+    headers: { authorization: `Bearer ${createToken()}` },
+  });
+
+  expect(anonymous.statusCode).toBe(401);
+  expect(withoutWorkspace.statusCode).toBe(403);
+});

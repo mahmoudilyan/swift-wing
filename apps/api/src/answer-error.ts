@@ -15,6 +15,9 @@ function describeError(error: FastifyError | HttpError | UnreadableFileError | Z
     return { status: 400, message: 'The request is not valid.' };
   }
   const status = 'statusCode' in error ? (error.statusCode ?? 500) : 500;
+  if ('code' in error && error.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+    return { status, message: 'The request is too large. Choose fewer leads.' };
+  }
   if (status === 413) {
     return { status, message: 'The file is larger than 25 MB. Split it into smaller files.' };
   }

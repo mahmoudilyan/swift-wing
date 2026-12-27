@@ -1,29 +1,18 @@
 import { expect, test, vi } from 'vitest';
 import { runWaterfall } from './run-waterfall.ts';
 
-test('stops at the first provider that returns a value', async () => {
-  const lookup = vi.fn((providerId: string) =>
-    Promise.resolve(providerId === 'second' ? 'ada@example.com' : null),
-  );
+test('stops at the first step that ends the row', async () => {
+  const tryStep = vi.fn((step: number) => Promise.resolve(step === 2 ? 'accepted' : null));
 
-  await expect(runWaterfall(['first', 'second', 'third'], lookup)).resolves.toEqual({
-    status: 'matched',
-    providerId: 'second',
-    value: 'ada@example.com',
-    attemptedProviderIds: ['first', 'second'],
-  });
-  expect(lookup).toHaveBeenCalledTimes(2);
+  await expect(runWaterfall([1, 2, 3], tryStep)).resolves.toBe('accepted');
+  expect(tryStep.mock.calls).toEqual([[1], [2]]);
 });
 
-test('reports every attempted provider when none match', async () => {
-  await expect(runWaterfall(['first', 'second'], () => Promise.resolve(null))).resolves.toEqual({
-    status: 'exhausted',
-    attemptedProviderIds: ['first', 'second'],
-  });
+test('says when no step ended the row', async () => {
+  await expect(runWaterfall([1, 2], () => Promise.resolve(null))).resolves.toBeNull();
+  await expect(runWaterfall([], () => Promise.resolve('accepted'))).resolves.toBeNull();
 });
 
-test('propagates a provider failure', async () => {
-  await expect(
-    runWaterfall(['first'], () => Promise.reject(new Error('rate limited'))),
-  ).rejects.toThrow('rate limited');
+test('passes a failure on', async () => {
+  await expect(runWaterfall([1], () => Promise.reject(new Error('lost')))).rejects.toThrow('lost');
 });
