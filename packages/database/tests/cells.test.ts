@@ -1,9 +1,10 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
   changeRunStatus,
   editCell,
   findSheetPage,
+  listAttempts,
   listEnrichedCells,
   listRunCells,
   saveAttemptOutcome,
@@ -458,6 +459,43 @@ test.each([
   expect(await save(run, found, 1)).toBe('not_held');
   expect(await readRow(run)).toEqual(before);
   expect(await readOtherCells(run)).toEqual(otherCells);
+});
+
+test('a running full run cannot write to a cell it no longer holds', async () => {
+  const run = await startRunningRun(database);
+  await database
+    .update(runCells)
+    .set({ heldColumnId: null })
+    .where(and(eq(runCells.runId, run.runId), eq(runCells.rowId, rowIdAt(run, 0))));
+  const before = await readRow(run);
+
+  expect(await save(run)).toBe('not_held');
+
+  expect(before).toMatchObject({ cell: { status: 'queued', heldColumnId: null } });
+  expect(await readRow(run)).toEqual(before);
+});
+
+test('a later run over the same rows leaves the earlier run as it was', async () => {
+  const first = await startRunningRun(database);
+  const { workspaceId } = first;
+  const cell = { workspaceId, runId: first.runId, rowId: rowIdAt(first, 0) };
+  const step = { ...cell, pass: 1, position: 1 };
+  const readFirstRun = () =>
+    Promise.all([listRunCells(database, first), listAttempts(database, cell)]);
+  await first.settle(0, await first.send(0));
+  await saveAttemptOutcome(database, { ...step, outcome: 'accepted' });
+  await save(first);
+  await finish(first);
+  const before = await readFirstRun();
+  const later = await startAnother(first);
+  const { runId } = later;
+
+  expect(await first.reserve(0, { runId })).toMatchObject({ kind: 'send' });
+  expect(await saveAttemptOutcome(database, { ...step, runId, outcome: 'rejected' })).toBe(true);
+  expect(await save(later, { status: 'error' })).toBe('saved');
+
+  expect(before[1]).toMatchObject([{ attempt: { outcome: 'accepted' } }]);
+  expect(await readFirstRun()).toEqual(before);
 });
 
 test('a test run never changes the sheet', async () => {

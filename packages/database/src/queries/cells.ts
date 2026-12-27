@@ -111,33 +111,30 @@ async function shareRun(transaction: Transaction, runId: string) {
 }
 
 function saveSkippedStep(
-  database: Database,
+  transaction: Transaction,
   { runId, rowId, pass, position }: AttemptKey,
   result: AttemptResult,
 ) {
-  return database.transaction(async (transaction) => {
-    await shareRun(transaction, runId);
-    const askedLookup = transaction
-      .select({ id: lookups.id })
-      .from(lookups)
-      .where(and(eq(lookups.id, attempts.lookupId), ne(lookups.status, 'waiting')));
-    return transaction
-      .insert(attempts)
-      .values({ runId, rowId, pass, position, ...result })
-      .onConflictDoUpdate({
-        target: [attempts.runId, attempts.rowId, attempts.pass, attempts.position],
-        set: { ...result, lookupId: null, reused: false },
-        setWhere: notExists(askedLookup),
-      });
-  });
+  const askedLookup = transaction
+    .select({ id: lookups.id })
+    .from(lookups)
+    .where(and(eq(lookups.id, attempts.lookupId), ne(lookups.status, 'waiting')));
+  return transaction
+    .insert(attempts)
+    .values({ runId, rowId, pass, position, ...result })
+    .onConflictDoUpdate({
+      target: [attempts.runId, attempts.rowId, attempts.pass, attempts.position],
+      set: { ...result, lookupId: null, reused: false },
+      setWhere: notExists(askedLookup),
+    });
 }
 
 function saveTriedStep(
-  database: Database,
+  transaction: Transaction,
   { runId, rowId, pass, position }: AttemptKey,
   result: AttemptResult,
 ) {
-  return database
+  return transaction
     .update(attempts)
     .set(result)
     .where(
@@ -151,16 +148,22 @@ function saveTriedStep(
     );
 }
 
-export async function saveAttemptOutcome(
+export function saveAttemptOutcome(
   database: Database,
   { outcome, reason, ...attempt }: AttemptKey & { outcome: AttemptOutcome; reason?: string },
 ) {
-  if (!(await hasCell(database, attempt))) {
-    return false;
-  }
-  const saveStep = skippedOutcomes.includes(outcome) ? saveSkippedStep : saveTriedStep;
-  const { rowCount } = await saveStep(database, attempt, { outcome, reason: reason ?? null });
-  return rowCount === 1;
+  const isSkipped = skippedOutcomes.includes(outcome);
+  const saveStep = isSkipped ? saveSkippedStep : saveTriedStep;
+  return database.transaction(async (transaction) => {
+    if (isSkipped) {
+      await shareRun(transaction, attempt.runId);
+    }
+    if (!(await hasCell(transaction, attempt))) {
+      return false;
+    }
+    const { rowCount } = await saveStep(transaction, attempt, { outcome, reason: reason ?? null });
+    return rowCount === 1;
+  });
 }
 
 async function lockRow(transaction: Transaction, rowId: string) {
@@ -168,7 +171,7 @@ async function lockRow(transaction: Transaction, rowId: string) {
     .select({ id: sheetRows.id })
     .from(sheetRows)
     .where(eq(sheetRows.id, rowId))
-    .for('update');
+    .for('no key update');
 }
 
 async function writeValue(

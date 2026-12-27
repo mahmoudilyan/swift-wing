@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import type { Database, Transaction } from '../src/create-database.ts';
-import { findUsage, purgeSheet, startRun } from '../src/index.ts';
+import { findUsage, purgeSheet, saveAttemptOutcome, startRun } from '../src/index.ts';
+import type { RunStatus } from '../src/index.ts';
 import {
   attempts,
   enrichedCells,
@@ -61,6 +62,17 @@ function readRecords({ sheetId, importId, versionId, runId }: FilledSheet) {
   ]);
 }
 
+function addTestRun({ sheetId, versionId }: FilledSheet, status: RunStatus) {
+  return database.insert(runs).values({
+    sheetId,
+    versionId,
+    columnName: 'Work email',
+    kind: 'test',
+    status,
+    pauseReason: status === 'paused' ? 'spending_limit' : null,
+  });
+}
+
 async function expectRefusal(
   sheet: FilledSheet,
   request: Partial<Parameters<typeof purgeSheet>[1]> = {},
@@ -87,6 +99,7 @@ test('removes a deleted sheet and everything in it', async () => {
 test('leaves another sheet of the same workspace whole', async () => {
   const sheet = await createDeletedSheet();
   const other = await createFilledSheet(database, { workspaceId: sheet.workspaceId });
+  await addTestRun(other, 'running');
   const before = await readRecords(other);
 
   await expect(purgeSheet(database, sheet)).resolves.toBe(true);
@@ -121,14 +134,7 @@ test.each(['starting', 'running', 'paused', 'stopping', 'stopped', 'ending'] as 
   'refuses a sheet with an unfinished run: %s',
   async (status) => {
     const sheet = await createDeletedSheet();
-    await database.insert(runs).values({
-      sheetId: sheet.sheetId,
-      versionId: sheet.versionId,
-      columnName: 'Work email',
-      kind: 'test',
-      status,
-      pauseReason: status === 'paused' ? 'spending_limit' : null,
-    });
+    await addTestRun(sheet, status);
 
     await expectRefusal(sheet);
   },
@@ -180,4 +186,31 @@ test('refuses a sheet that was restored while the purge waited', async () => {
 
   await expect(purged.pending).resolves.toBe(false);
   expect(await database.$count(sheets, eq(sheets.id, sheet.sheetId))).toBe(1);
+});
+
+test('a skipped step that waited while its run was purged is not recorded', async () => {
+  const sheet = await createDeletedSheet();
+  const { workspaceId, runId, rowId } = sheet;
+
+  const pending = await database.transaction(async (transaction) => {
+    await transaction
+      .select({ id: waterfallVersions.id })
+      .from(waterfallVersions)
+      .where(eq(waterfallVersions.id, sheet.versionId))
+      .for('update');
+    const purged = purgeSheet(database, sheet);
+    await waitForLockWaits(database, 1);
+    const saved = saveAttemptOutcome(database, {
+      workspaceId,
+      runId,
+      rowId,
+      pass: 1,
+      position: 2,
+      outcome: 'missing_input',
+    });
+    await waitForLockWaits(database, 2);
+    return { results: Promise.all([purged, saved]) };
+  });
+
+  expect(await pending.results).toEqual([true, false]);
 });

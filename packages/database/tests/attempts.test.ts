@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
-import { listAttempts, saveAttemptOutcome } from '../src/index.ts';
+import { listAttempts, recoverLookup, saveAttemptOutcome } from '../src/index.ts';
 import { runs } from '../src/schema/index.ts';
 import { waitForLockWaits } from './lock-waits.ts';
 import { openTestDatabase } from './open-test-database.ts';
-import { startRunningRun } from './running-run.ts';
+import { readMoney, startRunningRun } from './running-run.ts';
 
 const database = await openTestDatabase();
 
@@ -113,4 +113,73 @@ test('an outcome never contradicts how the step was tried', async () => {
     false,
   );
   expect(await listAttempts(database, row)).toEqual(before);
+});
+
+test('sends a step that was skipped while its lookup waited', async () => {
+  const run = await startRunningRun(database);
+  const { workspaceId, runId } = run;
+  const row = { workspaceId, runId, rowId: run.rowIdAt(0), pass: 1 };
+  const lookupId = await run.send(0);
+  await run.release(0, lookupId);
+  await saveAttemptOutcome(database, { ...row, position: 1, outcome: 'over_row_limit' });
+
+  expect(await run.reserve(0)).toEqual({ kind: 'send', lookupId });
+
+  expect(await listAttempts(database, row)).toMatchObject([
+    { attempt: { lookupId, reused: false, outcome: null }, lookup: { status: 'in_progress' } },
+  ]);
+  expect(await readMoney(database, run)).toMatchObject({ reservedMicros: 7000, spentMicros: 0 });
+});
+
+test('sends a step that was skipped before it had a lookup', async () => {
+  const run = await startRunningRun(database);
+  const { workspaceId, runId } = run;
+  const row = { workspaceId, runId, rowId: run.rowIdAt(0), pass: 1 };
+  const skipped = { position: 1, outcome: 'missing_input', reason: 'domain' } as const;
+  await saveAttemptOutcome(database, { ...row, ...skipped });
+
+  const lookupId = await run.send(0);
+
+  expect(await listAttempts(database, row)).toMatchObject([
+    { attempt: { lookupId, reused: false, outcome: null, reason: null } },
+  ]);
+});
+
+test('a skipped step reuses an answer another row bought', async () => {
+  const run = await startRunningRun(database);
+  const { workspaceId, runId } = run;
+  const row = { workspaceId, runId, rowId: run.rowIdAt(1), pass: 1 };
+  const request = { inputHash: 'shared' };
+  await saveAttemptOutcome(database, { ...row, position: 1, outcome: 'over_row_limit' });
+  const lookupId = await run.send(0, request);
+  await run.settle(0, lookupId);
+
+  expect(await run.reserve(1, request)).toEqual({ kind: 'closed', lookupId });
+
+  expect(await listAttempts(database, row)).toMatchObject([
+    { attempt: { lookupId, reused: true, outcome: null } },
+  ]);
+  expect(await readMoney(database, run)).toMatchObject({ reservedMicros: 0, spentMicros: 7000 });
+});
+
+test('sends a skipped step that fits after an earlier cost was corrected', async () => {
+  const run = await startRunningRun(database);
+  const { workspaceId, runId } = run;
+  const row = { workspaceId, runId, rowId: run.rowIdAt(0), pass: 1 };
+  const second = { position: 2, endpointId: 'other' };
+  const firstId = await run.send(0);
+  await run.settle(0, firstId, { status: 'unknown', failureReason: 'timeout' });
+  await saveAttemptOutcome(database, { ...row, position: 2, outcome: 'over_row_limit' });
+  const answer = { status: 'not_found', costMicros: 0 } as const;
+  expect(await recoverLookup(database, { workspaceId, runId, lookupId: firstId, answer })).toBe(
+    true,
+  );
+
+  const secondId = await run.send(0, second);
+
+  expect(await listAttempts(database, row)).toMatchObject([
+    { attempt: { position: 1, lookupId: firstId } },
+    { attempt: { position: 2, lookupId: secondId, outcome: null } },
+  ]);
+  expect(await readMoney(database, run)).toMatchObject({ reservedMicros: 7000, spentMicros: 0 });
 });

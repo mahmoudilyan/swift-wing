@@ -186,7 +186,7 @@ Every change to money locks the month's `workspace_usage` record, then the `runs
 **Reserve**, in one transaction:
 
 1. Lock the month's usage and the run.
-2. If this row, pass and step already has an attempt, look at its lookup:
+2. If this row, pass and step already has an attempt, look at its lookup. A step saved as skipped has none, so continue with step 3:
    - Closed: return it.
    - `in_progress` and this row owns it: repeat the call. This is the crash path, so it works even when the limit is full or the run is stopping.
    - `in_progress` and another row owns it: wait.
@@ -196,6 +196,8 @@ Every change to money locks the month's `workspace_usage` record, then the `runs
 5. If the run is not `running`, return `run_not_running`.
 6. If `spent + reserved + price` is over the run's limit, return `no_room`. If it is over the workspace's allowance, return `no_allowance`.
 7. Add the price to `reserved_micros` on both records. Insert the lookup, or move the `waiting` one to `in_progress` with this row as owner, the current month and the current token's fingerprint. Insert the attempt if it is missing.
+
+When a step that was skipped now gets a lookup, new or reused, its attempt takes that lookup and loses its old outcome and reason. This happens when a row is replayed after an earlier assumed cost was corrected and the step fits again.
 
 **Settle**, in one transaction: lock the usage record for the lookup's `usage_month` and the run, then close the lookup only if it is still `in_progress`. Change both totals only if that update matched, so a late or repeated answer cannot count twice. Only the owning row may repeat or close an open lookup.
 
@@ -273,7 +275,7 @@ paused | stopped → ending → ended
 
 **Several changes in one transaction.** `startRun`, `changeRunStatus` and `saveCellResult` accept an open transaction. Each is safe alone, but the wrong order can deadlock with another call. In one transaction:
 
-1. Start runs first, then change run statuses, then save results.
+1. Start runs first, then change run statuses, then save results. Change several runs in the order of their IDs, or use one transaction for each run.
 2. Save at most one result.
 3. Do not finish or end a run and start another on the same sheet. Use two transactions.
 
