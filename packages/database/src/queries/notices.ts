@@ -55,6 +55,7 @@ export async function listOpenNotices(
       subject: notices.subject,
       text: notices.text,
       path: notices.path,
+      createdAt: notices.createdAt,
     })
     .from(notices)
     .innerJoin(workspaces, eq(workspaces.id, notices.workspaceId))

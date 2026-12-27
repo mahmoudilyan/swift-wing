@@ -4,13 +4,14 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { text as readBody } from 'node:stream/consumers';
 import Stripe from 'stripe';
 import type { StripeServer } from '../create-stripe.ts';
+import type { Plans } from '../plans.ts';
 import { expand } from './expand.ts';
 import { addCard, createSessions } from './fake-checkout.ts';
 import type { NewCard } from './fake-checkout.ts';
 import { createInvoices } from './fake-invoices.ts';
 import { listRoutes } from './fake-routes.ts';
 import { createStore, FakeStripeError, refuse, take } from './fake-store.ts';
-import type { FakeEvent, FakePrice } from './fake-store.ts';
+import type { FakeEvent, FakePrice, FakeSession, FakeStore } from './fake-store.ts';
 import { createSubscriptions } from './fake-subscriptions.ts';
 import { parseForm, readList } from './parse-form.ts';
 
@@ -46,12 +47,30 @@ function describeFailure(error: unknown): Answer {
   throw error;
 }
 
+export type FakeStripe = {
+  addCard: (customer: string, card?: NewCard) => string;
+  cancelInPortal: (subscriptionId: string) => void;
+  completeCheckout: (id: string, card?: NewCard & { isSlow?: boolean }) => FakeSession;
+  confirmInvoice: (invoiceId: string) => void;
+  fail: (pattern: RegExp, failure: FakeFailure) => void;
+  loseDispute: (invoiceId: string) => void;
+  planSettings: Plans;
+  recover: () => void;
+  refund: (invoiceId: string, amount: number) => void;
+  renewAll: () => void;
+  requests: SentRequest[];
+  server: StripeServer;
+  settleCheckout: (id: string) => void;
+  stop: () => Promise<void>;
+  store: FakeStore;
+};
+
 export async function startFakeStripe({
   creditPriceWithoutPlan,
   now = () => new Date(),
   onEvent,
   plans,
-}: FakeStripeOptions) {
+}: FakeStripeOptions): Promise<FakeStripe> {
   const store = createStore({ now, onEvent });
   const invoices = createInvoices(store);
   const subscriptions = createSubscriptions(store, invoices);
@@ -215,7 +234,9 @@ export async function startFakeStripe({
       store.announce('customer.subscription.updated', subscription);
     },
     completeCheckout: sessions.complete,
-    confirmInvoice: (invoiceId: string) => invoices.markPaid(take(store.invoices, invoiceId)),
+    confirmInvoice: (invoiceId: string) => {
+      invoices.markPaid(take(store.invoices, invoiceId));
+    },
     fail: (pattern: RegExp, failure: FakeFailure) => {
       failures.set(pattern, failure);
     },
@@ -233,8 +254,6 @@ export async function startFakeStripe({
     },
   };
 }
-
-export type FakeStripe = Awaited<ReturnType<typeof startFakeStripe>>;
 
 export function signEvent(event: FakeEvent, secret = fakeWebhookSecret) {
   const body = JSON.stringify(event);

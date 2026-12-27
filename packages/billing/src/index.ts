@@ -14,6 +14,7 @@ export {
   describeBillingNotSetUp,
   describeSummary,
   describeUsage,
+  findNextCredits,
 } from './describe-billing.ts';
 export type { BillingRequest } from './describe-billing.ts';
 export { endPlanNow, endPlanWithWorkspace, restorePlanWithWorkspace } from './end-plan.ts';
