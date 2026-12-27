@@ -3,6 +3,7 @@ import { findCountryCode } from '@swift-wing/shared';
 import type { AudienceMatch } from '@swift-wing/shared';
 import type { LeadDetails, MatchDetails } from './ad-platform.ts';
 import { keepMatchWays } from './match-keys.ts';
+import type { MatchWays } from './match-keys.ts';
 import type { MatchingRules } from './matching-rules.ts';
 
 export function readLeadDetails({ lead }: Pick<AudienceLead, 'lead'>): LeadDetails {
@@ -16,15 +17,25 @@ export function readLeadDetails({ lead }: Pick<AudienceLead, 'lead'>): LeadDetai
   };
 }
 
+type Ownership = Pick<AudienceLead, 'isEmailOwn' | 'isPhoneOwn'>;
+
+export function chooseWays(
+  { isEmailOwn, isPhoneOwn }: Ownership,
+  { acceptsFoundDetails }: Pick<MatchingRules, 'acceptsFoundDetails'>,
+  { name, email, phone }: AudienceMatch,
+): MatchWays {
+  return {
+    nameAndCompany: name,
+    email: email && (acceptsFoundDetails || isEmailOwn),
+    phone: phone && (acceptsFoundDetails || isPhoneOwn),
+  };
+}
+
 export function describeLead(
-  found: Pick<AudienceLead, 'isEmailOwn' | 'isPhoneOwn' | 'lead'>,
-  { acceptsFoundDetails, toMatchDetails }: MatchingRules,
-  ways: AudienceMatch,
+  found: Ownership & Pick<AudienceLead, 'lead'>,
+  rules: MatchingRules,
+  match: AudienceMatch,
 ): MatchDetails | undefined {
-  const lead = keepMatchWays(readLeadDetails(found), {
-    nameAndCompany: ways.name,
-    email: ways.email && (acceptsFoundDetails || found.isEmailOwn),
-    phone: ways.phone && (acceptsFoundDetails || found.isPhoneOwn),
-  });
-  return toMatchDetails({ lead, memberId: '' });
+  const lead = keepMatchWays(readLeadDetails(found), chooseWays(found, rules, match));
+  return rules.toMatchDetails({ lead, memberId: '' });
 }

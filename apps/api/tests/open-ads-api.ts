@@ -63,9 +63,10 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
   const findUserName = vi.fn(() => Promise.resolve('Ada Lovelace'));
   const isEnrichmentAvailable = vi.fn(() => Promise.resolve(false));
   const signals: string[] = [];
+  const temporal = { isAway: false };
   const signalWithStart: SignalWithStart = (_workflow, { workflowId }) => {
     signals.push(workflowId);
-    return Promise.resolve(true);
+    return Promise.resolve(!temporal.isAway);
   };
   const server = fastify({ logger: { stream: { write: (line) => logLines.push(line) } } });
   const log: Log = (level, message, details) => {
@@ -96,6 +97,7 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
   beforeEach(() => {
     clock.aheadMs = 0;
     signals.length = 0;
+    temporal.isAway = false;
     fake.clearInterruptions();
     fake.requests.length = 0;
   });
@@ -173,6 +175,7 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
     openWorkspace,
     query,
     signals,
+    temporal,
   };
 }
 

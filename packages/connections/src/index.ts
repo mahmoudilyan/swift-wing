@@ -61,7 +61,7 @@ export type {
   ConnectionLog,
   SealedRecord,
 } from './connection-access.ts';
-export { describeLead, readLeadDetails } from './describe-lead.ts';
+export { describeLead } from './describe-lead.ts';
 export { createMatchCounter } from './count-matches.ts';
 export type { MatchCounts } from './count-matches.ts';
 export { matchingRules } from './matching-rules.ts';

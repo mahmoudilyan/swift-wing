@@ -1,7 +1,7 @@
 import type { AudienceLead } from '@swift-wing/database';
 import type { AudienceMatch, EstimateInput, NobodyReason } from '@swift-wing/shared';
-import { describeLead, readLeadDetails } from './describe-lead.ts';
-import { normalizeEmail, normalizePhone, readMemberKey } from './match-keys.ts';
+import { chooseWays, readLeadDetails } from './describe-lead.ts';
+import { keepPlainWays, readPlainDetails, readPlainKey } from './match-keys.ts';
 import { matchingRules } from './matching-rules.ts';
 import type { AdPlatformName } from './platform-error.ts';
 
@@ -18,8 +18,6 @@ export type MatchCounts = {
   withPhone: number;
   platforms: MatchCount[];
 };
-
-const nameOnly: AudienceMatch = { name: true, email: false, phone: false };
 
 function explainNobody(platform: AdPlatformName, match: AudienceMatch): NobodyReason {
   if (platform === 'linkedin') {
@@ -43,30 +41,26 @@ export function createMatchCounter({
     hasFoundDetails: false,
   }));
 
-  function countDetails(lead: AudienceLead) {
-    const { email, phone, countryCode } = readLeadDetails(lead);
-    totals.leadCount += 1;
-    totals.withEmail += Number(normalizeEmail(email) !== undefined);
-    totals.withPhone += Number(normalizePhone(phone, countryCode) !== undefined);
-    totals.withNameAndCompany += Number(
-      describeLead(lead, matchingRules.linkedin, nameOnly) !== undefined,
-    );
-  }
-
   function add(lead: AudienceLead) {
     if (lead.isOptedOut) {
       return;
     }
-    countDetails(lead);
+    const plain = readPlainDetails(readLeadDetails(lead));
+    totals.leadCount += 1;
+    totals.withEmail += Number(plain.email !== undefined);
+    totals.withPhone += Number(plain.phone !== undefined);
+    totals.withNameAndCompany += Number(plain.nameAndCompany !== undefined);
     for (const counted of people) {
       const { keys, rules } = counted;
-      const details = describeLead(lead, rules, match);
-      const key = details && readMemberKey(details);
+      const readKey = (isFoundTaken: boolean) => {
+        const ways = chooseWays(lead, { acceptsFoundDetails: isFoundTaken }, match);
+        return readPlainKey(rules.chooseDetails(keepPlainWays(plain, ways)));
+      };
+      const key = readKey(rules.acceptsFoundDetails);
       if (key !== undefined) {
         keys.add(key);
-      } else if (!rules.acceptsFoundDetails && !counted.hasFoundDetails) {
-        const everyDetail = { ...rules, acceptsFoundDetails: true };
-        counted.hasFoundDetails = describeLead(lead, everyDetail, match) !== undefined;
+      } else {
+        counted.hasFoundDetails ||= readKey(true) !== undefined;
       }
     }
   }
