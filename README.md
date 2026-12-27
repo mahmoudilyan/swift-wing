@@ -12,6 +12,8 @@ Open source lead enrichment with provider waterfalls. A self-hostable alternativ
 ## Setup
 
 ```sh
+git clone https://github.com/mahmoudilyan/swift-wing.git
+cd swift-wing
 pnpm install
 pnpm --filter @swift-wing/web exec playwright install chromium
 cp apps/web/.env.example apps/web/.env.local
@@ -36,23 +38,27 @@ pnpm --filter "./packages/*" run build
 pnpm --filter @swift-wing/database migrate
 ```
 
-The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and worker with a throwaway Postgres database and a throwaway Temporal server, so they never touch your local tables, and lookups return made-up data. Every group of tests has its own web app and API, on these ports:
-
-| Tests                                                       | Ports         | Settings to use others                         |
-| ----------------------------------------------------------- | ------------- | ---------------------------------------------- |
-| The whole app                                               | 4317 and 4318 | `E2E_WEB_PORT`, `E2E_API_PORT`                 |
-| Plans and payments, with a fake Stripe                      | 4327 and 4328 | `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT` |
-| Lists, with made-up leads and a worker with sample data     | 4337 and 4338 | `E2E_LISTS_WEB_PORT`, `E2E_LISTS_API_PORT`     |
-| The states of the leads table, with an example API          | 4347 and 4348 | `E2E_LEADS_WEB_PORT`, `E2E_LEADS_API_PORT`     |
-| Ad audiences and connected accounts, with fake ad platforms | 4357 and 4358 | `E2E_ADS_WEB_PORT`, `E2E_ADS_API_PORT`         |
-
-Start every app:
+Then start every app:
 
 ```sh
 pnpm dev
 ```
 
 The web app runs on <http://localhost:5173>, the API on <http://127.0.0.1:3001/health> and the Temporal web interface on <http://localhost:8233>. If you already run Temporal on port 7233, start only Postgres with `docker compose up --detach --wait postgres`.
+
+### Prepare the browser tests
+
+The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and worker with a throwaway Postgres database and a throwaway Temporal server, so they never touch your local tables, and lookups return made-up data. Every group of tests has its own web app and API, on these ports:
+
+| Group     | Tests                                                               | Ports         | Settings to use others                         |
+| --------- | ------------------------------------------------------------------- | ------------- | ---------------------------------------------- |
+| `app`     | The whole app                                                       | 4317 and 4318 | `E2E_WEB_PORT`, `E2E_API_PORT`                 |
+| `billing` | Plans and payments, with a fake Stripe                              | 4327 and 4328 | `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT` |
+| `lists`   | Lists, with made-up leads and a worker with sample data             | 4337 and 4338 | `E2E_LISTS_WEB_PORT`, `E2E_LISTS_API_PORT`     |
+| `leads`   | The states of the leads table and of workflows, with an example API | 4347 and 4348 | `E2E_LEADS_WEB_PORT`, `E2E_LEADS_API_PORT`     |
+| `ads`     | Ad audiences and connected accounts, with fake ad platforms         | 4357 and 4358 | `E2E_ADS_WEB_PORT`, `E2E_ADS_API_PORT`         |
+
+`E2E_GROUPS` runs only some of them, for example `E2E_GROUPS=lists,ads pnpm check:e2e`.
 
 ### Run everything with sample data
 
@@ -73,6 +79,37 @@ A run pauses by itself when the treg account is out of money or no provider answ
 ```sh
 pnpm resume-paused
 ```
+
+## What works without other services
+
+Only Clerk, Postgres and Temporal are required. Swiftwing hides or explains what is not set up:
+
+| Service                    | Needed for                                                | Without it                                                                                              |
+| -------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [treg](https://treg.to)    | Finding people, emails, phone numbers and company details | Import, edit, filter and export lists, and build workflows. The sample mode makes up the rest.          |
+| Stripe                     | Selling plans and credits                                 | Nothing about paying is shown. Every workspace gets its monthly allowance.                              |
+| A mail server (SMTP)       | Emails about failures, credits and invoices               | No email is sent. Problems are shown only on the pages they concern.                                    |
+| LinkedIn, Meta, Google Ads | Ad audiences                                              | The platform is shown as not set up on this server.                                                     |
+| HubSpot, Slack             | Workflow steps that send leads there                      | The step is shown as not set up on this server. Webhooks work without any platform, with a signing key. |
+
+## Run it in production
+
+1. Install Node.js and pnpm, and run `pnpm install --frozen-lockfile`. The build needs the development dependencies too.
+2. Provide a Postgres 18 database and a [Temporal server](https://docs.temporal.io/self-hosted-guide) that answers without TLS on a private network. The Temporal server in `compose.yaml` is only for development.
+3. Set the [settings](#settings) as environment variables or in the files `apps/web/.env.local`, `apps/api/.env`, `apps/worker/.env` and `packages/database/.env`. Use the keys of a production instance of Clerk, set `APP_URL` for all three apps, and set `NODE_ENV=production`.
+4. Build with `pnpm build`. `VITE_CLERK_PUBLISHABLE_KEY` becomes part of the web app here, so build again after changing it.
+5. Create or update the tables before each new version starts: `pnpm --filter @swift-wing/database migrate`
+6. Start the three processes and keep them running. Each stops cleanly on `SIGTERM`, and the worker finishes its work within 30 seconds.
+
+```sh
+pnpm --filter @swift-wing/api start
+pnpm --filter @swift-wing/worker start
+PORT=3000 pnpm --filter @swift-wing/web start
+```
+
+Only the web app has to be reachable from the internet. Put it behind a proxy with HTTPS that passes on the `Host` header. The API listens on `127.0.0.1:3001`. Set `HOST` and `PORT` to change that, and `API_URL` for the web app to match. `GET /health` answers once the API runs. You can start several of each process.
+
+Set `DEFAULT_MONTHLY_ALLOWANCE_MICROS`, or everybody who signs up can spend the money of your treg account without a limit. Back up Postgres. It holds everything, and Temporal only the work in progress.
 
 ## Settings
 
@@ -144,13 +181,13 @@ People can connect LinkedIn, Meta and Google Ads to send a list to an ad audienc
 
 Create an app at each platform you want to offer and allow the redirect address `<APP_URL>/connect/<platform>/callback`, where `<platform>` is `linkedin`, `meta`, `google_ads`, `hubspot` or `slack`. Until a platform approved your app, only its test users can connect:
 
-| Platform   | Settings                                           | What the platform has to approve                                                                                |
-| ---------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| LinkedIn   | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`     | The Advertising API, then Matched Audiences. Without refresh tokens, people sign in again every 60 days.        |
-| Meta       | `META_APP_ID`, `META_APP_SECRET`                   | Business verification, and `ads_management` with Advanced Access.                                               |
-| Google Ads | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` | The scopes `datamanager` and `adwords`, and access to the Google Ads API. Turn on the Data Manager API as well. |
-| HubSpot    | `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`       | A public app. HubSpot limits installs until it was reviewed.                                                    |
-| Slack      | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`           | A public app. Slack shows a warning until it was reviewed.                                                      |
+| Platform   | Settings                                           | What the platform has to approve                                                                                                                                                                        |
+| ---------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LinkedIn   | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`     | The Advertising API, then Matched Audiences, with the scopes `r_ads` and `rw_dmp_segments`, and Sign In with LinkedIn using OpenID Connect. Without refresh tokens, people sign in again every 60 days. |
+| Meta       | `META_APP_ID`, `META_APP_SECRET`                   | Business verification, and `ads_management` with Advanced Access.                                                                                                                                       |
+| Google Ads | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` | The scopes `datamanager` and `adwords`, and access to the Google Ads API. Turn on the Data Manager API as well.                                                                                         |
+| HubSpot    | `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`       | A public app with the scopes `oauth`, `crm.objects.contacts.read`, `crm.objects.contacts.write` and `crm.schemas.contacts.read`. HubSpot limits installs until it was reviewed.                         |
+| Slack      | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`           | A public app with the bot scopes `chat:write`, `chat:write.public`, `channels:read` and `groups:read`. Slack shows a warning until it was reviewed.                                                     |
 
 Two settings are optional: `LINKEDIN_API_VERSION` is the version of the LinkedIn API and defaults to `202611`. `META_LOGIN_CONFIG_ID` is the ID of a configuration of Facebook Login for Business, which replaces the usual Facebook sign-in.
 
@@ -202,7 +239,7 @@ The step's panel shows the signing secret of the workspace. Check the signature 
 
 ## Checks
 
-`pnpm verify` builds every package, then runs formatting, lint, types, unit, Postgres and Temporal tests, and Playwright tests with WCAG 2.2 AA checks. CI runs the same command on every pull request, and `main` only accepts pull requests that pass it.
+`pnpm verify` builds every package, then runs formatting, lint, types, unit, Postgres and Temporal tests, and Playwright tests with WCAG 2.2 AA checks. CI runs the same checks in parallel jobs on every pull request, and `main` only accepts pull requests for which the last job, `verify`, passes. CI signs in with the repository's Clerk keys. GitHub does not give them to pull requests from forks, so the browser tests of those fail until a maintainer pushes the branch to this repository.
 
 CodeQL scans the code and the workflows for security problems on every pull request, on `main` and every Monday. Results appear in the repository's Security tab.
 
