@@ -3,6 +3,8 @@ import type { WaterfallResult } from '@swift-wing/enrichment';
 import { proxyActivities } from '@temporalio/workflow';
 import type { EnrichmentActivities } from './enrichment-activities.ts';
 
+export { runScheduledJobs } from './scheduled-jobs.ts';
+
 export type EnrichmentWaterfallInput = {
   domain: string;
   providerIds: string[];
