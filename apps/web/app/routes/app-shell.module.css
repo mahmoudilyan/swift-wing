@@ -21,6 +21,12 @@
   min-height: 100dvh;
 }
 
+@media (max-width: 47.99em) {
+  .root[data-has-tabs] {
+    --sw-size-below-page: calc(var(--sw-size-phone-tabs) + env(safe-area-inset-bottom));
+  }
+}
+
 .content {
   min-width: 0;
 }

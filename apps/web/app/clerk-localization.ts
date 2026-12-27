@@ -1,10 +1,7 @@
 const sharedWords = {
-  createOrganization: { title: 'Name your workspace', formButtonSubmit: 'Create workspace' },
   dividerText: 'or',
   formFieldLabel__emailAddress: 'Work email',
-  formFieldLabel__organizationName: 'Workspace name',
   formFieldLabel__password: 'Password',
-  organizationList: { action__createOrganization: 'Make a new workspace' },
   signIn: {
     start: {
       title: 'Sign in',

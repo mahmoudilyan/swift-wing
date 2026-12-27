@@ -1,4 +1,4 @@
-import { clerk } from '@clerk/testing/playwright';
+import { clerk, setupClerkTestingToken } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { findOverflow } from './find-overflow.ts';
@@ -63,6 +63,28 @@ test('offers to reload when Clerk does not load', async ({ page }) => {
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(page.getByRole('textbox', { name: 'Work email' })).toBeVisible();
 });
+
+for (const { address, destination } of [
+  { address: '/sign-in', destination: '/lists' },
+  { address: '/sign-in?redirect_url=/more', destination: '/more' },
+]) {
+  test(`${address} signs in with an emailed code and ends on ${destination}`, async ({ page }) => {
+    await setupClerkTestingToken({ page });
+    await page.goto(address);
+    await page.getByRole('textbox', { name: 'Work email' }).fill(user);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByRole('link', { name: 'Use another method' }).click();
+    await page.getByRole('button', { name: /Email code/ }).click();
+    const digit = page.getByRole('main').locator('.cl-otpCodeFieldInput').first();
+    await expect(digit).toBeVisible();
+    await expect(digit).toHaveCSS('width', '40px');
+    await expect(digit).toHaveCSS('height', '48px');
+    expect(await findWcagViolations(page)).toEqual([]);
+
+    await page.getByRole('main').getByRole('textbox').first().pressSequentially('424242');
+    await expect(page).toHaveURL(destination);
+  });
+}
 
 test('a signed-in user stays signed in until signing out', async ({ page, isMobile }) => {
   await page.goto('/');

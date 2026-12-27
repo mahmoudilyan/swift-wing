@@ -17,6 +17,17 @@ async function openMore(page: Page) {
   await expect(page.getByRole('heading', { name: '10,000 credits left' })).toBeVisible();
 }
 
+async function openAccountMenu(page: Page, isMobile: boolean) {
+  const account = isMobile
+    ? page.getByRole('main').getByRole('button', { name: /signing out/ })
+    : mainNavigation(page).getByRole('button');
+  await expect(async () => {
+    await account.press('Enter');
+    await expect(page.getByRole('menu')).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return account;
+}
+
 test('ignores a dark system and a saved dark choice', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.addInitScript(() => {
@@ -28,17 +39,29 @@ test('ignores a dark system and a saved dark choice', async ({ page }) => {
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
 
-test('serves the fonts itself', async ({ page }) => {
-  const fontHosts = new Set<string>();
+test('serves the fonts itself and draws with them', async ({ page, baseURL }) => {
+  const origins = new Set<string>();
   page.on('request', (request) => {
     if (request.resourceType() === 'font') {
-      fontHosts.add(new URL(request.url()).pathname.replace(/-[^-]*$/, ''));
+      origins.add(new URL(request.url()).origin);
     }
   });
-  await openMore(page);
+  await page.goto('/sign-up');
+  const brand = page.getByText('Swiftwing', { exact: true });
 
-  expect(await page.evaluate(() => document.fonts.check('16px "Special Gothic"'))).toBe(true);
-  expect([...fontHosts].every((path) => path.startsWith('/assets/special-gothic'))).toBe(true);
+  await expect(page.locator('body')).toHaveCSS('font-family', /^"?Special Gothic"?,/);
+  await expect(brand).toHaveCSS('font-family', /^"?Special Gothic Expanded One"?,/);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Array.from(document.fonts)
+          .filter(({ status }) => status === 'loaded')
+          .map(({ family }) => family.replaceAll('"', ''))
+          .sort(),
+      ),
+    )
+    .toEqual(['Special Gothic', 'Special Gothic Expanded One']);
+  expect([...origins]).toEqual([baseURL]);
 });
 
 test('shows one navigation with one current place on every page', async ({ page, isMobile }) => {
@@ -95,28 +118,51 @@ test('starts the page with a link to its content', async ({ page }) => {
 
 test('opens the account menu by keyboard and gives focus back', async ({ page, isMobile }) => {
   await openMore(page);
-  const account = isMobile
-    ? page.getByRole('main').getByRole('button', { name: /signing out/ })
-    : mainNavigation(page).getByRole('button');
-  await expect(async () => {
-    await account.press('Enter');
-    await expect(page.getByRole('menu')).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  const account = await openAccountMenu(page, isMobile);
 
+  await expect(page.locator('[role="menu"]:focus-within')).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('menuitem', { name: 'Manage account' })).toBeFocused();
+  await expect(page.getByRole('menuitem')).toHaveText(['Manage account', 'Sign out']);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toBeHidden();
   await expect(account).toBeFocused();
+});
 
-  await account.press('Enter');
-  await page.getByRole('menuitem', { name: 'Switch workspace' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Switch workspace' });
-  await expect(dialog.getByRole('button', { name: 'Make a new workspace' })).toBeVisible();
-  expect(await findWcagViolations(page)).toEqual([]);
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(account).toBeFocused();
+test('keeps the words of the account window readable', async ({ page, isMobile }) => {
+  await openMore(page);
+  await openAccountMenu(page, isMobile);
+  await page.getByRole('menuitem', { name: 'Manage account' }).click();
+
+  const window = page.getByRole('dialog');
+  await expect(window.getByText('Primary')).toHaveCSS('color', 'rgb(72, 96, 122)');
+  const violations = await findWcagViolations(page);
+  expect(violations.filter(({ id }) => id === 'color-contrast')).toEqual([]);
+});
+
+function isInFront(element: Element) {
+  const { left, bottom } = element.getBoundingClientRect();
+  return document.elementFromPoint(left + 8, bottom - 8) === element;
+}
+
+test('keeps the bottom bar of a phone page, and what is focused, in view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openMore(page);
+  await page.getByRole('main').evaluate((main) => {
+    const rows = Array.from({ length: 40 }, (_, index) => `<button>Row ${index}</button><br>`);
+    const place = 'position: sticky; bottom: var(--sw-size-below-page); height: 7rem';
+    const bar = `<div data-phone-action style="${place}; background: white">Bar</div>`;
+    main.insertAdjacentHTML('beforeend', `${rows.join('')}${bar}`);
+  });
+  expect(await page.locator('[data-phone-action]').evaluate(isInFront)).toBe(true);
+
+  await page.getByRole('button', { name: 'Row 0' }).focus();
+  for (let row = 1; row < 40; row += 1) {
+    await page.keyboard.press('Tab');
+    const focused = page.getByRole('button', { name: `Row ${row}`, exact: true });
+    await expect(focused).toBeFocused();
+    expect(await focused.evaluate(isInFront)).toBe(true);
+  }
 });
 
 test('keeps the navigation when a page fails', async ({ page, isMobile }) => {

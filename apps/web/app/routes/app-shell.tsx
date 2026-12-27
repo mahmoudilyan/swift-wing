@@ -22,7 +22,7 @@ export default function AppShell({ loaderData }: Route.ComponentProps) {
       <a href="#content" className={classes['skip']}>
         Skip to content
       </a>
-      <div className={classes['root']}>
+      <div className={classes['root']} data-has-tabs={hidesPhoneTabs ? undefined : true}>
         <SideNav />
         <main id="content" tabIndex={-1} className={classes['content']}>
           <LoadingLine />
