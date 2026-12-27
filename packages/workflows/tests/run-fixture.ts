@@ -46,13 +46,15 @@ export async function openTestDatabase() {
   return database;
 }
 
-export async function openRunFixture() {
+export async function openRunFixture(
+  createEnvironment = () => TestWorkflowEnvironment.createTimeSkipping(),
+) {
   Runtime.install({ logger: new DefaultLogger('ERROR') });
   const database = await openTestDatabase();
   let environment: TestWorkflowEnvironment;
 
   beforeAll(async () => {
-    environment = await TestWorkflowEnvironment.createTimeSkipping();
+    environment = await createEnvironment();
   });
 
   afterAll(async () => {

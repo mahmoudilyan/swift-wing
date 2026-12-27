@@ -16,6 +16,7 @@ import type { FakeTreg } from '@swift-wing/enrichment/fake-treg';
 import { createTregClient, tokenFingerprint } from '@swift-wing/enrichment/treg';
 import { leadKeys } from '@swift-wing/shared';
 import { expect, test, vi } from 'vitest';
+import { findPaidTwice, people, sumCosts } from '../../tests/run-examples.ts';
 import { openRunFixture } from '../../tests/run-fixture.ts';
 
 const fixture = await openRunFixture();
@@ -34,25 +35,6 @@ function openSource(fake: FakeTreg = createFakeTreg(), token = 'sample') {
     fake,
     source: { mode: 'sample', treg, tokenFingerprint: tokenFingerprint(token) },
   } as const;
-}
-
-const people = (count: number, company = (index: number) => `company-${String(index)}.example`) =>
-  Array.from(
-    { length: count },
-    (_, index) =>
-      [
-        `Ada ${String.fromCharCode(97 + (index % 26))}${'x'.repeat(index % 7)}son`,
-        company(index),
-      ] as const,
-  );
-
-function sumCosts(fake: FakeTreg) {
-  return fake.calls.reduce((total, { costMicros }) => total + costMicros, 0);
-}
-
-function findPaidTwice(fake: FakeTreg) {
-  const keys = fake.calls.filter(({ costMicros }) => costMicros > 0).map(({ key }) => key);
-  return keys.filter((key, index) => keys.indexOf(key) !== index);
 }
 
 test('fills every cell, and the money adds up', async () => {
@@ -465,35 +447,4 @@ test('never loses a retry while the workflow finishes', async () => {
   const { counts, run: stored } = await readStoredRun(run);
   expect(stored.status).toBe('finished');
   expect(counts).toMatchObject({ queued: 0, running: 0, error: 0 });
-});
-
-test('starts a new history for a long run, and keeps values out of it', async () => {
-  const { fake, source } = openSource();
-  const list = await createList({ leads: people(220) });
-  const run = await list.startRun(100_000_000);
-  const { client } = fixture.getEnvironment();
-  let firstRunId = '';
-
-  const { counts, run: stored } = await withWorker({ source }, async () => {
-    const handle = await signal(run);
-    firstRunId = handle.signaledRunId;
-    await handle.result();
-    return readStoredRun(run);
-  });
-
-  expect(stored).toMatchObject({ status: 'finished', spentMicros: sumCosts(fake) });
-  expect(counts).toMatchObject({ queued: 0, running: 0 });
-  expect(findPaidTwice(fake)).toEqual([]);
-  const { events } = await client.workflow
-    .getHandle(`enrichment-run-${run.runId}`, firstRunId)
-    .fetchHistory();
-  expect(
-    events?.some((event) => event.workflowExecutionContinuedAsNewEventAttributes != null),
-  ).toBe(true);
-  const history = Buffer.from(JSON.stringify(events)).toString();
-  const payloads = [...history.matchAll(/"data":"([^"]+)"/g)].map(([, data]) =>
-    Buffer.from(data ?? '', 'base64').toString(),
-  );
-  expect(payloads.length).toBeGreaterThan(100);
-  expect(payloads.join(' ')).not.toMatch(/\.example|crawl4ai|trykitt|Ada/);
 });
