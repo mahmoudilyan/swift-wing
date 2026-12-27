@@ -21,6 +21,20 @@ export async function findWorkspaceState(
   return workspace;
 }
 
+export async function findWorkspaceName(
+  database: Pick<Database, 'select'>,
+  workspaceId: string,
+): Promise<string> {
+  const [workspace] = await database
+    .select({ name: workspaces.name })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId));
+  if (workspace === undefined) {
+    throw new Error('The workspace does not exist');
+  }
+  return workspace.name;
+}
+
 async function findWorkspaceId(database: Database, clerkOrganizationId: string) {
   return (await findWorkspaceState(database, clerkOrganizationId))?.id;
 }

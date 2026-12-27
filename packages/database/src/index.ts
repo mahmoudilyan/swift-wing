@@ -101,6 +101,7 @@ export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
 export { usageMonth } from './queries/usage.ts';
 export {
   ensureWorkspace,
+  findWorkspaceName,
   findWorkspaceState,
   findWorkspaceSummary,
   setMonthlyAllowance,

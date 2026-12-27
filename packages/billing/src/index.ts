@@ -7,7 +7,7 @@ export { createDirectory } from './create-directory.ts';
 export type { Directory, Member } from './create-directory.ts';
 export { createMailer } from './create-mailer.ts';
 export type { Email, Mailer } from './create-mailer.ts';
-export { createStripe } from './create-stripe.ts';
+export { createStripe, isWrongSignature } from './create-stripe.ts';
 export type { StripeServer } from './create-stripe.ts';
 export {
   describeBilling,
@@ -27,5 +27,7 @@ export type { Plan, Plans } from './plans.ts';
 export { describeEvent, processEvent } from './process-event.ts';
 export { readBillingSettings, readWorkerBillingSettings } from './read-settings.ts';
 export type { BillingSettings, EmailSettings, WorkerBillingSettings } from './read-settings.ts';
+export { readSituation } from './read-situation.ts';
+export type { Situation } from './read-situation.ts';
 export { syncBilling } from './sync-billing.ts';
 export { syncStaleBilling } from './sync-stale-billing.ts';

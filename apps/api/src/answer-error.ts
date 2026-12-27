@@ -1,32 +1,36 @@
+import { BillingError } from '@swift-wing/billing';
 import { hideRowValues } from '@swift-wing/database';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
+import { HttpError } from './http-error.ts';
 import { UnreadableFileError } from './imports/read-csv.ts';
 
-function describeError(error: FastifyError | UnreadableFileError | ZodError) {
+type Failure = BillingError | FastifyError | HttpError | UnreadableFileError | ZodError;
+
+function describeError(error: Failure): { status: number; error: string; code?: string } {
   if (error instanceof UnreadableFileError) {
-    return { status: 422, message: error.message };
+    return { status: 422, error: error.message };
   }
   if (error instanceof ZodError) {
-    return { status: 400, message: 'The request is not valid.' };
+    return { status: 400, error: 'The request is not valid.' };
   }
-  const status = 'statusCode' in error ? (error.statusCode ?? 500) : 500;
+  if (error instanceof BillingError || (error instanceof HttpError && error.code !== undefined)) {
+    const { code, message, statusCode } = error;
+    return { status: statusCode, error: message, ...(code === undefined ? {} : { code }) };
+  }
+  const status = error.statusCode ?? 500;
   if (status === 413) {
-    return { status, message: 'The file is larger than 25 MB. Split it into smaller files.' };
+    return { status, error: 'The file is larger than 25 MB. Split it into smaller files.' };
   }
   return status < 500
-    ? { status, message: error.message }
-    : { status, message: 'Something went wrong on our side. Try again.' };
+    ? { status, error: error.message }
+    : { status, error: 'Something went wrong on our side. Try again.' };
 }
 
-export async function answerError(
-  error: FastifyError | UnreadableFileError | ZodError,
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
-  const { status, message } = describeError(error);
+export async function answerError(error: Failure, request: FastifyRequest, reply: FastifyReply) {
+  const { status, ...answer } = describeError(error);
   if (status >= 500) {
     request.log.error({ err: hideRowValues(error) }, 'Request failed');
   }
-  await reply.code(status).send({ error: message });
+  await reply.code(status).send(answer);
 }

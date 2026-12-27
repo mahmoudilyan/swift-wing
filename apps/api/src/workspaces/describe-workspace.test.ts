@@ -5,6 +5,7 @@ const stored = {
   name: 'Kestrel Robotics',
   hasActiveRun: true,
   reservedMicros: 900_000,
+  freeMicros: null,
   boughtMicros: 0,
   searchSpentMicros: 0,
 };

@@ -33,7 +33,7 @@ const alarmTypes: readonly string[] = [
 ];
 
 const objectSchema = z.object({
-  id: z.string(),
+  id: z.string().optional(),
   object: z.string(),
   customer: z.union([z.string(), z.object({ id: z.string() })]).nullish(),
 });
@@ -43,8 +43,8 @@ export function describeEvent(event: Stripe.Event): StripeEvent {
   return {
     id: event.id,
     type: event.type,
-    objectId: object.id,
-    customerId: object.object === 'customer' ? object.id : readId(object.customer),
+    objectId: object.id ?? event.id,
+    customerId: object.object === 'customer' ? (object.id ?? null) : readId(object.customer),
   };
 }
 

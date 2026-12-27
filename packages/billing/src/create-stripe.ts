@@ -51,3 +51,7 @@ export function isRefusedByStripe(error: unknown): boolean {
 export function readId(value: string | { id: string } | null | undefined) {
   return typeof value === 'string' ? value : (value?.id ?? null);
 }
+
+export function isWrongSignature(error: unknown): boolean {
+  return error instanceof Stripe.errors.StripeSignatureVerificationError;
+}

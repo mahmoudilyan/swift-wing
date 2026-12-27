@@ -8,6 +8,7 @@
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
     "dev": "node --env-file-if-exists=.env --watch src/main.ts",
+    "set-allowance": "node --env-file-if-exists=.env src/set-allowance.ts",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "start:disposable": "node --env-file-if-exists=.env tests/start-disposable-api.ts",
     "typecheck": "tsc --noEmit"
