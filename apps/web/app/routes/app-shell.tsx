@@ -1,10 +1,11 @@
 import { dataSourceStatusSchema, workspaceSummarySchema } from '@swift-wing/shared';
 import { Outlet, useMatches } from 'react-router';
 import { loadFromApi } from '../call-api.server.ts';
-import { DataSourceProvider, SampleDataNotice } from '../shell/data-source.tsx';
+import { DataSourceProvider } from '../shell/data-source.tsx';
 import { LoadingLine } from '../shell/loading-line.tsx';
 import { PhoneTabs } from '../shell/phone-tabs.tsx';
 import { readPageFrame } from '../shell/read-page-frame.ts';
+import { ShellNotices } from '../shell/shell-notices.tsx';
 import { SideNav } from '../shell/side-nav.tsx';
 import { WorkspaceSummaryProvider } from '../shell/workspace-summary.tsx';
 import { useTitleFocus } from '../use-title-focus.ts';
@@ -32,7 +33,7 @@ export default function AppShell({ loaderData }: Route.ComponentProps) {
           <SideNav />
           <main id="content" tabIndex={-1} className={classes['content']}>
             <LoadingLine />
-            <SampleDataNotice className={classes['notice']} />
+            <ShellNotices className={classes['notice']} />
             <Outlet />
           </main>
           {!hidesPhoneTabs && <PhoneTabs />}

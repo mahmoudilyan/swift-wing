@@ -18,6 +18,7 @@ export type {
   Lookup,
 } from './queries/cells.ts';
 export {
+  addUsage,
   findCredits,
   findUsage,
   fitsAllowance,

@@ -62,6 +62,10 @@
   text-align: right;
 }
 
+.end[data-large] {
+  font-size: inherit;
+}
+
 .row[data-disabled] {
   cursor: not-allowed;
 }

@@ -6,6 +6,7 @@ import type { Optional } from './optional.ts';
 export type OptionListOption = { value: string; name: string } & Optional<{
   note: string;
   end: string;
+  isEndLarge: boolean;
   disabled: boolean;
 }>;
 
@@ -25,7 +26,7 @@ type OptionRowProps = {
 
 function OptionRow({ option, groupName, isChosen, onChoose }: OptionRowProps) {
   const id = useId();
-  const { name, note, end, disabled, value } = option;
+  const { name, note, end, isEndLarge, disabled, value } = option;
   const details = [note, end].flatMap((text, index) =>
     text === undefined ? [] : [`${id}-${index}`],
   );
@@ -51,7 +52,7 @@ function OptionRow({ option, groupName, isChosen, onChoose }: OptionRowProps) {
         )}
       </span>
       {end !== undefined && (
-        <span id={`${id}-1`} className={classes['end']}>
+        <span id={`${id}-1`} className={classes['end']} data-large={flag(isEndLarge)}>
           {end}
         </span>
       )}

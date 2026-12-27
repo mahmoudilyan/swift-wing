@@ -29,6 +29,23 @@ test('a page has one title that can take focus, and a way back', () => {
   expect(screen.getByRole('link', { name: 'Lists' }).getAttribute('href')).toBe('/lists');
 });
 
+test('a page can have another title and a way back on phones, in one heading', () => {
+  renderUi(
+    <PageBar
+      title="Settings"
+      phoneTitle="Workspace settings"
+      phoneParent={<CrumbLink href="/more">More</CrumbLink>}
+    />,
+  );
+
+  const spans = screen.getByRole('heading', { level: 1 }).querySelectorAll('span');
+  expect(Array.from(spans, ({ textContent }) => textContent)).toEqual([
+    'Settings',
+    'Workspace settings',
+  ]);
+  expect(screen.getByRole('link', { name: 'More' }).getAttribute('href')).toBe('/more');
+});
+
 test('a settings part is a region named by its title', () => {
   renderUi(
     <SettingPart title="Limits" note="A run pauses before it would go over.">
