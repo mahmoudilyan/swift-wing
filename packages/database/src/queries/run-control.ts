@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import type { Database, Transaction } from '../create-database.ts';
 import {
@@ -103,6 +103,10 @@ async function listFailedCells(
     join ${lookups} on ${lookups.id} = ${attempts.lookupId}
     where ${attempts.runId} = ${runCells.runId} and ${attempts.rowId} = ${runCells.rowId}
       and ${attempts.pass} = ${runCells.pass} and ${lookups.status} = 'unknown')`;
+  const isNotEditedSince = or(
+    isNull(enrichedCells.editedAt),
+    sql`${enrichedCells.editedAt} is not distinct from ${runCells.editedAt}`,
+  );
   return transaction
     .select({ rowId: runCells.rowId, mayHavePaid: mayHavePaid.mapWith(Boolean) })
     .from(runCells)
@@ -120,7 +124,7 @@ async function listFailedCells(
       and(
         eq(runCells.runId, runId),
         eq(runCells.status, 'error'),
-        rowIds === undefined ? undefined : inArray(runCells.rowId, [...rowIds]),
+        rowIds === undefined ? isNotEditedSince : inArray(runCells.rowId, [...rowIds]),
       ),
     )
     .orderBy(runCells.rowId);

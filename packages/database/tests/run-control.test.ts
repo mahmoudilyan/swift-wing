@@ -153,12 +153,41 @@ test('retries a typed cell without losing the typed value on failure', async () 
     columnId: list.columnId,
     value: 'typed@example.com',
   });
-  await retryFailedCells(database, { ...run, acceptRepeatCharge: false });
+  await retryFailedCells(database, {
+    ...run,
+    rowIds: [rowAt(list, 0)],
+    acceptRepeatCharge: false,
+  });
   await openRun(database, run);
 
   expect(await finishRow(database, { ...run, rowId: rowAt(list, 0), pass: 2 }, 'found')).toBe(
     'saved',
   );
+});
+
+test('leaves out what was typed in since when it retries every failed cell', async () => {
+  const { list, run } = await createRunWith(['error', 'error', 'error']);
+  const edit = (index: number, value: string | null) =>
+    editCell(database, {
+      workspaceId: list.workspaceId,
+      rowId: rowAt(list, index),
+      columnId: list.columnId,
+      value,
+    });
+  await edit(0, 'typed@example.com');
+  await edit(1, null);
+
+  expect(await retryFailedCells(database, { ...run, acceptRepeatCharge: false })).toEqual({
+    status: 'retrying',
+    count: 1,
+  });
+  await openRun(database, run);
+  await finishRow(database, { ...run, rowId: rowAt(list, 2), pass: 2 }, 'error');
+  await edit(2, 'also-typed@example.com');
+
+  expect(await retryFailedCells(database, { ...run, acceptRepeatCharge: false })).toEqual({
+    status: 'nothing_failed',
+  });
 });
 
 test('asks first when a lookup without an answer may have been charged', async () => {
