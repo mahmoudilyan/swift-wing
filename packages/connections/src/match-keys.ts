@@ -22,7 +22,10 @@ export function normalizeEmail(value: string | undefined) {
 }
 
 export function normalizeGoogleEmail(value: string | undefined) {
-  const email = normalizeEmail(value);
+  return toGoogleEmail(normalizeEmail(value));
+}
+
+function toGoogleEmail(email: string | undefined) {
   const at = email?.lastIndexOf('@') ?? -1;
   if (!email || !googleMailDomains.has(email.slice(at + 1))) return email;
   const name = email.slice(0, at).replace(/\+.*$/, '').replaceAll('.', '');
@@ -36,23 +39,26 @@ function readCountry(countryCode: string | undefined): CountryCode | undefined {
 
 export function normalizePhone(value: string | undefined, countryCode: string | undefined) {
   if (value === undefined) return undefined;
-  const phone = parsePhoneNumberFromString(value, {
-    ...countryOption(readCountry(countryCode)),
-    extract: false,
-  });
+  const country = readCountry(countryCode);
+  const phone = parsePhoneNumberFromString(
+    value,
+    country ? { defaultCountry: country, extract: false } : { extract: false },
+  );
   return phone?.isPossible() ? phone.number : undefined;
-}
-
-function countryOption(country: CountryCode | undefined) {
-  return country ? { defaultCountry: country } : {};
 }
 
 function clean(value: string | undefined) {
   return value?.trim().replace(/\s+/g, ' ') ?? '';
 }
 
+function isLongerThan(value: string, length: number) {
+  return value.length > length && Array.from(value).length > length;
+}
+
 function shorten(value: string, length: number) {
-  return Array.from(value).slice(0, length).join('').trim();
+  return isLongerThan(value, length)
+    ? Array.from(value).slice(0, length).join('').trim()
+    : value.trim();
 }
 
 export function splitPersonName(name: string | undefined) {
@@ -71,9 +77,7 @@ function readNameAndCompany(lead: LeadDetails) {
   const name = splitPersonName(cleanWithoutEmail(lead.name));
   const company = shorten(cleanWithoutEmail(lead.company), limits.company);
   if (!name || company === '') return undefined;
-  const isTooLong = [name.firstName, name.lastName].some(
-    (part) => Array.from(part).length > limits.name,
-  );
+  const isTooLong = [name.firstName, name.lastName].some((part) => isLongerThan(part, limits.name));
   if (isTooLong) return undefined;
   return {
     ...name,
@@ -101,9 +105,10 @@ type ChosenDetails = Omit<PlainDetails, 'googleEmail'>;
 export type ChooseDetails = (plain: PlainDetails) => ChosenDetails;
 
 export function readPlainDetails(lead: LeadDetails): PlainDetails {
+  const email = normalizeEmail(lead.email);
   return {
-    email: normalizeEmail(lead.email),
-    googleEmail: normalizeGoogleEmail(lead.email),
+    email,
+    googleEmail: toGoogleEmail(email),
     phone: normalizePhone(lead.phone, lead.countryCode),
     nameAndCompany: readNameAndCompany(lead),
   };
