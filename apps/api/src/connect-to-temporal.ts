@@ -8,12 +8,18 @@ export type BackgroundWork = {
   signalWithStart: SignalWithStart;
 };
 
+type TemporalOptions = {
+  database: Database;
+  isWorkerRunning?: (() => Promise<boolean>) | undefined;
+  log: Log;
+};
+
 export function connectToTemporal(
   settings: TemporalSettings,
-  { database, log }: { database: Database; log: Log },
+  { database, isWorkerRunning, log }: TemporalOptions,
 ): BackgroundWork & { close: () => Promise<void> } {
   const { client, close } = connectLazily(settings);
-  const isPolled = createWorkerCheck({ client, taskQueue: 'enrichment' });
+  const isPolled = isWorkerRunning ?? createWorkerCheck({ client, taskQueue: 'enrichment' });
   return {
     close,
     isEnrichmentAvailable: async () => {

@@ -10,6 +10,7 @@
     "dev": "node --env-file-if-exists=.env --watch src/main.ts",
     "set-allowance": "node --env-file-if-exists=.env src/set-allowance.ts",
     "start": "node --env-file-if-exists=.env dist/main.js",
+    "start:ads-example": "node --env-file-if-exists=.env tests/start-ads-api.ts",
     "start:billing-example": "node --env-file-if-exists=.env tests/start-billing-api.ts",
     "start:disposable": "node --env-file-if-exists=.env tests/start-disposable-api.ts",
     "typecheck": "tsc --noEmit"

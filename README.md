@@ -36,7 +36,7 @@ pnpm --filter "./packages/*" run build
 pnpm --filter @swift-wing/database migrate
 ```
 
-The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and a throwaway Postgres database, so they never touch your local tables. They use the ports 4317 and 4318, and 4327 and 4328 for the tests of plans and payments, which run against a fake Stripe. Set `E2E_WEB_PORT`, `E2E_API_PORT`, `E2E_BILLING_WEB_PORT` and `E2E_BILLING_API_PORT` to use others.
+The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and a throwaway Postgres database, so they never touch your local tables. They use the ports 4317 and 4318, 4327 and 4328 for the tests of plans and payments, which run against a fake Stripe, and 4337 and 4338 for the tests of ad audiences and connected accounts, which run against fake ad platforms. Set `E2E_WEB_PORT`, `E2E_API_PORT`, `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT`, `E2E_ADS_WEB_PORT` and `E2E_ADS_API_PORT` to use others.
 
 Start every app:
 

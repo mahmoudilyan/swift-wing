@@ -40,6 +40,7 @@ type BuildServerOptions = WorkspaceOptions & {
   directory?: Directory;
   findUserName?: FindUserName;
   isEmailSetUp?: boolean;
+  isWorkerRunning?: () => Promise<boolean>;
   logger?: NonNullable<FastifyServerOptions['logger']>;
   now?: () => Date;
   stripeServer?: StripeServer | undefined;
@@ -53,6 +54,7 @@ export function buildServer({
   directory = createDirectory(clerk),
   findUserName = createUserNames(clerk),
   isEmailSetUp = false,
+  isWorkerRunning,
   logger = false,
   now = () => new Date(),
   stripeServer,
@@ -65,7 +67,11 @@ export function buildServer({
   const log: Log = (level, message, details) => {
     server.log[level](details, message);
   };
-  const { close, ...backgroundWork } = connectToTemporal(temporal, { database, log });
+  const { close, ...backgroundWork } = connectToTemporal(temporal, {
+    database,
+    isWorkerRunning,
+    log,
+  });
   server.addHook('onClose', close);
   const billing =
     billingSettings === null
