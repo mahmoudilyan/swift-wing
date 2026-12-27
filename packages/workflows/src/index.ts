@@ -9,6 +9,7 @@ export type {
 export { areas } from './areas/areas.ts';
 export { collectActivities } from './areas/collect-activities.ts';
 export type { QueueActivities } from './areas/collect-activities.ts';
+export { cleanAudiences } from './audiences/clean-audiences.ts';
 export { createEnrichmentActivities } from './enrichment-activities.ts';
 export type {
   EnrichmentActivities,

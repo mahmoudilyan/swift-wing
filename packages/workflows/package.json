@@ -28,13 +28,17 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@swift-wing/connections": "workspace:*",
     "@swift-wing/database": "workspace:*",
     "@swift-wing/enrichment": "workspace:*",
+    "@swift-wing/shared": "workspace:*",
     "@temporalio/activity": "catalog:",
     "@temporalio/client": "catalog:",
-    "@temporalio/workflow": "catalog:"
+    "@temporalio/workflow": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
+    "@swift-wing/database-testing": "workspace:*",
     "@temporalio/testing": "catalog:",
     "@temporalio/worker": "catalog:",
     "@types/node": "catalog:",

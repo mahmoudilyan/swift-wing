@@ -15,7 +15,9 @@
   "dependencies": {
     "@clerk/fastify": "catalog:",
     "@fastify/multipart": "catalog:",
+    "@swift-wing/connections": "workspace:*",
     "@swift-wing/database": "workspace:*",
+    "@swift-wing/enrichment": "workspace:*",
     "@swift-wing/shared": "workspace:*",
     "@swift-wing/workflows": "workspace:*",
     "csv-parse": "catalog:",

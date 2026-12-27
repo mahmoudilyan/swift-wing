@@ -187,7 +187,7 @@ test('tells details people gave from those Swiftwing found, also in copies', asy
   ]);
 });
 
-test('reads 50,000 leads with less than two seconds of work', async () => {
+test('reads 50,000 leads within two seconds', async () => {
   const workspaceId = await createWorkspace(database);
   const list = await createList(workspaceId, []);
   const total = 50_000;
@@ -205,9 +205,8 @@ test('reads 50,000 leads with less than two seconds of work', async () => {
       })),
     );
   }
-  const started = process.cpuUsage();
+  const started = performance.now();
   const found = await readAll(workspaceId, list.sheetId, { limit: 10_000 });
   expect(found).toHaveLength(total);
-  const { user, system } = process.cpuUsage(started);
-  expect((user + system) / 1000).toBeLessThan(2000);
+  expect(performance.now() - started).toBeLessThan(2000);
 });
