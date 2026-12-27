@@ -28,6 +28,7 @@ import {
   workflowVersions,
   workspaces,
 } from '../schema/index.ts';
+import { addAudienceMember } from './audience-additions.ts';
 import { joinDigest } from './automation-digests.ts';
 import { readWorkflowLeads } from './automation-leads.ts';
 import type { WorkflowLead, WorkflowLeads } from './automation-leads.ts';
@@ -390,6 +391,23 @@ export async function findAccountFailure(
   return state === 'connected' ? undefined : state;
 }
 
+async function joinAudience(
+  transaction: Transaction,
+  { audienceId }: StepOf<'add_to_audience'>,
+  { enrollment: { workspaceId, workflowId, rowId }, lead }: Visit,
+): Promise<Decision> {
+  const heldBack = await findHeldBack(transaction, { workspaceId, lead });
+  if (heldBack !== undefined) {
+    return pass(heldBack);
+  }
+  if (audienceId === null) {
+    return fail('audience_deleted');
+  }
+  const addition = { workspaceId, audienceId, rowId, workflowId };
+  const outcome = await addAudienceMember(transaction, addition);
+  return outcome === 'audience_deleted' ? fail(outcome) : pass(outcome);
+}
+
 async function gather(
   transaction: Transaction,
   step: StepOf<'post_to_slack'>,
@@ -437,6 +455,8 @@ async function decide(
       return lookUp(transaction, step, visit);
     case 'change_list':
       return changeList(transaction, step, visit);
+    case 'add_to_audience':
+      return joinAudience(transaction, step, visit);
     case 'post_to_slack':
       return step.each === 'group' ? gather(transaction, step, visit) : { kind: 'send' };
     default:

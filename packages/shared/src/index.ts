@@ -1,3 +1,6 @@
+export * from './audience-contract.ts';
+export * from './audience-words.ts';
+export * from './connection-contract.ts';
 export { parseEnvironment } from './parse-environment.ts';
 export { findColumnProblems } from './find-column-problems.ts';
 export * from './sheet-contract.ts';

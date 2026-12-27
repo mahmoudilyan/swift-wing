@@ -34,7 +34,6 @@ import { openTestDatabase } from './open-test-database.ts';
 import { takeFirst } from './take-first.ts';
 
 const database = await openTestDatabase();
-const ignoreLeavers = { handleLeavers: () => Promise.resolve() };
 const minute = 60_000;
 
 function createLeads(total: number): TestLead[] {
@@ -65,6 +64,14 @@ async function createListening({
     );
   }
   return { ...workflow, list, definition, join };
+}
+
+async function breakDelivery() {
+  await database.execute(sql`create function break_off() returns trigger language plpgsql as $$
+    begin raise exception 'broken'; end $$`);
+  await database.execute(sql`create trigger break_off after update of delivered_at on events
+    for each row when (new.delivered_at is not null) execute function break_off()`);
+  return () => database.execute(sql`drop function break_off() cascade`);
 }
 
 test('starts each lead once when 20 dispatchers deliver at the same time', async () => {
@@ -99,19 +106,16 @@ test('starts everybody or nobody when delivering breaks off, and tries again lat
   const { workflowId, list } = await createListening();
   await joinList(database, list);
   const at = new Date();
-  await database.execute(sql`create function break_off() returns trigger language plpgsql as $$
-    begin raise exception 'broken'; end $$`);
-  await database.execute(sql`create trigger break_off after update of delivered_at on events
-    for each row when (new.delivered_at is not null) execute function break_off()`);
+  const repair = await breakDelivery();
 
-  const broken = await deliverNextEvent(database, { at, ...ignoreLeavers });
+  const broken = await deliverNextEvent(database, { at });
   expect(broken.status).toBe('retry');
   expect(await listEnrollments(database, workflowId)).toEqual([]);
-  expect(await deliverNextEvent(database, { at, ...ignoreLeavers })).toEqual({ status: 'none' });
+  expect(await deliverNextEvent(database, { at })).toEqual({ status: 'none' });
 
-  await database.execute(sql`drop trigger break_off on events`);
+  await repair();
   const later = new Date(at.getTime() + minute + 1000);
-  expect(await deliverNextEvent(database, { at: later, ...ignoreLeavers })).toMatchObject({
+  expect(await deliverNextEvent(database, { at: later })).toMatchObject({
     status: 'delivered',
     started: 3,
   });
@@ -124,16 +128,15 @@ test('gives up on an event after 10 tries', async () => {
     .insert(events)
     .values({ workspaceId, kind: 'lead_left_list', sheetId: list.sheetId, rowIds: list.rowIds })
     .returning({ id: events.id });
+  const repair = await breakDelivery();
   const statuses = [];
   let at = Date.now() + minute;
   for (let tries = 0; tries < 11; tries += 1) {
-    const { status } = await deliverNextEvent(database, {
-      at: new Date(at),
-      handleLeavers: () => Promise.reject(new Error('broken')),
-    });
+    const { status } = await deliverNextEvent(database, { at: new Date(at) });
     statuses.push(status);
     at += 2 ** tries * minute;
   }
+  await repair();
 
   expect(statuses).toEqual([...Array.from({ length: 9 }, () => 'retry'), 'failed', 'none']);
   const [saved] = await database

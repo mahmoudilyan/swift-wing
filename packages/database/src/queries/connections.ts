@@ -526,13 +526,6 @@ export async function findAccountProblem(
     : `${signedOut.length} accounts have signed out`;
 }
 
-export function listConnectionsToClose(database: Reader) {
-  return database
-    .select({ connectionId: connections.id })
-    .from(connections)
-    .where(eq(connections.status, 'closing'));
-}
-
 export function listConnectedAccounts(database: Reader, platform?: Platform) {
   const owner = database
     .select({ id: workspaces.id })

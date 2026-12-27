@@ -64,6 +64,12 @@ export const make = {
     type: 'call_webhook',
     url,
   }),
+  audience: (audienceId: string, removeWhenLeft = false): LeafStep => ({
+    ...id(),
+    type: 'add_to_audience',
+    audienceId,
+    removeWhenLeft,
+  }),
   addTo: (sheetId: string): LeafStep => ({ ...id(), type: 'change_list', action: 'add', sheetId }),
   takeOut: (sheetId: string): LeafStep => ({
     ...id(),
@@ -144,7 +150,7 @@ export function joinList(
 export async function deliverEvents(database: Database, at = new Date()) {
   const handled = [];
   for (;;) {
-    const event = await deliverNextEvent(database, { at, handleLeavers: () => Promise.resolve() });
+    const event = await deliverNextEvent(database, { at });
     if (event.status === 'none') {
       return handled;
     }

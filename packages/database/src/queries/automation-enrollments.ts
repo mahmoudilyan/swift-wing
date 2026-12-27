@@ -13,6 +13,7 @@ import {
   workspaces,
 } from '../schema/index.ts';
 import type { workflowStartKind } from '../schema/index.ts';
+import { removeLeavers } from './automation-leavers.ts';
 import { lockWorkflow, readVersion } from './automation-versions.ts';
 import type { LockedWorkflow, WorkflowReference } from './automation-versions.ts';
 import { isOneOf } from './id-lists.ts';
@@ -191,7 +192,6 @@ export type DeliveredEvent =
   | { status: 'too_deep'; eventId: string }
   | { status: 'retry' | 'failed'; eventId: string; error: unknown }
   | { status: 'none' };
-export type HandleEvent = (transaction: Transaction, event: EventRow) => Promise<void>;
 
 async function lockNextEvent(transaction: Transaction, at: Date) {
   const [event] = await transaction
@@ -229,7 +229,7 @@ async function delayEvent(database: Database, eventId: string, at: Date) {
 
 export async function deliverNextEvent(
   database: Database,
-  { at, handleLeavers }: { at: Date; handleLeavers: HandleEvent },
+  { at }: { at: Date },
 ): Promise<DeliveredEvent> {
   let eventId: string | undefined;
   try {
@@ -240,7 +240,7 @@ export async function deliverNextEvent(
       }
       eventId = event.id;
       if (event.kind === 'lead_left_list') {
-        await handleLeavers(transaction, event);
+        await removeLeavers(transaction, event);
       }
       const isTooDeep = event.depth >= maximumDepth && startKinds[event.kind] !== undefined;
       const started = isTooDeep ? 0 : await enrollFromEvent(transaction, event);
