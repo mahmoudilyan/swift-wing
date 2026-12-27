@@ -31,8 +31,15 @@ export { claimDataSource, readDataSource, reportDataSourceProblem } from './quer
 export type { DataSourceClaim, DataSourceProblem } from './queries/data-source.ts';
 export { recordEvents } from './queries/events.ts';
 export type { EventCause, NewEvent } from './queries/events.ts';
-export { findImportPage, importSheet } from './queries/imports.ts';
-export type { SheetImport } from './queries/imports.ts';
+export type { ImportRejection, ImportRow } from './queries/choose-import-rows.ts';
+export {
+  findImportPage,
+  findImportResult,
+  findLeftOutRows,
+  forgetLeftOutRows,
+  importLeads,
+} from './queries/imports.ts';
+export type { ImportTarget, LeadImport, LeadImportResult } from './queries/imports.ts';
 export { recoverLookup, releaseLookup, reserveLookup, settleLookup } from './queries/lookups.ts';
 export type {
   LookupAnswer,

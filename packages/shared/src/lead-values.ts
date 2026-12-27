@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { countries, otherCountryNames } from './countries.ts';
 
-const blankMarkers = new Set(['', '-', 'n/a', 'na', 'none', 'null']);
+export const blankMarkers: readonly string[] = ['', '-', 'n/a', 'na', 'none', 'null'];
 const companyForms = new Set(
   'gmbh ag kg se co inc llc ltd limited corp corporation plc sa sas sarl srl spa bv nv ab as oy'.split(
     ' ',
@@ -12,7 +12,7 @@ const longestEmail = 254;
 const emailSchema = z.email().max(longestEmail);
 
 export function isBlank(value: string) {
-  return blankMarkers.has(value.trim().toLowerCase());
+  return blankMarkers.includes(value.trim().toLowerCase());
 }
 
 export function foldText(value: string) {

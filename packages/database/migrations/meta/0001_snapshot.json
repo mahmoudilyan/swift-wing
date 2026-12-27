@@ -88,14 +88,8 @@
           "name": "attempts_run_id_row_id_run_cells_run_id_row_id_fk",
           "tableFrom": "attempts",
           "tableTo": "run_cells",
-          "columnsFrom": [
-            "run_id",
-            "row_id"
-          ],
-          "columnsTo": [
-            "run_id",
-            "row_id"
-          ],
+          "columnsFrom": ["run_id", "row_id"],
+          "columnsTo": ["run_id", "row_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -103,14 +97,8 @@
           "name": "attempts_run_id_lookup_id_lookups_run_id_id_fk",
           "tableFrom": "attempts",
           "tableTo": "lookups",
-          "columnsFrom": [
-            "run_id",
-            "lookup_id"
-          ],
-          "columnsTo": [
-            "run_id",
-            "id"
-          ],
+          "columnsFrom": ["run_id", "lookup_id"],
+          "columnsTo": ["run_id", "id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -118,12 +106,7 @@
       "compositePrimaryKeys": {
         "attempts_run_id_row_id_pass_position_pk": {
           "name": "attempts_run_id_row_id_pass_position_pk",
-          "columns": [
-            "run_id",
-            "row_id",
-            "pass",
-            "position"
-          ]
+          "columns": ["run_id", "row_id", "pass", "position"]
         }
       },
       "uniqueConstraints": {},
@@ -255,14 +238,8 @@
           "name": "enriched_cells_sheet_id_row_id_sheet_rows_sheet_id_id_fk",
           "tableFrom": "enriched_cells",
           "tableTo": "sheet_rows",
-          "columnsFrom": [
-            "sheet_id",
-            "row_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "row_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -270,14 +247,8 @@
           "name": "enriched_cells_sheet_id_column_id_sheet_columns_sheet_id_id_fk",
           "tableFrom": "enriched_cells",
           "tableTo": "sheet_columns",
-          "columnsFrom": [
-            "sheet_id",
-            "column_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "column_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -285,14 +256,8 @@
           "name": "enriched_cells_sheet_id_run_id_runs_sheet_id_id_fk",
           "tableFrom": "enriched_cells",
           "tableTo": "runs",
-          "columnsFrom": [
-            "sheet_id",
-            "run_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "run_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -300,14 +265,8 @@
           "name": "enriched_cells_sheet_id_value_run_id_runs_sheet_id_id_fk",
           "tableFrom": "enriched_cells",
           "tableTo": "runs",
-          "columnsFrom": [
-            "sheet_id",
-            "value_run_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "value_run_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -315,10 +274,7 @@
       "compositePrimaryKeys": {
         "enriched_cells_row_id_column_id_pk": {
           "name": "enriched_cells_row_id_column_id_pk",
-          "columns": [
-            "row_id",
-            "column_id"
-          ]
+          "columns": ["row_id", "column_id"]
         }
       },
       "uniqueConstraints": {},
@@ -501,12 +457,8 @@
           "name": "lookups_run_id_runs_id_fk",
           "tableFrom": "lookups",
           "tableTo": "runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -516,20 +468,12 @@
         "lookups_runId_id_unique": {
           "name": "lookups_runId_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "run_id",
-            "id"
-          ]
+          "columns": ["run_id", "id"]
         },
         "lookups_runId_endpointId_inputHash_pass_unique": {
           "name": "lookups_runId_endpointId_inputHash_pass_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "run_id",
-            "endpoint_id",
-            "input_hash",
-            "pass"
-          ]
+          "columns": ["run_id", "endpoint_id", "input_hash", "pass"]
         }
       },
       "policies": {},
@@ -716,14 +660,8 @@
           "name": "run_cells_sheet_id_run_id_runs_sheet_id_id_fk",
           "tableFrom": "run_cells",
           "tableTo": "runs",
-          "columnsFrom": [
-            "sheet_id",
-            "run_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "run_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -731,14 +669,8 @@
           "name": "run_cells_sheet_id_row_id_sheet_rows_sheet_id_id_fk",
           "tableFrom": "run_cells",
           "tableTo": "sheet_rows",
-          "columnsFrom": [
-            "sheet_id",
-            "row_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "row_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -746,14 +678,8 @@
           "name": "run_cells_sheet_id_held_column_id_sheet_columns_sheet_id_id_fk",
           "tableFrom": "run_cells",
           "tableTo": "sheet_columns",
-          "columnsFrom": [
-            "sheet_id",
-            "held_column_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "held_column_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -761,10 +687,7 @@
       "compositePrimaryKeys": {
         "run_cells_run_id_row_id_pk": {
           "name": "run_cells_run_id_row_id_pk",
-          "columns": [
-            "run_id",
-            "row_id"
-          ]
+          "columns": ["run_id", "row_id"]
         }
       },
       "uniqueConstraints": {},
@@ -801,12 +724,8 @@
           "name": "run_prices_run_id_runs_id_fk",
           "tableFrom": "run_prices",
           "tableTo": "runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -814,10 +733,7 @@
       "compositePrimaryKeys": {
         "run_prices_run_id_endpoint_id_pk": {
           "name": "run_prices_run_id_endpoint_id_pk",
-          "columns": [
-            "run_id",
-            "endpoint_id"
-          ]
+          "columns": ["run_id", "endpoint_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1001,12 +917,8 @@
           "name": "runs_sheet_id_sheets_id_fk",
           "tableFrom": "runs",
           "tableTo": "sheets",
-          "columnsFrom": [
-            "sheet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheet_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1014,14 +926,8 @@
           "name": "runs_sheet_id_version_id_waterfall_versions_sheet_id_id_fk",
           "tableFrom": "runs",
           "tableTo": "waterfall_versions",
-          "columnsFrom": [
-            "sheet_id",
-            "version_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "version_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1029,14 +935,8 @@
           "name": "runs_sheet_id_column_id_sheet_columns_sheet_id_id_fk",
           "tableFrom": "runs",
           "tableTo": "sheet_columns",
-          "columnsFrom": [
-            "sheet_id",
-            "column_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "column_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1046,10 +946,7 @@
         "runs_sheetId_id_unique": {
           "name": "runs_sheetId_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "sheet_id",
-            "id"
-          ]
+          "columns": ["sheet_id", "id"]
         }
       },
       "policies": {},
@@ -1094,12 +991,8 @@
           "name": "import_rejections_import_id_imports_id_fk",
           "tableFrom": "import_rejections",
           "tableTo": "imports",
-          "columnsFrom": [
-            "import_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["import_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1107,10 +1000,7 @@
       "compositePrimaryKeys": {
         "import_rejections_import_id_line_number_pk": {
           "name": "import_rejections_import_id_line_number_pk",
-          "columns": [
-            "import_id",
-            "line_number"
-          ]
+          "columns": ["import_id", "line_number"]
         }
       },
       "uniqueConstraints": {},
@@ -1183,12 +1073,8 @@
           "name": "imports_sheet_id_sheets_id_fk",
           "tableFrom": "imports",
           "tableTo": "sheets",
-          "columnsFrom": [
-            "sheet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheet_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1275,12 +1161,8 @@
           "name": "sheet_columns_sheet_id_sheets_id_fk",
           "tableFrom": "sheet_columns",
           "tableTo": "sheets",
-          "columnsFrom": [
-            "sheet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheet_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1290,18 +1172,12 @@
         "sheet_columns_sheetId_key_unique": {
           "name": "sheet_columns_sheetId_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "sheet_id",
-            "key"
-          ]
+          "columns": ["sheet_id", "key"]
         },
         "sheet_columns_sheetId_id_unique": {
           "name": "sheet_columns_sheetId_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "sheet_id",
-            "id"
-          ]
+          "columns": ["sheet_id", "id"]
         }
       },
       "policies": {},
@@ -1394,12 +1270,8 @@
           "name": "sheet_rows_sheet_id_sheets_id_fk",
           "tableFrom": "sheet_rows",
           "tableTo": "sheets",
-          "columnsFrom": [
-            "sheet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheet_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1409,10 +1281,7 @@
         "sheet_rows_sheetId_id_unique": {
           "name": "sheet_rows_sheetId_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "sheet_id",
-            "id"
-          ]
+          "columns": ["sheet_id", "id"]
         }
       },
       "policies": {},
@@ -1491,12 +1360,8 @@
           "name": "sheets_workspace_id_workspaces_id_fk",
           "tableFrom": "sheets",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1558,14 +1423,8 @@
           "name": "waterfall_inputs_sheet_id_version_id_waterfall_versions_sheet_id_id_fk",
           "tableFrom": "waterfall_inputs",
           "tableTo": "waterfall_versions",
-          "columnsFrom": [
-            "sheet_id",
-            "version_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "version_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1573,14 +1432,8 @@
           "name": "waterfall_inputs_sheet_id_column_id_sheet_columns_sheet_id_id_fk",
           "tableFrom": "waterfall_inputs",
           "tableTo": "sheet_columns",
-          "columnsFrom": [
-            "sheet_id",
-            "column_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "column_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1588,10 +1441,7 @@
       "compositePrimaryKeys": {
         "waterfall_inputs_version_id_name_pk": {
           "name": "waterfall_inputs_version_id_name_pk",
-          "columns": [
-            "version_id",
-            "name"
-          ]
+          "columns": ["version_id", "name"]
         }
       },
       "uniqueConstraints": {},
@@ -1655,12 +1505,8 @@
           "name": "waterfall_steps_version_id_waterfall_versions_id_fk",
           "tableFrom": "waterfall_steps",
           "tableTo": "waterfall_versions",
-          "columnsFrom": [
-            "version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["version_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1668,20 +1514,14 @@
       "compositePrimaryKeys": {
         "waterfall_steps_version_id_position_pk": {
           "name": "waterfall_steps_version_id_position_pk",
-          "columns": [
-            "version_id",
-            "position"
-          ]
+          "columns": ["version_id", "position"]
         }
       },
       "uniqueConstraints": {
         "waterfall_steps_versionId_endpointId_unique": {
           "name": "waterfall_steps_versionId_endpointId_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "version_id",
-            "endpoint_id"
-          ]
+          "columns": ["version_id", "endpoint_id"]
         }
       },
       "policies": {},
@@ -1768,12 +1608,8 @@
           "name": "waterfall_versions_sheet_id_sheets_id_fk",
           "tableFrom": "waterfall_versions",
           "tableTo": "sheets",
-          "columnsFrom": [
-            "sheet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheet_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1781,14 +1617,8 @@
           "name": "waterfall_versions_sheet_id_column_id_sheet_columns_sheet_id_id_fk",
           "tableFrom": "waterfall_versions",
           "tableTo": "sheet_columns",
-          "columnsFrom": [
-            "sheet_id",
-            "column_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "column_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1796,14 +1626,8 @@
           "name": "waterfall_versions_sheet_id_condition_column_id_sheet_columns_sheet_id_id_fk",
           "tableFrom": "waterfall_versions",
           "tableTo": "sheet_columns",
-          "columnsFrom": [
-            "sheet_id",
-            "condition_column_id"
-          ],
-          "columnsTo": [
-            "sheet_id",
-            "id"
-          ],
+          "columnsFrom": ["sheet_id", "condition_column_id"],
+          "columnsTo": ["sheet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1813,18 +1637,12 @@
         "waterfall_versions_sheetId_id_unique": {
           "name": "waterfall_versions_sheetId_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "sheet_id",
-            "id"
-          ]
+          "columns": ["sheet_id", "id"]
         },
         "waterfall_versions_columnId_number_unique": {
           "name": "waterfall_versions_columnId_number_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "column_id",
-            "number"
-          ]
+          "columns": ["column_id", "number"]
         }
       },
       "policies": {},
@@ -1877,12 +1695,8 @@
           "name": "workspace_usage_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_usage",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1890,10 +1704,7 @@
       "compositePrimaryKeys": {
         "workspace_usage_workspace_id_month_pk": {
           "name": "workspace_usage_workspace_id_month_pk",
-          "columns": [
-            "workspace_id",
-            "month"
-          ]
+          "columns": ["workspace_id", "month"]
         }
       },
       "uniqueConstraints": {},
@@ -1954,9 +1765,7 @@
         "workspaces_clerkOrganizationId_unique": {
           "name": "workspaces_clerkOrganizationId_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "clerk_organization_id"
-          ]
+          "columns": ["clerk_organization_id"]
         }
       },
       "policies": {},
@@ -1986,34 +1795,17 @@
     "public.cell_status": {
       "name": "cell_status",
       "schema": "public",
-      "values": [
-        "queued",
-        "running",
-        "found",
-        "not_found",
-        "error",
-        "skipped"
-      ]
+      "values": ["queued", "running", "found", "not_found", "error", "skipped"]
     },
     "public.cost_source": {
       "name": "cost_source",
       "schema": "public",
-      "values": [
-        "treg",
-        "assumed"
-      ]
+      "values": ["treg", "assumed"]
     },
     "public.lookup_status": {
       "name": "lookup_status",
       "schema": "public",
-      "values": [
-        "waiting",
-        "in_progress",
-        "found",
-        "not_found",
-        "failed",
-        "unknown"
-      ]
+      "values": ["waiting", "in_progress", "found", "not_found", "failed", "unknown"]
     },
     "public.pause_reason": {
       "name": "pause_reason",
@@ -2029,10 +1821,7 @@
     "public.run_kind": {
       "name": "run_kind",
       "schema": "public",
-      "values": [
-        "full",
-        "test"
-      ]
+      "values": ["full", "test"]
     },
     "public.run_status": {
       "name": "run_status",
@@ -2051,47 +1840,27 @@
     "public.verification": {
       "name": "verification",
       "schema": "public",
-      "values": [
-        "verified",
-        "unverified",
-        "no_status"
-      ]
+      "values": ["verified", "unverified", "no_status"]
     },
     "public.column_kind": {
       "name": "column_kind",
       "schema": "public",
-      "values": [
-        "text",
-        "waterfall"
-      ]
+      "values": ["text", "waterfall"]
     },
     "public.charge_basis": {
       "name": "charge_basis",
       "schema": "public",
-      "values": [
-        "lookup",
-        "result"
-      ]
+      "values": ["lookup", "result"]
     },
     "public.condition_operator": {
       "name": "condition_operator",
       "schema": "public",
-      "values": [
-        "is_empty",
-        "is_not_empty",
-        "equals",
-        "contains"
-      ]
+      "values": ["is_empty", "is_not_empty", "equals", "contains"]
     },
     "public.output_kind": {
       "name": "output_kind",
       "schema": "public",
-      "values": [
-        "work_email",
-        "phone_number",
-        "company_domain",
-        "job_title"
-      ]
+      "values": ["work_email", "phone_number", "company_domain", "job_title"]
     }
   },
   "schemas": {},

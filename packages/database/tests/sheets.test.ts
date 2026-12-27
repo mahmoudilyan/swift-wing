@@ -4,10 +4,10 @@ import {
   ensureWorkspace,
   findImportPage,
   findSheetPage,
-  importSheet,
   listSheets,
 } from '../src/index.ts';
 import { sheets } from '../src/schema/index.ts';
+import { importTestFile } from './import-file.ts';
 import { openTestDatabase } from './open-test-database.ts';
 
 const database = await openTestDatabase();
@@ -22,20 +22,6 @@ function createWorkspace() {
     monthlyAllowanceMicros: null,
   });
 }
-
-const leads = {
-  name: 'Spring leads',
-  fileName: 'leads.csv',
-  columns: ['Name', 'Company'],
-  rows: [
-    ['Judith Whitlock', 'Alder & Rowe'],
-    ['Sanaa Rahimi', ''],
-  ],
-  rejections: [
-    { lineNumber: 4, reason: 'It has 1 value, but the header has 2.' },
-    { lineNumber: 9, reason: 'It has 3 values, but the header has 2.' },
-  ],
-};
 
 test('gives simultaneous first requests of an organization one workspace', async () => {
   const workspace = { clerkOrganizationId: 'org_shared', monthlyAllowanceMicros: 10_000_000 };
@@ -62,63 +48,10 @@ test('creates an empty table', async () => {
   ).toBeUndefined();
 });
 
-test('imports columns, rows and rejections', async () => {
-  const workspaceId = await createWorkspace();
-  const sheetId = await importSheet(database, { workspaceId, ...leads });
-
-  expect(
-    await findSheetPage(database, { workspaceId, sheetId, page: 1, pageSize: 100 }),
-  ).toMatchObject({
-    name: 'Spring leads',
-    columns: [
-      { key: 1, name: 'Name' },
-      { key: 2, name: 'Company' },
-    ],
-    rows: [
-      { values: { 1: 'Judith Whitlock', 2: 'Alder & Rowe' } },
-      { values: { 1: 'Sanaa Rahimi' } },
-    ],
-    rowCount: 2,
-  });
-  expect(await findImportPage(database, { workspaceId, sheetId, page: 2, pageSize: 1 })).toEqual({
-    sheetName: 'Spring leads',
-    fileName: 'leads.csv',
-    importedCount: 2,
-    rejectedCount: 2,
-    rejections: [leads.rejections[1]],
-  });
-});
-
-test('keeps the order of a large import across pages', async () => {
-  const workspaceId = await createWorkspace();
-  const rows = Array.from({ length: 12_000 }, (_, index) => [`Lead ${index + 1}`]);
-  const sheetId = await importSheet(database, {
-    ...leads,
-    workspaceId,
-    columns: ['Name'],
-    rows,
-  });
-  const page = await findSheetPage(database, { workspaceId, sheetId, page: 60, pageSize: 200 });
-
-  expect(page?.rowCount).toBe(12_000);
-  expect(page?.rows.map(({ values }) => values['1'])).toEqual(rows.slice(-200).flat());
-});
-
-test('leaves nothing behind when an import fails', async () => {
-  const workspaceId = await createWorkspace();
-  const [rejection] = leads.rejections;
-  const repeatedLine = [rejection, rejection].filter((value) => value !== undefined);
-
-  await expect(
-    importSheet(database, { workspaceId, ...leads, rejections: repeatedLine }),
-  ).rejects.toThrow();
-  expect(await listSheets(database, workspaceId)).toEqual([]);
-});
-
 test('lists the tables of a workspace, newest first', async () => {
   const workspaceId = await createWorkspace();
   await createSheet(database, { workspaceId, name: 'Older' });
-  await importSheet(database, { workspaceId, ...leads });
+  await importTestFile(database, { workspaceId, name: 'Spring leads' });
 
   expect(await listSheets(database, workspaceId)).toMatchObject([
     { name: 'Spring leads', rowCount: 2 },
@@ -129,7 +62,7 @@ test('lists the tables of a workspace, newest first', async () => {
 test('hides a table from other workspaces and after deletion', async () => {
   const workspaceId = await createWorkspace();
   const otherWorkspaceId = await createWorkspace();
-  const sheetId = await importSheet(database, { workspaceId, ...leads });
+  const { listId: sheetId } = await importTestFile(database, { workspaceId, name: 'Spring leads' });
   const page = { page: 1, pageSize: 100 };
 
   expect(await listSheets(database, otherWorkspaceId)).toEqual([]);

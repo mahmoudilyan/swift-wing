@@ -54,6 +54,7 @@ export const errorSchema = z.object({
   error: z.string(),
   code: z.string().optional(),
   count: z.number().int().optional(),
+  ruleId: z.string().nullable().optional(),
 });
 
 export type ColumnChoice = z.output<typeof columnChoiceSchema>;
