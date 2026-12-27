@@ -1,5 +1,5 @@
 export { createDatabase } from './create-database.ts';
-export type { Database } from './create-database.ts';
+export type { Database, Transaction } from './create-database.ts';
 export { hideRowValues } from './hide-row-values.ts';
 export { migrateDatabase } from './migrate-database.ts';
 export {
@@ -17,6 +17,20 @@ export type {
   EnrichedCell,
   Lookup,
 } from './queries/cells.ts';
+export {
+  findCredits,
+  findUsage,
+  fitsAllowance,
+  lockCredits,
+  reserveSearchCredits,
+  settleSearchCredits,
+  workspaceAllowance,
+} from './queries/credits.ts';
+export type { CreditMonth, Credits } from './queries/credits.ts';
+export { claimDataSource, readDataSource, reportDataSourceProblem } from './queries/data-source.ts';
+export type { DataSourceClaim, DataSourceProblem } from './queries/data-source.ts';
+export { recordEvents } from './queries/events.ts';
+export type { EventCause, NewEvent } from './queries/events.ts';
 export { findImportPage, importSheet } from './queries/imports.ts';
 export type { SheetImport } from './queries/imports.ts';
 export { recoverLookup, releaseLookup, reserveLookup, settleLookup } from './queries/lookups.ts';
@@ -27,6 +41,8 @@ export type {
   LookupSettlement,
   Reservation,
 } from './queries/lookups.ts';
+export { recordNotice } from './queries/notices.ts';
+export type { NewNotice } from './queries/notices.ts';
 export { findRun, findWaterfall, listRunCells } from './queries/runs.ts';
 export type {
   CellStatus,
@@ -42,5 +58,5 @@ export type { PauseReason, RunStatus, RunStatusChange } from './queries/run-stat
 export { createSheet, findSheetPage, listSheets } from './queries/sheets.ts';
 export { startRun } from './queries/start-run.ts';
 export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
-export { findUsage, usageMonth } from './queries/usage.ts';
+export { usageMonth } from './queries/usage.ts';
 export { ensureWorkspace, findWorkspaceSummary } from './queries/workspaces.ts';

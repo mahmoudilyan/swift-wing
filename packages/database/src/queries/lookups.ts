@@ -2,11 +2,13 @@ import { and, asc, desc, eq, getTableColumns, inArray, ne, or, sql } from 'drizz
 import type { SQL } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../create-database.ts';
-import { attempts, lookups, runs, sheets, workspaceUsage } from '../schema/index.ts';
+import { attempts, lookups, runs, sheets } from '../schema/index.ts';
 import { hasCell } from './cells.ts';
 import type { Lookup } from './cells.ts';
+import { addUsage, fitsAllowance, lockCredits } from './credits.ts';
+import type { Credits } from './credits.ts';
 import { lockRun } from './run-status.ts';
-import { findUsage, lockUsage, usageMonth } from './usage.ts';
+import { lockUsage, usageMonth } from './usage.ts';
 
 export type LookupRequest = {
   workspaceId: string;
@@ -105,16 +107,11 @@ function isOver(limitMicros: number | null, money: Money, priceMicros: number) {
   );
 }
 
-async function fitsThisMonth(
+async function findRefusal(
   transaction: Transaction,
-  { workspaceId, priceMicros, at }: Pick<LookupRequest, 'workspaceId' | 'priceMicros' | 'at'>,
+  { runId, priceMicros }: LookupRequest,
+  credits: Credits,
 ) {
-  const usage = await findUsage(transaction, { workspaceId, at });
-  return usage !== undefined && !isOver(usage.allowanceMicros, usage, priceMicros);
-}
-
-async function findRefusal(transaction: Transaction, request: LookupRequest) {
-  const { runId, priceMicros } = request;
   const [run] = await transaction.select().from(runs).where(eq(runs.id, runId));
   if (run === undefined) {
     return 'not_found';
@@ -125,7 +122,7 @@ async function findRefusal(transaction: Transaction, request: LookupRequest) {
   if (isOver(run.spendingLimitMicros, run, priceMicros)) {
     return 'no_room';
   }
-  return (await fitsThisMonth(transaction, request)) ? undefined : 'no_allowance';
+  return fitsAllowance(credits, priceMicros) ? undefined : 'no_allowance';
 }
 
 async function insertAttempt(
@@ -173,13 +170,7 @@ async function addMoney(
   { workspaceId, runId, month }: { workspaceId: string; runId: string; month: string },
   { reservedMicros, spentMicros }: Money,
 ) {
-  await transaction
-    .update(workspaceUsage)
-    .set({
-      reservedMicros: sql`${workspaceUsage.reservedMicros} + ${reservedMicros}`,
-      spentMicros: sql`${workspaceUsage.spentMicros} + ${spentMicros}`,
-    })
-    .where(and(eq(workspaceUsage.workspaceId, workspaceId), eq(workspaceUsage.month, month)));
+  await addUsage(transaction, { workspaceId, month }, { reservedMicros, spentMicros });
   await transaction
     .update(runs)
     .set({
@@ -196,7 +187,7 @@ export function reserveLookup(database: Database, request: LookupRequest): Promi
     if (!(await hasCell(transaction, request))) {
       return { kind: 'not_found' };
     }
-    await lockUsage(transaction, { workspaceId, month });
+    const credits = await lockCredits(transaction, { workspaceId, month });
     await lockRun(transaction, runId);
     const tried = await findTriedLookup(transaction, request);
     const lookup = tried ?? (await findSharedLookup(transaction, request));
@@ -207,7 +198,7 @@ export function reserveLookup(database: Database, request: LookupRequest): Promi
       }
       return saved;
     }
-    const refusal = await findRefusal(transaction, request);
+    const refusal = await findRefusal(transaction, request, credits);
     if (refusal !== undefined) {
       return { kind: refusal };
     }

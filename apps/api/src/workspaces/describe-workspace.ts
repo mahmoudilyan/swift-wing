@@ -6,7 +6,7 @@ import type { WorkspaceSummary } from '@swift-wing/shared';
 type StoredSummary = NonNullable<Awaited<ReturnType<typeof findWorkspaceSummary>>>;
 
 function describeWorkspaceWithoutBilling() {
-  return { plan: null, boughtCredits: 0, canBuyCredits: false };
+  return { plan: null, canBuyCredits: false };
 }
 
 function findRenewalDate(at: Date) {
@@ -15,20 +15,21 @@ function findRenewalDate(at: Date) {
 
 export function describeWorkspace(
   id: string,
-  { name, hasActiveRun, spentMicros, allowanceMicros }: StoredSummary,
+  { name, hasActiveRun, spentMicros, allowanceMicros, monthlyMicros }: StoredSummary,
   at: Date,
 ): WorkspaceSummary {
-  const { plan, boughtCredits, canBuyCredits } = describeWorkspaceWithoutBilling();
+  const { plan, canBuyCredits } = describeWorkspaceWithoutBilling();
   const { used, left } = toCredits({ spentMicros, allowanceMicros });
-  const { left: monthly } = toCredits({ spentMicros: 0, allowanceMicros });
+  const { left: monthly } = toCredits({ spentMicros: 0, allowanceMicros: monthlyMicros });
+  const { left: total } = toCredits({ spentMicros: 0, allowanceMicros });
   return {
     id,
     name,
     plan,
     credits: {
       monthly,
-      total: monthly === null ? null : monthly + boughtCredits,
-      left: left === null ? null : left + boughtCredits,
+      total,
+      left,
       used,
       renewsOn: findRenewalDate(at),
     },

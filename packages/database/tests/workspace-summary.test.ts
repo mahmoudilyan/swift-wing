@@ -19,6 +19,9 @@ test('describes the name, the money of the month and the active runs', async () 
     reservedMicros: 0,
     spentMicros: 7000,
     allowanceMicros: null,
+    monthlyMicros: null,
+    boughtMicros: 0,
+    searchSpentMicros: 0,
   });
 });
 
