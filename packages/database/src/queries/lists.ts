@@ -184,6 +184,21 @@ export async function findList(
   return list;
 }
 
+function listIndustries(database: Database, workspaceId: string) {
+  const spellings = database
+    .selectDistinct({ industry: leads.industry })
+    .from(leads)
+    .where(and(eq(leads.workspaceId, workspaceId), isNotNull(leads.industry)))
+    .as('spellings');
+  return database
+    .selectDistinctOn([sql`lower(${spellings.industry})`], {
+      industry: sql<string>`${spellings.industry}`,
+    })
+    .from(spellings)
+    .orderBy(sql`lower(${spellings.industry})`, spellings.industry)
+    .limit(shownIndustries);
+}
+
 export async function findBuilderFacts(database: Database, workspaceId: string) {
   const [people, doNotContactCount, lists, industries] = await Promise.all([
     countLeadPeople(database, workspaceId),
@@ -199,14 +214,7 @@ export async function findBuilderFacts(database: Database, workspaceId: string) 
         ),
       )
       .orderBy(asc(sheets.name), asc(sheets.id)),
-    database
-      .selectDistinctOn([sql`lower(${leads.industry})`], {
-        industry: sql<string>`${leads.industry}`,
-      })
-      .from(leads)
-      .where(and(eq(leads.workspaceId, workspaceId), isNotNull(leads.industry)))
-      .orderBy(sql`lower(${leads.industry})`, leads.industry)
-      .limit(shownIndustries),
+    listIndustries(database, workspaceId),
   ]);
   return {
     ...people,
