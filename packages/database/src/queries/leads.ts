@@ -76,32 +76,38 @@ async function removeMissingRows(
   }
 }
 
-export async function indexRows(transaction: Transaction, request: RowsRequest): Promise<void> {
-  const { workspaceId, rowIds } = request;
-  const rows = await listIndexedRows(transaction, request);
-  await removeMissingRows(transaction, request, new Set(rows.map(({ rowId }) => rowId)));
-  if (rows.length === 0) {
-    return;
-  }
-  const checkedEmails = await saveEmailChecks(transaction, { workspaceId, rowIds });
-  const people = await resolvePeople(transaction, { workspaceId, keyedLeads: rows });
-  const records = rows.flatMap(({ rowId, sheetId, lead }) => {
-    const personId = people.get(rowId);
-    return personId === undefined
-      ? []
-      : [{ rowId, sheetId, workspaceId, personId, ...describeLead(lead) }];
-  });
-  const verified = await listVerifiedEmails(transaction, {
-    workspaceId,
-    emails: records.flatMap(({ workEmail }) => (workEmail === null ? [] : [workEmail])),
-  });
+type LeadRecord = Omit<typeof leads.$inferSelect, 'indexedAt'>;
+
+async function saveRecords(transaction: Transaction, records: readonly LeadRecord[]) {
+  const sent = sql`jsonb_to_recordset(${JSON.stringify(records)}::jsonb) as sent(
+    "rowId" uuid, "sheetId" uuid, "workspaceId" uuid, "personId" uuid, "name" text,
+    "company" text, "jobTitle" text, "companyDomain" text, "country" text, "industry" text,
+    "companySize" integer, "linkedinUrl" text, "workEmail" text, "phone" text,
+    "isEmailVerified" boolean
+  )`;
   await transaction
     .insert(leads)
-    .values(
-      records.map((record) => ({
-        ...record,
-        isEmailVerified: record.workEmail !== null && verified.has(record.workEmail),
-      })),
+    .select(
+      transaction
+        .select({
+          rowId: sql`sent."rowId"`.as('row_id'),
+          sheetId: sql`sent."sheetId"`.as('sheet_id'),
+          workspaceId: sql`sent."workspaceId"`.as('workspace_id'),
+          personId: sql`sent."personId"`.as('person_id'),
+          name: sql`sent."name"`.as('name'),
+          company: sql`sent."company"`.as('company'),
+          jobTitle: sql`sent."jobTitle"`.as('job_title'),
+          companyDomain: sql`sent."companyDomain"`.as('company_domain'),
+          country: sql`sent."country"`.as('country'),
+          industry: sql`sent."industry"`.as('industry'),
+          companySize: sql`sent."companySize"`.as('company_size'),
+          linkedinUrl: sql`sent."linkedinUrl"`.as('linkedin_url'),
+          workEmail: sql`sent."workEmail"`.as('work_email'),
+          phone: sql`sent."phone"`.as('phone'),
+          isEmailVerified: sql`sent."isEmailVerified"`.as('is_email_verified'),
+          indexedAt: sql`now()`.as('indexed_at'),
+        })
+        .from(sent),
     )
     .onConflictDoUpdate({
       target: leads.rowId,
@@ -121,6 +127,34 @@ export async function indexRows(transaction: Transaction, request: RowsRequest):
         indexedAt: sql`now()`,
       },
     });
+}
+
+export async function indexRows(transaction: Transaction, request: RowsRequest): Promise<void> {
+  const { workspaceId, rowIds } = request;
+  const rows = await listIndexedRows(transaction, request);
+  await removeMissingRows(transaction, request, new Set(rows.map(({ rowId }) => rowId)));
+  if (rows.length === 0) {
+    return;
+  }
+  const checkedEmails = await saveEmailChecks(transaction, { workspaceId, rowIds });
+  const people = await resolvePeople(transaction, { workspaceId, keyedLeads: rows });
+  const records = rows.flatMap(({ rowId, sheetId, lead }) => {
+    const personId = people.get(rowId);
+    return personId === undefined
+      ? []
+      : [{ rowId, sheetId, workspaceId, personId, ...describeLead(lead) }];
+  });
+  const verified = await listVerifiedEmails(transaction, {
+    workspaceId,
+    emails: records.flatMap(({ workEmail }) => (workEmail === null ? [] : [workEmail])),
+  });
+  await saveRecords(
+    transaction,
+    records.map((record) => ({
+      ...record,
+      isEmailVerified: record.workEmail !== null && verified.has(record.workEmail),
+    })),
+  );
   await markCheckedLeads(transaction, { workspaceId, emails: checkedEmails });
   const optedOut = new Set(await listOptedOutRows(transaction, { rowIds }));
   for (const { keys } of rows.filter(({ rowId }) => optedOut.has(rowId))) {

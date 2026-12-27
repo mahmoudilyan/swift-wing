@@ -29,6 +29,12 @@ export {
 export type { CreditMonth, Credits } from './queries/credits.ts';
 export { claimDataSource, readDataSource, reportDataSourceProblem } from './queries/data-source.ts';
 export type { DataSourceClaim, DataSourceProblem } from './queries/data-source.ts';
+export {
+  addLeadsToDoNotContact,
+  addToDoNotContact,
+  countDoNotContact,
+  isDoNotContact,
+} from './queries/do-not-contact.ts';
 export { recordEvents } from './queries/events.ts';
 export type { EventCause, NewEvent } from './queries/events.ts';
 export type { ImportRejection, ImportRow } from './queries/choose-import-rows.ts';
@@ -40,6 +46,16 @@ export {
   importLeads,
 } from './queries/imports.ts';
 export type { ImportTarget, LeadImport, LeadImportResult } from './queries/imports.ts';
+export {
+  hasLeadChanges,
+  indexLeadChanges,
+  indexWorkspaceChanges,
+} from './queries/index-changes.ts';
+export { countLeadPeople, previewLeads } from './queries/lead-preview.ts';
+export { ensureFieldColumns, listColumns } from './queries/list-columns.ts';
+export type { ListColumn } from './queries/list-columns.ts';
+export { createLeadList } from './queries/live-lists.ts';
+export type { LeadListResult, NewLeadList } from './queries/live-lists.ts';
 export { recoverLookup, releaseLookup, reserveLookup, settleLookup } from './queries/lookups.ts';
 export type {
   LookupAnswer,
