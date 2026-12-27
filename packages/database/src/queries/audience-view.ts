@@ -1,6 +1,6 @@
 import { isBlank, syncPageSize } from '@swift-wing/shared';
 import type { AdPlatform, AudienceMatch, Platform, TargetState } from '@swift-wing/shared';
-import { and, asc, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
   audiences,
@@ -13,6 +13,7 @@ import {
 import type { SyncFailure } from './audience-targets.ts';
 import { readAudienceLeads } from './audience-leads.ts';
 import { readDataSource } from './data-source.ts';
+import { byName } from './by-name.ts';
 import { listColumns } from './list-columns.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
@@ -260,7 +261,7 @@ export async function listAudienceNames(database: Reader, workspaceId: string): 
     .select({ name: audiences.name })
     .from(audiences)
     .where(and(eq(audiences.workspaceId, workspaceId), isNull(audiences.deletedAt)))
-    .orderBy(asc(audiences.name));
+    .orderBy(byName(audiences.name));
   return found.map(({ name }) => name);
 }
 

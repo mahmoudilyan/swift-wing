@@ -4,6 +4,7 @@ import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { leads, sheets, sheetStats } from '../schema/index.ts';
 import { cancelSheetBuild } from './build-status.ts';
+import { byName } from './by-name.ts';
 import { countDoNotContact } from './do-not-contact.ts';
 import { endSheetRuns } from './run-control.ts';
 import { countLeadPeople } from './lead-preview.ts';
@@ -198,14 +199,14 @@ export async function findBuilderFacts(database: Database, workspaceId: string) 
           isNull(sheets.deletedAt),
         ),
       )
-      .orderBy(asc(sheets.name), asc(sheets.id)),
+      .orderBy(byName(sheets.name), asc(sheets.id)),
     database
       .selectDistinctOn([sql`lower(${leads.industry})`], {
         industry: sql<string>`${leads.industry}`,
       })
       .from(leads)
       .where(and(eq(leads.workspaceId, workspaceId), isNotNull(leads.industry)))
-      .orderBy(sql`lower(${leads.industry})`, leads.industry)
+      .orderBy(sql`lower(${leads.industry})`, byName(leads.industry))
       .limit(shownIndustries),
   ]);
   return {

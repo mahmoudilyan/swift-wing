@@ -2,6 +2,7 @@ import type { ListUses } from '@swift-wing/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { audiences, workflows, workflowUses, workflowVersions } from '../schema/index.ts';
+import { byName } from './by-name.ts';
 
 type ListReference = { workspaceId: string; sheetId: string };
 
@@ -20,7 +21,7 @@ export async function findListUses(
           isNull(audiences.deletedAt),
         ),
       )
-      .orderBy(audiences.name, audiences.id),
+      .orderBy(byName(audiences.name), audiences.id),
     database
       .select({ name: workflows.name })
       .from(workflows)
@@ -40,7 +41,7 @@ export async function findListUses(
         ),
       )
       .where(and(eq(workflows.workspaceId, workspaceId), isNull(workflows.deletedAt)))
-      .orderBy(workflows.name, workflows.id),
+      .orderBy(byName(workflows.name), workflows.id),
   ]);
   return {
     audiences: usingAudiences.map(({ name }) => name),
