@@ -119,6 +119,22 @@ describe('LinkedIn details', () => {
     expect(convert(toLinkedinDetails, { name: 'Ada Lovelace', company: 'Engines' })).toBeDefined();
   });
 
+  test('never hold a readable email', () => {
+    const work = { name: 'Ada Lovelace', company: 'Engines', email: 'ada@example.com' };
+    for (const change of [
+      { name: 'Ada ada@example.com' },
+      { name: 'Ada (ada@example.com) Lovelace' },
+      { company: 'ada@example.com' },
+      { jobTitle: 'Founder, ada@example.com' },
+    ]) {
+      const details = convert(toLinkedinDetails, { ...work, ...change });
+      expect(details?.emailHash).toBe(hashDetail('ada@example.com'));
+      expect(JSON.stringify(details)).not.toContain('@');
+    }
+    const titled = convert(toLinkedinDetails, { ...work, jobTitle: 'ada@example.com' });
+    expect(titled).toMatchObject({ firstName: 'Ada', company: 'Engines', jobTitle: undefined });
+  });
+
   test('keep to the lengths LinkedIn takes', () => {
     const details = convert(toLinkedinDetails, {
       name: 'Ada Lovelace',

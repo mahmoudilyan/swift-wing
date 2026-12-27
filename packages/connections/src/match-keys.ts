@@ -9,6 +9,7 @@ export type MatchWays = { email: boolean; phone: boolean; nameAndCompany: boolea
 
 const emailSchema = z.email();
 const googleMailDomains = new Set(['gmail.com', 'googlemail.com']);
+const readableEmail = /[^\s@]@[^\s@]/;
 const limits = { name: 35, company: 50, jobTitle: 100 };
 
 export function hashDetail(value: string) {
@@ -61,9 +62,14 @@ export function splitPersonName(name: string | undefined) {
   return firstName === '' ? undefined : { firstName, lastName };
 }
 
+function cleanWithoutEmail(value: string | undefined) {
+  const text = clean(value);
+  return readableEmail.test(text) ? '' : text;
+}
+
 function readNameAndCompany(lead: LeadDetails) {
-  const name = splitPersonName(lead.name);
-  const company = shorten(clean(lead.company), limits.company);
+  const name = splitPersonName(cleanWithoutEmail(lead.name));
+  const company = shorten(cleanWithoutEmail(lead.company), limits.company);
   if (!name || company === '') return undefined;
   const isTooLong = [name.firstName, name.lastName].some(
     (part) => Array.from(part).length > limits.name,
@@ -72,7 +78,7 @@ function readNameAndCompany(lead: LeadDetails) {
   return {
     ...name,
     company,
-    jobTitle: shorten(clean(lead.jobTitle), limits.jobTitle) || undefined,
+    jobTitle: shorten(cleanWithoutEmail(lead.jobTitle), limits.jobTitle) || undefined,
     countryCode: readCountry(lead.countryCode),
   };
 }
