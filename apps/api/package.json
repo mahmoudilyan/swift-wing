@@ -18,6 +18,7 @@
     "@clerk/fastify": "catalog:",
     "@fastify/multipart": "catalog:",
     "@swift-wing/billing": "workspace:*",
+    "@swift-wing/connections": "workspace:*",
     "@swift-wing/database": "workspace:*",
     "@swift-wing/enrichment": "workspace:*",
     "@swift-wing/shared": "workspace:*",

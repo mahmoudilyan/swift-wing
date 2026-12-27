@@ -61,6 +61,8 @@ export type {
   ConnectionLog,
   SealedRecord,
 } from './connection-access.ts';
+export { revokeGrant } from './revoke-grant.ts';
+export type { Grant } from './revoke-grant.ts';
 export { withAccessToken } from './with-access-token.ts';
 export type { ConnectionStore, StoredConnection } from './with-access-token.ts';
 export { chooseWaitMs, splitIntoBatches } from './sending-limits.ts';
