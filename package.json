@@ -1,0 +1,43 @@
+{
+  "name": "swift-wing",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Open source lead enrichment with provider waterfalls",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mahmoudilyan/swift-wing.git"
+  },
+  "type": "module",
+  "packageManager": "pnpm@11.29.1",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "prepare": "husky",
+    "codegen": "pnpm --filter \"./packages/*\" run build && pnpm --filter @swift-wing/web run typegen",
+    "dev": "pnpm codegen && pnpm --recursive --parallel run dev",
+    "build": "pnpm --recursive run build",
+    "check:format": "prettier --check .",
+    "check:lint": "eslint --max-warnings 0 .",
+    "check:types": "tsc --noEmit && pnpm --recursive run typecheck",
+    "check:unit": "vitest run",
+    "check:e2e": "pnpm --filter @swift-wing/web run e2e",
+    "format": "prettier --write .",
+    "verify": "pnpm build && pnpm run \"/^check:/\""
+  },
+  "devDependencies": {
+    "@eslint/css": "catalog:",
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-check-file": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "husky": "catalog:",
+    "lint-staged": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  }
+}

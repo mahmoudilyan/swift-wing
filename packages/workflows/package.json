@@ -1,0 +1,40 @@
+{
+  "name": "@swift-wing/workflows",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Temporal workflows and activities for enrichment",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./workflows": {
+      "types": "./dist/workflows.d.ts",
+      "default": "./dist/workflows.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "dev": "tsc --project tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@swift-wing/enrichment": "workspace:*",
+    "@temporalio/activity": "catalog:",
+    "@temporalio/workflow": "catalog:"
+  },
+  "devDependencies": {
+    "@temporalio/testing": "catalog:",
+    "@temporalio/worker": "catalog:",
+    "@types/node": "catalog:",
+    "long": "catalog:",
+    "protobufjs": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
