@@ -64,8 +64,13 @@ const valueReaders: Readonly<Partial<Record<ListFilter, (value: string) => strin
 };
 
 function distinct(values: readonly string[]) {
-  const byKey = new Map(values.toReversed().map((value) => [value.toLowerCase(), value]));
-  return [...byKey.values()].reverse();
+  const seen = new Set<string>();
+  return values.filter((value) => {
+    const key = value.toLowerCase();
+    const isNew = !seen.has(key);
+    seen.add(key);
+    return isNew;
+  });
 }
 
 function hasSameValues(left: readonly string[], right: readonly string[]) {
