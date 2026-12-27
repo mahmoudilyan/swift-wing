@@ -6,7 +6,6 @@ import {
   ensureEnrichmentColumn,
   findRun,
   findWaterfall,
-  importSheet,
   listEnrichedCells,
   listLiveColumns,
   renameColumn,
@@ -22,6 +21,7 @@ import {
   rowAt,
   setLeadLimit,
 } from './enriched-list.ts';
+import { importTestFile, nameAndCompany, toRows } from './import-file.ts';
 import { openTestDatabase } from './open-test-database.ts';
 
 const database = await openTestDatabase();
@@ -79,17 +79,15 @@ test('adds one column per output, also when two people add it at once', async ()
 
 test('takes over an imported column and marks its values as typed in', async () => {
   const workspaceId = await createWorkspace(database);
-  const sheetId = await importSheet(database, {
+  const { listId: sheetId } = await importTestFile(database, {
     workspaceId,
-    name: 'Leads',
-    fileName: 'leads.csv',
-    columns: ['Name', 'Company', 'Role'],
-    rows: [
+    fileColumns: ['Name', 'Company', 'Role'],
+    targets: [...nameAndCompany, { kind: 'new', name: 'Role' }],
+    rows: toRows([
       ['Ada', 'Analytical', 'Owner'],
       ['Grace', 'Navy', '  '],
       ['Alan', 'Bletchley', ''],
-    ],
-    rejections: [],
+    ]),
   });
   const [name, company, role] = await listLiveColumns(database, sheetId);
   if (name === undefined || company === undefined || role === undefined) {

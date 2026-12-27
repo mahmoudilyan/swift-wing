@@ -212,8 +212,10 @@ test.each<{ selection: (list: EnrichedList) => LeadSelection; left: number[] }>(
   const recorded = await database
     .select({ kind: events.kind })
     .from(events)
-    .where(eq(events.sheetId, list.sheetId));
-  expect(recorded).toEqual(left.length === 5 ? [] : [{ kind: 'lead_left_list' }]);
+    .where(eq(events.sheetId, list.sheetId))
+    .orderBy(events.id);
+  const joined = { kind: 'lead_joined_list' };
+  expect(recorded).toEqual(left.length === 5 ? [joined] : [joined, { kind: 'lead_left_list' }]);
 });
 
 test('streams every selected lead once, in list order', async () => {

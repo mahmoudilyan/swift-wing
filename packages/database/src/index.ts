@@ -36,7 +36,6 @@ export {
   isDoNotContact,
 } from './queries/do-not-contact.ts';
 export { findListBuild } from './queries/build-status.ts';
-export { endSheetRuns } from './queries/end-sheet-runs.ts';
 export { recordEvents } from './queries/events.ts';
 export type { EventCause, NewEvent } from './queries/events.ts';
 export type { ImportRejection, ImportRow } from './queries/choose-import-rows.ts';
