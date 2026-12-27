@@ -30,6 +30,7 @@ async function createImport(database: Database, sheetId: string) {
   await database
     .insert(importRejections)
     .values({ importId: created.id, lineNumber: 7, reason: 'It has 1 value.' });
+  return created.id;
 }
 
 async function createFinishedRun(
@@ -97,18 +98,26 @@ async function createResult(
   });
 }
 
-export async function createFilledWorkspace(database: Database) {
-  const fixture = await createSheetFixture(database);
+export async function createFilledSheet(
+  database: Database,
+  options?: Parameters<typeof createSheetFixture>[1],
+) {
+  const fixture = await createSheetFixture(database, options);
   const [rowId] = fixture.rowIds;
   if (rowId === undefined) {
     throw new Error('The sheet has no rows');
   }
   const sheet = { ...fixture, rowId };
-  await createImport(database, sheet.sheetId);
+  const importId = await createImport(database, sheet.sheetId);
   const runId = await createFinishedRun(database, sheet);
   await createResult(database, { ...sheet, runId });
+  return { ...sheet, importId, runId };
+}
+
+export async function createFilledWorkspace(database: Database) {
+  const sheet = await createFilledSheet(database);
   await database
     .insert(workspaceUsage)
     .values({ workspaceId: sheet.workspaceId, month: '2026-12-01', spentMicros: 7000 });
-  return { ...sheet, runId };
+  return sheet;
 }
