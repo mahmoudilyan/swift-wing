@@ -8,5 +8,9 @@ test('the code of a sign-in never reaches the request log', () => {
   expect(readLoggedAddress('/Connect/meta/callback.data?code=secret')).toBe(
     '/Connect/meta/callback.data',
   );
-  expect(readLoggedAddress('/ads?platform=meta')).toBe('/ads?platform=meta');
+});
+
+test('what people search for never reaches the request log', () => {
+  expect(readLoggedAddress('/lists/1/rows?search=ada%40example.com')).toBe('/lists/1/rows');
+  expect(readLoggedAddress('/ads')).toBe('/ads');
 });

@@ -13,7 +13,7 @@ import { maximumFileSize } from '@swift-wing/shared';
 import { createResumePaidRuns } from '@swift-wing/workflows/client';
 import type { Log, TemporalSettings } from '@swift-wing/workflows/client';
 import fastify from 'fastify';
-import type { FastifyServerOptions } from 'fastify';
+import type { FastifyRequest, FastifyServerOptions } from 'fastify';
 import { answerError } from './answer-error.ts';
 import { registerAudienceRoutes } from './audiences/register-audience-routes.ts';
 import { registerWorkflowOptionRoutes } from './automations/register-workflow-option-routes.ts';
@@ -54,6 +54,21 @@ type BuildServerOptions = WorkspaceOptions & {
   webhooks?: WebhookSettings;
 };
 
+const requestSerializers = {
+  req: ({ host, ip, method, url }: FastifyRequest) => ({
+    method,
+    url: url.split('?', 1).join(''),
+    host,
+    remoteAddress: ip,
+  }),
+};
+
+function hideQueryValues(logger: NonNullable<FastifyServerOptions['logger']>) {
+  return logger === false
+    ? false
+    : { ...(logger === true ? {} : logger), serializers: requestSerializers };
+}
+
 export function buildServer({
   billing: billingSettings = null,
   clerk,
@@ -71,7 +86,7 @@ export function buildServer({
 }: BuildServerOptions) {
   const { database } = workspaceOptions;
   const requireWorkspace = createRequireWorkspace(workspaceOptions);
-  const server = fastify({ logger });
+  const server = fastify({ logger: hideQueryValues(logger) });
   const log: Log = (level, message, details) => {
     server.log[level](details, message);
   };

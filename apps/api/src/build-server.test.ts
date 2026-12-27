@@ -67,6 +67,14 @@ test('logs an unexpected failure without the query values, and hides it from the
   expect(logLines.join('')).not.toContain('org_example');
 });
 
+test('never logs what people search for', async () => {
+  await server.inject({ method: 'GET', url: '/lists?q=grace%40example.com' });
+
+  const lines = logLines.filter((line) => line.includes('incoming request'));
+  expect(lines.at(-1)).toContain('"url":"/lists"');
+  expect(logLines.join('')).not.toContain('grace');
+});
+
 const missingId = '00000000-0000-4000-8000-000000000000';
 
 test.each([
