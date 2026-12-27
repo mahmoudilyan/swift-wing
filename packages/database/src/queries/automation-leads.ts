@@ -10,6 +10,7 @@ import {
   sheetColumns,
   sheetRows,
   sheets,
+  workspaces,
 } from '../schema/index.ts';
 import { isOneOf } from './id-lists.ts';
 import { listColumns, readFieldKeys } from './list-columns.ts';
@@ -131,6 +132,7 @@ export async function readWorkflowLeads(
       isDeleted: isNotNull(sheets.deletedAt).mapWith(Boolean),
     })
     .from(sheets)
+    .innerJoin(workspaces, and(eq(workspaces.id, sheets.workspaceId), isNull(workspaces.deletedAt)))
     .where(and(eq(sheets.id, sheetId), eq(sheets.workspaceId, workspaceId)));
   if (list === undefined) {
     return undefined;

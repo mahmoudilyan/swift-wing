@@ -56,3 +56,18 @@ The queue `audiences` runs four workflows: `audienceSync` sends the changes of a
 - The people to send are chosen in Postgres. Sample data, people without a matching detail and people who asked not to be contacted are left out, and the last ones are removed even while the audience is paused.
 - Call platforms only through `withAccessToken` from `packages/connections`. It opens the stored token and refreshes it once, however many callers need it. A token never reaches the Temporal history or a log.
 - Jobs that run every minute pick up lost signals, changed lists, daily checks and sign-ins that ended. Daily jobs delete old records and encrypt secrets again after a change of the key.
+
+## Workflows that people build
+
+The queue `automations` runs four Temporal workflows: `automationDispatcher` looks for work, `automationEnrollment` takes one lead through its steps, `automationDigest` gathers leads for one Slack message, and `automationTest` rehearses a workflow with one lead. In code they are called automations, to keep them apart from the workflows of Temporal.
+
+Postgres decides everything. Temporal only decides when to look again, so a lost or repeated signal does no harm, and its history holds only IDs.
+
+- There is one dispatcher. It looks every 10 seconds, every 2 seconds while leads are being looked up, and at once after a signal. Several can run at the same time without starting a lead twice.
+- An event is delivered in one transaction together with the leads it starts. After 10 failed attempts it is given up, with an error in the log.
+- Workflows can start each other. The depth is counted from event to event, and stops at 5.
+- A lead finishes the version it started with. Saving a workflow adds a version and never changes an old one.
+- Before something is sent, the send is saved under its own ID. After a crash, a HubSpot contact or a webhook is sent again under the same ID. A Slack message is not, because Slack cannot recognize repeats. That lead fails instead, and a person decides.
+- A send without an answer is repeated for 24 hours.
+- Sample data and people who asked not to be contacted are held back right before sending. The leads still go on to the next step.
+- `automationTest` pays for real lookups, but has no activity that could send or change anything.

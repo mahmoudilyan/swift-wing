@@ -15,7 +15,7 @@ import type {
   WorkflowFailureDetail,
   WorkflowStep,
 } from '@swift-wing/shared';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   runCells,
@@ -26,7 +26,6 @@ import {
   workflowStepResults,
   workflows,
   workflowVersions,
-  workspaces,
 } from '../schema/index.ts';
 import { addAudienceMember } from './audience-additions.ts';
 import { joinDigest } from './automation-digests.ts';
@@ -92,19 +91,14 @@ export async function lockEnrollment(transaction: Transaction, enrollmentId: str
   return enrollment;
 }
 
-async function readFacts(
-  transaction: Transaction,
-  { batchId, versionId, workspaceId }: Enrollment,
-) {
+async function readFacts(transaction: Transaction, { batchId, versionId }: Enrollment) {
   const [facts] = await transaction
     .select({
       definition: workflowVersions.definition,
       depth: workflowBatches.depth,
-      isWorkspaceDeleted: sql`${workspaces.deletedAt} is not null`.mapWith(Boolean),
     })
     .from(workflowVersions)
     .innerJoin(workflowBatches, eq(workflowBatches.id, batchId))
-    .innerJoin(workspaces, eq(workspaces.id, workspaceId))
     .where(eq(workflowVersions.id, versionId));
   if (facts === undefined) {
     throw new Error('The version of an enrollment is missing');
@@ -496,7 +490,7 @@ async function walk(
   enrollment: Enrollment,
   options: StepOptions,
 ): Promise<OpenedStep> {
-  const { definition, depth, isWorkspaceDeleted } = await readFacts(transaction, enrollment);
+  const { definition, depth } = await readFacts(transaction, enrollment);
   let step = findStep(definition, enrollment.currentStepId ?? '');
   if (step === undefined) {
     await endEnrollment(transaction, {
@@ -506,9 +500,7 @@ async function walk(
     });
   }
   while (step !== undefined) {
-    const read = isWorkspaceDeleted
-      ? undefined
-      : await readEnrolledLead(transaction, enrollment, definition);
+    const read = await readEnrolledLead(transaction, enrollment, definition);
     if (read === undefined) {
       await endEnrollment(transaction, {
         enrollmentId: enrollment.id,

@@ -15,7 +15,13 @@ import {
   saveSend,
 } from '../src/index.ts';
 import type { SendAnswer } from '../src/index.ts';
-import { connections, dataSource, notices, workflowSends } from '../src/schema/index.ts';
+import {
+  connections,
+  dataSource,
+  notices,
+  workflowSends,
+  workspaces,
+} from '../src/schema/index.ts';
 import {
   countByStatus,
   createAutomation,
@@ -195,6 +201,31 @@ test('holds back sample data and people who may not be contacted at the last mom
     { outcome: 'do_not_contact' },
   ]);
   expect(await listResults(database, sample.workflowId)).toMatchObject([{ outcome: 'sample' }]);
+});
+
+test('sends nothing more for a workspace that was deleted while a send is repeated', async () => {
+  const lead = await startSend([make.webhook()]);
+  const { sendId } = await claimToSend(lead.stepResultId);
+  await save(lead.stepResultId, sendId, { status: 'not_sent' });
+  const group = await startDigest(2);
+  for (const { workspaceId } of [lead, group]) {
+    await database
+      .update(workspaces)
+      .set({ deletedAt: new Date() })
+      .where(eq(workspaces.id, workspaceId));
+  }
+
+  expect(await claim(lead.stepResultId)).toEqual({ kind: 'done' });
+  await openSteps(database, lead.workflowId);
+  expect(await listEnrollments(database, lead.workflowId)).toMatchObject([{ status: 'cancelled' }]);
+  const at = new Date(Date.now() + 6 * 60_000);
+  await closeDigest(database, { digestId: group.digestId, at });
+  const claimed = await claimDigest(database, {
+    digestId: group.digestId,
+    at,
+    platformsSetUp: everyPlatform,
+  });
+  expect(claimed.kind).toBe('done');
 });
 
 test('tells the workspace once a day about a workflow that fails', async () => {
