@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { leadFieldSchema, lookupOutputSchema } from './lead-fields.ts';
+import { leadSelectionSchema } from './lead-view.ts';
 import { nameSchema } from './sheet-contract.ts';
 import { accountStates, adPlatforms } from './workflow-context.ts';
 import { workflowDefinitionSchema } from './workflow-definition.ts';
@@ -142,7 +143,7 @@ export const sentAgainSchema = z.object({ sent: count, skipped: count });
 export const startWorkflowSchema = z.object({
   requestId: z.uuid(),
   sheetId: z.uuid(),
-  rowIds: z.array(z.uuid()).min(1).max(maximumHandStarts),
+  selection: leadSelectionSchema,
 });
 export const startedWorkflowSchema = z.object({ started: count, skipped: count });
 

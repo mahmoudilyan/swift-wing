@@ -292,7 +292,13 @@ export { findLead } from './queries/lead-detail.ts';
 export { listLiveColumns } from './queries/lead-filters.ts';
 export type { LiveColumn, SheetReference } from './queries/lead-filters.ts';
 export { findListHead, findListKind } from './queries/list-head.ts';
-export { deleteLeads, listLeads, listLeadsById, streamLeads } from './queries/list-rows.ts';
+export {
+  deleteLeads,
+  listLeads,
+  listLeadsById,
+  listSelectedLeads,
+  streamLeads,
+} from './queries/list-rows.ts';
 export {
   findLookup,
   listLookups,
