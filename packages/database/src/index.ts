@@ -55,7 +55,7 @@ export type {
 } from './queries/runs.ts';
 export { changeRunStatus } from './queries/run-status.ts';
 export type { PauseReason, RunStatus, RunStatusChange } from './queries/run-status.ts';
-export { createSheet, findSheetPage, listSheets } from './queries/sheets.ts';
+export { createSheet, findSheetPage, listSheets, purgeSheet } from './queries/sheets.ts';
 export { startRun } from './queries/start-run.ts';
 export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
 export { usageMonth } from './queries/usage.ts';
