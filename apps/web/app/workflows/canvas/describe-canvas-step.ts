@@ -61,8 +61,9 @@ function describeCounted(step: WorkflowStep, facts: CanvasFacts) {
   const count = isSaved ? formatNumber(reached) : undefined;
   if (failed > 0) {
     const share = `${formatNumber(failed)} of ${formatNumber(Math.max(reached, failed))}`;
-    const label = name(words.name, `${share} leads failed`);
-    return { ...words, note: `${share} refused`, count, state: 'failed' as const, label };
+    const note = `${share} refused`;
+    const label = name(words.name, note, `${formatCount(reached, 'lead')} this month`);
+    return { ...words, note, count, state: 'failed' as const, label };
   }
   const [problem] = problems.findOf(step.id);
   const leads = isSaved ? `${formatCount(reached, 'lead')} this month` : undefined;

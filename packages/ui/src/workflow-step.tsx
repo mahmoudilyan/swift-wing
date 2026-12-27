@@ -41,9 +41,9 @@ function StepParts({ icon, logo, name, note, count, state }: StepPartsProps) {
         <StepIcon icon={icon} logo={logo} state={state} />
       </span>
       <span className={classes['words']}>
-        <span className={classes['name']}>{name}</span>
+        <span className={classes['name']}>{name}</span>{' '}
         <span className={classes['note']}>{note}</span>
-      </span>
+      </span>{' '}
       {count !== undefined && <span className={classes['count']}>{count}</span>}
       {state === 'not-taken' && <VisuallyHidden>Not taken</VisuallyHidden>}
     </>

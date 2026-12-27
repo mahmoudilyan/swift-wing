@@ -10,7 +10,7 @@ import {
   ViewBar,
   VisuallyHidden,
 } from '@swift-wing/ui';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useNavigation } from 'react-router';
 import { loadFromApi } from '../../call-api.server.ts';
 import { PageBody } from '../../components/page-body.tsx';
 import { PageLinks } from '../../components/page-links.tsx';
@@ -52,6 +52,13 @@ export async function loader(args: Route.LoaderArgs) {
   return { loaded, loadedAt: new Date().toISOString(), query, setUp, view };
 }
 
+function useWantedView(view: WorkflowView) {
+  const { location } = useNavigation();
+  return location?.pathname === '/workflows'
+    ? readWorkflowView(new URLSearchParams(location.search))
+    : view;
+}
+
 function NothingFound({ onClear, view }: { onClear: () => void; view: WorkflowView }) {
   const hasSearch = view.search !== '';
   return (
@@ -77,6 +84,7 @@ function describeTotals({ inUse, total }: WorkflowList) {
 export default function Workflows({ loaderData }: Route.ComponentProps) {
   const { loaded, loadedAt, query, setUp, view } = loaderData;
   const navigate = useNavigate();
+  const wanted = useWantedView(view);
   const clock = useClock(loadedAt);
   const { refresh, value } = useLive({
     loaded,
@@ -89,7 +97,7 @@ export default function Workflows({ loaderData }: Route.ComponentProps) {
   useTitleFocus(view.page);
 
   function change(next: Partial<WorkflowView>) {
-    const changed = writeWorkflowView({ ...view, page: 1, ...next });
+    const changed = writeWorkflowView({ ...wanted, page: 1, ...next });
     void navigate({ search: changed.toString() }, { replace: true, preventScrollReset: true });
   }
 
@@ -138,7 +146,7 @@ export default function Workflows({ loaderData }: Route.ComponentProps) {
             }}
           />
           <WorkflowFilter
-            states={view.states}
+            states={wanted.states}
             onChange={(states) => {
               change({ states });
             }}

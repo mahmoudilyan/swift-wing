@@ -15,6 +15,7 @@
 @media (max-width: 47.99em) {
   .root {
     position: static;
+    z-index: auto;
     border-top: 0;
   }
 }

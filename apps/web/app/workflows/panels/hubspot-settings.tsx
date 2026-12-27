@@ -23,6 +23,10 @@ type SentRowProps = {
   onRemove: () => void;
 };
 
+function nameProperty({ label, property }: Sent, properties: readonly Property[]) {
+  return properties.find(({ name }) => name === property)?.label ?? label;
+}
+
 function PropertyField({ isConnected, onChange, properties, sent }: SentRowProps) {
   const known = properties.some(({ name }) => name === sent.property)
     ? properties
@@ -43,40 +47,46 @@ function PropertyField({ isConnected, onChange, properties, sent }: SentRowProps
 }
 
 function SentRow(props: SentRowProps) {
-  const { error, onChange, onRemove, sent } = props;
+  const { error, onChange, onRemove, properties, sent } = props;
   const { startList } = useBuilderPage();
   const isEmail = sent.property === 'email';
-  const { fixed, label, source } = sent;
+  const { fixed, source } = sent;
+  const name = nameProperty(sent, properties);
+  const target = `mapping.${sent.property}`;
   return (
-    <fieldset className={classes['group']} data-field={`mapping.${sent.property}`}>
+    <fieldset aria-label={name} className={classes['group']}>
       <div className={classes['groupTitle']}>
-        <span>{label}</span>
-        {!isEmail && <IconButton icon="cross" label={`Remove ${label}`} onClick={onRemove} />}
+        <span>{name}</span>
+        {!isEmail && <IconButton icon="cross" label={`Remove ${name}`} onClick={onRemove} />}
       </div>
       {!isEmail && <PropertyField {...props} />}
-      <ChoiceField
-        label="Take it from"
-        isSearchable
-        options={[
-          ...listReferences({ fields: workflowFields, list: startList, chosen: source }),
-          { value: fixedValue, label: 'A fixed value' },
-        ]}
-        value={source === null ? fixedValue : writeReference(source)}
-        error={source === null ? undefined : error}
-        onChange={(value) => {
-          onChange({ ...sent, source: value === fixedValue ? null : readReference(value) });
-        }}
-      />
-      <TextField
-        label={source === null ? 'Value' : "When it's empty, send"}
-        autoComplete="off"
-        maxLength={1000}
-        value={fixed ?? ''}
-        error={source === null ? error : undefined}
-        onChange={({ currentTarget: { value } }) => {
-          onChange({ ...sent, fixed: value === '' ? null : value });
-        }}
-      />
+      <div data-field={source === null ? undefined : target}>
+        <ChoiceField
+          label="Take it from"
+          isSearchable
+          options={[
+            ...listReferences({ fields: workflowFields, list: startList, chosen: source }),
+            { value: fixedValue, label: 'A fixed value' },
+          ]}
+          value={source === null ? fixedValue : writeReference(source)}
+          error={source === null ? undefined : error}
+          onChange={(value) => {
+            onChange({ ...sent, source: value === fixedValue ? null : readReference(value) });
+          }}
+        />
+      </div>
+      <div data-field={source === null ? target : undefined}>
+        <TextField
+          label={source === null ? 'Value' : "When it's empty, send"}
+          autoComplete="off"
+          maxLength={1000}
+          value={fixed ?? ''}
+          error={source === null ? error : undefined}
+          onChange={({ currentTarget: { value } }) => {
+            onChange({ ...sent, fixed: value === '' ? null : value });
+          }}
+        />
+      </div>
     </fieldset>
   );
 }
