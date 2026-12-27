@@ -75,3 +75,8 @@ export {
   splitPersonName,
 } from './match-keys.ts';
 export type { MatchWays } from './match-keys.ts';
+export { createSigningSecret, signWebhook } from './webhook/sign-webhook.ts';
+export { postWebhook } from './webhook/post-webhook.ts';
+export type { FindAddresses, WebhookRequest, WebhookResult } from './webhook/post-webhook.ts';
+export { readWebhookSettings } from './webhook/webhook-settings.ts';
+export type { WebhookSettings } from './webhook/webhook-settings.ts';
