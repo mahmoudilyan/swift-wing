@@ -1,5 +1,7 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
+const databaseTests = ['packages/database/**/*.test.ts', 'apps/api/src/sheets/**/*.test.ts'];
+
 const shared = {
   exclude: [...configDefaults.exclude, 'apps/web/e2e/**'],
   hookTimeout: 60_000,
@@ -15,6 +17,15 @@ export default defineConfig({
           ...shared,
           name: 'node',
           include: ['**/*.{test,spec}.{mts,ts}'],
+          exclude: [...shared.exclude, ...databaseTests],
+        },
+      },
+      {
+        test: {
+          ...shared,
+          name: 'database',
+          include: databaseTests,
+          globalSetup: ['packages/database/tests/start-postgres.ts'],
         },
       },
       {

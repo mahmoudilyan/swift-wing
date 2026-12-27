@@ -9,15 +9,20 @@
     "build": "tsc --project tsconfig.build.json",
     "dev": "node --env-file-if-exists=.env --watch src/main.ts",
     "start": "node --env-file-if-exists=.env dist/main.js",
+    "start:disposable": "node --env-file-if-exists=.env tests/start-disposable-api.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@clerk/fastify": "catalog:",
+    "@fastify/multipart": "catalog:",
+    "@swift-wing/database": "workspace:*",
     "@swift-wing/shared": "workspace:*",
+    "csv-parse": "catalog:",
     "fastify": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@swift-wing/database-testing": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

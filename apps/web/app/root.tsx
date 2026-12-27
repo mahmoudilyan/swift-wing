@@ -15,6 +15,7 @@ import {
 import type { Route } from './+types/root';
 import { clerkAppearance } from './clerk-appearance.ts';
 import { AppHeader } from './components/app-header.tsx';
+import { ErrorPage } from './components/error-page.tsx';
 
 export const middleware: Route.MiddlewareFunction[] = [
   clerkMiddleware({ signInUrl: '/sign-in', signUpUrl: '/sign-up' }),
@@ -22,6 +23,10 @@ export const middleware: Route.MiddlewareFunction[] = [
 
 export async function loader(args: Route.LoaderArgs) {
   return rootAuthLoader(args);
+}
+
+function isMissingPage(error: unknown) {
+  return isRouteErrorResponse(error) && error.status === 404;
 }
 
 type LayoutProps = {
@@ -32,8 +37,9 @@ export function meta({ error }: Route.MetaArgs) {
   if (error === undefined) {
     return [{ title: 'Swiftwing' }];
   }
-  const isMissing = isRouteErrorResponse(error) && error.status === 404;
-  return [{ title: `${isMissing ? 'Page not found' : 'Something went wrong'} | Swiftwing` }];
+  return [
+    { title: `${isMissingPage(error) ? 'Page not found' : 'Something went wrong'} | Swiftwing` },
+  ];
 }
 
 export function Layout({ children }: LayoutProps) {
@@ -62,4 +68,8 @@ export default function Root({ loaderData }: Route.ComponentProps) {
       <Outlet />
     </ClerkProvider>
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <ErrorPage isMissing={isMissingPage(error)} />;
 }

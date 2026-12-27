@@ -1,18 +1,36 @@
+import { createDatabase } from '@swift-wing/database';
 import { parseEnvironment } from '@swift-wing/shared';
 import { buildServer } from './build-server.ts';
 import { environmentSchema } from './environment.ts';
 
-const { CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, HOST, PORT } = parseEnvironment(
-  environmentSchema,
-  process.env,
-);
+const {
+  CLERK_PUBLISHABLE_KEY,
+  CLERK_SECRET_KEY,
+  DATABASE_URL,
+  DEFAULT_MONTHLY_ALLOWANCE_MICROS,
+  HOST,
+  PORT,
+} = parseEnvironment(environmentSchema, process.env);
+const { database, close } = createDatabase(DATABASE_URL, (error) => {
+  server.log.error({ reason: error.message }, 'A Postgres connection was lost');
+});
 const server = buildServer({
   clerk: {
     publishableKey: CLERK_PUBLISHABLE_KEY,
     secretKey: CLERK_SECRET_KEY,
   },
+  database,
   logger: true,
+  monthlyAllowanceMicros: DEFAULT_MONTHLY_ALLOWANCE_MICROS ?? null,
 });
+
+if (DEFAULT_MONTHLY_ALLOWANCE_MICROS === undefined) {
+  server.log.warn(
+    'DEFAULT_MONTHLY_ALLOWANCE_MICROS is not set, so new workspaces have no spending limit',
+  );
+}
+
+server.addHook('onClose', close);
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => void server.close());

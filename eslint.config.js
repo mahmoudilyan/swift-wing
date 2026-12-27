@@ -15,7 +15,7 @@ const documents = ['**/*.{elyx,html,json,svg,yaml,yml}', '**/!(README|pull_reque
 
 export default defineConfig([
   includeIgnoreFile(join(import.meta.dirname, '.gitignore')),
-  globalIgnores(['pnpm-lock.yaml']),
+  globalIgnores(['pnpm-lock.yaml', 'packages/database/migrations']),
   {
     linterOptions: { noInlineConfig: true },
     plugins: {
@@ -69,6 +69,20 @@ export default defineConfig([
   {
     files: ['**/*.{cts,jsx,mts,ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
+  },
+  {
+    files: ['apps/web/app/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/only-throw-error': [
+        'error',
+        {
+          allow: [
+            { from: 'lib', name: 'Response' },
+            { from: 'package', name: 'DataWithResponseInit', package: 'react-router' },
+          ],
+        },
+      ],
+    },
   },
   {
     files: [...scripts, ...styles],

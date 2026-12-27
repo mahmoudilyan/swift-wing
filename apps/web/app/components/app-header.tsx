@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 
 export function AppHeader() {
   return (
-    <Container component="header" size="sm" py="md">
+    <Container component="header" size="xl" py="md">
       <Group justify="space-between">
         <Anchor component={Link} to="/" c="inherit" fw={700}>
           Swiftwing
@@ -19,6 +19,9 @@ export function AppHeader() {
             </SignUpButton>
           </Show>
           <Show when="signed-in">
+            <Button component={Link} to="/tables" variant="subtle">
+              Tables
+            </Button>
             <UserButton />
           </Show>
         </Group>
