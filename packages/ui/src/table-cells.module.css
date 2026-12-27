@@ -42,13 +42,13 @@ td.choiceCell {
 
 .number[data-selected] .box,
 .number:focus-within .box,
-[data-table-row]:hover .box {
+[data-table-row]:is(:hover, :focus-within) .box {
   opacity: 1;
 }
 
 .number[data-selected] .digits,
 .number:focus-within .digits,
-[data-table-row]:hover .digits {
+[data-table-row]:is(:hover, :focus-within) .digits {
   opacity: 0;
 }
 

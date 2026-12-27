@@ -13,6 +13,7 @@ type OwnProps = Optional<{
   note: string;
   onRetry: () => void;
   retryTabIndex: number;
+  retryLabel: string;
   state: CellState;
 }>;
 
@@ -40,6 +41,7 @@ export function EnrichedCell({
   note,
   onRetry,
   retryTabIndex,
+  retryLabel,
   state,
   ...rest
 }: EnrichedCellProps) {
@@ -54,6 +56,7 @@ export function EnrichedCell({
             className={classes['retry']}
             onClick={onRetry}
             tabIndex={retryTabIndex}
+            aria-label={retryLabel}
           >
             Retry
           </button>

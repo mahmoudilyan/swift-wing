@@ -66,6 +66,8 @@ export { PhoneTab } from './phone-tab.tsx';
 export type { PhoneTabProps } from './phone-tab.tsx';
 export { PlatformRow } from './platform-row.tsx';
 export type { PlatformRowProps } from './platform-row.tsx';
+export { Popover } from './popover.tsx';
+export type { PopoverProps } from './popover.tsx';
 export { ProviderCard } from './provider-card.tsx';
 export type { ProviderCardProps } from './provider-card.tsx';
 export { PanelRule, RuleGroup, RuleLine, RuleValue } from './rule-row.tsx';

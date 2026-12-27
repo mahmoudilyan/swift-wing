@@ -58,6 +58,16 @@
   overflow-wrap: anywhere;
 }
 
+.root[data-one-line] {
+  height: 100%;
+}
+
+.root[data-one-line] :is(.title, .note) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .rows {
   margin: 0;
   padding: 0;

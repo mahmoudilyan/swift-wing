@@ -1,0 +1,14 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-l);
+  box-sizing: border-box;
+  padding: calc(var(--sw-space-l) - 1px);
+  border: 1px solid var(--sw-color-rule);
+  border-radius: var(--sw-radius-control);
+  background-color: var(--sw-color-paper);
+  box-shadow: var(--sw-shadow-raised);
+  color: var(--sw-color-ink);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
