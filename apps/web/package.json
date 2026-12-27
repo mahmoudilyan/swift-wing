@@ -9,7 +9,7 @@
     "build": "react-router typegen && react-router build",
     "dev": "react-router dev",
     "e2e": "playwright test",
-    "start": "node --import ./server/hide-sign-in-codes.ts node_modules/@react-router/serve/bin.cjs build/server/index.js",
+    "start": "node --env-file-if-exists=.env.local --import ./server/check-settings.ts --import ./server/hide-sign-in-codes.ts node_modules/@react-router/serve/bin.cjs build/server/index.js",
     "start:leads-example": "node e2e/leads/start-example-api.ts",
     "typecheck": "tsc --noEmit",
     "typegen": "react-router typegen"
