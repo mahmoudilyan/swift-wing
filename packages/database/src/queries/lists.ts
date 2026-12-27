@@ -5,7 +5,7 @@ import type { Database } from '../create-database.ts';
 import { leads, sheets, sheetStats } from '../schema/index.ts';
 import { cancelSheetBuild } from './build-status.ts';
 import { countDoNotContact } from './do-not-contact.ts';
-import { endSheetRuns } from './end-sheet-runs.ts';
+import { endSheetRuns } from './run-control.ts';
 import { countLeadPeople } from './lead-preview.ts';
 import {
   findNewestBuilds,

@@ -28,6 +28,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@swift-wing/billing": "workspace:*",
     "@swift-wing/connections": "workspace:*",
     "@swift-wing/database": "workspace:*",
     "@swift-wing/enrichment": "workspace:*",

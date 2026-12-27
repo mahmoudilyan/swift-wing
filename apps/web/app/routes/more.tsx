@@ -1,3 +1,4 @@
+import type { BuyingBlock } from '@swift-wing/shared';
 import { Button, Meter, Page, PageBar, PhoneRow } from '@swift-wing/ui';
 import { Link } from 'react-router';
 import { AccountMenu, useAccountName } from '../shell/account-menu.tsx';
@@ -9,8 +10,15 @@ export function meta() {
   return [{ title: 'More | Swiftwing' }];
 }
 
+const buyingNotes: Partial<Record<BuyingBlock, string>> = {
+  not_set_up:
+    'Plans and payments are not set up on this server. Whoever runs it can raise the allowance.',
+  not_admin: 'Only an admin of this workspace can change the plan or buy credits.',
+};
+
 function CreditPart() {
-  const { canBuyCredits, credits } = useWorkspaceSummary();
+  const { buyingBlock, canBuyCredits, credits } = useWorkspaceSummary();
+  const block = buyingBlock === null ? undefined : buyingNotes[buyingBlock];
   const { label, share } = describeCredits(credits);
   return (
     <section aria-labelledby="credits-title" className={classes['credits']}>
@@ -19,20 +27,12 @@ function CreditPart() {
       </h2>
       {share !== null && <Meter share={share} size="thick" />}
       <p className={classes['note']}>{describeRenewal(credits)}</p>
-      {canBuyCredits ? (
+      {canBuyCredits && (
         <Button variant="primary" icon="plus" isWide component={Link} to="/settings/plan/buy">
           Buy credits
         </Button>
-      ) : (
-        <>
-          <Button variant="primary" icon="plus" isWide disabled aria-describedby="buying-note">
-            Buy credits
-          </Button>
-          <p id="buying-note" className={classes['note']}>
-            Buying credits is not set up on this server.
-          </p>
-        </>
       )}
+      {block !== undefined && <p className={classes['note']}>{block}</p>}
     </section>
   );
 }

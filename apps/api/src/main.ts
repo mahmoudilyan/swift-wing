@@ -1,3 +1,4 @@
+import { readBillingSettings } from '@swift-wing/billing';
 import { createDatabase } from '@swift-wing/database';
 import { parseEnvironment } from '@swift-wing/shared';
 import { buildServer } from './build-server.ts';
@@ -14,20 +15,23 @@ const {
   TEMPORAL_ADDRESS,
   TEMPORAL_NAMESPACE,
 } = parseEnvironment(environmentSchema, process.env);
+const monthlyAllowanceMicros = DEFAULT_MONTHLY_ALLOWANCE_MICROS ?? null;
+const billing = readBillingSettings(process.env, monthlyAllowanceMicros);
 const clerk = { publishableKey: CLERK_PUBLISHABLE_KEY, secretKey: CLERK_SECRET_KEY };
 const { database, close } = createDatabase(DATABASE_URL, (error) => {
   server.log.error({ reason: error.message }, 'A Postgres connection was lost');
 });
 const server = buildServer({
+  ...billing,
   clerk,
   database,
   findOrganizationName: createOrganizationNames(clerk),
   logger: true,
-  monthlyAllowanceMicros: DEFAULT_MONTHLY_ALLOWANCE_MICROS ?? null,
+  monthlyAllowanceMicros,
   temporal: { address: TEMPORAL_ADDRESS, namespace: TEMPORAL_NAMESPACE },
 });
 
-if (DEFAULT_MONTHLY_ALLOWANCE_MICROS === undefined) {
+if (monthlyAllowanceMicros === null) {
   server.log.warn(
     'DEFAULT_MONTHLY_ALLOWANCE_MICROS is not set, so new workspaces have no spending limit',
   );

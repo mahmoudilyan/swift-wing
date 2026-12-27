@@ -27,6 +27,7 @@ export const listSortKeys = [
 ] as const;
 
 const count = z.number().int().min(0);
+const givenId = z.uuid().toLowerCase();
 
 function readChoices<const Choices extends readonly [string, ...string[]]>(choices: Choices) {
   const known = z.enum(choices);
@@ -88,7 +89,7 @@ export type ListBuild = z.output<typeof listBuildSchema>;
 export const columnTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('field'), field: leadFieldSchema }),
   z.object({ kind: z.literal('name_part'), part: z.enum(['first', 'last']) }),
-  z.object({ kind: z.literal('column'), columnId: z.uuid() }),
+  z.object({ kind: z.literal('column'), columnId: givenId }),
   z.object({ kind: z.literal('new'), name: nameSchema }),
 ]);
 export type ColumnTarget = z.output<typeof columnTargetSchema>;
@@ -164,7 +165,7 @@ export const peopleSearchRequestSchema = z.object({ rules: peopleRulesSchema, ..
 export const leadPreviewRequestSchema = z.object({ rules: leadRulesSchema });
 
 const addedPeople = {
-  requestId: z.uuid(),
+  requestId: givenId,
   rules: peopleRulesSchema,
   ...leaveOut,
   peopleCount: z.number().int().min(1).max(maximumPeopleAdded),
@@ -176,7 +177,7 @@ export const createListSchema = z.discriminatedUnion('source', [
   z.object({ source: z.literal('people_search'), name: nameSchema, ...addedPeople }),
   z.object({
     source: z.literal('leads'),
-    requestId: z.uuid(),
+    requestId: givenId,
     name: nameSchema,
     rules: leadRulesSchema,
     isLive: z.boolean(),
@@ -186,7 +187,7 @@ export type CreateList = z.output<typeof createListSchema>;
 
 export const createEmptyListSchema = z.object({
   source: z.undefined().optional(),
-  requestId: z.uuid().optional(),
+  requestId: givenId.optional(),
   name: nameSchema,
 });
 
@@ -205,7 +206,7 @@ export const listBuilderSchema = z.object({
 export type ListBuilder = z.output<typeof listBuilderSchema>;
 
 export const doNotContactRequestSchema = z.object({
-  listId: z.uuid(),
-  leadIds: z.array(z.uuid()).min(1).max(1000),
+  listId: givenId,
+  leadIds: z.array(givenId).min(1).max(1000),
 });
 export const doNotContactAnswerSchema = z.object({ leadCount: count });

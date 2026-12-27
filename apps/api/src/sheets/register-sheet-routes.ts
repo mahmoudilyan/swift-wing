@@ -1,4 +1,3 @@
-import multipart from '@fastify/multipart';
 import {
   createSheet,
   findImportPage,
@@ -6,23 +5,25 @@ import {
   importLeads,
   listSheets,
 } from '@swift-wing/database';
-import type { Database, ImportRejection, ImportRow } from '@swift-wing/database';
-import { maximumFileSize, nameSchema, pageSize } from '@swift-wing/shared';
+import type { ImportRejection, ImportRow } from '@swift-wing/database';
+import { nameSchema, pageSize } from '@swift-wing/shared';
 import type { ImportPreview } from '@swift-wing/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
-import { readCsv } from '../imports/read-csv.ts';
 import type { CsvFile } from '../imports/read-csv.ts';
-import { readImportForm, readPreviewForm } from '../imports/read-import-form.ts';
-import type { RequireWorkspace } from '../require-workspace.ts';
+import {
+  readFile,
+  readForm,
+  readImportForm,
+  readPreviewForm,
+} from '../imports/read-import-form.ts';
+import type { WorkspaceRouteOptions } from '../require-workspace.ts';
 
 const previewRowCount = 10;
 const newSheetSchema = z.object({ name: nameSchema });
 const pageSchema = z.object({ page: z.coerce.number().int().min(1).max(1_000_000).catch(1) });
 const parametersSchema = z.object({ sheetId: z.uuid() });
-
-type SheetRouteOptions = { database: Database; requireWorkspace: RequireWorkspace };
 
 function readPageRequest(request: FastifyRequest) {
   const parameters = parametersSchema.safeParse(request.params);
@@ -39,17 +40,6 @@ function requireFound<Value>(value: Value | undefined) {
   return value;
 }
 
-function readForm(request: FastifyRequest) {
-  if (!request.isMultipart()) {
-    throw new HttpError(415, 'Send the file as form data.');
-  }
-  return request.formData();
-}
-
-async function readFile(file: File) {
-  return readCsv(new Uint8Array(await file.arrayBuffer()));
-}
-
 function splitRows({ rows }: CsvFile) {
   const accepted: Omit<ImportRow, 'cells'>[] = [];
   const rejections: ImportRejection[] = [];
@@ -64,15 +54,10 @@ function splitRows({ rows }: CsvFile) {
   return { accepted, rejections };
 }
 
-export async function registerSheetRoutes(
+export function registerSheetRoutes(
   server: FastifyInstance,
-  { database, requireWorkspace }: SheetRouteOptions,
+  { database, requireWorkspace }: WorkspaceRouteOptions,
 ) {
-  await server.register(multipart, {
-    attachFieldsToBody: true,
-    limits: { fields: 4, files: 1, fileSize: maximumFileSize },
-  });
-
   server.get('/sheets', async (request) => listSheets(database, await requireWorkspace(request)));
 
   server.post('/sheets', async (request, reply) => {

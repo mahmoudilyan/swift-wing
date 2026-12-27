@@ -5,6 +5,7 @@ import { renderUi } from '../tests/render-ui.tsx';
 import { Button } from './button.tsx';
 import { Chip } from './chip.tsx';
 import { Menu } from './menu.ts';
+import { PhoneRule } from './phone-rule.tsx';
 import { PanelRule, RuleGroup, RuleLine } from './rule-row.tsx';
 import { PanelSection, SidePanel } from './side-panel.tsx';
 import { StepFork } from './step-fork.tsx';
@@ -128,6 +129,39 @@ test('query rules can be added and removed', () => {
     </RuleGroup>,
   );
   expect(screen.getByRole('button', { name: 'Add rule' }).hasAttribute('disabled')).toBe(true);
+});
+
+test('a rule shows its problem, and a press on its box starts typing', () => {
+  const line = {
+    joiner: 'Where',
+    field: 'Job title',
+    operator: 'is any of',
+    onRemove: vi.fn(),
+    removeLabel: 'Take out Job title',
+  };
+  const { container, rerender } = renderUi(
+    <RuleLine
+      {...line}
+      value={<input aria-label="Values" />}
+      isFailed
+      message={<p>Add at least one value.</p>}
+    />,
+  );
+  const box = container.querySelector('[data-failed]');
+
+  fireEvent.click(box ?? container);
+  expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Values' }));
+  expect(screen.getByText('Add at least one value.')).toBeTruthy();
+
+  rerender(<RuleLine {...line} value={null} />);
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(container.querySelector('[data-failed]')).toBeNull();
+});
+
+test('a rule on a phone says why nobody matches it', () => {
+  renderUi(<PhoneRule subject="Country is any of" values="Austria" problem="Leaves nobody" />);
+
+  expect(screen.getByRole('button', { name: /Leaves nobody/ })).toBeTruthy();
 });
 
 test('workflow steps open, and new ones can be added between them', () => {

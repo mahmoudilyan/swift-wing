@@ -1,5 +1,5 @@
 {
-  "id": "b5bc7eaf-609f-4a6e-8e22-3243ab9c43b3",
+  "id": "76022b43-7d7f-49ef-90f4-fc845c17c8b8",
   "prevId": "2a938bc7-8592-4b31-9dfd-dff0c4c4807c",
   "version": "7",
   "dialect": "postgresql",
@@ -598,12 +598,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "external_name": {
-          "name": "external_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "make_started_at": {
           "name": "make_started_at",
           "type": "timestamp with time zone",
@@ -649,12 +643,6 @@
         },
         "list_read_at": {
           "name": "list_read_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "change_seen_at": {
-          "name": "change_seen_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -5622,6 +5610,13 @@
           "notNull": true,
           "default": 0
         },
+        "unanswered_sends": {
+          "name": "unanswered_sends",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "sent_at": {
           "name": "sent_at",
           "type": "timestamp with time zone",
@@ -5772,6 +5767,10 @@
         "lookups_reserved": {
           "name": "lookups_reserved",
           "value": "\"lookups\".\"reserved_micros\" >= 0 and (\"lookups\".\"status\" = 'in_progress' or \"lookups\".\"reserved_micros\" = 0)"
+        },
+        "lookups_unanswered": {
+          "name": "lookups_unanswered",
+          "value": "\"lookups\".\"unanswered_sends\" >= 0"
         },
         "lookups_cost": {
           "name": "lookups_cost",

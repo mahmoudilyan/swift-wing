@@ -5,6 +5,7 @@
   "description": "Waterfall enrichment domain logic",
   "license": "AGPL-3.0-only",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

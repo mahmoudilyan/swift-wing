@@ -225,7 +225,7 @@ test('refuses a list that is live, deleted, full or of somebody else', async () 
     status: 'not_found',
   });
   expect(await send({ targets: [{ kind: 'column', columnId: randomUUID() }] })).toEqual({
-    status: 'column_gone',
+    status: 'columns_changed',
   });
   const rows = Array.from({ length: 50_000 }, (_, index) => [`Lead ${String(index)}`, 'Acme']);
   expect(await send({ rows: toRows(rows) })).toEqual({ status: 'no_room', room: 49_999 });

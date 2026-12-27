@@ -14,6 +14,12 @@ Names must be unique within a queue and within a kind of job. The worker refuses
 
 Export the Temporal workflows of the area from `packages/workflows/src/workflows.ts`.
 
+## Remove the data of a deleted workspace
+
+A workspace is removed for good 30 days after it was deleted. The database removes the records that belong to it. If an area has to do more, for example revoke a token, add a function of type `WorkspaceCleaner` to the list in `packages/workflows/src/areas/workspace-cleaners.ts`. It must be safe to repeat.
+
+Every job that looks for work in all workspaces must skip those with `deleted_at`.
+
 ## Rules for jobs
 
 - A job can run twice, or start again after it was cut off. Make it safe to repeat.
@@ -28,3 +34,16 @@ Routes receive `signalWithStart` and `isEnrichmentAvailable`. Save the work in P
 ## Schedules
 
 The worker creates the schedules `swift-wing-maintenance` and `swift-wing-purge` at start when they are missing, and leaves existing ones as they are. Delete a schedule in Temporal and restart the worker to create it again.
+
+## Enrichment runs
+
+One workflow, `enrichmentRun`, works on one run and looks up 25 leads at a time. The API, the billing code and a job that runs every minute call `signalRun` after they change a run in Postgres. The workflow reads the run again on each signal, so a lost or repeated signal does no harm.
+
+Postgres holds everything that matters: which leads are left, which lookups were sent, and what they cost. The workflow history holds only IDs, amounts and outcomes, never values of leads. These rules protect the money:
+
+- The price of a lookup is reserved before it is sent, against the limit of the run and the credits of the month.
+- A lookup keeps its ID as idempotency key, so a repeated request is charged once.
+- A lookup is sent at most three times within 24 hours. Without an answer it is closed at its full price and counts as spent. At the end of the run one more request tries to get the answer back.
+- A lookup that was sent goes back to the queue only when treg said that this request was refused and no earlier request is unanswered.
+
+With live lookups, two daily jobs compare the spending that treg reports with the saved costs, and the prices in the catalog with the prices at treg. They log an error for each difference and change nothing.

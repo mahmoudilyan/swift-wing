@@ -1,6 +1,7 @@
 import { and, eq, notExists, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { lookups, pauseReason, runCells, runs, runStatus, sheets } from '../schema/index.ts';
+import { recordRunNotice } from './run-records.ts';
 
 export type RunStatus = (typeof runStatus.enumValues)[number];
 export type PauseReason = (typeof pauseReason.enumValues)[number];
@@ -109,6 +110,7 @@ export async function changeRunStatus(database: Database | Transaction, change: 
     }
     await updateRun(transaction, change);
     await updateCells(transaction, change);
+    await recordRunNotice(transaction, change);
     return true;
   });
 }

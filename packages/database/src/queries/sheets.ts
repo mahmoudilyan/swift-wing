@@ -34,7 +34,10 @@ export async function createSheet(database: Pick<Database, 'insert'>, sheet: New
   return created.id;
 }
 
-export async function findSheet(database: Database, { workspaceId, sheetId }: SheetRequest) {
+export async function findSheet(
+  database: Pick<Database, 'select'>,
+  { workspaceId, sheetId }: SheetRequest,
+) {
   const [sheet] = await database
     .select({ id: sheets.id, name: sheets.name })
     .from(sheets)
