@@ -1,5 +1,6 @@
 import { createDatabase } from '@swift-wing/database';
 import { afterAll, expect, test } from 'vitest';
+import { offlineTemporal } from '../tests/offline-temporal.ts';
 import { clerk, createToken, unknownPrivateKey } from '../tests/session-tokens.ts';
 import { buildServer } from './build-server.ts';
 
@@ -11,6 +12,7 @@ const server = buildServer({
   findOrganizationName: (organizationId) => Promise.resolve(organizationId),
   logger: { stream: { write: (line) => logLines.push(line) } },
   monthlyAllowanceMicros: null,
+  temporal: offlineTemporal,
 });
 
 afterAll(async () => {

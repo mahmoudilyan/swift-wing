@@ -8,6 +8,7 @@ import {
   sheetPageSchema,
 } from '@swift-wing/shared';
 import { afterAll, describe, expect, test } from 'vitest';
+import { offlineTemporal } from '../../tests/offline-temporal.ts';
 import { clerk, createToken } from '../../tests/session-tokens.ts';
 import { buildServer } from '../build-server.ts';
 
@@ -19,6 +20,7 @@ const server = buildServer({
   database,
   findOrganizationName: (organizationId) => Promise.resolve(organizationId),
   monthlyAllowanceMicros: 10_000_000,
+  temporal: offlineTemporal,
 });
 const address = await server.listen({ host: '127.0.0.1', port: 0 });
 

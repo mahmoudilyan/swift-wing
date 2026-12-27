@@ -11,6 +11,8 @@ const {
   DEFAULT_MONTHLY_ALLOWANCE_MICROS,
   HOST,
   PORT,
+  TEMPORAL_ADDRESS,
+  TEMPORAL_NAMESPACE,
 } = parseEnvironment(environmentSchema, process.env);
 const clerk = { publishableKey: CLERK_PUBLISHABLE_KEY, secretKey: CLERK_SECRET_KEY };
 const { database, close } = createDatabase(DATABASE_URL, (error) => {
@@ -22,6 +24,7 @@ const server = buildServer({
   findOrganizationName: createOrganizationNames(clerk),
   logger: true,
   monthlyAllowanceMicros: DEFAULT_MONTHLY_ALLOWANCE_MICROS ?? null,
+  temporal: { address: TEMPORAL_ADDRESS, namespace: TEMPORAL_NAMESPACE },
 });
 
 if (DEFAULT_MONTHLY_ALLOWANCE_MICROS === undefined) {

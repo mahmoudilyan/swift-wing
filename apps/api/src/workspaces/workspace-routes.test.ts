@@ -2,6 +2,7 @@ import { createDatabase, migrateDatabase } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
 import { workspaceSummarySchema } from '@swift-wing/shared';
 import { afterAll, expect, test, vi } from 'vitest';
+import { offlineTemporal } from '../../tests/offline-temporal.ts';
 import { clerk, createToken } from '../../tests/session-tokens.ts';
 import { buildServer } from '../build-server.ts';
 
@@ -16,6 +17,7 @@ const server = buildServer({
   database,
   findOrganizationName,
   monthlyAllowanceMicros: 10_000_000,
+  temporal: offlineTemporal,
 });
 
 afterAll(async () => {
