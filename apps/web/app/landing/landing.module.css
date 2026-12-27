@@ -12,6 +12,10 @@
   outline-offset: 3px;
 }
 
+.page section:focus-visible {
+  outline: none;
+}
+
 .heroTitle,
 .sectionTitle,
 .itemTitle,

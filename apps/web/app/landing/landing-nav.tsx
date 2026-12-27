@@ -9,12 +9,12 @@ export function LandingNav() {
     <div className={styles['bar']}>
       <LandingBrand />
       <nav aria-label="Main" className={styles['links']}>
-        <a href="#features" className={styles['link']}>
+        <Link to="#features" className={styles['link']}>
           Features
-        </a>
-        <a href="#solutions" className={styles['link']}>
+        </Link>
+        <Link to="#solutions" className={styles['link']}>
           Solutions
-        </a>
+        </Link>
         <Show when="signed-out">
           <LandingButton
             component={Link}

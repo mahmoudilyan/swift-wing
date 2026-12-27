@@ -25,7 +25,12 @@ function Guarantee({ panel, title, children }: GuaranteeProps) {
 
 export function Guarantees() {
   return (
-    <section id="features" aria-labelledby="features-title" className={styles['guarantees']}>
+    <section
+      id="features"
+      tabIndex={-1}
+      aria-labelledby="features-title"
+      className={styles['guarantees']}
+    >
       <h2 id="features-title" className={text['sectionTitle']}>
         Built for the run that goes wrong
       </h2>

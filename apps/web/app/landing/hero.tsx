@@ -23,9 +23,9 @@ const captions = [
   },
 ] as const;
 
-function bringBackMessage({ currentTarget }: FocusEvent<HTMLElement>) {
+function bringBackMessage({ currentTarget, target }: FocusEvent<HTMLElement>) {
   const section = currentTarget.closest('section');
-  if (section?.dataset['stop'] === '1') {
+  if (section?.dataset['stop'] !== undefined && target.matches(':focus-visible')) {
     section.scrollIntoView({ behavior: 'instant', block: 'start' });
   }
 }

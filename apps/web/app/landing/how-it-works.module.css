@@ -296,9 +296,9 @@
     position: sticky;
     top: 0;
     box-sizing: border-box;
-    height: 100svh;
+    min-height: 100svh;
     padding: clamp(1.5rem, 26.7svh - 9rem, 6rem) 0 0;
-    overflow: clip;
+    overflow-x: clip;
   }
 
   .steps {

@@ -81,6 +81,64 @@ test('focusing the hidden hero buttons brings them back', async ({ page }) => {
   await expect(start).toHaveCSS('outline-style', 'solid');
 });
 
+test('focusing a hero button while the message fades brings it back', async ({ page }) => {
+  const start = page.getByRole('link', { name: 'Start enriching' }).first();
+  await scrollTo(page, 250);
+  await expect(start.locator('../..')).toHaveCSS('opacity', /^0\.0/);
+
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Sign in' })
+    .focus();
+  await page.keyboard.press('Tab');
+
+  await expect(start).toBeFocused();
+  await expect(start.locator('../..')).toHaveCSS('opacity', '1');
+});
+
+test('Back returns to the place a section link was followed from', async ({ page }) => {
+  const links = page.getByRole('navigation', { name: 'Footer' });
+  const findTop = () => page.evaluate(() => Math.round(window.scrollY));
+
+  await links.getByRole('link', { name: 'Features' }).click();
+  await expect(page).toHaveURL(/#features$/);
+  await expect.poll(findTop).toBe(2250);
+  await links.getByRole('link', { name: 'Solutions' }).click();
+  await expect(page).toHaveURL(/#solutions$/);
+  await expect(page.locator(howItWorks)).toHaveAttribute('data-stop', '0');
+  await scrollThrough(page, howItWorks, 0.6);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#features$/);
+  await expect(page.getByRole('contentinfo')).toBeInViewport();
+});
+
+test('after a section link, Tab moves on from that section', async ({ page }) => {
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Solutions' })
+    .press('Enter');
+  await expect(page).toHaveURL(/#solutions$/);
+  await expect(page.locator(howItWorks)).toBeInViewport();
+
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Start enriching' }).last()).toBeFocused();
+});
+
+test('a visitor can widen the text spacing without losing rows', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 680 });
+  await page.addStyleTag({
+    content:
+      '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }',
+  });
+  await expect(page.locator('#solutions h2')).toHaveCSS('letter-spacing', /^[4-9]/);
+
+  await page.getByRole('row').last().scrollIntoViewIfNeeded();
+  await scrollThrough(page, howItWorks, 1.2);
+  await expect(page.locator(howItWorks)).toHaveAttribute('data-stop', '3');
+  await expect(page.getByRole('row').last()).toBeInViewport({ ratio: 1 });
+});
+
 test('how it works fills its table step by step, both ways', async ({ page }) => {
   const section = page.locator(howItWorks);
   const table = page.getByRole('table', { name: 'Six sample leads after a run' });

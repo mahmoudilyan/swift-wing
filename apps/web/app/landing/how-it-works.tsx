@@ -30,6 +30,7 @@ export function HowItWorks() {
     <section
       ref={ref}
       id="solutions"
+      tabIndex={-1}
       aria-labelledby="solutions-title"
       className={styles['section']}
     >
