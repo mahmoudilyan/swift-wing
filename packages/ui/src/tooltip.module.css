@@ -1,0 +1,8 @@
+.tooltip {
+  padding: var(--sw-space-xs) var(--sw-space-s);
+  border-radius: var(--sw-radius-badge);
+  background-color: var(--sw-color-ink);
+  color: var(--sw-color-paper);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}

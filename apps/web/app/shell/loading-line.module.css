@@ -1,0 +1,48 @@
+.root {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  overflow: hidden;
+  background-color: var(--sw-color-sky-line);
+  visibility: hidden;
+  animation: appear 1ms 300ms forwards;
+}
+
+.root::after {
+  position: absolute;
+  inset: 0;
+  background-color: var(--sw-color-sky);
+  content: '';
+}
+
+@keyframes appear {
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes run {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .root::after {
+    width: 40%;
+    animation: run 1.2s linear infinite;
+  }
+}
+
+@media (min-width: 48em) {
+  .root {
+    left: var(--sw-size-side-nav);
+  }
+}

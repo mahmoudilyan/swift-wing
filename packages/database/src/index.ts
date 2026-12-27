@@ -43,4 +43,4 @@ export { createSheet, findSheetPage, listSheets } from './queries/sheets.ts';
 export { startRun } from './queries/start-run.ts';
 export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
 export { findUsage, usageMonth } from './queries/usage.ts';
-export { ensureWorkspace } from './queries/workspaces.ts';
+export { ensureWorkspace, findWorkspaceSummary } from './queries/workspaces.ts';

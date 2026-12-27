@@ -1,6 +1,10 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
-const databaseTests = ['packages/database/**/*.test.ts', 'apps/api/src/sheets/**/*.test.ts'];
+const databaseTests = [
+  'packages/database/**/*.test.ts',
+  'apps/api/src/sheets/**/*.test.ts',
+  'apps/api/src/workspaces/**/*.test.ts',
+];
 
 const shared = {
   exclude: [...configDefaults.exclude, 'apps/web/e2e/**'],

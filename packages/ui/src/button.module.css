@@ -1,0 +1,142 @@
+.root {
+  --button-fill: var(--sw-color-paper);
+  --button-hover: var(--sw-state-hover);
+  --button-pressed: var(--sw-state-pressed);
+  --button-border: var(--sw-color-rule);
+  --button-icon: var(--sw-color-ink);
+  --button-ink: var(--sw-color-ink);
+  --button-disabled: var(--sw-state-disabled);
+
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sw-space-s);
+  max-width: 100%;
+  margin: 0;
+  height: var(--sw-size-control);
+  padding: 0 calc(var(--sw-space-m) - 1px);
+  border: 1px solid var(--button-border);
+  border-radius: var(--sw-radius-control);
+  background-color: var(--button-fill);
+  color: var(--button-icon);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--sw-button-text, 0.875rem);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  transition: var(--sw-transition);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.label {
+  overflow: hidden;
+  color: var(--button-ink);
+  text-overflow: ellipsis;
+}
+
+.root[data-size='action'] {
+  height: var(--sw-size-action);
+}
+
+.root[data-size='form'] {
+  height: var(--sw-size-form);
+}
+
+.root[data-wide] {
+  display: flex;
+  width: 100%;
+}
+
+.root[data-variant='primary'] {
+  --button-fill: var(--sw-state-primary);
+  --button-hover: var(--sw-state-primary-hover);
+  --button-pressed: var(--sw-state-primary-pressed);
+  --button-border: transparent;
+
+  background-clip: border-box;
+  background-origin: border-box;
+}
+
+.root[data-variant='quiet'] {
+  --button-fill: transparent;
+  --button-border: transparent;
+  --button-icon: var(--sw-color-ink-soft);
+
+  padding: 0 calc(var(--sw-space-s) - 1px);
+}
+
+.root[data-variant='night'] {
+  --button-fill: var(--sw-color-night-raised);
+  --button-hover: var(--sw-color-night-line);
+  --button-pressed: var(--sw-color-night-line);
+  --button-border: var(--sw-color-night-line);
+  --button-icon: var(--sw-color-paper);
+  --button-ink: var(--sw-color-paper);
+  --button-disabled: var(--sw-color-on-night-soft);
+}
+
+.root[data-active] {
+  --button-fill: var(--sw-state-selected);
+  --button-hover: var(--sw-state-selected);
+  --button-icon: var(--sw-color-ink);
+}
+
+.root[data-danger] {
+  --button-ink: var(--sw-color-miss);
+}
+
+@media (hover: hover) {
+  .root:hover {
+    background-color: var(--button-hover);
+  }
+}
+
+.root:active,
+.root[data-expanded],
+.root[aria-expanded='true'] {
+  background-color: var(--button-pressed);
+}
+
+.root[data-variant='quiet']:focus-visible {
+  outline-offset: -2px;
+}
+
+.root[data-variant='night']:focus-visible {
+  outline-color: var(--sw-color-on-night-soft);
+}
+
+.root[data-busy] {
+  background-color: var(--button-fill);
+  cursor: default;
+}
+
+.root[data-busy]:is([data-variant='default'], [data-variant='quiet']) {
+  --button-fill: var(--sw-state-hover);
+  --button-icon: var(--sw-color-ink-soft);
+  --button-ink: var(--sw-color-ink-soft);
+}
+
+.root[data-disabled] {
+  --button-icon: var(--button-disabled);
+  --button-ink: var(--button-disabled);
+
+  background-color: var(--button-fill);
+  cursor: not-allowed;
+}
+
+.root[data-disabled][data-variant='default'] {
+  --button-border: var(--sw-color-rule-soft);
+}
+
+.root[data-disabled][data-variant='primary'] {
+  --button-fill: var(--sw-color-rule-soft);
+}
+
+.root[data-disabled][data-variant='night'] {
+  opacity: 0.6;
+}

@@ -1,0 +1,27 @@
+body {
+  background-color: var(--sw-color-paper);
+  color: var(--sw-color-ink);
+  font-family: var(--sw-font-text);
+  font-size: 0.875rem;
+  font-synthesis: none;
+  line-height: 1.3;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sw-state-focus);
+  outline-offset: 0;
+}
+
+[tabindex='-1']:is(h1, h2):focus-visible {
+  outline: none;
+}
+
+@media (max-width: 47.99em) {
+  html {
+    scroll-padding-block: var(--sw-size-phone-bar) 5rem;
+  }
+
+  html:has([data-phone-action]) {
+    scroll-padding-bottom: 12rem;
+  }
+}

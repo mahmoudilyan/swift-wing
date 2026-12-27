@@ -5,6 +5,6 @@ export default defineConfig({
   plugins: [reactRouter()],
 
   ssr: {
-    noExternal: ['@clerk/react-router'],
+    noExternal: ['@clerk/react-router', '@swift-wing/ui'],
   },
 });

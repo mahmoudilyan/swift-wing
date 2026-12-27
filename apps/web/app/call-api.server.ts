@@ -3,6 +3,7 @@ import { errorSchema, parseEnvironment } from '@swift-wing/shared';
 import { data, redirect } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { z } from 'zod';
+import { findReturnPath } from './find-return-path.ts';
 
 const { API_URL } = parseEnvironment(
   z.object({ API_URL: z.url().default('http://127.0.0.1:3001') }),
@@ -21,8 +22,7 @@ export async function requireToken(args: LoaderFunctionArgs) {
   const { getToken } = await getAuth(args);
   const token = await getToken();
   if (token === null) {
-    const page =
-      args.request.method === 'GET' ? `${args.url.pathname}${args.url.search}` : '/tables/new';
+    const page = findReturnPath(args.request, args.url);
     throw redirect(`/sign-in?${new URLSearchParams({ redirect_url: page }).toString()}`);
   }
   return token;
@@ -55,7 +55,7 @@ export async function submitToApi<Schema extends z.ZodType>(
 ): Promise<ApiAnswer<z.output<Schema>>> {
   const token = await requireToken(args);
   try {
-    const response = await send(token, path, { ...init, method: 'POST' });
+    const response = await send(token, path, { method: 'POST', ...init });
     const body: unknown = await response.json();
     return response.ok ? { value: schema.parse(body) } : { error: errorSchema.parse(body).error };
   } catch (error) {

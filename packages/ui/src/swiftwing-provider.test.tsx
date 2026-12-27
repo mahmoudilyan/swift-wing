@@ -1,27 +1,22 @@
-import { Button } from '@mantine/core';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { SwiftwingProvider } from './swiftwing-provider.tsx';
-
-beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
-});
+import { screen } from '@testing-library/react';
+import { afterEach, expect, test } from 'vitest';
+import { renderUi } from '../tests/render-ui.tsx';
+import { Button } from './button.tsx';
 
 afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
-test('supplies the design system to Mantine components', () => {
-  render(
-    <SwiftwingProvider>
-      <Button>Run enrichment</Button>
-    </SwiftwingProvider>,
-  );
+test('supplies the design system to components', () => {
+  renderUi(<Button>Run enrichment</Button>);
 
   expect(screen.getByRole('button', { name: 'Run enrichment' }).isConnected).toBe(true);
+});
+
+test('stays light when a dark choice was saved', () => {
+  localStorage.setItem('mantine-color-scheme-value', 'dark');
+
+  renderUi(<Button>Run enrichment</Button>);
+
+  expect(document.documentElement.getAttribute('data-mantine-color-scheme')).toBe('light');
 });

@@ -1,24 +1,21 @@
 import { clerkPlugin, getAuth } from '@clerk/fastify';
 import type { ClerkFastifyOptions } from '@clerk/fastify';
-import type { Database } from '@swift-wing/database';
 import fastify from 'fastify';
 import type { FastifyServerOptions } from 'fastify';
 import { answerError } from './answer-error.ts';
+import { createRequireWorkspace } from './require-workspace.ts';
+import type { WorkspaceOptions } from './require-workspace.ts';
 import { registerSheetRoutes } from './sheets/register-sheet-routes.ts';
+import { registerWorkspaceRoutes } from './workspaces/register-workspace-routes.ts';
 
-type BuildServerOptions = {
+type BuildServerOptions = WorkspaceOptions & {
   clerk: ClerkFastifyOptions;
-  database: Database;
   logger?: NonNullable<FastifyServerOptions['logger']>;
-  monthlyAllowanceMicros: number | null;
 };
 
-export function buildServer({
-  clerk,
-  database,
-  logger = false,
-  monthlyAllowanceMicros,
-}: BuildServerOptions) {
+export function buildServer({ clerk, logger = false, ...workspaceOptions }: BuildServerOptions) {
+  const { database } = workspaceOptions;
+  const requireWorkspace = createRequireWorkspace(workspaceOptions);
   const server = fastify({ logger });
   server.setErrorHandler(answerError);
   server.get('/health', () => ({ status: 'ok' }));
@@ -30,7 +27,8 @@ export function buildServer({
       }
     });
     authenticated.get('/me', (request) => ({ userId: getAuth(request).userId }));
-    await registerSheetRoutes(authenticated, { database, monthlyAllowanceMicros });
+    registerWorkspaceRoutes(authenticated, { database, requireWorkspace });
+    await registerSheetRoutes(authenticated, { database, requireWorkspace });
   });
   return server;
 }

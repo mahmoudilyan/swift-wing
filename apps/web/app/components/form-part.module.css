@@ -1,0 +1,26 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sw-space-l);
+}
+
+.root > * {
+  max-width: 100%;
+}
+
+.root > :not(button, h2) {
+  width: 100%;
+}
+
+.root h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sw-space-s);
+}

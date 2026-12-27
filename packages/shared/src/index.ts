@@ -18,3 +18,4 @@ export * from './list-rules.ts';
 export * from './workflow-context.ts';
 export * from './workflow-definition.ts';
 export * from './workflow-tree.ts';
+export * from './workspace-contract.ts';

@@ -1,0 +1,18 @@
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (min-width: 48em) {
+  .root {
+    min-height: 100dvh;
+  }
+
+  .root[data-filled] {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+}

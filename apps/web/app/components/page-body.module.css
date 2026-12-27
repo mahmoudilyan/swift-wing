@@ -1,0 +1,31 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sw-space-l);
+  min-width: 0;
+  padding: var(--sw-space-s) var(--sw-space-l) var(--sw-space-xl);
+}
+
+.root[data-narrow] {
+  max-width: 47.5rem;
+}
+
+.root > * {
+  max-width: 100%;
+}
+
+.root p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.root ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.root :is([role='region'], section, form, [role='alert']) {
+  box-sizing: border-box;
+  width: 100%;
+}

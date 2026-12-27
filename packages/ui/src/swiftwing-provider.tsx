@@ -11,7 +11,7 @@ export function SwiftwingProvider({ children }: SwiftwingProviderProps) {
     <MantineProvider
       theme={theme}
       cssVariablesResolver={cssVariablesResolver}
-      defaultColorScheme="auto"
+      forceColorScheme="light"
     >
       {children}
     </MantineProvider>

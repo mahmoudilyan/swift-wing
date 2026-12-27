@@ -1,0 +1,40 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-s);
+  margin: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sw-space-l);
+  color: var(--sw-color-ink);
+}
+
+.name {
+  flex-shrink: 0;
+  max-width: 60%;
+  color: var(--sw-color-ink-soft);
+}
+
+.value {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.row[data-total] > * {
+  color: var(--sw-color-ink);
+  font-weight: 600;
+}
+
+@media (max-width: 47.99em) {
+  .root {
+    gap: var(--sw-space-m);
+  }
+}

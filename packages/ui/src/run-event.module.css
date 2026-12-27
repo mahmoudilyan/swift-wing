@@ -1,0 +1,59 @@
+.root {
+  --event-mark: var(--sw-color-paper);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 12.25rem;
+  min-height: 5.75rem;
+  padding-top: 2.25rem;
+  color: var(--event-mark);
+  line-height: 1.3;
+}
+
+.rail {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background-color: var(--sw-color-on-night-soft);
+}
+
+.marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 19px;
+  height: 19px;
+  background-color: var(--event-mark);
+}
+
+.time {
+  color: var(--sw-color-on-night-soft);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.root[data-state='failed'] {
+  --event-mark: var(--sw-color-miss-on-night);
+}
+
+.root[data-state='current'] {
+  --event-mark: var(--sw-color-dusk);
+}
+
+.root[data-state='ahead'] {
+  --event-mark: var(--sw-color-night-line);
+}
+
+.root[data-state='ahead'] .rail {
+  background-color: var(--sw-color-night-line);
+}

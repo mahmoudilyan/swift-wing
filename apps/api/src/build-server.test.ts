@@ -8,6 +8,7 @@ const logLines: string[] = [];
 const server = buildServer({
   clerk,
   database,
+  findOrganizationName: (organizationId) => Promise.resolve(organizationId),
   logger: { stream: { write: (line) => logLines.push(line) } },
   monthlyAllowanceMicros: null,
 });
