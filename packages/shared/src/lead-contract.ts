@@ -1,0 +1,180 @@
+import { z } from 'zod';
+import { leadFieldSchema, lookupOutputSchema } from './lead-fields.ts';
+import { leadSelectionSchema, longestCellValue } from './lead-view.ts';
+import { listSourceSchema } from './list-contract.ts';
+import { runBarSchema, runLimitSchema, usageSchema } from './run-contract.ts';
+import { nameSchema } from './sheet-contract.ts';
+
+export const leadPageSize = 200;
+export const maximumLiveRows = 80;
+
+const count = z.number().int().min(0);
+const micros = z.number().int().min(0);
+
+export const cellStatuses = [
+  'not_run',
+  'queued',
+  'looking_up',
+  'trying_again',
+  'found',
+  'no_match',
+  'failed',
+  'capped',
+  'missing_input',
+] as const;
+
+export const cellSchema = z.object({
+  status: z.enum(cellStatuses),
+  reason: z.enum(['timed_out', 'failed', 'name', 'company', 'domain']).nullable(),
+  tryNumber: z.number().int().nullable(),
+  isTyped: z.boolean(),
+});
+
+export const leadSchema = z.object({
+  id: z.uuid(),
+  number: z.number().int(),
+  values: z.record(z.string(), z.string()),
+  cells: z.record(z.string(), cellSchema),
+  costMicros: micros.nullable(),
+});
+
+export const columnProgressSchema = z.object({
+  state: z.enum(['not_run', 'active', 'paused', 'done']),
+  done: count,
+  total: count,
+  found: count,
+});
+
+export const listColumnSchema = z.object({
+  id: z.uuid(),
+  key: z.number().int(),
+  name: z.string(),
+  kind: z.enum(['text', 'waterfall']),
+  field: leadFieldSchema.nullable(),
+  width: z.number().int(),
+  output: lookupOutputSchema.nullable(),
+  failedCount: count,
+  progress: columnProgressSchema.nullable(),
+});
+
+export const listBuildSchema = z
+  .object({
+    status: z.enum(['running', 'finished', 'failed', 'cancelled']),
+    addedCount: count,
+    requestedCount: count,
+  })
+  .nullable();
+
+const listState = {
+  leadCount: count,
+  build: listBuildSchema,
+  columns: z.array(listColumnSchema),
+  runBar: runBarSchema,
+  usage: usageSchema,
+};
+
+export const listHeadSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  source: listSourceSchema,
+  isLive: z.boolean(),
+  isEnrichmentAvailable: z.boolean(),
+  ...listState,
+});
+
+export const leadPageSchema = z.object({ leads: z.array(leadSchema), matchCount: count });
+
+export const liveLeadsSchema = z.object({ leads: z.array(leadSchema), ...listState });
+
+export const leadLookupSchema = z.object({
+  columnId: z.uuid(),
+  value: z.string().nullable(),
+  verification: z.enum(['verified', 'unverified', 'no_status']).nullable(),
+  note: z.literal('opted_out').nullable(),
+  lastFailed: z.boolean(),
+  inputs: z.array(z.object({ label: z.string(), value: z.string() })),
+  milliseconds: count.nullable(),
+  costMicros: micros.nullable(),
+});
+
+export const leadDetailSchema = z.object({
+  lead: leadSchema,
+  leadCount: count,
+  lookups: z.array(leadLookupSchema),
+});
+
+export const cellEditSchema = z.object({
+  value: z
+    .string()
+    .max(longestCellValue)
+    .refine((value) => !value.includes('\0'))
+    .nullable(),
+});
+
+export const editedLeadSchema = z.object({ lead: leadSchema });
+
+export const selectionRequestSchema = z.object({ selection: leadSelectionSchema });
+export const deletedLeadsSchema = z.object({ deletedCount: count });
+
+export const inputChoices = ['name', 'company'] as const;
+export type InputChoice = (typeof inputChoices)[number];
+
+export const enrichmentOptionsSchema = z.object({
+  options: z.array(
+    z.object({
+      output: lookupOutputSchema,
+      isTaken: z.boolean(),
+      maximumMicros: micros,
+      inputs: z.array(z.enum(inputChoices)),
+    }),
+  ),
+  columns: z.array(z.object({ id: z.uuid(), name: z.string(), field: leadFieldSchema.nullable() })),
+});
+
+export const newEnrichmentColumnSchema = z.object({
+  output: lookupOutputSchema,
+  inputs: z.object({ name: z.uuid().optional(), company: z.uuid() }),
+});
+export const createdColumnSchema = z.object({ columnId: z.uuid() });
+export const columnNameSchema = z.object({ name: nameSchema });
+
+export const runGroupsSchema = z.object({
+  failed: z.boolean(),
+  notFound: z.boolean(),
+  found: z.boolean(),
+  typed: z.boolean(),
+});
+
+export const estimateRequestSchema = z.object({
+  selection: leadSelectionSchema,
+  include: runGroupsSchema,
+});
+
+export const runEstimateSchema = z.object({
+  scopeCount: count,
+  runCount: count,
+  heldCount: count,
+  counts: z.object({ failed: count, notFound: count, found: count, typed: count }),
+  perLeadMicros: micros,
+  mostMicros: micros,
+  defaultLimitMicros: micros,
+  usage: usageSchema,
+});
+
+export const newRunSchema = estimateRequestSchema.extend({
+  limitMicros: runLimitSchema.nullable(),
+});
+
+export type LeadCell = z.output<typeof cellSchema>;
+export type Lead = z.output<typeof leadSchema>;
+export type ColumnProgress = z.output<typeof columnProgressSchema>;
+export type ListColumn = z.output<typeof listColumnSchema>;
+export type ListBuild = z.output<typeof listBuildSchema>;
+export type ListHead = z.output<typeof listHeadSchema>;
+export type LeadPage = z.output<typeof leadPageSchema>;
+export type LiveLeads = z.output<typeof liveLeadsSchema>;
+export type LeadLookup = z.output<typeof leadLookupSchema>;
+export type LeadDetail = z.output<typeof leadDetailSchema>;
+export type EnrichmentOptions = z.output<typeof enrichmentOptionsSchema>;
+export type RunGroups = z.output<typeof runGroupsSchema>;
+export type RunEstimate = z.output<typeof runEstimateSchema>;

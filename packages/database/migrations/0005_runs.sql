@@ -1,0 +1,2 @@
+ALTER TABLE "lookups" ADD COLUMN "unanswered_sends" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "lookups" ADD CONSTRAINT "lookups_unanswered" CHECK ("lookups"."unanswered_sends" >= 0);

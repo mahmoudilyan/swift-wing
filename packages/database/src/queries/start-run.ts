@@ -96,9 +96,9 @@ function readsColumn(transaction: Transaction, column: SQLWrapper) {
   );
 }
 
-async function isInputInUse(
+export async function isInputInUse(
   transaction: Transaction,
-  { versionId, kind }: StartRunInput,
+  { versionId, kind }: Pick<StartRunInput, 'versionId' | 'kind'>,
   { sheetId, columnId }: Waterfall,
 ) {
   const [filled] = await transaction
