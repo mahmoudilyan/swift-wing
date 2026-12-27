@@ -12,7 +12,7 @@ import {
   sheetRows,
   sheets,
 } from '../schema/index.ts';
-import { findDoNotContact } from './do-not-contact.ts';
+import { findDoNotContact, hasDoNotContact } from './do-not-contact.ts';
 import { isOneOf } from './id-lists.ts';
 import { listColumns, readFieldKeys } from './list-columns.ts';
 import type { ListColumn } from './list-columns.ts';
@@ -243,19 +243,22 @@ export async function readAudienceLeads(
   );
   const known = rows.map((row) => {
     const lead = readLeadValues(row.values, fieldKeys.get(row.sheetId) ?? new Map());
-    return { ...row, lead, keys: leadKeys(lead) };
+    return { ...row, lead };
   });
+  const keys = (await hasDoNotContact(database, workspaceId))
+    ? known.map(({ lead }) => leadKeys(lead))
+    : [];
   const [optedOut, readOwnDetails] = await Promise.all([
-    findDoNotContact(database, { workspaceId, keys: known.flatMap(({ keys }) => keys) }),
+    findDoNotContact(database, { workspaceId, keys: keys.flat() }),
     findsOwnDetails
       ? findOwnDetails(database, workspaceId, known, columns)
       : () => ({ isEmailOwn: false, isPhoneOwn: false }),
   ]);
   return {
-    leads: known.map((row) => ({
+    leads: known.map((row, index) => ({
       rowId: row.id,
       lead: row.lead,
-      isOptedOut: optedOut.find(row.keys) !== undefined,
+      isOptedOut: optedOut.find(keys[index] ?? []) !== undefined,
       ...readOwnDetails(row),
     })),
     next: rows.length < limit ? null : (rows.at(-1)?.id ?? null),

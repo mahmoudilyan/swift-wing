@@ -20,8 +20,6 @@ import { ownsRun } from './run-reference.ts';
 import type { RunReference } from './run-reference.ts';
 import { findSheet } from './sheets.ts';
 
-const manyKeys = 1000;
-
 type KeyRequest = { workspaceId: string; keys: readonly LeadKey[] };
 
 async function listEntryKeys(
@@ -46,7 +44,7 @@ async function listEntryKeys(
         );
 }
 
-async function hasEntries(database: Pick<Database, 'select'>, workspaceId: string) {
+export async function hasDoNotContact(database: Pick<Database, 'select'>, workspaceId: string) {
   const found = await database
     .select({ entryId: doNotContact.entryId })
     .from(doNotContact)
@@ -57,9 +55,6 @@ async function hasEntries(database: Pick<Database, 'select'>, workspaceId: strin
 
 export async function findDoNotContact(database: Pick<Database, 'select'>, request: KeyRequest) {
   const entries = createLeadKeyIndex<string>();
-  if (request.keys.length > manyKeys && !(await hasEntries(database, request.workspaceId))) {
-    return entries;
-  }
   for (const { entryId, ...key } of await listEntryKeys(database, request)) {
     entries.add(entryId, [key]);
   }
