@@ -1,9 +1,13 @@
 import { hideRowValues } from '@swift-wing/database';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
+import { HttpError } from './http-error.ts';
 import { UnreadableFileError } from './imports/read-csv.ts';
 
-function describeError(error: FastifyError | UnreadableFileError | ZodError) {
+function describeError(error: FastifyError | HttpError | UnreadableFileError | ZodError) {
+  if (error instanceof HttpError) {
+    return { status: error.statusCode, message: error.message };
+  }
   if (error instanceof UnreadableFileError) {
     return { status: 422, message: error.message };
   }
@@ -20,7 +24,7 @@ function describeError(error: FastifyError | UnreadableFileError | ZodError) {
 }
 
 export async function answerError(
-  error: FastifyError | UnreadableFileError | ZodError,
+  error: FastifyError | HttpError | UnreadableFileError | ZodError,
   request: FastifyRequest,
   reply: FastifyReply,
 ) {
@@ -28,5 +32,6 @@ export async function answerError(
   if (status >= 500) {
     request.log.error({ err: hideRowValues(error) }, 'Request failed');
   }
-  await reply.code(status).send({ error: message });
+  const details = error instanceof HttpError ? error.details : {};
+  await reply.code(status).send({ error: message, ...details });
 }
