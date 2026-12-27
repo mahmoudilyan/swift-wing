@@ -83,14 +83,18 @@ function describePlanPayment(request: ReadPayment) {
   };
 }
 
-function describeCreditPayment({ invoice, plans }: ReadPayment) {
+export function countPacks({ invoice, plans }: Pick<ReadPayment, 'invoice' | 'plans'>) {
   const creditPrices = new Set([
     plans.creditPriceWithoutPlanId,
     ...plans.plans.map(({ creditPriceId }) => creditPriceId),
   ]);
-  const packs = invoice.lines.data
+  return invoice.lines.data
     .filter((line) => creditPrices.has(readPrice(line) ?? ''))
     .reduce((total, { quantity }) => total + (quantity ?? 0), 0);
+}
+
+function describeCreditPayment(request: ReadPayment) {
+  const packs = countPacks(request);
   return packs === 0
     ? undefined
     : {

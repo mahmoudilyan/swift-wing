@@ -7,7 +7,7 @@ export async function recordRefund(
   context: SyncContext,
   { chargeId, isLost }: { chargeId: string; isLost: boolean },
 ): Promise<void> {
-  const { database, stripe } = context;
+  const { database, log, stripe } = context;
   const charge = await stripe.charges.retrieve(chargeId);
   const customerId = readId(charge.customer);
   const intentId = readId(charge.payment_intent);
@@ -18,6 +18,12 @@ export async function recordRefund(
   const { data } = await stripe.invoicePayments.list({
     payment: { type: 'payment_intent', payment_intent: intentId },
   });
+  if (data.length === 0) {
+    log('error', 'A refund belongs to no invoice, so no credits were taken back', {
+      charge: chargeId,
+      customer: customerId,
+    });
+  }
   const amountRefunded = isLost ? charge.amount : charge.amount_refunded;
   for (const { invoice } of data) {
     const stripeInvoiceId = readId(invoice);

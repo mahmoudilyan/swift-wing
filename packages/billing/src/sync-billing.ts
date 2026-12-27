@@ -4,7 +4,8 @@ import type { SyncContext } from './billing-context.ts';
 import { isRefusedByStripe, readId } from './create-stripe.ts';
 import { describeFailure } from './log.ts';
 import { isLive, readAccount } from './read-account.ts';
-import { readPayment } from './read-payment.ts';
+import { countPacks, readPayment } from './read-payment.ts';
+import { readProgress } from './read-progress.ts';
 
 const invoiceDays = 70;
 const abandonedMs = 24 * 60 * 60_000;
@@ -34,14 +35,30 @@ async function readCustomer({ stripe }: SyncContext, customerId: string, { name 
   return customer;
 }
 
-async function settleInvoice({ now, stripe }: SyncContext, invoice: Stripe.Invoice) {
-  const { billing_reason: reason, created, id, parent, status } = invoice;
+async function isAbandoned(
+  { now, plans, stripe }: SyncContext,
+  invoice: Stripe.Invoice,
+): Promise<boolean> {
+  const { created, id, parent, status } = invoice;
+  const isOld = created * 1000 < now().getTime() - abandonedMs;
+  return (
+    status === 'open' &&
+    parent === null &&
+    isOld &&
+    countPacks({ invoice, plans }) > 0 &&
+    (await readProgress({ stripe }, id)) !== 'processing'
+  );
+}
+
+async function settleInvoice(context: SyncContext, invoice: Stripe.Invoice) {
+  const { stripe } = context;
+  const { billing_reason: reason, id, status } = invoice;
   if (status === 'draft' && reason === 'subscription_cycle') {
     await ignoreRefusal(() => stripe.invoices.finalizeInvoice(id, { auto_advance: true }));
     await ignoreRefusal(() => stripe.invoices.pay(id));
     return stripe.invoices.retrieve(id);
   }
-  if (status === 'open' && parent === null && created * 1000 < now().getTime() - abandonedMs) {
+  if (await isAbandoned(context, invoice)) {
     await ignoreRefusal(() => stripe.invoices.voidInvoice(id));
     return stripe.invoices.retrieve(id);
   }

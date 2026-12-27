@@ -17,7 +17,8 @@ export async function reachStripe<Answer>(ask: () => Promise<Answer>): Promise<A
     return await ask();
   } catch (error) {
     if (error instanceof Stripe.errors.StripeError) {
-      throw new BillingError('billing_unreachable', error);
+      const isStillRunning = error.code === 'idempotency_key_in_use';
+      throw new BillingError(isStillRunning ? 'payment_uncertain' : 'billing_unreachable', error);
     }
     throw error;
   }

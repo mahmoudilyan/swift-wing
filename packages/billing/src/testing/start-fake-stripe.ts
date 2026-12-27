@@ -23,7 +23,7 @@ export type FakePlan = {
   creditPrice: number;
 };
 
-export type FakeFailure = 'answer_lost' | 'down';
+export type FakeFailure = 'answer_lost' | 'down' | 'key_in_use';
 
 type FakeStripeOptions = {
   now?: () => Date;
@@ -164,6 +164,19 @@ export async function startFakeStripe({
     const failure = [...failures].find(([pattern]) => pattern.test(`${method} ${path}`))?.[1];
     if (failure === 'down') {
       response.destroy();
+      return;
+    }
+    if (failure === 'key_in_use') {
+      response.writeHead(409, { 'content-type': 'application/json' });
+      response.end(
+        JSON.stringify({
+          error: {
+            type: 'idempotency_error',
+            code: 'idempotency_key_in_use',
+            message: 'Another request with this key is still running',
+          },
+        }),
+      );
       return;
     }
     const isKnown = headers.authorization === `Bearer ${fakeSecretKey}`;

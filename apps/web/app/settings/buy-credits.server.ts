@@ -31,7 +31,12 @@ export async function buyCredits(args: ActionFunctionArgs) {
     return { error, requestId: isSettled ? randomUUID() : purchase.data.requestId };
   }
   const { value } = answer;
-  return value.status === 'paid'
-    ? redirect(`/settings/plan?done=credits-${value.credits}`)
-    : goToStripe(value.url);
+  switch (value.status) {
+    case 'paid':
+      return redirect(`/settings/plan?done=credits-${value.credits}`);
+    case 'processing':
+      return redirect('/settings/plan?done=processing');
+    case 'redirect':
+      return goToStripe(value.url);
+  }
 }

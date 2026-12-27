@@ -76,3 +76,13 @@ test('ignores customers that belong to something else', async () => {
 
   expect(fake.requests.some(({ path }) => path.includes('cus_unknown'))).toBe(false);
 });
+
+test('a plan cannot be bought any more for a deleted workspace', async () => {
+  const workspace = await createWorkspace();
+  const answer = await workspace.change('growth');
+  const sessionId = ('url' in answer ? answer.url : '').split('/').at(-1) ?? '';
+
+  await endPlanWithWorkspace(context, workspace.workspaceId);
+
+  expect(() => fake.completeCheckout(sessionId)).toThrow('expired');
+});

@@ -2,6 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
+  deleteWorkspace,
+  purgeWorkspaceRecord,
+  purgeWorkspaceSheets,
+  startWorkspacePurge,
+} from '../src/index.ts';
+import {
   audienceAdditions,
   audiencePermissions,
   billingAccounts,
@@ -141,14 +147,37 @@ async function listFilledTables(workspaceId: string) {
   return totals.flatMap(({ name, total }) => (total === 0 ? [] : [name]));
 }
 
-test('leaves nothing of a workspace once its lists and the workspace are deleted', async () => {
+async function fillEverything() {
   const fixture = await createEnrollmentFixture(database);
-  const neighbour = await createEnrollmentFixture(database);
-  const { workspaceId, sheetId } = fixture;
   await createPerson(fixture);
   await createAccounts(fixture);
   await createMoney(fixture);
   await createActivity(fixture);
+  return fixture;
+}
+
+test('the purge of a deleted workspace removes all of its data, and nothing of others', async () => {
+  const { workspaceId } = await fillEverything();
+  const neighbour = await createEnrollmentFixture(database);
+  const neighbourTables = await listFilledTables(neighbour.workspaceId);
+  const at = new Date('2026-12-26T12:00:00Z');
+  await deleteWorkspace(database, { workspaceId, at });
+  await startWorkspacePurge(database, {
+    workspaceId,
+    at,
+    deletedBefore: new Date('2026-12-27T12:00:00Z'),
+  });
+
+  await purgeWorkspaceSheets(database, workspaceId);
+  await purgeWorkspaceRecord(database, { workspaceId, stripeCustomerId: null });
+
+  expect(await listFilledTables(workspaceId)).toEqual([]);
+  expect(await listFilledTables(neighbour.workspaceId)).toEqual(neighbourTables);
+});
+
+test('leaves nothing of a workspace once its lists and the workspace are deleted', async () => {
+  const { workspaceId, sheetId } = await fillEverything();
+  const neighbour = await createEnrollmentFixture(database);
   const neighbourTables = await listFilledTables(neighbour.workspaceId);
   expect(await listFilledTables(workspaceId)).toHaveLength(22);
 

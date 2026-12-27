@@ -31,19 +31,6 @@ export async function sendPayment<Answer>(
   }
 }
 
-export async function isWaitingForBank(
-  { stripe }: Pick<BillingContext, 'stripe'>,
-  invoice: string,
-): Promise<boolean> {
-  const { data } = await stripe.invoicePayments.list({
-    invoice,
-    expand: ['data.payment.payment_intent'],
-  });
-  return data.some(({ payment: { payment_intent: intent } }) =>
-    typeof intent === 'object' ? intent.status === 'requires_action' : false,
-  );
-}
-
 export async function findPaymentPage({ stripe }: Pick<BillingContext, 'stripe'>, invoice: string) {
   const { hosted_invoice_url: url } = await stripe.invoices.retrieve(invoice);
   if (typeof url !== 'string') {

@@ -326,3 +326,37 @@ test('reports a plan price it does not know, and keeps the event open', async ()
     await listPayments(context.database, { workspaceId: workspace.workspaceId, limit: 5 }),
   ).toHaveLength(1);
 });
+
+test('a bigger plan whose payment clears later is on its way, not declined', async () => {
+  const workspace = await createWorkspace();
+  await workspace.startPlan('growth');
+  clock.at = new Date('2026-12-20T00:00:00Z');
+  const { stripeCustomerId } = await workspace.readAccount();
+  fake.addCard(stripeCustomerId, { behaviour: 'slow' });
+  await deliver();
+
+  expect(await workspace.change('scale')).toEqual({ status: 'processing' });
+  expect(await workspace.readCredits()).toBe(10_000);
+
+  const { url } = await openInvoice(context, workspace.workspaceId);
+  fake.confirmInvoice(url.split('/').at(-1) ?? '');
+  await deliver();
+  expect(await workspace.readCredits()).toBe(21_612);
+});
+
+test('never starts a second plan next to one with a price it does not know', async () => {
+  const workspace = await createWorkspace();
+  await workspace.startPlan('growth');
+  const { stripeSubscriptionId } = await workspace.readAccount();
+  await context.database.execute('delete from payments');
+  clock.at = new Date('2027-02-20T00:00:00Z');
+  const price = fake.store.prices.get('price_growth');
+  const subscription = fake.store.subscriptions.get(stripeSubscriptionId ?? '');
+  if (price === undefined || subscription === undefined) {
+    throw new Error('The plan is missing');
+  }
+  subscription.items.data[0].price = { ...price, id: 'price_by_hand' };
+  await syncBilling(context, subscription.customer);
+
+  await expect(workspace.change('growth')).rejects.toMatchObject({ statusCode: 409 });
+});

@@ -9,6 +9,7 @@ const doneSchema = z.enum([
   'invoice-failed',
   'kept',
   'plan',
+  'processing',
 ]);
 
 export type Done = z.output<typeof doneSchema>;
@@ -21,6 +22,11 @@ const resumes = 'Paused runs carry on by themselves.';
 
 export type BillingNotice = { title: string; text?: string; isFailure?: boolean };
 
+const onItsWay: BillingNotice = {
+  title: 'Your payment is on its way',
+  text: 'The credits arrive when it clears.',
+};
+
 const fixedNotices: Record<Exclude<Done, 'kept' | 'plan'>, BillingNotice> = {
   'credits-1000': { title: '1,000 credits added', text: resumes },
   'credits-5000': { title: '5,000 credits added', text: resumes },
@@ -30,6 +36,7 @@ const fixedNotices: Record<Exclude<Done, 'kept' | 'plan'>, BillingNotice> = {
     text: 'Try again in a moment.',
     isFailure: true,
   },
+  processing: onItsWay,
 };
 
 function describePlanChange({ current, renewsOn }: Billing): BillingNotice {
@@ -68,7 +75,5 @@ export function describePaymentProblem(billing: Billing): PaymentProblem | null 
   if (status === 'needs_confirming') {
     return { title: 'Your payment needs confirming', action: 'Confirm payment' };
   }
-  return checkout?.state === 'processing'
-    ? { title: 'Your payment is on its way', text: 'The credits arrive when it clears.' }
-    : null;
+  return checkout?.state === 'processing' ? onItsWay : null;
 }

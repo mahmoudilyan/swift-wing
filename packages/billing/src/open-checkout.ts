@@ -28,7 +28,10 @@ function readAddress({ url }: Stripe.Checkout.Session) {
   return url;
 }
 
-async function expireOpenPlanSessions({ stripe }: BillingContext, customer: string) {
+export async function expireOpenPlanSessions(
+  { stripe }: Pick<BillingContext, 'stripe'>,
+  customer: string,
+) {
   for await (const { id, mode } of stripe.checkout.sessions.list({
     customer,
     status: 'open',
@@ -71,6 +74,7 @@ export function openCreditCheckout(
   { credits, priceId, requestId }: { credits: number; priceId: string; requestId: string },
 ) {
   const { now, stripe } = context;
+  const expiresAt = Math.floor(now().getTime() / 1000) + 60 * 60;
   return reachStripe(async () =>
     readAddress(
       await stripe.checkout.sessions.create(
@@ -80,9 +84,9 @@ export function openCreditCheckout(
           line_items: [{ price: priceId, quantity: credits / creditsPerPack }],
           invoice_creation: { enabled: true },
           payment_intent_data: { setup_future_usage: 'off_session' },
-          expires_at: Math.floor(now().getTime() / 1000) + 60 * 60,
+          expires_at: expiresAt,
         },
-        { idempotencyKey: `credits-${requestId}-checkout` },
+        { idempotencyKey: `credits-${requestId}-checkout-${expiresAt}` },
       ),
     ),
   );

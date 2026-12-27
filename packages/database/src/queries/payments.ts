@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { billingAccounts, payments, workspaces } from '../schema/index.ts';
+import { lockCredits } from './credits.ts';
 
 export type BillingAccount = typeof billingAccounts.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
@@ -109,6 +110,16 @@ type SavePayments = {
   readPayment: (invoiceId: string, saved: readonly NewPayment[]) => NewPayment | undefined;
 };
 
+async function freezePaidMonths(
+  transaction: Transaction,
+  { workspaceId, inserted }: { workspaceId: string; inserted: readonly NewPayment[] },
+) {
+  const months = new Set(inserted.flatMap(({ month }) => month ?? []));
+  for (const month of [...months].toSorted()) {
+    await lockCredits(transaction, { workspaceId, month });
+  }
+}
+
 export function savePayments(
   database: Database,
   { workspaceId, readAt, account, invoiceIds, readPayment }: SavePayments,
@@ -130,6 +141,7 @@ export function savePayments(
         inserted.push(payment);
       }
     }
+    await freezePaidMonths(transaction, { workspaceId, inserted });
     return { inserted, hasPlanChanged };
   });
 }

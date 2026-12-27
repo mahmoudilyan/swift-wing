@@ -186,6 +186,10 @@ export function createInvoices(store: FakeStore) {
       return markPaid(invoice);
     }
     const intent = findIntent(invoiceId);
+    if (behaviour === 'slow') {
+      intent.status = 'processing';
+      return invoice;
+    }
     markFailed(invoice);
     if (behaviour === 'requires_action') {
       intent.status = 'requires_action';

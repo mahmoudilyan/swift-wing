@@ -23,6 +23,12 @@ async function createCustomer(card = {}) {
   return { ...workspace, stripeCustomerId };
 }
 
+function listInvoices(customerId: string, wanted: 'open' | 'void') {
+  return [...fake.store.invoices.values()].filter(
+    ({ customer, status }) => customer === customerId && status === wanted,
+  );
+}
+
 test('the saved card pays at once, and the credits are there with the answer', async () => {
   const workspace = await createCustomer();
 
@@ -68,11 +74,7 @@ test('a declined card charges nothing and leaves no open invoice', async () => {
 
   expect(await workspace.readCredits()).toBe(10_000);
   expect((await workspace.describe()).status).toBe('active');
-  expect(
-    [...fake.store.invoices.values()].filter(
-      ({ customer, status }) => customer === workspace.stripeCustomerId && status === 'open',
-    ),
-  ).toEqual([]);
+  expect(listInvoices(workspace.stripeCustomerId, 'open')).toEqual([]);
 });
 
 test('a card that needs confirming goes to Stripe and is credited after it', async () => {
@@ -225,4 +227,77 @@ test('credits and invoices are still shown when Stripe cannot be reached', async
     paymentMethod: null,
     current: { name: 'Growth' },
   });
+});
+
+test('a second click a moment later still leads to Checkout', async () => {
+  const workspace = await createWorkspace();
+  const requestId = randomUUID();
+  await workspace.buy(1000, 3000, requestId);
+
+  clock.at = new Date('2026-12-01T00:00:01Z');
+
+  expect(await workspace.buy(1000, 3000, requestId)).toMatchObject({ status: 'redirect' });
+});
+
+test.each([/\/pay$/, /POST \/v1\/invoices$/])(
+  'a click while the same payment runs neither voids it nor says it was not charged (%s)',
+  async (step) => {
+    const workspace = await createCustomer();
+    fake.fail(step, 'key_in_use');
+
+    await expect(workspace.buy(1000, 1800)).rejects.toMatchObject({ code: 'payment_uncertain' });
+
+    expect(listInvoices(workspace.stripeCustomerId, 'void')).toEqual([]);
+  },
+);
+
+test('a saved method that clears later is on its way, and is never voided', async () => {
+  const workspace = await createCustomer({ behaviour: 'slow' });
+
+  expect(await workspace.buy(1000, 1800)).toEqual({ status: 'processing' });
+  expect(await workspace.readCredits()).toBe(10_000);
+
+  clock.at = new Date('2026-12-05T00:00:00Z');
+  await syncBilling(context, workspace.stripeCustomerId);
+  const [invoice] = listInvoices(workspace.stripeCustomerId, 'open');
+  fake.confirmInvoice(invoice?.id ?? '');
+  await deliver();
+  expect(await workspace.readCredits()).toBe(11_000);
+});
+
+test('an invoice the operator wrote by hand stays open', async () => {
+  const workspace = await createCustomer();
+  const invoice = await context.stripe.invoices.create({ customer: workspace.stripeCustomerId });
+  await context.stripe.invoices.finalizeInvoice(invoice.id);
+
+  clock.at = new Date('2026-12-05T00:00:00Z');
+  await syncBilling(context, workspace.stripeCustomerId);
+
+  expect(listInvoices(workspace.stripeCustomerId, 'open')).toMatchObject([{ id: invoice.id }]);
+});
+
+test('an operator hears of a refund that no invoice explains', async () => {
+  const workspace = await createCustomer();
+  await workspace.buy(1000, 1800);
+  await deliver();
+  const [charge] = [...fake.store.charges.values()].slice(-1);
+  fake.store.invoicePayments.clear();
+
+  await handle([
+    {
+      id: 'evt_refund',
+      object: 'event',
+      api_version: '2026-12-16.endive',
+      created: 0,
+      data: { object: { ...charge, id: charge?.id ?? '', object: 'charge' } },
+      livemode: false,
+      type: 'charge.refunded',
+    },
+  ]);
+
+  expect(context.log).toHaveBeenCalledWith(
+    'error',
+    expect.stringContaining('refund'),
+    expect.objectContaining({ charge: charge?.id }),
+  );
 });
