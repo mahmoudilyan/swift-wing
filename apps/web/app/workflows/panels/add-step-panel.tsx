@@ -26,22 +26,25 @@ export function AddStepPanel({ grab, place }: AddStepPanelProps) {
       title="Add a step"
       note={describePlace(definition, place, names)}
       onClose={close}
+      tools={
+        <div ref={field}>
+          <SearchField
+            isWide
+            label="Search steps"
+            placeholder="Search steps"
+            value={search}
+            onChange={setSearch}
+          />
+        </div>
+      }
     >
-      <div ref={field} className={classes['search']}>
-        <SearchField
-          label="Search steps"
-          placeholder="Search steps"
-          value={search}
-          onChange={setSearch}
-        />
-      </div>
       {groups.length === 0 && (
         <PanelSection>
           <PanelText>{`No step matches "${search.trim()}".`}</PanelText>
         </PanelSection>
       )}
       {groups.map(({ choices, title }) => (
-        <PanelSection key={title} title={title}>
+        <PanelSection key={title} isCompact title={title}>
           <div className={classes['choices']}>
             {choices.map(({ isSetUp, kind, ...choice }) => (
               <StepChoice

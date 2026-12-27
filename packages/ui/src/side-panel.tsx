@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
+import { flag } from './flag.ts';
 import { IconButton } from './icon-button.tsx';
 import type { Optional } from './optional.ts';
 import classes from './side-panel.module.css';
@@ -11,11 +12,15 @@ export type SidePanelProps = {
   children: ReactNode;
 } & Optional<{
   note: ReactNode;
+  tools: ReactNode;
   footer: ReactNode;
   covers: 'tablet' | 'phone' | 'nothing';
 }>;
 
-export type PanelSectionProps = { children: ReactNode } & Optional<{ title: string }>;
+export type PanelSectionProps = { children: ReactNode } & Optional<{
+  title: string;
+  isCompact: boolean;
+}>;
 
 function isOwnEscape(event: KeyboardEvent<HTMLElement>) {
   return (
@@ -43,6 +48,7 @@ function focusLastStop({ currentTarget }: FocusEvent<HTMLElement>) {
 export function SidePanel({
   title,
   note,
+  tools,
   onClose,
   children,
   footer,
@@ -85,6 +91,7 @@ export function SidePanel({
           <IconButton icon="cross" label="Close" onClick={onClose} />
         </span>
       </div>
+      {tools !== undefined && <div className={classes['tools']}>{tools}</div>}
       <div className={classes['body']}>{children}</div>
       {footer !== undefined && <div className={classes['footer']}>{footer}</div>}
       <span
@@ -99,13 +106,17 @@ export function SidePanel({
   );
 }
 
-export function PanelSection({ title, children }: PanelSectionProps) {
+export function PanelSection({ title, isCompact, children }: PanelSectionProps) {
   const id = useId();
   if (title === undefined) {
-    return <div className={classes['section']}>{children}</div>;
+    return (
+      <div className={classes['section']} data-compact={flag(isCompact)}>
+        {children}
+      </div>
+    );
   }
   return (
-    <section aria-labelledby={id} className={classes['section']}>
+    <section aria-labelledby={id} className={classes['section']} data-compact={flag(isCompact)}>
       <h3 id={id} className={classes['sectionTitle']}>
         {title}
       </h3>

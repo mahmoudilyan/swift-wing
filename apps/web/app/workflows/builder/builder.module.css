@@ -123,6 +123,14 @@
     display: none;
   }
 
+  .body {
+    min-height: calc(100dvh - var(--sw-size-phone-bar) - 3.5rem);
+  }
+
+  .phoneState:has(.phoneFailure) ~ .body {
+    min-height: calc(100dvh - var(--sw-size-phone-bar) - 7rem);
+  }
+
   .phoneState {
     display: block;
     border-bottom: 1px solid var(--sw-color-rule-soft);

@@ -26,7 +26,7 @@ export function ChooseStartPanel() {
       onClose={close}
     >
       {listStartChoices().map(({ choices, title }) => (
-        <PanelSection key={title} title={title}>
+        <PanelSection key={title} isCompact title={title}>
           <div className={classes['choices']} data-field="type">
             {choices.map(({ type, ...choice }) => (
               <StepChoice

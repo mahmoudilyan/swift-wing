@@ -1,8 +1,7 @@
-import { useFinePointer } from '../../use-fine-pointer.ts';
-import { useIsPhone } from '../../use-is-phone.ts';
+import { useMedia } from '../../use-media.ts';
 
 export function useCanEdit() {
-  const isFine = useFinePointer();
-  const isPhone = useIsPhone();
+  const isFine = useMedia('(pointer: fine)');
+  const isPhone = useMedia('(max-width: 47.99em)');
   return isFine || !isPhone;
 }

@@ -75,10 +75,6 @@
   margin: 0 calc(var(--sw-space-xs) * -1);
 }
 
-.search {
-  padding: 0 var(--sw-space-l) var(--sw-space-m);
-}
-
 .choices {
   display: flex;
   flex-direction: column;
@@ -148,6 +144,11 @@
   display: flex;
   gap: var(--sw-space-s);
   overflow-wrap: anywhere;
+}
+
+.line > svg {
+  flex-shrink: 0;
+  color: var(--sw-color-ink-soft);
 }
 
 .line[data-held] {
