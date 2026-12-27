@@ -5,11 +5,12 @@ import { createEmptyDatabase } from '@swift-wing/database-testing';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
-import { afterAll, expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { z } from 'zod';
-import { migrateDatabase } from '../src/index.ts';
+import { createDatabase, indexLeadChanges, migrateDatabase } from '../src/index.ts';
 
 const releasedCount = 3;
+const nameOldColumns = '0009_name-old-columns';
 const migrationsFolder = join(import.meta.dirname, '../migrations');
 const journalSchema = z.looseObject({
   entries: z.array(z.looseObject({ tag: z.string(), when: z.number() })),
@@ -18,12 +19,16 @@ const journal = journalSchema.parse(
   JSON.parse(await readFile(join(migrationsFolder, 'meta/_journal.json'), 'utf8')),
 );
 
-const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
-const client = new Client({ connectionString });
-await client.connect();
-afterAll(() => client.end());
+async function createReleasedServer() {
+  const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
+  const client = new Client({ connectionString });
+  await client.connect();
+  onTestFinished(() => client.end());
+  await migrateToRelease(client);
+  return { client, connectionString };
+}
 
-async function migrateToRelease() {
+async function migrateToRelease(client: Client) {
   const folder = await mkdtemp(join(tmpdir(), 'released-migrations-'));
   try {
     await cp(migrationsFolder, folder, { recursive: true });
@@ -42,7 +47,7 @@ test('gives every migration a later time than the one before, or servers would s
 });
 
 test('keeps the data of a server that has lists, imports, runs and usage', async () => {
-  await migrateToRelease();
+  const { client, connectionString } = await createReleasedServer();
   await client.query(`
     with workspace as (
       insert into workspaces (name, monthly_allowance_micros) values ('Mine', 7000000) returning id
@@ -109,4 +114,67 @@ test('keeps the data of a server that has lists, imports, runs and usage', async
   expect(runs).toEqual([
     { status: 'finished', cell: 'found', value: 'ada@example.com', unanswered: 0 },
   ]);
+});
+
+test('recognises the people of lists imported before columns had a meaning', async () => {
+  const { client, connectionString } = await createReleasedServer();
+  await client.query(`
+    with workspace as (
+      insert into workspaces (name) values ('Mine') returning id
+    ), sheet as (
+      insert into sheets (workspace_id, name) select id, 'Leads' from workspace returning id
+    ), columns as (
+      insert into sheet_columns (sheet_id, key, name, kind, position)
+      select sheet.id, key, name, 'text', key from sheet, (values
+        (1, 'Email Address'), (2, 'full_name'), (3, 'Company'), (4, 'E-mail'), (5, 'Notes')
+      ) as header (key, name)
+    ), created as (
+      insert into imports (sheet_id, file_name, imported_count, rejected_count)
+      select id, 'leads.csv', 1, 0 from sheet
+    )
+    insert into sheet_rows (sheet_id, position, "values")
+    select id, 1, '{"1":"ada@example.com","2":"Ada Lane","3":"Northwind","4":"old@example.com","5":"Met in May"}'
+    from sheet
+  `);
+
+  await migrateDatabase(connectionString);
+
+  const { rows: columns } = await client.query(
+    'select name, field from sheet_columns order by position',
+  );
+  expect(columns).toEqual([
+    { name: 'Email Address', field: 'work_email' },
+    { name: 'full_name', field: 'name' },
+    { name: 'Company', field: 'company' },
+    { name: 'E-mail', field: null },
+    { name: 'Notes', field: null },
+  ]);
+  const { database, close } = createDatabase(connectionString, () => undefined);
+  onTestFinished(() => close());
+  await indexLeadChanges(database);
+  const { rows: leads } = await client.query('select name, company, work_email from leads');
+  expect(leads).toEqual([
+    { name: 'Ada Lane', company: 'Northwind', work_email: 'ada@example.com' },
+  ]);
+});
+
+test('leaves the columns alone whose meaning a person chose', async () => {
+  const { client, connectionString } = await createReleasedServer();
+  await migrateDatabase(connectionString);
+  await client.query(`
+    with workspace as (
+      insert into workspaces (name) values ('Mine') returning id
+    ), sheet as (
+      insert into sheets (workspace_id, name) select id, 'Leads' from workspace returning id
+    ), created as (
+      insert into imports (sheet_id, file_name, imported_count, rejected_count, columns, request_id)
+      select id, 'leads.csv', 1, 0, '["Email"]', gen_random_uuid() from sheet
+    )
+    insert into sheet_columns (sheet_id, key, name, kind, position)
+    select id, 1, 'Email', 'text', 1 from sheet
+  `);
+  await client.query(await readFile(join(migrationsFolder, `${nameOldColumns}.sql`), 'utf8'));
+
+  const { rows } = await client.query('select field from sheet_columns');
+  expect(rows).toEqual([{ field: null }]);
 });

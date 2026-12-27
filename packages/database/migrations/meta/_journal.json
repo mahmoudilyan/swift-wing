@@ -64,6 +64,13 @@
       "when": 1798399530568,
       "tag": "0008_live-list-sync-time",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798403633259,
+      "tag": "0009_name-old-columns",
+      "breakpoints": true
     }
   ]
 }
