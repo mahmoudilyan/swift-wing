@@ -1,0 +1,113 @@
+import type { Page } from '@playwright/test';
+import { findOverflow } from '../find-overflow.ts';
+import { findWcagViolations } from '../wcag-violations.ts';
+import type { PreparedScenario, Scenario } from './ads-api.ts';
+import { expect, phone, test, wide } from './open-ads.ts';
+
+type Screen = {
+  name: string;
+  scenario: Scenario;
+  address: (prepared: PreparedScenario) => string;
+  shows: string;
+};
+
+const sizes = [wide, { width: 768, height: 1024 }, phone, { width: 320, height: 640 }];
+const freight = ({ audienceIds }: PreparedScenario) => `/ads/${audienceIds['Freight buyers']}`;
+
+const screens: Screen[] = [
+  {
+    name: 'no ad account',
+    scenario: { accounts: [] },
+    address: () => '/ads',
+    shows: 'Show ads to the people in your lists',
+  },
+  {
+    name: 'no audiences',
+    scenario: { accounts: ['linkedin'] },
+    address: () => '/ads',
+    shows: 'No audiences yet',
+  },
+  {
+    name: 'audiences',
+    scenario: { hasAudiences: true },
+    address: () => '/ads',
+    shows: 'Ad audiences',
+  },
+  {
+    name: 'nothing found',
+    scenario: { hasAudiences: true },
+    address: () => '/ads?q=nobody',
+    shows: 'No audience matches this.',
+  },
+  {
+    name: 'an account that stopped',
+    scenario: { hasAudiences: true, changes: ['meta_signed_out', 'linkedin_ends_soon'] },
+    address: () => '/ads',
+    shows: 'Meta signed you out',
+  },
+  {
+    name: 'choosing a platform',
+    scenario: { hasAudiences: true, accounts: ['linkedin', 'meta', 'google_ads'] },
+    address: () => '/ads/connect',
+    shows: 'Connect an ad account',
+  },
+  {
+    name: 'a new audience',
+    scenario: { hasAudiences: true },
+    address: ({ listIds }) => `/ads/new?list=${listIds['Food producers, DACH']}`,
+    shows: 'About 1,600 people',
+  },
+  {
+    name: 'no lists',
+    scenario: { hasLists: false },
+    address: () => '/ads/new',
+    shows: 'Make a list first',
+  },
+  {
+    name: 'one audience',
+    scenario: { hasAudiences: true },
+    address: freight,
+    shows: 'People matched, of 400 leads',
+  },
+  {
+    name: 'one audience that stopped',
+    scenario: { hasAudiences: true, changes: ['meta_signed_out', 'paused', 'list_deleted'] },
+    address: freight,
+    shows: 'The sync is paused',
+  },
+  {
+    name: 'the settings of an audience',
+    scenario: { hasAudiences: true, changes: ['meta_signed_out'] },
+    address: (prepared) => `${freight(prepared)}/settings`,
+    shows: 'Audience settings',
+  },
+  {
+    name: 'connected accounts',
+    scenario: { hasAudiences: true, changes: ['meta_signed_out'] },
+    address: () => '/settings/connected-accounts',
+    shows: 'Used in workflows',
+  },
+];
+
+function findWords(page: Page, words: string) {
+  return page
+    .getByRole('heading', { name: words })
+    .or(page.getByText(words, { exact: true }))
+    .filter({ visible: true })
+    .first();
+}
+
+for (const { address, name, scenario, shows } of screens) {
+  test(`${name}: no WCAG 2.2 AA problem and no sideways scroll`, async ({ page, openScenario }) => {
+    test.slow();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const prepared = await openScenario(scenario);
+    await page.goto(address(prepared));
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await expect(findWords(page, shows)).toBeVisible();
+      expect(await findWcagViolations(page), `${size.width} px`).toEqual([]);
+      expect(await findOverflow(page), `${size.width} px`).toBe(0);
+    }
+  });
+}

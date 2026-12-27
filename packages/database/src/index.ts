@@ -28,6 +28,122 @@ export {
   workspaceAllowance,
 } from './queries/credits.ts';
 export type { CreditMonth, Credits } from './queries/credits.ts';
+export {
+  blockConnection,
+  claimTokenRefresh,
+  countAudiencesOn,
+  countWorkflowsUsing,
+  findAccountProblem,
+  findAccounts,
+  findDestination,
+  findLastDisconnect,
+  findLiveConnection,
+  isGrantShared,
+  listConnectedAccounts,
+  listEndedConnections,
+  markSignedOut,
+  readConnection,
+  saveConnection,
+  saveConnectionTokens,
+  startClosing,
+  wipeConnection,
+} from './queries/connections.ts';
+export type {
+  Account,
+  ConnectionRecord,
+  ConnectionStatus,
+  NewConnection,
+  SavedConnection,
+  SealedTokens,
+  TokenFacts,
+  WorkflowResource,
+} from './queries/connections.ts';
+export {
+  addAudienceMember,
+  countAudiencesUsing,
+  removeAudienceMember,
+} from './queries/audience-additions.ts';
+export type { AudienceAddition } from './queries/audience-additions.ts';
+export {
+  findTargetConnection,
+  listSecrets,
+  listWorkspaceConnections,
+  listWorkspaceTargets,
+  purgeAudiences,
+  purgeAudienceSyncs,
+  replaceSecret,
+  secretKinds,
+} from './queries/audience-cleanup.ts';
+export type { SecretKind, StoredSecret } from './queries/audience-cleanup.ts';
+export { readAudienceLeads } from './queries/audience-leads.ts';
+export type { AudienceLead, AudienceLeadsRequest } from './queries/audience-leads.ts';
+export {
+  listMembersToRemove,
+  planMembers,
+  planOptOuts,
+  saveAddedMembers,
+  saveRemovedMembers,
+  startAddingMembers,
+} from './queries/audience-members.ts';
+export type { BatchMember, PlannedMember } from './queries/audience-members.ts';
+export {
+  endRunningSync,
+  listRequestIds,
+  markTargetGone,
+  refuseAudience,
+  repairAudience,
+  saveAudienceAnswer,
+  saveRemoveFailure,
+} from './queries/audience-results.ts';
+export type { AudienceAnswer } from './queries/audience-results.ts';
+export {
+  listClosingConnections,
+  listOpenTargets,
+  listRemovedTargets,
+  listWaitingTargets,
+  requestChangedLists,
+  requestDailyChecks,
+  requestOptOuts,
+} from './queries/audience-schedule.ts';
+export type { AudienceClock } from './queries/audience-schedule.ts';
+export {
+  beginSync,
+  failSync,
+  finishSync,
+  forgetExternalAudience,
+  markOptOutsRead,
+  mayReachPlatform,
+  readClock,
+  readOptOutMark,
+  readTarget,
+  requestSync,
+  saveExternalAudience,
+  savePlan,
+  startMaking,
+} from './queries/audience-syncs.ts';
+export type { FinishedPlan, SyncStart, TargetRecord } from './queries/audience-syncs.ts';
+export type { SyncFailure, SyncKind } from './queries/audience-targets.ts';
+export {
+  findAudience,
+  findAudienceState,
+  findEmailColumn,
+  listAudienceLists,
+  listAudienceNames,
+  listAudiences,
+  listAudienceSyncs,
+  sumMatches,
+} from './queries/audience-view.ts';
+export type { AudiencePage, ShownAudience, ShownTarget } from './queries/audience-view.ts';
+export {
+  changeAudience,
+  createAudience,
+  deleteAudience,
+  pauseAudience,
+  repeatRemovals,
+  requestAudienceSync,
+  resumeAudience,
+} from './queries/audiences.ts';
+export type { ChangedAudience, CreatedAudience, NewAudience } from './queries/audiences.ts';
 export { claimDataSource, readDataSource, reportDataSourceProblem } from './queries/data-source.ts';
 export type { DataSourceClaim, DataSourceProblem } from './queries/data-source.ts';
 export {
@@ -36,6 +152,7 @@ export {
   addToDoNotContact,
   countDoNotContact,
   isDoNotContact,
+  listDoNotContactEmails,
 } from './queries/do-not-contact.ts';
 export { findListBuild } from './queries/build-status.ts';
 export { recordEvents } from './queries/events.ts';
@@ -139,6 +256,16 @@ export type {
 } from './queries/runs.ts';
 export { changeRunStatus } from './queries/run-status.ts';
 export type { PauseReason, RunStatus, RunStatusChange } from './queries/run-status.ts';
+export {
+  claimSignIn,
+  createSignIn,
+  endSignIn,
+  findSignIn,
+  listExpiredSignIns,
+  offerAccounts,
+  purgeSignIns,
+} from './queries/sign-ins.ts';
+export type { NewSignIn, SignIn, SignInClaim, SignInOwner } from './queries/sign-ins.ts';
 export { findSettings, saveSettings } from './queries/settings.ts';
 export {
   claimOpenStripeEvents,

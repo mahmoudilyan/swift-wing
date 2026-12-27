@@ -1,5 +1,6 @@
 import { Checkbox as MantineCheckbox } from '@mantine/core';
 import classes from './checkbox.module.css';
+import { flag } from './flag.ts';
 import { Icon } from './icon.tsx';
 import type { Optional } from './optional.ts';
 
@@ -11,6 +12,7 @@ export type CheckboxProps = {
   isLabelHidden: boolean;
   isMixed: boolean;
   disabled: boolean;
+  isInvalid: boolean;
   name: string;
   describedBy: string;
   tabIndex: number;
@@ -31,6 +33,7 @@ export function Checkbox({
   isLabelHidden,
   checked,
   isMixed,
+  isInvalid,
   onChange,
   describedBy,
   ...rest
@@ -40,6 +43,7 @@ export function Checkbox({
       {...rest}
       {...(isLabelHidden === true ? { 'aria-label': label } : { label })}
       aria-describedby={describedBy}
+      aria-invalid={flag(isInvalid)}
       checked={checked}
       indeterminate={isMixed === true}
       onChange={(event) => {

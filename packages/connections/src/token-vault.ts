@@ -10,6 +10,7 @@ export type TokenVault = {
   seal: (value: string, place: SealedPlace) => string;
   open: (sealed: string, place: SealedPlace) => string | undefined;
   usesCurrentKey: (sealed: string) => boolean;
+  currentKeyId: string;
 };
 
 const algorithm = 'aes-256-gcm';
@@ -79,5 +80,6 @@ export function createTokenVault({
       }
     },
     usesCurrentKey: (sealed) => readParts(sealed)?.keyId === currentKeyId,
+    currentKeyId,
   };
 }

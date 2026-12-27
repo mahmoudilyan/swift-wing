@@ -21,15 +21,9 @@ type ApiSubmission<Schema extends z.ZodType> = ApiRequest<Schema> & {
   method?: 'DELETE' | 'GET' | 'PATCH' | 'POST';
 };
 
+type ApiProblem = z.output<typeof errorSchema>;
 type ApiAnswer<Value> =
-  | { value: Value; error?: never }
-  | {
-      value?: never;
-      error: string;
-      code?: string | undefined;
-      count?: number | undefined;
-      ruleId?: string | null | undefined;
-    };
+  ({ value: Value } & { [Name in keyof ApiProblem]?: never }) | (ApiProblem & { value?: never });
 
 export async function requireToken(args: LoaderFunctionArgs) {
   const { getToken } = await getAuth(args);

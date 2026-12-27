@@ -76,6 +76,17 @@ test.each([
   ['PATCH', `/lists/${missingId}/columns/${missingId}`],
   ['POST', `/lists/${missingId}/columns/${missingId}/runs`],
   ['GET', '/runs'],
+  ['GET', '/connections'],
+  ['POST', '/connections/linkedin/sign-ins'],
+  ['POST', '/connections/sign-ins/complete'],
+  ['GET', `/connections/sign-ins/${missingId}/accounts`],
+  ['POST', `/connections/${missingId}/disconnect`],
+  ['GET', '/audiences'],
+  ['POST', '/audiences'],
+  ['POST', '/audiences/estimate'],
+  ['GET', `/audiences/${missingId}`],
+  ['POST', `/audiences/${missingId}/syncs`],
+  ['POST', `/audiences/${missingId}/delete`],
   ['POST', `/runs/${missingId}/pause`],
 ] as const)('asks for a session and a workspace on %s %s', async (method, url) => {
   const anonymous = await server.inject({ method, url });

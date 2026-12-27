@@ -1,3 +1,9 @@
+export {
+  signalAudienceRemovals,
+  signalAudienceResults,
+  signalAudienceSyncs,
+  signalConnectionCloses,
+} from '../audiences/signal-audiences.ts';
 export { taskQueues } from '../task-queues.ts';
 export type { TaskQueue } from '../task-queues.ts';
 export { connectLazily } from './connect-lazily.ts';

@@ -10,5 +10,7 @@ export const errorSchema = z.object({
   error: z.string(),
   code: z.string().optional(),
   count: z.number().int().optional(),
+  field: z.string().optional(),
+  returnTo: z.string().optional(),
   ruleId: z.string().nullable().optional(),
 });

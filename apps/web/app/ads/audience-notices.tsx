@@ -1,0 +1,62 @@
+import type { AudienceDetail, PlatformConnection } from '@swift-wing/shared';
+import { Button, Notice } from '@swift-wing/ui';
+import { AccountNotices } from '../connect/account-notices.tsx';
+import type { Moments } from '../describe-time.ts';
+import { listFailureNotices } from './describe-audience.ts';
+
+type AudienceNoticesProps = {
+  accounts: readonly PlatformConnection[];
+  audience: AudienceDetail;
+  isDeleting: boolean;
+  moments: Moments;
+  onDelete: () => void;
+  onRemove: () => void;
+};
+
+export function AudienceNotices({
+  accounts,
+  audience,
+  isDeleting,
+  moments,
+  onDelete,
+  onRemove,
+}: AudienceNoticesProps) {
+  const { id, isDeleted, isPaused, targets } = audience;
+  return (
+    <>
+      {listFailureNotices(targets).map(({ id: targetId, isRemoved, link, text, title }) => (
+        <Notice
+          key={targetId}
+          title={title}
+          action={
+            isRemoved || isDeleted ? (
+              <Button isBusy={isDeleting} onClick={isDeleted ? onDelete : onRemove}>
+                Delete again
+              </Button>
+            ) : (
+              link && (
+                <Button component="a" href={link.to} target="_blank" rel="noreferrer">
+                  {link.words}
+                </Button>
+              )
+            )
+          }
+        >
+          {text}
+        </Notice>
+      ))}
+      {targets.some(({ state }) => state === 'sample_data') && (
+        <Notice tone="plain" title="Sample data, not sent">
+          The people on this server are made up, so no ad platform gets them.
+        </Notice>
+      )}
+      <AccountNotices accounts={accounts} moments={moments} returnTo={`/ads/${id}`} isForOne />
+      {isPaused && !isDeleted && (
+        <Notice tone="plain" title="The sync is paused">
+          Changes in the list reach the platforms after you resume it. People who asked not to be
+          contacted are still taken out.
+        </Notice>
+      )}
+    </>
+  );
+}

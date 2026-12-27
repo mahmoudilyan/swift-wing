@@ -1,8 +1,11 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
 const databaseTests = [
-  'packages/billing/tests/**/*.test.ts',
+  'packages/connections/src/connection-access.test.ts',
   'packages/database/**/*.test.ts',
+  'packages/workflows/src/audiences/**/*.test.ts',
+  'apps/api/src/{audiences,connections}/**/*.test.ts',
+  'packages/billing/tests/**/*.test.ts',
   'apps/api/src/billing/**/*.test.ts',
   'apps/api/src/connect-to-temporal.test.ts',
   'apps/api/src/settings/**/*.test.ts',

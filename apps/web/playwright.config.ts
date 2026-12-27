@@ -8,6 +8,8 @@ if (existsSync(environmentFile)) {
 }
 
 const {
+  E2E_ADS_API_PORT = '4358',
+  E2E_ADS_WEB_PORT = '4357',
   E2E_API_PORT = '4318',
   E2E_BILLING_API_PORT = '4328',
   E2E_BILLING_WEB_PORT = '4327',
@@ -19,6 +21,9 @@ const {
 } = process.env;
 const apiURL = `http://127.0.0.1:${E2E_API_PORT}`;
 const baseURL = `http://127.0.0.1:${E2E_WEB_PORT}`;
+const adsApiURL = `http://127.0.0.1:${E2E_ADS_API_PORT}`;
+const adsURL = `http://127.0.0.1:${E2E_ADS_WEB_PORT}`;
+const adsTests = '**/e2e/ads/*.spec.ts';
 const billingApiURL = `http://127.0.0.1:${E2E_BILLING_API_PORT}`;
 const billingURL = `http://127.0.0.1:${E2E_BILLING_WEB_PORT}`;
 const billingTests = '**/e2e/billing/*.spec.ts';
@@ -43,13 +48,13 @@ export default defineConfig({
     {
       name: 'desktop',
       dependencies: ['clerk'],
-      testIgnore: [billingTests, leadsTests, listsTests],
+      testIgnore: [adsTests, billingTests, leadsTests, listsTests],
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'phone',
       dependencies: ['clerk'],
-      testIgnore: [billingTests, leadsTests, listsTests],
+      testIgnore: [adsTests, billingTests, leadsTests, listsTests],
       use: { ...devices['Pixel 7'] },
     },
     {
@@ -58,6 +63,14 @@ export default defineConfig({
       fullyParallel: false,
       testMatch: billingTests,
       use: { ...devices['Desktop Chrome'], baseURL: billingURL },
+      workers: 1,
+    },
+    {
+      name: 'ads',
+      dependencies: ['clerk'],
+      fullyParallel: false,
+      testMatch: adsTests,
+      use: { ...devices['Desktop Chrome'], baseURL: adsURL, timezoneId: 'Europe/Berlin' },
       workers: 1,
     },
     {
@@ -120,6 +133,26 @@ export default defineConfig({
         PORT: E2E_BILLING_WEB_PORT,
       },
       url: billingURL,
+      reuseExistingServer: false,
+      timeout: startTimeout,
+    },
+    {
+      command: 'pnpm --filter @swift-wing/api run start:ads-example',
+      env: {
+        APP_URL: adsURL,
+        CLERK_PUBLISHABLE_KEY: clerkKey,
+        HOST: '127.0.0.1',
+        PORT: E2E_ADS_API_PORT,
+      },
+      gracefulShutdown: stop,
+      url: `${adsApiURL}/health`,
+      reuseExistingServer: false,
+      timeout: startTimeout,
+    },
+    {
+      command: 'pnpm run start',
+      env: { API_URL: adsApiURL, APP_URL: adsURL, HOST: '127.0.0.1', PORT: E2E_ADS_WEB_PORT },
+      url: adsURL,
       reuseExistingServer: false,
       timeout: startTimeout,
     },

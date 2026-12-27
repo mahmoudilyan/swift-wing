@@ -2,7 +2,7 @@ import type { AdPlatform } from '../ad-platform.ts';
 import { buildAdPlatform } from '../build-ad-platform.ts';
 import { createSend } from '../http.ts';
 import type { PlatformDependencies } from '../http.ts';
-import { toMetaDetails } from '../match-keys.ts';
+import { matchingRules } from '../matching-rules.ts';
 import type { MetaSettings } from '../platform-settings.ts';
 import { readMetaProblem } from './errors.ts';
 import { createMetaOAuth } from './oauth.ts';
@@ -19,9 +19,9 @@ export function createMeta(settings: MetaSettings, dependencies: PlatformDepende
       matchingHours: 24,
       resendAfterDays: undefined,
       firstResultMs: 5 * 60_000,
-      acceptsFoundDetails: true,
+      acceptsFoundDetails: matchingRules.meta.acceptsFoundDetails,
     },
-    toMatchDetails: toMetaDetails,
+    toMatchDetails: matchingRules.meta.toMatchDetails,
     requests: createMetaRequests({ settings, dependencies, send }),
   });
 }

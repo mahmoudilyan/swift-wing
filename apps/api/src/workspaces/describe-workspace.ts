@@ -12,7 +12,14 @@ export type WorkspaceBilling = {
 
 export function describeWorkspace(
   id: string,
-  { name, hasActiveRun, spentMicros, allowanceMicros, monthlyMicros }: StoredSummary,
+  {
+    accountProblem,
+    name,
+    hasActiveRun,
+    spentMicros,
+    allowanceMicros,
+    monthlyMicros,
+  }: StoredSummary & { accountProblem: string | null },
   { planName, nextMicros, buyingBlock }: WorkspaceBilling,
   at: Date,
 ): WorkspaceSummary {
@@ -35,6 +42,6 @@ export function describeWorkspace(
     hasActiveRun,
     canBuyCredits: buyingBlock === null,
     buyingBlock,
-    accountProblem: null,
+    accountProblem,
   };
 }

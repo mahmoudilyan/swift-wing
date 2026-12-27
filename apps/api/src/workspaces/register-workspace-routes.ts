@@ -1,5 +1,5 @@
 import { describeSummary } from '@swift-wing/billing';
-import { findWorkspaceSummary } from '@swift-wing/database';
+import { findAccountProblem, findWorkspaceSummary } from '@swift-wing/database';
 import type { FastifyInstance } from 'fastify';
 import type { ConnectedBilling } from '../billing/connect-billing.ts';
 import { HttpError } from '../http-error.ts';
@@ -27,7 +27,8 @@ export function registerWorkspaceRoutes(
       billing === null
         ? { planName: null, nextMicros: stored.freeMicros, buyingBlock: 'not_set_up' as const }
         : await describeSummary(billing.context, { workspaceId, isAdmin: isAdmin(request) });
+    const accountProblem = await findAccountProblem(database, { workspaceId });
     reply.header('cache-control', 'no-store');
-    return describeWorkspace(workspaceId, stored, plan, at);
+    return describeWorkspace(workspaceId, { ...stored, accountProblem }, plan, at);
   });
 }

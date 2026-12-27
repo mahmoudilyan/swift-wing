@@ -131,3 +131,40 @@ test('a platform row can be chosen by pressing its name', () => {
     'Matches by work email',
   );
 });
+
+test('a platform row says what is wrong with its choice', () => {
+  renderUi(
+    <>
+      <PlatformRow
+        logo="meta"
+        name="Meta"
+        note="Kestrel Robotics"
+        choice={{ checked: false, onChange: vi.fn(), describedBy: 'problem', isInvalid: true }}
+      />
+      <p id="problem">Choose where to send it.</p>
+    </>,
+  );
+
+  const checkbox = screen.getByRole('checkbox', { name: 'Meta' });
+  expect(checkbox.getAttribute('aria-invalid')).toBe('true');
+  expect(describedBy(checkbox)).toBe('Kestrel Robotics, Choose where to send it.');
+});
+
+test('a choice row can say its count in words, and point at more', () => {
+  renderUi(
+    <>
+      <ChoiceRow
+        label="Work email"
+        count="None yet"
+        describedBy="more"
+        checked
+        onChange={vi.fn()}
+      />
+      <p id="more">Choose at least one.</p>
+    </>,
+  );
+
+  expect(describedBy(screen.getByRole('checkbox', { name: 'Work email' }))).toBe(
+    'None yet, Choose at least one.',
+  );
+});

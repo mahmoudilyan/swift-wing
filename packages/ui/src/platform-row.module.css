@@ -48,3 +48,17 @@ label.body:has(:disabled) {
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
+
+.note[data-failed] {
+  color: var(--sw-color-miss);
+}
+
+@media (max-width: 47.99em) {
+  .root {
+    flex-wrap: wrap;
+  }
+
+  .body {
+    min-height: 2.75rem;
+  }
+}

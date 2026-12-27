@@ -38,12 +38,13 @@ pnpm --filter @swift-wing/database migrate
 
 The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and worker with a throwaway Postgres database and a throwaway Temporal server, so they never touch your local tables, and lookups return made-up data. Every group of tests has its own web app and API, on these ports:
 
-| Tests                                                   | Ports         | Settings to use others                         |
-| ------------------------------------------------------- | ------------- | ---------------------------------------------- |
-| The whole app                                           | 4317 and 4318 | `E2E_WEB_PORT`, `E2E_API_PORT`                 |
-| Plans and payments, with a fake Stripe                  | 4327 and 4328 | `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT` |
-| Lists, with made-up leads and a worker with sample data | 4337 and 4338 | `E2E_LISTS_WEB_PORT`, `E2E_LISTS_API_PORT`     |
-| The states of the leads table, with an example API      | 4347 and 4348 | `E2E_LEADS_WEB_PORT`, `E2E_LEADS_API_PORT`     |
+| Tests                                                       | Ports         | Settings to use others                         |
+| ----------------------------------------------------------- | ------------- | ---------------------------------------------- |
+| The whole app                                               | 4317 and 4318 | `E2E_WEB_PORT`, `E2E_API_PORT`                 |
+| Plans and payments, with a fake Stripe                      | 4327 and 4328 | `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT` |
+| Lists, with made-up leads and a worker with sample data     | 4337 and 4338 | `E2E_LISTS_WEB_PORT`, `E2E_LISTS_API_PORT`     |
+| The states of the leads table, with an example API          | 4347 and 4348 | `E2E_LEADS_WEB_PORT`, `E2E_LEADS_API_PORT`     |
+| Ad audiences and connected accounts, with fake ad platforms | 4357 and 4358 | `E2E_ADS_WEB_PORT`, `E2E_ADS_API_PORT`         |
 
 Start every app:
 
@@ -93,6 +94,7 @@ The `.env.example` files list every required setting. These ones have effects wo
 | `SMTP_URL`, `EMAIL_FROM`           | `apps/api`, `apps/worker`                      | Mail server and sender, for example `smtps://user:password@mail.example:465` and `Swiftwing <hello@swiftwing.example>`. Set both, in both apps. Without them no email is sent.                                   |
 | `CLERK_SECRET_KEY`                 | `apps/worker` too                              | The worker needs it to find the addresses of members, and to remove the organization of a workspace that was deleted 30 days ago.                                                                                |
 | `STRIPE_*`                         | `apps/api`, `apps/worker`                      | See [Plans and payments](#plans-and-payments).                                                                                                                                                                   |
+| `CONNECTION_KEY`, platform keys    | `apps/api`, `apps/worker`                      | See [Connected accounts](#connected-accounts).                                                                                                                                                                   |
 
 ## Plans and payments
 
@@ -135,6 +137,32 @@ Stripe Tax collects nothing until you [register](https://docs.stripe.com/tax/reg
 
 In Clerk, do not let admins delete their organization. Deleting a workspace in Swiftwing ends its plan and can be undone for 30 days. Deleting the organization in Clerk does neither.
 
+## Connected accounts
+
+People can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values.
+
+Create an app at each platform you want to offer and allow the redirect address `<APP_URL>/connect/<platform>/callback`, where `<platform>` is `linkedin`, `meta`, `google_ads`, `hubspot` or `slack`. Until a platform approved your app, only its test users can connect:
+
+| Platform   | Settings                                           | What the platform has to approve                                                                                |
+| ---------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| LinkedIn   | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`     | The Advertising API, then Matched Audiences. Without refresh tokens, people sign in again every 60 days.        |
+| Meta       | `META_APP_ID`, `META_APP_SECRET`                   | Business verification, and `ads_management` with Advanced Access.                                               |
+| Google Ads | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` | The scopes `datamanager` and `adwords`, and access to the Google Ads API. Turn on the Data Manager API as well. |
+| HubSpot    | `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`       | A public app. HubSpot limits installs until it was reviewed.                                                    |
+| Slack      | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`           | A public app. Slack shows a warning until it was reviewed.                                                      |
+
+Two settings are optional: `LINKEDIN_API_VERSION` is the version of the LinkedIn API and defaults to `202611`. `META_LOGIN_CONFIG_ID` is the ID of a configuration of Facebook Login for Business, which replaces the usual Facebook sign-in.
+
+`CONNECTION_KEY` encrypts the tokens of connected accounts in the database. Create it once and keep it safe. Without it everybody has to connect again:
+
+```sh
+openssl rand -base64 32
+```
+
+To change the key, move the old one to `CONNECTION_KEY_PREVIOUS`, set a new `CONNECTION_KEY`, and restart the API and the worker. A daily job encrypts everything again. Remove the old key once the worker logs `Checked which key the stored secrets use` with `remaining` at 0.
+
+Sample data is never sent to a platform. Google Ads only accepts details that people gave you themselves, so it never receives emails or phone numbers that Swiftwing found.
+
 ## Structure
 
 | Path                        | Purpose                                                                                   |
@@ -143,6 +171,7 @@ In Clerk, do not let admins delete their organization. Deleting a workspace in S
 | `apps/api`                  | Fastify HTTP API that verifies Clerk sessions                                             |
 | `apps/worker`               | Temporal worker process                                                                   |
 | `packages/billing`          | Plans, credits and invoices through Stripe, emails, and a fake Stripe for tests           |
+| `packages/connections`      | Sign-in, stored tokens and ad audiences at other platforms, and fake platforms for tests  |
 | `packages/database`         | Postgres schema, migrations and queries                                                   |
 | `packages/database-testing` | Throwaway Postgres databases for tests                                                    |
 | `packages/enrichment`       | Waterfall domain logic, free of infrastructure                                            |
