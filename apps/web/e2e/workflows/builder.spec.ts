@@ -141,6 +141,60 @@ test('a step moves the same way by keyboard, by button and by dragging', async (
   expect(byDragging.definition).toEqual(byKeyboard.definition);
 });
 
+test('a panel takes the focus, and Escape gives it back', async ({ open, page }) => {
+  await open(answerWorkflow(), workflowAddress);
+  const step = findStepButton(page, steps.email);
+  const panel = findPanel(page, 'Find work email');
+
+  await step.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel.getByRole('heading', { name: 'Find work email' })).toBeFocused();
+  await panel.getByRole('combobox', { name: 'Take the name from' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toBeHidden();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(step).toBeFocused();
+
+  const plus = findButton(page, 'Add a step after Find work email');
+  await plus.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('searchbox', { name: 'Search steps' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(plus).toBeFocused();
+
+  await step.click();
+  await findButton(page, 'Move step').click();
+  await page.keyboard.press('Escape');
+  await expect(findPanel(page, 'Move Find work email')).toBeHidden();
+  await expect(step).toBeFocused();
+});
+
+test('Alt and an arrow move a step one place at a time', async ({ open, page }) => {
+  await open(answerWorkflow(), workflowAddress);
+  const audience = findStepButton(page, steps.audience);
+
+  await audience.focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(
+    page.getByText('Add to ad audience moved. It now comes after Send to HubSpot.'),
+  ).toBeAttached();
+  await expect(audience).toBeFocused();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(
+    page.getByText('Add to ad audience moved. It now comes first under No.'),
+  ).toBeAttached();
+  await expect(audience).toBeFocused();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(audience).toBeFocused();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(audience).toBeFocused();
+  await expect(findButton(page, 'Save workflow')).toBeDisabled();
+});
+
 test('Escape stops a drag and nothing moves', async ({ open, page }) => {
   await open(answerWorkflow(), workflowAddress);
 
@@ -269,6 +323,27 @@ test('leaving asks only when something changed', async ({ open, page }) => {
   await question.getByRole('button', { name: 'Discard changes' }).click();
   await expect(question).toBeHidden();
   await crumb.filter({ visible: true }).click();
+  await expect(page).toHaveURL('/workflows');
+});
+
+test('the question stays on a slow connection', async ({ open, page }) => {
+  await open({ ...answerWorkflow(), ...answerWorkflows() }, workflowAddress);
+  const asked: string[] = [];
+  await page.route(/\.data(?:\?|$)/u, async (route) => {
+    asked.push(route.request().url());
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1500);
+    });
+    await route.continue();
+  });
+
+  await addStep(page, 'Wait');
+  const crumb = page.getByRole('main').getByRole('link', { name: 'Workflows' });
+  await crumb.filter({ visible: true }).click();
+  const question = page.getByRole('dialog', { name: 'Discard your changes?' });
+  await expect(question).toBeVisible();
+  expect(asked).toEqual([]);
+  await question.getByRole('button', { name: 'Discard changes' }).click();
   await expect(page).toHaveURL('/workflows');
 });
 

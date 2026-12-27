@@ -21,7 +21,10 @@ export function usePanel(initial: Panel | null, definition: WorkflowDefinition) 
     } else {
       changed.set('step', stepId);
     }
-    void navigate({ search: changed.toString() }, { replace: true, preventScrollReset: true });
+    void navigate(
+      { search: changed.toString() },
+      { replace: true, preventScrollReset: true, defaultShouldRevalidate: false },
+    );
   }
 
   return { panel: fitPanel(panel, definition), show };

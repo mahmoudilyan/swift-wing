@@ -40,6 +40,9 @@ test.describe('on a phone', () => {
     await expect(page.getByText('Find phone').filter({ visible: true })).toBeVisible();
     await expect(page.getByText('Send to HubSpot').filter({ visible: true })).toHaveCount(0);
     await expect(step(steps.phone)).toHaveCount(0);
+    await page.evaluate(async () => {
+      await Promise.allSettled(document.getAnimations().map(({ finished }) => finished));
+    });
     await expectAccessible(page);
 
     await page.getByRole('switch').filter({ visible: true }).press('Space');
