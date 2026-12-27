@@ -14,9 +14,53 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
+  code:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm codegen
+      - run: pnpm check:format
+      - run: pnpm check:types
+      - run: pnpm check:lint
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm codegen
+      - run: pnpm check:unit
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: app
+            groups: app
+          - name: lists-and-leads
+            groups: lists,leads
+          - name: billing-and-ads
+            groups: billing,ads
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,13 +72,27 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @swift-wing/web exec playwright install --with-deps chromium
-      - run: pnpm verify
+      - run: pnpm build
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+      - run: pnpm check:e2e
         env:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          E2E_GROUPS: ${{ matrix.groups }}
           VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.name }}
           path: apps/web/playwright-report
           if-no-files-found: ignore
+
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [code, unit, e2e]
+    if: always()
+    steps:
+      - run: test "$RESULTS" = 'success success success'
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
