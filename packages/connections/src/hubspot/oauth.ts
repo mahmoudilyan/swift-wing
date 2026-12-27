@@ -4,6 +4,7 @@ import { signInTimeoutMs } from '../http.ts';
 import type { PlatformDependencies, Send } from '../http.ts';
 import { ignoreSignedOut } from '../ignore-missing.ts';
 import type { ConnectedPlace, OAuthClient } from '../oauth-client.ts';
+import { PlatformError } from '../platform-error.ts';
 import type { HubspotSettings } from '../platform-settings.ts';
 import { toTokens } from '../read-tokens.ts';
 
@@ -23,12 +24,16 @@ const tokenSchema = z.object({
   scopes: z.array(z.string()).optional(),
 });
 
-const inspectionSchema = z.object({
-  hub_id: z.number(),
-  hub_domain: z.string().optional(),
-  user_id: z.number(),
-  user: z.string().optional(),
-});
+const inspectionSchema = z.union([
+  z.object({ active: z.literal(false) }),
+  z.object({
+    active: z.literal(true).default(true),
+    hub_id: z.number(),
+    hub_domain: z.string().optional(),
+    user_id: z.number(),
+    user: z.string().optional(),
+  }),
+]);
 
 export function createHubspotOAuth({
   settings,
@@ -72,6 +77,9 @@ export function createHubspotOAuth({
       timeoutMs: signInTimeoutMs,
       schema: inspectionSchema,
     });
+    if (!data.active) {
+      throw new PlatformError({ kind: 'signed_out', platform: 'hubspot', operation });
+    }
     return data;
   }
 

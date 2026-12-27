@@ -17,6 +17,8 @@ const pagingSchema = z
   })
   .optional();
 
+const acceptedTermsSchema = z.record(z.string(), z.number()).optional();
+
 const accountsSchema = z.object({
   data: z.array(
     z.object({
@@ -24,7 +26,8 @@ const accountsSchema = z.object({
       name: z.string().optional(),
       currency: z.string(),
       account_status: z.number(),
-      tos_accepted: z.record(z.string(), z.number()).optional(),
+      tos_accepted: acceptedTermsSchema,
+      user_tos_accepted: acceptedTermsSchema,
     }),
   ),
   paging: pagingSchema,
@@ -48,12 +51,14 @@ const audienceSchema = z.object({
   operation_status: statusSchema,
 });
 
-function readUnusable(account: {
-  account_status: number;
-  tos_accepted?: Record<string, number> | undefined;
-}): AdAccount['unusable'] {
+function readUnusable(
+  account: z.output<typeof accountsSchema>['data'][number],
+): AdAccount['unusable'] {
   if (account.account_status !== openStatus) return 'closed';
-  return account.tos_accepted?.['custom_audience_tos'] === 1 ? undefined : 'terms_not_accepted';
+  const hasAccepted = [account.tos_accepted, account.user_tos_accepted].some(
+    (terms) => terms?.['custom_audience_tos'] === 1,
+  );
+  return hasAccepted ? undefined : 'terms_not_accepted';
 }
 
 function describe(reference: string) {
@@ -101,6 +106,11 @@ export function createMetaRequests({
     });
   }
 
+  const accountFields = [
+    'id,account_id,name,currency,account_status,tos_accepted',
+    ...(settings.loginConfigId === undefined ? ['user_tos_accepted'] : []),
+  ].join(',');
+
   async function* readPages<Item>(
     readPage: (after: string | undefined) => Promise<{
       data: { data: Item[]; paging?: z.output<typeof pagingSchema> };
@@ -121,7 +131,7 @@ export function createMetaRequests({
           operation: 'listAccounts',
           path: '/me/adaccounts',
           query: {
-            fields: 'id,account_id,name,currency,account_status,tos_accepted',
+            fields: accountFields,
             limit: '200',
             after,
           },
