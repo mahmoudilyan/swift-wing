@@ -7,6 +7,8 @@ const databaseTests = [
   'apps/api/src/sheets/**/*.test.ts',
   'apps/api/src/workspaces/**/*.test.ts',
   'apps/worker/src/{hide-activity-values,main}.test.ts',
+  'packages/workflows/src/{lead-index,list-build,people-search}.test.ts',
+  'packages/workflows/src/areas/lists-activities.test.ts',
 ];
 
 const shared = {

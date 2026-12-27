@@ -69,7 +69,9 @@ test('claims the database, does the scheduled work and stops cleanly', async () 
 
   worker.stop();
   expect(await worker.exit).toBe(0);
-  expect(worker.readOutput()).toMatch(/taskQueues: \[ 'enrichment', 'maintenance' \]/);
+  expect(worker.readOutput()).toMatch(
+    /taskQueues: \[ 'enrichment', 'people-search', 'lists', 'maintenance' \]/,
+  );
 });
 
 test('refuses a database with another kind of data, without printing the token', async () => {
@@ -90,6 +92,6 @@ test('without lookups it still does the other work', async () => {
   worker.stop();
 
   expect(await worker.exit).toBe(0);
-  expect(worker.readOutput()).toMatch(/taskQueues: \[ 'maintenance' \]/);
+  expect(worker.readOutput()).toMatch(/taskQueues: \[ 'lists', 'maintenance' \]/);
   expect(await readDataSource(database)).toMatchObject({ mode: 'off', dataKind: 'sample' });
 });

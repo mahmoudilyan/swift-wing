@@ -6,5 +6,6 @@ export { createSignaler } from './create-signaler.ts';
 export type { SignalWithStart } from './create-signaler.ts';
 export { createWorkerCheck } from './create-worker-check.ts';
 export { ensureSchedules } from './ensure-schedules.ts';
+export { runListBuild, runPeopleSearch, signalLeadIndex } from './list-signals.ts';
 export { describeFailure } from './log.ts';
 export type { Log } from './log.ts';
