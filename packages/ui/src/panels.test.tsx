@@ -65,6 +65,19 @@ test('Escape outside a side panel leaves it open', () => {
   expect(screen.queryByRole('complementary')).toBe(null);
 });
 
+test('Tab stays inside a side panel that covers the page', () => {
+  renderUi(<PanelWithOpener />);
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  const panel = screen.getByRole('complementary');
+  const [start, end] = panel.querySelectorAll<HTMLElement>('[data-panel-edge]');
+
+  end?.focus();
+  expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2 }));
+
+  start?.focus();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+});
+
 test('a menu opens from its button and runs an item', async () => {
   const remove = vi.fn();
   renderUi(

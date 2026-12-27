@@ -21,7 +21,12 @@ export const theme = createTheme({
     }),
     Tooltip: Tooltip.extend({
       classNames: tooltipClasses,
-      defaultProps: { offset: 4, openDelay: 400, transitionProps: { duration: 0 } },
+      defaultProps: {
+        interactive: true,
+        offset: 4,
+        openDelay: 400,
+        transitionProps: { duration: 0 },
+      },
     }),
   },
 });

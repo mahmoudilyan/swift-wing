@@ -20,4 +20,8 @@ body {
   html {
     scroll-padding-block: var(--sw-size-phone-bar) 5rem;
   }
+
+  html:has([data-phone-action]) {
+    scroll-padding-bottom: 12rem;
+  }
 }

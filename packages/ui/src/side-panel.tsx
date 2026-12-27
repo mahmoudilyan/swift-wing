@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { IconButton } from './icon-button.tsx';
 import type { Optional } from './optional.ts';
 import classes from './side-panel.module.css';
@@ -27,6 +27,18 @@ function isOwnEscape(event: KeyboardEvent<HTMLElement>) {
   );
 }
 
+const tabStops = ['a[href]', 'button', 'input', 'select', 'textarea', '[tabindex="0"]']
+  .map((selector) => `${selector}:not(:disabled, [data-panel-edge])`)
+  .join(', ');
+
+function focusLastStop({ currentTarget }: FocusEvent<HTMLElement>) {
+  const stops = currentTarget.parentElement?.querySelectorAll<HTMLElement>(tabStops) ?? [];
+  Array.from(stops).findLast((stop) => {
+    stop.focus();
+    return document.activeElement === stop;
+  });
+}
+
 export function SidePanel({ title, note, onClose, children, footer }: SidePanelProps) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -47,6 +59,12 @@ export function SidePanel({ title, note, onClose, children, footer }: SidePanelP
         }
       }}
     >
+      <span
+        tabIndex={0}
+        className={classes['edge']}
+        data-panel-edge="start"
+        onFocus={focusLastStop}
+      />
       <div className={classes['header']}>
         <div className={classes['names']}>
           <h2 id={id} ref={heading} tabIndex={-1} className={classes['title']}>
@@ -60,6 +78,14 @@ export function SidePanel({ title, note, onClose, children, footer }: SidePanelP
       </div>
       <div className={classes['body']}>{children}</div>
       {footer !== undefined && <div className={classes['footer']}>{footer}</div>}
+      <span
+        tabIndex={0}
+        className={classes['edge']}
+        data-panel-edge="end"
+        onFocus={() => {
+          heading.current?.focus();
+        }}
+      />
     </aside>
   );
 }

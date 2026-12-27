@@ -161,6 +161,16 @@ test('an amount field stops at its maximum', () => {
   expect(describe(field)).toBe('Too much.');
 });
 
+test('a disabled amount field is left out of its form', () => {
+  renderUi(
+    <form aria-label="Limits">
+      <AmountField label="Limit" value={800} onChange={vi.fn()} name="limit" disabled />
+    </form>,
+  );
+
+  expect(new FormData(screen.getByRole<HTMLFormElement>('form')).has('limit')).toBe(false);
+});
+
 test('an amount field with a hidden label keeps its name', () => {
   renderUi(
     <Amount label="Limit" isLabelHidden unit="credits" value={null} onChange={vi.fn()} disabled />,

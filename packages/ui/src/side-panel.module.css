@@ -12,6 +12,10 @@
   line-height: 1.3;
 }
 
+.edge {
+  display: none;
+}
+
 .header {
   display: flex;
   flex-shrink: 0;
@@ -70,6 +74,10 @@
 }
 
 @media (max-width: 63.99em) {
+  .edge {
+    display: block;
+  }
+
   .root {
     position: absolute;
     z-index: 2;

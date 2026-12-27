@@ -139,7 +139,9 @@ export function AmountField({
         )}
       </label>
       <FieldMessage id={`${id}-message`} error={error} note={note} />
-      {name !== undefined && <input type="hidden" name={name} value={value ?? ''} />}
+      {name !== undefined && (
+        <input type="hidden" name={name} value={value ?? ''} disabled={disabled} />
+      )}
     </div>
   );
 }

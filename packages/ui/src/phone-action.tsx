@@ -6,7 +6,7 @@ export type PhoneActionProps = { children: ReactNode } & Optional<{ name: string
 
 export function PhoneAction({ name, value, children }: PhoneActionProps) {
   return (
-    <div className={classes['root']}>
+    <div className={classes['root']} data-phone-action="">
       {(name !== undefined || value !== undefined) && (
         <div className={classes['line']}>
           <span className={classes['name']}>{name}</span>

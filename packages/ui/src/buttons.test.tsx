@@ -99,6 +99,15 @@ test('an icon button is named by its label', () => {
   expect(press).toHaveBeenCalledOnce();
 });
 
+test('the name of an icon button stays while the pointer is on it', async () => {
+  renderUi(<IconButton icon="cross" label="Clear search" />);
+  fireEvent.mouseEnter(screen.getByRole('button'));
+
+  const name = await screen.findByText('Clear search');
+  expect(name.getAttribute('role')).toBe('tooltip');
+  expect(name.hasAttribute('data-interactive')).toBe(true);
+});
+
 test('links render as the component they are given', () => {
   renderUi(
     <>
