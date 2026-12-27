@@ -5,9 +5,11 @@ import type { Send } from '../http.ts';
 import { PlatformError } from '../platform-error.ts';
 import type { GoogleAdsSettings } from '../platform-settings.ts';
 import { splitIntoBatches } from '../sending-limits.ts';
+import { notAdsUserCode } from './errors.ts';
 
 const apiPath = '/v26';
 const atOnce = 5;
+const kindsToLeaveOut = new Set(['no_permission', 'account_closed', 'not_found']);
 
 const query =
   'SELECT customer_client.id, customer_client.descriptive_name, customer_client.currency_code, customer_client.manager, customer_client.test_account, customer_client.status FROM customer_client WHERE customer_client.level <= 1';
@@ -80,23 +82,30 @@ export async function listGoogleAccounts({
     try {
       return await readCustomers(rootId);
     } catch (error) {
-      const isClosedToUs =
-        error instanceof PlatformError && ['no_permission', 'account_closed'].includes(error.kind);
+      const isClosedToUs = error instanceof PlatformError && kindsToLeaveOut.has(error.kind);
       if (!isClosedToUs) throw error;
       return error;
     }
   }
 
-  const { data } = await send({
-    operation,
-    url: buildUrl(settings.adsApiUrl, `${apiPath}/customers:listAccessibleCustomers`),
-    accessToken,
-    schema: accessibleSchema,
-  });
-  const rootIds = data.resourceNames.map((name) => name.slice(name.lastIndexOf('/') + 1));
+  async function readRootIds() {
+    try {
+      const { data } = await send({
+        operation,
+        url: buildUrl(settings.adsApiUrl, `${apiPath}/customers:listAccessibleCustomers`),
+        accessToken,
+        schema: accessibleSchema,
+      });
+      return data.resourceNames.map((name) => name.slice(name.lastIndexOf('/') + 1));
+    } catch (error) {
+      const hasNoAds = error instanceof PlatformError && error.platformCode === notAdsUserCode;
+      if (!hasNoAds) throw error;
+      return [];
+    }
+  }
 
   const answers: Awaited<ReturnType<typeof readCustomersIfAllowed>>[] = [];
-  for (const batch of splitIntoBatches(rootIds, atOnce)) {
+  for (const batch of splitIntoBatches(await readRootIds(), atOnce)) {
     answers.push(...(await Promise.all(batch.map(readCustomersIfAllowed))));
   }
   const refusal = answers.find((answer) => answer instanceof PlatformError);

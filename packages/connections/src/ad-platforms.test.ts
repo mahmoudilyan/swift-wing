@@ -309,6 +309,35 @@ describe('accounts', () => {
     expect(session.fake.requests.at(-1)?.body).toContain('"loginAccount"');
   });
 
+  function failGoogleSignIn(path: RegExp, authenticationError: string) {
+    const details = [{ errors: [{ errorCode: { authenticationError } }] }];
+    session.fake.interrupt({
+      platform: 'google_ads',
+      path,
+      answer: { status: 401, body: { error: { code: 401, status: 'UNAUTHENTICATED', details } } },
+    });
+  }
+
+  test('of a Google person without Google Ads are none, and nobody is signed out', async () => {
+    const { tokens } = await session.signIn('google_ads');
+    failGoogleSignIn(/listAccessibleCustomers$/, 'NOT_ADS_USER');
+    await expect(
+      session.google_ads.listAccounts({ accessToken: tokens.accessToken, personId: '1' }),
+    ).resolves.toEqual([]);
+  });
+
+  test('of Google leave out one that is not ready yet', async () => {
+    session.fake.setAccounts('google_ads', [
+      { ...euro, id: '300', name: 'Just made', state: 'open' },
+      { ...euro, id: '301', name: 'Ready', state: 'open' },
+    ]);
+    const { tokens } = await session.signIn('google_ads');
+    failGoogleSignIn(/customers\/300\/googleAds:search$/, 'CUSTOMER_NOT_FOUND');
+    await expect(
+      session.google_ads.listAccounts({ accessToken: tokens.accessToken, personId: '1' }),
+    ).resolves.toMatchObject([{ id: '301' }]);
+  });
+
   test('can be none', async () => {
     for (const name of names) {
       session.fake.setAccounts(name, []);

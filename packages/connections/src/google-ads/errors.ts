@@ -24,6 +24,8 @@ const apiErrorSchema = z.object({
 
 const oauthErrorSchema = z.object({ error: z.string() });
 
+export const notAdsUserCode = 'NOT_ADS_USER';
+
 const kindsByReason = new Map<string, Problem['kind']>([
   ['ADVERTISER_NOT_ALLOWLISTED_FOR_UPLOADED_DATA', 'not_eligible'],
   ['NOT_ALLOWLISTED', 'not_eligible'],
@@ -31,6 +33,8 @@ const kindsByReason = new Map<string, Problem['kind']>([
   ['USER_LIST_TYPE_NOT_SUPPORTED_FOR_ACCOUNT', 'not_eligible'],
   ['TERMS_AND_CONDITIONS_NOT_SIGNED', 'terms_not_accepted'],
   ['CUSTOMER_NOT_ENABLED', 'account_closed'],
+  ['CUSTOMER_NOT_FOUND', 'not_found'],
+  [notAdsUserCode, 'no_permission'],
   ['INVALID_USER_LIST_ID', 'not_found'],
   ['DESTINATION_TOO_RECENTLY_CREATED', 'rate_limited'],
   ['NOT_FOUND', 'not_found'],
