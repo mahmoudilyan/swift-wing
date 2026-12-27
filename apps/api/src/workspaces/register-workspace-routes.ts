@@ -19,6 +19,11 @@ export function registerWorkspaceRoutes(
       throw new HttpError(404, 'This workspace does not exist.');
     }
     reply.header('cache-control', 'no-store');
-    return describeWorkspace(workspaceId, stored, at);
+    return describeWorkspace(
+      workspaceId,
+      stored,
+      { planName: null, nextMicros: stored.monthlyMicros, buyingBlock: 'not_set_up' },
+      at,
+    );
   });
 }

@@ -7,6 +7,7 @@ import { lockUsage, usageMonth } from './usage.ts';
 export type CreditMonth = { workspaceId: string; month: string };
 
 export type Credits = {
+  freeMicros: number | null;
   monthlyMicros: number | null;
   boughtMicros: number;
   allowanceMicros: number | null;
@@ -55,6 +56,17 @@ function sumOverflow(database: Pick<Database, 'select'>, { workspaceId, month }:
     .as('other_months');
 }
 
+function findAllowance({
+  deletedAt,
+  monthlyMicros,
+  boughtMicros,
+}: Pick<Credits, 'boughtMicros' | 'monthlyMicros'> & { deletedAt: Date | null }) {
+  if (deletedAt !== null) {
+    return 0;
+  }
+  return monthlyMicros === null ? null : Math.max(0, monthlyMicros + boughtMicros);
+}
+
 export async function findCredits(
   database: Pick<Database, 'select'>,
   request: CreditMonth,
@@ -65,6 +77,7 @@ export async function findCredits(
   const [found] = await database
     .select({
       freeMicros: workspaces.monthlyAllowanceMicros,
+      deletedAt: workspaces.deletedAt,
       planMicros: paid.planMicros,
       partMicros: paid.partMicros,
       creditMicros: paid.creditMicros,
@@ -92,9 +105,10 @@ export async function findCredits(
   const monthlyMicros = freeMicros === null ? null : Math.max(freeMicros, planMicros) + partMicros;
   const boughtMicros = creditMicros - overflowMicros;
   return {
+    freeMicros,
     monthlyMicros,
     boughtMicros,
-    allowanceMicros: monthlyMicros === null ? null : Math.max(0, monthlyMicros + boughtMicros),
+    allowanceMicros: findAllowance({ deletedAt: found.deletedAt, monthlyMicros, boughtMicros }),
     spentMicros: found.spentMicros ?? 0,
     reservedMicros: found.reservedMicros ?? 0,
     searchSpentMicros: found.searchSpentMicros ?? 0,

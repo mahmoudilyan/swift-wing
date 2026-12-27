@@ -46,6 +46,7 @@ test('creates the workspace on first use and describes it', async () => {
     plan: null,
     hasActiveRun: false,
     canBuyCredits: false,
+    buyingBlock: 'not_set_up',
     accountProblem: null,
   });
 });

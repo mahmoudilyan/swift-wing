@@ -106,6 +106,7 @@ test('bought credits are used after those of the month and carry over', async ()
   await spend(workspaceId, december, 12_000);
 
   expect(await findCredits(database, { workspaceId, month: january })).toEqual({
+    freeMicros: 10_000,
     monthlyMicros: 10_000,
     boughtMicros: 3000,
     allowanceMicros: 13_000,

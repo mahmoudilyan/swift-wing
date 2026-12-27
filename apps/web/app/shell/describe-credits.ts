@@ -18,11 +18,11 @@ export function describeCredits({ left, total, used }: Credits) {
     : { label: `${formatCount(left, 'credit')} left`, share: left / total };
 }
 
-export function describeRenewal({ monthly, renewsOn }: Credits) {
+export function describeRenewal({ next, renewsOn }: Credits) {
   const date = dayAndMonth.format(new Date(renewsOn));
-  return monthly === null
+  return next === null
     ? `There is no monthly limit. Counting starts again on ${date}.`
-    : `${formatNumber(monthly)} more arrive on ${date}.`;
+    : `${formatNumber(next)} more arrive on ${date}.`;
 }
 
 export function describePlan({ credits, plan }: Pick<WorkspaceSummary, 'credits' | 'plan'>) {
