@@ -3,7 +3,6 @@ import { z } from 'zod';
 export const creditPacks = [1000, 5000, 10_000] as const;
 
 export const creditPackSchema = z.literal(creditPacks);
-export type CreditPack = z.output<typeof creditPackSchema>;
 
 const count = z.number().int().min(0);
 

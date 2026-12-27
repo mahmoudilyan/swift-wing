@@ -72,8 +72,6 @@ export const raiseLimitSchema = z.object({ limitMicros: runLimitSchema });
 
 export const retryRequestSchema = z.object({ acceptRepeatCharge: z.boolean() });
 
-export type RunStatusName = z.output<typeof runStatusSchema>;
-export type PauseReasonName = z.output<typeof pauseReasonSchema>;
 export type RunSummary = z.output<typeof runSummarySchema>;
 export type RunBar = z.output<typeof runBarSchema>;
 export type Usage = z.output<typeof usageSchema>;

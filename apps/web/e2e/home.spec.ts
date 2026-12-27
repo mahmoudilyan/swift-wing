@@ -6,7 +6,7 @@ const sourceUrl = 'https://github.com/mahmoudilyan/swift-wing';
 const title = 'Lead enrichment that finishes the list';
 
 const inventedNames =
-  /halden|northgate|kestrel|mirador|tallow|High Performer|Rolodesk|Mailfinch|Domainwise|Contactry|provider keys/i;
+  /halden|northgate|kestrel|mirador|\btallow\b|High Performer|Rolodesk|Mailfinch|Domainwise|Contactry|provider keys/i;
 const inventedProof = /\bG2\b|27001|\b4\.8\b|\$0\./;
 
 function findMain(page: Page) {

@@ -256,7 +256,6 @@ export const propertyOptionsSchema = z.array(z.object({ name: z.string(), label:
 
 export type WorkflowState = z.output<typeof workflowStateSchema>;
 export type WorkflowFilter = z.output<typeof workflowFilterSchema>;
-export type WorkflowListQuery = z.output<typeof workflowListQuerySchema>;
 export type WorkflowSummary = z.output<typeof workflowSummarySchema>;
 export type WorkflowList = z.output<typeof workflowListSchema>;
 export type WorkflowStatistics = z.output<typeof workflowStatisticsSchema>;
