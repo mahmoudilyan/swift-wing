@@ -94,17 +94,17 @@ Only Clerk, Postgres and Temporal are required. Swiftwing hides or explains what
 
 ## Run it in production
 
-1. Install Node.js and pnpm, and run `pnpm install --frozen-lockfile`. The build needs the development dependencies too.
+1. Install Node.js and pnpm, and run `pnpm install --frozen-lockfile`. The build needs the development dependencies too, so do not set `NODE_ENV` yet.
 2. Provide a Postgres 18 database and a [Temporal server](https://docs.temporal.io/self-hosted-guide) that answers without TLS on a private network. The Temporal server in `compose.yaml` is only for development.
-3. Set the [settings](#settings) as environment variables or in the files `apps/web/.env.local`, `apps/api/.env`, `apps/worker/.env` and `packages/database/.env`. Use the keys of a production instance of Clerk, set `APP_URL` for all three apps, and set `NODE_ENV=production`.
+3. Set the [settings](#settings) as environment variables or in the files `apps/web/.env.local`, `apps/api/.env`, `apps/worker/.env` and `packages/database/.env`. Use the keys of a production instance of Clerk, and set `APP_URL` for all three apps.
 4. Build with `pnpm build`. `VITE_CLERK_PUBLISHABLE_KEY` becomes part of the web app here, so build again after changing it.
 5. Create or update the tables before each new version starts: `pnpm --filter @swift-wing/database migrate`
-6. Start the three processes and keep them running. Each stops cleanly on `SIGTERM`, and the worker finishes its work within 30 seconds.
+6. Start the three processes with `NODE_ENV=production` and keep them running. Each stops cleanly on `SIGTERM`, and the worker finishes its work within 30 seconds.
 
 ```sh
 pnpm --filter @swift-wing/api start
 pnpm --filter @swift-wing/worker start
-PORT=3000 pnpm --filter @swift-wing/web start
+HOST=127.0.0.1 PORT=3000 pnpm --filter @swift-wing/web start
 ```
 
 Only the web app has to be reachable from the internet. Put it behind a proxy with HTTPS that passes on the `Host` header. The API listens on `127.0.0.1:3001`. Set `HOST` and `PORT` to change that, and `API_URL` for the web app to match. `GET /health` answers once the API runs. You can start several of each process.
