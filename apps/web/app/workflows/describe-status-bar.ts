@@ -41,10 +41,12 @@ function describeFailed({ names, workflow }: Situation): StatusWords {
       ? describeStep(first.step, names).name
       : `${failed.length} steps`;
   const { finished } = workflow.statistics;
+  const { leadCount, onTheirWay } = workflow.state;
+  const others = finished === 0 ? '' : `The other ${formatNumber(finished)} went through`;
   return {
     icon: 'failed',
-    title: `${formatCount(workflow.state.leadCount, 'lead')} stopped at ${place}`,
-    text: finished === 0 ? '' : `The other ${formatNumber(finished)} went through`,
+    title: `${formatCount(leadCount, 'lead')} stopped at ${place}`,
+    text: onTheirWay === 0 ? others : describeOnTheirWay(onTheirWay),
   };
 }
 

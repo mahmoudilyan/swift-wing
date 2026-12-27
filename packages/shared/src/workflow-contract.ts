@@ -34,6 +34,7 @@ export const workflowStateSchema = z.object({
   reason: z.string().nullable(),
   failedStepId: z.uuid().nullable(),
   leadCount: count,
+  onTheirWay: count,
   at: moment.nullable(),
 });
 

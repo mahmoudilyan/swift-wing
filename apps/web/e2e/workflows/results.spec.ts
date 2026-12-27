@@ -71,11 +71,14 @@ test('leads that were refused are fixed and sent again', async ({ open, page }) 
     },
   });
   await findStepButton(page, steps.hubspot).click();
+  await page.clock.install();
   await panel.getByRole('button', { name: 'Send 6 leads again' }).click();
   await expect(page.getByText('6 leads are on their way again.')).toBeVisible();
   expect(
     await readRequests(`POST ${workflowAddress}/steps/${steps.hubspot}/send-again`),
   ).toMatchObject([{ body: { version: 3 } }]);
+  await page.clock.runFor(11_000);
+  await expect(page.getByText('6 leads are on their way again.')).toBeHidden();
 });
 
 test('a fixed value fills what HubSpot asked for', async ({ open, page }) => {

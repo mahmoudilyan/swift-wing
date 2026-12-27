@@ -44,6 +44,6 @@ export function describePhoneState(
   return enabled || lastRun.status === 'failed' ? lastRun : { status: 'none', words: 'Off' };
 }
 
-export function isMoving({ kind }: Pick<WorkflowState, 'kind'>) {
-  return ['running', 'waiting', 'no_credits', 'our_problem'].includes(kind);
+export function isMoving({ onTheirWay }: Pick<WorkflowState, 'onTheirWay'>) {
+  return onTheirWay > 0;
 }
