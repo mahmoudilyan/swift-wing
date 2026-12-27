@@ -109,15 +109,14 @@ export async function listSignInAccounts(
 }
 
 async function findFinished(
-  options: ConnectionOptions,
-  request: Request,
+  { database }: ConnectionOptions,
+  { connectionId, platform, status }: SignIn,
   accountId: string,
 ): Promise<{ connectionId: string; platform: SignIn['platform'] } | undefined> {
-  const { connectionId, platform, status } = await requireSignIn(options, request);
   if (status !== 'finished' || connectionId === null) {
     return undefined;
   }
-  const connection = await readConnection(options.database, connectionId);
+  const connection = await readConnection(database, connectionId);
   return connection?.externalAccountId === accountId ? { connectionId, platform } : undefined;
 }
 
@@ -125,11 +124,12 @@ export async function chooseAccount(
   options: ConnectionOptions,
   { accountId, ...request }: Request & { accountId: string },
 ): Promise<{ connectionId: string; platform: SignIn['platform'] }> {
-  const finished = await findFinished(options, request, accountId);
+  const found = await requireSignIn(options, request);
+  const finished = await findFinished(options, found, accountId);
   if (finished !== undefined) {
     return finished;
   }
-  const signIn = openSignIn(options, await requireSignIn(options, request));
+  const signIn = openSignIn(options, found);
   const { platform, tokens } = signIn;
   const accounts = await readAccounts(options, signIn);
   const account = accounts.find(({ id }) => id === accountId);
@@ -144,7 +144,7 @@ export async function chooseAccount(
   );
   const saved =
     connectionId === undefined
-      ? await findFinished(options, request, accountId)
+      ? await findFinished(options, await requireSignIn(options, request), accountId)
       : { connectionId, platform };
   if (saved === undefined) {
     throw hasExpired(platform);
