@@ -76,6 +76,7 @@ function findLookupProblems(step: StepOf<'find'>, situation: Situation) {
   const list = findStartList(situation);
   const usesExistingColumn = list?.columns.some(({ output }) => output === step.output) ?? false;
   const needed = step.output === 'company_domain' ? [] : (['name'] as const);
+  const isLive = list?.live ?? false;
   const hasLeft = situation.before.some(
     (earlier) =>
       earlier.type === 'change_list' &&
@@ -84,6 +85,7 @@ function findLookupProblems(step: StepOf<'find'>, situation: Situation) {
       earlier.sheetId === start?.sheetId,
   );
   return [
+    ...when(isLive, save('place', 'A live list fills itself. Start from a list you can add to.')),
     ...when(hasLeft, save('place', 'Leads have left the list by now. Move this step up.')),
     ...(usesExistingColumn ? [] : [...needed, 'company' as const]).flatMap((name) => [
       ...when(
@@ -240,6 +242,21 @@ function findListProblems({ action, sheetId }: StepOf<'change_list'>, situation:
     action === 'add' && sheetId === situation.definition.start?.sheetId,
     save('sheetId', 'Leads are already in this list'),
   );
+}
+
+const sendingSteps: readonly WorkflowStep['type'][] = [
+  'add_to_audience',
+  'send_to_hubspot',
+  'post_to_slack',
+  'call_webhook',
+];
+
+export function findSampleProblem({ type }: WorkflowStep, { isSample }: WorkflowContext) {
+  return when(isSample && sendingSteps.includes(type), {
+    field: 'account',
+    blocks: 'use',
+    message: "Sample data can't be sent anywhere",
+  });
 }
 
 export function findStepProblems(step: WorkflowStep, situation: Situation): Finding[] {
