@@ -30,7 +30,7 @@ export const hunterDomainFinder = {
     readWith(answerSchema, body, ({ data }) => {
       const asked = foldCompany(inputs.company ?? '');
       const [best] = data
-        .filter(({ company_name }) => foldCompany(company_name ?? '') === asked)
+        .filter(({ company_name }) => asked !== '' && foldCompany(company_name ?? '') === asked)
         .flatMap(({ domain, email_count }) => {
           const value = readDomain(domain ?? '');
           return value === undefined ? [] : [{ value, emailCount: email_count ?? 0 }];

@@ -164,7 +164,9 @@ function interpretProvider<Value>(
   maximumMicros: number,
 ): TregOutcome<Value> {
   const trace = readTrace(answer);
-  if (reader.throttleStatuses.includes(answer.status)) {
+  const knownCharge = readCharge(answer);
+  const wasCharged = knownCharge !== null && knownCharge.micros > 0;
+  if (reader.throttleStatuses.includes(answer.status) && !wasCharged) {
     return {
       kind: 'failed_retryable',
       reason: 'provider_throttled',
@@ -173,7 +175,7 @@ function interpretProvider<Value>(
       trace,
     };
   }
-  const charge = readCharge(answer) ?? { micros: maximumMicros, source: 'assumed' };
+  const charge = knownCharge ?? { micros: maximumMicros, source: 'assumed' };
   if (isMiss(answer, reader.missStatuses)) {
     return { kind: 'not_found', charge, trace };
   }

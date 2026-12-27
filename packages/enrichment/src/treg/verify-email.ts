@@ -9,15 +9,15 @@ type EmailCheck = {
 };
 
 const answerSchema = z.object({ result: z.string() });
-const verifications: Readonly<Partial<Record<string, Verification>>> = {
-  valid: 'verified',
-  ok: 'verified',
-  invalid: 'unverified',
-  disposable: 'unverified',
-  catch_all: 'unverified',
-  unknown: 'no_status',
-  unverified: 'no_status',
-};
+const verifications: ReadonlyMap<string, Verification> = new Map([
+  ['valid', 'verified'],
+  ['ok', 'verified'],
+  ['invalid', 'unverified'],
+  ['disposable', 'unverified'],
+  ['catch_all', 'unverified'],
+  ['unknown', 'no_status'],
+  ['unverified', 'no_status'],
+]);
 
 export const mainEmailCheck: EmailCheck = {
   endpointId: 'millionphones.people.email.verify',
@@ -38,7 +38,7 @@ export const emailCheckReader: CallReader<Verification> = {
   throttleStatuses: [],
   read: (body) => {
     const result = answerSchema.safeParse(body);
-    const value = verifications[result.data?.result.toLowerCase() ?? ''];
+    const value = verifications.get(result.data?.result.toLowerCase() ?? '');
     return value === undefined ? { kind: 'unreadable' } : { kind: 'found', value };
   },
 };

@@ -6,7 +6,11 @@ import type { AnswerBody, TregAnswer } from './send-request.ts';
 const maximumTraceLength = 200;
 const refusalBodySchema = z.object({
   error: z.string().nullish().catch(null),
-  call_id: z.string().nullish().catch(null),
+  call_id: z
+    .string()
+    .regex(/^(?!\.+$)[\w.:-]{1,200}$/)
+    .nullish()
+    .catch(null),
   retry_after_s: z.number().min(0).nullish().catch(null),
   resets_at: z.string().nullish().catch(null),
 });

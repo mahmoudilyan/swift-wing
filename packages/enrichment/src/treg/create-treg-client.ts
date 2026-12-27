@@ -187,7 +187,11 @@ export function createTregClient(settings: TregSettings): TregClient {
         outcome.kind === 'failed_final' &&
         outcome.charge.micros === 0 &&
         skippedChecks.has(outcome.reason);
-      return needsSpare ? checkEmail({ ...request, email }, spareEmailCheck) : outcome;
+      if (!needsSpare) {
+        return outcome;
+      }
+      const spare = await checkEmail({ ...request, email }, spareEmailCheck);
+      return spare.kind === 'unknown_charge' ? { ...spare, mayRepeat: false } : spare;
     },
     searchPeople: async ({ filters, idempotencyKey, page, purpose, workspaceId }) => {
       refuseEmptyFilters(filters);

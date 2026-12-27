@@ -66,17 +66,25 @@ function buildRequest(settings: TregSettings, request: TregRequest, signal: Abor
   });
 }
 
-async function readText(response: Response) {
+async function readText({ body }: Response, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const stream: ReadableStream<Uint8Array<ArrayBuffer>> | null = body;
+  const reader = stream?.getReader();
+  const stop = () => {
+    reader?.cancel().catch(() => undefined);
+  };
+  signal.addEventListener('abort', stop, { once: true });
   const chunks: Uint8Array[] = [];
   let size = 0;
-  const body: AsyncIterable<Uint8Array> | null = response.body;
-  for await (const chunk of body ?? []) {
-    size += chunk.byteLength;
+  for (let part = await reader?.read(); part?.done === false; part = await reader?.read()) {
+    size += part.value.byteLength;
     if (size > maximumBodyBytes) {
+      stop();
       return undefined;
     }
-    chunks.push(chunk);
+    chunks.push(part.value);
   }
+  signal.throwIfAborted();
   return Buffer.concat(chunks).toString('utf8');
 }
 
@@ -88,22 +96,24 @@ function parseBody(text: string | undefined): AnswerBody {
   }
 }
 
-function readErrorCode(error: unknown): string | undefined {
+function findNetworkError(error: unknown): { code: string; isLater: boolean } | undefined {
   if (!(error instanceof Error)) {
     return undefined;
   }
   if ('code' in error && typeof error.code === 'string') {
-    return error.code;
+    const isLater = 'syscall' in error && ['read', 'write'].includes(String(error.syscall));
+    return { code: error.code, isLater };
   }
-  return readErrorCode(error.cause);
+  return findNetworkError(error.cause);
 }
 
-function classifyError(error: unknown, signal: AbortSignal): NoAnswer {
+function classifyError(error: unknown, signal: AbortSignal, hasStarted: boolean): NoAnswer {
   if (signal.aborted) {
     return { kind: 'timed_out' };
   }
-  const code = readErrorCode(error) ?? '';
-  const wasNeverSent = unsentCodes.has(code) || /^(CERT_|ERR_TLS_|ERR_SSL_)/.test(code);
+  const { code, isLater } = findNetworkError(error) ?? { code: '', isLater: false };
+  const isConnectError = unsentCodes.has(code) || /^(CERT_|ERR_TLS_|ERR_SSL_)/.test(code);
+  const wasNeverSent = isConnectError && !isLater && !hasStarted;
   return { kind: wasNeverSent ? 'unreachable' : 'connection_lost' };
 }
 
@@ -113,9 +123,11 @@ export async function sendRequest(
 ): Promise<TregAnswer | NoAnswer> {
   const signal = AbortSignal.timeout(request.timeoutMs);
   const message = buildRequest(settings, request, signal);
+  let hasStarted = false;
   try {
     const response = await settings.fetch(message);
-    const text = await readText(response);
+    hasStarted = true;
+    const text = await readText(response, signal);
     return {
       kind: 'answer',
       status: response.status,
@@ -123,6 +135,6 @@ export async function sendRequest(
       body: parseBody(text),
     };
   } catch (error) {
-    return classifyError(error, signal);
+    return classifyError(error, signal, hasStarted);
   }
 }

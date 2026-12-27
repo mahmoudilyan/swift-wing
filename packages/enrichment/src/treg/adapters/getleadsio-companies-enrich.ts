@@ -24,7 +24,8 @@ export const getleadsioCompaniesEnrich = {
         return { kind: 'not_found' };
       }
       const domain = readDomain(company?.org_domain ?? '');
-      const isAsked = foldCompany(company?.co_name ?? '') === foldCompany(inputs.company ?? '');
+      const asked = foldCompany(inputs.company ?? '');
+      const isAsked = asked !== '' && foldCompany(company?.co_name ?? '') === asked;
       return domain === undefined || !isAsked
         ? { kind: 'rejected' }
         : { kind: 'found', value: domain, verification: null };

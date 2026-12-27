@@ -46,6 +46,10 @@ test.each([
   [{ TREG_MODE: 'test' }, 'TREG_MODE'],
   [{ TREG_TOKEN: 'secret', TREG_URL: 'http://treg.example' }, 'TREG_URL must start with https://.'],
   [{ TREG_TOKEN: 'secret', TREG_URL: 'treg' }, 'TREG_URL must start with https://.'],
+  [
+    { TREG_TOKEN: 'secret', TREG_URL: 'https://ada:pass@treg.example' },
+    'TREG_URL must not contain a user name or password.',
+  ],
 ])('refuses %j', (environment, message) => {
   expect(() => parse(environment)).toThrow(message);
 });

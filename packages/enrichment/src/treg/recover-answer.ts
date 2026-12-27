@@ -60,6 +60,21 @@ function readCharged(call: Reading<z.output<typeof callSchema>>): Charge | null 
   return call.kind === 'read' ? { micros: call.value.charged_micro, source: 'treg' } : null;
 }
 
+function explainMissingAnswer(
+  stored: Reading<unknown>,
+  call: Reading<unknown>,
+  charge: Charge | null,
+): TregOutcome<never> | null {
+  if (stored.kind === 'failed_retryable' || stored.kind === 'account_problem') {
+    return stored;
+  }
+  if (charge !== null) {
+    const reason = stored.kind === 'failed_final' ? stored.reason : 'answer_unreadable';
+    return { kind: 'failed_final', reason, charge, trace: noTrace };
+  }
+  return call.kind === 'failed_retryable' || call.kind === 'account_problem' ? call : null;
+}
+
 export async function recoverAnswer<Value>(
   settings: TregSettings,
   { tregCallId, reader, priceMicros, timeoutMs }: RecoverRequest<Value>,
@@ -70,16 +85,11 @@ export async function recoverAnswer<Value>(
     return lost;
   }
   const { stored, call } = await readBoth(settings, tregCallId, timeoutMs);
-  if (stored.kind !== 'read' && stored.kind !== 'missing') {
-    return { ...stored, trace };
-  }
   const charge = readCharged(call);
   if (stored.kind === 'read' && stored.value.stored) {
     const assumed = { micros: priceMicros, source: 'assumed' } as const;
     return { ...readStored(stored.value.response, reader, charge ?? assumed), trace };
   }
-  if (charge !== null) {
-    return { kind: 'failed_final', reason: 'answer_unreadable', charge, trace };
-  }
-  return call.kind === 'read' || call.kind === 'missing' ? lost : { ...call, trace };
+  const outcome = explainMissingAnswer(stored, call, charge);
+  return outcome === null ? lost : { ...outcome, trace };
 }

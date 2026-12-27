@@ -2,7 +2,7 @@ import { interpretAnswer } from './interpret-answer.ts';
 import { noTrace } from './outcomes.ts';
 import type { CallReader, TregLogEvent, TregOutcome, TregSettings } from './outcomes.ts';
 import type { RateGate } from './rate-gate.ts';
-import { readCode } from './read-headers.ts';
+import { isTregRefusal, readCode } from './read-headers.ts';
 import { recoverAnswer } from './recover-answer.ts';
 import { sendRequest } from './send-request.ts';
 import type { NoAnswer, TregAnswer } from './send-request.ts';
@@ -30,6 +30,20 @@ function chooseLevel({ kind, ...outcome }: TregOutcome<unknown>): TregLogEvent['
   return kind === 'account_problem' || isOurFault ? 'error' : 'warn';
 }
 
+function readLogCode(answer: TregAnswer | NoAnswer) {
+  if (answer.kind !== 'answer') {
+    return answer.kind;
+  }
+  return isTregRefusal(answer) ? readCode(answer) : null;
+}
+
+function keepUnknown<Value>(outcome: TregOutcome<Value>): TregOutcome<Value> {
+  const { kind, trace } = outcome;
+  return kind === 'failed_retryable' || kind === 'account_problem'
+    ? { kind: 'unknown_charge', reason: 'answer_lost', mayRepeat: false, trace }
+    : outcome;
+}
+
 function logOutcome<Value>(
   settings: TregSettings,
   { endpointId, maximumMicros, workspaceId }: EndpointCall<Value>,
@@ -41,7 +55,7 @@ function logOutcome<Value>(
     endpointId,
     workspaceId,
     status: answer.kind === 'answer' ? answer.status : null,
-    code: answer.kind === 'answer' ? readCode(answer) : answer.kind,
+    code: readLogCode(answer),
     tregCallId: outcome.trace.tregCallId,
     durationMs: settings.now().getTime() - startedAt.getTime(),
   };
@@ -79,15 +93,18 @@ export async function callEndpoint<Value>(
     timeoutMs,
   });
   const interpreted = interpretAnswer(answer, reader, maximumMicros, settings.now());
-  const outcome =
-    interpreted.kind === 'answer_lost'
-      ? await recoverAnswer(settings, {
-          tregCallId: interpreted.tregCallId,
-          reader,
-          priceMicros: maximumMicros,
-          timeoutMs: Math.min(timeoutMs, recoveryTimeoutMs),
-        })
-      : interpreted;
+  let outcome: TregOutcome<Value>;
+  if (interpreted.kind === 'answer_lost') {
+    const recovered = await recoverAnswer(settings, {
+      tregCallId: interpreted.tregCallId,
+      reader,
+      priceMicros: maximumMicros,
+      timeoutMs: Math.min(timeoutMs, recoveryTimeoutMs),
+    });
+    outcome = reader.isFree ? recovered : keepUnknown(recovered);
+  } else {
+    outcome = interpreted;
+  }
   logOutcome(settings, call, answer, outcome, startedAt);
   return outcome;
 }

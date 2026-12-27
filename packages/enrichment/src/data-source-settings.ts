@@ -35,6 +35,14 @@ function isSafeAddress(value: string) {
   );
 }
 
+function hasNoCredentials(value: string) {
+  if (!URL.canParse(value)) {
+    return true;
+  }
+  const { password, username } = new URL(value);
+  return username === '' && password === '';
+}
+
 export function decideDataSourceMode({
   mode,
   hasToken,
@@ -93,6 +101,7 @@ export const dataSourceEnvironmentSchema = z
         .string()
         .trim()
         .refine(isSafeAddress, 'TREG_URL must start with https://.')
+        .refine(hasNoCredentials, 'TREG_URL must not contain a user name or password.')
         .default('https://treg.to'),
     ),
     TREG_ORG_ID: z.preprocess(emptyToUndefined, z.string().trim().optional()),

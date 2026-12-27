@@ -1,6 +1,7 @@
 import { readCompanySize, readLinkedinSlug } from '@swift-wing/shared';
 import type { FoundPerson } from '@swift-wing/shared';
 import { z } from 'zod';
+import { cleanText } from './clean-text.ts';
 import type { AnswerReading, CallReader } from './outcomes.ts';
 
 export type PeoplePage = { people: FoundPerson[]; total: number; isLast: boolean };
@@ -33,7 +34,7 @@ const pageSchema = z.object({
 const countSchema = z.object({ count: total });
 
 function pickText(...values: (string | null | undefined)[]) {
-  return values.map((value) => value?.trim() ?? '').find((value) => value !== '') ?? '';
+  return values.map(cleanText).find((value) => value !== '') ?? '';
 }
 
 function readPerson(lead: z.output<typeof leadSchema>): FoundPerson | null {
