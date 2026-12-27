@@ -78,3 +78,9 @@ td.choiceCell {
   justify-content: center;
   height: calc(var(--sw-size-header-row) - 1px);
 }
+
+@media (hover: hover) {
+  tr:not(:hover, :focus-within) .selectAllBox:not([data-selected]) {
+    opacity: 0;
+  }
+}

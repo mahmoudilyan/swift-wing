@@ -61,11 +61,23 @@ function RunResults({ runs }: { runs: readonly RunSummary[] }) {
   const skipped = countOf(runs, 'skipped');
   return (
     <div className={classes['results']}>
-      <StatusBadge status="done">{`${formatNumber(countOf(runs, 'found'))} found`}</StatusBadge>
-      <StatusBadge status="none">{`${formatNumber(countOf(runs, 'noMatch'))} no match`}</StatusBadge>
-      <StatusBadge status="failed">{`${formatNumber(countOf(runs, 'failed'))} failed`}</StatusBadge>
+      <StatusBadge
+        isTight
+        status="done"
+      >{`${formatNumber(countOf(runs, 'found'))} found`}</StatusBadge>
+      <StatusBadge
+        isTight
+        status="none"
+      >{`${formatNumber(countOf(runs, 'noMatch'))} no match`}</StatusBadge>
+      <StatusBadge
+        isTight
+        status="failed"
+      >{`${formatNumber(countOf(runs, 'failed'))} failed`}</StatusBadge>
       {skipped > 0 && (
-        <StatusBadge status="capped">{`${formatNumber(skipped)} not looked up`}</StatusBadge>
+        <StatusBadge
+          isTight
+          status="capped"
+        >{`${formatNumber(skipped)} not looked up`}</StatusBadge>
       )}
     </div>
   );

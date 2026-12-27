@@ -1,3 +1,4 @@
+import { flag } from './flag.ts';
 import type { IconName } from './icon-shapes.tsx';
 import { Icon } from './icon.tsx';
 import type { Optional } from './optional.ts';
@@ -16,12 +17,15 @@ const looks = {
 } as const satisfies Record<string, { icon: IconName; words: string }>;
 
 export type BadgeStatus = keyof typeof looks;
-export type StatusBadgeProps = { status: BadgeStatus } & Optional<{ children: string }>;
+export type StatusBadgeProps = { status: BadgeStatus } & Optional<{
+  children: string;
+  isTight: boolean;
+}>;
 
-export function StatusBadge({ status, children }: StatusBadgeProps) {
+export function StatusBadge({ status, children, isTight }: StatusBadgeProps) {
   const { icon, words } = looks[status];
   return (
-    <span className={classes['root']} data-status={status}>
+    <span className={classes['root']} data-status={status} data-tight={flag(isTight)}>
       <span className={classes['mark']}>
         <Icon name={icon} size={14} isSpinning={status === 'running'} />
       </span>

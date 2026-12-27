@@ -2,6 +2,10 @@
   display: contents;
 }
 
+.listMenu > * {
+  margin: 0 calc(var(--sw-space-xs) * -1);
+}
+
 .wideSearch {
   width: 13.75rem;
 }

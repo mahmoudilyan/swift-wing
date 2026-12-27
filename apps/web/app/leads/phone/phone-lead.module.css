@@ -16,7 +16,7 @@
 }
 
 .person {
-  padding: var(--sw-space-xl) var(--sw-space-l);
+  padding: 1.25rem var(--sw-space-l);
 }
 
 .name {

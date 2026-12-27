@@ -15,17 +15,27 @@ import { useClosing } from './use-closing.ts';
 import { useLeadDetail } from './use-lead-detail.ts';
 import { ValueEditor } from './value-editor.tsx';
 
-type AnswerPartProps = {
+type LookupProps = {
   column: ListColumn;
   detail: LeadDetail;
-  view: LookupView;
   onChanged: () => Promise<void>;
 };
 
-function AnswerPart({ column, detail: { lead }, view, onChanged }: AnswerPartProps) {
-  const { state } = useList();
-  const [isEditing, setIsEditing] = useState(false);
-  const canChange = !state.head.isLive;
+type AnswerPartProps = LookupProps & {
+  isEditing: boolean;
+  view: LookupView;
+  onEdited: () => void;
+};
+
+function AnswerPart({
+  column,
+  detail: { lead },
+  isEditing,
+  onChanged,
+  onEdited,
+  view,
+}: AnswerPartProps) {
+  const { isLive } = useList().state.head;
   if (isEditing) {
     return (
       <PanelSection>
@@ -34,10 +44,7 @@ function AnswerPart({ column, detail: { lead }, view, onChanged }: AnswerPartPro
           leadId={lead.id}
           columnId={column.id}
           value={lead.values[String(column.key)] ?? ''}
-          onDone={() => {
-            setIsEditing(false);
-            void onChanged();
-          }}
+          onDone={onEdited}
         />
       </PanelSection>
     );
@@ -46,19 +53,9 @@ function AnswerPart({ column, detail: { lead }, view, onChanged }: AnswerPartPro
     <PanelSection>
       <p className={panelClasses['value']}>{view.value}</p>
       {view.note !== null && <p className={panelClasses['note']}>{view.note}</p>}
-      {canChange && (view.canRetry || view.canEdit) && (
-        <div className={classes['actions']}>
-          {view.canRetry && <RetryButton lead={lead} column={column} onRetried={onChanged} />}
-          {view.canEdit && (
-            <Button
-              variant="quiet"
-              onClick={() => {
-                setIsEditing(true);
-              }}
-            >
-              Edit value
-            </Button>
-          )}
+      {view.canRetry && !isLive && (
+        <div className={classes['retry']}>
+          <RetryButton lead={lead} column={column} onRetried={onChanged} />
         </div>
       )}
     </PanelSection>
@@ -147,12 +144,38 @@ export function LeadPanel({ loaded }: { loaded: LeadDetail }) {
   );
 }
 
-function Lookup({ column, detail, onChanged }: Omit<AnswerPartProps, 'view'>) {
+function Lookup({ column, detail, onChanged }: LookupProps) {
   const view = describeLookup(detail, column);
+  const { isLive } = useList().state.head;
+  const [isEditing, setIsEditing] = useState(false);
   return (
     <>
-      <AnswerPart column={column} detail={detail} view={view} onChanged={onChanged} />
+      <AnswerPart
+        column={column}
+        detail={detail}
+        isEditing={isEditing}
+        view={view}
+        onChanged={onChanged}
+        onEdited={() => {
+          setIsEditing(false);
+          void onChanged();
+        }}
+      />
       <LookupParts lookup={view.lookup} />
+      {view.canEdit && !isLive && !isEditing && (
+        <PanelSection>
+          <div className={classes['edit']}>
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setIsEditing(true);
+              }}
+            >
+              Edit value
+            </Button>
+          </div>
+        </PanelSection>
+      )}
     </>
   );
 }

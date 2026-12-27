@@ -136,7 +136,7 @@ export function ListToolbar(props: ViewButtonsProps) {
         title={head.name}
         count={describeCount(state)}
         titleEnd={
-          <span className={classes['wideOnly']}>
+          <span className={`${classes['wideOnly']} ${classes['listMenu']}`}>
             <ListMenu />
           </span>
         }

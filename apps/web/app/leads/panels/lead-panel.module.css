@@ -2,10 +2,12 @@
   height: 100%;
 }
 
-.actions {
-  display: flex;
-  gap: var(--sw-space-s);
+.retry {
   padding-top: var(--sw-space-xs);
+}
+
+.edit {
+  margin: 0 calc(var(--sw-space-s) * -1);
 }
 
 @media (max-width: 47.99em) {

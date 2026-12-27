@@ -33,8 +33,7 @@
 .mark {
   display: flex;
   justify-content: center;
-  width: 1rem;
-  margin-right: calc(var(--sw-space-xs) * -1);
+  width: 0.875rem;
 }
 
 .title {

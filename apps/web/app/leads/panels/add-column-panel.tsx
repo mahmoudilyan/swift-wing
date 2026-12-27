@@ -184,6 +184,7 @@ export function AddColumnPanel({ loaded }: { loaded: EnrichmentOptions }) {
       >
         <PanelSection title="What to find">
           <OptionList
+            hasGaps
             label="What to find"
             options={loaded.options.map(describeOption)}
             value={chosen?.output ?? null}

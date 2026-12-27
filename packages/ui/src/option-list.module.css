@@ -3,6 +3,10 @@
   flex-direction: column;
 }
 
+.root[data-gaps] {
+  gap: var(--sw-space-s);
+}
+
 .row {
   display: flex;
   align-items: flex-start;

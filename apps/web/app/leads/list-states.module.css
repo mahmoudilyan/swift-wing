@@ -5,7 +5,7 @@
   justify-content: center;
   min-height: 0;
   overflow: auto;
-  padding: var(--sw-space-l);
+  padding: var(--sw-space-l) var(--sw-space-l) 8.125rem;
 }
 
 .empty > * {
