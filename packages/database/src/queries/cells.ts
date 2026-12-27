@@ -222,7 +222,7 @@ async function updateEnrichedCell(
 }
 
 export function saveCellResult(
-  database: Database,
+  database: Database | Transaction,
   request: CellResultRequest,
 ): Promise<'saved' | 'kept_edit' | 'not_held'> {
   const { runId, rowId, result } = request;

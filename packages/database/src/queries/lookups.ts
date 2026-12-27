@@ -105,13 +105,18 @@ function isOver(limitMicros: number | null, money: Money, priceMicros: number) {
   );
 }
 
-async function findRefusal(
+async function fitsThisMonth(
   transaction: Transaction,
-  { workspaceId, runId, priceMicros, at }: LookupRequest,
+  { workspaceId, priceMicros, at }: Pick<LookupRequest, 'workspaceId' | 'priceMicros' | 'at'>,
 ) {
-  const [run] = await transaction.select().from(runs).where(eq(runs.id, runId));
   const usage = await findUsage(transaction, { workspaceId, at });
-  if (run === undefined || usage === undefined) {
+  return usage !== undefined && !isOver(usage.allowanceMicros, usage, priceMicros);
+}
+
+async function findRefusal(transaction: Transaction, request: LookupRequest) {
+  const { runId, priceMicros } = request;
+  const [run] = await transaction.select().from(runs).where(eq(runs.id, runId));
+  if (run === undefined) {
     return 'not_found';
   }
   if (run.status !== 'running') {
@@ -120,7 +125,7 @@ async function findRefusal(
   if (isOver(run.spendingLimitMicros, run, priceMicros)) {
     return 'no_room';
   }
-  return isOver(usage.allowanceMicros, usage, priceMicros) ? 'no_allowance' : undefined;
+  return (await fitsThisMonth(transaction, request)) ? undefined : 'no_allowance';
 }
 
 async function insertAttempt(
