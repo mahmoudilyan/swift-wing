@@ -41,7 +41,6 @@ export { recordEvents } from './queries/events.ts';
 export type { EventCause, NewEvent } from './queries/events.ts';
 export type { ImportRejection, ImportRow } from './queries/choose-import-rows.ts';
 export {
-  findImportPage,
   findImportResult,
   findLeftOutRows,
   forgetLeftOutRows,
@@ -147,7 +146,7 @@ export {
   recordStripeEvent,
 } from './queries/stripe-events.ts';
 export type { StripeEvent } from './queries/stripe-events.ts';
-export { createSheet, findSheetPage, listSheets, purgeSheet } from './queries/sheets.ts';
+export { createSheet, findSheetPage, purgeSheet } from './queries/sheets.ts';
 export { startListBuild } from './queries/start-list-build.ts';
 export type { NewListBuild, StartBuildResult } from './queries/start-list-build.ts';
 export { startRun } from './queries/start-run.ts';

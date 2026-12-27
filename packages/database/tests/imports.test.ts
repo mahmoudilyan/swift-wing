@@ -2,13 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
-  findImportPage,
   findImportResult,
   findLeftOutRows,
   findSheetPage,
   forgetLeftOutRows,
   importLeads,
-  listSheets,
 } from '../src/index.ts';
 import type { ImportRejection } from '../src/index.ts';
 import {
@@ -39,6 +37,10 @@ const tooShort: ImportRejection = {
 
 function readResult(workspaceId: string, importId: string) {
   return findImportResult(database, { workspaceId, importId, shownRejections });
+}
+
+function countListsOf(workspaceId: string) {
+  return database.$count(sheets, eq(sheets.workspaceId, workspaceId));
 }
 
 function countRowsOf(sheetId: string) {
@@ -191,7 +193,7 @@ test('answers a repeated request with the first import, also when both arrive to
   );
 
   expect(new Set(results.map((result) => JSON.stringify(result))).size).toBe(1);
-  expect(await listSheets(database, workspaceId)).toHaveLength(1);
+  expect(await countListsOf(workspaceId)).toBe(1);
   const stranger = await createWorkspace(database);
   expect(await importLeads(database, { ...request, workspaceId: stranger })).toEqual({
     status: 'other_workspace',
@@ -246,7 +248,7 @@ test('leaves nothing behind when an import fails', async () => {
   const request = describeImport({ workspaceId, rejections: [tooShort, tooShort] });
 
   await expect(importLeads(database, request)).rejects.toThrow();
-  expect(await listSheets(database, workspaceId)).toEqual([]);
+  expect(await countListsOf(workspaceId)).toBe(0);
 });
 
 test('keeps the order of 50,000 rows with 20 columns, and is done within 30 seconds', async () => {
@@ -275,9 +277,9 @@ test('keeps the order of 50,000 rows with 20 columns, and is done within 30 seco
   );
 });
 
-test('shows an import only to its workspace, and pages its left out rows', async () => {
+test('shows an import only to its workspace', async () => {
   const workspaceId = await createWorkspace(database);
-  const { listId, importId } = await importTestFile(database, {
+  const { importId } = await importTestFile(database, {
     workspaceId,
     rejections: [tooShort, { ...tooShort, lineNumber: 4 }],
   });
@@ -286,8 +288,8 @@ test('shows an import only to its workspace, and pages its left out rows', async
   expect(await readResult(request.workspaceId, importId)).toBeUndefined();
   expect(await findLeftOutRows(database, request)).toBeUndefined();
   expect(
-    await findImportPage(database, { workspaceId, sheetId: listId, page: 2, pageSize: 1 }),
-  ).toMatchObject({ rejectedCount: 2, rejections: [{ lineNumber: 9 }] });
+    await findImportResult(database, { workspaceId, importId, shownRejections: 1 }),
+  ).toMatchObject({ rejectedCount: 2, rejections: [{ lineNumber: 4 }] });
 });
 
 test('forgets the left out rows of old imports', async () => {

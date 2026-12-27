@@ -1,11 +1,5 @@
 import { expect, test } from 'vitest';
-import {
-  createSheet,
-  ensureWorkspace,
-  findImportPage,
-  findSheetPage,
-  listSheets,
-} from '../src/index.ts';
+import { createSheet, ensureWorkspace, findSheetPage } from '../src/index.ts';
 import { sheets } from '../src/schema/index.ts';
 import { importTestFile } from './import-file.ts';
 import { openTestDatabase } from './open-test-database.ts';
@@ -43,20 +37,6 @@ test('creates an empty table', async () => {
     rows: [],
     rowCount: 0,
   });
-  expect(
-    await findImportPage(database, { workspaceId, sheetId, page: 1, pageSize: 100 }),
-  ).toBeUndefined();
-});
-
-test('lists the tables of a workspace, newest first', async () => {
-  const workspaceId = await createWorkspace();
-  await createSheet(database, { workspaceId, name: 'Older' });
-  await importTestFile(database, { workspaceId, name: 'Spring leads' });
-
-  expect(await listSheets(database, workspaceId)).toMatchObject([
-    { name: 'Spring leads', rowCount: 2 },
-    { name: 'Older', rowCount: 0 },
-  ]);
 });
 
 test('hides a table from other workspaces and after deletion', async () => {
@@ -65,17 +45,13 @@ test('hides a table from other workspaces and after deletion', async () => {
   const { listId: sheetId } = await importTestFile(database, { workspaceId, name: 'Spring leads' });
   const page = { page: 1, pageSize: 100 };
 
-  expect(await listSheets(database, otherWorkspaceId)).toEqual([]);
   for (const hidden of [
     { workspaceId: otherWorkspaceId, sheetId },
     { workspaceId, sheetId: missingSheetId },
   ]) {
     expect(await findSheetPage(database, { ...hidden, ...page })).toBeUndefined();
-    expect(await findImportPage(database, { ...hidden, ...page })).toBeUndefined();
   }
 
   await database.update(sheets).set({ deletedAt: new Date() });
-  expect(await listSheets(database, workspaceId)).toEqual([]);
   expect(await findSheetPage(database, { workspaceId, sheetId, ...page })).toBeUndefined();
-  expect(await findImportPage(database, { workspaceId, sheetId, ...page })).toBeUndefined();
 });

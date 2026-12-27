@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  findImportPage,
+  findImportResult,
   findRun,
   findSheetPage,
   findUsage,
@@ -9,22 +9,24 @@ import {
   listEnrichedCells,
   listRunCells,
 } from '../src/index.ts';
-import { attempts, waterfallSteps } from '../src/schema/index.ts';
+import { attempts, imports, waterfallSteps } from '../src/schema/index.ts';
 import { createFilledWorkspace } from './filled-workspace.ts';
 import { openTestDatabase } from './open-test-database.ts';
 import { createSheetFixture } from './sheet-fixture.ts';
+import { takeFirst } from './take-first.ts';
 
 const database = await openTestDatabase();
 const missingWorkspaceId = '0193b4c0-0000-7000-8000-000000000000';
 const { workspaceId, sheetId, rowId, versionId, runId } = await createFilledWorkspace(database);
 const at = new Date('2026-12-15T00:00:00Z');
 const page = { page: 1, pageSize: 100 };
+const { id: importId } = takeFirst(await database.select({ id: imports.id }).from(imports));
 
 function readEverything(workspaceId: string) {
   return Promise.all([
     findUsage(database, { workspaceId, at }),
     findSheetPage(database, { workspaceId, sheetId, ...page }),
-    findImportPage(database, { workspaceId, sheetId, ...page }),
+    findImportResult(database, { workspaceId, importId, shownRejections: 100 }),
     listEnrichedCells(database, { workspaceId, sheetId, rowIds: [rowId] }),
     findWaterfall(database, { workspaceId, versionId }),
     findRun(database, { workspaceId, runId }),

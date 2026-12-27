@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNotNull, isNull, notExists, notInArray } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, notExists, notInArray } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   enrichedCells,
@@ -45,20 +45,6 @@ export async function findSheet(
       and(eq(sheets.id, sheetId), eq(sheets.workspaceId, workspaceId), isNull(sheets.deletedAt)),
     );
   return sheet;
-}
-
-export function listSheets(database: Database, workspaceId: string) {
-  return database
-    .select({
-      id: sheets.id,
-      name: sheets.name,
-      rowCount: count(sheetRows.id),
-    })
-    .from(sheets)
-    .leftJoin(sheetRows, and(eq(sheetRows.sheetId, sheets.id), isNull(sheetRows.deletedAt)))
-    .where(and(eq(sheets.workspaceId, workspaceId), isNull(sheets.deletedAt)))
-    .groupBy(sheets.id)
-    .orderBy(desc(sheets.createdAt), desc(sheets.id));
 }
 
 export async function findSheetPage(database: Database, request: SheetPageRequest) {
