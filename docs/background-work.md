@@ -47,3 +47,12 @@ Postgres holds everything that matters: which leads are left, which lookups were
 - A lookup that was sent goes back to the queue only when treg said that this request was refused and no earlier request is unanswered.
 
 With live lookups, two daily jobs compare the spending that treg reports with the saved costs, and the prices in the catalog with the prices at treg. They log an error for each difference and change nothing.
+
+## Ad audiences and connected accounts
+
+The queue `audiences` runs four workflows: `audienceSync` sends the changes of a list to one platform, `audienceResult` asks how many people were matched, `audienceRemove` deletes the audience at the platform, and `connectionClose` signs an account out. Each works on one record and gets only its ID.
+
+- A sync compares the leads with the people sent before, and sends only the difference in batches. It saves who is about to be added before each request and the result after it, so a sync that was cut off continues where it stopped.
+- The people to send are chosen in Postgres. Sample data, people without a matching detail and people who asked not to be contacted are left out, and the last ones are removed even while the audience is paused.
+- Call platforms only through `withAccessToken` from `packages/connections`. It opens the stored token and refreshes it once, however many callers need it. A token never reaches the Temporal history or a log.
+- Jobs that run every minute pick up lost signals, changed lists, daily checks and sign-ins that ended. Daily jobs delete old records and encrypt secrets again after a change of the key.
