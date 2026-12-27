@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { check, date, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
-import { id, micros, now } from './columns.ts';
+import { check, date, index, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+import { id, instant, micros, now } from './columns.ts';
 
 export const workspaces = pgTable(
   'workspaces',
@@ -9,9 +9,20 @@ export const workspaces = pgTable(
     clerkOrganizationId: text().unique(),
     name: text().notNull(),
     monthlyAllowanceMicros: micros(),
+    defaultRunLimitMicros: micros().notNull().default(500_000),
+    defaultLeadLimitMicros: micros().default(25_000),
     createdAt: now(),
+    deletedAt: instant(),
+    purgeStartedAt: instant(),
   },
-  (t) => [check('workspaces_allowance', sql`${t.monthlyAllowanceMicros} >= 0`)],
+  (t) => [
+    index('workspaces_deleted')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} is not null`),
+    check('workspaces_allowance', sql`${t.monthlyAllowanceMicros} >= 0`),
+    check('workspaces_run_limit', sql`${t.defaultRunLimitMicros} between 1000 and 1000000000`),
+    check('workspaces_lead_limit', sql`${t.defaultLeadLimitMicros} between 1000 and 10000000`),
+  ],
 );
 
 export const workspaceUsage = pgTable(

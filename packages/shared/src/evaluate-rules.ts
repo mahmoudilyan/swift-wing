@@ -1,0 +1,75 @@
+import { readWholeNumber } from './lead-values.ts';
+import type {
+  FieldReference,
+  IfElseStep,
+  WorkflowField,
+  WorkflowRule,
+} from './workflow-definition.ts';
+import type { WorkflowBranch } from './workflow-tree.ts';
+
+export type LeadFacts = {
+  fields: Partial<Record<WorkflowField, string>>;
+  columns: Readonly<Record<string, string>>;
+  isEmailVerified: boolean;
+};
+
+type State = Extract<WorkflowRule['value'], { kind: 'state' }>['state'];
+type Texts = readonly string[];
+
+function normalise(value: string) {
+  return value.normalize('NFKC').trim().toLowerCase();
+}
+
+export function readReference(reference: FieldReference, { fields, columns }: LeadFacts) {
+  const value = reference.kind === 'field' ? fields[reference.field] : columns[reference.columnId];
+  return value?.trim() ?? '';
+}
+
+function hasState({ field }: WorkflowRule, state: State, facts: LeadFacts) {
+  const value = readReference(field, facts);
+  if (state === 'empty') {
+    return value === '';
+  }
+  const isWorkEmail = field.kind === 'field' && field.field === 'work_email';
+  return isWorkEmail && value !== '' && facts.isEmailVerified === (state === 'verified');
+}
+
+function matchesText(operator: WorkflowRule['operator'], value: string, texts: Texts) {
+  const contains = texts.some((text) => value.includes(text));
+  const answers: Record<WorkflowRule['operator'], boolean> = {
+    is: texts.includes(value),
+    is_not: !texts.includes(value),
+    contains,
+    does_not_contain: !contains,
+    is_over: false,
+    is_under: false,
+  };
+  return answers[operator];
+}
+
+function matchesNumber(operator: WorkflowRule['operator'], value: string, limit: number | null) {
+  const number = readWholeNumber(value);
+  if (number === undefined || limit === null) {
+    return false;
+  }
+  return (operator === 'is_over' && number > limit) || (operator === 'is_under' && number < limit);
+}
+
+function matchesRule(rule: WorkflowRule, facts: LeadFacts) {
+  const { operator, value: expected } = rule;
+  if (expected.kind === 'state') {
+    return hasState(rule, expected.state, facts) === (operator !== 'is_not');
+  }
+  const value = readReference(rule.field, facts);
+  return expected.kind === 'number'
+    ? matchesNumber(operator, value, expected.number)
+    : matchesText(operator, normalise(value), expected.texts.map(normalise));
+}
+
+export function evaluateRules(
+  { join, rules }: Pick<IfElseStep, 'join' | 'rules'>,
+  facts: LeadFacts,
+): WorkflowBranch {
+  const matches = (rule: WorkflowRule) => matchesRule(rule, facts);
+  return (join === 'and' ? rules.every(matches) : rules.some(matches)) ? 'yes' : 'no';
+}
