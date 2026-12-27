@@ -1,6 +1,7 @@
 import { errorSchema } from '@swift-wing/shared';
 import type { WorkflowProblem } from '@swift-wing/shared';
 import { z } from 'zod';
+import { renewSession } from './renew-session.ts';
 
 export type Refusal = {
   value?: never;
@@ -29,6 +30,7 @@ export async function sendCommand<Value>({
   signal,
 }: CommandRequest<Value>): Promise<Answer<Value>> {
   try {
+    await renewSession();
     const response = await fetch(address, {
       method: 'POST',
       body: JSON.stringify(body),

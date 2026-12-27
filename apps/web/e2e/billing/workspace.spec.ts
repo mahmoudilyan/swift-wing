@@ -36,6 +36,24 @@ test('saves the name, the limits and the emails', async ({ page, openScenario })
   await expect(page.getByRole('heading', { level: 1, name: 'Kestrel Labs' })).toBeVisible();
 });
 
+test('a change is saved after the computer slept and the session has to be renewed', async ({
+  context,
+  page,
+  openScenario,
+}) => {
+  await openScenario({ name: 'growth' });
+  await page.goto('/settings');
+  await page.getByRole('textbox', { name: 'Workspace name' }).fill('Kestrel Labs');
+  await page.clock.setSystemTime(Date.now() + 120_000);
+  await context.clearCookies({ name: /^__session/ });
+
+  await page.getByRole('button', { name: 'Save changes' }).press('Enter');
+
+  await expect(findNotice(page)).toHaveText('Saved');
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Workspace name' })).toHaveValue('Kestrel Labs');
+});
+
 test('a phone saves with the bar at the bottom', async ({ page, openScenario }) => {
   await openScenario({ name: 'free' });
   await page.setViewportSize(phone);
