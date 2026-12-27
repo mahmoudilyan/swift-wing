@@ -34,8 +34,10 @@
 }
 
 @media (max-width: 47.99em) {
-  .panel {
+  .panel,
+  .panel[data-full] {
     position: static;
+    z-index: auto;
   }
 
   .root[data-lead-open] > :not(.body),
