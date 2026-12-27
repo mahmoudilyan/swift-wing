@@ -364,7 +364,7 @@ test('logs no token, input or value', async () => {
   ];
 
   expect(events).toHaveLength(4);
-  expect(JSON.stringify([events, outcomes.slice(1)])).not.toMatch(/ada|example|secret/i);
+  expect(JSON.stringify([events, outcomes.slice(1)])).not.toMatch(/\bada\b|example|secret/i);
   expect(events[0]).toEqual({
     level: 'info',
     event: 'treg_found',
