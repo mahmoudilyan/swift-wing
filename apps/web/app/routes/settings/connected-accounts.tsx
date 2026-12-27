@@ -106,7 +106,7 @@ export default function ConnectedAccounts({ loaderData }: Route.ComponentProps) 
       <SettingsPage
         address={accountsAddress}
         message={<DisconnectedMessage accounts={accounts} />}
-        problem={<ConnectMessages />}
+        problem={<ConnectMessages accounts={accounts} />}
       >
         <SettingsParts>
           {parts.map(({ note, platforms, title }) => (
