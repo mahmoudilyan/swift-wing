@@ -75,7 +75,7 @@ function listHeldCells(database: Database, rowIds: string[]) {
       rowId: runCells.rowId,
       columnId: runCells.heldColumnId,
       status: runCells.status,
-      sendCount: sendCount.mapWith(Number),
+      sendCount: sql`(${sendCount})`.mapWith(Number),
     })
     .from(runCells)
     .where(and(inArray(runCells.rowId, rowIds), isNotNull(runCells.heldColumnId)));
@@ -87,7 +87,7 @@ function listResults(database: Database, rowIds: string[]) {
       rowId: enrichedCells.rowId,
       columnId: enrichedCells.columnId,
       runId: enrichedCells.runId,
-      status: currentStatus.mapWith((status: unknown) => String(status)),
+      status: sql`(${currentStatus})`.mapWith((status: unknown) => String(status)),
       isEdited: sql`${enrichedCells.editedAt} is not null`.mapWith(Boolean),
     })
     .from(enrichedCells)
