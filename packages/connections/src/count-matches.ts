@@ -5,7 +5,7 @@ import { keepPlainWays, readPlainDetails, readPlainKey } from './match-keys.ts';
 import { matchingRules } from './matching-rules.ts';
 import type { AdPlatformName } from './platform-error.ts';
 
-export type MatchCount = {
+type MatchCount = {
   platform: AdPlatformName;
   usable: number;
   nobodyBecause: NobodyReason | null;

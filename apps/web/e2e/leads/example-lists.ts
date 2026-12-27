@@ -15,18 +15,18 @@ import type {
 import type { Answers } from './example-api.ts';
 import { changeCells, exampleLeads, idOf, leadCount } from './example-leads.ts';
 
-export const listId = idOf(4, 1);
+const listId = idOf(4, 1);
 export const listName = 'Operations leaders, spring outbound';
 export const listAddress = `/lists/${listId}`;
 export const emailColumnId = idOf(2, 4);
-export const phoneColumnId = idOf(2, 5);
+const phoneColumnId = idOf(2, 5);
 export const ruthId = idOf(1, 5);
 
 const allowanceMicros = 10_000_000;
-export const usage = { spentMicros: 5_653_000, allowanceMicros };
+const usage = { spentMicros: 5_653_000, allowanceMicros };
 export const usedUp = { spentMicros: allowanceMicros, allowanceMicros };
 
-export function makeColumn(key: number, change: Partial<ListColumn>): ListColumn {
+function makeColumn(key: number, change: Partial<ListColumn>): ListColumn {
   return {
     id: idOf(2, key),
     key,
@@ -56,7 +56,7 @@ export const emailColumn = makeColumn(4, {
   progress: { state: 'active', done: 15, total: leadCount, found: 13 },
 });
 
-export const phoneColumn = makeColumn(5, {
+const phoneColumn = makeColumn(5, {
   name: 'Phone',
   field: 'phone',
   kind: 'waterfall',
@@ -88,7 +88,7 @@ export function makeRun(change: Partial<RunSummary> = {}): RunSummary {
   };
 }
 
-export function makePhoneRun(change: Partial<RunSummary> = {}) {
+function makePhoneRun(change: Partial<RunSummary> = {}) {
   return makeRun({
     id: idOf(3, 2),
     columnId: phoneColumnId,

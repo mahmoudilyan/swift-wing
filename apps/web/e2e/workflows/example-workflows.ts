@@ -18,8 +18,8 @@ export const now = new Date('2026-12-23T16:12:00Z');
 export const workflowId = idOf(6, 1);
 export const workflowAddress = `/workflows/${workflowId}`;
 export const clinicsId = idOf(7, 1);
-export const callFirstId = idOf(7, 2);
-export const audienceId = idOf(8, 1);
+const callFirstId = idOf(7, 2);
+const audienceId = idOf(8, 1);
 
 export const steps = {
   email: idOf(9, 1),
@@ -29,7 +29,7 @@ export const steps = {
   phone: idOf(9, 5),
   list: idOf(9, 6),
 };
-export const rules = { verified: idOf(9, 101), title: idOf(9, 102) };
+const rules = { verified: idOf(9, 101), title: idOf(9, 102) };
 
 const name = { kind: 'field', field: 'name' } as const;
 const company = { kind: 'field', field: 'company' } as const;
@@ -89,7 +89,7 @@ export const definition: WorkflowDefinition = {
 
 const quiet = { reason: null, failedStepId: null, leadCount: 0 };
 
-export function finishedAt(at: string): WorkflowState {
+function finishedAt(at: string): WorkflowState {
   return { ...quiet, kind: 'finished', at };
 }
 
@@ -98,7 +98,7 @@ const everybody = { reached: 120, yes: 0, no: 0, failed: 0 };
 const yes = { ...everybody, reached: 96 };
 const no = { ...everybody, reached: 24 };
 
-export const statistics: WorkflowStatistics = {
+const statistics: WorkflowStatistics = {
   started: 120,
   finished: 120,
   creditMicros: 897_000,
@@ -152,7 +152,7 @@ const stoppedLeads = [
   ['Rosalind Hesketh', 'Ormskirk Orthodontics'],
 ] as const;
 
-export const failures: WorkflowFailures = {
+const failures: WorkflowFailures = {
   reached: 96,
   failed: 6,
   reasons: [

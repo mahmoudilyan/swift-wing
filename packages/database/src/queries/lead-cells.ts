@@ -126,7 +126,7 @@ async function listTried(
     .orderBy(attempts.position);
 }
 
-export function listRowCosts(database: Database, rowIds: string[]) {
+function listRowCosts(database: Database, rowIds: string[]) {
   return database
     .select({ rowId: lookups.ownerRowId, micros: sql`sum(${lookups.costMicros})`.mapWith(Number) })
     .from(lookups)

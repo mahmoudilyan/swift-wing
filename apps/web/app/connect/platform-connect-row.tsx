@@ -9,7 +9,7 @@ import { platformLogos } from './platform-logos.ts';
 
 type PlatformConnectRowProps = { account: PlatformConnection; returnTo: string };
 
-export function PlatformConnectRow({ account, returnTo }: PlatformConnectRowProps) {
+function PlatformConnectRow({ account, returnTo }: PlatformConnectRowProps) {
   const noteId = useId();
   const { connection, platform, state } = account;
   const isUnavailable = state === 'not_set_up';

@@ -24,7 +24,7 @@ import type { RunInput } from '../src/runs/run-steps.ts';
 import { enrichmentTaskQueue } from '../src/task-queues.ts';
 import { enrichmentRun } from '../src/workflows.ts';
 
-export type LeadValues = readonly [name: string, company: string];
+type LeadValues = readonly [name: string, company: string];
 
 type ListOptions = {
   leads: readonly LeadValues[];

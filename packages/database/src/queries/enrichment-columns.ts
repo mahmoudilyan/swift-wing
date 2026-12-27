@@ -55,7 +55,7 @@ export async function lockSheet(
   return sheet;
 }
 
-export function listNewestVersions(
+function listNewestVersions(
   database: Pick<Database, 'selectDistinctOn'>,
   sheetId: string,
 ): Promise<SavedVersion[]> {
@@ -76,7 +76,7 @@ export function listNewestVersions(
     .orderBy(waterfallVersions.columnId, desc(waterfallVersions.number));
 }
 
-export function listInputs(database: Pick<Database, 'select'>, versionId: string) {
+function listInputs(database: Pick<Database, 'select'>, versionId: string) {
   return database
     .select({ name: waterfallInputs.name, columnId: waterfallInputs.columnId })
     .from(waterfallInputs)

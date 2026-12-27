@@ -32,7 +32,7 @@ const mostStops = 3;
 const longestAnswerPauseMs = 3_600_000;
 const answerPauseGrowth = 1.3;
 
-export const requested = defineSignal<[isUrgent?: boolean]>('requested');
+const requested = defineSignal<[isUrgent?: boolean]>('requested');
 
 type Inbox = { isRequested: boolean; isUrgent: boolean };
 type Sent =

@@ -44,7 +44,7 @@ export type NewWorkflowTestResult =
   { status: 'created'; testId: string } | { status: 'already_running' | 'not_found' };
 
 type Test = typeof workflowTests.$inferSelect;
-export type TestStep = {
+type TestStep = {
   stepId: string;
   outcome: WorkflowTestOutcome | typeof lookingUp;
   branch: 'yes' | 'no' | null;

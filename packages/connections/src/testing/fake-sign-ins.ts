@@ -3,8 +3,8 @@ import type { PlatformName } from '../platform-error.ts';
 import { redirectTo } from './fake-http.ts';
 import type { FakeAnswer, FakeRequest } from './fake-http.ts';
 
-export type FakePerson = { id: string; name: string; email: string };
-export type FakePlace = { id: string; name: string };
+type FakePerson = { id: string; name: string; email: string };
+type FakePlace = { id: string; name: string };
 
 export type FakeSignIn = {
   person: FakePerson;

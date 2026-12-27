@@ -15,7 +15,7 @@ import { findLookupLook, findStartLook, findStepLook } from '../step-looks.ts';
 import type { StepLook } from '../step-looks.ts';
 
 export type StepKind = LookupOutput | Exclude<WorkflowStep['type'], 'find'>;
-export type StepOption = StepLook & {
+type StepOption = StepLook & {
   kind: StepKind;
   name: string;
   note: string;

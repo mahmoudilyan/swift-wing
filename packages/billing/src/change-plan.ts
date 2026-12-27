@@ -124,7 +124,7 @@ export async function previewPlan(
   };
 }
 
-export async function setNextPlan(
+async function setNextPlan(
   context: BillingContext,
   { customer, subscriptionId }: Subscribed,
   priceId: string,

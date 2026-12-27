@@ -23,7 +23,7 @@ type EventRow = typeof events.$inferSelect;
 type BatchCause = { eventId: string } | { scheduledFor: Date } | { requestId: string };
 type Workflow = Pick<LockedWorkflow, 'id' | 'workspaceId' | 'versionId' | 'definition'>;
 
-export const maximumDepth = 5;
+const maximumDepth = 5;
 const maximumAttempts = 10;
 const minuteMs = 60_000;
 const longestImportMs = 60 * minuteMs;

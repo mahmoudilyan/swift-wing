@@ -23,7 +23,7 @@ import { registerRunRoutes } from '../src/runs/register-run-routes.ts';
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 export const noGroups: RunGroups = { failed: false, notFound: false, found: false, typed: false };
-export const threeLeads = [
+const threeLeads = [
   ['Ada Lovelace', 'Engines'],
   ['Grace Hopper', 'Compilers, Inc.'],
   ['Alan Turing', '=1+1'],

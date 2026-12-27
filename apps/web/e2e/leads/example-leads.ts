@@ -3,7 +3,7 @@ import type { Lead, LeadCell } from '@swift-wing/shared';
 export const idOf = (kind: number, index: number) =>
   `0193b4c0-000${kind}-7000-8000-${String(index).padStart(12, '0')}`;
 
-export type CellWords = 'looking' | 'none' | 'queued' | 'timeout' | `=${string}`;
+type CellWords = 'looking' | 'none' | 'queued' | 'timeout' | `=${string}`;
 
 type Person = readonly [
   name: string,
@@ -149,7 +149,7 @@ function makeCell(words: CellWords): LeadCell {
 
 const readValue = (words: CellWords) => (words.startsWith('=') ? words.slice(1) : '');
 
-export function makeLead(index: number): Lead {
+function makeLead(index: number): Lead {
   const [name, company, title, email, phone, credits] = people[index] ?? [
     `Lead ${index + 1}`,
     'Alder & Rowe',

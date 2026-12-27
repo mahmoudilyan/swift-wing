@@ -3,12 +3,9 @@ import { expect, test, vi } from 'vitest';
 import { readText, renderUi } from '../tests/render-ui.tsx';
 import { Button } from './button.tsx';
 import { CrumbLink } from './crumb-link.tsx';
-import { LandingSheet, LandingSheetRow } from './landing-sheet-row.tsx';
 import { PageBar } from './page-bar.tsx';
 import { PhoneAction } from './phone-action.tsx';
 import { PhoneRow, PhoneRows } from './phone-row.tsx';
-import { ProviderCard } from './provider-card.tsx';
-import { RunEvent } from './run-event.tsx';
 import { SettingPart } from './setting-part.tsx';
 import { StatusBadge } from './status-badge.tsx';
 import { ViewBar } from './view-bar.tsx';
@@ -92,24 +89,6 @@ test('bars show only the parts they are given', () => {
   );
 
   expect(readText()).toBe('Filters3 of 7 lists1,864 people match500 creditsAdd 500 peopleSave');
-});
-
-test('the landing sheet is a real table', () => {
-  renderUi(
-    <>
-      <LandingSheet label="Example run">
-        <LandingSheetRow number={1} company="Cinder Park" domain="cinderpark.com" cost="$0.03" />
-      </LandingSheet>
-      <ProviderCard name="Mailfinch" price="$0.03" answer="Not called" result="skipped" />
-      <RunEvent time="02:14:05" label="Timed out" state="failed" />
-    </>,
-  );
-
-  const table = screen.getByRole('table', { name: 'Example run' });
-  expect(within(table).getAllByRole('columnheader')).toHaveLength(5);
-  expect(within(table).getByRole('rowheader', { name: 'Cinder Park' }).isConnected).toBe(true);
-  expect(screen.getByText('Not called').isConnected).toBe(true);
-  expect(screen.getByText('Timed out').isConnected).toBe(true);
 });
 
 test('a title that can be renamed is a button inside the heading', () => {

@@ -35,7 +35,7 @@ export function needsValue(operator: LeadFilterOperator) {
   return operator !== 'is_empty' && operator !== 'is_not_empty';
 }
 
-export function isWhole({ operator, value }: Pick<DraftRule, 'operator' | 'value'>) {
+function isWhole({ operator, value }: Pick<DraftRule, 'operator' | 'value'>) {
   return !needsValue(operator) || value.trim() !== '';
 }
 

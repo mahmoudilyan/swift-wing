@@ -10,7 +10,7 @@ import { z } from 'zod';
 export const connectionChannel = 'swiftwing-connection';
 export const accountsAddress = '/settings/connected-accounts';
 
-export const signInProblemSchema = z.enum(signInProblems);
+const signInProblemSchema = z.enum(signInProblems);
 
 export const signInEndSchema = z.object({
   platform: platformSchema,

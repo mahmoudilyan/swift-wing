@@ -61,7 +61,6 @@ export type {
 export { addAudienceMember, removeAudienceMember } from './queries/audience-additions.ts';
 export type { AudienceAddition } from './queries/audience-additions.ts';
 export {
-  findTargetConnection,
   listSecrets,
   listWorkspaceConnections,
   listWorkspaceTargets,
@@ -112,7 +111,6 @@ export {
   readClock,
   readOptOutMark,
   readTarget,
-  requestSync,
   saveExternalAudience,
   savePlan,
   startMaking,

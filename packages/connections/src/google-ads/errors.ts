@@ -63,7 +63,7 @@ function readPacificTimeMs(moment: Date) {
   return (read('hour') * 60 + read('minute')) * 60_000 + read('second') * 1000;
 }
 
-export function countMsToPacificMidnight(now: Date) {
+function countMsToPacificMidnight(now: Date) {
   const remaining = 24 * hourMs - readPacificTimeMs(now);
   const landsAt = readPacificTimeMs(new Date(now.getTime() + remaining));
   if (landsAt === 0) return remaining;

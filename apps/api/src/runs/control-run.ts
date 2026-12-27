@@ -27,7 +27,7 @@ export const runActions = {
   },
 } as const satisfies Record<string, RunAction>;
 
-export function refuseChangedRun(): never {
+function refuseChangedRun(): never {
   throw new HttpError(409, 'The run changed a moment ago. Try again.', { code: 'run_changed' });
 }
 

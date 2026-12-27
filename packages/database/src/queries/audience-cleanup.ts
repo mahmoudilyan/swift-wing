@@ -1,4 +1,3 @@
-import type { Platform } from '@swift-wing/shared';
 import { and, asc, eq, gt, isNotNull, isNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
@@ -73,28 +72,6 @@ export async function listWorkspaceConnections(
     .from(connections)
     .where(and(eq(connections.workspaceId, workspaceId), ne(connections.status, 'closed')));
   return found.map(({ id }) => id);
-}
-
-export async function findTargetConnection(
-  database: Reader,
-  {
-    workspaceId,
-    platform,
-    externalAccountId,
-  }: { workspaceId: string; platform: Platform; externalAccountId: string },
-): Promise<string | undefined> {
-  const [found] = await database
-    .select({ id: connections.id })
-    .from(connections)
-    .where(
-      and(
-        eq(connections.workspaceId, workspaceId),
-        eq(connections.platform, platform),
-        eq(connections.externalAccountId, externalAccountId),
-        eq(connections.status, 'connected'),
-      ),
-    );
-  return found?.id;
 }
 
 const secretColumns = {

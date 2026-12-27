@@ -8,7 +8,7 @@ export type PlatformProblem =
   | { status: 'missing' }
   | { status: 'failed'; failure: SyncFailure };
 
-export type Stopped = { status: 'stopped' };
+type Stopped = { status: 'stopped' };
 export type BatchResult =
   PlatformProblem | Stopped | { status: 'sent' } | { status: 'done' } | { status: 'replan' };
 

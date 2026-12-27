@@ -3,7 +3,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { text } from 'node:stream/consumers';
 
 type Answer = number | { status: number; headers: Record<string, string> };
-export type ReceivedCall = { path: string; headers: IncomingHttpHeaders; body: string };
+type ReceivedCall = { path: string; headers: IncomingHttpHeaders; body: string };
 
 export async function startWebhookReceiver() {
   const calls: ReceivedCall[] = [];

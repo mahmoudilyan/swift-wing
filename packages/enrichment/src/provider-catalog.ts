@@ -1,6 +1,5 @@
 import type { LookupOutput } from '@swift-wing/shared';
-import { readUsableInputs } from './usable-inputs.ts';
-import type { EnrichmentInput, EnrichmentInputs } from './usable-inputs.ts';
+import type { EnrichmentInput } from './usable-inputs.ts';
 
 export type EnrichmentOutput = LookupOutput;
 
@@ -103,14 +102,4 @@ export function readListPriceMicros(endpointId: LookupEndpointId) {
     throw new Error(`${endpointId} is not in the provider catalog.`);
   }
   return step.priceMicros;
-}
-
-export function canLookUp({ endpointId, accepts }: ProviderStep, inputs: EnrichmentInputs) {
-  const usable = readUsableInputs(inputs);
-  const isTooShort =
-    endpointId === 'hunter.domain-finder' && (usable.company?.length ?? 0) < minimumCompanyLength;
-  return (
-    !isTooShort &&
-    accepts.some((alternative) => alternative.every((input) => usable[input] !== undefined))
-  );
 }

@@ -11,7 +11,7 @@ import { refreshSheetStats } from './list-stats.ts';
 import { lockList, lockRequest } from './lock-list.ts';
 import { usageMonth } from './usage.ts';
 
-export const peopleFields = [
+const peopleFields = [
   'name',
   'job_title',
   'company',

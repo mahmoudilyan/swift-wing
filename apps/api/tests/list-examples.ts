@@ -17,7 +17,7 @@ function pick(words: readonly string[], index: number) {
   return words[index % words.length] ?? '';
 }
 
-export function nameExample(index: number) {
+function nameExample(index: number) {
   const block = Math.floor(index / (firstNames.length * lastNames.length));
   return {
     name: `${pick(firstNames, index)} ${pick(lastNames, Math.floor(index / firstNames.length))}`,

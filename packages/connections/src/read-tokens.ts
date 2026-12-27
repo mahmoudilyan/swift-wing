@@ -6,7 +6,7 @@ export function readScopes(scope: string | readonly string[] | undefined) {
   return list.filter((name) => name !== '');
 }
 
-export function addSeconds(now: Date, seconds: number | undefined) {
+function addSeconds(now: Date, seconds: number | undefined) {
   return seconds === undefined ? undefined : new Date(now.getTime() + seconds * 1000);
 }
 

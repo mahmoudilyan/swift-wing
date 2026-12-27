@@ -2,7 +2,7 @@ import { PlatformError, isSignedOut } from '@swift-wing/connections';
 import type { SendAnswer } from '@swift-wing/database';
 import { ApplicationFailure } from '@temporalio/activity';
 
-export type Answered = Exclude<SendAnswer, { status: 'not_sent' }>;
+type Answered = Exclude<SendAnswer, { status: 'not_sent' }>;
 export type Delivery =
   | { kind: 'answered'; answer: Answered }
   | {

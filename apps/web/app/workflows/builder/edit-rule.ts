@@ -25,7 +25,7 @@ export function listOperators(rule: Pick<WorkflowRule, 'field'>) {
   return isField(rule, 'company_size') ? allOperators : textOperators;
 }
 
-export function comparesSize(operator: Operator) {
+function comparesSize(operator: Operator) {
   return operator === 'is_over' || operator === 'is_under';
 }
 

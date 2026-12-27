@@ -6,11 +6,11 @@ import type { GridSize, Place } from './find-move.ts';
 
 export const rowRem = 2;
 const headerRem = 2.25;
-export const stickyColumns = 2;
+const stickyColumns = 2;
 
 export type Cursor = Place & { isPicked: boolean };
 
-export function findCell(table: HTMLTableElement | null, { row, column }: Place) {
+function findCell(table: HTMLTableElement | null, { row, column }: Place) {
   const cells = table?.querySelector(`tr[data-row="${row}"]`)?.children;
   const cell = cells?.item(column);
   return cell instanceof HTMLElement ? cell : null;

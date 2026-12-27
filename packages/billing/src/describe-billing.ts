@@ -51,7 +51,7 @@ export function findNextCredits(
   return Math.max(freeCredits, next?.monthlyCredits ?? 0);
 }
 
-export function findBuyingBlock(
+function findBuyingBlock(
   situation: Situation,
   catalog: Catalog | undefined,
   isAdmin: boolean,

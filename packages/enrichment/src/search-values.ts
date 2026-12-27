@@ -165,12 +165,3 @@ export const searchIndustries: readonly SearchIndustry[] = [
   'wireless',
   'writing & editing',
 ].map((value) => ({ value, label: toLabel(value) }));
-
-const maximumSuggestions = 8;
-
-export function suggestLabels(labels: readonly string[], typed: string) {
-  const text = typed.trim().toLowerCase();
-  const starting = labels.filter((label) => label.toLowerCase().startsWith(text));
-  const containing = labels.filter((label) => label.toLowerCase().indexOf(text) > 0);
-  return [...starting, ...containing].slice(0, maximumSuggestions);
-}
