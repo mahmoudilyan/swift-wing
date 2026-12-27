@@ -90,6 +90,7 @@ test('a signed-in user stays signed in until signing out', async ({ page, isMobi
   await page.goto('/');
   await clerk.signIn({ page, emailAddress: user });
   await page.goto('/more');
+  await page.reload();
   await expect(page).toHaveURL('/more');
 
   const account = isMobile

@@ -129,6 +129,8 @@ test('opens the account menu by keyboard and gives focus back', async ({ page, i
   await expect(account).toBeFocused();
 });
 
+const knownClerkViolations = ['aria-required-parent'];
+
 test('keeps the words of the account window readable', async ({ page, isMobile }) => {
   await openMore(page);
   await openAccountMenu(page, isMobile);
@@ -136,8 +138,10 @@ test('keeps the words of the account window readable', async ({ page, isMobile }
 
   const window = page.getByRole('dialog');
   await expect(window.getByText('Primary')).toHaveCSS('color', 'rgb(72, 96, 122)');
+  await expect(window.getByRole('button', { name: 'Update profile' })).toBeVisible();
+  await expect(window.getByRole('button', { name: 'Add email address' })).toBeVisible();
   const violations = await findWcagViolations(page);
-  expect(violations.filter(({ id }) => id === 'color-contrast')).toEqual([]);
+  expect(violations.map(({ id }) => id)).toEqual(knownClerkViolations);
 });
 
 function isInFront(element: Element) {
