@@ -1,8 +1,16 @@
 import { totalPriceMicros } from '@swift-wing/enrichment';
 import type { LeadSelection, LookupOutput, RunGroups } from '@swift-wing/shared';
-import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
-import { enrichedCells, runCells, sheetRows, workspaces } from '../schema/index.ts';
+import {
+  enrichedCells,
+  runCells,
+  sheetColumns,
+  sheetRows,
+  sheets,
+  waterfallVersions,
+  workspaces,
+} from '../schema/index.ts';
 import { lockSheet, saveWaterfallVersion } from './enrichment-columns.ts';
 import { listLiveColumns, liveRowsOf, matchSelection } from './lead-filters.ts';
 import type { SheetReference } from './lead-filters.ts';
@@ -148,4 +156,27 @@ export async function startColumnRun(
       spendingLimitMicros: limitMicros,
     });
   });
+}
+
+export async function findEnrichedOutput(
+  database: Database,
+  { columnId, sheetId, workspaceId }: SheetReference & { columnId: string },
+): Promise<LookupOutput | undefined> {
+  const [found] = await database
+    .select({ output: waterfallVersions.output })
+    .from(waterfallVersions)
+    .innerJoin(sheets, eq(sheets.id, waterfallVersions.sheetId))
+    .innerJoin(sheetColumns, eq(sheetColumns.id, waterfallVersions.columnId))
+    .where(
+      and(
+        eq(waterfallVersions.columnId, columnId),
+        eq(sheets.id, sheetId),
+        eq(sheets.workspaceId, workspaceId),
+        isNull(sheets.deletedAt),
+        isNull(sheetColumns.deletedAt),
+      ),
+    )
+    .orderBy(desc(waterfallVersions.number))
+    .limit(1);
+  return found?.output;
 }

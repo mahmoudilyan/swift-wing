@@ -1,6 +1,7 @@
 import { hideRowValues } from '@swift-wing/database';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
+import { HttpError } from './http-error.ts';
 import { UnreadableFileError } from './imports/read-csv.ts';
 
 function describeError(error: FastifyError | UnreadableFileError | ZodError) {
@@ -10,7 +11,13 @@ function describeError(error: FastifyError | UnreadableFileError | ZodError) {
   if (error instanceof ZodError) {
     return { status: 400, message: 'The request is not valid.' };
   }
+  if (error instanceof HttpError) {
+    return { status: error.statusCode, message: error.message };
+  }
   const status = 'statusCode' in error ? (error.statusCode ?? 500) : 500;
+  if ('code' in error && error.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+    return { status, message: 'The request is too large. Choose fewer leads.' };
+  }
   if (status === 413) {
     return { status, message: 'The file is larger than 25 MB. Split it into smaller files.' };
   }
@@ -28,5 +35,6 @@ export async function answerError(
   if (status >= 500) {
     request.log.error({ err: hideRowValues(error) }, 'Request failed');
   }
-  await reply.code(status).send({ error: message });
+  const details = error instanceof HttpError ? error.details : {};
+  await reply.code(status).send({ error: message, ...details });
 }

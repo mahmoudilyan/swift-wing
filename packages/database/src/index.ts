@@ -95,6 +95,7 @@ export type { LookupInput } from './queries/run-engine.ts';
 export {
   estimateRun,
   findDefaultLimits,
+  findEnrichedOutput,
   listRunnableRows,
   mostForOneLead,
   startColumnRun,
