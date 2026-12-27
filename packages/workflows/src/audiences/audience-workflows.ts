@@ -120,6 +120,9 @@ async function removeOptOuts(targetId: string, inbox: Inbox) {
       await condition(() => inbox.isUrgent, '1 hour');
       return;
     }
+    if (result.status === 'stopped') {
+      return;
+    }
     if (result.status !== 'sent') {
       await records.finishOptOuts({ targetId, listReadAt });
       return;

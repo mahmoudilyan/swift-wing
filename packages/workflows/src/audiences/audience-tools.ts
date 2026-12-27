@@ -36,10 +36,16 @@ export function isAwake({ audience, isListDeleted }: TargetRecord) {
   return audience.pausedAt === null && !isListDeleted;
 }
 
+const temporaryType = 'PlatformTemporary';
+
+export function isTemporary(error: unknown) {
+  return error instanceof ApplicationFailure && error.type === temporaryType;
+}
+
 function describeProblem(error: PlatformError, earlierWaits: number): PlatformProblem {
   switch (error.kind) {
     case 'temporary':
-      throw ApplicationFailure.retryable(error.message, 'PlatformTemporary');
+      throw ApplicationFailure.retryable(error.message, temporaryType);
     case 'rate_limited':
       return { status: 'wait', waitMs: chooseWaitMs({ error, earlierWaits }) };
     case 'not_found':

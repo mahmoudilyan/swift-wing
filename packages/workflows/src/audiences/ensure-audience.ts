@@ -1,7 +1,7 @@
 import type { AccountAccess } from '@swift-wing/connections';
 import { saveExternalAudience, startMaking } from '@swift-wing/database';
 import type { AudienceActivities, PlatformProblem } from './audience-activity-types.ts';
-import { callPlatform, findOpenTarget, isAwake } from './audience-tools.ts';
+import { callPlatform, findOpenTarget, isAwake, isTemporary } from './audience-tools.ts';
 import type { AudienceTools, OpenTarget } from './audience-tools.ts';
 
 type Request = Parameters<AudienceActivities['ensureAudience']>[0];
@@ -79,23 +79,39 @@ async function makeAudience(
   return { status: 'ready', settleMs: target.platform === 'linkedin' ? linkedinSettleMs : 0 };
 }
 
+async function tryToRename(
+  tools: AudienceTools,
+  target: OpenTarget,
+  request: Request,
+  audienceId: string,
+) {
+  const { adapter, audience } = target;
+  try {
+    return await call(tools, target, request, (account) =>
+      adapter.renameAudience({ ...account, audienceId, name: audience.name }),
+    );
+  } catch (error) {
+    if (isTemporary(error)) {
+      return { status: 'no_answer' as const };
+    }
+    throw error;
+  }
+}
+
 async function renameAudience(
   tools: AudienceTools,
   target: OpenTarget & { externalAudienceId: string },
   request: Request,
 ): Promise<PlatformProblem | undefined> {
-  const { adapter, audience, externalAudienceId } = target;
-  const { name } = audience;
-  const result = await call(tools, target, request, (account) =>
-    adapter.renameAudience({ ...account, audienceId: externalAudienceId, name }),
-  );
+  const { audience, externalAudienceId } = target;
+  const result = await tryToRename(tools, target, request, externalAudienceId);
   if (result.status === 'answered') {
     const { targetId, syncId } = request;
     await saveExternalAudience(tools.database, {
       targetId,
       syncId,
       externalAudienceId,
-      externalName: name,
+      externalName: audience.name,
     });
     return undefined;
   }

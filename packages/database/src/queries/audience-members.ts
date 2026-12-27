@@ -288,7 +288,10 @@ export function saveAddedMembers(
     const isAdding = and(areInBatch(batch), eq(state, 'pending_add'));
     const refused = await transaction
       .update(audienceMembers)
-      .set({ state: 'refused', sentDetails: null, sentAt: null })
+      .set({
+        state: 'refused',
+        sentDetails: sql`case when ${sentAt} is null then null else ${sentDetails} end`,
+      })
       .where(and(isAdding, isOneOf(audienceMembers.id, refusedMemberIds)))
       .returning({ id: audienceMembers.id });
     const [counted] = await transaction
