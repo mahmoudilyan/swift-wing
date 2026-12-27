@@ -59,11 +59,13 @@ test('moves through the grid with the keyboard alone', async ({ page, open }) =>
 
 test('ticks leads one by one, in a range and all at once', async ({ page, open }) => {
   await open(answers, listAddress);
-  await page.getByRole('gridcell', { name: 'Select lead 2' }).click();
+  await page.getByRole('gridcell', { name: '2 Select lead 2', exact: true }).click();
   await expect(findRow(page, 'Sanaa Rahimi')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('1 selected')).toBeVisible();
 
-  await page.getByRole('gridcell', { name: 'Select lead 6' }).click({ modifiers: ['Shift'] });
+  await page
+    .getByRole('gridcell', { name: '6 Select lead 6', exact: true })
+    .click({ modifiers: ['Shift'] });
   await expect(page.getByText('5 selected')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Select every lead' })).toHaveJSProperty(
     'indeterminate',

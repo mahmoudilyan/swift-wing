@@ -17,6 +17,7 @@ import { LeadRow, WaitingRow } from './lead-row.tsx';
 import type { CellReference, OpenEditor, RowActions } from './lead-row.tsx';
 import { useEditing } from './use-editing.ts';
 import { countPageRows, rowRem, useGridPlaces } from './use-grid-places.ts';
+import { useKeptFocus } from './use-kept-focus.ts';
 import { useTicks } from './use-ticks.ts';
 
 export type GridMenu =
@@ -85,6 +86,7 @@ export function LeadGrid({
   const shown = useRowWindow({ rows, scroller, rowRem, rowCount });
   const places = useGridPlaces({ scroller, table, size: { rowCount, columnCount } });
   const { cursor } = places;
+  const keptFocus = useKeptFocus(places.focusAgain);
   const ticks = useTicks();
   const editing = useEditing(places);
   const isEditable = !isLive;
@@ -314,7 +316,9 @@ export function LeadGrid({
           }}
           onContextMenu={handleContextMenu}
           onCopy={handleCopy}
+          onBlur={keptFocus.release}
           onFocus={(event) => {
+            keptFocus.follow(event);
             const place = findPlace(event.target);
             if (place !== null) {
               places.pick(place);

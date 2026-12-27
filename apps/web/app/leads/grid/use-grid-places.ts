@@ -86,6 +86,9 @@ export function useGridPlaces({ scroller, size, table }: GridPlaces) {
     forget: () => {
       setCursor({ row: 0, column: 0, isPicked: false });
     },
+    focusAgain: () => {
+      focusCell(table, shown);
+    },
     moveTo: (wanted: Place) => {
       const place = keepInside(wanted, limits);
       if (scroller !== null) {
