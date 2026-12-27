@@ -1,4 +1,4 @@
-import { PlatformError, revokeGrant } from '@swift-wing/connections';
+import { PlatformError, revokeSignIn } from '@swift-wing/connections';
 import type { PlatformName } from '@swift-wing/connections';
 import {
   endSignIn,
@@ -14,7 +14,6 @@ import {
   requestDailyChecks,
   requestOptOuts,
 } from '@swift-wing/database';
-import type { SignIn } from '@swift-wing/database';
 import type { Job } from '../areas/area-activities.ts';
 import type { AudienceTools } from './audience-tools.ts';
 import {
@@ -93,32 +92,6 @@ async function refreshEarly(tools: AudienceTools, platform: PlatformName) {
   await forEachOf(ending, ({ connectionId }) =>
     ignorePlatformErrors(tools, 'A sign-in was not renewed', () =>
       access.withAccessToken(connectionId, () => Promise.resolve()),
-    ),
-  );
-}
-
-async function revokeSignIn(tools: AudienceTools, signIn: SignIn) {
-  const { access, database } = tools;
-  const { accessToken, refreshToken } = access.openTokens(signIn);
-  if (accessToken === undefined) {
-    return;
-  }
-  await ignorePlatformErrors(tools, 'A platform did not take back a sign-in', () =>
-    revokeGrant(
-      { access, database },
-      {
-        platform: signIn.platform,
-        recordId: signIn.id,
-        personId: signIn.externalUserId ?? undefined,
-        placeId: undefined,
-        tokens: {
-          accessToken,
-          refreshToken,
-          scopes: signIn.scopes ?? [],
-          accessTokenExpiresAt: signIn.accessTokenExpiresAt ?? undefined,
-          signInEndsAt: signIn.signInEndsAt ?? undefined,
-        },
-      },
     ),
   );
 }

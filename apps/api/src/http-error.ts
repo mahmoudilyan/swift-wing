@@ -1,4 +1,10 @@
-export type ErrorDetails = { code?: string; count?: number; ruleId?: string | null };
+export type ErrorDetails = {
+  code?: string;
+  count?: number;
+  field?: string;
+  returnTo?: string;
+  ruleId?: string | null;
+};
 
 export class HttpError extends Error {
   readonly statusCode: number;

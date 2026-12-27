@@ -1,18 +1,7 @@
 import { createHash } from 'node:crypto';
-import {
-  keepMatchWays,
-  normalizeEmail,
-  readIdentifiers,
-  readMemberKey,
-} from '@swift-wing/connections';
-import type {
-  AdPlatform,
-  ConnectionAccess,
-  LeadDetails,
-  MatchDetails,
-} from '@swift-wing/connections';
-import type { AudienceLead, BatchMember, PlannedMember, TargetRecord } from '@swift-wing/database';
-import { findCountryCode } from '@swift-wing/shared';
+import { normalizeEmail, readIdentifiers, readMemberKey } from '@swift-wing/connections';
+import type { AdPlatform, ConnectionAccess, MatchDetails } from '@swift-wing/connections';
+import type { BatchMember, PlannedMember, TargetRecord } from '@swift-wing/database';
 import { z } from 'zod';
 
 type Owner = Pick<TargetRecord, 'id' | 'workspaceId'>;
@@ -47,31 +36,6 @@ function requireVault({ vault }: ConnectionAccess) {
     throw new Error('CONNECTION_KEY is not set');
   }
   return vault;
-}
-
-function toLeadDetails({ lead }: AudienceLead): LeadDetails {
-  return {
-    name: lead.name ?? undefined,
-    company: lead.company ?? undefined,
-    jobTitle: lead.job_title ?? undefined,
-    email: lead.work_email ?? undefined,
-    phone: lead.phone ?? undefined,
-    countryCode: lead.country === null ? undefined : findCountryCode(lead.country),
-  };
-}
-
-export function describeLead(
-  found: AudienceLead,
-  adapter: Pick<AdPlatform, 'limits' | 'toMatchDetails'>,
-  ways: { name: boolean; email: boolean; phone: boolean },
-): MatchDetails | undefined {
-  const takesFound = adapter.limits.acceptsFoundDetails;
-  const lead = keepMatchWays(toLeadDetails(found), {
-    nameAndCompany: ways.name,
-    email: ways.email && (takesFound || found.isEmailOwn),
-    phone: ways.phone && (takesFound || found.isPhoneOwn),
-  });
-  return adapter.toMatchDetails({ lead, memberId: '' });
 }
 
 export function planMember(

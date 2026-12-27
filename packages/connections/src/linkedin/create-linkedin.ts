@@ -2,7 +2,7 @@ import type { AdPlatform } from '../ad-platform.ts';
 import { buildAdPlatform } from '../build-ad-platform.ts';
 import { createSend } from '../http.ts';
 import type { PlatformDependencies, ReadProblem } from '../http.ts';
-import { toLinkedinDetails } from '../match-keys.ts';
+import { matchingRules } from '../matching-rules.ts';
 import type { LinkedinSettings } from '../platform-settings.ts';
 import { readLinkedinProblem } from './errors.ts';
 import { createLinkedinOAuth } from './oauth.ts';
@@ -35,9 +35,9 @@ export function createLinkedin(
       matchingHours: 48,
       resendAfterDays: 60,
       firstResultMs: 5 * 60_000,
-      acceptsFoundDetails: true,
+      acceptsFoundDetails: matchingRules.linkedin.acceptsFoundDetails,
     },
-    toMatchDetails: toLinkedinDetails,
+    toMatchDetails: matchingRules.linkedin.toMatchDetails,
     requests: createLinkedinRequests({ settings, send }),
   });
 }

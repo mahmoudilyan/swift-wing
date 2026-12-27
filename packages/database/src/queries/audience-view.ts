@@ -283,6 +283,18 @@ async function countWithoutEmail(
   return total;
 }
 
+export async function findAudienceState(
+  database: Reader,
+  request: AudienceRequest & { audienceId: string },
+): Promise<(ShownAudience & { isPaused: boolean; isDeleted: boolean }) | undefined> {
+  const [found] = await readAudiences(database, request);
+  if (found === undefined) {
+    return undefined;
+  }
+  const { pausedAt, deletedAt } = found.record.audience;
+  return { ...found.shown, isPaused: pausedAt !== null, isDeleted: deletedAt !== null };
+}
+
 export type AudiencePage = ShownAudience & {
   match: AudienceMatch;
   isPaused: boolean;

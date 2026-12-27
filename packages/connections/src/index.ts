@@ -61,7 +61,12 @@ export type {
   ConnectionLog,
   SealedRecord,
 } from './connection-access.ts';
-export { revokeGrant } from './revoke-grant.ts';
+export { describeLead, readLeadDetails } from './describe-lead.ts';
+export { createMatchCounter } from './count-matches.ts';
+export type { MatchCounts } from './count-matches.ts';
+export { matchingRules } from './matching-rules.ts';
+export type { MatchingRules } from './matching-rules.ts';
+export { revokeGrant, revokeSignIn } from './revoke-grant.ts';
 export type { Grant } from './revoke-grant.ts';
 export { withAccessToken } from './with-access-token.ts';
 export type { ConnectionStore, StoredConnection } from './with-access-token.ts';

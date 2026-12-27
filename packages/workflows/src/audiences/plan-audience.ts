@@ -1,3 +1,4 @@
+import { describeLead, matchingRules } from '@swift-wing/connections';
 import {
   listDoNotContactEmails,
   planMembers,
@@ -13,7 +14,7 @@ import { z } from 'zod';
 import type { AudienceActivities } from './audience-activity-types.ts';
 import { findOpenTarget, isAwake } from './audience-tools.ts';
 import type { AudienceTools, OpenTarget } from './audience-tools.ts';
-import { describeLead, listEmailIdentifiers, planMember } from './member-details.ts';
+import { listEmailIdentifiers, planMember } from './member-details.ts';
 
 const pageSize = 2000;
 const identifiersAtOnce = 5000;
@@ -71,7 +72,8 @@ function describePage(
   const { matchesName, matchesEmail, matchesPhone } = target.audience;
   const ways = { name: matchesName, email: matchesEmail, phone: matchesPhone };
   const wanted = leads.filter(({ isOptedOut }) => !isOptedOut);
-  const usable = wanted.flatMap((lead) => describeLead(lead, target.adapter, ways) ?? []);
+  const rules = matchingRules[target.platform];
+  const usable = wanted.flatMap((lead) => describeLead(lead, rules, ways) ?? []);
   return {
     members: usable.flatMap((details) => planMember(access, target, details)),
     leadCount: wanted.length,
@@ -135,7 +137,7 @@ async function listOptedOutIdentifiers(tools: AudienceTools, target: OpenTarget)
       includesDeleted: true,
     });
     for (const lead of page.leads.filter(({ isOptedOut }) => isOptedOut)) {
-      const details = describeLead(lead, adapter, everyWay);
+      const details = describeLead(lead, matchingRules[target.platform], everyWay);
       const [member] = details === undefined ? [] : planMember(tools.access, target, details);
       member?.identifiers.forEach((identifier) => identifiers.add(identifier));
     }

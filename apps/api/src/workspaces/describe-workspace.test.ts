@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { describeWorkspace } from './describe-workspace.ts';
 
 const stored = {
+  accountProblem: 'Slack has signed out',
   name: 'Kestrel Robotics',
   hasActiveRun: true,
   reservedMicros: 900_000,
@@ -44,7 +45,7 @@ test('counts credits without promising the reserved ones back', () => {
     hasActiveRun: true,
     canBuyCredits: true,
     buyingBlock: null,
-    accountProblem: null,
+    accountProblem: 'Slack has signed out',
   });
 });
 

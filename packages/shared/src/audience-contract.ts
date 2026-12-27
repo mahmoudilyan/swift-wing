@@ -65,6 +65,7 @@ export const audienceListSchema = z.object({ audiences: z.array(audienceSummaryS
 export const audienceDetailSchema = audienceSummarySchema.extend({
   match: matchSchema,
   isPaused: z.boolean(),
+  isDeleted: z.boolean(),
   dailyMinute: z.number().int().min(0).max(1439),
   createdByName: z.string(),
   createdAt: time,
