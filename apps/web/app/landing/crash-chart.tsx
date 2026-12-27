@@ -13,11 +13,11 @@ export function CrashChart() {
         <span className={styles['secondRun']} />
         <span className={styles['crashNote']}>
           <span className={styles['time']}>02:15:38</span>
-          <span className={styles['crashed']}>Crashed on row 7,413</span>
+          <span className={styles['crashed']}>Crashed on row&nbsp;7,413</span>
         </span>
         <span className={styles['resumeNote']}>
           <span className={styles['time']}>02:17:41</span>
-          <span className={styles['resumed']}>Resumed on row 7,413</span>
+          <span className={styles['resumed']}>Resumed on row&nbsp;7,413</span>
         </span>
       </div>
     </div>

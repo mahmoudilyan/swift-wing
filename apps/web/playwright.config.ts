@@ -43,7 +43,7 @@ export default defineConfig({
     },
     {
       command: 'pnpm run start',
-      env: { API_URL: apiURL, HOST: '127.0.0.1', PORT: '4317' },
+      env: { API_URL: apiURL, APP_URL: baseURL, HOST: '127.0.0.1', PORT: '4317' },
       url: baseURL,
       reuseExistingServer: false,
     },
