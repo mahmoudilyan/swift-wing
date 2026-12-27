@@ -91,58 +91,82 @@ const noNameAndCompany = {
   countryCode: undefined,
 };
 
+export type PlainDetails = {
+  email: string | undefined;
+  googleEmail: string | undefined;
+  phone: string | undefined;
+  nameAndCompany: ReturnType<typeof readNameAndCompany>;
+};
+type ChosenDetails = Omit<PlainDetails, 'googleEmail'>;
+export type ChooseDetails = (plain: PlainDetails) => ChosenDetails;
+
+export function readPlainDetails(lead: LeadDetails): PlainDetails {
+  return {
+    email: normalizeEmail(lead.email),
+    googleEmail: normalizeGoogleEmail(lead.email),
+    phone: normalizePhone(lead.phone, lead.countryCode),
+    nameAndCompany: readNameAndCompany(lead),
+  };
+}
+
+export const chooseForLinkedin: ChooseDetails = ({ email, nameAndCompany }) => ({
+  email,
+  phone: undefined,
+  nameAndCompany,
+});
+
+export const chooseForMeta: ChooseDetails = ({ email, phone }) => ({
+  email,
+  phone: phone?.slice(1),
+  nameAndCompany: undefined,
+});
+
+export const chooseForGoogle: ChooseDetails = ({ googleEmail, phone }) => ({
+  email: googleEmail,
+  phone,
+  nameAndCompany: undefined,
+});
+
 function hashIfPresent(value: string | undefined) {
   return value === undefined ? undefined : hashDetail(value);
 }
 
-export function toLinkedinDetails({
-  lead,
-  memberId,
-}: {
-  lead: LeadDetails;
-  memberId: string;
-}): MatchDetails | undefined {
-  const emailHash = hashIfPresent(normalizeEmail(lead.email));
-  const nameAndCompany = readNameAndCompany(lead);
-  if (!emailHash && !nameAndCompany) return undefined;
-  return {
+function createHashedDetails(choose: ChooseDetails) {
+  return ({
+    lead,
     memberId,
-    emailHash,
-    phoneHash: undefined,
-    ...(nameAndCompany ?? noNameAndCompany),
+  }: {
+    lead: LeadDetails;
+    memberId: string;
+  }): MatchDetails | undefined => {
+    const { email, phone, nameAndCompany } = choose(readPlainDetails(lead));
+    if (email === undefined && phone === undefined && nameAndCompany === undefined) {
+      return undefined;
+    }
+    return {
+      memberId,
+      emailHash: hashIfPresent(email),
+      phoneHash: hashIfPresent(phone),
+      ...(nameAndCompany ?? noNameAndCompany),
+    };
   };
 }
 
-function toHashedDetails(memberId: string, email: string | undefined, phone: string | undefined) {
-  if (email === undefined && phone === undefined) return undefined;
+export const toLinkedinDetails = createHashedDetails(chooseForLinkedin);
+export const toMetaDetails = createHashedDetails(chooseForMeta);
+export const toGoogleDetails = createHashedDetails(chooseForGoogle);
+
+export function readPlainKey({ email, phone, nameAndCompany }: ChosenDetails) {
+  return email ?? phone ?? (nameAndCompany && joinNameAndCompany(nameAndCompany));
+}
+
+export function keepPlainWays(plain: PlainDetails, ways: MatchWays): PlainDetails {
   return {
-    memberId,
-    emailHash: hashIfPresent(email),
-    phoneHash: hashIfPresent(phone),
-    ...noNameAndCompany,
+    email: ways.email ? plain.email : undefined,
+    googleEmail: ways.email ? plain.googleEmail : undefined,
+    phone: ways.phone ? plain.phone : undefined,
+    nameAndCompany: ways.nameAndCompany ? plain.nameAndCompany : undefined,
   };
-}
-
-export function toMetaDetails({
-  lead,
-  memberId,
-}: {
-  lead: LeadDetails;
-  memberId: string;
-}): MatchDetails | undefined {
-  const phone = normalizePhone(lead.phone, lead.countryCode)?.slice(1);
-  return toHashedDetails(memberId, normalizeEmail(lead.email), phone);
-}
-
-export function toGoogleDetails({
-  lead,
-  memberId,
-}: {
-  lead: LeadDetails;
-  memberId: string;
-}): MatchDetails | undefined {
-  const phone = normalizePhone(lead.phone, lead.countryCode);
-  return toHashedDetails(memberId, normalizeGoogleEmail(lead.email), phone);
 }
 
 export function keepMatchWays(lead: LeadDetails, ways: MatchWays): LeadDetails {
@@ -156,9 +180,17 @@ export function keepMatchWays(lead: LeadDetails, ways: MatchWays): LeadDetails {
   };
 }
 
+function joinNameAndCompany({
+  firstName,
+  lastName,
+  company,
+}: Record<'company' | 'firstName' | 'lastName', string>) {
+  return JSON.stringify([firstName, lastName, company]).toLowerCase();
+}
+
 function hashNameAndCompany({ firstName, lastName, company }: MatchDetails) {
   if (!firstName || !lastName || !company) return undefined;
-  return hashDetail(JSON.stringify([firstName, lastName, company]).toLowerCase());
+  return hashDetail(joinNameAndCompany({ firstName, lastName, company }));
 }
 
 export function readIdentifiers(details: MatchDetails): readonly string[] {
@@ -168,5 +200,5 @@ export function readIdentifiers(details: MatchDetails): readonly string[] {
 }
 
 export function readMemberKey(details: MatchDetails) {
-  return readIdentifiers(details)[0];
+  return details.emailHash ?? details.phoneHash ?? hashNameAndCompany(details);
 }
