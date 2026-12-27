@@ -19,6 +19,7 @@
     "@mantine/hooks": "catalog:",
     "@react-router/node": "catalog:",
     "@react-router/serve": "catalog:",
+    "@swift-wing/enrichment": "workspace:*",
     "@swift-wing/shared": "workspace:*",
     "@swift-wing/ui": "workspace:*",
     "isbot": "catalog:",
