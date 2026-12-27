@@ -52,7 +52,8 @@ async function readPlatform(send: Send, platform: Platform) {
 }
 
 function countExchanges() {
-  return fake.requests.filter(({ path }) => /accessToken|access_token|\/token$/.test(path)).length;
+  return fake.requests.filter(({ path }) => /accessToken|access_token|(?:\/token$)/.test(path))
+    .length;
 }
 
 test.each([
