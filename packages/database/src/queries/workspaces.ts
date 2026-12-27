@@ -1,7 +1,8 @@
 import { and, eq, exists, inArray } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { runs, sheets, workspaces } from '../schema/index.ts';
-import { findUsage } from './usage.ts';
+import { findCredits } from './credits.ts';
+import { usageMonth } from './usage.ts';
 
 type NewWorkspace = {
   clerkOrganizationId: string;
@@ -51,12 +52,14 @@ export async function findWorkspaceSummary(
         inArray(runs.status, ['starting', 'running', 'stopping', 'ending']),
       ),
     );
-  const [[workspace], usage] = await Promise.all([
+  const [[workspace], credits] = await Promise.all([
     database
       .select({ name: workspaces.name, hasActiveRun: exists(activeRuns).mapWith(Boolean) })
       .from(workspaces)
       .where(eq(workspaces.id, workspaceId)),
-    findUsage(database, { workspaceId, at }),
+    findCredits(database, { workspaceId, month: usageMonth(at) }),
   ]);
-  return workspace === undefined || usage === undefined ? undefined : { ...workspace, ...usage };
+  return workspace === undefined || credits === undefined
+    ? undefined
+    : { ...workspace, ...credits };
 }

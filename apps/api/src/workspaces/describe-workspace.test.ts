@@ -1,12 +1,27 @@
 import { expect, test } from 'vitest';
 import { describeWorkspace } from './describe-workspace.ts';
 
-const stored = { name: 'Kestrel Robotics', hasActiveRun: true, reservedMicros: 900_000 };
+const stored = {
+  name: 'Kestrel Robotics',
+  hasActiveRun: true,
+  reservedMicros: 900_000,
+  boughtMicros: 0,
+  searchSpentMicros: 0,
+};
 const at = new Date('2026-12-31T23:59:59Z');
 
 test('counts credits without promising the reserved ones back', () => {
   expect(
-    describeWorkspace('id', { ...stored, spentMicros: 5_653_000, allowanceMicros: 10_000_000 }, at),
+    describeWorkspace(
+      'id',
+      {
+        ...stored,
+        spentMicros: 5_653_000,
+        monthlyMicros: 10_000_000,
+        allowanceMicros: 10_000_000,
+      },
+      at,
+    ),
   ).toEqual({
     id: 'id',
     name: 'Kestrel Robotics',
@@ -18,10 +33,26 @@ test('counts credits without promising the reserved ones back', () => {
   });
 });
 
+test('keeps the credits of the month apart from bought ones', () => {
+  const { credits } = describeWorkspace(
+    'id',
+    {
+      ...stored,
+      spentMicros: 11_000_000,
+      monthlyMicros: 10_000_000,
+      boughtMicros: 5_000_000,
+      allowanceMicros: 15_000_000,
+    },
+    at,
+  );
+
+  expect(credits).toMatchObject({ monthly: 10_000, total: 15_000, left: 4000, used: 11_000 });
+});
+
 test('has no total and nothing left to count without a monthly limit', () => {
   const { credits } = describeWorkspace(
     'id',
-    { ...stored, spentMicros: 1, allowanceMicros: null },
+    { ...stored, spentMicros: 1, monthlyMicros: null, allowanceMicros: null },
     new Date('2027-01-31T12:00:00Z'),
   );
 

@@ -17,12 +17,15 @@
     "@fastify/multipart": "catalog:",
     "@swift-wing/database": "workspace:*",
     "@swift-wing/shared": "workspace:*",
+    "@swift-wing/workflows": "workspace:*",
     "csv-parse": "catalog:",
     "fastify": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@swift-wing/database-testing": "workspace:*",
+    "@temporalio/testing": "catalog:",
+    "@temporalio/worker": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -4,6 +4,7 @@ export * from './sheet-contract.ts';
 export { countries } from './countries.ts';
 export type { Country } from './countries.ts';
 export * from './credits.ts';
+export * from './data-source-contract.ts';
 export { evaluateRules, readReference } from './evaluate-rules.ts';
 export type { LeadFacts } from './evaluate-rules.ts';
 export { isTimeZone, listMessageColumns } from './find-step-problems.ts';

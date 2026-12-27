@@ -1,18 +1,16 @@
-import { parseEnvironment } from '@swift-wing/shared';
-import { NativeConnection } from '@temporalio/worker';
-import { createWorker } from './create-worker.ts';
-import { environmentSchema } from './environment.ts';
+import { areas } from '@swift-wing/workflows';
+import { Runtime } from '@temporalio/worker';
+import { readSettings } from './environment.ts';
+import { runWorker } from './run-worker.ts';
 
-const { TEMPORAL_ADDRESS, TEMPORAL_NAMESPACE } = parseEnvironment(environmentSchema, process.env);
-const connection = await NativeConnection.connect({ address: TEMPORAL_ADDRESS });
+const settings = readSettings(process.env);
+const { logger } = Runtime.instance();
 
-try {
-  const worker = await createWorker({
-    connection,
-    namespace: TEMPORAL_NAMESPACE,
-    providers: new Map(),
-  });
-  await worker.run();
-} finally {
-  await connection.close();
-}
+await runWorker({
+  areas,
+  environment: process.env,
+  log: (level, message, details) => {
+    logger[level](message, details);
+  },
+  settings,
+});

@@ -1,0 +1,100 @@
+import {
+  claimDataSource,
+  createDatabase,
+  hideRowValues,
+  reportDataSourceProblem,
+} from '@swift-wing/database';
+import type { Database } from '@swift-wing/database';
+import { dataKindRefusals } from '@swift-wing/enrichment';
+import type { DataSourceMode } from '@swift-wing/enrichment';
+import { collectActivities } from '@swift-wing/workflows';
+import type { CreateAreaActivities, DataSource } from '@swift-wing/workflows';
+import { createSignaler, ensureSchedules } from '@swift-wing/workflows/client';
+import type { Log } from '@swift-wing/workflows/client';
+import { Client } from '@temporalio/client';
+import { NativeConnection } from '@temporalio/worker';
+import { createDataSource } from './create-data-source.ts';
+import { createWorkers, runWorkers } from './create-workers.ts';
+import type { readSettings } from './environment.ts';
+import { watchAccount } from './watch-account.ts';
+import type { ReportProblem } from './watch-account.ts';
+
+type RunWorkerOptions = {
+  areas: readonly CreateAreaActivities[];
+  environment: NodeJS.ProcessEnv;
+  log: Log;
+  settings: ReturnType<typeof readSettings>;
+};
+
+async function claimDatabase(database: Database, mode: DataSourceMode) {
+  const claim = await claimDataSource(database, { mode, at: new Date() });
+  if (claim !== 'claimed') {
+    throw new Error(dataKindRefusals[claim]);
+  }
+}
+
+function createProblemReport(database: Database, log: Log): ReportProblem {
+  return async (problem) => {
+    if (problem !== null) {
+      log('error', 'The data source refuses this server', { problem });
+    }
+    try {
+      await reportDataSourceProblem(database, { problem, at: new Date() });
+      return true;
+    } catch (error) {
+      log('error', 'The state of the data source was not saved', { reason: hideRowValues(error) });
+      return false;
+    }
+  };
+}
+
+function watchDataSource(dataSource: DataSource, reportProblem: ReportProblem): DataSource {
+  return dataSource.mode === 'off'
+    ? dataSource
+    : { ...dataSource, treg: watchAccount(dataSource.treg, reportProblem) };
+}
+
+async function runOnTemporal(
+  database: Database,
+  { areas, environment, log, settings }: RunWorkerOptions,
+) {
+  const { address, namespace } = settings.temporal;
+  const connection = await NativeConnection.connect({ address });
+  try {
+    const client = new Client({ connection, namespace });
+    const activities = collectActivities(areas, {
+      database,
+      dataSource: watchDataSource(
+        createDataSource(settings.dataSource, { log }),
+        createProblemReport(database, log),
+      ),
+      environment,
+      log,
+      now: () => new Date(),
+      signalWithStart: createSignaler({ client, log }),
+    });
+    const { mode } = settings.dataSource;
+    const workers = await createWorkers({ activities, connection, mode, namespace });
+    await ensureSchedules(client);
+    log('info', 'The worker takes work', {
+      mode,
+      taskQueues: workers.map(({ options }) => options.taskQueue),
+    });
+    await runWorkers(workers);
+  } finally {
+    await connection.close();
+  }
+}
+
+export async function runWorker(options: RunWorkerOptions) {
+  const { log, settings } = options;
+  const { database, close } = createDatabase(settings.databaseUrl, (error) => {
+    log('error', 'A Postgres connection was lost', { reason: error.message });
+  });
+  try {
+    await claimDatabase(database, settings.dataSource.mode);
+    await runOnTemporal(database, options);
+  } finally {
+    await close();
+  }
+}

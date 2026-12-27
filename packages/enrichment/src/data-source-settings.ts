@@ -1,7 +1,8 @@
+import { dataSourceModes } from '@swift-wing/shared';
+import type { DataSourceStatus } from '@swift-wing/shared';
 import { z } from 'zod';
 
-export const dataSourceModes = ['live', 'sample', 'off'] as const;
-export type DataSourceMode = (typeof dataSourceModes)[number];
+export type DataSourceMode = DataSourceStatus['mode'];
 export type DataKind = 'live' | 'sample';
 
 export type DataSourceSettings =

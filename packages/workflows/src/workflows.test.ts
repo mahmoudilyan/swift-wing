@@ -3,7 +3,7 @@ import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { EnrichmentActivities } from './enrichment-activities.ts';
-import { enrichmentTaskQueue } from './enrichment-task-queue.ts';
+import { enrichmentTaskQueue } from './task-queues.ts';
 import { enrichmentWaterfall } from './workflows.ts';
 
 let environment: TestWorkflowEnvironment;
