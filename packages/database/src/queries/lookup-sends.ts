@@ -59,13 +59,13 @@ export async function recordSend(
     return { kind: 'send', sendCount: sent.sendCount };
   }
   const [refused] = await database
-    .select({ sendCount: lookups.sendCount })
+    .select({ unansweredSends: lookups.unansweredSends })
     .from(lookups)
     .where(owned);
   if (refused === undefined) {
     return { kind: 'closed' };
   }
-  return { kind: refused.sendCount === 0 ? 'unsent' : 'expired' };
+  return { kind: refused.unansweredSends === 0 ? 'unsent' : 'expired' };
 }
 
 export async function recordRefusedSend(
