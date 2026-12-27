@@ -1,10 +1,9 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
   changeRunStatus,
   editCell,
   findSheetPage,
-  listAttempts,
   listEnrichedCells,
   listRunCells,
   saveAttemptOutcome,
@@ -81,6 +80,12 @@ function pause({ workspaceId, runId }: StartedRun) {
   });
 }
 
+async function end({ workspaceId, runId }: StartedRun) {
+  const change = { workspaceId, runId };
+  await changeRunStatus(database, { ...change, revision: 1, from: 'running', to: 'ending' });
+  return changeRunStatus(database, { ...change, revision: 2, from: 'ending', to: 'ended' });
+}
+
 function save(run: StartedRun, result: CellResult = found, rowIndex = 0) {
   const { workspaceId, runId } = run;
   return saveCellResult(database, { workspaceId, runId, rowId: rowIdAt(run, rowIndex), result });
@@ -114,6 +119,19 @@ async function readRow(run: StartedRun) {
     enriched: enriched.find((cell) => cell.rowId === rowId),
     cell: cells.find((cell) => cell.rowId === rowId),
   };
+}
+
+async function readOtherCells(run: StartedRun) {
+  const cells = await listRunCells(database, run);
+  return cells.filter(({ rowId }) => rowId !== rowIdAt(run, 0));
+}
+
+async function readClock() {
+  const [clock] = await database
+    .select({ now: sql`clock_timestamp()`.mapWith(sheetRows.updatedAt) })
+    .from(sheetRows)
+    .limit(1);
+  return clock?.now.getTime() ?? Number.NaN;
 }
 
 function startRepeats() {
@@ -162,6 +180,7 @@ async function changeWhileSaving<Change>(
 test('saves a found value', async () => {
   const run = await startRunningRun(database);
   const before = await readRow(run);
+  const otherCells = await readOtherCells(run);
 
   expect(await save(run)).toBe('saved');
 
@@ -177,6 +196,8 @@ test('saves a found value', async () => {
   expect(after.cell?.status).toBe('found');
   expect(after.cell?.changedAt.getTime()).toBeGreaterThan(before.cell?.changedAt.getTime() ?? 0);
   expect(after.row?.updatedAt.getTime()).toBeGreaterThan(before.row?.updatedAt.getTime() ?? 0);
+  expect(otherCells.map(({ status }) => status)).toEqual(Array(4).fill('queued'));
+  expect(await readOtherCells(run)).toEqual(otherCells);
 
   expect(await save(run)).toBe('saved');
   expect(await readRow(run)).toEqual(after);
@@ -186,8 +207,9 @@ test('keeps the old value when a later run finds nothing', async () => {
   const first = await startRunningRun(database);
   await save(first);
   await finish(first);
+  let updatedAt = (await readRow(first)).enriched?.updatedAt.getTime() ?? Number.NaN;
 
-  for (const status of ['not_found', 'error'] as const) {
+  for (const status of ['not_found', 'not_found', 'error'] as const) {
     const later = await startAnother(first);
     expect(await save(later, { status })).toBe('saved');
 
@@ -199,7 +221,9 @@ test('keeps the old value when a later run finds nothing', async () => {
       valueRunId: first.runId,
       valueEndpointId: 'finder',
     });
+    expect(enriched?.updatedAt.getTime()).toBeGreaterThan(updatedAt);
     expect(cell?.status).toBe(status);
+    updatedAt = enriched?.updatedAt.getTime() ?? Number.NaN;
     await finish(later);
   }
 });
@@ -226,14 +250,32 @@ test('a result that waited for an edit keeps the edit', async () => {
     await waitForLockWaits(database, 1);
     const saved = save(run);
     await waitForLockWaits(database, 2);
-    return { results: Promise.all([edited, saved]) };
+    return { results: Promise.all([edited, saved]), releasedAt: await readClock() };
   });
 
   expect(await pending.results).toEqual([true, 'kept_edit']);
-  const { row, enriched } = await readRow(run);
+  const { row, enriched, cell } = await readRow(run);
   expect(row?.values['1']).toBe('typed');
   expect(enriched).toMatchObject({ status: null, valueEndpointId: null });
-  expect(enriched?.editedAt).toBeInstanceOf(Date);
+  for (const time of [enriched?.editedAt, enriched?.updatedAt, row?.updatedAt, cell?.changedAt]) {
+    expect(time?.getTime()).toBeGreaterThanOrEqual(pending.releasedAt);
+  }
+});
+
+test('a result that waited has the time it was written', async () => {
+  const run = await startRunningRun(database);
+
+  const pending = await whileRowIsLocked(run, async () => {
+    const saved = save(run);
+    await waitForLockWaits(database, 1);
+    return { saved, releasedAt: await readClock() };
+  });
+
+  expect(await pending.saved).toBe('saved');
+  const { row, enriched, cell } = await readRow(run);
+  for (const time of [enriched?.updatedAt, row?.updatedAt, cell?.changedAt]) {
+    expect(time?.getTime()).toBeGreaterThanOrEqual(pending.releasedAt);
+  }
 });
 
 test('keeps a cell the user cleared during the run', async () => {
@@ -289,6 +331,7 @@ test('a failed run leaves a typed value protected', async () => {
 test('editing removes the provider from the cell', async () => {
   const run = await startRunningRun(database);
   await save(run);
+  const before = await readRow(run);
 
   expect(await edit(run, 'typed')).toBe(true);
 
@@ -301,6 +344,9 @@ test('editing removes the provider from the cell', async () => {
     valueEndpointId: null,
   });
   expect(enriched?.editedAt).toBeInstanceOf(Date);
+  expect(enriched?.updatedAt.getTime()).toBeGreaterThan(
+    before.enriched?.updatedAt.getTime() ?? Number.NaN,
+  );
 });
 
 test('editing an ordinary column creates no enriched cell', async () => {
@@ -395,14 +441,23 @@ test('an edit that waited while its row was deleted does nothing', async () => {
   expect(await readSheet(fixture)).toEqual(before);
 });
 
-test('a run that has ended cannot write', async () => {
-  const run = await startRunningRun(database);
+test.each([
+  ['full', 'finished', finish],
+  ['full', 'ended', end],
+  ['test', 'finished', finish],
+  ['test', 'ended', end],
+] as const)('a %s run that has %s cannot write', async (kind, _, close) => {
+  const run = await startAnother(await createSheetFixture(database), kind);
   await save(run);
-  await finish(run);
+  expect(await close(run)).toBe(true);
   const before = await readRow(run);
+  const otherCells = await readOtherCells(run);
 
   expect(await save(run, { ...found, value: 'late@example.com' })).toBe('not_held');
+  expect(await save(run, { status: 'error' })).toBe('not_held');
+  expect(await save(run, found, 1)).toBe('not_held');
   expect(await readRow(run)).toEqual(before);
+  expect(await readOtherCells(run)).toEqual(otherCells);
 });
 
 test('a test run never changes the sheet', async () => {
@@ -415,46 +470,6 @@ test('a test run never changes the sheet', async () => {
 
   expect((await readRow(run)).cell?.status).toBe('found');
   expect(await readSheet(run)).toEqual(before);
-});
-
-test('records skipped steps', async () => {
-  const run = await startRunningRun(database);
-  const { workspaceId, runId } = run;
-  const row = { workspaceId, runId, rowId: rowIdAt(run, 0), pass: 1 };
-  const lookupId = await run.send(0, { position: 2 });
-  const skipped = { ...row, position: 1, outcome: 'missing_input', reason: 'domain' } as const;
-
-  expect(await saveAttemptOutcome(database, skipped)).toBe(true);
-  expect(await saveAttemptOutcome(database, skipped)).toBe(true);
-  expect(await saveAttemptOutcome(database, { ...row, position: 2, outcome: 'accepted' })).toBe(
-    true,
-  );
-  expect(await saveAttemptOutcome(database, { ...row, position: 3, outcome: 'accepted' })).toBe(
-    false,
-  );
-
-  const tried = await listAttempts(database, row);
-  expect(tried.map(({ attempt }) => attempt)).toMatchObject([
-    { position: 1, lookupId: null, outcome: 'missing_input', reason: 'domain' },
-    { position: 2, lookupId, outcome: 'accepted', reason: null },
-  ]);
-});
-
-test('an outcome never contradicts how the step was tried', async () => {
-  const run = await startRunningRun(database);
-  const { workspaceId, runId } = run;
-  const row = { workspaceId, runId, rowId: rowIdAt(run, 0), pass: 1 };
-  await run.send(0, { position: 1 });
-  await saveAttemptOutcome(database, { ...row, position: 2, outcome: 'over_row_limit' });
-  const before = await listAttempts(database, row);
-
-  expect(
-    await saveAttemptOutcome(database, { ...row, position: 1, outcome: 'missing_input' }),
-  ).toBe(false);
-  expect(await saveAttemptOutcome(database, { ...row, position: 2, outcome: 'accepted' })).toBe(
-    false,
-  );
-  expect(await listAttempts(database, row)).toEqual(before);
 });
 
 test('ignores another workspace', async () => {

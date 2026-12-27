@@ -177,7 +177,7 @@ Each step can require a verified result, for work email only. Adapters map each 
 | Providers were asked, none failed, none was accepted                   | Not found  |
 | Nobody was asked: condition not met, inputs missing or row cap too low | Skipped    |
 
-`row_limit_micros` is the optional cap per row promised in the current designs. A step that would exceed it is recorded as `over_row_limit` and passed over.
+`row_limit_micros` is the optional cap per row promised in the current designs. A step that would exceed it is recorded as `over_row_limit` and passed over. If the step's lookup is still `waiting`, it has cost nothing, so the attempt lets go of it. Another row with the same inputs can still use it.
 
 ## Money rules
 
@@ -266,10 +266,18 @@ paused | stopped → ending → ended
 
 - Each change names the expected status and `revision`, and adds 1 to `revision`. A change based on old information does nothing, so a pause cannot overwrite a stop.
 - `finished`, `stopped` and `ended` require that no lookup is in progress.
-- Cells are released only at `finished` and `ended`.
+- Cells are released only at `finished` and `ended`. After that no result is saved for the run, tests included.
 - When a run pauses, stops or ends, unfinished rows go back to `queued` and keep their frozen inputs.
 - Deleting the sheet or column moves any unfinished run to `ending`.
 - "Retry errors" takes back its error cells, adds 1 to their `pass` and freezes fresh inputs. It is refused if another run holds one of those cells.
+
+**Several changes in one transaction.** `startRun`, `changeRunStatus` and `saveCellResult` accept an open transaction. Each is safe alone, but the wrong order can deadlock with another call. In one transaction:
+
+1. Start runs first, then change run statuses, then save results.
+2. Save at most one result.
+3. Do not finish or end a run and start another on the same sheet. Use two transactions.
+
+**Stop can be delayed by saves.** Results being saved do not wait for a status change that is waiting, so a steady stream of saves holds it up. With 25 workers saving without a break, Stop waited until the saves ended, almost 5 seconds, in four of five tries. Rows normally spend most of their time waiting for a provider, which leaves gaps. Measure this delay when building the run engine.
 
 ### Answers from treg
 

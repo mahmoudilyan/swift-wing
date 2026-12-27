@@ -552,7 +552,7 @@ git add -A && git commit -m "Add lookup reservations and monthly allowance"
 **Files:**
 
 - Modify: `packages/database/src/queries/cells.ts`, `packages/database/src/index.ts`
-- Test: `packages/database/tests/cells.test.ts`
+- Test: `packages/database/tests/cells.test.ts`, `packages/database/tests/attempts.test.ts`
 
 **Interfaces:**
 
@@ -573,7 +573,7 @@ editCell(database, input: { workspaceId: string; rowId: string; columnId: string
 
 - [ ] **Step 1: Write the failing tests**
 
-`tests/cells.test.ts`:
+`tests/cells.test.ts`, with the tests of `saveAttemptOutcome` in `tests/attempts.test.ts`:
 
 - `saves a found value`: the row has `values['1']`, and its enriched cell has status `found` and endpoint `finder`. The run cell is `found`, and its `changedAt` has moved forward. Saving the same result again changes nothing and returns `saved`.
 - `keeps the old value when a later run finds nothing`: after a finished run found a value, a second run saves `not_found`, then a third saves `error`. The value and its endpoint stay, and only the status changes.
@@ -598,14 +598,14 @@ expect(sheet?.rows.map((row) => row.values['1'])).toEqual(rowIds.map(() => 'type
 - `pausing while 25 results arrive never fails`: set the run's 25 cells to `running` with a direct update, then save 25 results in parallel with one pause. Everything resolves. Repeat 20 times with new fixtures.
 - `finishing while 25 results arrive writes nothing late`: the same with a change to `finished`. Every save returns `saved` or `not_held`, and only `saved` rows have a value.
 - `editing a deleted sheet does nothing`: `editCell` returns `false`.
-- `a run that has ended cannot write`: `not_held`, and the value is unchanged.
+- `a run that has ended cannot write`: `not_held`, and nothing changes. The same for a finished run, and for test runs.
 - `a test run never changes the sheet`: `saved`, the run cell is `found`, and `values` and enriched cells are unchanged.
 - `records skipped steps`: `saveAttemptOutcome` with `missing_input` inserts an attempt with no lookup. With `accepted` it updates the attempt that `reserveLookup` made. With `accepted` and no such attempt it returns `false`.
 - `ignores another workspace`: `false`, `not_held` and `false`, with nothing changed.
 
 - [ ] **Step 2: Run them to verify they fail**
 
-Run: `pnpm exec vitest run --project database tests/cells`
+Run: `pnpm exec vitest run --project database tests/cells tests/attempts`
 Expected: FAIL, the three functions are not exported.
 
 - [ ] **Step 3: Implement the three functions**
@@ -615,7 +615,9 @@ Expected: FAIL, the three functions are not exported.
 - `editCell` returns `false` when the row, its column or its sheet has `deletedAt`. Otherwise it sets or removes the column's key in `values`. For a waterfall column it also sets `enriched_cells.edited_at` to `clock_timestamp()`. `now()` would give the time the transaction began, before it waited for the lock.
 - `saveCellResult` always updates the run cell. It writes the sheet only for a full run that still holds the cell, and only if `enriched_cells.edited_at` is null or equals `run_cells.edited_at`. Compare them in SQL.
 - Only a `found` result writes the value, its run and its endpoint, and clears `enriched_cells.edited_at`. Any other result changes only `status` and `run_id`.
-- A full run whose `heldColumnId` is null returns `not_held` and changes nothing. A test run has no held column either, so check `runs.kind`.
+- A run that is `finished` or `ended` returns `not_held` and changes nothing, and so does a full run whose `heldColumnId` is null. A test run never has a held column, so check `runs.status` and `runs.kind`.
+- `saveAttemptOutcome` with `missing_input` or `over_row_limit` removes a `waiting` lookup from the attempt. It locks the run with `for('key share')` first, so the lookup cannot be sent meanwhile. With any other lookup it returns `false`.
+- Callers that pass an open transaction follow the order in the spec, under "Several changes in one transaction".
 
 - [ ] **Step 4: Run the tests**
 

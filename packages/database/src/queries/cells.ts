@@ -1,4 +1,16 @@
-import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notExists,
+  notInArray,
+  sql,
+} from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   attemptOutcome,
@@ -11,6 +23,7 @@ import {
   sheetRows,
   sheets,
 } from '../schema/index.ts';
+import { finishedStatuses } from './run-status.ts';
 
 export type Attempt = typeof attempts.$inferSelect;
 export type EnrichedCell = typeof enrichedCells.$inferSelect;
@@ -20,6 +33,8 @@ export type AttemptOutcome = (typeof attemptOutcome.enumValues)[number];
 type CellKey = { workspaceId: string; runId: string; rowId: string };
 
 export type AttemptKey = CellKey & { pass: number; position: number };
+
+type AttemptResult = { outcome: AttemptOutcome; reason: string | null };
 
 export type CellResult =
   | { status: 'found'; value: string; endpointId: string }
@@ -91,41 +106,61 @@ export async function hasCell(
   return cell !== undefined;
 }
 
-export async function saveAttemptOutcome(
-  database: Database,
-  input: AttemptKey & { outcome: AttemptOutcome; reason?: string },
-) {
-  if (!(await hasCell(database, input))) {
-    return false;
-  }
-  const { runId, rowId, pass, position, outcome } = input;
-  const result = { outcome, reason: input.reason ?? null };
-  const { rowCount } = skippedOutcomes.includes(outcome)
-    ? await database
-        .insert(attempts)
-        .values({ runId, rowId, pass, position, ...result })
-        .onConflictDoUpdate({
-          target: [attempts.runId, attempts.rowId, attempts.pass, attempts.position],
-          set: result,
-          setWhere: isNull(attempts.lookupId),
-        })
-    : await database
-        .update(attempts)
-        .set(result)
-        .where(
-          and(
-            eq(attempts.runId, runId),
-            eq(attempts.rowId, rowId),
-            eq(attempts.pass, pass),
-            eq(attempts.position, position),
-            isNotNull(attempts.lookupId),
-          ),
-        );
-  return rowCount === 1;
-}
-
 async function shareRun(transaction: Transaction, runId: string) {
   await transaction.select({ id: runs.id }).from(runs).where(eq(runs.id, runId)).for('key share');
+}
+
+function saveSkippedStep(
+  database: Database,
+  { runId, rowId, pass, position }: AttemptKey,
+  result: AttemptResult,
+) {
+  return database.transaction(async (transaction) => {
+    await shareRun(transaction, runId);
+    const askedLookup = transaction
+      .select({ id: lookups.id })
+      .from(lookups)
+      .where(and(eq(lookups.id, attempts.lookupId), ne(lookups.status, 'waiting')));
+    return transaction
+      .insert(attempts)
+      .values({ runId, rowId, pass, position, ...result })
+      .onConflictDoUpdate({
+        target: [attempts.runId, attempts.rowId, attempts.pass, attempts.position],
+        set: { ...result, lookupId: null, reused: false },
+        setWhere: notExists(askedLookup),
+      });
+  });
+}
+
+function saveTriedStep(
+  database: Database,
+  { runId, rowId, pass, position }: AttemptKey,
+  result: AttemptResult,
+) {
+  return database
+    .update(attempts)
+    .set(result)
+    .where(
+      and(
+        eq(attempts.runId, runId),
+        eq(attempts.rowId, rowId),
+        eq(attempts.pass, pass),
+        eq(attempts.position, position),
+        isNotNull(attempts.lookupId),
+      ),
+    );
+}
+
+export async function saveAttemptOutcome(
+  database: Database,
+  { outcome, reason, ...attempt }: AttemptKey & { outcome: AttemptOutcome; reason?: string },
+) {
+  if (!(await hasCell(database, attempt))) {
+    return false;
+  }
+  const saveStep = skippedOutcomes.includes(outcome) ? saveSkippedStep : saveTriedStep;
+  const { rowCount } = await saveStep(database, attempt, { outcome, reason: reason ?? null });
+  return rowCount === 1;
 }
 
 async function lockRow(transaction: Transaction, rowId: string) {
@@ -179,6 +214,7 @@ async function findHeldCell(transaction: Transaction, { workspaceId, runId, rowI
         eq(runCells.runId, runId),
         eq(runCells.rowId, rowId),
         eq(sheets.workspaceId, workspaceId),
+        notInArray(runs.status, [...finishedStatuses]),
       ),
     );
   return cell;

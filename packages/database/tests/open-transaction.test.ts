@@ -63,25 +63,25 @@ test('undoing the open transaction undoes everything done in it', async () => {
     database.transaction(async (transaction) => {
       results.push(
         await startRun(transaction, fullRun(other)),
+        await changeRunStatus(transaction, {
+          workspaceId,
+          runId,
+          revision: 1,
+          from: 'running',
+          to: 'stopping',
+        }),
         await saveCellResult(transaction, {
           workspaceId,
           runId,
           rowId: run.rowIdAt(0),
           result: { status: 'found', value: 'ada@example.com', endpointId: 'finder' },
         }),
-        await changeRunStatus(transaction, {
-          workspaceId,
-          runId,
-          revision: 1,
-          from: 'running',
-          to: 'finished',
-        }),
       );
       throw undo;
     }),
   ).rejects.toBe(undo);
 
-  expect(results).toMatchObject([{ status: 'started' }, 'saved', true]);
+  expect(results).toMatchObject([{ status: 'started' }, true, 'saved']);
   expect(await readRun(run)).toEqual(before);
   expect(await database.$count(runs, eq(runs.sheetId, other.sheetId))).toBe(0);
 });
