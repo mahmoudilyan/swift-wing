@@ -73,7 +73,7 @@ New or changed in `packages/database/`:
 | `src/queries/lookups.ts`    | Reserve, settle, release, recover                             |
 | `src/queries/cells.ts`      | Reading, saving and editing enriched cells                    |
 | `src/queries/sheets.ts`     | Adds `purgeSheet`                                             |
-| `migrations/`               | One new generated migration                                   |
+| `migrations/`               | Two new generated migrations                                  |
 | `tests/`                    | One fixture file, and one or two test files per task          |
 
 ---
@@ -610,7 +610,7 @@ Expected: FAIL, the three functions are not exported.
 
 - [ ] **Step 3: Implement the three functions**
 
-`saveCellResult` first locks the run with `for('key share')`, then the sheet row with `for('update')`, and only then reads `heldColumnId`. Without the run lock, a result deadlocks with a status change or is written after the run ended. `editCell` locks only the sheet row. Then:
+`saveCellResult` first locks the run with `for('key share')`, then the sheet row with `for('no key update')`, and only then reads `heldColumnId`. A plain `for('update')` on the row would block the foreign key checks of a run being started and cause a deadlock. Without the run lock, a result deadlocks with a status change or is written after the run ended. `editCell` locks only the sheet row. Then:
 
 - `editCell` returns `false` when the row, its column or its sheet has `deletedAt`. Otherwise it sets or removes the column's key in `values`. For a waterfall column it also sets `enriched_cells.edited_at` to `clock_timestamp()`. `now()` would give the time the transaction began, before it waited for the lock.
 - `saveCellResult` always updates the run cell. It writes the sheet only for a full run that still holds the cell, and only if `enriched_cells.edited_at` is null or equals `run_cells.edited_at`. Compare them in SQL.
