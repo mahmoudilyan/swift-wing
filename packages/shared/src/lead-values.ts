@@ -1,0 +1,113 @@
+import { z } from 'zod';
+import { countries, otherCountryNames } from './countries.ts';
+
+const blankMarkers = new Set(['', '-', 'n/a', 'na', 'none', 'null']);
+const companyForms = new Set(
+  'gmbh ag kg se co inc llc ltd limited corp corporation plc sa sas sarl srl spa bv nv ab as oy'.split(
+    ' ',
+  ),
+);
+const largestCompanySize = 2_147_483_647;
+const longestEmail = 254;
+const emailSchema = z.email().max(longestEmail);
+
+export function isBlank(value: string) {
+  return blankMarkers.has(value.trim().toLowerCase());
+}
+
+export function foldText(value: string) {
+  return value
+    .normalize('NFKD')
+    .replaceAll(/\p{M}/gu, '')
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+export function foldCompany(value: string) {
+  const words = foldText(value).split(' ');
+  while (words.length > 1 && companyForms.has(words.at(-1) ?? '')) {
+    words.pop();
+  }
+  return words.join(' ');
+}
+
+function readUrl(value: string) {
+  const trimmed = value.trim();
+  const address = /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  return URL.canParse(address) ? new URL(address) : undefined;
+}
+
+export function readDomain(value: string) {
+  const domain = readUrl(value)
+    ?.hostname.toLowerCase()
+    .replace(/^www\./, '')
+    .replace(/\.$/, '');
+  const labels = domain?.split('.') ?? [];
+  const isDomain =
+    labels.length >= 2 &&
+    labels.every((label) => /^[a-z\d-]{1,63}$/.test(label)) &&
+    /[a-z].*[a-z]/.test(labels.at(-1) ?? '');
+  return isDomain ? domain : undefined;
+}
+
+function decode(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return undefined;
+  }
+}
+
+export function readLinkedinSlug(value: string) {
+  const url = readUrl(value);
+  if (url === undefined || !/(^|\.)linkedin\.com\.?$/i.test(url.hostname)) {
+    return undefined;
+  }
+  const slug = /^\/in\/([^/]+)/i.exec(url.pathname)?.[1];
+  const text = slug === undefined ? undefined : decode(slug);
+  return text === undefined || /\p{Cc}/u.test(text)
+    ? undefined
+    : text.normalize('NFC').toLowerCase();
+}
+
+export function readEmail(value: string) {
+  return emailSchema.safeParse(value.trim().toLowerCase()).data;
+}
+
+export function readWholeNumber(value: string) {
+  const digits = /\d{1,3}(?:[,.\s]\d{3})+(?!\d)|\d+/.exec(value)?.[0];
+  return digits === undefined ? undefined : Number(digits.replaceAll(/\D/g, ''));
+}
+
+export function readCompanySize(value: string) {
+  const size = readWholeNumber(value);
+  return size === undefined || size > largestCompanySize ? undefined : size;
+}
+
+const countriesByText = new Map(
+  countries.flatMap((country) =>
+    [
+      country.code,
+      country.alpha3,
+      country.name,
+      ...Object.entries(otherCountryNames).flatMap(([name, code]) =>
+        code === country.code ? [name] : [],
+      ),
+    ].map((text) => [foldText(text), country] as const),
+  ),
+);
+
+export function readCountry(value: string) {
+  return countriesByText.get(foldText(value))?.name ?? value.trim();
+}
+
+export function findCountryCode(value: string) {
+  return countriesByText.get(foldText(value))?.code;
+}
+
+export function splitName(value: string) {
+  const words = value.trim().split(/\s+/);
+  const last = words.pop() ?? '';
+  return { first: words.join(' '), last };
+}

@@ -1,0 +1,119 @@
+import { expect, test } from 'vitest';
+import { guessColumns } from './guess-columns.ts';
+
+const columnId = '0193b4c0-0000-7000-8000-000000000001';
+
+function guess(headers: string[], rows: string[][] = [], existingColumns = [] as const) {
+  return guessColumns({ headers, rows, existingColumns });
+}
+
+test('guesses the file of the design', () => {
+  expect(
+    guess(
+      ['full_name', 'company', 'website', 'title', 'partner', 'notes'],
+      [['Judith Whitlock', 'Alder & Rowe', 'alderrowe.com', 'CFO', 'North', 'Met in May']],
+    ),
+  ).toEqual([
+    { kind: 'field', field: 'name' },
+    { kind: 'field', field: 'company' },
+    { kind: 'field', field: 'company_domain' },
+    { kind: 'field', field: 'job_title' },
+    { kind: 'new', name: 'Partner' },
+    { kind: 'new', name: 'Notes' },
+  ]);
+});
+
+test('guesses a field once, for the leftmost column', () => {
+  expect(guess(['E-Mail', 'Email address'])).toEqual([
+    { kind: 'field', field: 'work_email' },
+    { kind: 'new', name: 'Email address' },
+  ]);
+});
+
+test('joins first and last name', () => {
+  expect(guess(['First Name', 'Surname'])).toEqual([
+    { kind: 'name_part', part: 'first' },
+    { kind: 'name_part', part: 'last' },
+  ]);
+});
+
+test('prefers a full name to its parts', () => {
+  expect(guess(['First name', 'Last name', 'Name'])).toEqual([
+    { kind: 'new', name: 'First name' },
+    { kind: 'new', name: 'Last name' },
+    { kind: 'field', field: 'name' },
+  ]);
+});
+
+test('finds the columns of an existing list by name', () => {
+  expect(
+    guessColumns({
+      headers: ['PARTNER', 'Mail', 'Other'],
+      rows: [],
+      existingColumns: [
+        { id: columnId, name: 'Partner', field: null },
+        { id: columnId, name: 'Mail', field: 'work_email' },
+      ],
+    }),
+  ).toEqual([
+    { kind: 'column', columnId },
+    { kind: 'field', field: 'work_email' },
+    { kind: 'new', name: 'Other' },
+  ]);
+});
+
+test('reads LinkedIn addresses, emails and domains from the values', () => {
+  const row = (name: string) => [`linkedin.com/in/${name}`, `${name}@acme.com`, `${name}.com`];
+
+  expect(guess(['a', 'b', 'c'], ['ada', 'bob', 'cleo'].map(row))).toEqual([
+    { kind: 'field', field: 'linkedin_url' },
+    { kind: 'field', field: 'work_email' },
+    { kind: 'field', field: 'company_domain' },
+  ]);
+});
+
+test('never takes a second email or a company page for a website', () => {
+  const rows = ['ada', 'bob', 'cleo'].map((name) => [
+    `${name}@acme.com`,
+    `${name}@home.com`,
+    `linkedin.com/company/${name}`,
+  ]);
+
+  expect(guess(['Email', 'Private', 'Page'], rows)).toEqual([
+    { kind: 'field', field: 'work_email' },
+    { kind: 'new', name: 'Private' },
+    { kind: 'new', name: 'Page' },
+  ]);
+});
+
+test('needs 3 values, and 4 of 5 that fit', () => {
+  const column = (...values: string[]) =>
+    guess(
+      ['x'],
+      values.map((value) => [value]),
+    )[0];
+  const domain = { kind: 'field', field: 'company_domain' };
+
+  expect(column('a.com', 'b.com', 'n/a')).toEqual({ kind: 'new', name: 'X' });
+  expect(column('a.com', 'b.com', 'c.com', 'd.com', 'none of them')).toEqual(domain);
+  expect(column('a.com', 'b.com', 'c.com', 'nothing', 'none of them')).not.toEqual(domain);
+});
+
+test('prefers a header over the values of an earlier column', () => {
+  const rows = ['ada', 'bob', 'cleo'].map((name) => [`${name}@home.com`, `${name}@acme.com`]);
+
+  expect(guess(['Reach', 'Email'], rows)[1]).toEqual({ kind: 'field', field: 'work_email' });
+});
+
+test('leaves out empty columns and the reasons of an earlier import', () => {
+  expect(guess(['', 'Why it was left out', ' '], [['', 'No name', 'x']])).toEqual([
+    null,
+    null,
+    { kind: 'new', name: 'Column 3' },
+  ]);
+});
+
+test('makes a readable name that fits', () => {
+  expect(guess(['lead_source'])).toEqual([{ kind: 'new', name: 'Lead source' }]);
+  expect(guess(['x'.repeat(300)])).toEqual([{ kind: 'new', name: `X${'x'.repeat(199)}` }]);
+});

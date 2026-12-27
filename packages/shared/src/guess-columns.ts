@@ -1,0 +1,137 @@
+import { leadFields } from './lead-fields.ts';
+import type { LeadField } from './lead-fields.ts';
+import { foldText, isBlank, readDomain, readEmail, readLinkedinSlug } from './lead-values.ts';
+import type { ColumnTarget } from './list-contract.ts';
+import { maximumNameLength } from './sheet-contract.ts';
+
+type ExistingColumn = { id: string; name: string; field: LeadField | null };
+
+type ImportedFile = {
+  headers: readonly string[];
+  rows: readonly (readonly string[])[];
+  existingColumns?: readonly ExistingColumn[];
+};
+
+const sampleSize = 50;
+const smallestSample = 3;
+const neededShare = 0.8;
+
+const fieldNames: Record<LeadField, readonly string[]> = {
+  name: ['name', 'full name', 'contact', 'contact name', 'lead', 'person'],
+  company: [
+    'company',
+    'company name',
+    'organization',
+    'organisation',
+    'employer',
+    'account',
+    'account name',
+  ],
+  job_title: ['title', 'job title', 'role', 'position', 'job'],
+  company_domain: ['domain', 'website', 'company domain', 'company website', 'url', 'web', 'site'],
+  country: ['country', 'location country'],
+  industry: ['industry', 'sector'],
+  company_size: ['company size', 'employees', 'headcount', 'employee count', 'size'],
+  linkedin_url: ['linkedin', 'linkedin url', 'linkedin profile', 'person linkedin url'],
+  work_email: ['email', 'work email', 'e mail', 'email address', 'business email'],
+  phone: ['phone', 'phone number', 'mobile', 'telephone', 'tel', 'direct phone'],
+};
+
+const nameParts = {
+  first: ['first name', 'given name', 'firstname'],
+  last: ['last name', 'surname', 'family name', 'lastname'],
+} as const;
+
+const targetsByHeader = new Map<string, ColumnTarget | null>([
+  ...leadFields.flatMap((field) =>
+    fieldNames[field].map((name) => [name, { kind: 'field', field }] as const),
+  ),
+  ...(['first', 'last'] as const).flatMap((part) =>
+    nameParts[part].map((name) => [name, { kind: 'name_part', part }] as const),
+  ),
+  ['why it was left out', null],
+]);
+
+const valueReaders: { field: LeadField; matches: (value: string) => boolean }[] = [
+  { field: 'linkedin_url', matches: (value) => readLinkedinSlug(value) !== undefined },
+  { field: 'work_email', matches: (value) => readEmail(value) !== undefined },
+  {
+    field: 'company_domain',
+    matches: (value) =>
+      !value.includes('@') && !/(^|\.)linkedin\.com$/.test(readDomain(value) ?? 'linkedin.com'),
+  },
+];
+
+function createClaims(columnCount: number) {
+  const targets = new Map<number, ColumnTarget | null>();
+  const taken = new Set<string>();
+  return {
+    claimEach(guess: (index: number) => ColumnTarget | null | undefined) {
+      for (let index = 0; index < columnCount; index += 1) {
+        const target = targets.has(index) ? undefined : guess(index);
+        if (target === null) {
+          targets.set(index, null);
+        } else if (target !== undefined && !taken.has(JSON.stringify(target))) {
+          targets.set(index, target);
+          taken.add(JSON.stringify(target));
+        }
+      }
+    },
+    release(isReleased: (target: ColumnTarget) => boolean) {
+      for (const [index, target] of targets) {
+        if (target !== null && isReleased(target)) {
+          targets.delete(index);
+        }
+      }
+    },
+    has: (target: ColumnTarget) => taken.has(JSON.stringify(target)),
+    targetAt: (index: number) => targets.get(index),
+  };
+}
+
+function findExistingColumn(header: string, columns: readonly ExistingColumn[]) {
+  const text = foldText(header);
+  const column = text === '' ? undefined : columns.find(({ name }) => foldText(name) === text);
+  if (column === undefined) {
+    return undefined;
+  }
+  return column.field === null
+    ? ({ kind: 'column', columnId: column.id } as const)
+    : ({ kind: 'field', field: column.field } as const);
+}
+
+function guessFromValues(values: readonly string[]) {
+  const filled = values.filter((value) => !isBlank(value));
+  const reader = valueReaders.find(
+    ({ matches }) =>
+      filled.length >= smallestSample &&
+      filled.filter(matches).length >= filled.length * neededShare,
+  );
+  return reader === undefined ? undefined : ({ kind: 'field', field: reader.field } as const);
+}
+
+function nameNewColumn(header: string, index: number): ColumnTarget {
+  const name = header.replaceAll('_', ' ').trim().slice(0, maximumNameLength).trim();
+  return {
+    kind: 'new',
+    name: name === '' ? `Column ${index + 1}` : name.charAt(0).toUpperCase() + name.slice(1),
+  };
+}
+
+export function guessColumns({ headers, rows, existingColumns = [] }: ImportedFile) {
+  const claims = createClaims(headers.length);
+  const valuesAt = (index: number) => rows.map((row) => row[index] ?? '');
+  claims.claimEach((index) => targetsByHeader.get(foldText(headers[index] ?? '')));
+  claims.claimEach((index) => findExistingColumn(headers[index] ?? '', existingColumns));
+  claims.claimEach((index) => guessFromValues(valuesAt(index).slice(0, sampleSize)));
+  claims.claimEach((index) =>
+    [headers[index] ?? '', ...valuesAt(index)].every(isBlank) ? null : undefined,
+  );
+  if (claims.has({ kind: 'field', field: 'name' })) {
+    claims.release(({ kind }) => kind === 'name_part');
+  }
+  return headers.map((header, index) => {
+    const target = claims.targetAt(index);
+    return target === undefined ? nameNewColumn(header, index) : target;
+  });
+}
