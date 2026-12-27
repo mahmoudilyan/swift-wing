@@ -93,19 +93,17 @@ function SigningSecret({ secret }: { secret: string }) {
   return (
     <div className={classes['fields']}>
       <Text look="control-label">Signing secret</Text>
-      <div className={classes['row']}>
+      <div className={classes['secretRow']}>
         <span className={classes['secret']}>{`${secret.slice(0, 6)}${'•'.repeat(12)}`}</span>
-        <div data-narrow="">
-          <Button
-            onClick={() => {
-              void navigator.clipboard.writeText(secret).then(() => {
-                setIsCopied(true);
-              });
-            }}
-          >
-            {isCopied ? 'Copied' : 'Copy'}
-          </Button>
-        </div>
+        <Button
+          onClick={() => {
+            void navigator.clipboard.writeText(secret).then(() => {
+              setIsCopied(true);
+            });
+          }}
+        >
+          {isCopied ? 'Copied' : 'Copy'}
+        </Button>
       </div>
       <PanelText>It is the same for every webhook of this workspace.</PanelText>
     </div>

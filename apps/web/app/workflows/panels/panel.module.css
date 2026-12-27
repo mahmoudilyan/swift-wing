@@ -105,6 +105,13 @@
   font-weight: 600;
 }
 
+.secretRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sw-space-s);
+}
+
 .secret {
   overflow: hidden;
   color: var(--sw-color-ink);

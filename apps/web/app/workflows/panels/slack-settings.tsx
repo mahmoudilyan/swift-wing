@@ -10,6 +10,7 @@ import {
   writeSlot,
 } from '../builder/message-fields.ts';
 import { ChoiceField, Field, Fields, PanelText } from './fields.tsx';
+import classes from './panel.module.css';
 import { useRemote } from './use-remote.ts';
 
 type SlackStep = Extract<WorkflowStep, { type: 'post_to_slack' }>;
@@ -88,25 +89,27 @@ function MessageField({ step }: { step: SlackStep }) {
             write(currentTarget.value);
           }}
         />
-        <Menu width={240} position="bottom-start" returnFocus={false}>
-          <Menu.Target>
-            <Button variant="quiet" hasMenu>
-              Insert a field
-            </Button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            {fields.map(({ key, label }) => (
-              <Menu.Item
-                key={key}
-                onClick={() => {
-                  insert(label);
-                }}
-              >
-                {label}
-              </Menu.Item>
-            ))}
-          </Menu.Dropdown>
-        </Menu>
+        <div className={classes['stepButtons']}>
+          <Menu width={240} position="bottom-start" returnFocus={false}>
+            <Menu.Target>
+              <Button variant="quiet" hasMenu>
+                Insert a field
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              {fields.map(({ key, label }) => (
+                <Menu.Item
+                  key={key}
+                  onClick={() => {
+                    insert(label);
+                  }}
+                >
+                  {label}
+                </Menu.Item>
+              ))}
+            </Menu.Dropdown>
+          </Menu>
+        </div>
       </Fields>
     </Field>
   );
