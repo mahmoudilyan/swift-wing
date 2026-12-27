@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { columnChoiceSchema, findColumnProblems, nameSchema } from '@swift-wing/shared';
 import type { ColumnChoice } from '@swift-wing/shared';
 import { z } from 'zod';
@@ -21,6 +22,7 @@ const columnChoicesSchema = z
 
 const importFormSchema = previewFormSchema.extend({
   name: nameSchema,
+  requestId: z.uuid().default(() => randomUUID()),
   columns: columnChoicesSchema,
 });
 

@@ -50,7 +50,11 @@ export const importPageSchema = z.object({
   rejections: z.array(z.object({ lineNumber: z.number(), reason: z.string() })),
 });
 
-export const errorSchema = z.object({ error: z.string() });
+export const errorSchema = z.object({
+  error: z.string(),
+  code: z.string().optional(),
+  ruleId: z.string().nullable().optional(),
+});
 
 export type ColumnChoice = z.output<typeof columnChoiceSchema>;
 export type ImportPreview = z.output<typeof importPreviewSchema>;

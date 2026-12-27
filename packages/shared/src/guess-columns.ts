@@ -1,10 +1,11 @@
 import { leadFields } from './lead-fields.ts';
 import type { LeadField } from './lead-fields.ts';
 import { foldText, isBlank, readDomain, readEmail, readLinkedinSlug } from './lead-values.ts';
+import { leftOutColumn } from './list-contract.ts';
 import type { ColumnTarget } from './list-contract.ts';
 import { maximumNameLength } from './sheet-contract.ts';
 
-type ExistingColumn = { id: string; name: string; field: LeadField | null };
+export type ExistingColumn = { id: string; name: string; field: LeadField | null };
 
 type ImportedFile = {
   headers: readonly string[];
@@ -49,7 +50,7 @@ const targetsByHeader = new Map<string, ColumnTarget | null>([
   ...(['first', 'last'] as const).flatMap((part) =>
     nameParts[part].map((name) => [name, { kind: 'name_part', part }] as const),
   ),
-  ['why it was left out', null],
+  [foldText(leftOutColumn), null],
 ]);
 
 const valueReaders: { field: LeadField; matches: (value: string) => boolean }[] = [
