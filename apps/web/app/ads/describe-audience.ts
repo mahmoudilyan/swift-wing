@@ -47,7 +47,7 @@ export function describeWays({ email, name, phone }: AudienceMatch) {
 }
 
 export function describeMissingEmails({ targets, withoutEmailCount }: AudienceDetail) {
-  const hasMeta = targets.some(({ platform }) => platform === 'meta');
+  const hasMeta = targets.some(({ isRemoved, platform }) => !isRemoved && platform === 'meta');
   if (!hasMeta || withoutEmailCount === 0) {
     return undefined;
   }
@@ -63,17 +63,18 @@ export function describeMissingEmails({ targets, withoutEmailCount }: AudienceDe
 
 export function findSyncState({ isPaused, list, targets }: AudienceDetail) {
   const isListGone = list === null || list.isDeleted;
+  const kept = targets.filter(({ isRemoved }) => !isRemoved);
   return {
-    canSync:
-      !isPaused && !isListGone && targets.some(({ state }) => !unusableStates.includes(state)),
-    isSyncing: targets.some(({ state }) => state === 'sending'),
+    canSync: !isPaused && !isListGone && kept.some(({ state }) => !unusableStates.includes(state)),
+    isSyncing: kept.some(({ state }) => state === 'sending'),
   };
 }
 
 const requirementsAddress = 'https://support.google.com/adspolicy/answer/6299717';
 
 export type TargetNotice = {
-  platform: AdPlatform;
+  id: string;
+  isRemoved: boolean;
   title: string;
   text: string;
   link: { to: string; words: string } | undefined;
@@ -81,7 +82,7 @@ export type TargetNotice = {
 
 export function listFailureNotices(targets: readonly AudienceTarget[]): TargetNotice[] {
   return targets.flatMap((target) => {
-    const { accountName, failure, platform, state } = target;
+    const { accountName, failure, id, isRemoved, platform, state } = target;
     if (state !== 'failed' || failure === null) {
       return [];
     }
@@ -91,7 +92,8 @@ export function listFailureNotices(targets: readonly AudienceTarget[]): TargetNo
     } as const;
     return [
       {
-        platform,
+        id,
+        isRemoved,
         title: describeTarget(target).words,
         text: describeFailureNotice({ accountName, failure, personName: null, platform }),
         link:

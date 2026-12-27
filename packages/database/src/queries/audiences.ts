@@ -1,6 +1,6 @@
 import type { AdPlatform, AudienceInput, AudienceMatch } from '@swift-wing/shared';
 import { describePermission, googlePermissionLabel, permissionLabel } from '@swift-wing/shared';
-import { and, asc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   audiencePermissions,
@@ -270,6 +270,37 @@ export type ChangedAudience =
   | { status: 'not_found' }
   | { status: 'refused'; problem: Problem };
 
+function isStuckTarget(audienceId: string) {
+  return and(
+    eq(audienceTargets.audienceId, audienceId),
+    isNotNull(audienceTargets.removedAt),
+    isNotNull(audienceTargets.removeFailure),
+    isNull(audienceTargets.goneAt),
+  );
+}
+
+async function takeBackTargets(transaction: Transaction, request: TargetPlatforms) {
+  const { audienceId, platforms } = request;
+  const stuck = await transaction
+    .select()
+    .from(audienceTargets)
+    .where(and(isStuckTarget(audienceId), inArray(audienceTargets.platform, [...platforms])))
+    .orderBy(asc(audienceTargets.id))
+    .for('no key update');
+  const accounts = stuck.length === 0 ? [] : await listAccounts(transaction, request);
+  const targetIds = accounts.flatMap(({ externalAccountId, platform }) => {
+    const target = stuck.findLast(
+      (other) => other.platform === platform && other.externalAccountId === externalAccountId,
+    );
+    return target === undefined ? [] : [target.id];
+  });
+  return transaction
+    .update(audienceTargets)
+    .set({ removedAt: null, removeFailure: null, ...raiseRevision('manual') })
+    .where(inArray(audienceTargets.id, targetIds))
+    .returning({ id: audienceTargets.id, platform: audienceTargets.platform });
+}
+
 async function changeTargets(
   transaction: Transaction,
   { at, ...request }: TargetPlatforms & { at: Date },
@@ -285,12 +316,14 @@ async function changeTargets(
     .set(raiseRevision('manual'))
     .where(isLiveTarget(audienceId))
     .returning({ id: audienceTargets.id, platform: audienceTargets.platform });
+  const leftOut = platforms.filter((name) => kept.every(({ platform }) => platform !== name));
+  const back = await takeBackTargets(transaction, { ...request, platforms: leftOut });
   const added = await takeTargets(transaction, {
     ...request,
-    platforms: platforms.filter((name) => kept.every(({ platform }) => platform !== name)),
+    platforms: leftOut.filter((name) => back.every(({ platform }) => platform !== name)),
   });
   return {
-    targetIds: [...kept.map(({ id }) => id), ...added],
+    targetIds: [...[...kept, ...back].map(({ id }) => id), ...added],
     removedTargetIds: removed.map(({ id }) => id),
   };
 }
@@ -374,6 +407,24 @@ export function requestAudienceSync(
   return database.transaction(async (transaction) => {
     const audience = await lockAudience(transaction, reference);
     return audience && requestTargets(transaction, audience.id);
+  });
+}
+
+export function repeatRemovals(
+  database: Database,
+  { at, ...reference }: AudienceReference & { at: Date },
+): Promise<string[] | undefined> {
+  return database.transaction(async (transaction) => {
+    const audience = await lockAudience(transaction, reference);
+    if (audience === undefined) {
+      return undefined;
+    }
+    const repeated = await transaction
+      .update(audienceTargets)
+      .set({ removedAt: at, removeFailure: null })
+      .where(isStuckTarget(audience.id))
+      .returning({ id: audienceTargets.id });
+    return repeated.map(({ id }) => id);
   });
 }
 

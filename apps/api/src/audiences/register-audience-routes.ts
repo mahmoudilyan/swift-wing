@@ -7,6 +7,7 @@ import {
   listAudiences,
   listAudienceSyncs,
   pauseAudience,
+  repeatRemovals,
   resumeAudience,
 } from '@swift-wing/database';
 import {
@@ -133,6 +134,13 @@ export function registerAudienceRoutes(server: FastifyInstance, options: Audienc
     const input = audienceInputSchema.parse(request.body);
     await saveAudience(options, owner, { ...input, audienceId });
     return reply.code(204).send();
+  });
+
+  server.post('/audiences/:audienceId/removals', async (request, reply) => {
+    const reference = await readReference(request);
+    const targetIds = await repeatRemovals(database, { ...reference, at: access.now() });
+    await signalAudienceRemovals(signalWithStart, requireFound(targetIds, noAudience));
+    return reply.code(202).send();
   });
 
   server.post('/audiences/:audienceId/delete', async (request, reply) => {

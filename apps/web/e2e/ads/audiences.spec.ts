@@ -275,6 +275,29 @@ test('an audience used by an ad can be deleted again', async ({ page, openScenar
   await expect(findRow(page, /Food producers/)).toHaveCount(0);
 });
 
+test('a platform that kept its audience is unticked and can be asked again', async ({
+  page,
+  openScenario,
+}) => {
+  await page.setViewportSize(wide);
+  const { audienceIds } = await openScenario({ hasAudiences: true, changes: ['platform_in_use'] });
+  const address = `/ads/${audienceIds['Freight buyers']}`;
+  await page.goto(`${address}/settings`);
+  await expect(page.getByRole('checkbox', { name: 'LinkedIn' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Meta' })).not.toBeChecked();
+
+  await page.goto(address);
+  const notice = page.getByText(
+    'Meta is using this in an ad. Stop the ad there, then delete it again.',
+  );
+  await expect(notice).toBeVisible();
+  expect(await findWcagViolations(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Delete again' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(page).toHaveURL(address);
+  await expect(page.getByRole('button', { name: 'Sync now' })).toBeVisible();
+});
+
 test('an unknown audience is not found', async ({ page, openScenario }) => {
   await openScenario({ accounts: [] });
   for (const id of ['7f0f6f5e-8f3a-4c39-9f5b-0f5f0f0f0f0f', 'nothing']) {

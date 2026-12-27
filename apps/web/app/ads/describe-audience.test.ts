@@ -20,6 +20,7 @@ const linkedin: AudienceTarget = {
   matched: { count: 312, isExact: true },
   leadCount: 400,
   lastSyncedAt: null,
+  isRemoved: false,
 };
 const meta: AudienceTarget = {
   ...linkedin,

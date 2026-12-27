@@ -41,8 +41,8 @@ export function AudienceFacts({ audience, moments, phoneAction }: AudienceFactsP
       </PanelSection>
       <PanelSection title="Accounts">
         <FactList>
-          {targets.map(({ accountName, platform }) => (
-            <FactRow key={platform} name={platformLabels[platform]}>
+          {targets.map(({ accountName, id: targetId, platform }) => (
+            <FactRow key={targetId} name={platformLabels[platform]}>
               {accountName ?? 'Not connected'}
             </FactRow>
           ))}

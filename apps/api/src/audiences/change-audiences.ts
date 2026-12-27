@@ -103,7 +103,9 @@ function findSyncProblem({ isPaused, list, targets }: State) {
   if (isPaused) {
     return 'Resume the sync first.';
   }
-  const problems = targets.map(({ platform, state }) => stops[state]?.(platformLabels[platform]));
+  const problems = targets
+    .filter(({ isRemoved }) => !isRemoved)
+    .map(({ platform, state }) => stops[state]?.(platformLabels[platform]));
   return problems.includes(undefined) ? undefined : problems[0];
 }
 

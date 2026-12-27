@@ -31,6 +31,7 @@ export type ShownTarget = {
   matched: { count: number; isExact: boolean } | null;
   leadCount: number;
   lastSyncedAt: Date | null;
+  isRemoved: boolean;
 };
 
 export type ShownAudience = {
@@ -132,6 +133,7 @@ function showTarget(facts: TargetFacts): ShownTarget[] {
             },
       leadCount: target.leadCount,
       lastSyncedAt: target.lastSyncedAt,
+      isRemoved: target.removedAt !== null,
     },
   ];
 }

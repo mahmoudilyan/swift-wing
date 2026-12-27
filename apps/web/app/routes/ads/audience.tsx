@@ -30,12 +30,13 @@ import { useMoments } from '../../use-moments.ts';
 import type { Route } from './+types/audience';
 
 const changeFailure = 'We could not change the audience. Check your connection and try again.';
-const intentSchema = z.enum(['sync', 'pause', 'resume', 'delete']);
+const intentSchema = z.enum(['sync', 'pause', 'resume', 'remove', 'delete']);
 type Intent = z.output<typeof intentSchema>;
 const paths: Record<Intent, string> = {
   sync: 'syncs',
   pause: 'pause',
   resume: 'resume',
+  remove: 'removals',
   delete: 'delete',
 };
 
@@ -97,11 +98,14 @@ function useAudienceActions({ isPaused, ...audience }: AudienceDetail) {
     canSync,
     error: isIdle ? fetcher.data?.error : undefined,
     isChangingPause: sent === 'pause' || sent === 'resume',
-    isDeleting: sent === 'delete',
+    isDeleting: sent === 'delete' || sent === 'remove',
     isPaused,
     isSyncing: isSyncing || sent === 'sync',
     deleteAgain: () => {
       send('delete');
+    },
+    removeAgain: () => {
+      send('remove');
     },
     sync: () => {
       send('sync');
@@ -198,6 +202,7 @@ export default function Audience({ loaderData }: Route.ComponentProps) {
           moments={moments}
           isDeleting={actions.isDeleting}
           onDelete={actions.deleteAgain}
+          onRemove={actions.removeAgain}
         />
         <div className={classes['root']}>
           <div className={classes['main']}>

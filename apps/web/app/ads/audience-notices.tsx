@@ -10,6 +10,7 @@ type AudienceNoticesProps = {
   isDeleting: boolean;
   moments: Moments;
   onDelete: () => void;
+  onRemove: () => void;
 };
 
 export function AudienceNotices({
@@ -18,17 +19,18 @@ export function AudienceNotices({
   isDeleting,
   moments,
   onDelete,
+  onRemove,
 }: AudienceNoticesProps) {
   const { id, isDeleted, isPaused, targets } = audience;
   return (
     <>
-      {listFailureNotices(targets).map(({ link, platform, text, title }) => (
+      {listFailureNotices(targets).map(({ id: targetId, isRemoved, link, text, title }) => (
         <Notice
-          key={platform}
+          key={targetId}
           title={title}
           action={
-            isDeleted ? (
-              <Button isBusy={isDeleting} onClick={onDelete}>
+            isRemoved || isDeleted ? (
+              <Button isBusy={isDeleting} onClick={isDeleted ? onDelete : onRemove}>
                 Delete again
               </Button>
             ) : (

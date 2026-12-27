@@ -27,6 +27,7 @@ const changeNames = [
   'meta_signed_out',
   'no_answer',
   'paused',
+  'platform_in_use',
   'sample_data',
   'sending',
   'terms_not_accepted',
@@ -149,6 +150,11 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
       access_token = null, refresh_token = null where workspace_id = $1 and platform = 'meta'`,
   ],
   paused: [`update audiences set paused_at = now() where workspace_id = $1`],
+  platform_in_use: [
+    `update audience_targets set removed_at = now(), remove_failure = 'in_use'
+      from audiences where audiences.id = audience_id and audiences.name = 'Freight buyers'
+      and audience_targets.workspace_id = $1 and platform = 'meta'`,
+  ],
   sample_data: [],
   sending: [
     `update audience_targets set requested_revision = requested_revision + 1

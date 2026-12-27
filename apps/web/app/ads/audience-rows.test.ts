@@ -19,6 +19,7 @@ function target(change: Partial<AudienceTarget>): AudienceTarget {
     matched: null,
     leadCount: 400,
     lastSyncedAt: null,
+    isRemoved: false,
     ...change,
   };
 }

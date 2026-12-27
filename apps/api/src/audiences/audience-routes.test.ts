@@ -395,6 +395,34 @@ test('changes the name, the platforms and the ways of matching', async () => {
   });
 });
 
+test('asks a platform again to delete the audience it kept', async () => {
+  const { connectionIds, listId, send, workspaceId } = await openAds(['linkedin', 'meta']);
+  const body = input({ listId, platforms: ['linkedin', 'meta'] });
+  const id = await create(send, body);
+  await send('POST', `/audiences/${id}/settings`, { ...body, platforms: ['linkedin'] });
+  await query(
+    `update audience_targets set remove_failure = 'in_use'
+     where audience_id = $1 and removed_at is not null`,
+    [id],
+  );
+  expect((await readAudience(send, id)).targets).toMatchObject([
+    { platform: 'linkedin', isRemoved: false },
+    { platform: 'meta', state: 'failed', failure: 'in_use', isRemoved: true },
+  ]);
+  const [connectionId = ''] = connectionIds;
+  await startClosing(database, { workspaceId, connectionId, at: new Date() });
+  expect((await send('POST', `/audiences/${id}/syncs`)).status).toBe(409);
+
+  signals.length = 0;
+  const repeated = await send('POST', `/audiences/${id}/removals`);
+  const other = await openAds();
+  const foreign = await other.send('POST', `/audiences/${id}/removals`);
+
+  expect([repeated.status, foreign.status]).toEqual([202, 404]);
+  expect(signals).toEqual([expect.stringMatching(/^audience-remove-/)]);
+  expect((await readAudience(send, id)).targets).toMatchObject([{ platform: 'linkedin' }]);
+});
+
 test('shows the history in pages, newest first', async () => {
   const { listId, send } = await openAds();
   const id = await create(send, input({ listId }));

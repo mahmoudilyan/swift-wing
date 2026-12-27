@@ -15,6 +15,7 @@ import {
   listAudienceSyncs,
   pauseAudience,
   removeAudienceMember,
+  repeatRemovals,
   requestAudienceSync,
   resumeAudience,
   saveAudienceAnswer,
@@ -286,6 +287,81 @@ test('changing the platforms removes one target and makes another', async () => 
   expect(await changeAudience(database, { ...change, workspaceId: randomUUID() })).toEqual({
     status: 'not_found',
   });
+});
+
+async function makeStuck(list: { workspaceId: string; sheetId: string }) {
+  const { audienceId, targetId } = await make(list, {
+    platforms: ['linkedin', 'google_ads'],
+    hasGooglePermission: true,
+  });
+  const change = {
+    ...describeAudience(list, { platforms: ['google_ads'], hasGooglePermission: true }),
+    audienceId,
+    at,
+  };
+  await changeAudience(database, change);
+  await saveRemoveFailure(database, { targetId, failure: 'in_use' });
+  return { audienceId, change, targetId };
+}
+
+test('a platform that kept its audience is taken back instead of getting a second one', async () => {
+  const list = await createList();
+  const { workspaceId } = list;
+  const { audienceId, change, targetId } = await makeStuck(list);
+  const read = () => findAudience(database, { workspaceId, audienceId, platformsSetUp, at });
+  expect(await read()).toMatchObject({
+    targets: [
+      { id: targetId, state: 'failed', failure: 'in_use', isRemoved: true },
+      { platform: 'google_ads', isRemoved: false },
+    ],
+  });
+
+  const both = await changeAudience(database, { ...change, platforms: ['linkedin', 'google_ads'] });
+
+  expect(both).toMatchObject({ status: 'changed', removedTargetIds: [] });
+  expect(await read()).toMatchObject({
+    targets: [
+      { id: targetId, state: 'sending', failure: null, isRemoved: false },
+      { platform: 'google_ads', isRemoved: false },
+    ],
+  });
+});
+
+test('a platform with another account gets a new audience beside the one it kept', async () => {
+  const list = await createList();
+  const { audienceId, change, targetId } = await makeStuck(list);
+  await database
+    .update(connections)
+    .set({ externalAccountId: 'another' })
+    .where(eq(connections.workspaceId, list.workspaceId));
+
+  await changeAudience(database, { ...change, platforms: ['linkedin', 'google_ads'] });
+
+  const targets = await database
+    .select()
+    .from(audienceTargets)
+    .where(eq(audienceTargets.audienceId, audienceId));
+  const linkedin = targets.filter(({ platform }) => platform === 'linkedin');
+  expect(linkedin).toHaveLength(2);
+  expect(linkedin.find(({ id }) => id === targetId)).toMatchObject({ removeFailure: 'in_use' });
+  expect(linkedin.find(({ id }) => id !== targetId)).toMatchObject({
+    removedAt: null,
+    externalAccountId: 'another',
+  });
+});
+
+test('a platform that kept its audience is asked again to delete it', async () => {
+  const list = await createList();
+  const { workspaceId } = list;
+  const { audienceId, targetId } = await makeStuck(list);
+  const reference = { workspaceId, audienceId, at };
+
+  expect(await repeatRemovals(database, { ...reference, workspaceId: randomUUID() })).toBe(
+    undefined,
+  );
+  expect(await repeatRemovals(database, reference)).toEqual([targetId]);
+  expect(await repeatRemovals(database, reference)).toEqual([]);
+  expect(await readState(workspaceId)).toEqual(['sending']);
 });
 
 test('a deleted audience is gone, and returns when the platform still uses it', async () => {

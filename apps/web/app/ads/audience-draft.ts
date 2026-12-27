@@ -55,9 +55,13 @@ export function startDraft(listId: string | null): AudienceDraft {
   };
 }
 
+export function listKeptPlatforms(targets: AudienceDetail['targets']) {
+  return targets.filter(({ isRemoved }) => !isRemoved).map(({ platform }) => platform);
+}
+
 export function readDraft({ list, match, name, targets }: AudienceDetail): AudienceDraft {
   const listId = list?.id ?? null;
-  const consent = { listId, match, platforms: targets.map(({ platform }) => platform) };
+  const consent = { listId, match, platforms: listKeptPlatforms(targets) };
   return {
     listId,
     name,

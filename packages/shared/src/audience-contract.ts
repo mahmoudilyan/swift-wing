@@ -50,6 +50,7 @@ export const audienceTargetSchema = z.object({
   matched: z.object({ count, isExact: z.boolean() }).nullable(),
   leadCount: count,
   lastSyncedAt: time.nullable(),
+  isRemoved: z.boolean(),
 });
 export type AudienceTarget = z.output<typeof audienceTargetSchema>;
 

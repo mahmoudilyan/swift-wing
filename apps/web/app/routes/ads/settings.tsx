@@ -7,7 +7,7 @@ import { CrumbLink, Page, PageBar } from '@swift-wing/ui';
 import { useState } from 'react';
 import { data, Link, Outlet, redirect } from 'react-router';
 import { z } from 'zod';
-import { readDraft } from '../../ads/audience-draft.ts';
+import { listKeptPlatforms, readDraft } from '../../ads/audience-draft.ts';
 import { FixedList } from '../../ads/audience-fields.tsx';
 import { AudienceFormPage, FixedListName } from '../../ads/audience-form.tsx';
 import { requireAudienceId } from '../../ads/audience-id.server.ts';
@@ -84,7 +84,7 @@ export default function AudienceSettings({ actionData, loaderData }: Route.Compo
     answer: actionData,
     context: {
       accounts: platforms,
-      kept: targets.map(({ platform }) => platform),
+      kept: listKeptPlatforms(targets),
       lists,
       names: names.filter((other) => other !== name),
     },

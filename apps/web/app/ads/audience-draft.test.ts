@@ -1,6 +1,13 @@
 import type { AudienceDetail, PlatformConnection } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
-import { checkValues, readDraft, readValues, startDraft, suggestName } from './audience-draft.ts';
+import {
+  checkValues,
+  listKeptPlatforms,
+  readDraft,
+  readValues,
+  startDraft,
+  suggestName,
+} from './audience-draft.ts';
 import type { AudienceDraft, DraftContext } from './audience-draft.ts';
 
 const listId = '0193b4c0-0000-7000-8000-000000000001';
@@ -73,6 +80,7 @@ const detail: AudienceDetail = {
     matched: null,
     leadCount: 0,
     lastSyncedAt: null,
+    isRemoved: false,
   })),
   match: { name: true, email: true, phone: false },
   isPaused: false,
@@ -99,6 +107,21 @@ test('settings keep a platform that signed out, and ask again only for something
   expect(changed({ match: { name: false, email: true, phone: false } })).toBe(true);
   expect(changed({ platforms: { meta: true } })).toBe(false);
   expect(changed({ match: { name: true, email: true, phone: true } })).toBe(false);
+});
+
+test('a platform that kept its audience after it was taken off starts unticked', () => {
+  const targets = detail.targets.map((target) => ({
+    ...target,
+    isRemoved: target.platform === 'google_ads',
+  }));
+  const draft = readDraft({ ...detail, targets });
+  const accounts = [account('linkedin'), account('google_ads')];
+  const settings: DraftContext = { ...context, accounts, kept: listKeptPlatforms(targets) };
+  expect(readValues(draft, settings).platforms).toEqual(['linkedin']);
+  expect(readValues({ ...draft, platforms: { google_ads: true } }, settings)).toMatchObject({
+    hasPermission: false,
+    hasGooglePermission: false,
+  });
 });
 
 test('a taken name gets the next free number and stays short enough', () => {

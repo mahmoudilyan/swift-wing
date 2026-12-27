@@ -139,6 +139,7 @@ export {
   createAudience,
   deleteAudience,
   pauseAudience,
+  repeatRemovals,
   requestAudienceSync,
   resumeAudience,
 } from './queries/audiences.ts';
