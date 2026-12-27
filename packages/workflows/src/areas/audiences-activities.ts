@@ -29,7 +29,7 @@ export function createAudienceTools({
   return { access, database, log, signalWithStart };
 }
 
-function createAudienceActivities(tools: AudienceTools): AudienceActivities {
+export function createAudienceActivities(tools: AudienceTools): AudienceActivities {
   const { access, database } = tools;
   return {
     beginAudienceSync: (targetId) =>
