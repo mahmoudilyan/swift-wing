@@ -1,4 +1,11 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+
+const environmentFile = join(import.meta.dirname, '.env.local');
+if (existsSync(environmentFile)) {
+  process.loadEnvFile(environmentFile);
+}
 
 const baseURL = 'http://127.0.0.1:4317';
 
@@ -9,8 +16,17 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [
-    { name: 'light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' } },
-    { name: 'dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' } },
+    { name: 'clerk', testMatch: 'clerk.setup.ts' },
+    {
+      name: 'light',
+      dependencies: ['clerk'],
+      use: { ...devices['Desktop Chrome'], colorScheme: 'light' },
+    },
+    {
+      name: 'dark',
+      dependencies: ['clerk'],
+      use: { ...devices['Desktop Chrome'], colorScheme: 'dark' },
+    },
   ],
   webServer: {
     command: 'pnpm run start',

@@ -84,6 +84,7 @@ describe('kebab-case', () => {
     'tooling/sample-file.js',
     'design/sample-file.json',
     'design/sample-file.md',
+    'design/2026-12-26-sample.md',
     '.github/sample-file.yml',
   ])('accepts %s', async (filePath) => {
     await expect(lint('', filePath)).resolves.toEqual([]);

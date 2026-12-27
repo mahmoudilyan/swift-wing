@@ -9,6 +9,7 @@ import { maxFileLines } from './tooling/eslint-rules/max-file-lines.ts';
 import { noComments } from './tooling/eslint-rules/no-comments.ts';
 
 const scripts = ['**/*.{cjs,cts,js,jsx,mjs,mts,ts,tsx}'];
+const kebabCase = '?(.)+([a-z0-9])*(-+([a-z0-9]))';
 const styles = ['**/*.css'];
 const documents = ['**/*.{elyx,html,json,svg,yaml,yml}', '**/!(README|pull_request_template).md'];
 
@@ -81,13 +82,10 @@ export default defineConfig([
     rules: {
       'check-file/filename-naming-convention': [
         'error',
-        { '**/*': 'KEBAB_CASE' },
+        { '**/*': kebabCase },
         { ignoreMiddleExtensions: true },
       ],
-      'check-file/folder-naming-convention': [
-        'error',
-        { '**/': '?(.)+([a-z])*([a-z0-9])*(-+([a-z0-9]))' },
-      ],
+      'check-file/folder-naming-convention': ['error', { '**/': kebabCase }],
     },
   },
 ]);

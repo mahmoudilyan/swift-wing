@@ -14,6 +14,7 @@
     "typegen": "react-router typegen"
   },
   "dependencies": {
+    "@clerk/react-router": "catalog:",
     "@mantine/core": "catalog:",
     "@mantine/hooks": "catalog:",
     "@react-router/node": "catalog:",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
+    "@clerk/testing": "catalog:",
     "@playwright/test": "catalog:",
     "@react-router/dev": "catalog:",
     "@types/node": "catalog:",
