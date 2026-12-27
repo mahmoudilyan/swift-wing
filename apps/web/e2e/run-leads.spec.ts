@@ -59,7 +59,7 @@ test('finds the work emails of a list and shows what the run used', async ({ pag
   await expect(inspector).toContainText(/Total\d+ credits?/u);
 
   await page.getByRole('link', { name: 'Run history' }).click();
-  await page.getByRole('row').filter({ hasText: name }).getByRole('link').click();
+  await page.getByRole('row').filter({ hasText: name }).first().getByRole('link').click();
   const run = page.getByRole('complementary', { name: 'Work email' });
   await expect(run).toContainText('Results for 4 leads');
   await expect(run).toContainText('Found2');

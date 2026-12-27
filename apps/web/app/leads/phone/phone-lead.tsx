@@ -1,6 +1,6 @@
 import type { LeadDetail, ListColumn } from '@swift-wing/shared';
 import { Button, FactList, FactRow, IconButton, Menu, PageBar } from '@swift-wing/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { formatNumber } from '../../format-count.ts';
 import { nameLead, readCell, readField, readValue } from '../describe-cell.ts';
 import { useList } from '../list-context.tsx';
@@ -79,11 +79,12 @@ function describeResult({ value, note }: ReturnType<typeof describeLookup>, isFo
 
 function Lookup({ column, detail, onChanged }: PhoneLeadProps & { column: ListColumn }) {
   const { lead } = detail;
+  const id = useId();
   const view = describeLookup(detail, column);
   const { isLive } = useList().state.head;
   return (
-    <section className={classes['section']}>
-      <h3 className={classes['sectionTitle']}>{`${column.name} lookup`}</h3>
+    <section aria-labelledby={id} className={classes['section']}>
+      <h3 id={id} className={classes['sectionTitle']}>{`${column.name} lookup`}</h3>
       <FactList>
         <FactRow name="Result">{describeResult(view, readValue(lead, column) !== '')}</FactRow>
         {listFacts(view.lookup).map(({ isTotal, name, value }) => (
