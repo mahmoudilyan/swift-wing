@@ -43,16 +43,17 @@ function listOutputs(database: Database, sheetId: string) {
 }
 
 function countResults(database: Database, sheetId: string, columnIds: string[]) {
-  const held = sql`exists (select 1 from ${runCells}
+  const isActive = sql`exists (select 1 from ${runCells}
     where ${runCells.rowId} = ${enrichedCells.rowId}
-      and ${runCells.heldColumnId} = ${enrichedCells.columnId})`;
+      and ${runCells.heldColumnId} = ${enrichedCells.columnId}
+      and ${runCells.status} in ('queued', 'running'))`;
   return database
     .select({
       columnId: enrichedCells.columnId,
       total: count(),
       found: sql`count(*) filter (where ${enrichedCells.status} = 'found')`.mapWith(Number),
       failed:
-        sql`count(*) filter (where ${enrichedCells.status} = 'error' and ${enrichedCells.editedAt} is null and not ${held})`.mapWith(
+        sql`count(*) filter (where ${enrichedCells.status} = 'error' and ${enrichedCells.editedAt} is null and not ${isActive})`.mapWith(
           Number,
         ),
     })
