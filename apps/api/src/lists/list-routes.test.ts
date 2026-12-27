@@ -93,7 +93,7 @@ test('starts filling a list with found people, and shows how far it is', async (
     company: 'Acme',
     linkedinUrl: 'https://www.linkedin.com/in/ada',
     industry: '',
-    companySize: null,
+    companySize: '',
   };
   const page = { branch: 0, page: 1, branchCount: 1, people: [person], isLast: false };
   await savePeoplePage(database, { buildId, ...page });

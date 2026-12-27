@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { LeadField } from '@swift-wing/shared';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
   addToDoNotContact,
@@ -72,7 +72,7 @@ test('fills a new list page by page, and charges only the people it added', asyn
     job_title: 'CEO',
     company: 'Company 1',
     industry: 'machinery',
-    company_size: '201',
+    company_size: '201-500',
     linkedin_url: 'https://www.linkedin.com/in/person-1',
   });
   expect((await listColumns(database, listId)).map(({ field }) => field)).toEqual([
@@ -85,7 +85,8 @@ test('fills a new list page by page, and charges only the people it added', asyn
     'company_size',
     'linkedin_url',
   ] satisfies LeadField[]);
-  expect(await database.$count(leads, eq(leads.sheetId, listId))).toBe(5);
+  const isStoredFromSize = and(eq(leads.sheetId, listId), eq(leads.companySize, 201));
+  expect(await database.$count(leads, isStoredFromSize)).toBe(5);
   const credits = await findCredits(database, { workspaceId, month: december });
   expect(credits?.searchSpentMicros).toBe(5000);
 });

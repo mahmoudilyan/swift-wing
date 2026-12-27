@@ -79,7 +79,7 @@ const cellReaders: Partial<Record<LeadField, (person: FoundPerson) => string>> =
   job_title: ({ jobTitle }) => jobTitle,
   company: ({ company }) => company,
   industry: ({ industry }) => industry,
-  company_size: ({ companySize }) => (companySize === null ? '' : String(companySize)),
+  company_size: ({ companySize }) => companySize,
   linkedin_url: ({ linkedinUrl }) => linkedinUrl,
 };
 

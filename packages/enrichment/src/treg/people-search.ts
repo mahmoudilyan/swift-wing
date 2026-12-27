@@ -51,7 +51,7 @@ function readPerson(lead: z.output<typeof leadSchema>): FoundPerson | null {
         company: pickText(lead.companyName, lead.organization_name),
         linkedinUrl: readLinkedinSlug(linkedinUrl) === undefined ? '' : linkedinUrl,
         industry: pickText(lead.industry, lead.organization_industry),
-        companySize: readCompanySize(companySize) ?? null,
+        companySize: readCompanySize(companySize) === undefined ? '' : companySize.trim(),
       };
 }
 
