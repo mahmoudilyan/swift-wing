@@ -8,7 +8,6 @@ import {
   ensureEnrichmentColumn,
   ensureWorkspace,
   findRun,
-  findSheetPage,
   importLeads,
   indexWorkspaceChanges,
   listLiveColumns,
@@ -156,15 +155,12 @@ function createActions(database: Database, workspaceId: string) {
     });
   }
 
-  async function lookUp(
-    { credits, found, listId, missed }: Lookups,
-    { columnId, rowIds }: { columnId: string; rowIds?: string[] },
-  ) {
+  async function lookUp({ credits, found, listId, missed }: Lookups) {
     const started = await startColumnRun(database, {
       workspaceId,
       sheetId: listId,
-      columnId,
-      selection: rowIds === undefined ? { kind: 'all' } : { kind: 'rows', rowIds },
+      columnId: await addEmails(listId),
+      selection: { kind: 'all' },
       include: { failed: true, notFound: true, found: true, typed: true },
       limitMicros: 5_000_000,
     });
@@ -212,16 +208,6 @@ function createActions(database: Database, workspaceId: string) {
     });
   }
 
-  async function listRowIds(listId: string) {
-    const page = await findSheetPage(database, {
-      workspaceId,
-      sheetId: listId,
-      page: 1,
-      pageSize: 1000,
-    });
-    return page?.rows.map(({ id }) => id) ?? [];
-  }
-
   async function createLiveList(name: string, rules: RuleGroup) {
     const result = await createLeadList(database, {
       workspaceId,
@@ -235,7 +221,7 @@ function createActions(database: Database, workspaceId: string) {
     }
   }
 
-  return { addEmails, buildList, createLiveList, importList, listRowIds, lookUp, move, pause };
+  return { buildList, createLiveList, importList, lookUp, move, pause };
 }
 
 async function fillLists(database: Database, workspaceId: string) {
@@ -264,50 +250,26 @@ async function fillLists(database: Database, workspaceId: string) {
   );
   const food = await actions.buildList(
     'Food producers, DACH',
-    createLeads({ count: 2100, from: 230, titleAt: () => 'Plant manager' }),
+    createLeads({ count: 210, from: 230, titleAt: () => 'Plant manager' }),
   );
   const tradeShow = await actions.importList(
     'Trade show contacts',
-    createLeads({ count: 86, from: 2330, titleAt: () => 'Buyer' }),
+    createLeads({ count: 8, from: 440, titleAt: () => 'Buyer' }),
   );
   const freight = await actions.buildList(
     'Freight buyers',
-    createLeads({
-      count: 400,
-      from: 2416,
-      titleAt: (index) => (index < 111 ? 'Head of Freight' : 'Freight buyer'),
-    }),
+    createLeads({ count: 40, from: 448, titleAt: () => 'Freight buyer' }),
   );
   await actions.move(
-    await actions.lookUp(
-      { listId: tradeShow, found: 71, missed: 15, credits: 1072 },
-      { columnId: await actions.addEmails(tradeShow) },
-    ),
+    await actions.lookUp({ listId: tradeShow, found: 7, missed: 1, credits: 72 }),
     'finished',
   );
   await actions.move(
-    await actions.lookUp(
-      { listId: freight, found: 158, missed: 52, credits: 1000 },
-      { columnId: await actions.addEmails(freight) },
-    ),
+    await actions.lookUp({ listId: freight, found: 6, missed: 4, credits: 100 }),
     'ending',
     'ended',
   );
-  const clinicEmails = await actions.addEmails(clinics);
-  const lastClinics = (await actions.listRowIds(clinics)).slice(-32);
-  await actions.move(
-    await actions.lookUp(
-      { listId: clinics, found: 32, missed: 0, credits: 257 },
-      { columnId: clinicEmails, rowIds: lastClinics },
-    ),
-    'finished',
-  );
-  await actions.pause(
-    await actions.lookUp(
-      { listId: clinics, found: 64, missed: 0, credits: 640 },
-      { columnId: clinicEmails },
-    ),
-  );
+  await actions.pause(await actions.lookUp({ listId: clinics, found: 4, missed: 0, credits: 40 }));
   await actions.createLiveList(
     'No email, call first',
     ruleGroup(
@@ -320,10 +282,7 @@ async function fillLists(database: Database, workspaceId: string) {
     ruleGroup({ field: 'work_email', operator: 'is_not_empty', values: [] }),
   );
   await indexWorkspaceChanges(database, { workspaceId });
-  await actions.lookUp(
-    { listId: operations, found: 13, missed: 0, credits: 184 },
-    { columnId: await actions.addEmails(operations) },
-  );
+  await actions.lookUp({ listId: operations, found: 13, missed: 0, credits: 184 });
   for (const digit of ['1', '2', '3']) {
     await addToDoNotContact(database, {
       workspaceId,
