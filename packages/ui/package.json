@@ -8,13 +8,14 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "default": "./src/index.ts"
     },
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./fonts/*": "./src/fonts/*"
   },
   "files": [
     "dist",
-    "src/styles.css"
+    "src"
   ],
   "scripts": {
     "build": "tsc --project tsconfig.build.json",

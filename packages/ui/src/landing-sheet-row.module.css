@@ -1,0 +1,90 @@
+.sheet {
+  width: 77.5rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  background-color: var(--sw-color-paper);
+  color: var(--sw-color-ink);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  table-layout: fixed;
+}
+
+.header > *,
+.row > * {
+  box-sizing: border-box;
+  height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-right: 1px solid var(--sw-color-rule);
+  border-bottom: 1px solid var(--sw-color-rule);
+  overflow: hidden;
+  font-weight: 400;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header > *:last-child,
+.row > *:last-child {
+  border-right: 0;
+}
+
+.header > * {
+  height: 3rem;
+  background-color: var(--sw-color-sky-line);
+  font-weight: 600;
+}
+
+.header > :nth-child(1) {
+  width: 3.5rem;
+}
+
+.header > :nth-child(2) {
+  width: 13.75rem;
+}
+
+.header > :nth-child(3) {
+  width: 13.125rem;
+}
+
+.header > :nth-child(4) {
+  width: 18.125rem;
+}
+
+.header > :nth-child(5) {
+  width: 14.375rem;
+}
+
+.header > :nth-child(6) {
+  width: 14.625rem;
+}
+
+.row > .number {
+  padding: 0;
+  background-color: var(--sw-color-sky-pale);
+  color: var(--sw-color-ink-soft);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.row > .company {
+  font-weight: 500;
+}
+
+.row > .domain {
+  color: var(--sw-color-ink-soft);
+}
+
+.row[data-state='active'] > .number {
+  background-color: var(--sw-color-dusk);
+  color: var(--sw-color-ink);
+  font-weight: 600;
+}
+
+.row[data-state='active'] > .email {
+  background-color: var(--sw-color-dusk-pale);
+  font-weight: 500;
+  outline: 3px solid var(--sw-color-dusk);
+  outline-offset: -3px;
+}

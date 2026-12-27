@@ -1,0 +1,100 @@
+:root {
+  --sw-color-sky-high: #1864ab;
+  --sw-color-sky: #1971c2;
+  --sw-color-sky-mid: #339af0;
+  --sw-color-sky-low: #a5d8ff;
+  --sw-color-sky-line: #d0ebff;
+  --sw-color-sky-pale: #edf6fe;
+  --sw-color-paper: #ffffff;
+  --sw-color-ink: #0b2239;
+  --sw-color-ink-soft: #48607a;
+  --sw-color-rule: #d3dfea;
+  --sw-color-rule-soft: #e6ecf2;
+  --sw-color-wash: #f5f8fb;
+  --sw-color-dusk: #ffb86b;
+  --sw-color-dusk-pale: #ffebd6;
+  --sw-color-dusk-deep: #ffa64d;
+  --sw-color-dusk-deeper: #f39639;
+  --sw-color-night: #0a1c31;
+  --sw-color-night-raised: #15304e;
+  --sw-color-night-line: #2c4a6c;
+  --sw-color-on-sky-soft: #dceeff;
+  --sw-color-on-night-soft: #afc4da;
+  --sw-color-miss: #b93a1e;
+  --sw-color-match: #0d7349;
+  --sw-color-miss-on-night: #ff9478;
+  --sw-color-overlay: rgb(10 28 49 / 48%);
+  --sw-color-paper-veil: rgb(255 255 255 / 12%);
+
+  --sw-status-failed: var(--sw-color-miss);
+  --sw-state-hover: var(--sw-color-wash);
+  --sw-state-pressed: var(--sw-color-rule-soft);
+  --sw-state-selected: var(--sw-color-sky-pale);
+  --sw-state-focus: var(--sw-color-sky);
+  --sw-state-disabled: #8597a9;
+  --sw-state-primary: var(--sw-color-dusk);
+  --sw-state-primary-hover: var(--sw-color-dusk-deep);
+  --sw-state-primary-pressed: var(--sw-color-dusk-deeper);
+
+  --sw-space-xs: 0.25rem;
+  --sw-space-s: 0.5rem;
+  --sw-space-m: 0.75rem;
+  --sw-space-l: 1rem;
+  --sw-space-xl: 1.5rem;
+
+  --sw-size-icon: 1rem;
+  --sw-size-badge-icon: 0.875rem;
+  --sw-size-control: 2rem;
+  --sw-size-action: 2rem;
+  --sw-size-form: 2.5rem;
+  --sw-size-row: 2rem;
+  --sw-size-header-row: 2.25rem;
+  --sw-size-bar: 3.25rem;
+  --sw-size-title-bar: 3.75rem;
+  --sw-size-step-row: 4.5rem;
+  --sw-size-step-gap: 3.5rem;
+  --sw-size-marker: 1.5rem;
+  --sw-size-side-nav: 13rem;
+  --sw-size-phone-bar: 3.5rem;
+  --sw-size-phone-tabs: 4rem;
+  --sw-size-panel: 21.25rem;
+
+  --sw-radius-badge: 3px;
+  --sw-radius-control: 6px;
+  --sw-radius-dialog: 8px;
+
+  --sw-column-number: 2.75rem;
+  --sw-column-lead-name: 10rem;
+  --sw-column-company: 11rem;
+  --sw-column-job-title: 13rem;
+  --sw-column-work-email: 19rem;
+  --sw-column-phone: 15.75rem;
+  --sw-column-cost: 5.5rem;
+
+  --sw-step-column-in-use: 5.5rem;
+  --sw-step-column-move-on: 13.5rem;
+
+  --sw-font-text: 'Special Gothic', system-ui, sans-serif;
+  --sw-font-display: 'Special Gothic Expanded One', 'Special Gothic', sans-serif;
+  --sw-font-mono: 'DM Mono', ui-monospace, monospace;
+  --sw-text-field: 0.875rem;
+
+  --sw-shadow-raised: 0 2px 8px rgb(11 34 57 / 16%);
+  --sw-shadow-card: -6px 34px 26px rgb(11 34 57 / 28%);
+  --sw-transition: background-color 100ms, border-color 100ms;
+}
+
+@media (max-width: 47.99em) {
+  :root {
+    --sw-size-control: 2.75rem;
+    --sw-size-action: 3rem;
+    --sw-size-form: 3rem;
+    --sw-text-field: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sw-transition: none;
+  }
+}

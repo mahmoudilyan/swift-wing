@@ -1,0 +1,20 @@
+.root {
+  display: block;
+  flex-shrink: 0;
+}
+
+.root[data-spinning] {
+  animation: turn 1s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root[data-spinning] {
+    animation: none;
+  }
+}

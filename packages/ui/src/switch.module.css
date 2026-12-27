@@ -1,0 +1,105 @@
+.root {
+  display: inline-flex;
+}
+
+.body {
+  display: flex;
+  align-items: center;
+  min-height: 1.5rem;
+  cursor: pointer;
+}
+
+.track {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 2rem;
+  min-width: 0;
+  height: 1.125rem;
+  margin: 0;
+  border: 1px solid var(--sw-color-ink-soft);
+  border-radius: var(--sw-radius-control);
+  background-color: var(--sw-color-paper);
+  cursor: pointer;
+  transition: var(--sw-transition);
+}
+
+.thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  box-sizing: border-box;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0;
+  border-radius: var(--sw-radius-badge);
+  background-color: var(--sw-color-ink-soft);
+  transition: left 100ms;
+}
+
+.input:checked + .track {
+  border-color: var(--sw-color-ink);
+  background-color: var(--sw-color-ink);
+}
+
+.input:checked + .track > .thumb {
+  left: 16px;
+  background-color: var(--sw-color-paper);
+}
+
+@media (hover: hover) {
+  .body:hover .input:not(:disabled) + .track {
+    border-color: var(--sw-color-ink);
+  }
+}
+
+.input:focus-visible + .track {
+  outline: 2px solid var(--sw-state-focus);
+  outline-offset: 0;
+}
+
+.trackLabel {
+  display: none;
+}
+
+.labelWrapper {
+  line-height: 1.3;
+}
+
+.label {
+  display: block;
+  padding: 0 0 0 var(--sw-space-s);
+  color: var(--sw-color-ink-soft);
+  cursor: inherit;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.input:checked ~ .labelWrapper .label {
+  color: var(--sw-color-ink);
+}
+
+.body:has(.input:disabled) {
+  cursor: not-allowed;
+}
+
+.input:disabled + .track {
+  border-color: var(--sw-color-rule);
+  background-color: var(--sw-color-wash);
+  cursor: inherit;
+}
+
+.input:disabled + .track > .thumb {
+  background-color: var(--sw-state-disabled);
+}
+
+.input:disabled ~ .labelWrapper .label {
+  color: var(--sw-state-disabled);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb {
+    transition: none;
+  }
+}

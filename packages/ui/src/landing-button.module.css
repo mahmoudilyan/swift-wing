@@ -1,0 +1,61 @@
+.root {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 3.375rem;
+  padding: 0 1.625rem;
+  border: 0;
+  border-radius: var(--sw-radius-control);
+  background-color: var(--sw-state-primary);
+  color: var(--sw-color-ink);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: var(--sw-transition);
+  white-space: nowrap;
+}
+
+.root[data-variant='outline'] {
+  padding: 0 calc(1.625rem - 1.5px);
+  border: 1.5px solid var(--sw-color-on-sky-soft);
+  background-color: transparent;
+  color: var(--sw-color-paper);
+}
+
+.root[data-variant='paper'] {
+  height: 2.625rem;
+  padding: 0 1.25rem;
+  background-color: var(--sw-color-paper);
+  color: var(--sw-color-sky-high);
+  font-size: 1rem;
+}
+
+@media (hover: hover) {
+  .root:hover {
+    background-color: var(--sw-state-primary-hover);
+  }
+
+  .root[data-variant='outline']:hover {
+    background-color: var(--sw-color-paper-veil);
+  }
+
+  .root[data-variant='paper']:hover {
+    background-color: var(--sw-color-sky-pale);
+  }
+}
+
+.root:active {
+  background-color: var(--sw-state-primary-pressed);
+}
+
+.root[data-variant='outline']:active {
+  background-color: var(--sw-color-paper-veil);
+}
+
+.root[data-variant='paper']:active {
+  background-color: var(--sw-color-sky-line);
+}

@@ -1,0 +1,47 @@
+.root {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--sw-radius-badge);
+  background-color: transparent;
+  color: var(--sw-color-ink-soft);
+  cursor: pointer;
+  transition: var(--sw-transition);
+}
+
+.root[data-size='phone'] {
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--sw-radius-control);
+  color: var(--sw-color-ink);
+}
+
+@media (hover: hover) {
+  .root:hover {
+    background-color: var(--sw-state-hover);
+    color: var(--sw-color-ink);
+  }
+}
+
+.root:active,
+.root[aria-expanded='true'] {
+  background-color: var(--sw-state-pressed);
+  color: var(--sw-color-ink);
+}
+
+.root:focus-visible {
+  outline-offset: -2px;
+}
+
+.root[data-disabled] {
+  background-color: transparent;
+  color: var(--sw-state-disabled);
+  cursor: not-allowed;
+}

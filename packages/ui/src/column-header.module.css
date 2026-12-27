@@ -1,0 +1,113 @@
+.root {
+  box-sizing: border-box;
+  height: var(--sw-size-header-row);
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--sw-color-rule-soft);
+  border-bottom: 1px solid var(--sw-color-rule-soft);
+  background-color: var(--sw-color-paper);
+  color: var(--sw-color-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.root:last-child {
+  border-right: 0;
+}
+
+.content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sw-space-s);
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(var(--sw-size-header-row) - 1px);
+  margin: 0;
+  padding: 0 var(--sw-space-m);
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+
+button.content {
+  cursor: pointer;
+  transition: var(--sw-transition);
+}
+
+.root[data-align='end'] .content {
+  justify-content: flex-end;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-s);
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.root[aria-sort] .name {
+  color: var(--sw-color-ink);
+}
+
+.progress {
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.arrow {
+  display: none;
+}
+
+.content:is(:focus-visible, [data-open]) .arrow {
+  display: block;
+}
+
+.sort {
+  color: var(--sw-color-ink);
+}
+
+.sort[data-sort='descending'] {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) {
+  button.content:hover {
+    background-color: var(--sw-state-hover);
+  }
+
+  button.content:hover .arrow {
+    display: block;
+  }
+}
+
+button.content:is(:active, [data-open]) {
+  background-color: var(--sw-state-pressed);
+}
+
+.content:focus-visible,
+.root:focus-visible {
+  outline-offset: -2px;
+}
+
+.root[data-look='night'] {
+  --sw-state-focus: var(--sw-color-on-night-soft);
+
+  border-right: 0;
+  border-bottom-color: var(--sw-color-night-line);
+  background-color: var(--sw-color-night);
+  color: var(--sw-color-paper);
+}

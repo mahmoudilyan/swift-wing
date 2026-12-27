@@ -1,0 +1,113 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: var(--sw-size-panel);
+  height: 100%;
+  border-left: 1px solid var(--sw-color-rule);
+  background-color: var(--sw-color-paper);
+  color: var(--sw-color-ink);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sw-space-s);
+  padding: var(--sw-space-l) var(--sw-space-l) var(--sw-space-m);
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-xs);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--sw-color-ink-soft);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.footer {
+  flex-shrink: 0;
+  padding: var(--sw-space-l);
+  border-top: 1px solid var(--sw-color-rule-soft);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-s);
+  padding: var(--sw-space-l);
+  border-top: 1px solid var(--sw-color-rule-soft);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+@media (max-width: 63.99em) {
+  .root {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    width: 100%;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 47.99em) {
+  .root {
+    position: fixed;
+    z-index: 100;
+    height: auto;
+  }
+
+  .header {
+    align-items: center;
+    min-height: var(--sw-size-phone-bar);
+    box-sizing: border-box;
+    padding: var(--sw-space-xs) var(--sw-space-xs) var(--sw-space-xs) var(--sw-space-l);
+    border-bottom: 1px solid var(--sw-color-rule-soft);
+  }
+
+  .title {
+    font-size: 1.25rem;
+  }
+
+  .close > * {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .body > .section:first-child {
+    border-top: 0;
+  }
+
+  .footer {
+    padding-bottom: calc(var(--sw-space-l) + env(safe-area-inset-bottom));
+  }
+}

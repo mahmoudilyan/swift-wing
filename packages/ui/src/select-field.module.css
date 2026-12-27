@@ -1,0 +1,108 @@
+.input {
+  cursor: pointer;
+}
+
+.input[data-look] {
+  padding-right: calc(var(--sw-space-m) + 1.5rem);
+}
+
+.input[data-look='toolbar']:not(:focus, [aria-invalid='true']) {
+  border-color: var(--sw-color-rule);
+}
+
+@media (hover: hover) {
+  .input[data-look='toolbar']:not(:focus, :disabled, [aria-invalid='true']):hover {
+    border-color: var(--sw-color-ink-soft);
+  }
+}
+
+.input[data-look='night'] {
+  --sw-state-focus: var(--sw-color-on-night-soft);
+
+  border-color: var(--sw-color-night-line);
+  background-color: var(--sw-color-night-raised);
+  color: var(--sw-color-paper);
+}
+
+.input[data-look='night']::placeholder {
+  color: var(--sw-color-on-night-soft);
+}
+
+.input[data-look='cell'] {
+  height: var(--sw-size-row);
+  padding-left: var(--sw-space-m);
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+
+.input[data-look='cell'][data-muted] {
+  color: var(--sw-color-ink-soft);
+}
+
+.input[data-look='cell']:disabled {
+  color: var(--sw-state-disabled);
+}
+
+.section {
+  width: auto;
+  padding-right: var(--sw-space-m);
+  color: var(--sw-color-ink-soft);
+}
+
+.input[data-look='night'] ~ .section {
+  color: var(--sw-color-on-night-soft);
+}
+
+.input:disabled ~ .section {
+  color: var(--sw-state-disabled);
+}
+
+.dropdown {
+  padding: var(--sw-space-xs);
+  border: 1px solid var(--sw-color-rule);
+  border-radius: var(--sw-radius-control);
+  background-color: var(--sw-color-paper);
+  box-shadow: var(--sw-shadow-raised);
+}
+
+.options {
+  color: var(--sw-color-ink);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sw-space-s);
+  min-height: 2rem;
+  padding: 0 var(--sw-space-s);
+  border-radius: var(--sw-radius-badge);
+  background-color: transparent;
+  color: var(--sw-color-ink);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.option:is(:hover, [data-combobox-selected]) {
+  background-color: var(--sw-state-hover);
+}
+
+.option[data-combobox-disabled] {
+  background-color: transparent;
+  color: var(--sw-state-disabled);
+  opacity: 1;
+}
+
+.empty {
+  padding: var(--sw-space-s);
+  color: var(--sw-color-ink-soft);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+@media (max-width: 47.99em) {
+  .option {
+    min-height: 2.75rem;
+  }
+}

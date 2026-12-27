@@ -1,0 +1,28 @@
+.root {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+  border-top: 1px solid var(--sw-color-rule-soft);
+  background-color: var(--sw-color-paper);
+}
+
+.root[data-row-size='tall'] {
+  --sw-size-row: 3rem;
+}
+
+.root:focus-visible {
+  outline-offset: -2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+@media (max-width: 47.99em) {
+  .root:not([data-on-phones]) {
+    display: none;
+  }
+}

@@ -1,0 +1,27 @@
+.box {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-xs);
+  cursor: text;
+}
+
+.amount {
+  box-sizing: content-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.unit {
+  color: var(--sw-color-ink-soft);
+}
+
+.box[data-disabled] .unit {
+  color: inherit;
+}
