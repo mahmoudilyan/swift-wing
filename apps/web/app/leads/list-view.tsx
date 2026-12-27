@@ -85,7 +85,7 @@ export function ListView({ loaded }: { loaded: LoadedList }) {
           <div className={classes['body']}>
             <LeadGrid
               hasPanel={hasPanel}
-              runColumnId={runColumnId}
+              shownColumnId={isLeadOpen ? searchParams.get('column') : runColumnId}
               menu={menu}
               onOpenMenu={setMenu}
               onClosePanel={() => void navigate(addressOf(''), { preventScrollReset: true })}

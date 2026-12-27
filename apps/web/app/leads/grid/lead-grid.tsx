@@ -26,7 +26,7 @@ export type GridMenu =
 
 type LeadGridProps = {
   hasPanel: boolean;
-  runColumnId: string | undefined;
+  shownColumnId: string | null | undefined;
   menu: GridMenu | null;
   onOpenMenu: (menu: GridMenu) => void;
   onOpenLead: (lead: Lead, column: ListColumn) => void;
@@ -76,7 +76,7 @@ export function LeadGrid({
   onFollow,
   onOpenLead,
   onOpenMenu,
-  runColumnId,
+  shownColumnId,
 }: LeadGridProps) {
   const { runs, selection, selectedCount, state, store, view } = useList();
   const { columns, isLive, name } = state.head;
@@ -89,7 +89,7 @@ export function LeadGrid({
   const places = useGridPlaces({ scroller, table, size: { rowCount, columnCount } });
   const { cursor } = places;
   useShownColumn({
-    column: columns.findIndex(({ id }) => id === runColumnId) + 1,
+    column: columns.findIndex(({ id }) => id === shownColumnId) + 1,
     scroller,
     table,
   });

@@ -20,6 +20,8 @@ import {
   makeRun,
   makeWorkspace,
   queuedLeads,
+  ruthDetail,
+  ruthId,
   textColumns,
   usage,
   usedUp,
@@ -252,12 +254,18 @@ test('a filter typed just before its window closes is kept', async ({ page, open
   await expect(page).toHaveURL(listAddress);
 });
 
-test('the column of a run comes into view on a wide list', async ({ page, open }) => {
+test('the column of a run or an opened cell comes into view on a wide list', async ({
+  page,
+  open,
+}) => {
   const others = ['City', 'Country', 'Team', 'Source', 'Owner', 'Notes'].map((name, index) =>
     makeColumn(10 + index, { name }),
   );
   await open(
-    answerList(makeHead({ columns: [...textColumns, ...others, emailColumn] }), exampleLeads),
+    {
+      ...answerList(makeHead({ columns: [...textColumns, ...others, emailColumn] }), exampleLeads),
+      [`GET ${listAddress}/rows/${ruthId}`]: { body: ruthDetail },
+    },
     listAddress,
   );
   const header = page.getByRole('columnheader', { name: emailColumn.name });
@@ -269,8 +277,17 @@ test('the column of a run comes into view on a wide list', async ({ page, open }
   const corner = page.getByRole('gridcell', { name: 'Select every lead' });
   await expect(corner).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   expect(await corner.evaluate(isOnTop)).toBe(true);
-  const [headerBox, panelBox] = [await header.boundingBox(), await panel.boundingBox()];
-  expect((headerBox?.x ?? 0) + (headerBox?.width ?? 0)).toBeLessThanOrEqual(panelBox?.x ?? 0);
+  expect(await header.evaluate(isOnTop)).toBe(true);
+
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await expect(panel).toHaveCount(0);
+  await header.evaluate((element) => {
+    element.closest('[role=grid]')?.parentElement?.parentElement?.scrollTo({ left: 760 });
+  });
+  await expect(header).toBeInViewport({ ratio: 1 });
+  await findRow(page, 'Ruth Okafor').getByRole('gridcell', { name: 'ruth@ospreytile.co' }).click();
+  await expect(page.getByRole('heading', { name: 'Ruth Okafor' })).toBeVisible();
+  await expect.poll(() => header.evaluate(isOnTop)).toBe(true);
 });
 
 test('a live list cannot be changed by hand', async ({ page, open }) => {
