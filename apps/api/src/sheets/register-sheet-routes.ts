@@ -1,8 +1,6 @@
-import { getAuth } from '@clerk/fastify';
 import multipart from '@fastify/multipart';
 import {
   createSheet,
-  ensureWorkspace,
   findImportPage,
   findSheetPage,
   importSheet,
@@ -13,27 +11,17 @@ import { maximumFileSize, nameSchema, pageSize } from '@swift-wing/shared';
 import type { ImportPreview } from '@swift-wing/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { HttpError } from '../http-error.ts';
 import { readCsv } from '../imports/read-csv.ts';
 import { readImportForm, readPreviewForm } from '../imports/read-import-form.ts';
+import type { RequireWorkspace } from '../require-workspace.ts';
 
 const previewRowCount = 10;
 const newSheetSchema = z.object({ name: nameSchema });
 const pageSchema = z.object({ page: z.coerce.number().int().min(1).max(1_000_000).catch(1) });
 const parametersSchema = z.object({ sheetId: z.uuid() });
 
-type SheetRouteOptions = {
-  database: Database;
-  monthlyAllowanceMicros: number | null;
-};
-
-class HttpError extends Error {
-  readonly statusCode: number;
-
-  constructor(statusCode: number, message: string) {
-    super(message);
-    this.statusCode = statusCode;
-  }
-}
+type SheetRouteOptions = { database: Database; requireWorkspace: RequireWorkspace };
 
 function readPageRequest(request: FastifyRequest) {
   const parameters = parametersSchema.safeParse(request.params);
@@ -63,20 +51,12 @@ async function readFile(file: File) {
 
 export async function registerSheetRoutes(
   server: FastifyInstance,
-  { database, monthlyAllowanceMicros }: SheetRouteOptions,
+  { database, requireWorkspace }: SheetRouteOptions,
 ) {
   await server.register(multipart, {
     attachFieldsToBody: true,
     limits: { fields: 2, files: 1, fileSize: maximumFileSize },
   });
-
-  function requireWorkspace(request: FastifyRequest) {
-    const { orgId } = getAuth(request);
-    if (!orgId) {
-      throw new HttpError(403, 'Choose an organization first.');
-    }
-    return ensureWorkspace(database, { clerkOrganizationId: orgId, monthlyAllowanceMicros });
-  }
 
   server.get('/sheets', async (request) => listSheets(database, await requireWorkspace(request)));
 

@@ -14,7 +14,12 @@ import { buildServer } from '../build-server.ts';
 const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
 await migrateDatabase(connectionString);
 const { database, close } = createDatabase(connectionString, console.error);
-const server = buildServer({ clerk, database, monthlyAllowanceMicros: 10_000_000 });
+const server = buildServer({
+  clerk,
+  database,
+  findOrganizationName: (organizationId) => Promise.resolve(organizationId),
+  monthlyAllowanceMicros: 10_000_000,
+});
 const address = await server.listen({ host: '127.0.0.1', port: 0 });
 
 afterAll(async () => {

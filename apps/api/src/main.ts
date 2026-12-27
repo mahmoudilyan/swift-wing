@@ -1,6 +1,7 @@
 import { createDatabase } from '@swift-wing/database';
 import { parseEnvironment } from '@swift-wing/shared';
 import { buildServer } from './build-server.ts';
+import { createOrganizationNames } from './create-organization-names.ts';
 import { environmentSchema } from './environment.ts';
 
 const {
@@ -11,15 +12,14 @@ const {
   HOST,
   PORT,
 } = parseEnvironment(environmentSchema, process.env);
+const clerk = { publishableKey: CLERK_PUBLISHABLE_KEY, secretKey: CLERK_SECRET_KEY };
 const { database, close } = createDatabase(DATABASE_URL, (error) => {
   server.log.error({ reason: error.message }, 'A Postgres connection was lost');
 });
 const server = buildServer({
-  clerk: {
-    publishableKey: CLERK_PUBLISHABLE_KEY,
-    secretKey: CLERK_SECRET_KEY,
-  },
+  clerk,
   database,
+  findOrganizationName: createOrganizationNames(clerk),
   logger: true,
   monthlyAllowanceMicros: DEFAULT_MONTHLY_ALLOWANCE_MICROS ?? null,
 });
