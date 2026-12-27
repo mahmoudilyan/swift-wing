@@ -70,10 +70,11 @@ td.choiceCell {
   border-right: 1px solid var(--sw-color-rule-soft);
   border-bottom: 1px solid var(--sw-color-rule-soft);
   background-color: var(--sw-color-paper);
-  text-align: center;
-  vertical-align: middle;
 }
 
-.selectAll > * {
-  vertical-align: middle;
+.selectAllBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--sw-size-header-row) - 1px);
 }

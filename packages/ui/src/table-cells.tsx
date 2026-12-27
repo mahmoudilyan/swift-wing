@@ -90,7 +90,9 @@ export type SelectAllHeaderProps = Pick<
 export function SelectAllHeader(props: SelectAllHeaderProps) {
   return (
     <td className={classes['selectAll']}>
-      <Checkbox {...props} isLabelHidden />
+      <span className={classes['selectAllBox']}>
+        <Checkbox {...props} isLabelHidden />
+      </span>
     </td>
   );
 }

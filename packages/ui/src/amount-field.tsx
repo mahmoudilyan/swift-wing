@@ -35,6 +35,15 @@ function FieldMessage({ error, note, id }: MessageProps) {
   );
 }
 
+const digitWidth = 0.62;
+const commaWidth = 0.19;
+
+function measureAmount(text: string) {
+  const commas = text.split(',').length - 1;
+  const digits = Math.max(1, text.length - commas);
+  return `calc(${(digits * digitWidth + commas * commaWidth).toFixed(2)}em + 1px)`;
+}
+
 function useAmountEditing({
   value,
   onChange,
@@ -107,7 +116,7 @@ export function AmountField({
           ref={input}
           id={id}
           className={classes['amount']}
-          style={{ width: `${Math.max(1, text.length)}ch` }}
+          style={{ width: measureAmount(text) }}
           type="text"
           inputMode="numeric"
           autoComplete="off"
