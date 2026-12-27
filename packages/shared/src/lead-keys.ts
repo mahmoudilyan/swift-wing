@@ -13,6 +13,7 @@ export type LeadKeyKind = (typeof leadKeyKinds)[number];
 export type LeadKey = { kind: LeadKeyKind; key: string };
 export type LeadValues = Partial<Record<LeadField, string | null>>;
 
+const longestKey = 500;
 const strongKinds: readonly LeadKeyKind[] = ['linkedin', 'email'];
 
 function readFilled(value: string | null | undefined) {
@@ -29,7 +30,9 @@ export function leadKeys(lead: LeadValues): LeadKey[] {
     { kind: 'name_domain', key: name && domain ? `${name}|${domain}` : undefined },
     { kind: 'name_company', key: name && company ? `${name}|${company}` : undefined },
   ];
-  return keys.flatMap(({ kind, key }) => (key === undefined ? [] : [{ kind, key }]));
+  return keys.flatMap(({ kind, key }) =>
+    key === undefined || key.length > longestKey ? [] : [{ kind, key }],
+  );
 }
 
 export function areSamePerson(left: readonly LeadKey[], right: readonly LeadKey[]) {

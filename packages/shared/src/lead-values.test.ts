@@ -67,6 +67,7 @@ test.each([
   'https://notlinkedin.com/in/ada',
   'https://linkedin.com.evil.com/in/ada',
   'https://linkedin.com/in/%E0%A4%A',
+  'https://linkedin.com/in/ada%00',
 ])('finds no LinkedIn name in %j', (value) => {
   expect(readLinkedinSlug(value)).toBeUndefined();
 });
@@ -75,6 +76,14 @@ test('reads an email without case or outer spaces', () => {
   expect(readEmail(' Ada@Example.COM ')).toBe('ada@example.com');
   expect(readEmail('ada@example')).toBeUndefined();
   expect(readEmail('ada')).toBeUndefined();
+});
+
+test('reads no email that is longer than an address can be', () => {
+  const domain = `${'a'.repeat(60)}.${'b'.repeat(60)}.${'c'.repeat(60)}.com`;
+  const nameLength = 254 - domain.length - 1;
+
+  expect(readEmail(`${'x'.repeat(nameLength)}@${domain}`)).toHaveLength(254);
+  expect(readEmail(`${'x'.repeat(nameLength + 1)}@${domain}`)).toBeUndefined();
 });
 
 test.each([

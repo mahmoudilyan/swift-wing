@@ -34,6 +34,14 @@ test('makes no key from blank or broken values', () => {
   );
 });
 
+test('makes no key that is too long for the database to index', () => {
+  const kindsOf = (lead: LeadValues) => leadKeys(lead).map(({ kind }) => kind);
+
+  expect(kindsOf({ name: 'Ada', company: 'a'.repeat(496) })).toEqual(['name_company']);
+  expect(kindsOf({ name: 'Ada', company: 'a'.repeat(497) })).toEqual([]);
+  expect(kindsOf({ linkedin_url: `linkedin.com/in/${'a'.repeat(501)}` })).toEqual([]);
+});
+
 test('knows a person by a shared strong key', () => {
   expect(isSame({ work_email: 'ada@acme.com' }, { work_email: 'Ada@Acme.com' })).toBe(true);
   expect(

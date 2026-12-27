@@ -178,14 +178,24 @@ const ifElseStepSchema: z.ZodType<IfElseStep> = z.object({
   },
 });
 
+const maximumReadableSteps = 100;
+
 const pathSchema: z.ZodType<WorkflowStep[]> = z.lazy(() =>
-  z.array(z.union([leafStepSchema, ifElseStepSchema])).max(100),
+  z.array(z.union([leafStepSchema, ifElseStepSchema])).max(maximumReadableSteps),
 );
+
+function countSteps(steps: readonly WorkflowStep[]): number {
+  return steps.reduce(
+    (total, step) =>
+      total + 1 + (step.type === 'if_else' ? countSteps(step.yes) + countSteps(step.no) : 0),
+    0,
+  );
+}
 
 export const workflowDefinitionSchema = z.object({
   schema: z.literal(1),
   timeZone: z.string().min(1).max(64),
   start: workflowStartSchema.nullable(),
-  steps: pathSchema,
+  steps: pathSchema.refine((steps) => countSteps(steps) <= maximumReadableSteps),
 });
 export type WorkflowDefinition = z.output<typeof workflowDefinitionSchema>;

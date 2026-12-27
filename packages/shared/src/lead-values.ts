@@ -8,7 +8,8 @@ const companyForms = new Set(
   ),
 );
 const largestCompanySize = 2_147_483_647;
-const emailSchema = z.email();
+const longestEmail = 254;
+const emailSchema = z.email().max(longestEmail);
 
 export function isBlank(value: string) {
   return blankMarkers.has(value.trim().toLowerCase());
@@ -64,7 +65,10 @@ export function readLinkedinSlug(value: string) {
     return undefined;
   }
   const slug = /^\/in\/([^/]+)/i.exec(url.pathname)?.[1];
-  return slug === undefined ? undefined : decode(slug)?.normalize('NFC').toLowerCase();
+  const text = slug === undefined ? undefined : decode(slug);
+  return text === undefined || /\p{Cc}/u.test(text)
+    ? undefined
+    : text.normalize('NFC').toLowerCase();
 }
 
 export function readEmail(value: string) {
