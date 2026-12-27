@@ -15,6 +15,7 @@ export default [
   route('lists/:listId/commands', 'routes/leads/commands.ts'),
   route('lists/:listId/export', 'routes/leads/export.ts'),
   route('lists/:listId/leads/:leadId/detail', 'routes/leads/lead-detail.ts'),
+  route('runs/live', 'routes/runs/live-page.ts'),
   route('runs/:runId/live', 'routes/runs/live.ts'),
   route('runs/:runId/commands', 'routes/runs/commands.ts'),
   layout('routes/app-shell.tsx', [
@@ -27,6 +28,7 @@ export default [
         route('leads/:leadId', 'routes/leads/lead.tsx'),
       ]),
       route('lists/:sheetId/import', 'routes/lists/import-result.tsx'),
+      route('runs', 'routes/runs/history.tsx', [route(':runId', 'routes/runs/run.tsx')]),
       route('more', 'routes/more.tsx'),
       route('settings', 'routes/settings/workspace.tsx', [
         route('delete', 'routes/settings/delete.tsx'),

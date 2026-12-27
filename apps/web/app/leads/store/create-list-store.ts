@@ -15,7 +15,7 @@ import {
   replaceLeads,
 } from './list-state.ts';
 import type { LeadRange, ListState, LoadedList } from './list-state.ts';
-import { createPoller } from './poller.ts';
+import { createPoller } from '../../poller.ts';
 
 export type ListStore = ReturnType<typeof createListStore>;
 

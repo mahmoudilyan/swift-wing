@@ -1,0 +1,54 @@
+.wide {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.phone {
+  display: none;
+}
+
+.state {
+  margin: 0;
+  font-weight: 600;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sw-space-s);
+}
+
+.note {
+  margin: 0;
+  padding: var(--sw-space-l);
+  color: var(--sw-color-ink-soft);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 47.99em) {
+  .wide {
+    display: none;
+  }
+
+  .phone {
+    position: fixed;
+    z-index: 100;
+    inset: 0;
+    display: block;
+    overflow-y: auto;
+    background-color: var(--sw-color-paper);
+    color: var(--sw-color-ink);
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  .phoneButtons {
+    padding: var(--sw-space-l);
+    border-top: 1px solid var(--sw-color-rule-soft);
+  }
+
+  .buttons {
+    flex-direction: column;
+  }
+}
