@@ -155,3 +155,21 @@ test('navigation marks the current page only', () => {
   expect(current.map((link) => link.textContent)).toEqual(['Lists', 'Runs', 'Workspace']);
   expect(screen.getByRole('navigation', { name: 'Settings' }).isConnected).toBe(true);
 });
+
+test('a disabled button can keep its focus, so that its reason can be read', () => {
+  const press = vi.fn();
+  renderUi(
+    <Button disabled staysFocusable aria-describedby="reason" onClick={press}>
+      Connect
+    </Button>,
+  );
+
+  const button = screen.getByRole('button', { name: 'Connect' });
+  button.focus();
+  fireEvent.click(button);
+
+  expect(press).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(button);
+  expect(button.hasAttribute('disabled')).toBe(false);
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+});

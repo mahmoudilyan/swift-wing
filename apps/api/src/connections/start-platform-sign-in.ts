@@ -3,9 +3,8 @@ import type { ConnectionAccess } from '@swift-wing/connections';
 import { createSignIn } from '@swift-wing/database';
 import type { SignInOwner } from '@swift-wing/database';
 import type { Platform } from '@swift-wing/shared';
-import { HttpError } from '../http-error.ts';
 import type { ConnectionOptions } from './connection-options.ts';
-import { requirePlatform } from './connection-refusals.ts';
+import { refuseSignIn, requirePlatform } from './connection-refusals.ts';
 
 const verifierColumn = 'code_verifier';
 
@@ -50,9 +49,7 @@ export async function startPlatformSignIn(
           null),
   });
   if (signInId === undefined) {
-    throw new HttpError(429, 'Too many sign-ins. Try again in a few minutes.', {
-      code: 'too_many_sign_ins',
-    });
+    throw refuseSignIn({ status: 429, platform, problem: 'too_many_sign_ins' });
   }
   return { signInId, url };
 }

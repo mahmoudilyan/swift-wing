@@ -31,7 +31,7 @@ function openSignIn({ access }: ConnectionOptions, signIn: SignIn): OpenSignIn {
     platform === 'hubspot' ||
     platform === 'slack'
   ) {
-    throw hasExpired();
+    throw hasExpired(platform);
   }
   const tokens = {
     accessToken,
@@ -65,7 +65,7 @@ async function readAccounts(
     if (!(error instanceof PlatformError)) {
       throw error;
     }
-    throw error.kind === 'signed_out' ? hasExpired() : gaveNoAnswer(platform);
+    throw error.kind === 'signed_out' ? hasExpired(platform) : gaveNoAnswer(platform);
   }
 }
 
@@ -147,7 +147,7 @@ export async function chooseAccount(
       ? await findFinished(options, request, accountId)
       : { connectionId, platform };
   if (saved === undefined) {
-    throw hasExpired();
+    throw hasExpired(platform);
   }
   return saved;
 }

@@ -38,7 +38,7 @@ async function claim(
   if (claimed.outcome === 'claimed') {
     return claimed.signIn;
   }
-  throw claimed.outcome === 'expired' ? hasExpired() : belongsToOther();
+  throw claimed.outcome === 'expired' ? hasExpired(platform) : belongsToOther(platform);
 }
 
 async function giveBack(
@@ -128,7 +128,7 @@ async function connect(
         )) !== undefined;
   if (!isSaved) {
     await giveBack(options, signIn, finished);
-    throw hasExpired({ returnTo });
+    throw hasExpired(platform, { returnTo });
   }
   return place === undefined ? 'choose_account' : 'connected';
 }

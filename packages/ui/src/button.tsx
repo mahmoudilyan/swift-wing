@@ -19,6 +19,7 @@ export type ButtonProps = { children: ReactNode } & Optional<{
   isDanger: boolean;
   isWide: boolean;
   disabled: boolean;
+  staysFocusable: boolean;
 }>;
 
 type PartsProps = Pick<ButtonProps, 'children' | 'hasMenu' | 'icon' | 'isBusy'>;
@@ -51,6 +52,7 @@ function ButtonRoot({
   isDanger,
   isWide,
   disabled,
+  staysFocusable,
   children,
   className,
   component: Root = 'button',
@@ -58,13 +60,14 @@ function ButtonRoot({
   ...rest
 }: ButtonProps & PolymorphicRoot<'button'>) {
   const isNative = Root === 'button';
-  const isBlocked = isBusy === true || (disabled === true && !isNative);
+  const isRemoved = isNative && staysFocusable !== true;
+  const isBlocked = isBusy === true || (disabled === true && !isRemoved);
   return (
     <Root
       {...rest}
       {...(isNative ? { type: rest.type ?? 'button' } : {})}
       className={joinClasses(classes['root'], className)}
-      disabled={isNative ? flag(disabled) : undefined}
+      disabled={isRemoved ? flag(disabled) : undefined}
       aria-disabled={flag(isBlocked)}
       onClick={isBlocked ? blockPress : onClick}
       data-variant={variant ?? 'default'}
