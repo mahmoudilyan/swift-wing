@@ -6,7 +6,7 @@ type Arrival = 'answered' | 'asking' | 'waiting';
 
 type Lead = (typeof sampleLeads)[number];
 
-const askingCredits = 2;
+const askingCredits = 0;
 
 const arrivals: readonly Arrival[] = ['answered', 'answered', 'answered', 'asking'];
 

@@ -60,10 +60,7 @@ export const sampleLeads: readonly SampleLead[] = [
 export const waitingLead = { name: 'Priya Nair', company: 'Harrow Street Gym' } as const;
 
 export function countCredits(attempts: readonly AttemptResult[]) {
-  return sourceCredits.reduce(
-    (total, credits, index) => (attempts[index] === 'skipped' ? total : total + credits),
-    0,
-  );
+  return sourceCredits[attempts.indexOf('matched')] ?? 0;
 }
 
 export function findAnsweringSource(attempts: readonly AttemptResult[]) {

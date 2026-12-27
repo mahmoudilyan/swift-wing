@@ -28,7 +28,7 @@ function CrashedCells({ lead }: { lead: Lead }) {
         <span className={styles['afterResume']}>{findAnsweringSource(lead.attempts)}</span>
       </span>
       <span>
-        <span className={styles['beforeResume']}>2 credits</span>
+        <span className={styles['beforeResume']}>0 credits</span>
         <span className={styles['afterResume']}>{countCredits(lead.attempts)} credits</span>
       </span>
     </>

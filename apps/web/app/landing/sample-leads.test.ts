@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { countCredits, findAnsweringSource, sampleLeads } from './sample-leads.ts';
 
-test('a sample lead costs the sum of the sources it asked', () => {
-  expect(sampleLeads.map(({ attempts }) => countCredits(attempts))).toEqual([5, 2, 9, 5, 9, 2]);
+test('a sample lead costs only the source that answered', () => {
+  expect(sampleLeads.map(({ attempts }) => countCredits(attempts))).toEqual([3, 2, 0, 3, 4, 2]);
 });
 
 test('names the source that answered', () => {
