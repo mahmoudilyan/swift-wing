@@ -11,6 +11,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLocation,
 } from 'react-router';
 import type { Route } from './+types/root';
 import { clerkAppearance } from './clerk-appearance.ts';
@@ -49,6 +50,8 @@ export function Layout({ children }: LayoutProps) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <ColorSchemeScript defaultColorScheme="auto" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <Meta />
         <Links />
       </head>
@@ -62,9 +65,10 @@ export function Layout({ children }: LayoutProps) {
 }
 
 export default function Root({ loaderData }: Route.ComponentProps) {
+  const { pathname } = useLocation();
   return (
     <ClerkProvider loaderData={loaderData} appearance={clerkAppearance}>
-      <AppHeader />
+      {pathname !== '/' && <AppHeader />}
       <Outlet />
     </ClerkProvider>
   );
