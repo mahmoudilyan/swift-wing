@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Database } from '../src/create-database.ts';
 import {
   attempts,
@@ -22,14 +23,21 @@ type FilledSheet = {
 async function createImport(database: Database, sheetId: string) {
   const [created] = await database
     .insert(imports)
-    .values({ sheetId, fileName: 'leads.csv', importedCount: 5, rejectedCount: 1 })
+    .values({
+      sheetId,
+      requestId: randomUUID(),
+      fileName: 'leads.csv',
+      columns: ['Work email', 'Domain'],
+      importedCount: 5,
+      rejectedCount: 1,
+    })
     .returning({ id: imports.id });
   if (created === undefined) {
     throw new Error('The import was not recorded');
   }
   await database
     .insert(importRejections)
-    .values({ importId: created.id, lineNumber: 7, reason: 'It has 1 value.' });
+    .values({ importId: created.id, lineNumber: 7, summary: 'Ada', reason: 'It has 1 value.' });
 }
 
 async function createFinishedRun(

@@ -22,6 +22,20 @@
       "when": 1798304857754,
       "tag": "0002_lookup-cost",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798358820216,
+      "tag": "0003_product-areas",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798358822703,
+      "tag": "0004_track-lead-changes",
+      "breakpoints": true
     }
   ]
 }
