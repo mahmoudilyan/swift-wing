@@ -8,7 +8,7 @@ import type {
   WorkflowContext,
   WorkflowOptions,
 } from '@swift-wing/shared';
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
   audiences,
@@ -17,6 +17,8 @@ import {
   sheetRows,
   sheets,
   waterfallVersions,
+  workflows,
+  workflowVersions,
 } from '../schema/index.ts';
 import { findAccounts } from './connections.ts';
 import type { Account } from './connections.ts';
@@ -213,4 +215,31 @@ export async function listLeadOptions(
     .where(and(liveRowsOf(sheet.sheetId), matchView({ filters: [], search }, named)))
     .orderBy(asc(sheetRows.position), asc(sheetRows.id))
     .limit(leadOptionCount);
+}
+
+export function listHandWorkflows(
+  database: Reader,
+  { workspaceId, sheetId }: SheetReference,
+): Promise<{ id: string; name: string }[]> {
+  const start = sql`${workflowVersions.definition} -> 'start'`;
+  return database
+    .select({ id: workflows.id, name: workflows.name })
+    .from(workflows)
+    .innerJoin(
+      workflowVersions,
+      and(
+        eq(workflowVersions.workflowId, workflows.id),
+        eq(workflowVersions.number, workflows.currentVersion),
+      ),
+    )
+    .where(
+      and(
+        eq(workflows.workspaceId, workspaceId),
+        isNull(workflows.deletedAt),
+        isNotNull(workflows.enabledSince),
+        sql`${start} ->> 'type' = 'by_hand'`,
+        sql`coalesce(${start} ->> 'sheetId', ${sheetId}) = ${sheetId}`,
+      ),
+    )
+    .orderBy(asc(workflows.name), asc(workflows.id));
 }

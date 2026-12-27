@@ -386,6 +386,7 @@ export { listWorkflows, findWorkflowStatistics } from './queries/automation-stat
 export { findStepFailures, sendStepAgain } from './queries/automation-failures.ts';
 export type { SendAgainResult } from './queries/automation-failures.ts';
 export {
+  listHandWorkflows,
   listLeadOptions,
   readWorkflowContext,
   readWorkflowOptions,

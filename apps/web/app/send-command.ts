@@ -1,4 +1,5 @@
 import { errorSchema } from '@swift-wing/shared';
+import type { WorkflowProblem } from '@swift-wing/shared';
 import { z } from 'zod';
 
 export type Refusal = {
@@ -6,6 +7,7 @@ export type Refusal = {
   error: string;
   code?: string | undefined;
   count?: number | undefined;
+  problems?: WorkflowProblem[] | undefined;
 };
 export type Answer<Value> = { value: Value; error?: never } | Refusal;
 

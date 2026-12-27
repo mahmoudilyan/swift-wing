@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { startedWorkflowTestSchema, workflowOptionsSchema } from '@swift-wing/shared';
+import {
+  handWorkflowsSchema,
+  startedWorkflowTestSchema,
+  workflowOptionsSchema,
+} from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import { describeWorkflow, openWorkflowsApi, waitADay } from '../../tests/open-workflows-api.ts';
 
@@ -133,4 +137,27 @@ test('lists HubSpot properties, and says when HubSpot is gone or silent', async 
   await signedOut.connect('hubspot');
   fake.signOut('hubspot');
   expect(await signedOut.send('GET', properties)).toMatchObject(notConnected);
+});
+
+test('lists the workflows that are on and start by hand from a list', async () => {
+  const workspace = await openWorkspace();
+  const { sheetId } = await workspace.createList(['Ada']);
+  const other = await workspace.createList(['Bo']);
+  const byHand = (id: string | null) =>
+    describeWorkflow({ type: 'by_hand', sheetId: id }, [waitADay()]);
+  const joins = describeWorkflow({ type: 'lead_joins_list', sheetId }, [waitADay()]);
+  const anyList = await workspace.create(byHand(null), { isOn: true });
+  const thisList = await workspace.create(byHand(sheetId), { isOn: true });
+  await workspace.create(byHand(other.sheetId), { isOn: true });
+  await workspace.create(byHand(null));
+  await workspace.create(joins, { isOn: true });
+
+  const address = `/workflow-options/by-hand?sheetId=${sheetId}`;
+  const { body } = await workspace.send('GET', address);
+  const stranger = await openWorkspace();
+
+  expect(handWorkflowsSchema.parse(body).map(({ id }) => id)).toEqual(
+    [anyList.id, thisList.id].toSorted(),
+  );
+  expect((await stranger.send('GET', address)).body).toEqual([]);
 });

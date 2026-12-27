@@ -1,7 +1,13 @@
 import { createSigningSecret, isSignedOut, PlatformError } from '@swift-wing/connections';
-import { findDestination, listLeadOptions, readWorkflowOptions } from '@swift-wing/database';
+import {
+  findDestination,
+  listHandWorkflows,
+  listLeadOptions,
+  readWorkflowOptions,
+} from '@swift-wing/database';
 import {
   channelOptionsQuerySchema,
+  handWorkflowsQuerySchema,
   leadOptionsQuerySchema,
   platformLabels,
 } from '@swift-wing/shared';
@@ -68,6 +74,13 @@ export function registerWorkflowOptionRoutes(server: FastifyInstance, options: A
     const query = leadOptionsQuerySchema.parse(request.query);
     reply.header('cache-control', 'no-store');
     return listLeadOptions(database, { workspaceId, ...query });
+  });
+
+  server.get('/workflow-options/by-hand', async (request, reply) => {
+    const workspaceId = await requireWorkspace(request);
+    const { sheetId } = handWorkflowsQuerySchema.parse(request.query);
+    reply.header('cache-control', 'no-store');
+    return listHandWorkflows(database, { workspaceId, sheetId });
   });
 
   server.get('/workflow-options/slack-channels', async (request, reply) => {

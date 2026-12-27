@@ -42,6 +42,7 @@ export * from './workflow-context.ts';
 export * from './workflow-contract.ts';
 export * from './workflow-definition.ts';
 export * from './workflow-failures.ts';
+export { workflowProblemSchema } from './workflow-problem.ts';
 export * from './workflow-starters.ts';
 export * from './workflow-tree.ts';
 export * from './workspace-contract.ts';

@@ -3,6 +3,7 @@ import { leadFieldSchema, lookupOutputSchema } from './lead-fields.ts';
 import { nameSchema } from './sheet-contract.ts';
 import { accountStates, adPlatforms } from './workflow-context.ts';
 import { workflowDefinitionSchema } from './workflow-definition.ts';
+import { workflowProblemSchema } from './workflow-problem.ts';
 import { workflowFailureCodeSchema, workflowFailureDetailSchema } from './workflow-failures.ts';
 
 export const maximumWorkflowBytes = 128 * 1024;
@@ -35,12 +36,6 @@ export const workflowStateSchema = z.object({
   at: moment.nullable(),
 });
 
-export const workflowProblemSchema = z.object({
-  stepId: z.uuid().nullable(),
-  field: z.string(),
-  blocks: z.enum(['save', 'use']),
-  message: z.string(),
-});
 export const workflowProblemsSchema = z.object({
   error: z.string(),
   problems: z.array(workflowProblemSchema),
@@ -251,6 +246,8 @@ export const leadOptionsQuerySchema = z.object({
 export const leadOptionsSchema = z.array(
   z.object({ rowId: z.uuid(), name: z.string(), company: z.string() }),
 );
+export const handWorkflowsQuerySchema = z.object({ sheetId: z.uuid() });
+export const handWorkflowsSchema = z.array(z.object({ id: z.uuid(), name: z.string() }));
 export const channelOptionsQuerySchema = z.object({
   search: z.string().trim().max(200).default(''),
 });

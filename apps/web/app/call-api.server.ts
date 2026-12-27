@@ -1,5 +1,6 @@
 import { getAuth } from '@clerk/react-router/server';
 import { errorSchema, parseEnvironment } from '@swift-wing/shared';
+import type { WorkflowProblem } from '@swift-wing/shared';
 import { data, redirect } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { z } from 'zod';
@@ -18,7 +19,7 @@ type ApiRequest<Schema extends z.ZodType> = {
 
 type ApiSubmission<Schema extends z.ZodType> = ApiRequest<Schema> & {
   failure: string;
-  method?: 'DELETE' | 'PATCH' | 'POST';
+  method?: 'DELETE' | 'PATCH' | 'POST' | 'PUT';
 };
 
 type ApiAnswer<Value> =
@@ -28,6 +29,7 @@ type ApiAnswer<Value> =
       error: string;
       code?: string | undefined;
       count?: number | undefined;
+      problems?: WorkflowProblem[] | undefined;
     };
 
 export async function requireToken(args: LoaderFunctionArgs) {

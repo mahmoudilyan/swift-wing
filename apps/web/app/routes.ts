@@ -18,6 +18,12 @@ export default [
   route('runs/live', 'routes/runs/live-page.ts'),
   route('runs/:runId/live', 'routes/runs/live.ts'),
   route('runs/:runId/commands', 'routes/runs/commands.ts'),
+  route('workflows/live', 'routes/workflows/live-list.ts'),
+  route('workflows/commands', 'routes/workflows/commands.ts'),
+  route('workflows/options/:kind', 'routes/workflows/options.ts'),
+  route('workflows/test/:testId', 'routes/workflows/test.ts'),
+  route('workflows/:workflowId/live', 'routes/workflows/live.ts'),
+  route('workflows/:workflowId/failures/:stepId', 'routes/workflows/failures.ts'),
   layout('routes/app-shell.tsx', [
     layout('routes/app-page.tsx', [
       route('lists', 'routes/lists/lists.tsx'),
@@ -29,6 +35,7 @@ export default [
       ]),
       route('lists/:sheetId/import', 'routes/lists/import-result.tsx'),
       route('runs', 'routes/runs/history.tsx', [route(':runId', 'routes/runs/run.tsx')]),
+      route('workflows', 'routes/workflows/list.tsx'),
       route('more', 'routes/more.tsx'),
       route('settings', 'routes/settings/workspace.tsx', [
         route('delete', 'routes/settings/delete.tsx'),
