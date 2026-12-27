@@ -19,6 +19,7 @@ export const workflowFailureCodes = [
   'no_input_column',
   'live_list',
   'list_deleted',
+  'list_full',
   'audience_deleted',
   'refused',
 ] as const;
@@ -56,6 +57,8 @@ function nameDestination(step: WorkflowStep | undefined) {
       return readHost(step.url) || 'The webhook';
     case 'add_to_audience':
       return 'The ad account';
+    case 'find':
+      return 'The lookup';
     default:
       return 'The service';
   }
@@ -176,6 +179,12 @@ function listWords({ detail, step, listName = 'The list' }: WorkflowFailure): Wo
       short: 'the list was deleted',
       heading: 'The list was deleted',
       text: 'Choose another one.',
+      action: change('the list'),
+    },
+    list_full: {
+      short: 'the list is full',
+      heading: 'The list is full',
+      text: 'It has no room for more leads. Take some out, or choose another list.',
       action: change('the list'),
     },
     audience_deleted: {

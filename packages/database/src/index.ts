@@ -203,3 +203,48 @@ export { countRunLeads, findRunSummary, listRunBarRuns, listRuns } from './queri
 export type { RunReference } from './queries/run-reference.ts';
 export { takeRows } from './queries/take-rows.ts';
 export type { TakenRow, TakenRows } from './queries/take-rows.ts';
+export {
+  countOnTheirWay,
+  createWorkflow,
+  deleteWorkflow,
+  findWorkflow,
+  renameWorkflow,
+  saveWorkflow,
+  switchWorkflow,
+} from './queries/automations.ts';
+export type {
+  FoundWorkflow,
+  NewWorkflow,
+  SaveWorkflow,
+  SaveWorkflowResult,
+  SwitchWorkflowResult,
+} from './queries/automations.ts';
+export type { WorkflowReference } from './queries/automation-versions.ts';
+export {
+  activateEnrollments,
+  deliverNextEvent,
+  startByHand,
+  startNextSchedule,
+  wakeOverdue,
+} from './queries/automation-enrollments.ts';
+export type { DeliveredEvent, StartByHandResult } from './queries/automation-enrollments.ts';
+export { openStep } from './queries/automation-steps.ts';
+export type { OpenedStep, StepOptions, Verdict } from './queries/automation-steps.ts';
+export { readWorkflowLeads } from './queries/automation-leads.ts';
+export type { WorkflowLead, WorkflowLeads } from './queries/automation-leads.ts';
+export { closeDigest, listOverdueDigests } from './queries/automation-digests.ts';
+export type { DigestState } from './queries/automation-digests.ts';
+export { claimSend, failStep, saveSend } from './queries/automation-sends.ts';
+export type { ClaimedStep, SendAnswer, SendOptions } from './queries/automation-sends.ts';
+export { claimDigest, failDigest, saveDigest } from './queries/automation-digest-posts.ts';
+export type { ClaimedDigest } from './queries/automation-digest-posts.ts';
+export {
+  hasOpenLookups,
+  listLookupGroups,
+  resumeBlockedWorkflowRuns,
+  startLookupRun,
+  wakeSettledLookups,
+} from './queries/automation-lookups.ts';
+export type { LookupGroup, StartedLookups } from './queries/automation-lookups.ts';
+export { addLeadToList, removeLeadFromList } from './queries/move-lead.ts';
+export type { AddLeadResult, LeadMove, RemoveLeadResult } from './queries/move-lead.ts';

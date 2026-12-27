@@ -1,4 +1,4 @@
-import type { WorkflowDefinition } from '@swift-wing/shared';
+import type { WorkflowDefinition, WorkflowFailureDetail } from '@swift-wing/shared';
 import { workflowStartTypes } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
@@ -191,6 +191,9 @@ export const workflowEnrollments = pgTable(
       .where(sql`${t.status} = 'active'`),
     index().on(t.workflowId, t.createdAt),
     index().on(t.workflowId, t.status),
+    index('workflow_enrollments_last_finished')
+      .on(t.workflowId, t.finishedAt)
+      .where(sql`${t.status} = 'finished'`),
     index().on(t.sheetId, t.rowId),
     check(
       'workflow_enrollments_finished',
@@ -219,6 +222,9 @@ export const workflowDigests = pgTable(
     uniqueIndex('workflow_digests_one_open')
       .on(t.versionId, t.stepId)
       .where(sql`${t.status} = 'open'`),
+    index('workflow_digests_unposted')
+      .on(t.openedAt)
+      .where(sql`${t.status} in ('open', 'posting')`),
   ],
 );
 
@@ -236,7 +242,7 @@ export const workflowStepResults = pgTable(
     branch: workflowBranch(),
     outcome: text(),
     failureCode: text(),
-    failureDetail: jsonb().$type<{ property?: string; label?: string; httpStatus?: number }>(),
+    failureDetail: jsonb().$type<WorkflowFailureDetail>(),
     digestId: uuid().references(() => workflowDigests.id),
     enteredAt: now(),
     finishedAt: instant(),
