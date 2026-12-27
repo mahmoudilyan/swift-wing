@@ -19,6 +19,7 @@ export const clerkAppearance = {
     formButtonPrimary: { '&::after': { display: 'none' } },
     navbarButton: { '&[data-active="true"]': { color: 'var(--mantine-color-anchor)' } },
     profileSectionPrimaryButton: { color: 'var(--mantine-color-anchor)' },
+    profileSectionPrimaryButton__danger: { color: 'var(--mantine-color-error)' },
     profileSectionPrimaryButton__organizationDanger: { color: 'var(--mantine-color-error)' },
     socialButtonsBlockButtonText: { color: 'var(--mantine-color-text)' },
     tabButton: { '&[aria-selected="true"]': { color: 'var(--mantine-color-anchor)' } },

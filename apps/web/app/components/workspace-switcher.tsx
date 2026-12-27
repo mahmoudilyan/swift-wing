@@ -2,11 +2,14 @@ import { OrganizationSwitcher } from '@clerk/react-router';
 
 export function WorkspaceSwitcher() {
   return (
-    <OrganizationSwitcher
-      hidePersonal
-      afterCreateOrganizationUrl="/tables"
-      afterLeaveOrganizationUrl="/"
-      afterSelectOrganizationUrl="/tables"
-    />
+    <div role="group" aria-label="Workspace">
+      <OrganizationSwitcher
+        hidePersonal
+        skipInvitationScreen
+        afterCreateOrganizationUrl="/tables"
+        afterLeaveOrganizationUrl="/tables"
+        afterSelectOrganizationUrl="/tables"
+      />
+    </div>
   );
 }

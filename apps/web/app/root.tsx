@@ -14,6 +14,7 @@ import {
 } from 'react-router';
 import type { Route } from './+types/root';
 import { clerkAppearance } from './clerk-appearance.ts';
+import { clerkLocalization } from './clerk-localization.ts';
 import { AppHeader } from './components/app-header.tsx';
 import { ErrorPage } from './components/error-page.tsx';
 
@@ -63,7 +64,11 @@ export function Layout({ children }: LayoutProps) {
 
 export default function Root({ loaderData }: Route.ComponentProps) {
   return (
-    <ClerkProvider loaderData={loaderData} appearance={clerkAppearance}>
+    <ClerkProvider
+      loaderData={loaderData}
+      appearance={clerkAppearance}
+      localization={clerkLocalization}
+    >
       <AppHeader />
       <Outlet />
     </ClerkProvider>
