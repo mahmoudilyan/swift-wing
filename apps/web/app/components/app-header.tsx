@@ -1,6 +1,7 @@
 import { Show, SignInButton, SignUpButton, UserButton } from '@clerk/react-router';
 import { Anchor, Button, Container, Group } from '@mantine/core';
 import { Link } from 'react-router';
+import { WorkspaceSwitcher } from './workspace-switcher.tsx';
 
 export function AppHeader() {
   return (
@@ -22,6 +23,7 @@ export function AppHeader() {
             <Button component={Link} to="/tables" variant="subtle">
               Tables
             </Button>
+            <WorkspaceSwitcher />
             <UserButton />
           </Show>
         </Group>
