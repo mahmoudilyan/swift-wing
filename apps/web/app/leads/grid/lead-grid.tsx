@@ -16,7 +16,7 @@ import classes from './grid.module.css';
 import { LeadRow, WaitingRow } from './lead-row.tsx';
 import type { CellReference, OpenEditor, RowActions } from './lead-row.tsx';
 import { useEditing } from './use-editing.ts';
-import { countPageRows, rowRem, useGridPlaces } from './use-grid-places.ts';
+import { countPageRows, rowRem, useGridPlaces, useShownColumn } from './use-grid-places.ts';
 import { useKeptFocus } from './use-kept-focus.ts';
 import { useTicks } from './use-ticks.ts';
 
@@ -26,6 +26,7 @@ export type GridMenu =
 
 type LeadGridProps = {
   hasPanel: boolean;
+  runColumnId: string | undefined;
   menu: GridMenu | null;
   onOpenMenu: (menu: GridMenu) => void;
   onOpenLead: (lead: Lead, column: ListColumn) => void;
@@ -75,6 +76,7 @@ export function LeadGrid({
   onFollow,
   onOpenLead,
   onOpenMenu,
+  runColumnId,
 }: LeadGridProps) {
   const { runs, selection, selectedCount, state, store, view } = useList();
   const { columns, isLive, name } = state.head;
@@ -86,6 +88,11 @@ export function LeadGrid({
   const shown = useRowWindow({ rows, scroller, rowRem, rowCount });
   const places = useGridPlaces({ scroller, table, size: { rowCount, columnCount } });
   const { cursor } = places;
+  useShownColumn({
+    column: columns.findIndex(({ id }) => id === runColumnId) + 1,
+    scroller,
+    table,
+  });
   const keptFocus = useKeptFocus(places.focusAgain);
   const ticks = useTicks();
   const editing = useEditing(places);

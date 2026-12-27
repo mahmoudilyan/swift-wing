@@ -4,7 +4,7 @@ import type { RunControls } from '../runs/use-run-controls.ts';
 import type { Selection } from './selection.ts';
 import type { ListStore } from './store/create-list-store.ts';
 import type { ListState } from './store/list-state.ts';
-import type { ChangeView } from './use-list-view.ts';
+import type { ChangeView, SettleView } from './use-list-view.ts';
 
 export type PageMessage = { title: string; text?: string; tone: 'failed' | 'plain' };
 
@@ -23,6 +23,7 @@ export type ListPage = {
   state: ListState;
   view: LeadView;
   changeView: ChangeView;
+  settleView: SettleView;
   addressOf: (place: string, extra?: Readonly<Record<string, string>>) => string;
   selection: Selection;
   selectedCount: number;

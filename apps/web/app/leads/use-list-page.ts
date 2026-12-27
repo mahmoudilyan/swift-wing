@@ -56,7 +56,7 @@ export function useListPage(loaded: LoadedList) {
   const listId = loaded.head.id;
   const { store, state } = useListStore(listId, loaded);
   useCreditsAfter(describeSpending(state));
-  const { changeView, searchParams, view } = useListView();
+  const { changeView, searchParams, settleView, view } = useListView();
   const hasExportFailed = searchParams.get('export') === 'failed';
   const [message, setMessage] = useState<PageMessage | null>(
     hasExportFailed ? exportFailure : null,
@@ -91,6 +91,7 @@ export function useListPage(loaded: LoadedList) {
     state,
     view,
     changeView,
+    settleView,
     addressOf: (place, extra) => `/lists/${listId}${place}${writeQuery(view, extra)}`,
     selection,
     selectedCount: countSelected(selection, state.matchCount),

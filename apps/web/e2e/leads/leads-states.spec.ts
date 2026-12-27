@@ -14,6 +14,7 @@ import {
   importResult,
   listAddress,
   makeBar,
+  makeColumn,
   makeHead,
   makeRecord,
   makeRun,
@@ -228,6 +229,40 @@ test('a view without a match can be cleared', async ({ page, open }) => {
   await page.getByRole('button', { name: 'Clear search and filters' }).click();
   await expect(findRow(page, 'Judith Whitlock')).toBeVisible();
   await expect(page).toHaveURL(listAddress);
+});
+
+test('a filter typed just before its window closes is kept', async ({ page, open }) => {
+  await open(answerList(makeHead(), exampleLeads), listAddress);
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Value' }).fill('Judith');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('textbox', { name: 'Value' })).toBeHidden();
+  await expect(page.getByRole('button', { name: '1 filter' })).toBeVisible();
+  await expect(page).toHaveURL(/Judith/);
+
+  await page.getByRole('button', { name: '1 filter' }).click();
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(listAddress);
+});
+
+test('the column of a run comes into view on a wide list', async ({ page, open }) => {
+  const others = ['City', 'Country', 'Team', 'Source', 'Owner', 'Notes'].map((name, index) =>
+    makeColumn(10 + index, { name }),
+  );
+  await open(
+    answerList(makeHead({ columns: [...textColumns, ...others, emailColumn] }), exampleLeads),
+    listAddress,
+  );
+  const header = page.getByRole('columnheader', { name: emailColumn.name });
+  await expect(header).not.toBeInViewport();
+  await page.goto(`${listAddress}/run/${emailColumn.id}`);
+  const panel = page.getByRole('complementary').filter({ hasText: `Run ${emailColumn.name}` });
+  await expect(panel).toBeVisible();
+  await expect(header).toBeInViewport({ ratio: 1 });
+  const [headerBox, panelBox] = [await header.boundingBox(), await panel.boundingBox()];
+  expect((headerBox?.x ?? 0) + (headerBox?.width ?? 0)).toBeLessThanOrEqual(panelBox?.x ?? 0);
 });
 
 test('a live list cannot be changed by hand', async ({ page, open }) => {

@@ -29,7 +29,7 @@ export function findFilledColumn({ columns }: EnrichmentOptions, output: LookupO
 
 const usualFields: Record<Option['inputs'][number], readonly LeadField[]> = {
   name: ['name'],
-  company: ['company_domain', 'company'],
+  company: ['company', 'company_domain'],
 };
 
 export function guessInput(

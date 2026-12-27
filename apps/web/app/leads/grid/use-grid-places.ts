@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { readRowHeight } from '../use-row-window.ts';
 import { headerRow, keepInside } from './find-move.ts';
@@ -65,6 +65,21 @@ function revealColumn(
   }
 }
 
+function readCovered(scroller: HTMLElement) {
+  const covered = Number.parseFloat(getComputedStyle(scroller).scrollPaddingRight);
+  return Number.isNaN(covered) ? 0 : covered;
+}
+
+type ShownColumn = Omit<GridPlaces, 'size'> & { column: number };
+
+export function useShownColumn({ column, scroller, table }: ShownColumn) {
+  useEffect(() => {
+    if (scroller !== null) {
+      revealColumn(scroller, table, { row: headerRow, column }, readCovered(scroller));
+    }
+  }, [column, scroller, table]);
+}
+
 type GridPlaces = {
   scroller: HTMLElement | null;
   table: HTMLTableElement | null;
@@ -98,8 +113,7 @@ export function useGridPlaces({ scroller, size, table }: GridPlaces) {
         setCursor({ ...place, isPicked: true });
       });
       if (scroller !== null) {
-        const covered = Number.parseFloat(getComputedStyle(scroller).scrollPaddingRight);
-        revealColumn(scroller, table, place, Number.isNaN(covered) ? 0 : covered);
+        revealColumn(scroller, table, place, readCovered(scroller));
       }
       focusCell(table, place);
     },
