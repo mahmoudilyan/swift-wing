@@ -9,7 +9,10 @@ import {
   draftKey,
   findLeadAt,
   isChanging,
+  hasGrown,
+  keepShownBlocks,
   listMissingBlocks,
+  listShownBlocks,
   listShownIds,
   openList,
   replaceCell,
@@ -31,6 +34,7 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
   let source = loaded;
   let range: LeadRange = { first: 0, last: 0 };
   let savedCount = 0;
+  let freshCount = loaded.head.leadCount;
   let loading: { controller: AbortController; view: LeadView } | null = null;
   let settling: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
@@ -59,8 +63,12 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
         return false;
       }
       const leads = savedBefore === savedCount ? answer.leads : [];
+      const isGrown = hasGrown(state, answer.leadCount);
       set(applyLive(state, { ...answer, leads }));
-      loadMissing();
+      if (isGrown) {
+        freshCount = answer.leadCount;
+      }
+      loadChanged();
       return true;
     },
   });
@@ -91,12 +99,19 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
     return true;
   }
 
-  async function loadNow(view: LeadView) {
+  function listWantedBlocks(view: LeadView, isChanged: boolean) {
+    if (!isSameView(view, state.view)) {
+      return [0];
+    }
+    return isChanged ? listShownBlocks(state, range) : listMissingBlocks(state, range);
+  }
+
+  async function loadNow(view: LeadView, isChanged = false) {
     loading?.controller.abort();
     const controller = new AbortController();
     loading = { controller, view };
     const { signal } = controller;
-    const blocks = isSameView(view, state.view) ? listMissingBlocks(state, range) : [0];
+    const blocks = listWantedBlocks(view, isChanged);
     let isGoingWell = true;
     for (const block of blocks) {
       isGoingWell = isGoingWell && (await loadBlock(block, view, signal));
@@ -111,6 +126,17 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
     if (isGoingWell && listMissingBlocks(state, range).some((block) => !blocks.includes(block))) {
       await loadNow(view);
     }
+  }
+
+  function loadChanged() {
+    const { leadCount } = state.head;
+    if (freshCount === leadCount || loading !== null || state.hasLoadFailed) {
+      loadMissing();
+      return;
+    }
+    freshCount = leadCount;
+    set(keepShownBlocks(state, range));
+    void loadNow(state.view, true);
   }
 
   function loadMissing() {
@@ -192,6 +218,7 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
     load: (next: LoadedList) => {
       if (next !== source) {
         source = next;
+        freshCount = next.head.leadCount;
         loading?.controller.abort();
         loading = null;
         set({ ...openList(next), drafts: state.drafts });

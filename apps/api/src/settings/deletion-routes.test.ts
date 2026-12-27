@@ -30,7 +30,7 @@ async function startGrowth(organizationId: string) {
 test('says what goes, deletes only with the exact name, and closes every route', async () => {
   const admin = { organizationId: 'org_deleted' };
   const isEnding = await startGrowth(admin.organizationId);
-  await ask(admin, 'POST', '/sheets', { name: 'Leads', columns: [{ name: 'Email' }] });
+  await ask(admin, 'POST', '/lists', { name: 'Leads' });
   const preview = await ask(admin, 'GET', '/workspace/deletion-preview');
   expect(deletionPreviewSchema.parse(preview.json())).toMatchObject({
     name: 'Kestrel Robotics',
@@ -49,7 +49,7 @@ test('says what goes, deletes only with the exact name, and closes every route',
 
   expect((await ask(admin, 'POST', '/workspace/delete', confirm)).statusCode).toBe(204);
   expect(isEnding()).toBe(true);
-  for (const url of ['/workspace', '/sheets', '/billing', '/workspace/settings']) {
+  for (const url of ['/workspace', '/lists', '/billing', '/workspace/settings']) {
     const response = await ask(admin, 'GET', url);
     expect(response.statusCode).toBe(410);
     expect(response.json()).toEqual({

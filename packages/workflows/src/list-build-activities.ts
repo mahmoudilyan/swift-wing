@@ -5,7 +5,7 @@ import {
   stopListBuild,
 } from '@swift-wing/database';
 import type { Database } from '@swift-wing/database';
-import { compilePeopleQuery } from '@swift-wing/enrichment';
+import { compilePeopleQuery, findOnlyCountry } from '@swift-wing/enrichment';
 import type { PeopleFilters } from '@swift-wing/enrichment';
 import type { TregClient } from '@swift-wing/enrichment/treg';
 import { heartbeat } from '@temporalio/activity';
@@ -55,10 +55,18 @@ export function createListBuildActivities({ database, treg, now, signalWithStart
         },
       });
     }
-    const { people, isLast } = await findPeople(build, query.branches[branch]);
+    const filters = query.branches[branch];
+    const { people, isLast } = await findPeople(build, filters);
     heartbeat();
-    const branchCount = query.branches.length;
-    return savePeoplePage(database, { buildId, branch, page, branchCount, people, isLast });
+    return savePeoplePage(database, {
+      buildId,
+      branch,
+      page,
+      branchCount: query.branches.length,
+      people,
+      country: filters === undefined ? null : findOnlyCountry(filters),
+      isLast,
+    });
   }
 
   return {

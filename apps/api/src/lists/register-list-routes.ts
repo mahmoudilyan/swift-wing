@@ -23,7 +23,7 @@ import {
   nameSchema,
 } from '@swift-wing/shared';
 import type { AddPeople, CreateList, ListBuilder, ListPage } from '@swift-wing/shared';
-import { runListBuild, signalLeadIndex } from '@swift-wing/workflows/client';
+import { runListBuild, signalLeadIndex, signalRun } from '@swift-wing/workflows/client';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { BackgroundWork } from '../connect-to-temporal.ts';
@@ -184,8 +184,11 @@ export function registerListRoutes(server: FastifyInstance, options: ListRouteOp
   server.delete('/lists/:listId', async (request, reply) => {
     const sheetId = readListId(parametersSchema.parse(request.params).listId);
     const workspaceId = await requireWorkspace(request);
-    requireList(await deleteList(database, { workspaceId, sheetId }));
-    await signalLeadIndex(signalWithStart);
+    const { endedRunIds } = requireList(await deleteList(database, { workspaceId, sheetId }));
+    await Promise.all([
+      signalLeadIndex(signalWithStart),
+      ...endedRunIds.map((runId) => signalRun(signalWithStart, { workspaceId, runId })),
+    ]);
     return reply.code(204).send();
   });
 

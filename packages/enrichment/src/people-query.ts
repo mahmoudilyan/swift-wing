@@ -292,6 +292,11 @@ export function compilePeopleQuery(rules: RuleGroup): PeopleQuery | PeopleQueryR
   return { kind: 'query', branches: filters, ...findOverlaps(filters) };
 }
 
+export function findOnlyCountry({ countries = [] }: PeopleFilters) {
+  const [country] = countries;
+  return country !== undefined && countries.length === 1 ? readCountry(country) : null;
+}
+
 export function combinePeopleCounts(
   query: PeopleQuery,
   branchCounts: readonly number[],

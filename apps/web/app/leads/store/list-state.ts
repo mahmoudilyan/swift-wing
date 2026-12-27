@@ -76,6 +76,18 @@ export function listMissingBlocks(state: ListState, { first, last }: LeadRange) 
   return missing;
 }
 
+export function listShownBlocks({ matchCount }: ListState, { first, last }: LeadRange) {
+  const end = Math.max(0, Math.min(last, matchCount - 1));
+  const start = Math.min(first, end);
+  const count = Math.floor(end / leadPageSize) - Math.floor(start / leadPageSize) + 1;
+  return Array.from({ length: count }, (_, index) => Math.floor(start / leadPageSize) + index);
+}
+
+export function keepShownBlocks(state: ListState, range: LeadRange): ListState {
+  const shown = new Set(listShownBlocks(state, range));
+  return { ...state, blocks: new Map([...state.blocks].filter(([block]) => shown.has(block))) };
+}
+
 export function addBlock(
   state: ListState,
   { block, page, range }: { block: number; page: LeadPage; range: LeadRange },
@@ -127,13 +139,16 @@ export function replaceCell(state: ListState, fresh: Lead, columnId: string): Li
   return replaceLeads(state, [{ ...lead, values, cells }]);
 }
 
+export function hasGrown({ matchCount, view }: ListState, leadCount: number) {
+  return isEmptyLeadView(view) && leadCount > matchCount;
+}
+
 export function applyLive(state: ListState, { leads, ...head }: LiveLeads): ListState {
   const merged = { ...state.head, ...head };
-  const isGrown = isEmptyLeadView(state.view) && head.leadCount > state.matchCount;
   return {
     ...replaceLeads(state, leads),
     head: isSame(merged, state.head) ? state.head : merged,
-    matchCount: isGrown ? head.leadCount : state.matchCount,
+    matchCount: hasGrown(state, head.leadCount) ? head.leadCount : state.matchCount,
     isOutdated: false,
   };
 }

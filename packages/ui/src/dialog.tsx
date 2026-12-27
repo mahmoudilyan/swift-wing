@@ -1,6 +1,6 @@
 import { Modal } from '@mantine/core';
 import { useEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import classes from './dialog.module.css';
 import { IconButton } from './icon-button.tsx';
 import type { Optional } from './optional.ts';
@@ -17,24 +17,31 @@ export type DialogProps = {
   footerNote: ReactNode;
   actions: ReactNode;
   isBusy: boolean;
+  startsAt: 'content' | 'title';
 }>;
 
 const fields = ['input:not([type="hidden"], [type="radio"]:not(:checked))', 'select', 'textarea']
   .map((selector) => `${selector}:not(:disabled)`)
   .join(', ');
 
-type DialogContentProps = Pick<DialogProps, 'actions' | 'children' | 'footerNote'>;
+type DialogContentProps = Pick<DialogProps, 'actions' | 'children' | 'footerNote'> & {
+  title: RefObject<HTMLHeadingElement | null>;
+};
 
-function DialogContent({ actions, children, footerNote }: DialogContentProps) {
+function DialogContent({ actions, children, footerNote, title }: DialogContentProps) {
   const body = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (title.current !== null) {
+      title.current.focus({ preventScroll: true });
+      return;
+    }
     const start = body.current?.querySelector<HTMLElement>(`[data-autofocus], ${fields}`);
     const buttons = footer.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)');
     const target = start ?? Array.from(buttons ?? []).at(-1);
     target?.focus({ preventScroll: true });
-  }, []);
+  }, [title]);
 
   return (
     <>
@@ -60,8 +67,10 @@ export function Dialog({
   footerNote,
   actions,
   isBusy = false,
+  startsAt = 'content',
   children,
 }: DialogProps) {
+  const titleStart = useRef<HTMLHeadingElement>(null);
   useReturnFocus(isOpen);
   const close = () => {
     if (!isBusy) {
@@ -83,12 +92,19 @@ export function Dialog({
       <Modal.Content data-width={width} data-returns-focus="">
         <div className={classes['header']}>
           <div className={classes['names']}>
-            <Modal.Title className={classes['title']}>{title}</Modal.Title>
+            <Modal.Title
+              {...(startsAt === 'title'
+                ? { ref: titleStart, tabIndex: -1, 'data-autofocus': '' }
+                : {})}
+              className={classes['title']}
+            >
+              {title}
+            </Modal.Title>
             {note !== undefined && <div className={classes['note']}>{note}</div>}
           </div>
           <IconButton icon="cross" label="Close" disabled={isBusy} onClick={close} />
         </div>
-        <DialogContent actions={actions} footerNote={footerNote}>
+        <DialogContent actions={actions} footerNote={footerNote} title={titleStart}>
           {children}
         </DialogContent>
       </Modal.Content>

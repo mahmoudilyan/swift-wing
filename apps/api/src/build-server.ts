@@ -24,7 +24,6 @@ import type { WorkspaceOptions } from './require-workspace.ts';
 import { registerRunRoutes } from './runs/register-run-routes.ts';
 import { registerDeletionRoutes } from './settings/register-deletion-routes.ts';
 import { registerSettingsRoutes } from './settings/register-settings-routes.ts';
-import { registerSheetRoutes } from './sheets/register-sheet-routes.ts';
 import { registerWorkspaceRoutes } from './workspaces/register-workspace-routes.ts';
 
 type BuildServerOptions = WorkspaceOptions & {
@@ -100,7 +99,6 @@ export function buildServer({
     registerLeadRoutes(authenticated, areaOptions);
     registerColumnRoutes(authenticated, areaOptions);
     registerRunRoutes(authenticated, areaOptions);
-    registerSheetRoutes(authenticated, areaOptions);
     registerListRoutes(authenticated, areaOptions);
     registerImportRoutes(authenticated, areaOptions);
     registerSearchRoutes(authenticated, areaOptions);

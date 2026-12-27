@@ -29,7 +29,7 @@
 }
 
 .input[data-look='cell'] {
-  height: var(--sw-size-row);
+  height: calc(var(--sw-size-row) - 1px);
   padding-left: var(--sw-space-m);
   border: 0;
   border-radius: 0;

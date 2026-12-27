@@ -30,8 +30,6 @@ export const listCommandSchema = z.discriminatedUnion('intent', [
   columnNameSchema.extend({ intent: z.literal('rename-column'), columnId }),
   z.object({ intent: z.literal('delete-column'), columnId }),
   newEnrichmentColumnSchema.extend({ intent: z.literal('add-column') }),
-  columnNameSchema.extend({ intent: z.literal('rename-list') }),
-  z.object({ intent: z.literal('delete-list') }),
   estimateRequestSchema.extend({ intent: z.literal('estimate'), columnId }),
   newRunSchema.extend({ intent: z.literal('start-run'), columnId }),
 ]);
@@ -48,8 +46,6 @@ const answerSchemas = {
   'rename-column': nothing,
   'delete-column': nothing,
   'add-column': createdColumnSchema,
-  'rename-list': nothing,
-  'delete-list': nothing,
   estimate: runEstimateSchema,
   'start-run': startedRunSchema,
 } as const satisfies Record<ListCommand['intent'], z.ZodType>;

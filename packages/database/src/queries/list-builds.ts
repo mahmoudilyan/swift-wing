@@ -83,6 +83,13 @@ const cellReaders: Partial<Record<LeadField, (person: FoundPerson) => string>> =
   linkedin_url: ({ linkedinUrl }) => linkedinUrl,
 };
 
+function readCell(person: FoundPerson, field: LeadField | null, country: string | null) {
+  if (field === 'country') {
+    return country ?? '';
+  }
+  return field === null ? '' : (cellReaders[field]?.(person) ?? '');
+}
+
 async function choosePeople(
   transaction: Transaction,
   build: Build,
@@ -112,11 +119,15 @@ async function choosePeople(
 async function addPeople(
   transaction: Transaction,
   { workspaceId, sheetId }: Build,
-  { columns, chosen }: Pick<Awaited<ReturnType<typeof choosePeople>>, 'columns' | 'chosen'>,
+  {
+    columns,
+    chosen,
+    country,
+  }: Pick<Awaited<ReturnType<typeof choosePeople>>, 'columns' | 'chosen'> & {
+    country: string | null;
+  },
 ) {
-  const rows = chosen.map((person) =>
-    columns.map(({ field }) => (field === null ? '' : (cellReaders[field]?.(person) ?? ''))),
-  );
+  const rows = chosen.map((person) => columns.map(({ field }) => readCell(person, field, country)));
   const rowIds = await appendRows(transaction, sheetId, { columns, rows });
   await indexRows(transaction, { workspaceId, rowIds });
   await recordEvents(transaction, [{ kind: 'lead_joined_list', workspaceId, sheetId, rowIds }]);
@@ -129,6 +140,7 @@ export type PeoplePageResult = {
   page: number;
   branchCount: number;
   people: readonly FoundPerson[];
+  country?: string | null;
   isLast: boolean;
 };
 
@@ -164,7 +176,7 @@ async function chargePeople(
 async function savePage(
   transaction: Transaction,
   build: Build,
-  { people, isLast, branchCount }: PeoplePageResult,
+  { people, country = null, isLast, branchCount }: PeoplePageResult,
 ): Promise<BuildStatus> {
   if (build.isListDeleted) {
     await closeBuild(transaction, build, 'cancelled');
@@ -173,7 +185,7 @@ async function savePage(
   await lockWorkspaceLeads(transaction, build.workspaceId);
   const { columns, chosen, isFull } = await choosePeople(transaction, build, people);
   if (chosen.length > 0) {
-    await addPeople(transaction, build, { columns, chosen });
+    await addPeople(transaction, build, { columns, chosen, country });
   }
   const next = await chargePeople(transaction, build, { total: chosen.length, isLast });
   if (!isFull && next.branch < branchCount && next.pagesRead < mostPages) {

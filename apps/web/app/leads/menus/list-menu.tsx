@@ -1,16 +1,16 @@
 import { IconButton, Menu } from '@swift-wing/ui';
+import { Link } from 'react-router';
 import { useList } from '../list-context.tsx';
 import { exportLeads } from '../toolbar/export-leads.ts';
 
 export function ListItems() {
-  const { ask, listId, state } = useList();
+  const { addressOf, listId, state } = useList();
   return (
     <>
-      <Menu.Item
-        onClick={() => {
-          ask({ kind: 'rename-list' });
-        }}
-      >
+      <Menu.Item component={Link} to={`/lists/new?into=${listId}`} disabled={state.head.isLive}>
+        Find people
+      </Menu.Item>
+      <Menu.Item component={Link} to={addressOf('/rename')} preventScrollReset>
         Rename list
       </Menu.Item>
       <Menu.Item
@@ -21,11 +21,7 @@ export function ListItems() {
       >
         Export as CSV
       </Menu.Item>
-      <Menu.Item
-        onClick={() => {
-          ask({ kind: 'delete-list' });
-        }}
-      >
+      <Menu.Item component={Link} to={addressOf('/delete')} preventScrollReset data-danger="">
         Delete list
       </Menu.Item>
     </>

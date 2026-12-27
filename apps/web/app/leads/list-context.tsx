@@ -9,7 +9,7 @@ import type { ChangeView } from './use-list-view.ts';
 export type PageMessage = { title: string; text?: string; tone: 'failed' | 'plain' };
 
 export type ListDialog =
-  | { kind: 'rename-list' | 'delete-list' | 'filter' | 'sort' }
+  | { kind: 'filter' | 'sort' }
   | { kind: 'rename-column' | 'delete-column'; column: ListColumn }
   | { kind: 'delete-leads' | 'do-not-contact'; leads: readonly Lead[] | null };
 

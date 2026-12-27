@@ -111,12 +111,9 @@ function guessFromValues(values: readonly string[]) {
   return reader === undefined ? undefined : ({ kind: 'field', field: reader.field } as const);
 }
 
-function nameNewColumn(header: string, index: number): ColumnTarget {
+export function nameNewColumn(header: string, index: number) {
   const name = header.replaceAll('_', ' ').trim().slice(0, maximumNameLength).trim();
-  return {
-    kind: 'new',
-    name: name === '' ? `Column ${index + 1}` : name.charAt(0).toUpperCase() + name.slice(1),
-  };
+  return name === '' ? `Column ${index + 1}` : name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 export function guessColumns({ headers, rows, existingColumns = [] }: ImportedFile) {
@@ -131,8 +128,8 @@ export function guessColumns({ headers, rows, existingColumns = [] }: ImportedFi
   if (claims.has({ kind: 'field', field: 'name' })) {
     claims.release(({ kind }) => kind === 'name_part');
   }
-  return headers.map((header, index) => {
+  return headers.map((header, index): ColumnTarget | null => {
     const target = claims.targetAt(index);
-    return target === undefined ? nameNewColumn(header, index) : target;
+    return target === undefined ? { kind: 'new', name: nameNewColumn(header, index) } : target;
   });
 }

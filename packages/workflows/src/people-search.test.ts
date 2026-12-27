@@ -128,6 +128,31 @@ test('names the rule that leaves nobody', async () => {
   });
 });
 
+test('names a rule even when the search without another one cannot be asked', async () => {
+  const rule = { ...sales, values: ['Germany'], field: 'country' as const };
+  const country = { ...rule, id: 'country' };
+  const size = { ...nowhere, operator: 'over' as const, from: 1_000_000 };
+  const others = {
+    kind: 'group' as const,
+    id: 'others',
+    match: 'any' as const,
+    rules: [
+      { ...rule, id: 'france', values: ['France'] },
+      { ...machinery, id: 'machinery' },
+      { ...sales, id: 'sales' },
+      { ...rule, id: 'uses', field: 'company_uses' as const, values: ['Slack'] },
+    ],
+  };
+
+  const { preview } = await run(searchFor(country, size, others));
+
+  expect(preview).toMatchObject({
+    status: 'done',
+    matchCount: 0,
+    advice: { kind: 'rule', id: 'size' },
+  });
+});
+
 test('waits as told by a busy source, and then answers', async () => {
   const refusal = {
     kind: 'refusal' as const,

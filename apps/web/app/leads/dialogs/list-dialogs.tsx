@@ -12,55 +12,6 @@ import { NameDialog } from './name-dialog.tsx';
 
 type DialogProps<Extra = object> = Extra & { onClose: () => void };
 
-function RenameList({ onClose }: DialogProps) {
-  const { listId, state } = useList();
-  const { revalidate } = useRevalidator();
-  return (
-    <NameDialog
-      title="Rename list"
-      label="List name"
-      name={state.head.name}
-      onClose={onClose}
-      onSave={async (name) => {
-        const { error } = await sendListCommand(listId, { intent: 'rename-list', name });
-        if (error !== undefined) {
-          return error;
-        }
-        await revalidate();
-        return null;
-      }}
-    />
-  );
-}
-
-function DeleteList({ onClose }: DialogProps) {
-  const { listId, state } = useList();
-  const { leadCount, name } = state.head;
-  const navigate = useNavigate();
-  const leads =
-    leadCount === 0
-      ? 'It leaves any live list it is in.'
-      : `Its ${formatCount(leadCount, 'lead')} go with it, and leave any live list they are in.`;
-  return (
-    <ConfirmDialog
-      title={`Delete ${name}?`}
-      button="Delete list"
-      busyButton="Deleting"
-      isDanger
-      onClose={onClose}
-      onConfirm={async () => {
-        const { error } = await sendListCommand(listId, { intent: 'delete-list' });
-        if (error === undefined) {
-          await navigate('/lists');
-        }
-        return error ?? null;
-      }}
-    >
-      {`${leads} Runs that are going will end.`}
-    </ConfirmDialog>
-  );
-}
-
 function hasName(columns: readonly ListColumn[], own: ListColumn, name: string) {
   return columns.some(
     (column) =>
@@ -224,10 +175,6 @@ type ListDialogsProps = { dialog: ListDialog | null; onClose: () => void };
 
 export function ListDialogs({ dialog, onClose }: ListDialogsProps) {
   switch (dialog?.kind) {
-    case 'rename-list':
-      return <RenameList onClose={onClose} />;
-    case 'delete-list':
-      return <DeleteList onClose={onClose} />;
     case 'rename-column':
       return <RenameColumn column={dialog.column} onClose={onClose} />;
     case 'delete-column':

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { findSheetPage, forgetLeftOutRows, listColumns } from '@swift-wing/database';
+import { forgetLeftOutRows, listColumns, listLeads, listLiveColumns } from '@swift-wing/database';
 import {
   createdSchema,
+  emptyLeadView,
   importCheckSchema,
   importResultSchema,
   leftOutRowsSchema,
@@ -47,9 +48,13 @@ async function importFile(
 }
 
 async function readRows({ workspaceId }: TestWorkspace, sheetId: string) {
-  const page = await findSheetPage(database, { workspaceId, sheetId, page: 1, pageSize: 100 });
-  return page?.rows.map(({ values }) =>
-    page.columns.map(({ key, name }) => [name, values[key] ?? '']),
+  const list = { workspaceId, sheetId, view: emptyLeadView };
+  const [columnsOfList, page] = await Promise.all([
+    listLiveColumns(database, sheetId),
+    listLeads(database, { ...list, offset: 0, limit: 100 }),
+  ]);
+  return page?.leads.map(({ values }) =>
+    columnsOfList.map(({ key, name }) => [name, values[key] ?? '']),
   );
 }
 

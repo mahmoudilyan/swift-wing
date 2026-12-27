@@ -57,7 +57,7 @@ test.each([
 test('logs an unexpected failure without the query values, and hides it from the user', async () => {
   const response = await server.inject({
     method: 'GET',
-    url: '/sheets',
+    url: '/lists',
     headers: { authorization: `Bearer ${createToken({ organizationId: 'org_example' })}` },
   });
 

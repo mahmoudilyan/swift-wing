@@ -1,0 +1,10 @@
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-l);
+  min-width: 0;
+}
+
+.problem:focus-visible {
+  outline-offset: 0;
+}

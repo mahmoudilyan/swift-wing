@@ -71,7 +71,7 @@
 .value > :is(input, [data-rule-input]) {
   box-sizing: border-box;
   flex: 1;
-  min-width: 0.5rem;
+  min-width: 2rem;
   height: 1.5rem;
   min-height: 0;
   padding: 0;
@@ -83,9 +83,13 @@
   outline: none;
 }
 
-.value > :is(input, [data-rule-input]):is(:focus, :first-child) {
-  min-width: 5rem;
-  padding: 0 var(--sw-space-s);
+@supports (field-sizing: content) {
+  .value > :is(input, [data-rule-input]) {
+    flex-basis: auto;
+    min-width: 1.25rem;
+    max-width: 100%;
+    field-sizing: content;
+  }
 }
 
 .remove {
@@ -145,4 +149,39 @@
 .panelValue {
   flex: 1;
   min-width: 0;
+}
+
+.value > :is(input, [data-rule-input]):first-child {
+  min-width: 5rem;
+  padding: 0 var(--sw-space-s);
+}
+
+@container (max-width: 36rem) {
+  .line {
+    flex-wrap: wrap;
+  }
+
+  .field,
+  .operator {
+    flex: 1 1 5rem;
+  }
+
+  .remove {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .valuePart {
+    flex: 0 0 calc(100% - 2.75rem - var(--sw-space-s));
+    order: 2;
+    margin-left: calc(2.75rem + var(--sw-space-s));
+  }
+
+  .valuePart:empty {
+    display: none;
+  }
+
+  .group {
+    flex-basis: calc(100% - 2.75rem - var(--sw-space-s));
+  }
 }

@@ -154,7 +154,6 @@ export function answerShell(
   return {
     'GET /workspace': { body: workspace },
     'GET /data-source': { body: dataSource },
-    'GET /sheets': { body: [] },
     'GET /lists': { body: { lists: [], listCount: 0 } },
   };
 }

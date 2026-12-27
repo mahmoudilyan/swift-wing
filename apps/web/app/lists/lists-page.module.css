@@ -1,0 +1,33 @@
+.empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--sw-color-rule-soft);
+}
+
+.results {
+  transition: opacity 0s;
+}
+
+.results[aria-busy='true'] {
+  opacity: 0.6;
+  transition: opacity 0s 300ms;
+}
+
+.nothing {
+  padding-top: var(--sw-space-s);
+  color: var(--sw-color-ink-soft);
+}
+
+@media (max-width: 47.99em) {
+  .empty {
+    justify-content: flex-start;
+    border-top: 0;
+  }
+
+  .controls:not([data-open]) {
+    display: none;
+  }
+}

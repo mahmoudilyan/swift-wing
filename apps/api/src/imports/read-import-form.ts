@@ -1,11 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import {
-  columnChoiceSchema,
-  findColumnProblems,
-  importColumnSchema,
-  nameSchema,
-} from '@swift-wing/shared';
-import type { ColumnChoice } from '@swift-wing/shared';
+import { importColumnSchema, nameSchema } from '@swift-wing/shared';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
@@ -25,18 +18,6 @@ const jsonSchema = z.string().transform((text, context): unknown => {
 function hasDistinctIndexes(columns: readonly { index: number }[]) {
   return new Set(columns.map(({ index }) => index)).size === columns.length;
 }
-
-const columnChoicesSchema = jsonSchema
-  .pipe(z.array(columnChoiceSchema).min(1))
-  .refine(hasDistinctIndexes)
-  .refine((columns) => findColumnProblems(columns).size === 0)
-  .transform((columns): ColumnChoice[] => columns.toSorted((a, b) => a.index - b.index));
-
-const importFormSchema = previewFormSchema.extend({
-  name: nameSchema,
-  requestId: z.uuid().default(() => randomUUID()),
-  columns: columnChoicesSchema,
-});
 
 const givenId = z.uuid().toLowerCase();
 
@@ -71,8 +52,4 @@ export async function readFile(file: File) {
 
 export function readPreviewForm(form: FormData) {
   return previewFormSchema.parse(Object.fromEntries(form));
-}
-
-export function readImportForm(form: FormData) {
-  return importFormSchema.parse(Object.fromEntries(form));
 }

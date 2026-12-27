@@ -202,6 +202,52 @@ test('leads that people searches add appear at the end', async () => {
   expect(vi.mocked(api.loadRows)).toHaveBeenCalled();
 });
 
+test('leads that are added take their place in a sorted list', async () => {
+  let isAdded = false;
+  const sorted = { ...emptyLeadView, sort: { key: 1, direction: 'asc' } } as const;
+  const { api, store } = openStore(
+    {
+      loadLive: () => Promise.resolve(makeLive({ leadCount: isAdded ? 3 : 2 })),
+      loadRows: vi.fn<ListApi['loadRows']>(() =>
+        Promise.resolve({ leads: [makeLead(2), makeLead(0), makeLead(1)], matchCount: 3 }),
+      ),
+    },
+    makeList({
+      head: makeHead({ leadCount: 2 }),
+      page: { leads: [makeLead(0), makeLead(1)], matchCount: 2 },
+      view: sorted,
+    }),
+  );
+  store.show({ first: 0, last: 20 });
+  await store.refresh();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(api.loadRows).not.toHaveBeenCalled();
+
+  isAdded = true;
+  await store.refresh();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(findLeadAt(store.getState(), 0)?.number).toBe(3);
+  expect(store.getState().matchCount).toBe(3);
+  await store.refresh();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(api.loadRows).toHaveBeenCalledOnce();
+});
+
+test('leads that somebody else deletes leave the screen', async () => {
+  const { store } = openStore({
+    loadLive: () => Promise.resolve(makeLive({ leadCount: 120 })),
+    loadRows: ({ limit, offset }) => Promise.resolve(makePage(offset, limit, 120)),
+  });
+  store.show({ first: 210, last: 250 });
+  await vi.advanceTimersByTimeAsync(100);
+  await store.refresh();
+  await vi.advanceTimersByTimeAsync(100);
+
+  expect(store.getState().matchCount).toBe(120);
+  expect(findLeadAt(store.getState(), 119)?.number).toBe(120);
+  expect(findLeadAt(store.getState(), 120)).toBeUndefined();
+});
+
 test('shows an edit at once and an older answer never brings the old value back', async () => {
   const live = hold<LiveLeads>();
   const { store } = openStore({ loadLive: () => live.promise });

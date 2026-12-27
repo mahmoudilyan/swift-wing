@@ -23,9 +23,14 @@ export async function loader(args: Route.LoaderArgs) {
 export function shouldRevalidate({
   currentParams,
   currentUrl,
+  defaultShouldRevalidate,
+  formAction,
   nextParams,
   nextUrl,
 }: ShouldRevalidateFunctionArgs) {
+  if (formAction !== undefined) {
+    return defaultShouldRevalidate && !formAction.includes('step=check');
+  }
   return currentParams['listId'] !== nextParams['listId'] || currentUrl.href === nextUrl.href;
 }
 

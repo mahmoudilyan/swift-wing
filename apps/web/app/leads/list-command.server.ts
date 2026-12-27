@@ -43,10 +43,6 @@ function describeListCommand(
   command: Exclude<Command, Parameters<typeof describeLeadCommand>[1]>,
 ): ApiCommand {
   switch (command.intent) {
-    case 'rename-list':
-      return { method: 'PATCH', path: list, body: { name: command.name } };
-    case 'delete-list':
-      return { method: 'DELETE', path: list };
     case 'rename-column':
       return {
         method: 'PATCH',

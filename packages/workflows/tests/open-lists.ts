@@ -3,11 +3,13 @@ import { fileURLToPath } from 'node:url';
 import {
   createDatabase,
   ensureWorkspace,
-  findSheetPage,
   importLeads,
+  listLeads,
+  listLiveColumns,
   migrateDatabase,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
+import { emptyLeadView } from '@swift-wing/shared';
 import type { LeadField, RuleGroup } from '@swift-wing/shared';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { bundleWorkflowCode, Worker } from '@temporalio/worker';
@@ -63,10 +65,21 @@ export async function importList(
   return result.listId;
 }
 
-export async function listNames(database: Database, workspaceId: string, sheetId: string) {
-  const page = await findSheetPage(database, { workspaceId, sheetId, page: 1, pageSize: 10_000 });
-  const name = page?.columns.find((column) => column.name === 'Name');
-  return page?.rows.map(({ values }) => values[name?.key ?? 0] ?? '') ?? [];
+export async function listValues(
+  database: Database,
+  { workspaceId, listId, columnName }: { workspaceId: string; listId: string; columnName: string },
+) {
+  const list = { workspaceId, sheetId: listId, view: emptyLeadView };
+  const [columns, page] = await Promise.all([
+    listLiveColumns(database, listId),
+    listLeads(database, { ...list, offset: 0, limit: 10_000 }),
+  ]);
+  const column = columns.find(({ name }) => name === columnName);
+  return page?.leads.map(({ values }) => values[column?.key ?? 0] ?? '') ?? [];
+}
+
+export function listNames(database: Database, workspaceId: string, listId: string) {
+  return listValues(database, { workspaceId, listId, columnName: 'Name' });
 }
 
 const workflowBundle = bundleWorkflowCode({

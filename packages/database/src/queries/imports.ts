@@ -1,6 +1,6 @@
 import { maximumListLeads } from '@swift-wing/shared';
 import type { ImportResult, LeadField, LeadKey, LeftOutRows } from '@swift-wing/shared';
-import { and, asc, desc, eq, exists, isNotNull, isNull, lt } from 'drizzle-orm';
+import { and, asc, eq, exists, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { importRejections, imports, sheets } from '../schema/index.ts';
 import { chooseImportRows } from './choose-import-rows.ts';
@@ -12,8 +12,7 @@ import type { ListColumn, NewColumn } from './list-columns.ts';
 import { appendRows, listRowKeys } from './append-rows.ts';
 import { refreshSheetStats } from './list-stats.ts';
 import { lockList, lockRequest } from './lock-list.ts';
-import { createSheet, findSheet } from './sheets.ts';
-import type { SheetPageRequest } from './sheets.ts';
+import { createSheet } from './sheets.ts';
 
 const batchSize = 5000;
 
@@ -335,34 +334,4 @@ export async function forgetLeftOutRows(
     .set({ values: null })
     .where(and(isNotNull(importRejections.values), exists(old)));
   return rowCount ?? 0;
-}
-
-export async function findImportPage(database: Database, request: SheetPageRequest) {
-  const sheet = await findSheet(database, request);
-  if (sheet === undefined) {
-    return undefined;
-  }
-  const [sheetImport] = await database
-    .select()
-    .from(imports)
-    .where(eq(imports.sheetId, sheet.id))
-    .orderBy(desc(imports.createdAt), desc(imports.id))
-    .limit(1);
-  if (sheetImport === undefined) {
-    return undefined;
-  }
-  const rejections = await database
-    .select({ lineNumber: importRejections.lineNumber, reason: importRejections.reason })
-    .from(importRejections)
-    .where(eq(importRejections.importId, sheetImport.id))
-    .orderBy(asc(importRejections.lineNumber))
-    .limit(request.pageSize)
-    .offset((request.page - 1) * request.pageSize);
-  return {
-    sheetName: sheet.name,
-    fileName: sheetImport.fileName,
-    importedCount: sheetImport.importedCount,
-    rejectedCount: sheetImport.rejectedCount,
-    rejections,
-  };
 }

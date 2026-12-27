@@ -89,7 +89,10 @@ export function createPeopleSearchActivities({ database, treg, now }: SearchCont
         Promise.all(allFilters.map((filters) => limit(() => countBranch(workspaceId, filters))));
       const counted = await Promise.all(
         listRemovals(rules).map(async ({ kind, id, rules: remaining }) => {
-          const query = compile(remaining);
+          const query = compilePeopleQuery(remaining);
+          if (query.kind === 'refused') {
+            return { kind, id, count: 0 };
+          }
           const [branchCounts, overlapCounts] = await Promise.all([
             countAll(query.branches),
             countAll(query.overlaps.map(({ filters }) => filters)),
