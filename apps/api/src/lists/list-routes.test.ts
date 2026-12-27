@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import {
   claimDataSource,
+  ensureEnrichmentColumn,
   findListBuild,
+  findRun,
   findSheetPage,
   indexLeadChanges,
+  listLiveColumns,
   readListBuild,
   savePeoplePage,
+  startColumnRun,
 } from '@swift-wing/database';
 import { createdSchema, listBuilderSchema, listPageSchema } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
@@ -232,6 +236,38 @@ test('renames and deletes only lists of the workspace', async () => {
   expect(await readListBuild(database, buildId)).toMatchObject({ status: 'cancelled' });
   expect(await workspace.read(listBuilderSchema, 'GET', '/lists/builder')).toMatchObject({
     creditsLeft: 1000,
+  });
+});
+
+test('deleting a list ends its runs and tells them at once', async () => {
+  const workspace = await openWorkspace();
+  const { workspaceId } = workspace;
+  const sheetId = await importLeads(workspace, ['Ada Lovelace,Engines,Analyst']);
+  const [name, company] = await listLiveColumns(database, sheetId);
+  const added = await ensureEnrichmentColumn(database, {
+    workspaceId,
+    sheetId,
+    output: 'work_email',
+    inputs: [
+      { name: 'name', columnId: name?.id ?? '' },
+      { name: 'company', columnId: company?.id ?? '' },
+    ],
+  });
+  const run = await startColumnRun(database, {
+    workspaceId,
+    sheetId,
+    columnId: added.status === 'added' ? added.columnId : '',
+    selection: { kind: 'all' },
+    include: { failed: false, notFound: false, found: false, typed: false },
+    limitMicros: 1_000_000,
+  });
+  const runId = run.status === 'started' ? run.runId : '';
+
+  expect(await workspace.send('DELETE', `/lists/${sheetId}`)).toMatchObject({ status: 204 });
+
+  expect(signals.slice(-2)).toEqual(['lead-index', `enrichment-run-${runId}`]);
+  expect(await findRun(database, { workspaceId, runId })).toMatchObject({
+    run: { status: 'ending' },
   });
 });
 

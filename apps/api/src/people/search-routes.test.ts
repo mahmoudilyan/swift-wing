@@ -99,14 +99,14 @@ test('says so when nothing can count, and starts again on the next try', async (
 test('allows thirty new searches a minute', async () => {
   const workspace = await openWorkspace();
   answerWith(5);
-  const statuses: number[] = [];
+  const answers: Awaited<ReturnType<typeof workspace.send>>[] = [];
   for (let index = 0; index < 31; index += 1) {
     const search = describeSearch(`Title ${String(index)}`);
-    statuses.push((await workspace.send('POST', '/people-searches', search)).status);
+    answers.push(await workspace.send('POST', '/people-searches', search));
   }
 
-  expect(statuses.filter((status) => status === 200)).toHaveLength(30);
-  expect(statuses.at(-1)).toBe(429);
+  expect(answers.filter(({ status }) => status === 200)).toHaveLength(30);
+  expect(answers.at(-1)).toMatchObject({ status: 429, body: { code: 'too_many_searches' } });
 });
 
 test('previews the leads that match, at once', async () => {

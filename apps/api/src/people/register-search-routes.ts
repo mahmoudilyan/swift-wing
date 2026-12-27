@@ -48,7 +48,9 @@ export function registerSearchRoutes(
     await requirePeopleSource(database, rules);
     const saved = await savePeopleSearch(database, { workspaceId, rules });
     if (saved.status === 'too_many') {
-      throw new HttpError(429, 'That was a lot of changes at once. Wait a moment.');
+      throw new HttpError(429, 'That was a lot of changes at once. Wait a moment.', {
+        code: 'too_many_searches',
+      });
     }
     const search = { workspaceId, searchId: saved.searchId, ...leaveOut };
     const preview = await readPeopleSearch(database, search);
