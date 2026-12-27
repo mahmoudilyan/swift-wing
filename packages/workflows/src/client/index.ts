@@ -8,3 +8,4 @@ export { createWorkerCheck } from './create-worker-check.ts';
 export { ensureSchedules } from './ensure-schedules.ts';
 export { describeFailure } from './log.ts';
 export type { Log } from './log.ts';
+export { signalRun } from './signal-run.ts';

@@ -59,7 +59,7 @@ function listRunsWaitingForCredits(
     .where(
       and(
         eq(lookups.runId, runs.id),
-        eq(lookups.status, 'waiting'),
+        inArray(lookups.status, ['waiting', 'in_progress']),
         gt(lookups.rateLimitedUntil, at),
       ),
     );
