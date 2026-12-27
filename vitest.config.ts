@@ -33,6 +33,7 @@ const shared = {
 export default defineConfig({
   test: {
     allowOnly: false,
+    maxWorkers: '50%',
     projects: [
       {
         test: {

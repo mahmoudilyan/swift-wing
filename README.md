@@ -239,7 +239,7 @@ The step's panel shows the signing secret of the workspace. Check the signature 
 
 ## Checks
 
-`pnpm verify` builds every package, then runs formatting, lint, types, unit, Postgres and Temporal tests, and Playwright tests with WCAG 2.2 AA checks. CI runs the same checks in parallel jobs on every pull request, and `main` only accepts pull requests for which the last job, `verify`, passes. CI signs in with the repository's Clerk keys. GitHub does not give them to pull requests from forks, so the browser tests of those fail until a maintainer pushes the branch to this repository.
+`pnpm verify` builds every package, then checks formatting, lint and types, runs unit, Postgres and Temporal tests, and last the Playwright tests with WCAG 2.2 AA checks. Lint needs about 6 GB of memory. CI runs the same checks in parallel jobs on every pull request, and `main` only accepts pull requests for which the last job, `verify`, passes. CI signs in with the repository's Clerk keys. GitHub does not give them to pull requests from forks, so the browser tests of those fail until a maintainer pushes the branch to this repository.
 
 CodeQL scans the code and the workflows for security problems on every pull request, on `main` and every Monday. Results appear in the repository's Security tab.
 

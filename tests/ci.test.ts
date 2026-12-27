@@ -10,13 +10,16 @@ function findAll(text: string, pattern: RegExp) {
 }
 
 test('runs every check in CI and with pnpm verify', () => {
-  const checks = findAll(manifest, /"(check:\w+)":/g);
+  const checks = findAll(manifest, /"check:(\w+)":/g).toSorted();
+  const verify = findAll(manifest, /"verify": "(.+)"/g).join('');
 
-  expect(checks).toContain('check:lint');
-  expect(findAll(workflow, /- run: pnpm (check:\w+)/g).toSorted()).toEqual(checks.toSorted());
-  expect(manifest).toContain(
-    String.raw`"verify": "pnpm build && pnpm run \"/^check:(?!e2e)/\" && pnpm check:e2e"`,
-  );
+  expect(checks).toContain('lint');
+  expect(findAll(workflow, /- run: pnpm check:(\w+)/g).toSorted()).toEqual(checks);
+  expect(
+    findAll(verify, /check:([(\w|)]+)/g)
+      .flatMap((names) => names.replaceAll(/[()]/g, '').split('|'))
+      .toSorted(),
+  ).toEqual(checks);
 });
 
 test('runs every group of browser tests once', () => {
