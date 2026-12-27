@@ -177,6 +177,15 @@ button.slot {
   line-height: 1.3;
 }
 
+.link[data-compact] {
+  height: 1.75rem;
+}
+
+.link[data-compact] > .target {
+  inset: 2px 0;
+  height: 1.5rem;
+}
+
 button.target {
   cursor: pointer;
 }

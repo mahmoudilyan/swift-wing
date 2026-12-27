@@ -36,6 +36,8 @@ export default [
       route('lists/:sheetId/import', 'routes/lists/import-result.tsx'),
       route('runs', 'routes/runs/history.tsx', [route(':runId', 'routes/runs/run.tsx')]),
       route('workflows', 'routes/workflows/list.tsx'),
+      route('workflows/new', 'routes/workflows/new.tsx'),
+      route('workflows/:workflowId', 'routes/workflows/workflow.tsx'),
       route('more', 'routes/more.tsx'),
       route('settings', 'routes/settings/workspace.tsx', [
         route('delete', 'routes/settings/delete.tsx'),

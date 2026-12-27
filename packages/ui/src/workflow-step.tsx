@@ -122,11 +122,12 @@ export function StepLink({ onAdd, label = 'Add a step here', isFaded }: StepLink
 export type StepTargetProps = { label: string } & Optional<{
   onChoose: () => void;
   isNearest: boolean;
+  isCompact: boolean;
 }>;
 
-export function StepTarget({ label, onChoose, isNearest }: StepTargetProps) {
+export function StepTarget({ label, onChoose, isNearest, isCompact }: StepTargetProps) {
   return (
-    <div className={classes['link']}>
+    <div className={classes['link']} data-compact={flag(isCompact)}>
       {onChoose === undefined ? (
         <div className={classes['target']} data-nearest={flag(isNearest)} />
       ) : (
