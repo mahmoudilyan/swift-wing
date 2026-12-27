@@ -12,6 +12,7 @@ import {
   listAddress,
   makeBar,
   makeHead,
+  makeRun,
   makeWorkspace,
   queuedLeads,
   textColumns,
@@ -142,6 +143,27 @@ test('asks for a new limit when a run reached the last one', async ({ page, open
   await dialog.getByRole('button', { name: 'Raise and resume' }).click();
   await expect(dialog).toContainText('Enter more than 200 credits.');
   await expect(dialog.getByRole('textbox', { name: 'Work email' })).toBeFocused();
+});
+
+test('opens the start panel for leads that failed in an earlier run', async ({ page, open }) => {
+  const runBar = {
+    runs: [makeRun({ status: 'finished', failed: 0 })],
+    leadCount: 15,
+    doneCount: 15,
+  };
+  await open(
+    {
+      ...answerList(makeHead({ runBar, columns: [...textColumns, emailColumn] })),
+      [`POST ${listAddress}/columns/${emailColumnId}/estimate`]: { body: estimate },
+    },
+    listAddress,
+  );
+  await page.getByRole('columnheader', { name: 'Work email' }).getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Retry 1 failed' }).click();
+
+  const panel = page.getByRole('complementary', { name: 'Run Work email' });
+  await expect(panel.getByRole('combobox', { name: 'Leads' })).toHaveValue('1 failed lead');
+  expect(await readRequests(`POST /runs/${idOf(3, 1)}/retry`)).toEqual([]);
 });
 
 test('warns before a lookup that may be charged twice', async ({ page, open }) => {

@@ -25,14 +25,14 @@ function listRunActions(
   if (run === undefined) {
     return [];
   }
-  const { doneCount, status } = run;
+  const { doneCount, failed, status } = run;
   const bar = describeRunBar({ runs: [run], doneCount, usage: head.usage, canBuyCredits });
   const actions = bar?.actions.filter(({ kind }) => kind !== 'retry') ?? [];
   const own = { isDisabled: false, runIds: [run.id] };
   if (status === 'running' || status === 'stopped') {
     actions.push({ ...own, kind: 'end', label: 'End run' });
   }
-  if (failedCount > 0) {
+  if (failedCount > 0 && failed >= failedCount) {
     const label = `Retry ${formatNumber(failedCount)} failed`;
     actions.push({ ...own, kind: 'retry', label });
   }
@@ -64,7 +64,7 @@ function RunItems({ column }: { column: ListColumn }) {
           {action.label}
         </Menu.Item>
       ))}
-      {actions.length === 0 && failedCount > 0 && (
+      {failedCount > 0 && !actions.some(({ kind }) => kind === 'retry') && (
         <Menu.Item
           disabled={!canRun}
           onClick={() => void navigate(addressOf(`/run/${id}`, { scope: 'failed' }))}
