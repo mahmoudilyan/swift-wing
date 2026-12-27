@@ -17,6 +17,7 @@ import {
   createWorkspace,
   importList,
   listNames,
+  listValues,
   openDatabase,
   readHistory,
   searchFor,
@@ -136,6 +137,33 @@ test('adds the people asked for, page by page, and charges only for them', async
   for (const text of [names[0] ?? 'nobody', 'linkedin.com', 'machinery', 'dropleads']) {
     expect(history).not.toContain(text);
   }
+});
+
+test('fills in the country when the rules allow only one', async () => {
+  const inCountries = (...values: string[]) =>
+    searchFor(...machinery.rules, {
+      kind: 'rule',
+      id: 'b',
+      field: 'country',
+      operator: 'any_of',
+      values,
+    });
+  const { dataSource } = openTreg();
+  const one = await start({ rules: inCountries('de'), peopleCount: 3 });
+  const several = await start({ rules: inCountries('Germany', 'France'), peopleCount: 3 });
+  const { runUntil } = await openWorkers(dataSource);
+
+  await runUntil(async () => {
+    await runBuild(one);
+    await runBuild(several);
+  });
+
+  expect(await listValues(database, { ...one, columnName: 'Country' })).toEqual([
+    'Germany',
+    'Germany',
+    'Germany',
+  ]);
+  expect(await listValues(database, { ...several, columnName: 'Country' })).toEqual(['', '', '']);
 });
 
 test('leaves out a person who was imported a moment before', async () => {

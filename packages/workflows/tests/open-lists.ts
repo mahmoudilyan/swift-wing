@@ -63,10 +63,22 @@ export async function importList(
   return result.listId;
 }
 
-export async function listNames(database: Database, workspaceId: string, sheetId: string) {
-  const page = await findSheetPage(database, { workspaceId, sheetId, page: 1, pageSize: 10_000 });
-  const name = page?.columns.find((column) => column.name === 'Name');
-  return page?.rows.map(({ values }) => values[name?.key ?? 0] ?? '') ?? [];
+export async function listValues(
+  database: Database,
+  { workspaceId, listId, columnName }: { workspaceId: string; listId: string; columnName: string },
+) {
+  const page = await findSheetPage(database, {
+    workspaceId,
+    sheetId: listId,
+    page: 1,
+    pageSize: 10_000,
+  });
+  const column = page?.columns.find(({ name }) => name === columnName);
+  return page?.rows.map(({ values }) => values[column?.key ?? 0] ?? '') ?? [];
+}
+
+export function listNames(database: Database, workspaceId: string, listId: string) {
+  return listValues(database, { workspaceId, listId, columnName: 'Name' });
 }
 
 const workflowBundle = bundleWorkflowCode({
