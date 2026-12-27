@@ -241,6 +241,24 @@ test('puts running cells back in the queue when an ending run ends', async () =>
   );
 });
 
+test.each(['finished', 'paused'] as const)(
+  'leaves the cells of every other run alone when a run is %s',
+  async (to) => {
+    const run = await createRunIn('running');
+    const other = await createRunIn('running');
+    await database
+      .update(runCells)
+      .set({ status: 'running' })
+      .where(eq(runCells.runId, other.runId));
+    const before = await listRunCells(database, other);
+
+    expect(await change(run, 'running', to)).toBe(true);
+
+    expect(before).toHaveLength(5);
+    expect(await listRunCells(database, other)).toEqual(before);
+  },
+);
+
 test('a start that races a finishing run starts or finds the cells in use', async () => {
   for (let repeat = 0; repeat < 10; repeat += 1) {
     const run = await createRunIn('running');

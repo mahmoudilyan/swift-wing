@@ -9,7 +9,7 @@ import {
   listEnrichedCells,
   listRunCells,
 } from '../src/index.ts';
-import { attempts } from '../src/schema/index.ts';
+import { attempts, waterfallSteps } from '../src/schema/index.ts';
 import { createFilledWorkspace } from './filled-workspace.ts';
 import { openTestDatabase } from './open-test-database.ts';
 import { createSheetFixture } from './sheet-fixture.ts';
@@ -96,4 +96,21 @@ test('lists attempts by pass, then position, with or without a lookup', async ()
     [2, 1, undefined],
   ]);
   expect(tried.at(-1)?.lookup).toBeNull();
+});
+
+test('reads the steps of a waterfall in the order the user chose', async () => {
+  const fixture = await createSheetFixture(database);
+  const step = { versionId: fixture.versionId, priceMicros: 7000, chargeBasis: 'lookup' } as const;
+  await database.insert(waterfallSteps).values([
+    { ...step, position: 3, endpointId: 'last' },
+    { ...step, position: 2, endpointId: 'middle' },
+  ]);
+
+  const waterfall = await findWaterfall(database, fixture);
+
+  expect(waterfall?.steps.map(({ endpointId }) => endpointId)).toEqual([
+    'finder',
+    'middle',
+    'last',
+  ]);
 });
