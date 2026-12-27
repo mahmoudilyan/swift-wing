@@ -2,7 +2,7 @@ import type { AdPlatform } from '../ad-platform.ts';
 import { buildAdPlatform } from '../build-ad-platform.ts';
 import { createSend } from '../http.ts';
 import type { PlatformDependencies } from '../http.ts';
-import { toGoogleDetails } from '../match-keys.ts';
+import { matchingRules } from '../matching-rules.ts';
 import type { GoogleAdsSettings } from '../platform-settings.ts';
 import { readGoogleProblem } from './errors.ts';
 import { createGoogleAdsOAuth } from './oauth.ts';
@@ -26,9 +26,9 @@ export function createGoogleAds(
       matchingHours: 48,
       resendAfterDays: 360,
       firstResultMs: 30 * 60_000,
-      acceptsFoundDetails: false,
+      acceptsFoundDetails: matchingRules.google_ads.acceptsFoundDetails,
     },
-    toMatchDetails: toGoogleDetails,
+    toMatchDetails: matchingRules.google_ads.toMatchDetails,
     requests: createGoogleAdsRequests({ settings, dependencies, send }),
   });
 }

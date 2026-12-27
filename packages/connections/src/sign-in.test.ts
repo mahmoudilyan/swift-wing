@@ -81,7 +81,7 @@ test.each(names)('%s: signs in and reads the person', async (platform) => {
   const { tokens, person } = await session.signIn(platform);
   expect(tokens.accessToken).toMatch(new RegExp(`^${platform}-access-`));
   expect(person.id).toBe('7301');
-  expect(person.name).toBeTruthy();
+  expect(person.name ?? '').not.toContain('@');
 });
 
 test.each(names)('%s: takes a code once', async (platform) => {

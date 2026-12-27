@@ -1,4 +1,5 @@
 import { readBillingSettings } from '@swift-wing/billing';
+import { readConnectionSettings } from '@swift-wing/connections';
 import { createDatabase } from '@swift-wing/database';
 import { parseEnvironment } from '@swift-wing/shared';
 import { buildServer } from './build-server.ts';
@@ -24,6 +25,7 @@ const { database, close } = createDatabase(DATABASE_URL, (error) => {
 const server = buildServer({
   ...billing,
   clerk,
+  connections: readConnectionSettings(process.env),
   database,
   findOrganizationName: createOrganizationNames(clerk),
   logger: true,

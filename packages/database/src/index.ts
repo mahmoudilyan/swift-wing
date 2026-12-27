@@ -125,6 +125,7 @@ export type { FinishedPlan, SyncStart, TargetRecord } from './queries/audience-s
 export type { SyncFailure, SyncKind } from './queries/audience-targets.ts';
 export {
   findAudience,
+  findAudienceState,
   findEmailColumn,
   listAudienceLists,
   listAudienceNames,

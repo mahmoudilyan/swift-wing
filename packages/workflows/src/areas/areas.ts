@@ -7,8 +7,8 @@ import { createRunsActivities } from './runs-activities.ts';
 
 export const areas: readonly CreateAreaActivities[] = [
   createRunsActivities,
+  createAudiencesActivities,
   createListsActivities,
   createBillingArea(),
-  createAudiencesActivities,
   createAutomationsActivities,
 ];

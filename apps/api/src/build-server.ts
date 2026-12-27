@@ -3,17 +3,23 @@ import type { ClerkFastifyOptions } from '@clerk/fastify';
 import multipart from '@fastify/multipart';
 import { createDirectory } from '@swift-wing/billing';
 import type { BillingSettings, Directory, StripeServer } from '@swift-wing/billing';
+import { createConnectionAccess, readConnectionSettings } from '@swift-wing/connections';
+import type { ConnectionSettings } from '@swift-wing/connections';
 import { maximumFileSize } from '@swift-wing/shared';
 import { createResumePaidRuns } from '@swift-wing/workflows/client';
 import type { Log, TemporalSettings } from '@swift-wing/workflows/client';
 import fastify from 'fastify';
 import type { FastifyServerOptions } from 'fastify';
 import { answerError } from './answer-error.ts';
+import { registerAudienceRoutes } from './audiences/register-audience-routes.ts';
 import { connectBilling } from './billing/connect-billing.ts';
 import { registerBillingRoutes } from './billing/register-billing-routes.ts';
 import { registerStripeWebhook } from './billing/register-stripe-webhook.ts';
 import { connectToTemporal } from './connect-to-temporal.ts';
 import { registerColumnRoutes } from './columns/register-column-routes.ts';
+import { registerConnectionRoutes } from './connections/register-connection-routes.ts';
+import { createUserNames } from './create-user-names.ts';
+import type { FindUserName } from './create-user-names.ts';
 import { registerDataSourceRoutes } from './data-source/register-data-source-routes.ts';
 import { registerImportRoutes } from './imports/register-import-routes.ts';
 import { registerLeadRoutes } from './leads/register-lead-routes.ts';
@@ -30,7 +36,9 @@ import { registerWorkspaceRoutes } from './workspaces/register-workspace-routes.
 type BuildServerOptions = WorkspaceOptions & {
   billing?: BillingSettings | null;
   clerk: ClerkFastifyOptions & { secretKey: string };
+  connections?: ConnectionSettings;
   directory?: Directory;
+  findUserName?: FindUserName;
   isEmailSetUp?: boolean;
   logger?: NonNullable<FastifyServerOptions['logger']>;
   now?: () => Date;
@@ -41,7 +49,9 @@ type BuildServerOptions = WorkspaceOptions & {
 export function buildServer({
   billing: billingSettings = null,
   clerk,
+  connections = readConnectionSettings({}),
   directory = createDirectory(clerk),
+  findUserName = createUserNames(clerk),
   isEmailSetUp = false,
   logger = false,
   now = () => new Date(),
@@ -69,10 +79,13 @@ export function buildServer({
           stripeServer,
         });
   const areaOptions = {
+    access: createConnectionAccess({ database, settings: connections, log, now }),
     billing,
     database,
     directory,
+    findUserName,
     isEmailSetUp,
+    log,
     now,
     requireWorkspace,
     ...backgroundWork,
@@ -104,6 +117,8 @@ export function buildServer({
     registerListRoutes(authenticated, areaOptions);
     registerImportRoutes(authenticated, areaOptions);
     registerSearchRoutes(authenticated, areaOptions);
+    registerConnectionRoutes(authenticated, areaOptions);
+    registerAudienceRoutes(authenticated, areaOptions);
   });
   return server;
 }

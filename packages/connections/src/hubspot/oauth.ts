@@ -31,7 +31,6 @@ const inspectionSchema = z.union([
     hub_id: z.number(),
     hub_domain: z.string().optional(),
     user_id: z.number(),
-    user: z.string().optional(),
   }),
 ]);
 
@@ -105,7 +104,7 @@ export function createHubspotOAuth({
       requestTokens('refresh', { grant_type: 'refresh_token', refresh_token: refreshToken }),
     readPerson: async ({ accessToken }) => {
       const person = await inspectToken('readPerson', accessToken);
-      return { id: person.user_id.toString(), name: person.user };
+      return { id: person.user_id.toString(), name: undefined };
     },
     revoke: async ({ tokens }) => {
       if (tokens.refreshToken === undefined) return;

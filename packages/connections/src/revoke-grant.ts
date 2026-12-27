@@ -1,7 +1,8 @@
 import { isGrantShared } from '@swift-wing/database';
-import type { Database } from '@swift-wing/database';
-import type { ConnectionAccess } from './connection-access.ts';
+import type { Database, SignIn } from '@swift-wing/database';
+import type { ConnectionAccess, ConnectionLog } from './connection-access.ts';
 import type { OAuthClient, Tokens } from './oauth-client.ts';
+import { PlatformError } from './platform-error.ts';
 import type { PlatformName } from './platform-error.ts';
 
 export type Grant = {
@@ -49,4 +50,43 @@ export async function revokeGrant(
   }
   await oauth.revoke({ tokens: grant.tokens, personId });
   return 'revoked';
+}
+
+type SignInTools = {
+  access: Pick<ConnectionAccess, 'openTokens' | 'platforms'>;
+  database: Pick<Database, 'select'>;
+  log: ConnectionLog;
+};
+
+export async function revokeSignIn(
+  { access, database, log }: SignInTools,
+  signIn: SignIn,
+): Promise<void> {
+  const { accessToken, refreshToken } = access.openTokens(signIn);
+  if (accessToken === undefined) {
+    return;
+  }
+  try {
+    await revokeGrant(
+      { access, database },
+      {
+        platform: signIn.platform,
+        recordId: signIn.id,
+        personId: signIn.externalUserId ?? undefined,
+        placeId: undefined,
+        tokens: {
+          accessToken,
+          refreshToken,
+          scopes: signIn.scopes ?? [],
+          accessTokenExpiresAt: signIn.accessTokenExpiresAt ?? undefined,
+          signInEndsAt: signIn.signInEndsAt ?? undefined,
+        },
+      },
+    );
+  } catch (error) {
+    if (!(error instanceof PlatformError)) {
+      throw error;
+    }
+    log('warn', 'A platform did not take back a sign-in', { reason: error.message });
+  }
 }

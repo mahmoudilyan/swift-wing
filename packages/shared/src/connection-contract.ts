@@ -44,6 +44,8 @@ export const completeSignInSchema = z.object({
   error: z.string().max(500).optional(),
 });
 
+export type CompleteSignIn = z.output<typeof completeSignInSchema>;
+
 export const completedSignInSchema = z.object({
   outcome: z.enum(['choose_account', 'connected', 'cancelled']),
   signInId: z.uuid(),
@@ -62,7 +64,7 @@ export const unusableAccounts = [
 export const signInAccountsSchema = z.object({
   platform: adPlatformSchema,
   personName: z.string().nullable(),
-  replacesAccount: z.object({ name: z.string(), audienceCount: count }).nullable(),
+  replacesAccount: z.object({ id: z.string(), name: z.string(), audienceCount: count }).nullable(),
   accounts: z.array(
     z.object({
       id: z.string(),
