@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../src/create-database.ts';
-import { audiences, audienceTargets, connections } from '../src/schema/index.ts';
+import { createSheet, ensureWorkspace } from '../src/index.ts';
+import {
+  audiencePermissions,
+  audiences,
+  audienceTargets,
+  connections,
+} from '../src/schema/index.ts';
 import { takeFirst } from './take-first.ts';
 
 export function newConnection(workspaceId: string): typeof connections.$inferInsert {
@@ -58,4 +64,26 @@ export async function createAudience(
       .returning({ id: audienceTargets.id }),
   );
   return { audienceId: audience.id, targetId: target.id };
+}
+
+export async function createLinkedAudience(database: Database) {
+  const workspaceId = await ensureWorkspace(database, {
+    clerkOrganizationId: `org_${randomUUID()}`,
+    monthlyAllowanceMicros: null,
+  });
+  const sheetId = await createSheet(database, { workspaceId, name: 'Buyers' });
+  await database.insert(connections).values(newConnection(workspaceId));
+  const audience = await createAudience(database, workspaceId, sheetId);
+  await database.insert(audiencePermissions).values({
+    workspaceId,
+    audienceId: audience.audienceId,
+    audienceName: 'Buyers',
+    kind: 'ads_use',
+    wording: 'We are allowed',
+    platforms: ['linkedin'],
+    matchedBy: ['email'],
+    givenBy: 'user_1',
+    givenByName: 'Ada',
+  });
+  return { workspaceId, sheetId, ...audience };
 }

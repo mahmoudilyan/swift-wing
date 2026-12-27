@@ -1,0 +1,206 @@
+import { expect, test } from 'vitest';
+import { audienceInputSchema, syncFailures, targetStates } from './audience-contract.ts';
+import type { AudienceSync } from './audience-contract.ts';
+import {
+  describeFailureNotice,
+  describeMatched,
+  describePermission,
+  describeSync,
+  describeSyncFailure,
+  describeTarget,
+  findAudienceProblems,
+} from './audience-words.ts';
+import { returnToSchema } from './connection-contract.ts';
+
+const all = { name: true, email: true, phone: true };
+
+test('says every state of an audience', () => {
+  const words = targetStates.map((state) => {
+    const { badge, words } = describeTarget({ platform: 'meta', state, failure: 'blocked' });
+    return [state, badge, words];
+  });
+  expect(words).toEqual([
+    ['list_deleted', 'ended', 'List deleted'],
+    ['signed_out', 'failed', 'Meta signed out'],
+    ['disconnected', 'failed', 'Meta disconnected'],
+    ['sample_data', 'paused', 'Sample data, not sent'],
+    ['paused', 'paused', 'Sync paused'],
+    ['failed', 'failed', 'Meta blocked it'],
+    ['sending', 'running', 'Sending people'],
+    ['matching', 'running', 'Matching, up to 1 day'],
+    ['no_answer', 'failed', 'No answer from Meta'],
+    ['too_small', 'capped', 'Too small for Meta'],
+    ['up_to_date', 'done', 'Up to date'],
+  ]);
+});
+
+test('names the limits of LinkedIn and Google Ads', () => {
+  const say = (platform: 'google_ads' | 'linkedin', state: 'matching' | 'too_small') =>
+    describeTarget({ platform, state, failure: null }).words;
+  expect(say('linkedin', 'too_small')).toBe('Too small, needs 300');
+  expect(say('google_ads', 'too_small')).toBe('Too small, needs 100');
+  expect(say('linkedin', 'matching')).toBe('Matching, up to 2 days');
+});
+
+test('says every failure in the table and in the notice', () => {
+  expect(syncFailures.map((failure) => describeSyncFailure('meta', failure))).toEqual([
+    'Meta signed out',
+    'Meta refused access',
+    "Meta's terms aren't accepted",
+    'Account is closed',
+    'Too many audiences',
+    'Meta blocked it',
+    'In use by an ad',
+    "Meta doesn't allow it yet",
+    'Meta refused it',
+    'No answer from Meta',
+  ]);
+  expect(describeSyncFailure('google_ads', 'not_eligible')).toBe("Google doesn't allow it yet");
+  const notices = syncFailures.map((failure) =>
+    describeFailureNotice({
+      platform: 'linkedin',
+      failure,
+      accountName: 'Kestrel Robotics',
+      personName: 'Ines Falk',
+    }),
+  );
+  expect(notices).toEqual([
+    'Sign in to LinkedIn again to keep this audience updating.',
+    "This account doesn't let Ines Falk change audiences. Ask its owner for access, then sync again.",
+    "Accept LinkedIn's Custom Audience terms, then sync again.",
+    'Kestrel Robotics is closed on LinkedIn. Connect another account.',
+    'LinkedIn allows 1,000 audiences in an account. Delete some there, then sync again.',
+    'LinkedIn stopped this audience for breaking its rules. See the reason in LinkedIn.',
+    'LinkedIn is using this in an ad. Stop the ad there, then delete it again.',
+    "LinkedIn doesn't allow customer lists on this account yet. See its requirements.",
+    'LinkedIn refused these people. Sync again, and tell us if it stays this way.',
+    "LinkedIn didn't answer for a day. We try again at the next check.",
+  ]);
+});
+
+const sync: AudienceSync = {
+  id: '018f3a3e-0000-7000-8000-000000000000',
+  platform: 'meta',
+  kind: 'daily',
+  status: 'finished',
+  failure: null,
+  startedAt: '2026-12-24T17:40:00Z',
+  planned: 0,
+  added: 0,
+  removed: 0,
+  refused: 0,
+  withoutDetails: 0,
+};
+
+test.each<[string, Partial<AudienceSync>, typeof all, string]>([
+  ['running', { status: 'running', planned: 2100, added: 1200 }, all, 'Sending, 1,200 of 2,100'],
+  ['running before the plan', { status: 'running', planned: null }, all, 'Sending'],
+  ['first', { kind: 'first', added: 5 }, all, 'Audience made'],
+  [
+    'first without some emails',
+    { kind: 'first', added: 5, withoutDetails: 237 },
+    { ...all, phone: false },
+    'Audience made, 237 had no email',
+  ],
+  ['no difference', { withoutDetails: 7 }, all, 'Nothing had changed'],
+  ['changes', { added: 1 }, all, 'Up to date'],
+  [
+    'changes with emails or phones missing',
+    { removed: 1, withoutDetails: 7 },
+    all,
+    'Up to date, 7 had no email or phone',
+  ],
+  [
+    'names missing for LinkedIn',
+    { platform: 'linkedin', added: 1, withoutDetails: 7 },
+    { name: true, email: false, phone: true },
+    'Up to date, 7 had no name and company',
+  ],
+  [
+    'found details for Google',
+    { platform: 'google_ads', added: 1, withoutDetails: 7 },
+    { name: false, email: true, phone: false },
+    'Up to date, 7 had no email Google Ads takes',
+  ],
+  ['refused', { added: 9, refused: 3 }, all, 'Up to date, 3 were refused'],
+  ['failed', { status: 'failed', failure: 'refused' }, all, 'Meta refused it'],
+])('says how a sync went: %s', (_, change, match, words) => {
+  expect(describeSync({ ...sync, ...change }, match).words).toBe(words);
+});
+
+test.each([
+  [{ count: 1596, isExact: true }, 2100, '1,596, 76%'],
+  [{ count: 1092, isExact: false }, 2100, 'About 1,100, 52%'],
+  [{ count: 68, isExact: false }, 400, 'About 68, 17%'],
+  [{ count: 1, isExact: true }, 2100, '1, Under 1%'],
+  [{ count: 0, isExact: true }, 0, '0, 0%'],
+  [null, 2100, ''],
+])('describes how many matched', (matched, leadCount, words) => {
+  expect(describeMatched({ matched, leadCount })).toBe(words);
+});
+
+const input = {
+  name: 'Buyers',
+  platforms: ['linkedin' as const, 'google_ads' as const],
+  match: { name: true, email: false, phone: false },
+  hasPermission: false,
+  hasGooglePermission: false,
+};
+
+test('asks for permission and for a way every platform can use', () => {
+  expect(findAudienceProblems(input).map(({ field }) => field)).toEqual([
+    'match',
+    'permission',
+    'googlePermission',
+  ]);
+  expect(findAudienceProblems(input)[0]?.message).toBe('Google Ads needs work email or phone.');
+  const allowed = { ...input, hasPermission: true, hasGooglePermission: true };
+  expect(findAudienceProblems({ ...allowed, match: all })).toEqual([]);
+  expect(
+    findAudienceProblems({ ...allowed, platforms: [], match: { ...input.match, name: false } }),
+  ).toEqual([
+    { field: 'platforms', message: 'Choose where to send it.' },
+    { field: 'match', message: 'Choose at least one.' },
+  ]);
+  const phoneOnly = { name: false, email: false, phone: true };
+  expect(findAudienceProblems({ ...allowed, match: phoneOnly })).toEqual([
+    { field: 'match', message: 'LinkedIn needs work email, or name and company.' },
+  ]);
+});
+
+test('says that names go to LinkedIn as they are, only when they do', () => {
+  expect(describePermission(['meta'])).not.toContain('LinkedIn');
+  expect(describePermission(['meta', 'linkedin'])).toContain(
+    'Names, companies and job titles go to LinkedIn as they are.',
+  );
+});
+
+test('refuses a platform given twice', () => {
+  expect(audienceInputSchema.safeParse({ ...input, platforms: ['meta', 'meta'] }).success).toBe(
+    false,
+  );
+});
+
+test('returns only to the pages that connect an account', () => {
+  const id = '018f3a3e-1111-7000-8000-000000000000';
+  const allowed = [
+    '/ads',
+    '/ads/new',
+    `/ads/new?list=${id}`,
+    `/ads/${id}`,
+    `/ads/${id}/settings`,
+    '/settings/connected-accounts',
+    `/workflows/${id}`,
+  ];
+  const refused = [
+    '',
+    '/',
+    '//evil.example',
+    'https://evil.example/ads',
+    '/ads/../logout',
+    `/ads/${id}\n`,
+    '/ads/new?list=x',
+  ];
+  expect(allowed.filter((path) => !returnToSchema.safeParse(path).success)).toEqual([]);
+  expect(refused.filter((path) => returnToSchema.safeParse(path).success)).toEqual([]);
+});

@@ -41,6 +41,17 @@ export async function findDoNotContact(database: Pick<Database, 'select'>, reque
   return entries;
 }
 
+export async function listDoNotContactEmails(
+  database: Pick<Database, 'select'>,
+  workspaceId: string,
+): Promise<string[]> {
+  const found = await database
+    .select({ email: doNotContact.key })
+    .from(doNotContact)
+    .where(and(eq(doNotContact.workspaceId, workspaceId), eq(doNotContact.kind, 'email')));
+  return found.map(({ email }) => email);
+}
+
 export async function isDoNotContact(
   database: Pick<Database, 'select'>,
   { workspaceId, leadKeys: keys }: { workspaceId: string; leadKeys: readonly LeadKey[] },
