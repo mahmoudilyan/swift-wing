@@ -13,13 +13,17 @@ function findOverlaps(page: Page) {
         isShown(element.parentElement));
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const pieces: { text: string; box: DOMRect }[] = [];
+    const findLetters = ({ x, y, width, height }: DOMRect) =>
+      new DOMRect(x, y + height / 4, width, height / 2);
     while (walker.nextNode()) {
       const node = walker.currentNode;
       const text = node.textContent?.trim() ?? '';
       if (text !== '' && isShown(node.parentElement)) {
         const range = document.createRange();
         range.selectNodeContents(node);
-        pieces.push(...Array.from(range.getClientRects(), (box) => ({ text, box })));
+        pieces.push(
+          ...Array.from(range.getClientRects(), (box) => ({ text, box: findLetters(box) })),
+        );
       }
     }
     return pieces.flatMap(({ text, box }, index) =>
@@ -28,7 +32,7 @@ function findOverlaps(page: Page) {
         .filter(
           (other) =>
             Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left) > 1 &&
-            Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top) > 6,
+            Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top) > 1,
         )
         .map((other) => `${text} / ${other.text}`),
     );
