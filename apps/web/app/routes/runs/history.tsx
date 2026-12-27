@@ -28,6 +28,7 @@ import {
   isRunActive,
 } from '../../runs/describe-run.ts';
 import type { HistoryOutlet } from '../../runs/history-outlet.ts';
+import { useCreditsAfter } from '../../shell/workspace-summary.tsx';
 import { useLive } from '../../use-live.ts';
 import { useTitleFocus } from '../../use-title-focus.ts';
 import type { Route } from './+types/history';
@@ -157,6 +158,8 @@ export default function History({ loaderData: { loaded, page } }: Route.Componen
   const { runId } = useParams();
   useTitleFocus(page);
   const { runCount, runs } = value;
+  const active = runs.filter(isRunActive);
+  useCreditsAfter(active.map(({ id }) => id).join(' '));
   const context: HistoryOutlet = { refresh };
   return (
     <Page isFilled>

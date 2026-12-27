@@ -16,6 +16,13 @@ function EmptyList() {
       </EmptyState>
     );
   }
+  if (state.head.build?.status === 'running') {
+    return (
+      <EmptyState title="Adding the first people">
+        They appear here by themselves. You can leave this page.
+      </EmptyState>
+    );
+  }
   return (
     <EmptyState
       title="This list is empty"

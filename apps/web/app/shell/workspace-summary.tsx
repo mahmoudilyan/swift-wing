@@ -1,11 +1,12 @@
 import { workspaceSummarySchema } from '@swift-wing/shared';
 import type { WorkspaceSummary } from '@swift-wing/shared';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { reloadPage } from '../reload-page.ts';
 import { useRefreshed } from '../use-refreshed.ts';
 
 const SummaryContext = createContext<WorkspaceSummary | null>(null);
+const RefreshContext = createContext<() => void>(() => undefined);
 const activeInterval = 5000;
 const idleInterval = 60_000;
 
@@ -16,7 +17,7 @@ function findPause({ hasActiveRun }: WorkspaceSummary) {
 type WorkspaceSummaryProviderProps = { loaded: WorkspaceSummary; children: ReactNode };
 
 export function WorkspaceSummaryProvider({ loaded, children }: WorkspaceSummaryProviderProps) {
-  const summary = useRefreshed({
+  const { refresh, value: summary } = useRefreshed({
     loaded,
     path: '/workspace-summary',
     schema: workspaceSummarySchema,
@@ -31,7 +32,11 @@ export function WorkspaceSummaryProvider({ loaded, children }: WorkspaceSummaryP
     }
   }, [hasSwitched]);
 
-  return <SummaryContext value={summary}>{children}</SummaryContext>;
+  return (
+    <RefreshContext value={refresh}>
+      <SummaryContext value={summary}>{children}</SummaryContext>
+    </RefreshContext>
+  );
 }
 
 export function useWorkspaceSummary() {
@@ -40,4 +45,16 @@ export function useWorkspaceSummary() {
     throw new Error('The workspace is known only inside the app shell');
   }
   return summary;
+}
+
+export function useCreditsAfter(change: string) {
+  const refresh = useContext(RefreshContext);
+  const known = useRef(change);
+
+  useEffect(() => {
+    if (known.current !== change) {
+      known.current = change;
+      refresh();
+    }
+  }, [change, refresh]);
 }

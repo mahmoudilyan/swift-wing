@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 
 type Refreshing<Schema extends z.ZodType> = {
@@ -29,27 +29,42 @@ export function useRefreshed<Schema extends z.ZodType>({
   const [refreshed, setRefreshed] = useState({ loaded, value: loaded });
   const value = refreshed.loaded === loaded ? refreshed.value : loaded;
   const pause = findPause(value);
+  const askNow = useRef<() => void>(null);
+  const refresh = useCallback(() => {
+    askNow.current?.();
+  }, []);
 
   useEffect(() => {
-    if (pause === null) {
-      return;
-    }
     const controller = new AbortController();
-    let isAsking = false;
+    const { signal } = controller;
+    let running: Promise<void> | null = null;
 
-    async function refresh() {
-      if (isAsking || document.visibilityState === 'hidden') {
-        return;
-      }
-      isAsking = true;
-      const answer = await fetchFresh({ path, schema }, controller.signal);
-      isAsking = false;
-      if (answer !== undefined && !controller.signal.aborted) {
+    async function load() {
+      const answer = await fetchFresh({ path, schema }, signal);
+      running = null;
+      if (answer !== undefined && !signal.aborted) {
         setRefreshed({ loaded, value: answer });
       }
     }
 
-    const ask = () => void refresh();
+    function ask() {
+      if (running === null && document.visibilityState !== 'hidden') {
+        running = load();
+      }
+    }
+
+    askNow.current = () => {
+      void Promise.resolve(running).then(() => {
+        if (!signal.aborted) {
+          ask();
+        }
+      });
+    };
+    if (pause === null) {
+      return () => {
+        controller.abort();
+      };
+    }
     const timer = setInterval(ask, pause);
     document.addEventListener('visibilitychange', ask);
     return () => {
@@ -59,5 +74,5 @@ export function useRefreshed<Schema extends z.ZodType>({
     };
   }, [loaded, path, pause, schema]);
 
-  return value;
+  return { value, refresh };
 }

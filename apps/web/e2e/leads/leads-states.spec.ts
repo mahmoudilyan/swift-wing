@@ -20,6 +20,7 @@ import {
   makeWorkspace,
   queuedLeads,
   textColumns,
+  usage,
   usedUp,
 } from './example-lists.ts';
 import { expect, expectAccessible, findBar, findRow, phone, test, wide } from './open-leads.ts';
@@ -259,6 +260,35 @@ test('shows the people of a search as they are added', async ({ page, open }) =>
   await changeAnswers(answerList(after, exampleLeads));
   await expect(findRow(page, 'Judith Whitlock')).toBeVisible();
   await expect(page.getByText('Adding people')).toHaveCount(0);
+});
+
+test('a list waits for its first people instead of calling itself empty', async ({
+  page,
+  open,
+}) => {
+  const build = { status: 'running', requestedCount: 40, addedCount: 0 } as const;
+  await open(answerList(makeHead({ build, leadCount: 0, runBar: null }), []), listAddress);
+  await expect(page.getByRole('heading', { name: 'Adding the first people' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This list is empty' })).toHaveCount(0);
+  await expectAccessibleEverywhere(page);
+
+  await changeAnswers(answerList(makeHead({ runBar: null })));
+  await expect(findRow(page, 'Judith Whitlock')).toBeVisible();
+});
+
+test('the credits left follow a run and what is added to a list', async ({ page, open }) => {
+  const navigation = page.getByRole('navigation', { name: 'Main' });
+  const { credits } = makeWorkspace();
+  const answerWith = (runBar: ReturnType<typeof makeBar>, left: number) => ({
+    ...answerList(makeHead({ runBar, usage: { ...usage, spentMicros: 10_000_000 - left * 1000 } })),
+    ...answerShell(makeWorkspace({ hasActiveRun: false, credits: { ...credits, left } })),
+  });
+  await open(answerWith(makeBar(), 4347), listAddress);
+  await expect(navigation).toContainText('4,347 credits left');
+
+  await changeAnswers(answerWith(makeBar({ status: 'finished' }), 4200));
+  await expect(findBar(page).getByRole('status')).toHaveText('Finished');
+  await expect(navigation).toContainText('4,200 credits left');
 });
 
 test('keeps the import open when the connection drops, and shows the leads after it', async ({
