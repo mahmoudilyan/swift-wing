@@ -288,10 +288,18 @@ const history: readonly HistoryRow[] = [
   ],
 ];
 
-export const exampleRuns = history.map(
-  ([createdAt, sheetName, change, credits], index): RunRecord => ({
-    ...makeRun({ id: idOf(3, index + 11), createdAt, spentMicros: credits * 1000 }),
-    sheetId: listId,
+export const makeRecord = (change: Partial<RunRecord> = {}): RunRecord => ({
+  ...makeRun(),
+  sheetId: listId,
+  sheetName: listName,
+  ...change,
+});
+
+export const exampleRuns = history.map(([createdAt, sheetName, change, credits], index) =>
+  makeRecord({
+    id: idOf(3, index + 11),
+    createdAt,
+    spentMicros: credits * 1000,
     sheetName,
     ...change,
   }),

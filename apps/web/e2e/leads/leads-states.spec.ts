@@ -15,6 +15,7 @@ import {
   listAddress,
   makeBar,
   makeHead,
+  makeRecord,
   makeRun,
   makeWorkspace,
   queuedLeads,
@@ -108,12 +109,13 @@ test('pauses a run, and shows the new state without a reload', async ({ page, op
     makeHead({ runBar: makeBar({ status: 'stopping' }) }),
   );
   await changeAnswers({
-    [`POST /runs/${first}/pause`]: { body: { runId: first } },
-    [`POST /runs/${second}/pause`]: { body: { runId: second } },
+    [`POST /runs/${first}/pause`]: { body: makeRecord({ id: first, status: 'stopping' }) },
+    [`POST /runs/${second}/pause`]: { body: makeRecord({ id: second, status: 'stopping' }) },
     [`GET ${listAddress}/live`]: { body: live?.body },
   });
   await findBar(page).getByRole('button', { name: 'Pause run' }).click();
   await expect(findBar(page).getByRole('status')).toHaveText('Pausing');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   expect(await readRequests(place)).toHaveLength(1);
 });
 

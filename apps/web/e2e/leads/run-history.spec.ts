@@ -39,7 +39,7 @@ test('resumes a paused run from its panel', async ({ page, open }) => {
   await open(answerRuns(), `/runs/${id}`);
   const running = { ...paused, status: 'running' };
   await changeAnswers({
-    [`POST /runs/${id}/resume`]: { body: { runId: id } },
+    [`POST /runs/${id}/resume`]: { body: running },
     [`GET /runs/${id}`]: { body: running },
     'GET /runs': {
       body: { runs: exampleRuns.map((run) => (run.id === id ? running : run)), runCount: 5 },
@@ -48,6 +48,7 @@ test('resumes a paused run from its panel', async ({ page, open }) => {
   await page.getByRole('button', { name: 'Resume run' }).click();
   await expect(page.getByRole('button', { name: 'Pause run' })).toBeVisible();
   await expect(page.getByRole('row').nth(2)).toContainText('Running');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   expect(await readRequests(`POST /runs/${id}/resume`)).toHaveLength(1);
 });
 
