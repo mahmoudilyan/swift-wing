@@ -69,9 +69,9 @@ export function ListView({ loaded }: { loaded: LoadedList }) {
   const [filter, setFilter] = useState<FilterOpening>({ isOpen: false, column: null });
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const lead = useMatch('/lists/:listId/leads/:leadId');
-  const panel = useMatch('/lists/:listId/:panel/*');
-  const isLeadOpen = lead !== null;
+  const child = useMatch('/lists/:listId/:child/*')?.params.child;
+  const isLeadOpen = child === 'leads';
+  const hasPanel = isLeadOpen || child === 'add-column' || child === 'run';
   const { addressOf, runs, state } = list;
 
   return (
@@ -83,7 +83,7 @@ export function ListView({ loaded }: { loaded: LoadedList }) {
           <ViewStatus />
           <div className={classes['body']}>
             <LeadGrid
-              hasPanel={panel !== null}
+              hasPanel={hasPanel}
               menu={menu}
               onOpenMenu={setMenu}
               onClosePanel={() => void navigate(addressOf(''), { preventScrollReset: true })}
@@ -114,7 +114,7 @@ export function ListView({ loaded }: { loaded: LoadedList }) {
           <RunBar />
           <PhoneRunLine />
         </div>
-        {!isLeadOpen && panel !== null && (
+        {!isLeadOpen && (
           <div className={classes['panel']} data-full="">
             <Outlet />
           </div>

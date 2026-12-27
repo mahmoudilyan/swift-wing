@@ -25,6 +25,7 @@ function PhoneLeadRow({ lead }: { lead: Lead }) {
       component={Link}
       to={addressOf(`/leads/${lead.id}`)}
       preventScrollReset
+      discover="none"
       isOneLine
       title={nameLead(lead, columns)}
       note={role === '' ? undefined : role}

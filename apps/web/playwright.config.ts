@@ -11,8 +11,8 @@ const {
   E2E_API_PORT = '4318',
   E2E_BILLING_API_PORT = '4328',
   E2E_BILLING_WEB_PORT = '4327',
-  E2E_LEADS_API_PORT = '4338',
-  E2E_LEADS_WEB_PORT = '4337',
+  E2E_LEADS_API_PORT = '4348',
+  E2E_LEADS_WEB_PORT = '4347',
   E2E_WEB_PORT = '4317',
 } = process.env;
 const apiURL = `http://127.0.0.1:${E2E_API_PORT}`;

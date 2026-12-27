@@ -2,7 +2,7 @@ import { request } from '@playwright/test';
 import type { APIRequestContext } from '@playwright/test';
 import { z } from 'zod';
 
-const { E2E_LEADS_API_PORT = '4338' } = process.env;
+const { E2E_LEADS_API_PORT = '4348' } = process.env;
 const baseURL = `http://127.0.0.1:${E2E_LEADS_API_PORT}`;
 
 export type Answers = Record<string, { status?: number; body: unknown }>;
