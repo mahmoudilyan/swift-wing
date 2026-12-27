@@ -4,6 +4,7 @@ const databaseTests = [
   'packages/database/**/*.test.ts',
   'apps/api/src/sheets/**/*.test.ts',
   'apps/api/src/workspaces/**/*.test.ts',
+  'apps/worker/src/{hide-activity-values,main}.test.ts',
 ];
 
 const shared = {
