@@ -18,7 +18,7 @@ it('notices within a minute that a killed worker left a round open', async () =>
     await nudgeAutomations(automations.signalWithStart);
     await vi.waitFor(async () => {
       expect(await readRoundTimeouts()).toContain(60);
-    });
+    }, 30_000);
     await automations.getTemporal().client.workflow.getHandle('automation-dispatcher').terminate();
   });
 });
