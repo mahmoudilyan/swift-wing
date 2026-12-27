@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { openAdsApi } from '../../tests/open-ads-api.ts';
 import type { AdsWorkspace, ApiLead } from '../../tests/open-ads-api.ts';
 
-const { database, findUserName, isEnrichmentAvailable, openWorkspace, query, signals } =
+const { database, findUserName, isEnrichmentAvailable, openWorkspace, query, signals, temporal } =
   await openAdsApi();
 
 const idSchema = z.object({ id: z.uuid() });
@@ -93,6 +93,20 @@ test('makes an audience with its targets, its daily time and the permission give
   );
   expect(permissions.map(({ kind }) => kind)).toEqual(['ads_use', 'google_first_party']);
   expect(permissions[0]?.wording).toContain('go to LinkedIn as they are');
+});
+
+test('saves everything while Temporal is away', async () => {
+  const { listId, send } = await openAds();
+  temporal.isAway = true;
+
+  const id = await create(send, input({ listId }));
+  const synced = await send('POST', `/audiences/${id}/syncs`);
+  const deleted = await send('POST', `/audiences/${id}/delete`);
+
+  expect([synced.status, deleted.status].every((status) => status < 300)).toBe(true);
+  expect(
+    await query('select deleted_at is not null as "isDeleted" from audiences where id = $1', [id]),
+  ).toEqual([{ isDeleted: true }]);
 });
 
 test('makes one audience for the same request, also when sent ten times at once', async () => {
