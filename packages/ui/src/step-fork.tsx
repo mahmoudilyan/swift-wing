@@ -1,9 +1,10 @@
 import type { CSSProperties } from 'react';
 import { columnWidth } from './column-width.ts';
+import { flag } from './flag.ts';
 import type { Optional } from './optional.ts';
 import classes from './step-fork.module.css';
 
-export type StepForkPath = { word: string } & Optional<{ count: string }>;
+export type StepForkPath = { word: string } & Optional<{ count: string; isFaded: boolean }>;
 
 export type StepForkProps = { yes: StepForkPath; no: StepForkPath } & Optional<{
   width: number;
@@ -24,7 +25,7 @@ function ForkPath({ path, center }: { path: StepForkPath; center: number }) {
   return (
     <>
       <span className={classes['leg']} style={placeAt(center - 1)} />
-      <span className={classes['answer']} style={placeAt(center)}>
+      <span className={classes['answer']} style={placeAt(center)} data-faded={flag(path.isFaded)}>
         <span className={classes['word']}>{path.word}</span>
         {path.count !== undefined && <span className={classes['count']}>{path.count}</span>}
       </span>

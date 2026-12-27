@@ -18,7 +18,7 @@ type ApiRequest<Schema extends z.ZodType> = {
 
 type ApiSubmission<Schema extends z.ZodType> = ApiRequest<Schema> & {
   failure: string;
-  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST';
+  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
 };
 
 type ApiProblem = z.output<typeof errorSchema>;

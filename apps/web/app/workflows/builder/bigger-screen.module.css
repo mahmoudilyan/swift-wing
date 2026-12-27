@@ -1,0 +1,17 @@
+.root {
+  display: none;
+}
+
+.builder {
+  display: contents;
+}
+
+@media (max-width: 47.99em) and (not (pointer: fine)) {
+  .root {
+    display: block;
+  }
+
+  .builder {
+    display: none;
+  }
+}

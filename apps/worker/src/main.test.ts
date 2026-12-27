@@ -96,7 +96,7 @@ test('claims the database, does the scheduled work and stops cleanly', async () 
   worker.stop();
   expect(await worker.exit).toBe(0);
   expect(worker.readOutput()).toMatch(
-    /taskQueues: \[\s+'enrichment',\s+'people-search',\s+'lists',\s+'audiences',\s+'maintenance'\s+\]/,
+    /taskQueues: \[\s+'enrichment',\s+'people-search',\s+'lists',\s+'automations',\s+'audiences',\s+'maintenance'\s+\]/,
   );
 });
 
@@ -118,7 +118,9 @@ test('without lookups it still does the other work', async () => {
   worker.stop();
 
   expect(await worker.exit).toBe(0);
-  expect(worker.readOutput()).toMatch(/taskQueues: \[ 'lists', 'audiences', 'maintenance' \]/);
+  expect(worker.readOutput()).toMatch(
+    /taskQueues: \[ 'lists', 'automations', 'audiences', 'maintenance' \]/,
+  );
   expect(await readDataSource(database)).toMatchObject({ mode: 'off', dataKind: 'sample' });
 });
 

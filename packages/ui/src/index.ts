@@ -88,6 +88,8 @@ export { Skeleton } from './skeleton.tsx';
 export type { SkeletonProps } from './skeleton.tsx';
 export { StatusBadge } from './status-badge.tsx';
 export type { BadgeStatus, StatusBadgeProps } from './status-badge.tsx';
+export { StepChoice } from './step-choice.tsx';
+export type { StepChoiceProps } from './step-choice.tsx';
 export { StepFork } from './step-fork.tsx';
 export type { StepForkPath, StepForkProps } from './step-fork.tsx';
 export { SwiftwingProvider } from './swiftwing-provider.tsx';
@@ -109,10 +111,19 @@ export { RowLink, TableRow } from './table-row.tsx';
 export type { RowLinkProps, TableRowProps } from './table-row.tsx';
 export { Text } from './text.tsx';
 export type { TextLook, TextProps } from './text.tsx';
+export { TextArea } from './text-area.tsx';
+export type { TextAreaProps } from './text-area.tsx';
 export { TextField } from './text-field.tsx';
 export type { TextFieldProps } from './text-field.tsx';
 export { theme } from './theme.ts';
 export { ViewBar } from './view-bar.tsx';
 export type { ViewBarProps } from './view-bar.tsx';
-export { NewStepSlot, StepLink, WorkflowStep } from './workflow-step.tsx';
-export type { NewStepSlotProps, StepLinkProps, WorkflowStepProps } from './workflow-step.tsx';
+export { ValueField } from './value-field.tsx';
+export type { ValueFieldProps } from './value-field.tsx';
+export { NewStepSlot, StepLink, StepTarget, WorkflowStep } from './workflow-step.tsx';
+export type {
+  NewStepSlotProps,
+  StepLinkProps,
+  StepTargetProps,
+  WorkflowStepProps,
+} from './workflow-step.tsx';

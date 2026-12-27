@@ -95,6 +95,7 @@ The `.env.example` files list every required setting. These ones have effects wo
 | `CLERK_SECRET_KEY`                 | `apps/worker` too                              | The worker needs it to find the addresses of members, and to remove the organization of a workspace that was deleted 30 days ago.                                                                                |
 | `STRIPE_*`                         | `apps/api`, `apps/worker`                      | See [Plans and payments](#plans-and-payments).                                                                                                                                                                   |
 | `CONNECTION_KEY`, platform keys    | `apps/api`, `apps/worker`                      | See [Connected accounts](#connected-accounts).                                                                                                                                                                   |
+| `AUTOMATION_*`                     | `apps/api`, `apps/worker`                      | See [Webhooks of workflows](#webhooks-of-workflows).                                                                                                                                                             |
 
 ## Plans and payments
 
@@ -162,6 +163,25 @@ openssl rand -base64 32
 To change the key, move the old one to `CONNECTION_KEY_PREVIOUS`, set a new `CONNECTION_KEY`, and restart the API and the worker. A daily job encrypts everything again. Remove the old key once the worker logs `Checked which key the stored secrets use` with `remaining` at 0.
 
 Sample data is never sent to a platform. Google Ads only accepts details that people gave you themselves, so it never receives emails or phone numbers that Swiftwing found.
+
+## Webhooks of workflows
+
+A workflow can send each lead to a web address. This is off until the API and the worker have the same signing key of at least 32 characters:
+
+| Setting                             | Where                     | Purpose                                                                                                                                               |
+| ----------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTOMATION_SIGNING_KEY`            | `apps/api`, `apps/worker` | Makes a signing secret for each workspace. Create it with `openssl rand -base64 32`. Changing it changes every secret.                                |
+| `AUTOMATION_ALLOW_PRIVATE_WEBHOOKS` | `apps/api`, `apps/worker` | `true` also allows `http:` and addresses in private networks. Defaults to `false`. Set it only when everybody who can sign in may reach your network. |
+
+Each request is a `POST` with JSON and these headers:
+
+| Header                | Value                                                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `Swiftwing-Id`        | ID of this delivery. It stays the same when the request is repeated, so use it to ignore repeats.                |
+| `Swiftwing-Timestamp` | Unix time in seconds at which the request was sent.                                                              |
+| `Swiftwing-Signature` | `sha256=` and the HMAC-SHA256, in hex, of the timestamp, a dot and the body, with the signing secret as the key. |
+
+The step's panel shows the signing secret of the workspace. Check the signature against the unchanged body, and refuse old timestamps. An answer with status 2xx counts as delivered. After 408, 425, 429, 5xx or no answer within 10 seconds, the request is repeated for up to 24 hours. Redirects are not followed.
 
 ## Structure
 

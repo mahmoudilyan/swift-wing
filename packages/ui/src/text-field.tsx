@@ -13,7 +13,7 @@ export type TextFieldProps = { label: string } & NativeProps &
     note: ReactNode;
     error: string;
     size: 'control' | 'form';
-    type: 'text' | 'email' | 'url';
+    type: 'text' | 'date' | 'email' | 'url';
   }>;
 
 export function TextField({

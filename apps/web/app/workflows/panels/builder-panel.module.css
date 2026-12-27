@@ -1,0 +1,27 @@
+.root {
+  display: flex;
+  flex-shrink: 0;
+  border-top: 1px solid var(--sw-color-rule-soft);
+}
+
+@media (max-width: 68.74em) {
+  .root {
+    position: absolute;
+    z-index: 5;
+    inset: 0 0 0 auto;
+  }
+}
+
+@media (max-width: 47.99em) {
+  .root {
+    position: static;
+    z-index: auto;
+    border-top: 0;
+  }
+}
+
+@media (max-width: 47.99em) and (not (pointer: fine)) {
+  .root[data-needs-editing] {
+    display: none;
+  }
+}

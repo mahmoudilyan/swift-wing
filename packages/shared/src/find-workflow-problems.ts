@@ -1,4 +1,11 @@
-import { findStartList, findStepProblems, isTimeZone, save, when } from './find-step-problems.ts';
+import {
+  findSampleProblem,
+  findStartList,
+  findStepProblems,
+  isTimeZone,
+  save,
+  when,
+} from './find-step-problems.ts';
 import type { Finding, WorkflowProblem } from './find-step-problems.ts';
 import type { WorkflowContext } from './workflow-context.ts';
 import type { WorkflowDefinition } from './workflow-definition.ts';
@@ -65,6 +72,7 @@ export function findWorkflowProblems(
       [
         ...findPlaceProblems(item, position),
         ...findStepProblems(item.step, { context, definition, before: item.before }),
+        ...findSampleProblem(item.step, context),
       ].map((finding) => ({ stepId: item.step.id, ...finding })),
     ),
   ];

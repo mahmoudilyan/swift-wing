@@ -8,6 +8,7 @@ import { useList } from '../list-context.tsx';
 import { ListMenu } from '../menus/list-menu.tsx';
 import { PhoneListMenu } from '../menus/phone-list-menu.tsx';
 import { RunMenu } from '../menus/run-menu.tsx';
+import { SendThroughMenu } from '../../workflows/send-through-menu.tsx';
 import { noSelection, writeSelection } from '../selection.ts';
 import { exportLeads } from './export-leads.ts';
 import { FilterRules } from './filter-rules.tsx';
@@ -31,6 +32,7 @@ function SelectionBar() {
       >
         Export
       </Button>
+      <SendThroughMenu />
       <Button
         variant="quiet"
         disabled={selection.kind === 'view' || selectedCount > mostNotContacted}

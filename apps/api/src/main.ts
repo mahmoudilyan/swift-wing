@@ -1,5 +1,5 @@
 import { readBillingSettings } from '@swift-wing/billing';
-import { readConnectionSettings } from '@swift-wing/connections';
+import { readConnectionSettings, readWebhookSettings } from '@swift-wing/connections';
 import { createDatabase } from '@swift-wing/database';
 import { parseEnvironment } from '@swift-wing/shared';
 import { buildServer } from './build-server.ts';
@@ -31,6 +31,7 @@ const server = buildServer({
   logger: true,
   monthlyAllowanceMicros,
   temporal: { address: TEMPORAL_ADDRESS, namespace: TEMPORAL_NAMESPACE },
+  webhooks: readWebhookSettings(process.env),
 });
 
 if (monthlyAllowanceMicros === null) {

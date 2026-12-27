@@ -26,6 +26,7 @@ const emailListId = createId();
 
 const context: WorkflowContext = {
   now: new Date('2026-12-26T23:30:00Z'),
+  isSample: false,
   lists: [
     {
       id: listId,
@@ -384,4 +385,20 @@ test('checks the list to change', () => {
   expect(problemsOf(changeList('take_out', liveListId))).toEqual(['save: Choose a list']);
   expect(problemsOf(changeList('add', listId))).toEqual(['save: Leads are already in this list']);
   expect(problemsOf(changeList('take_out', listId))).toEqual([]);
+});
+
+test('refuses a lookup in a live list, which gets no columns', () => {
+  const start = { type: 'lead_joins_list', sheetId: liveListId } as const;
+
+  expect(findWorkflowProblems(define([find()], start), context)).toMatchObject([
+    { field: 'place', blocks: 'save' },
+  ]);
+});
+
+test('does not let sample data be sent anywhere', () => {
+  const sample = ["use: Sample data can't be sent anywhere"];
+
+  expect(problemsOf(slack('Hi'), { isSample: true })).toEqual(sample);
+  expect(problemsOf(webhook('https://example.com'), { isSample: true })).toEqual(sample);
+  expect(problemsOf(find(), { isSample: true })).toEqual([]);
 });

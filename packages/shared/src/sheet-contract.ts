@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { workflowProblemSchema } from './workflow-problem.ts';
 
 export const maximumFileSize = 25 * 1024 * 1024;
 export const maximumNameLength = 200;
@@ -13,4 +14,5 @@ export const errorSchema = z.object({
   field: z.string().optional(),
   returnTo: z.string().optional(),
   ruleId: z.string().nullable().optional(),
+  problems: z.array(workflowProblemSchema).optional(),
 });

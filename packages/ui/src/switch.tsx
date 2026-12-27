@@ -6,13 +6,19 @@ export type SwitchProps = {
   label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
-} & Optional<{ disabled: boolean; name: string; tabIndex: number }>;
+} & Optional<{
+  disabled: boolean;
+  name: string;
+  tabIndex: number;
+  describedBy: string;
+}>;
 
-export function Switch({ label, checked, onChange, ...rest }: SwitchProps) {
+export function Switch({ label, checked, onChange, describedBy, ...rest }: SwitchProps) {
   return (
     <MantineSwitch
       {...rest}
       aria-label={label}
+      aria-describedby={describedBy}
       label={<span aria-hidden="true">{checked ? 'On' : 'Off'}</span>}
       checked={checked}
       onChange={(event) => {

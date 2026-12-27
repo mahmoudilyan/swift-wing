@@ -34,3 +34,14 @@ test('refuses a workflow whose paths together hold far too many steps', () => {
   expect(isReadable([...waits(20), split(waits(40), waits(40))])).toBe(false);
   expect(isReadable([split(waits(30), [split(waits(30), waits(40))])])).toBe(false);
 });
+
+test.each([500, 4600])(
+  'refuses a workflow nested %i deep without running out of stack',
+  (depth) => {
+    const steps = `${'{"type":"if_else","yes":['.repeat(depth)}${']}'.repeat(depth)}`;
+    const nested: unknown = JSON.parse(
+      `{"schema":1,"timeZone":"UTC","start":null,"steps":[${steps}]}`,
+    );
+    expect(workflowDefinitionSchema.safeParse(nested).success).toBe(false);
+  },
+);

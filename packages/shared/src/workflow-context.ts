@@ -30,6 +30,7 @@ export type WorkflowListOption = {
 
 export type WorkflowContext = {
   now: Date;
+  isSample: boolean;
   lists: readonly WorkflowListOption[];
   audiences: readonly {
     id: string;

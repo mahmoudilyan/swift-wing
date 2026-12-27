@@ -1,0 +1,7 @@
+textarea.input {
+  display: block;
+  height: auto;
+  padding: calc(var(--sw-space-s) - 1px) calc(var(--sw-space-m) - 1px);
+  overflow-wrap: anywhere;
+  resize: vertical;
+}

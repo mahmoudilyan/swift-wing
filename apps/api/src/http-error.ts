@@ -1,7 +1,10 @@
+import type { WorkflowProblem } from '@swift-wing/shared';
+
 export type ErrorDetails = {
   code?: string;
   count?: number;
   field?: string;
+  problems?: readonly WorkflowProblem[];
   returnTo?: string;
   ruleId?: string | null;
 };

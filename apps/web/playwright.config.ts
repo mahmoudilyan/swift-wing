@@ -33,6 +33,7 @@ const leadsTests = '**/e2e/leads/*.spec.ts';
 const listsApiURL = `http://127.0.0.1:${E2E_LISTS_API_PORT}`;
 const listsURL = `http://127.0.0.1:${E2E_LISTS_WEB_PORT}`;
 const listsTests = '**/e2e/lists/*.spec.ts';
+const workflowsTests = '**/e2e/workflows/*.spec.ts';
 const startTimeout = 180_000;
 const stop = { signal: 'SIGTERM', timeout: 10_000 } as const;
 const clerkKey = process.env['VITE_CLERK_PUBLISHABLE_KEY'] ?? '';
@@ -48,13 +49,13 @@ export default defineConfig({
     {
       name: 'desktop',
       dependencies: ['clerk'],
-      testIgnore: [adsTests, billingTests, leadsTests, listsTests],
+      testIgnore: [adsTests, billingTests, leadsTests, listsTests, workflowsTests],
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'phone',
       dependencies: ['clerk'],
-      testIgnore: [adsTests, billingTests, leadsTests, listsTests],
+      testIgnore: [adsTests, billingTests, leadsTests, listsTests, workflowsTests],
       use: { ...devices['Pixel 7'] },
     },
     {
@@ -77,7 +78,7 @@ export default defineConfig({
       name: 'leads',
       dependencies: ['clerk'],
       fullyParallel: false,
-      testMatch: leadsTests,
+      testMatch: [leadsTests, workflowsTests],
       use: { ...devices['Desktop Chrome'], baseURL: leadsURL },
       workers: 1,
     },

@@ -1,5 +1,5 @@
-import { screen, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
 import { readText, renderUi } from '../tests/render-ui.tsx';
 import { Button } from './button.tsx';
 import { CrumbLink } from './crumb-link.tsx';
@@ -110,4 +110,12 @@ test('the landing sheet is a real table', () => {
   expect(within(table).getByRole('rowheader', { name: 'Cinder Park' }).isConnected).toBe(true);
   expect(screen.getByText('Not called').isConnected).toBe(true);
   expect(screen.getByText('Timed out').isConnected).toBe(true);
+});
+
+test('a title that can be renamed is a button inside the heading', () => {
+  const rename = vi.fn();
+  renderUi(<PageBar title="Enrich new leads" onPressTitle={rename} />);
+  const title = screen.getByRole('heading', { level: 1, name: /Enrich new leads/ });
+  fireEvent.click(within(title).getByRole('button', { name: 'Enrich new leads' }));
+  expect(rename).toHaveBeenCalledOnce();
 });

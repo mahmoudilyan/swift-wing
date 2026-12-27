@@ -25,6 +25,12 @@ export default [
   route('connect/:platform/callback', 'routes/connect/callback.ts'),
   route('connect/:platform/done', 'routes/connect/done.tsx'),
   route('ads/estimate', 'routes/ads/estimate.ts'),
+  route('workflows/live', 'routes/workflows/live-list.ts'),
+  route('workflows/commands', 'routes/workflows/commands.ts'),
+  route('workflows/options/:kind', 'routes/workflows/options.ts'),
+  route('workflows/test/:testId', 'routes/workflows/test.ts'),
+  route('workflows/:workflowId/live', 'routes/workflows/live.ts'),
+  route('workflows/:workflowId/failures/:stepId', 'routes/workflows/failures.ts'),
   layout('routes/app-shell.tsx', [
     layout('routes/app-page.tsx', [
       route('lists', 'routes/lists/lists.tsx', [
@@ -58,6 +64,9 @@ export default [
       route('ads/:audienceId/settings', 'routes/ads/settings.tsx', [
         route('connect/:signInId', accountChooser, { id: 'choose-account-in-audience-settings' }),
       ]),
+      route('workflows', 'routes/workflows/list.tsx'),
+      route('workflows/new', 'routes/workflows/new.tsx'),
+      route('workflows/:workflowId', 'routes/workflows/workflow.tsx'),
       route('more', 'routes/more.tsx'),
       route('settings', 'routes/settings/workspace.tsx', [
         route('delete', 'routes/settings/delete.tsx'),

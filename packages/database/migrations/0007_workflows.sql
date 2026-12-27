@@ -1,0 +1,2 @@
+CREATE INDEX "workflow_digests_unposted" ON "workflow_digests" USING btree ("opened_at") WHERE "workflow_digests"."status" in ('open', 'posting');--> statement-breakpoint
+CREATE INDEX "workflow_enrollments_last_finished" ON "workflow_enrollments" USING btree ("workflow_id","finished_at") WHERE "workflow_enrollments"."status" = 'finished';

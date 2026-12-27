@@ -66,10 +66,19 @@ function matchesRule(rule: WorkflowRule, facts: LeadFacts) {
     : matchesText(operator, normalise(value), expected.texts.map(normalise));
 }
 
-export function evaluateRules(
+export function decideBranch(
   { join, rules }: Pick<IfElseStep, 'join' | 'rules'>,
   facts: LeadFacts,
-): WorkflowBranch {
+): { branch: WorkflowBranch; ruleId: string | null } {
   const matches = (rule: WorkflowRule) => matchesRule(rule, facts);
-  return (join === 'and' ? rules.every(matches) : rules.some(matches)) ? 'yes' : 'no';
+  const branch = (join === 'and' ? rules.every(matches) : rules.some(matches)) ? 'yes' : 'no';
+  const deciding = rules.find((rule) => matches(rule) === (branch === 'yes'));
+  return { branch, ruleId: deciding?.id ?? null };
+}
+
+export function evaluateRules(
+  step: Pick<IfElseStep, 'join' | 'rules'>,
+  facts: LeadFacts,
+): WorkflowBranch {
+  return decideBranch(step, facts).branch;
 }

@@ -3,8 +3,12 @@ import type { ClerkFastifyOptions } from '@clerk/fastify';
 import multipart from '@fastify/multipart';
 import { createDirectory } from '@swift-wing/billing';
 import type { BillingSettings, Directory, StripeServer } from '@swift-wing/billing';
-import { createConnectionAccess, readConnectionSettings } from '@swift-wing/connections';
-import type { ConnectionSettings } from '@swift-wing/connections';
+import {
+  createConnectionAccess,
+  readConnectionSettings,
+  readWebhookSettings,
+} from '@swift-wing/connections';
+import type { ConnectionSettings, WebhookSettings } from '@swift-wing/connections';
 import { maximumFileSize } from '@swift-wing/shared';
 import { createResumePaidRuns } from '@swift-wing/workflows/client';
 import type { Log, TemporalSettings } from '@swift-wing/workflows/client';
@@ -12,6 +16,9 @@ import fastify from 'fastify';
 import type { FastifyServerOptions } from 'fastify';
 import { answerError } from './answer-error.ts';
 import { registerAudienceRoutes } from './audiences/register-audience-routes.ts';
+import { registerWorkflowOptionRoutes } from './automations/register-workflow-option-routes.ts';
+import { registerWorkflowRoutes } from './automations/register-workflow-routes.ts';
+import { registerWorkflowTestRoutes } from './automations/register-workflow-test-routes.ts';
 import { connectBilling } from './billing/connect-billing.ts';
 import { registerBillingRoutes } from './billing/register-billing-routes.ts';
 import { registerStripeWebhook } from './billing/register-stripe-webhook.ts';
@@ -44,6 +51,7 @@ type BuildServerOptions = WorkspaceOptions & {
   now?: () => Date;
   stripeServer?: StripeServer | undefined;
   temporal: TemporalSettings;
+  webhooks?: WebhookSettings;
 };
 
 export function buildServer({
@@ -58,6 +66,7 @@ export function buildServer({
   now = () => new Date(),
   stripeServer,
   temporal,
+  webhooks = readWebhookSettings({}),
   ...workspaceOptions
 }: BuildServerOptions) {
   const { database } = workspaceOptions;
@@ -93,6 +102,7 @@ export function buildServer({
     log,
     now,
     requireWorkspace,
+    webhooks,
     ...backgroundWork,
   };
   server.setErrorHandler(answerError);
@@ -123,6 +133,9 @@ export function buildServer({
     registerSearchRoutes(authenticated, areaOptions);
     registerConnectionRoutes(authenticated, areaOptions);
     registerAudienceRoutes(authenticated, areaOptions);
+    registerWorkflowRoutes(authenticated, areaOptions);
+    registerWorkflowTestRoutes(authenticated, areaOptions);
+    registerWorkflowOptionRoutes(authenticated, areaOptions);
   });
   return server;
 }

@@ -1,0 +1,180 @@
+import { maximumListLeads } from '@swift-wing/shared';
+import type { LeadField } from '@swift-wing/shared';
+import { and, eq, isNull, max, sql } from 'drizzle-orm';
+import type { Transaction } from '../create-database.ts';
+import { enrichedCells, sheetRows } from '../schema/index.ts';
+import { countRows } from './append-rows.ts';
+import { recordEvents } from './events.ts';
+import type { EventCause } from './events.ts';
+import { ensureFieldColumns, listColumns } from './list-columns.ts';
+import type { ListColumn } from './list-columns.ts';
+import { lockList } from './lock-list.ts';
+
+export type LeadMove = {
+  workspaceId: string;
+  sheetId: string;
+  rowId: string;
+  targetSheetId: string;
+  cause?: EventCause;
+};
+export type AddLeadResult = 'added' | 'already_there' | 'list_deleted' | 'live_list' | 'list_full';
+export type RemoveLeadResult = 'taken_out' | 'already_gone' | 'list_deleted' | 'live_list';
+
+async function readSource(transaction: Transaction, { sheetId, rowId }: LeadMove) {
+  const [row] = await transaction
+    .select({ leadId: sheetRows.leadId, values: sheetRows.values })
+    .from(sheetRows)
+    .where(and(eq(sheetRows.sheetId, sheetId), eq(sheetRows.id, rowId)));
+  return row;
+}
+
+async function findCopy(transaction: Transaction, targetSheetId: string, leadId: string) {
+  const [copy] = await transaction
+    .select({ id: sheetRows.id })
+    .from(sheetRows)
+    .where(
+      and(
+        eq(sheetRows.sheetId, targetSheetId),
+        eq(sheetRows.leadId, leadId),
+        isNull(sheetRows.deletedAt),
+      ),
+    );
+  return copy;
+}
+
+function readFilled(columns: readonly ListColumn[], values: Readonly<Record<string, string>>) {
+  return columns.flatMap(({ field, key, name }) => {
+    const value = values[key]?.trim() ?? '';
+    return value === '' ? [] : [{ field, name: name.trim().toLowerCase(), value }];
+  });
+}
+
+async function mapValues(
+  transaction: Transaction,
+  { sheetId, targetSheetId }: LeadMove,
+  values: Readonly<Record<string, string>>,
+) {
+  const filled = readFilled(await listColumns(transaction, sheetId), values);
+  const fields = filled.flatMap(({ field }): LeadField[] => (field === null ? [] : [field]));
+  const columns = await ensureFieldColumns(transaction, targetSheetId, fields);
+  const mapped = columns.flatMap((column) => {
+    const source = filled.find(({ field, name }) =>
+      column.field === null
+        ? field === null && name === column.name.trim().toLowerCase()
+        : field === column.field,
+    );
+    return source === undefined ? [] : [{ column, value: source.value }];
+  });
+  return mapped;
+}
+
+async function insertCopy(
+  transaction: Transaction,
+  targetSheetId: string,
+  { leadId, mapped }: { leadId: string; mapped: Awaited<ReturnType<typeof mapValues>> },
+) {
+  const [last] = await transaction
+    .select({ position: max(sheetRows.position) })
+    .from(sheetRows)
+    .where(eq(sheetRows.sheetId, targetSheetId));
+  const [added] = await transaction
+    .insert(sheetRows)
+    .values({
+      sheetId: targetSheetId,
+      leadId,
+      position: (last?.position ?? 0) + 1,
+      values: Object.fromEntries(mapped.map(({ column, value }) => [String(column.key), value])),
+    })
+    .returning({ id: sheetRows.id });
+  if (added === undefined) {
+    throw new Error('The lead was not added');
+  }
+  const typed = mapped.filter(({ column }) => column.kind === 'waterfall');
+  if (typed.length > 0) {
+    await transaction.insert(enrichedCells).values(
+      typed.map(({ column }) => ({
+        sheetId: targetSheetId,
+        rowId: added.id,
+        columnId: column.id,
+        editedAt: sql`clock_timestamp()`,
+      })),
+    );
+  }
+  return added.id;
+}
+
+export async function isLeadInList(
+  transaction: Transaction,
+  { targetSheetId, ...source }: LeadMove,
+): Promise<boolean> {
+  const lead = await readSource(transaction, { ...source, targetSheetId });
+  return (
+    lead !== undefined && (await findCopy(transaction, targetSheetId, lead.leadId)) !== undefined
+  );
+}
+
+export async function addLeadToList(
+  transaction: Transaction,
+  move: LeadMove,
+): Promise<AddLeadResult> {
+  const { targetSheetId, workspaceId, cause } = move;
+  const target = await lockList(transaction, { workspaceId, sheetId: targetSheetId });
+  if (target === undefined) {
+    return 'list_deleted';
+  }
+  if (target.isLive) {
+    return 'live_list';
+  }
+  const source = await readSource(transaction, move);
+  if (source === undefined || (await findCopy(transaction, targetSheetId, source.leadId))) {
+    return 'already_there';
+  }
+  if ((await countRows(transaction, targetSheetId)) >= maximumListLeads) {
+    return 'list_full';
+  }
+  const mapped = await mapValues(transaction, move, source.values);
+  const rowId = await insertCopy(transaction, targetSheetId, { leadId: source.leadId, mapped });
+  await recordEvents(transaction, [
+    {
+      kind: 'lead_joined_list',
+      workspaceId,
+      sheetId: targetSheetId,
+      rowIds: [rowId],
+      ...(cause === undefined ? {} : { cause }),
+    },
+  ]);
+  return 'added';
+}
+
+export async function removeLeadFromList(
+  transaction: Transaction,
+  move: LeadMove,
+): Promise<RemoveLeadResult> {
+  const { targetSheetId, workspaceId, cause } = move;
+  const target = await lockList(transaction, { workspaceId, sheetId: targetSheetId });
+  if (target === undefined) {
+    return 'list_deleted';
+  }
+  if (target.isLive) {
+    return 'live_list';
+  }
+  const source = await readSource(transaction, move);
+  const copy = source && (await findCopy(transaction, targetSheetId, source.leadId));
+  if (copy === undefined) {
+    return 'already_gone';
+  }
+  await transaction
+    .update(sheetRows)
+    .set({ deletedAt: sql`clock_timestamp()` })
+    .where(eq(sheetRows.id, copy.id));
+  await recordEvents(transaction, [
+    {
+      kind: 'lead_left_list',
+      workspaceId,
+      sheetId: targetSheetId,
+      rowIds: [copy.id],
+      ...(cause === undefined ? {} : { cause }),
+    },
+  ]);
+  return 'taken_out';
+}

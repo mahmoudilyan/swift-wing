@@ -3,6 +3,10 @@
   width: 13.75rem;
 }
 
+.root:has([data-wide]) {
+  width: 100%;
+}
+
 .input[type='search'] {
   padding-right: calc(var(--sw-space-s) + 1.75rem);
   padding-left: calc(var(--sw-space-m) + 1.5rem);
