@@ -11,5 +11,5 @@
     "declarationMap": false,
     "noEmit": true
   },
-  "include": ["*.ts", "app", "e2e", "tests", ".react-router/types"]
+  "include": ["*.ts", "app", "e2e", "server", "tests", ".react-router/types"]
 }
