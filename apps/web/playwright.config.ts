@@ -11,6 +11,8 @@ const {
   E2E_API_PORT = '4318',
   E2E_BILLING_API_PORT = '4328',
   E2E_BILLING_WEB_PORT = '4327',
+  E2E_LISTS_API_PORT = '4338',
+  E2E_LISTS_WEB_PORT = '4337',
   E2E_WEB_PORT = '4317',
 } = process.env;
 const apiURL = `http://127.0.0.1:${E2E_API_PORT}`;
@@ -18,6 +20,9 @@ const baseURL = `http://127.0.0.1:${E2E_WEB_PORT}`;
 const billingApiURL = `http://127.0.0.1:${E2E_BILLING_API_PORT}`;
 const billingURL = `http://127.0.0.1:${E2E_BILLING_WEB_PORT}`;
 const billingTests = '**/e2e/billing/*.spec.ts';
+const listsApiURL = `http://127.0.0.1:${E2E_LISTS_API_PORT}`;
+const listsURL = `http://127.0.0.1:${E2E_LISTS_WEB_PORT}`;
+const listsTests = '**/e2e/lists/*.spec.ts';
 const startTimeout = 180_000;
 const stop = { signal: 'SIGTERM', timeout: 10_000 } as const;
 const clerkKey = process.env['VITE_CLERK_PUBLISHABLE_KEY'] ?? '';
@@ -33,13 +38,13 @@ export default defineConfig({
     {
       name: 'desktop',
       dependencies: ['clerk'],
-      testIgnore: billingTests,
+      testIgnore: [billingTests, listsTests],
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'phone',
       dependencies: ['clerk'],
-      testIgnore: billingTests,
+      testIgnore: [billingTests, listsTests],
       use: { ...devices['Pixel 7'] },
     },
     {
@@ -48,6 +53,14 @@ export default defineConfig({
       fullyParallel: false,
       testMatch: billingTests,
       use: { ...devices['Desktop Chrome'], baseURL: billingURL },
+      workers: 1,
+    },
+    {
+      name: 'lists',
+      dependencies: ['clerk'],
+      fullyParallel: false,
+      testMatch: listsTests,
+      use: { ...devices['Desktop Chrome'], baseURL: listsURL },
       workers: 1,
     },
   ],
@@ -94,6 +107,26 @@ export default defineConfig({
         PORT: E2E_BILLING_WEB_PORT,
       },
       url: billingURL,
+      reuseExistingServer: false,
+      timeout: startTimeout,
+    },
+    {
+      command: 'pnpm --filter @swift-wing/api run start:lists-example',
+      env: { CLERK_PUBLISHABLE_KEY: clerkKey, HOST: '127.0.0.1', PORT: E2E_LISTS_API_PORT },
+      gracefulShutdown: stop,
+      url: `${listsApiURL}/health`,
+      reuseExistingServer: false,
+      timeout: startTimeout,
+    },
+    {
+      command: 'pnpm run start',
+      env: {
+        API_URL: listsApiURL,
+        APP_URL: listsURL,
+        HOST: '127.0.0.1',
+        PORT: E2E_LISTS_WEB_PORT,
+      },
+      url: listsURL,
       reuseExistingServer: false,
       timeout: startTimeout,
     },

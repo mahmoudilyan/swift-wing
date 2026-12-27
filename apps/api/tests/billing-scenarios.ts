@@ -11,20 +11,15 @@ import { fakeSecretKey } from '@swift-wing/billing/testing';
 import type { FakeEvent, FakeStripe } from '@swift-wing/billing/testing';
 import {
   addUsage,
-  deleteWorkspace,
   ensureWorkspace,
   findBillingAccount,
-  findWorkspaceState,
-  listPurgeableWorkspaces,
   lockCredits,
-  purgeWorkspaceRecord,
-  purgeWorkspaceSheets,
   reserveSearchCredits,
   settleSearchCredits,
-  startWorkspacePurge,
 } from '@swift-wing/database';
 import type { Database } from '@swift-wing/database';
 import { z } from 'zod';
+import { removeWorkspace } from './remove-workspace.ts';
 
 export const scenarioSchema = z.object({
   organizationId: z.string(),
@@ -87,21 +82,6 @@ export function createScenarios({
     clock.at = new Date(date);
     fake.renewAll();
     await settleEvents();
-  }
-
-  async function removeWorkspace(organizationId: string) {
-    const workspace = await findWorkspaceState(database, organizationId);
-    if (workspace === undefined) {
-      return;
-    }
-    const workspaceId = workspace.id;
-    await deleteWorkspace(database, { workspaceId, at: new Date(0) });
-    const deletedBefore = new Date(1);
-    await startWorkspacePurge(database, { workspaceId, deletedBefore, at: clock.at });
-    await purgeWorkspaceSheets(database, workspaceId);
-    for (const deleted of await listPurgeableWorkspaces(database, { deletedBefore })) {
-      await purgeWorkspaceRecord(database, deleted);
-    }
   }
 
   async function startPlan(workspaceId: string, planKey: string, card: Scenario['card'] = 'ok') {
@@ -167,7 +147,7 @@ export function createScenarios({
     takeEvents,
     prepare: async ({ card, name, organizationId }: Scenario) => {
       fake.recover();
-      await removeWorkspace(organizationId);
+      await removeWorkspace(database, { organizationId, at: clock.at });
       clock.at = new Date(today);
       const workspaceId = await ensureWorkspace(database, {
         clerkOrganizationId: organizationId,

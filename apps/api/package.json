@@ -12,6 +12,7 @@
     "start": "node --env-file-if-exists=.env dist/main.js",
     "start:billing-example": "node --env-file-if-exists=.env tests/start-billing-api.ts",
     "start:disposable": "node --env-file-if-exists=.env tests/start-disposable-api.ts",
+    "start:lists-example": "node --env-file-if-exists=.env tests/start-lists-api.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

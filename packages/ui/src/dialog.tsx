@@ -93,7 +93,9 @@ export function Dialog({
         <div className={classes['header']}>
           <div className={classes['names']}>
             <Modal.Title
-              {...(startsAt === 'title' ? { ref: titleStart, tabIndex: -1 } : {})}
+              {...(startsAt === 'title'
+                ? { ref: titleStart, tabIndex: -1, 'data-autofocus': '' }
+                : {})}
               className={classes['title']}
             >
               {title}

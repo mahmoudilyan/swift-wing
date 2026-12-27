@@ -15,7 +15,6 @@ export function SourceLine({ builder }: RulesEditorProps) {
         <div className={classes['switch']}>
           <SegmentedControl
             label="Where the leads come from"
-            isWide
             options={[
               { value: 'people', label: 'New people' },
               { value: 'leads', label: 'Your leads' },

@@ -15,6 +15,9 @@
   color: inherit;
   font: inherit;
   font-variant-numeric: tabular-nums;
+}
+
+.amount:focus {
   outline: none;
 }
 

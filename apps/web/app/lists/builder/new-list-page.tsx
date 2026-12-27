@@ -102,7 +102,7 @@ export function NewListPage({ facts }: { facts: ListBuilder }) {
         </div>
         {facts.into === null && (
           <div className={classes['phoneEmpty']}>
-            <Button variant="quiet" onClick={startEmpty}>
+            <Button variant="quiet" isWide onClick={startEmpty}>
               Start with an empty list
             </Button>
           </div>

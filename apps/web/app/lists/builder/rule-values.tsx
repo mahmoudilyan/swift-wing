@@ -3,6 +3,7 @@ import type { Rule } from '@swift-wing/shared';
 import { Chip } from '@swift-wing/ui';
 import { useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent } from 'react';
+import { afterPress } from './after-press.ts';
 import { addValues, findChoice, labelValue, splitValues } from './rule-choices.ts';
 import type { RuleChoices } from './rule-choices.ts';
 import classes from './rule-values.module.css';
@@ -79,7 +80,9 @@ function PlainEntry(props: EntryProps) {
       autoComplete="off"
       maxLength={2000}
       value={text}
-      onBlur={entry.commit}
+      onBlur={() => {
+        afterPress(entry.commit);
+      }}
       onChange={(event) => {
         entry.type(event.currentTarget.value);
       }}
@@ -141,7 +144,7 @@ function ChoiceEntry(props: EntryProps) {
           value={text}
           onBlur={() => {
             combobox.closeDropdown();
-            entry.commit();
+            afterPress(entry.commit);
           }}
           onChange={(event) => {
             entry.type(event.currentTarget.value);
