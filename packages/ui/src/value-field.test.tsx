@@ -34,17 +34,18 @@ function Value({ onState }: { onState: (state: string) => void }) {
 
 function type(text: string) {
   const field = screen.getByLabelText('Rule 1, value', { selector: 'input' });
+  field.focus();
   fireEvent.change(field, { target: { value: text } });
   fireEvent.keyDown(field, { key: 'Enter' });
 }
 
 test('typed values take the place of a listed one, and can be removed', () => {
   renderUi(<Value onState={vi.fn()} />);
-  expect(screen.getByText('Empty', { selector: 'span' }).isConnected).toBe(true);
+  expect(screen.queryByRole('option', { name: 'Empty', hidden: true })).toBeNull();
 
   type('Owner');
   type('Founder');
-  expect(screen.queryByText('Empty', { selector: 'span' })).toBeNull();
+  expect(screen.getByRole('option', { name: 'Empty', hidden: true }).isConnected).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Remove Owner' }));
 
   expect(screen.queryByText('Owner')).toBeNull();
