@@ -1,6 +1,6 @@
 import { and, asc, eq, exists, gt, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
-import { lookups, runCells, runs, sheets } from '../schema/index.ts';
+import { attempts, lookups, runCells, runs, sheets } from '../schema/index.ts';
 import type { Lookup } from './cells.ts';
 import { isOpenFor } from './lookups.ts';
 import type { LookupReference } from './lookups.ts';
@@ -160,4 +160,25 @@ export async function findLookup(
     .innerJoin(sheets, eq(sheets.id, runs.sheetId))
     .where(and(ownsRun(reference), eq(lookups.id, lookupId)));
   return found?.lookup;
+}
+
+export function listUnansweredRows(
+  database: Database,
+  { lookupId, ...reference }: LookupReference,
+): Promise<{ rowId: string; pass: number; position: number }[]> {
+  return database
+    .select({ rowId: attempts.rowId, pass: attempts.pass, position: attempts.position })
+    .from(attempts)
+    .innerJoin(runs, eq(runs.id, attempts.runId))
+    .innerJoin(sheets, eq(sheets.id, runs.sheetId))
+    .innerJoin(
+      runCells,
+      and(
+        eq(runCells.runId, attempts.runId),
+        eq(runCells.rowId, attempts.rowId),
+        eq(runCells.pass, attempts.pass),
+      ),
+    )
+    .where(and(ownsRun(reference), eq(attempts.lookupId, lookupId), eq(runCells.status, 'error')))
+    .orderBy(asc(attempts.rowId));
 }

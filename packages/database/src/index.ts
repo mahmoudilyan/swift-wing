@@ -72,6 +72,7 @@ export { deleteLeads, listLeads, listLeadsById, streamLeads } from './queries/li
 export {
   findLookup,
   listLookups,
+  listUnansweredRows,
   maximumSends,
   recordRecoverySend,
   recordRefusedSend,

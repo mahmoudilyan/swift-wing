@@ -6,6 +6,7 @@ const databaseTests = [
   'apps/api/src/data-source/**/*.test.ts',
   'apps/api/src/sheets/**/*.test.ts',
   'apps/api/src/workspaces/**/*.test.ts',
+  'packages/workflows/src/runs/**/*.test.ts',
   'apps/worker/src/{hide-activity-values,main}.test.ts',
 ];
 
