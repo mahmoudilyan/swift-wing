@@ -36,7 +36,7 @@ export type LeadImport = {
 export type LeadImportResult =
   | { status: 'imported'; importId: string; listId: string }
   | { status: 'no_room'; room: number }
-  | { status: 'not_found' | 'live_list' | 'column_gone' | 'other_workspace' };
+  | { status: 'not_found' | 'live_list' | 'columns_changed' | 'other_workspace' };
 
 async function findRequest(
   transaction: Transaction,
@@ -93,8 +93,14 @@ function matchTarget(target: ImportTarget, columns: readonly ListColumn[]) {
   }
 }
 
-function isGone(target: ImportTarget, columns: readonly ListColumn[]) {
-  return target.kind === 'column' && matchTarget(target, columns) === undefined;
+function foldName(name: string) {
+  return name.trim().toLowerCase();
+}
+
+function isOutdated(target: ImportTarget, columns: readonly ListColumn[]) {
+  return target.kind === 'new'
+    ? columns.some(({ name }) => foldName(name) === foldName(target.name))
+    : target.kind === 'column' && matchTarget(target, columns) === undefined;
 }
 
 function describeMissing(
@@ -226,8 +232,8 @@ export function importLeads(database: Database, request: LeadImport): Promise<Le
       return { status: found };
     }
     const { existing, existingKeys } = found;
-    if (targets.some((target) => isGone(target, existing))) {
-      return { status: 'column_gone' };
+    if (targets.some((target) => isOutdated(target, existing))) {
+      return { status: 'columns_changed' };
     }
     const { accepted, repeated } = chooseImportRows(request.rows, {
       fields: readFields(targets, existing),

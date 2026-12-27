@@ -4,15 +4,15 @@ import { ZodError } from 'zod';
 import { HttpError } from './http-error.ts';
 import { UnreadableFileError } from './imports/read-csv.ts';
 
-function describeError(error: FastifyError | UnreadableFileError | ZodError) {
+function describeError(error: FastifyError | HttpError | UnreadableFileError | ZodError) {
+  if (error instanceof HttpError) {
+    return { status: error.statusCode, message: error.message };
+  }
   if (error instanceof UnreadableFileError) {
     return { status: 422, message: error.message };
   }
   if (error instanceof ZodError) {
     return { status: 400, message: 'The request is not valid.' };
-  }
-  if (error instanceof HttpError) {
-    return { status: error.statusCode, message: error.message };
   }
   const status = 'statusCode' in error ? (error.statusCode ?? 500) : 500;
   if ('code' in error && error.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
@@ -27,7 +27,7 @@ function describeError(error: FastifyError | UnreadableFileError | ZodError) {
 }
 
 export async function answerError(
-  error: FastifyError | UnreadableFileError | ZodError,
+  error: FastifyError | HttpError | UnreadableFileError | ZodError,
   request: FastifyRequest,
   reply: FastifyReply,
 ) {

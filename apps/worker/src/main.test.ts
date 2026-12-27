@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -12,7 +13,7 @@ import {
   ensureEnrichmentColumn,
   ensureWorkspace,
   findRun,
-  importSheet,
+  importLeads,
   listLeads,
   listLiveColumns,
   migrateDatabase,
@@ -94,7 +95,9 @@ test('claims the database, does the scheduled work and stops cleanly', async () 
 
   worker.stop();
   expect(await worker.exit).toBe(0);
-  expect(worker.readOutput()).toMatch(/taskQueues: \[ 'enrichment', 'maintenance' \]/);
+  expect(worker.readOutput()).toMatch(
+    /taskQueues: \[ 'enrichment', 'people-search', 'lists', 'maintenance' \]/,
+  );
 });
 
 test('refuses a database with another kind of data, without printing the token', async () => {
@@ -115,7 +118,7 @@ test('without lookups it still does the other work', async () => {
   worker.stop();
 
   expect(await worker.exit).toBe(0);
-  expect(worker.readOutput()).toMatch(/taskQueues: \[ 'maintenance' \]/);
+  expect(worker.readOutput()).toMatch(/taskQueues: \[ 'lists', 'maintenance' \]/);
   expect(await readDataSource(database)).toMatchObject({ mode: 'off', dataKind: 'sample' });
 });
 
@@ -168,14 +171,28 @@ async function startOneLeadRun(target: typeof database) {
     clerkOrganizationId: 'org_1',
     monthlyAllowanceMicros: null,
   });
-  const sheetId = await importSheet(target, {
+  const imported = await importLeads(target, {
     workspaceId,
-    name: 'Leads',
+    requestId: randomUUID(),
+    destination: { name: 'Leads' },
     fileName: 'leads.csv',
-    columns: ['Name', 'Company'],
-    rows: [['Ada Lovelace', 'engines.example']],
+    fileColumns: ['Name', 'Company'],
+    targets: [
+      { kind: 'field', field: 'name' },
+      { kind: 'field', field: 'company' },
+    ],
+    rows: [['Ada Lovelace', 'engines.example']].map((cells, index) => ({
+      lineNumber: index + 2,
+      cells,
+      original: cells,
+      summary: '',
+    })),
     rejections: [],
   });
+  if (imported.status !== 'imported') {
+    throw new Error(`The import was refused: ${imported.status}`);
+  }
+  const { listId: sheetId } = imported;
   const [name, company] = await listLiveColumns(target, sheetId);
   const column = await ensureEnrichmentColumn(target, {
     workspaceId,

@@ -3,7 +3,7 @@ import {
   claimDataSource,
   createDatabase,
   ensureWorkspace,
-  importSheet,
+  importLeads,
   listLiveColumns,
   listLeads,
   migrateDatabase,
@@ -81,14 +81,28 @@ export async function openAreaServer() {
 
   async function createList(rows: string[][] = threeLeads) {
     const workspaceId = await createWorkspace();
-    const sheetId = await importSheet(database, {
+    const imported = await importLeads(database, {
       workspaceId,
-      name: 'Clinic owners, Zürich',
+      requestId: randomUUID(),
+      destination: { name: 'Clinic owners, Zürich' },
       fileName: 'leads.csv',
-      columns: ['Name', 'Company'],
-      rows,
+      fileColumns: ['Name', 'Company'],
+      targets: [
+        { kind: 'field', field: 'name' },
+        { kind: 'field', field: 'company' },
+      ],
+      rows: rows.map((cells, index) => ({
+        lineNumber: index + 2,
+        cells,
+        original: cells,
+        summary: '',
+      })),
       rejections: [],
     });
+    if (imported.status !== 'imported') {
+      throw new Error(`The import was refused: ${imported.status}`);
+    }
+    const { listId: sheetId } = imported;
     const [name, company] = await listLiveColumns(database, sheetId);
     if (name === undefined || company === undefined) {
       throw new Error('The columns were not imported');

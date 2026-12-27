@@ -5,7 +5,7 @@ import {
   ensureEnrichmentColumn,
   ensureWorkspace,
   findRun,
-  importSheet,
+  importLeads,
   listLeads,
   listLiveColumns,
   listRunCells,
@@ -68,14 +68,28 @@ export async function openRunFixture() {
       clerkOrganizationId: `org_${randomUUID()}`,
       monthlyAllowanceMicros,
     });
-    const sheetId = await importSheet(database, {
+    const imported = await importLeads(database, {
       workspaceId,
-      name: 'Clinic owners',
+      requestId: randomUUID(),
+      destination: { name: 'Clinic owners' },
       fileName: 'leads.csv',
-      columns: ['Name', 'Company'],
-      rows: leads.map((lead) => [...lead]),
+      fileColumns: ['Name', 'Company'],
+      targets: [
+        { kind: 'field', field: 'name' },
+        { kind: 'field', field: 'company' },
+      ],
+      rows: leads.map((cells, index) => ({
+        lineNumber: index + 2,
+        cells,
+        original: cells,
+        summary: '',
+      })),
       rejections: [],
     });
+    if (imported.status !== 'imported') {
+      throw new Error(`The import was refused: ${imported.status}`);
+    }
+    const { listId: sheetId } = imported;
     const [name, company] = await listLiveColumns(database, sheetId);
     const added = await ensureEnrichmentColumn(database, {
       workspaceId,

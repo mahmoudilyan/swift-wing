@@ -6,10 +6,15 @@ const databaseTests = [
   'apps/api/src/connect-to-temporal.test.ts',
   'apps/api/src/{columns,data-source,runs}/**/*.test.ts',
   'apps/api/src/leads/lead-routes.test.ts',
+  'apps/api/src/imports/import-routes.test.ts',
+  'apps/api/src/lists/list-routes.test.ts',
+  'apps/api/src/people/**/*.test.ts',
   'apps/api/src/sheets/**/*.test.ts',
   'apps/api/src/workspaces/**/*.test.ts',
   'packages/workflows/src/runs/**/*.test.ts',
   'apps/worker/src/{hide-activity-values,main}.test.ts',
+  'packages/workflows/src/{lead-index,list-build,people-search}.test.ts',
+  'packages/workflows/src/areas/lists-activities.test.ts',
 ];
 
 const shared = {
