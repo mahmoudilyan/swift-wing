@@ -36,7 +36,7 @@
   table-layout: fixed;
 }
 
-.table tr > :is(.number, .first, .header > tr > :first-child) {
+.table tr > :is(.number, .first) {
   position: sticky;
   z-index: 2;
   background-color: inherit;
@@ -70,6 +70,7 @@
 
 .table > .header > tr > :first-child {
   left: 0;
+  background-color: var(--sw-color-paper);
 }
 
 .table > .header > tr > :nth-child(2):not(:last-child) {

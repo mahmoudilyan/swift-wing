@@ -26,6 +26,11 @@ import {
 } from './example-lists.ts';
 import { expect, expectAccessible, findBar, findRow, phone, test, wide } from './open-leads.ts';
 
+function isOnTop(element: Element) {
+  const { left, top, height, width } = element.getBoundingClientRect();
+  return element.contains(document.elementFromPoint(left + width - 2, top + height / 2));
+}
+
 async function expectAccessibleEverywhere(page: Page) {
   for (const size of [wide, { width: 768, height: 900 }, phone]) {
     await page.setViewportSize(size);
@@ -261,6 +266,9 @@ test('the column of a run comes into view on a wide list', async ({ page, open }
   const panel = page.getByRole('complementary').filter({ hasText: `Run ${emailColumn.name}` });
   await expect(panel).toBeVisible();
   await expect(header).toBeInViewport({ ratio: 1 });
+  const corner = page.getByRole('gridcell', { name: 'Select every lead' });
+  await expect(corner).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  expect(await corner.evaluate(isOnTop)).toBe(true);
   const [headerBox, panelBox] = [await header.boundingBox(), await panel.boundingBox()];
   expect((headerBox?.x ?? 0) + (headerBox?.width ?? 0)).toBeLessThanOrEqual(panelBox?.x ?? 0);
 });
