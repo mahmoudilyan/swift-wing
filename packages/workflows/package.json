@@ -28,6 +28,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@swift-wing/billing": "workspace:*",
     "@swift-wing/database": "workspace:*",
     "@swift-wing/enrichment": "workspace:*",
     "@temporalio/activity": "catalog:",
@@ -35,6 +36,7 @@
     "@temporalio/workflow": "catalog:"
   },
   "devDependencies": {
+    "@swift-wing/database-testing": "workspace:*",
     "@temporalio/testing": "catalog:",
     "@temporalio/worker": "catalog:",
     "@types/node": "catalog:",
