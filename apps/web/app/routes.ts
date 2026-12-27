@@ -7,6 +7,8 @@ export default [
   route('sitemap.xml', 'routes/sitemap.ts'),
   route('sign-in/*', 'routes/sign-in.tsx'),
   route('sign-up/*', 'routes/sign-up.tsx'),
+  route('webhooks/stripe', 'routes/stripe-webhook.ts'),
+  route('workspace-deleted', 'routes/workspace-deleted.tsx'),
   route('workspace-summary', 'routes/workspace-summary.ts'),
   layout('routes/app-shell.tsx', [
     layout('routes/app-page.tsx', [
@@ -15,6 +17,14 @@ export default [
       route('lists/:sheetId', 'routes/lists/sheet.tsx'),
       route('lists/:sheetId/import', 'routes/lists/import-result.tsx'),
       route('more', 'routes/more.tsx'),
+      route('settings', 'routes/settings/workspace.tsx', [
+        route('delete', 'routes/settings/delete.tsx'),
+      ]),
+      route('settings/plan', 'routes/settings/plan.tsx', [
+        route('buy', 'routes/settings/buy-credits.tsx'),
+        route('change/:planKey', 'routes/settings/change-plan.tsx'),
+      ]),
+      route('settings/plan/invoices/:paymentId', 'routes/settings/invoice-file.ts'),
     ]),
   ]),
 ] satisfies RouteConfig;

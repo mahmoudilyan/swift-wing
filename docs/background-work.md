@@ -14,6 +14,12 @@ Names must be unique within a queue and within a kind of job. The worker refuses
 
 Export the Temporal workflows of the area from `packages/workflows/src/workflows.ts`.
 
+## Remove the data of a deleted workspace
+
+A workspace is removed for good 30 days after it was deleted. The database removes the records that belong to it. If an area has to do more, for example revoke a token, add a function of type `WorkspaceCleaner` to the list in `packages/workflows/src/areas/workspace-cleaners.ts`. It must be safe to repeat.
+
+Every job that looks for work in all workspaces must skip those with `deleted_at`.
+
 ## Rules for jobs
 
 - A job can run twice, or start again after it was cut off. Make it safe to repeat.

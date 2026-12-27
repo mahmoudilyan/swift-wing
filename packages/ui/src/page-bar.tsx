@@ -10,12 +10,41 @@ export type PageBarProps = { title: string } & Optional<{
   titleEnd: ReactNode;
   actions: ReactNode;
   phoneAction: ReactNode;
+  phoneTitle: string;
+  phoneParent: ReactNode;
 }>;
 
-export function PageBar({ title, count, parent, titleEnd, actions, phoneAction }: PageBarProps) {
+type PageTitleProps = Pick<PageBarProps, 'phoneTitle' | 'title'>;
+
+function PageTitle({ title, phoneTitle = title }: PageTitleProps) {
+  return (
+    <h1 tabIndex={-1} className={classes['title']}>
+      {phoneTitle === title ? (
+        title
+      ) : (
+        <>
+          <span className={classes['wideOnly']}>{title}</span>
+          <span className={classes['phoneOnly']}>{phoneTitle}</span>
+        </>
+      )}
+    </h1>
+  );
+}
+
+export function PageBar({
+  title,
+  count,
+  parent,
+  titleEnd,
+  actions,
+  phoneAction,
+  phoneTitle,
+  phoneParent,
+}: PageBarProps) {
   return (
     <div className={classes['root']} data-page-bar>
-      <div className={classes['place']} data-nested={flag(parent !== undefined)}>
+      <div className={classes['place']} data-nested={flag((parent ?? phoneParent) !== undefined)}>
+        {phoneParent !== undefined && <div className={classes['phoneOnly']}>{phoneParent}</div>}
         {parent !== undefined && (
           <>
             {parent}
@@ -24,9 +53,7 @@ export function PageBar({ title, count, parent, titleEnd, actions, phoneAction }
             </span>
           </>
         )}
-        <h1 tabIndex={-1} className={classes['title']}>
-          {title}
-        </h1>
+        <PageTitle title={title} phoneTitle={phoneTitle} />
         {titleEnd}
         {count !== undefined && <span className={classes['count']}>{count}</span>}
       </div>

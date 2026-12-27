@@ -7,9 +7,20 @@ if (existsSync(environmentFile)) {
   process.loadEnvFile(environmentFile);
 }
 
-const { E2E_API_PORT = '4318', E2E_WEB_PORT = '4317' } = process.env;
+const {
+  E2E_API_PORT = '4318',
+  E2E_BILLING_API_PORT = '4328',
+  E2E_BILLING_WEB_PORT = '4327',
+  E2E_WEB_PORT = '4317',
+} = process.env;
 const apiURL = `http://127.0.0.1:${E2E_API_PORT}`;
 const baseURL = `http://127.0.0.1:${E2E_WEB_PORT}`;
+const billingApiURL = `http://127.0.0.1:${E2E_BILLING_API_PORT}`;
+const billingURL = `http://127.0.0.1:${E2E_BILLING_WEB_PORT}`;
+const billingTests = '**/e2e/billing/*.spec.ts';
+const startTimeout = 180_000;
+const stop = { signal: 'SIGTERM', timeout: 10_000 } as const;
+const clerkKey = process.env['VITE_CLERK_PUBLISHABLE_KEY'] ?? '';
 
 export default defineConfig({
   testDir: 'e2e',
@@ -19,29 +30,72 @@ export default defineConfig({
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [
     { name: 'clerk', testMatch: 'clerk.setup.ts' },
-    { name: 'desktop', dependencies: ['clerk'], use: { ...devices['Desktop Chrome'] } },
-    { name: 'phone', dependencies: ['clerk'], use: { ...devices['Pixel 7'] } },
+    {
+      name: 'desktop',
+      dependencies: ['clerk'],
+      testIgnore: billingTests,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'phone',
+      dependencies: ['clerk'],
+      testIgnore: billingTests,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
+      name: 'billing',
+      dependencies: ['clerk'],
+      fullyParallel: false,
+      testMatch: billingTests,
+      use: { ...devices['Desktop Chrome'], baseURL: billingURL },
+      workers: 1,
+    },
   ],
   webServer: [
     {
       command: 'pnpm --filter @swift-wing/api run start:disposable',
       env: {
-        CLERK_PUBLISHABLE_KEY: process.env['VITE_CLERK_PUBLISHABLE_KEY'] ?? '',
+        CLERK_PUBLISHABLE_KEY: clerkKey,
         DEFAULT_MONTHLY_ALLOWANCE_MICROS: '10000000',
         HOST: '127.0.0.1',
         PORT: E2E_API_PORT,
       },
-      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+      gracefulShutdown: stop,
       url: `${apiURL}/health`,
       reuseExistingServer: false,
-      timeout: 180_000,
+      timeout: startTimeout,
     },
     {
       command: 'pnpm run start',
       env: { API_URL: apiURL, APP_URL: baseURL, HOST: '127.0.0.1', PORT: E2E_WEB_PORT },
       url: baseURL,
       reuseExistingServer: false,
-      timeout: 180_000,
+      timeout: startTimeout,
+    },
+    {
+      command: 'pnpm --filter @swift-wing/api run start:billing-example',
+      env: {
+        APP_URL: billingURL,
+        CLERK_PUBLISHABLE_KEY: clerkKey,
+        HOST: '127.0.0.1',
+        PORT: E2E_BILLING_API_PORT,
+      },
+      gracefulShutdown: stop,
+      url: `${billingApiURL}/health`,
+      reuseExistingServer: false,
+      timeout: startTimeout,
+    },
+    {
+      command: 'pnpm run start',
+      env: {
+        API_URL: billingApiURL,
+        APP_URL: billingURL,
+        HOST: '127.0.0.1',
+        PORT: E2E_BILLING_WEB_PORT,
+      },
+      url: billingURL,
+      reuseExistingServer: false,
+      timeout: startTimeout,
     },
   ],
 });

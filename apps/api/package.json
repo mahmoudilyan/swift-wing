@@ -8,13 +8,16 @@
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
     "dev": "node --env-file-if-exists=.env --watch src/main.ts",
+    "set-allowance": "node --env-file-if-exists=.env src/set-allowance.ts",
     "start": "node --env-file-if-exists=.env dist/main.js",
+    "start:billing-example": "node --env-file-if-exists=.env tests/start-billing-api.ts",
     "start:disposable": "node --env-file-if-exists=.env tests/start-disposable-api.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@clerk/fastify": "catalog:",
     "@fastify/multipart": "catalog:",
+    "@swift-wing/billing": "workspace:*",
     "@swift-wing/database": "workspace:*",
     "@swift-wing/enrichment": "workspace:*",
     "@swift-wing/shared": "workspace:*",

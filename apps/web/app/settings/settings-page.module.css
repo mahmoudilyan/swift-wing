@@ -1,0 +1,18 @@
+.parts {
+  display: flex;
+  flex-direction: column;
+}
+
+.messages > :not(:empty) {
+  border-bottom: 1px solid var(--sw-color-rule-soft);
+}
+
+.messages > * > * {
+  border-top: 0;
+}
+
+@media (max-width: 47.99em) {
+  .tabs {
+    display: none;
+  }
+}

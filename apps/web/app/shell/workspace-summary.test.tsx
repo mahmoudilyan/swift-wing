@@ -11,9 +11,17 @@ const loaded: WorkspaceSummary = {
   id: '0193b4c0-0000-7000-8000-000000000001',
   name: 'Kestrel Robotics',
   plan: null,
-  credits: { monthly: 10_000, total: 10_000, left: 4347, used: 5653, renewsOn: '2027-01-01' },
+  credits: {
+    monthly: 10_000,
+    total: 10_000,
+    left: 4347,
+    used: 5653,
+    next: 10_000,
+    renewsOn: '2027-01-01',
+  },
   hasActiveRun: false,
   canBuyCredits: false,
+  buyingBlock: 'not_set_up',
   accountProblem: null,
 };
 const later = { ...loaded, credits: { ...loaded.credits, left: 4300, used: 5700 } };

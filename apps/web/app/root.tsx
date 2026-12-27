@@ -11,8 +11,10 @@ import { signInWords, signUpWords } from './clerk-localization.ts';
 import { ErrorPage } from './components/error-page.tsx';
 import { describeError } from './describe-error.ts';
 
+const recogniseUser = clerkMiddleware({ signInUrl: '/sign-in', signUpUrl: '/sign-up' });
+
 export const middleware: Route.MiddlewareFunction[] = [
-  clerkMiddleware({ signInUrl: '/sign-in', signUpUrl: '/sign-up' }),
+  (args, next) => (args.url.pathname.startsWith('/webhooks/') ? next() : recogniseUser(args, next)),
 ];
 
 export async function loader(args: Route.LoaderArgs) {

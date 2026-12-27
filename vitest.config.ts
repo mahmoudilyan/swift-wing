@@ -1,8 +1,11 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
 const databaseTests = [
+  'packages/billing/tests/**/*.test.ts',
   'packages/database/**/*.test.ts',
+  'apps/api/src/billing/**/*.test.ts',
   'apps/api/src/connect-to-temporal.test.ts',
+  'apps/api/src/settings/**/*.test.ts',
   'apps/api/src/{columns,data-source,runs}/**/*.test.ts',
   'apps/api/src/leads/lead-routes.test.ts',
   'apps/api/src/imports/import-routes.test.ts',
@@ -14,6 +17,7 @@ const databaseTests = [
   'apps/worker/src/{hide-activity-values,main}.test.ts',
   'packages/workflows/src/{lead-index,list-build,people-search}.test.ts',
   'packages/workflows/src/areas/lists-activities.test.ts',
+  'packages/workflows/src/billing/**/*.test.ts',
 ];
 
 const shared = {

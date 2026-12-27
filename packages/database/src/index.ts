@@ -18,6 +18,7 @@ export type {
   Lookup,
 } from './queries/cells.ts';
 export {
+  addUsage,
   findCredits,
   findUsage,
   fitsAllowance,
@@ -82,8 +83,40 @@ export type {
   LookupSettlement,
   Reservation,
 } from './queries/lookups.ts';
-export { recordNotice } from './queries/notices.ts';
-export type { NewNotice } from './queries/notices.ts';
+export {
+  countWorkspaceContents,
+  deleteWorkspace,
+  findDeletion,
+  listPurgeableWorkspaces,
+  purgeWorkspaceRecord,
+  purgeWorkspaceSheets,
+  restoreWorkspace,
+  startWorkspacePurge,
+} from './queries/deletion.ts';
+export type { PurgeableWorkspace, RestoreResult } from './queries/deletion.ts';
+export {
+  closeOldNotices,
+  finishNotice,
+  listLowCredits,
+  listNoticeReaders,
+  listOpenNotices,
+  markEmailSent,
+  recordNotice,
+} from './queries/notices.ts';
+export type { NewNotice, NoticeKind, OpenNotice } from './queries/notices.ts';
+export {
+  createBillingAccount,
+  findBillingAccount,
+  findMonthPlan,
+  findPayment,
+  findWorkspaceByCustomer,
+  listAccountsToSync,
+  listPayments,
+  postponeSync,
+  reversePayment,
+  savePayments,
+} from './queries/payments.ts';
+export type { AccountState, BillingAccount, NewPayment, Payment } from './queries/payments.ts';
 export {
   failPeopleSearch,
   findPeopleSearch,
@@ -106,13 +139,27 @@ export type {
 } from './queries/runs.ts';
 export { changeRunStatus } from './queries/run-status.ts';
 export type { PauseReason, RunStatus, RunStatusChange } from './queries/run-status.ts';
+export { findSettings, saveSettings } from './queries/settings.ts';
+export {
+  claimOpenStripeEvents,
+  deleteFinishedStripeEvents,
+  finishStripeEvent,
+  recordStripeEvent,
+} from './queries/stripe-events.ts';
+export type { StripeEvent } from './queries/stripe-events.ts';
 export { createSheet, findSheetPage, listSheets, purgeSheet } from './queries/sheets.ts';
 export { startListBuild } from './queries/start-list-build.ts';
 export type { NewListBuild, StartBuildResult } from './queries/start-list-build.ts';
 export { startRun } from './queries/start-run.ts';
 export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
 export { usageMonth } from './queries/usage.ts';
-export { ensureWorkspace, findWorkspaceSummary } from './queries/workspaces.ts';
+export {
+  ensureWorkspace,
+  findWorkspaceName,
+  findWorkspaceState,
+  findWorkspaceSummary,
+  setMonthlyAllowance,
+} from './queries/workspaces.ts';
 export { deleteColumn, renameColumn } from './queries/change-column.ts';
 export type { DeleteColumnResult } from './queries/change-column.ts';
 export { ensureEnrichmentColumn, saveWaterfallVersion } from './queries/enrichment-columns.ts';
