@@ -243,6 +243,8 @@ The step's panel shows the signing secret of the workspace. Check the signature 
 
 CodeQL scans the code and the workflows for security problems on every pull request, on `main` and every Monday. Results appear in the repository's Security tab.
 
+Tests with a time limit are named `*.speed.test.ts`. They run alone after the others, and still need a computer that is not busy with something else.
+
 The pre-commit hook lints and formats staged files.
 
 ## Rules

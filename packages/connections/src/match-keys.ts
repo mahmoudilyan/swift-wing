@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
-import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import { getCountries, parsePhoneNumberFromString } from 'libphonenumber-js';
 import type { CountryCode } from 'libphonenumber-js';
-import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
 import type { LeadDetails, MatchDetails } from './ad-platform.ts';
 
 export type MatchWays = { email: boolean; phone: boolean; nameAndCompany: boolean };
 
 const emailSchema = z.email();
+const countryCodes = new Map<string, CountryCode>(getCountries().map((code) => [code, code]));
 const googleMailDomains = new Set(['gmail.com', 'googlemail.com']);
 const readableEmail = /[^\s@]@[^\s@]/;
 const limits = { name: 35, company: 50, jobTitle: 100 };
@@ -33,8 +33,7 @@ function toGoogleEmail(email: string | undefined) {
 }
 
 function readCountry(countryCode: string | undefined): CountryCode | undefined {
-  const code = countryCode?.trim().toUpperCase();
-  return code && isSupportedCountry(code) ? code : undefined;
+  return countryCodes.get(countryCode?.trim().toUpperCase() ?? '');
 }
 
 export function normalizePhone(value: string | undefined, countryCode: string | undefined) {
