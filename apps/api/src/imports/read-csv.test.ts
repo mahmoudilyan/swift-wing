@@ -17,13 +17,13 @@ describe('rows', () => {
     });
   });
 
-  test('rejects only rows with a different number of values', async () => {
+  test('rejects only rows with a different number of values, and keeps what they hold', async () => {
     const { rows } = await read('a,b\n1\n1,2\n1,2,3\n,\n');
 
     expect(rows).toEqual([
       { lineNumber: 2, values: ['1'], reason: 'It has 1 value, but the header has 2.' },
       accepted(3, '1', '2'),
-      { lineNumber: 4, values: ['1', '2'], reason: 'It has 3 values, but the header has 2.' },
+      { lineNumber: 4, values: ['1', '2', '3'], reason: 'It has 3 values, but the header has 2.' },
       accepted(5, '', ''),
     ]);
   });

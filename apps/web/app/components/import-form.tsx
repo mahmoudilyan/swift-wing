@@ -30,6 +30,7 @@ function describeRows({ importableCount, rejectedCount }: ImportPreview) {
 export function ImportForm({ file, onCancel, preview }: ImportFormProps) {
   const form = useRef<HTMLFormElement>(null);
   const fetcher = useFetcher<typeof importFile>();
+  const [requestId] = useState(() => crypto.randomUUID());
   const [name, setName] = useState(() => suggestName(file.name));
   const [columns, setColumns] = useState<EditedColumn[]>(() =>
     preview.columns.map((column, index) => ({ index, name: column, isIncluded: true })),
@@ -55,6 +56,7 @@ export function ImportForm({ file, onCancel, preview }: ImportFormProps) {
       return;
     }
     const body = new FormData();
+    body.set('requestId', requestId);
     body.set('name', name);
     body.set(
       'columns',
