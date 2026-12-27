@@ -36,7 +36,7 @@ pnpm --filter "./packages/*" run build
 pnpm --filter @swift-wing/database migrate
 ```
 
-The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and a throwaway Postgres database, so they never touch your local tables. They use the ports 4317 and 4318. Set `E2E_WEB_PORT` and `E2E_API_PORT` to use others.
+The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and a throwaway Postgres database, so they never touch your local tables. They use the ports 4317 and 4318, and 4327 and 4328 for the tests of plans and payments, which run against a fake Stripe. Set `E2E_WEB_PORT`, `E2E_API_PORT`, `E2E_BILLING_WEB_PORT` and `E2E_BILLING_API_PORT` to use others.
 
 Start every app:
 
@@ -62,19 +62,63 @@ Without `TREG_TOKEN` and `TREG_MODE`, lookups are off and everything else works.
 
 The `.env.example` files list every required setting. These ones have effects worth knowing:
 
-| Setting                            | Where                                          | Purpose                                                                                                                                                  |
-| ---------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                     | `apps/api`, `apps/worker`, `packages/database` | Postgres connection. The API and the worker do not start without it.                                                                                     |
-| `TEMPORAL_ADDRESS`                 | `apps/api`, `apps/worker`                      | Address of Temporal. Defaults to `127.0.0.1:7233`. The API also starts and answers while Temporal is away.                                               |
-| `TEMPORAL_NAMESPACE`               | `apps/api`, `apps/worker`                      | Temporal namespace. Defaults to `default`. Use the same one for both.                                                                                    |
-| `TREG_TOKEN`                       | `apps/worker`                                  | Token of the [treg](https://treg.to) account that pays for lookups. Only the worker needs it.                                                            |
-| `TREG_MODE`                        | `apps/worker`                                  | `live`, `sample` or `off`. Defaults to `live` with a token and to `off` without one.                                                                     |
-| `TREG_URL`                         | `apps/worker`                                  | Address of treg. Defaults to `https://treg.to`.                                                                                                          |
-| `TREG_ORG_ID`                      | `apps/worker`                                  | Optional. The treg organization whose usage totals are read, to compare them with the saved costs.                                                       |
-| `API_URL`                          | `apps/web`                                     | Address of the API. Defaults to `http://127.0.0.1:3001`.                                                                                                 |
-| `APP_URL`                          | `apps/web`                                     | Public address of the web app, for example `https://swiftwing.example`. Without it, the landing page has no canonical address, sharing image or sitemap. |
-| `TERMS_URL`, `PRIVACY_URL`         | `apps/web`                                     | Addresses of your terms and privacy policy. The sign-up page mentions them only when both are set.                                                       |
-| `DEFAULT_MONTHLY_ALLOWANCE_MICROS` | `apps/api`                                     | Monthly enrichment allowance of a new workspace, in millionths of a dollar. Without it, new workspaces have no spending limit.                           |
+| Setting                            | Where                                          | Purpose                                                                                                                                                                                                          |
+| ---------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                     | `apps/api`, `apps/worker`, `packages/database` | Postgres connection. The API and the worker do not start without it.                                                                                                                                             |
+| `TEMPORAL_ADDRESS`                 | `apps/api`, `apps/worker`                      | Address of Temporal. Defaults to `127.0.0.1:7233`. The API also starts and answers while Temporal is away.                                                                                                       |
+| `TEMPORAL_NAMESPACE`               | `apps/api`, `apps/worker`                      | Temporal namespace. Defaults to `default`. Use the same one for both.                                                                                                                                            |
+| `TREG_TOKEN`                       | `apps/worker`                                  | Token of the [treg](https://treg.to) account that pays for lookups. Only the worker needs it.                                                                                                                    |
+| `TREG_MODE`                        | `apps/worker`                                  | `live`, `sample` or `off`. Defaults to `live` with a token and to `off` without one.                                                                                                                             |
+| `TREG_URL`                         | `apps/worker`                                  | Address of treg. Defaults to `https://treg.to`.                                                                                                                                                                  |
+| `TREG_ORG_ID`                      | `apps/worker`                                  | Optional. The treg organization whose usage totals are read, to compare them with the saved costs.                                                                                                               |
+| `API_URL`                          | `apps/web`                                     | Address of the API. Defaults to `http://127.0.0.1:3001`.                                                                                                                                                         |
+| `APP_URL`                          | `apps/web`, `apps/api`, `apps/worker`          | Public address of the web app, for example `https://swiftwing.example`. Without it, the landing page has no canonical address, sharing image or sitemap. The API and the worker need it for payments and emails. |
+| `TERMS_URL`, `PRIVACY_URL`         | `apps/web`                                     | Addresses of your terms and privacy policy. The sign-up page mentions them only when both are set.                                                                                                               |
+| `DEFAULT_MONTHLY_ALLOWANCE_MICROS` | `apps/api`                                     | Monthly enrichment allowance of a new workspace, in millionths of a dollar. Without it, new workspaces have no spending limit.                                                                                   |
+| `SMTP_URL`, `EMAIL_FROM`           | `apps/api`, `apps/worker`                      | Mail server and sender, for example `smtps://user:password@mail.example:465` and `Swiftwing <hello@swiftwing.example>`. Set both, in both apps. Without them no email is sent.                                   |
+| `CLERK_SECRET_KEY`                 | `apps/worker` too                              | The worker needs it to find the addresses of members, and to remove the organization of a workspace that was deleted 30 days ago.                                                                                |
+| `STRIPE_*`                         | `apps/api`, `apps/worker`                      | See [Plans and payments](#plans-and-payments).                                                                                                                                                                   |
+
+## Plans and payments
+
+Swiftwing sells plans and extra credits through [Stripe](https://stripe.com). This is optional: without the Stripe settings nothing about paying is shown, and every workspace gets its monthly allowance.
+
+Do this once for each environment. Use a separate [sandbox](https://docs.stripe.com/sandboxes) for development.
+
+1. Create one product for each plan, because invoices print its name. Give it a monthly price, and a one-time price for 1,000 more credits. Use one currency for everything.
+2. Create a customer portal configuration that shows invoices and lets customers change their payment method, address, tax ID and email, and cancel at the end of the period. Leave changing the subscription off.
+3. Limit customers to one subscription in the settings of Checkout, and turn on Smart Retries that end with cancelling the subscription.
+4. Add a webhook endpoint for `<APP_URL>/webhooks/stripe` on API version `2026-12-16.endive`, with these events:
+   - `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`
+   - `customer.updated`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.pending_update_applied`, `customer.subscription.pending_update_expired`
+   - `invoice.created`, `invoice.paid`, `invoice.payment_failed`, `invoice.payment_action_required`, `invoice.voided`, `invoice.finalization_failed`
+   - `payment_method.attached`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`, `radar.early_fraud_warning.created`
+5. Create a restricted key that can write customers, Checkout Sessions, subscriptions, invoices and the customer portal, and read prices, payment methods, payment intents, charges and disputes.
+
+| Setting                       | Where                     | Purpose                                               |
+| ----------------------------- | ------------------------- | ----------------------------------------------------- |
+| `STRIPE_SECRET_KEY`           | `apps/api`, `apps/worker` | The restricted key.                                   |
+| `STRIPE_PLANS`                | `apps/api`, `apps/worker` | The plans, from the smallest to the largest, as JSON. |
+| `STRIPE_WEBHOOK_SECRET`       | `apps/api`                | Signing secret of the webhook endpoint.               |
+| `STRIPE_PORTAL_CONFIGURATION` | `apps/api`                | ID of the portal configuration.                       |
+| `STRIPE_AUTOMATIC_TAX`        | `apps/api`                | `true` lets Stripe Tax add tax. Defaults to `false`.  |
+
+```sh
+STRIPE_PLANS='{"plans":[{"key":"basic","name":"Basic","monthlyCredits":5000,"priceId":"price_...","creditPriceId":"price_..."}],"creditPriceWithoutPlanId":null}'
+```
+
+`creditPriceWithoutPlanId` is a price for 1,000 credits for workspaces without a plan. With `null` they have to choose a plan first. Never remove a plan that somebody has: add `"retired": true` to hide it from everybody else.
+
+A plan replaces the free allowance. The API refuses to start when `DEFAULT_MONTHLY_ALLOWANCE_MICROS` is missing or gives as many credits as the smallest plan. One credit is 1,000 micros. Workspaces that exist already keep their allowance until you change it:
+
+```sh
+pnpm --filter @swift-wing/api run set-allowance --workspace <id> --to 5000
+pnpm --filter @swift-wing/api run set-allowance --every-workspace-with 10000 --to 1000
+```
+
+Stripe Tax collects nothing until you [register](https://docs.stripe.com/tax/registering) in the country of your customer. Leave `STRIPE_AUTOMATIC_TAX` off until then. With it, prices say that tax is added, and credits are always paid on the page of Stripe.
+
+In Clerk, do not let admins delete their organization. Deleting a workspace in Swiftwing ends its plan and can be undone for 30 days. Deleting the organization in Clerk does neither.
 
 ## Structure
 
@@ -83,6 +127,7 @@ The `.env.example` files list every required setting. These ones have effects wo
 | `apps/web`                  | React, React Router, Mantine and Clerk web app                                            |
 | `apps/api`                  | Fastify HTTP API that verifies Clerk sessions                                             |
 | `apps/worker`               | Temporal worker process                                                                   |
+| `packages/billing`          | Plans, credits and invoices through Stripe, emails, and a fake Stripe for tests           |
 | `packages/database`         | Postgres schema, migrations and queries                                                   |
 | `packages/database-testing` | Throwaway Postgres databases for tests                                                    |
 | `packages/enrichment`       | Waterfall domain logic, free of infrastructure                                            |
