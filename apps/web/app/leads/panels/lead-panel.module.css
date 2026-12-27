@@ -1,0 +1,15 @@
+.wide {
+  height: 100%;
+}
+
+.actions {
+  display: flex;
+  gap: var(--sw-space-s);
+  padding-top: var(--sw-space-xs);
+}
+
+@media (max-width: 47.99em) {
+  .wide {
+    display: none;
+  }
+}

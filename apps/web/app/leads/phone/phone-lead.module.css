@@ -1,0 +1,69 @@
+.root {
+  display: none;
+}
+
+@media (max-width: 47.99em) {
+  .root {
+    position: fixed;
+    z-index: 100;
+    inset: 0;
+    display: block;
+    overflow-y: auto;
+    background-color: var(--sw-color-paper);
+    color: var(--sw-color-ink);
+    line-height: 1.3;
+  }
+}
+
+.person {
+  padding: var(--sw-space-xl) var(--sw-space-l);
+}
+
+.name {
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.role {
+  margin: var(--sw-space-xs) 0 0;
+  color: var(--sw-color-ink-soft);
+  font-size: 0.9375rem;
+}
+
+.contact {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sw-space-m);
+  margin-top: var(--sw-space-l);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sw-space-m);
+  padding: var(--sw-space-l);
+  border-top: 1px solid var(--sw-color-rule-soft);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-l);
+  padding: var(--sw-space-l);
+}
+
+.formButtons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-s);
+}

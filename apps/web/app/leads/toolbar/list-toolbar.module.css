@@ -1,0 +1,34 @@
+.wideOnly {
+  display: contents;
+}
+
+.wideSearch {
+  width: 13.75rem;
+}
+
+.phoneSearch {
+  display: none;
+  flex: 1;
+}
+
+.selection {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-xs);
+  color: var(--sw-color-ink);
+}
+
+.selection > span {
+  margin-right: var(--sw-space-xs);
+}
+
+@media (max-width: 47.99em) {
+  .wideOnly,
+  .wideSearch {
+    display: none;
+  }
+
+  .phoneSearch {
+    display: block;
+  }
+}

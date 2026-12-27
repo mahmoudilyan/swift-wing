@@ -1,0 +1,75 @@
+import type { LeadView, ListColumn } from '@swift-wing/shared';
+import { ColumnHeader, SelectAllHeader } from '@swift-wing/ui';
+import { describeProgress, outputIcons } from '../describe-cell.ts';
+import { headerRow } from './find-move.ts';
+import type { Cursor } from './use-grid-places.ts';
+import classes from './grid.module.css';
+
+type GridHeaderProps = {
+  columns: readonly ListColumn[];
+  cursor: Cursor;
+  view: LeadView;
+  openColumnId: string | null;
+  selectedCount: number;
+  matchCount: number;
+  onOpenMenu: (column: ListColumn, trigger: HTMLElement) => void;
+  onSelectAll: (isChosen: boolean) => void;
+};
+
+function readSort({ sort }: LeadView, key: number) {
+  if (sort?.key !== key) {
+    return undefined;
+  }
+  return sort.direction === 'asc' ? 'ascending' : 'descending';
+}
+
+export function GridHeader({
+  columns,
+  cursor,
+  view,
+  openColumnId,
+  selectedCount,
+  matchCount,
+  onOpenMenu,
+  onSelectAll,
+}: GridHeaderProps) {
+  const tabIndexOf = (column: number) =>
+    cursor.row === headerRow && cursor.column === column ? 0 : -1;
+  return (
+    <thead className={classes['header']}>
+      <tr aria-rowindex={1} data-row={headerRow}>
+        <SelectAllHeader
+          label="Select every lead"
+          checked={matchCount > 0 && selectedCount === matchCount}
+          isMixed={selectedCount > 0 && selectedCount < matchCount}
+          disabled={matchCount === 0}
+          onChange={onSelectAll}
+          tabIndex={tabIndexOf(0)}
+        />
+        {columns.map((column, position) => (
+          <ColumnHeader
+            key={column.id}
+            aria-colindex={position + 2}
+            icon={column.output === null ? undefined : outputIcons[column.output]}
+            progress={describeProgress(column)}
+            sort={readSort(view, column.key)}
+            buttonTabIndex={tabIndexOf(position + 1)}
+            isMenuOpen={openColumnId === column.id}
+            onOpenMenu={(trigger) => {
+              onOpenMenu(column, trigger);
+            }}
+          >
+            {column.name}
+          </ColumnHeader>
+        ))}
+        <ColumnHeader
+          align="end"
+          aria-colindex={columns.length + 2}
+          tabIndex={tabIndexOf(columns.length + 1)}
+        >
+          Credits
+        </ColumnHeader>
+      </tr>
+    </thead>
+  );
+}

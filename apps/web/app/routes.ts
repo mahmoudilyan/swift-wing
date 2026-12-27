@@ -21,7 +21,11 @@ export default [
     layout('routes/app-page.tsx', [
       route('lists', 'routes/lists/lists.tsx'),
       route('lists/new', 'routes/lists/new.tsx'),
-      route('lists/:sheetId', 'routes/lists/sheet.tsx'),
+      route('lists/:listId', 'routes/leads/list.tsx', [
+        route('add-column', 'routes/leads/add-column.tsx'),
+        route('run/:columnId', 'routes/leads/start-run.tsx'),
+        route('leads/:leadId', 'routes/leads/lead.tsx'),
+      ]),
       route('lists/:sheetId/import', 'routes/lists/import-result.tsx'),
       route('more', 'routes/more.tsx'),
       route('settings', 'routes/settings/workspace.tsx', [

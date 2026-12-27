@@ -1,0 +1,23 @@
+.empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--sw-space-l);
+}
+
+.empty > * {
+  margin: auto;
+}
+
+@media (max-width: 47.99em) {
+  .empty {
+    padding: 0;
+  }
+
+  .empty > * {
+    margin: 0;
+  }
+}

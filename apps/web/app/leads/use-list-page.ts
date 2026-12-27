@@ -1,0 +1,103 @@
+import type { Lead, ListColumn } from '@swift-wing/shared';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useRunControls } from '../runs/use-run-controls.ts';
+import { writeQuery } from './list-address.ts';
+import type { ListDialog, ListPage, PageMessage } from './list-context.tsx';
+import { countSelected, noSelection } from './selection.ts';
+import type { Selection } from './selection.ts';
+import { createListStore } from './store/create-list-store.ts';
+import { createListApi, sendListCommand } from './store/list-api.ts';
+import type { LoadedList } from './store/list-state.ts';
+import { useListView } from './use-list-view.ts';
+
+function useListStore(listId: string, loaded: LoadedList) {
+  const [store] = useState(() => createListStore(createListApi(listId), loaded));
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
+  useEffect(() => {
+    store.start();
+    return store.stop;
+  }, [store]);
+  useEffect(() => {
+    store.load(loaded);
+  }, [loaded, store]);
+  return { store, state };
+}
+
+function useSelection(query: string) {
+  const [kept, setKept] = useState<{ query: string; selection: Selection }>({
+    query,
+    selection: noSelection,
+  });
+  const selection = kept.query === query ? kept.selection : noSelection;
+  return {
+    selection,
+    select: (change: (selection: Selection) => Selection) => {
+      setKept((current) => ({
+        query,
+        selection: change(current.query === query ? current.selection : noSelection),
+      }));
+    },
+  };
+}
+
+const exportFailure: PageMessage = {
+  tone: 'failed',
+  title: 'The file was not made',
+  text: 'Export the list again.',
+};
+
+export function useListPage(loaded: LoadedList) {
+  const listId = loaded.head.id;
+  const { store, state } = useListStore(listId, loaded);
+  const { changeView, searchParams, view } = useListView();
+  const hasExportFailed = searchParams.get('export') === 'failed';
+  const [message, setMessage] = useState<PageMessage | null>(
+    hasExportFailed ? exportFailure : null,
+  );
+  const [dialog, setDialog] = useState<ListDialog | null>(null);
+  const { select, selection } = useSelection(writeQuery(state.view));
+  const controls = useRunControls({
+    onChanged: store.refresh,
+    onProblem: (title) => {
+      setMessage({ tone: 'failed', title });
+    },
+  });
+
+  useEffect(() => {
+    store.changeView(view);
+  }, [store, view]);
+
+  async function retryCell(lead: Lead, column: ListColumn) {
+    await controls.retry(async (acceptRepeatCharge) => [
+      await sendListCommand(listId, {
+        intent: 'retry-cell',
+        leadId: lead.id,
+        columnId: column.id,
+        acceptRepeatCharge,
+      }),
+    ]);
+  }
+
+  const list: ListPage = {
+    listId,
+    store,
+    state,
+    view,
+    changeView,
+    addressOf: (place, extra) => `/lists/${listId}${place}${writeQuery(view, extra)}`,
+    selection,
+    selectedCount: countSelected(selection, state.matchCount),
+    select,
+    ask: setDialog,
+    say: setMessage,
+    runs: { ...controls, retryCell },
+  };
+  return {
+    list,
+    message,
+    dialog,
+    closeDialog: () => {
+      setDialog(null);
+    },
+  };
+}

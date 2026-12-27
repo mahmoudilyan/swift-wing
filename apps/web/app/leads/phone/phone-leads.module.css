@@ -1,0 +1,21 @@
+.rows {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  box-sizing: border-box;
+  height: 5.5625rem;
+}
+
+.row[aria-busy] {
+  border-bottom: 1px solid var(--sw-color-rule-soft);
+}
+
+@media (max-width: 47.99em) {
+  .rows {
+    display: block;
+  }
+}
