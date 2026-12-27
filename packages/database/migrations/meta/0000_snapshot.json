@@ -33,8 +33,12 @@
           "name": "import_rejections_import_id_imports_id_fk",
           "tableFrom": "import_rejections",
           "tableTo": "imports",
-          "columnsFrom": ["import_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "import_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -42,7 +46,10 @@
       "compositePrimaryKeys": {
         "import_rejections_import_id_line_number_pk": {
           "name": "import_rejections_import_id_line_number_pk",
-          "columns": ["import_id", "line_number"]
+          "columns": [
+            "import_id",
+            "line_number"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -115,8 +122,12 @@
           "name": "imports_sheet_id_sheets_id_fk",
           "tableFrom": "imports",
           "tableTo": "sheets",
-          "columnsFrom": ["sheet_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "sheet_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -203,8 +214,12 @@
           "name": "sheet_columns_sheet_id_sheets_id_fk",
           "tableFrom": "sheet_columns",
           "tableTo": "sheets",
-          "columnsFrom": ["sheet_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "sheet_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -214,12 +229,18 @@
         "sheet_columns_sheetId_key_unique": {
           "name": "sheet_columns_sheetId_key_unique",
           "nullsNotDistinct": false,
-          "columns": ["sheet_id", "key"]
+          "columns": [
+            "sheet_id",
+            "key"
+          ]
         },
         "sheet_columns_sheetId_id_unique": {
           "name": "sheet_columns_sheetId_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["sheet_id", "id"]
+          "columns": [
+            "sheet_id",
+            "id"
+          ]
         }
       },
       "policies": {},
@@ -312,8 +333,12 @@
           "name": "sheet_rows_sheet_id_sheets_id_fk",
           "tableFrom": "sheet_rows",
           "tableTo": "sheets",
-          "columnsFrom": ["sheet_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "sheet_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -323,7 +348,10 @@
         "sheet_rows_sheetId_id_unique": {
           "name": "sheet_rows_sheetId_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["sheet_id", "id"]
+          "columns": [
+            "sheet_id",
+            "id"
+          ]
         }
       },
       "policies": {},
@@ -402,8 +430,12 @@
           "name": "sheets_workspace_id_workspaces_id_fk",
           "tableFrom": "sheets",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -458,7 +490,9 @@
         "workspaces_clerkOrganizationId_unique": {
           "name": "workspaces_clerkOrganizationId_unique",
           "nullsNotDistinct": false,
-          "columns": ["clerk_organization_id"]
+          "columns": [
+            "clerk_organization_id"
+          ]
         }
       },
       "policies": {},
@@ -475,7 +509,10 @@
     "public.column_kind": {
       "name": "column_kind",
       "schema": "public",
-      "values": ["text", "waterfall"]
+      "values": [
+        "text",
+        "waterfall"
+      ]
     }
   },
   "schemas": {},
