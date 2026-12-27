@@ -34,7 +34,7 @@ export function foldCompany(value: string) {
 function readUrl(value: string) {
   const trimmed = value.trim();
   const address = /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  return URL.canParse(address) ? new URL(address) : undefined;
+  return /^https?:/i.test(address) && URL.canParse(address) ? new URL(address) : undefined;
 }
 
 export function readDomain(value: string) {

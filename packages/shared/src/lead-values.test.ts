@@ -67,6 +67,7 @@ test.each([
   'https://notlinkedin.com/in/ada',
   'https://linkedin.com.evil.com/in/ada',
   'https://linkedin.com/in/%E0%A4%A',
+  'javascript://linkedin.com/in/ada%0Aalert(1)',
 ])('finds no LinkedIn name in %j', (value) => {
   expect(readLinkedinSlug(value)).toBeUndefined();
 });
