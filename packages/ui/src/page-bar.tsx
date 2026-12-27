@@ -14,7 +14,7 @@ export type PageBarProps = { title: string } & Optional<{
 
 export function PageBar({ title, count, parent, titleEnd, actions, phoneAction }: PageBarProps) {
   return (
-    <div className={classes['root']}>
+    <div className={classes['root']} data-page-bar>
       <div className={classes['place']} data-nested={flag(parent !== undefined)}>
         {parent !== undefined && (
           <>
