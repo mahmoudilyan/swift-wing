@@ -158,11 +158,20 @@ export function summariseTest(
     const text = `Step ${Math.min(test.steps.length + 1, total)}`;
     return { status: test.status, title: `Testing with ${lead}`, text };
   }
-  if (test.status === 'finished') {
-    const ways = test.steps.flatMap(({ branch }) => (branch === null ? [] : [branchWords[branch]]));
-    return { status: test.status, title: 'Test finished', text: `${lead} ${joinWays(ways)}` };
+  const last = test.steps.at(-1);
+  const step = findStep(definition, last?.stepId ?? '');
+  const place = step === undefined ? '' : ` at ${describeStep(step, names).name}`;
+  if (test.status === 'failed') {
+    return { status: test.status, title: `Test stopped${place}`, text: '' };
   }
-  const last = findStep(definition, test.steps.at(-1)?.stepId ?? '');
-  const place = last === undefined ? '' : ` at ${describeStep(last, names).name}`;
-  return { status: test.status, title: `Test stopped${place}`, text: '' };
+  const ways = test.steps.flatMap(({ branch }) => (branch === null ? [] : [branchWords[branch]]));
+  if (last !== undefined && failures[last.outcome] !== undefined) {
+    const before = ways.length === 0 ? '' : ` ${joinWays(ways)}, then`;
+    return {
+      status: 'failed',
+      title: 'Test finished',
+      text: `${lead}${before} would stop${place}`,
+    };
+  }
+  return { status: test.status, title: 'Test finished', text: `${lead} ${joinWays(ways)}` };
 }
