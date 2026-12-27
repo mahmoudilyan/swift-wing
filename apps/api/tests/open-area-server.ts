@@ -95,14 +95,14 @@ export async function openAreaServer() {
         lineNumber: index + 2,
         cells,
         original: cells,
-        summary: '',
+        summary: cells.join(', '),
       })),
       rejections: [],
     });
     if (imported.status !== 'imported') {
       throw new Error(`The import was refused: ${imported.status}`);
     }
-    const { listId: sheetId } = imported;
+    const sheetId = imported.listId;
     const [name, company] = await listLiveColumns(database, sheetId);
     if (name === undefined || company === undefined) {
       throw new Error('The columns were not imported');

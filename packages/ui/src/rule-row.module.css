@@ -29,9 +29,20 @@
   min-width: 0;
 }
 
-.value {
+.operator[data-wide] {
+  flex-basis: 9.5rem;
+}
+
+.valuePart {
   display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: var(--sw-space-s);
+  min-width: 0;
+}
+
+.value {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sw-space-xs);
@@ -43,10 +54,15 @@
   border-radius: var(--sw-radius-control);
   background-color: var(--sw-color-paper);
   color: var(--sw-color-ink);
+  cursor: text;
   transition: var(--sw-transition);
 }
 
-.value:has(> input:focus, > [data-rule-input]:focus) {
+.value[data-failed] {
+  border-color: var(--sw-status-failed);
+}
+
+.value:has(input:focus, [data-rule-input]:focus) {
   border-color: var(--sw-state-focus);
   outline: 2px solid var(--sw-state-focus);
   outline-offset: -2px;
@@ -55,16 +71,21 @@
 .value > :is(input, [data-rule-input]) {
   box-sizing: border-box;
   flex: 1;
-  min-width: 3rem;
+  min-width: 0.5rem;
   height: 1.5rem;
   min-height: 0;
-  padding: 0 var(--sw-space-s);
+  padding: 0;
   border: 0;
   background-color: transparent;
   color: inherit;
   font-family: inherit;
   font-size: var(--sw-text-field);
   outline: none;
+}
+
+.value > :is(input, [data-rule-input]):is(:focus, :first-child) {
+  min-width: 5rem;
+  padding: 0 var(--sw-space-s);
 }
 
 .remove {
@@ -86,6 +107,10 @@
   border: 1px solid var(--sw-color-rule);
   border-radius: var(--sw-radius-control);
   background-color: var(--sw-color-wash);
+}
+
+.group[data-failed] {
+  border-color: var(--sw-status-failed);
 }
 
 .match {

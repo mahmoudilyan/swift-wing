@@ -1,40 +1,40 @@
-import { usageMonth } from '@swift-wing/database';
 import type { findWorkspaceSummary } from '@swift-wing/database';
-import { toCredits } from '@swift-wing/shared';
-import type { WorkspaceSummary } from '@swift-wing/shared';
+import { monthAfter, monthOf, toCredits } from '@swift-wing/shared';
+import type { BuyingBlock, WorkspaceSummary } from '@swift-wing/shared';
 
 type StoredSummary = NonNullable<Awaited<ReturnType<typeof findWorkspaceSummary>>>;
 
-function describeWorkspaceWithoutBilling() {
-  return { plan: null, canBuyCredits: false };
-}
-
-function findRenewalDate(at: Date) {
-  return usageMonth(new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1)));
-}
+export type WorkspaceBilling = {
+  planName: string | null;
+  nextMicros: number | null;
+  buyingBlock: BuyingBlock | null;
+};
 
 export function describeWorkspace(
   id: string,
   { name, hasActiveRun, spentMicros, allowanceMicros, monthlyMicros }: StoredSummary,
+  { planName, nextMicros, buyingBlock }: WorkspaceBilling,
   at: Date,
 ): WorkspaceSummary {
-  const { plan, canBuyCredits } = describeWorkspaceWithoutBilling();
   const { used, left } = toCredits({ spentMicros, allowanceMicros });
   const { left: monthly } = toCredits({ spentMicros: 0, allowanceMicros: monthlyMicros });
+  const { left: next } = toCredits({ spentMicros: 0, allowanceMicros: nextMicros });
   const { left: total } = toCredits({ spentMicros: 0, allowanceMicros });
   return {
     id,
     name,
-    plan,
+    plan: planName === null ? null : { name: planName },
     credits: {
       monthly,
       total,
       left,
       used,
-      renewsOn: findRenewalDate(at),
+      next,
+      renewsOn: monthAfter(monthOf(at)),
     },
     hasActiveRun,
-    canBuyCredits,
+    canBuyCredits: buyingBlock === null,
+    buyingBlock,
     accountProblem: null,
   };
 }

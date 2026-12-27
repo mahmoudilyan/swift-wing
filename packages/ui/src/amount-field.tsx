@@ -1,8 +1,8 @@
 import { VisuallyHidden } from '@mantine/core';
-import { useId, useLayoutEffect, useRef } from 'react';
-import type { ChangeEvent, ReactNode } from 'react';
+import { useId } from 'react';
+import type { ReactNode } from 'react';
 import classes from './amount-field.module.css';
-import { editAmount, findCaret, formatAmount } from './edit-amount.ts';
+import { AmountInput } from './amount-input.tsx';
 import fieldClasses from './field.module.css';
 import { flag } from './flag.ts';
 import { joinClasses } from './join-classes.ts';
@@ -35,51 +35,6 @@ function FieldMessage({ error, note, id }: MessageProps) {
   );
 }
 
-const digitWidth = 0.62;
-const commaWidth = 0.19;
-
-function measureAmount(text: string) {
-  const commas = text.split(',').length - 1;
-  const digits = Math.max(1, text.length - commas);
-  return `calc(${(digits * digitWidth + commas * commaWidth).toFixed(2)}em + 1px)`;
-}
-
-function useAmountEditing({
-  value,
-  onChange,
-  max,
-}: Pick<AmountFieldProps, 'max' | 'onChange' | 'value'>) {
-  const input = useRef<HTMLInputElement>(null);
-  const digitsAfterCaret = useRef<number | null>(null);
-  const text = formatAmount(value);
-
-  useLayoutEffect(() => {
-    if (digitsAfterCaret.current !== null) {
-      const caret = findCaret(text, digitsAfterCaret.current);
-      input.current?.setSelectionRange(caret, caret);
-      digitsAfterCaret.current = null;
-    }
-  }, [text]);
-
-  const change = (event: ChangeEvent<HTMLInputElement>) => {
-    const { value: next, selectionStart } = event.currentTarget;
-    const { nativeEvent } = event;
-    const edited = editAmount({
-      previous: text,
-      next,
-      caret: selectionStart ?? next.length,
-      isForwardDelete:
-        nativeEvent instanceof InputEvent && nativeEvent.inputType === 'deleteContentForward',
-    });
-    digitsAfterCaret.current = edited.digitsAfterCaret;
-    onChange(
-      edited.value === null || max === undefined ? edited.value : Math.min(edited.value, max),
-    );
-  };
-
-  return { input, text, change };
-}
-
 export function AmountField({
   label,
   isLabelHidden,
@@ -93,7 +48,6 @@ export function AmountField({
   disabled,
 }: AmountFieldProps) {
   const id = useId();
-  const { input, text, change } = useAmountEditing({ value, onChange, max });
   const hasMessage = error !== undefined || note !== undefined;
   const labelText = <span id={`${id}-label`}>{label}</span>;
 
@@ -112,21 +66,11 @@ export function AmountField({
         data-error={flag(error !== undefined)}
         data-disabled={flag(disabled)}
       >
-        <input
-          ref={input}
+        <AmountInput
           id={id}
-          className={classes['amount']}
-          style={{ width: measureAmount(text) }}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          value={text}
-          onChange={change}
-          onBeforeInput={(event) => {
-            if (/^\D+$/.test(event.data)) {
-              event.preventDefault();
-            }
-          }}
+          value={value}
+          onChange={onChange}
+          max={max}
           disabled={disabled}
           aria-labelledby={unit === undefined ? `${id}-label` : `${id}-label ${id}-unit`}
           aria-describedby={hasMessage ? `${id}-message` : undefined}

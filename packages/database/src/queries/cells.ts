@@ -23,8 +23,8 @@ import {
   sheetRows,
   sheets,
 } from '../schema/index.ts';
-import { recordCellEvent } from './run-records.ts';
 import { finishedStatuses } from './run-status.ts';
+import { recordCellEvent } from './run-records.ts';
 
 export type Attempt = typeof attempts.$inferSelect;
 export type EnrichedCell = typeof enrichedCells.$inferSelect;

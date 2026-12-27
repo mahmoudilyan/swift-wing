@@ -196,7 +196,7 @@ test('refreshes the credits only while the page is visible', async ({ page }) =>
     count += 1;
     const response = await route.fetch();
     const summary: unknown = await response.json();
-    const credits = { monthly: 10_000, total: 10_000, left: 4347, used: 5653 };
+    const credits = { monthly: 10_000, total: 10_000, left: 4347, used: 5653, next: 10_000 };
     await route.fulfill({
       response,
       json: Object.assign({}, summary, { credits: { ...credits, renewsOn: '2027-01-01' } }),

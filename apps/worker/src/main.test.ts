@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { IncomingMessage } from 'node:http';
@@ -171,6 +171,7 @@ async function startOneLeadRun(target: typeof database) {
     clerkOrganizationId: 'org_1',
     monthlyAllowanceMicros: null,
   });
+  const lead = ['Ada Lovelace', 'engines.example'];
   const imported = await importLeads(target, {
     workspaceId,
     requestId: randomUUID(),
@@ -181,18 +182,13 @@ async function startOneLeadRun(target: typeof database) {
       { kind: 'field', field: 'name' },
       { kind: 'field', field: 'company' },
     ],
-    rows: [['Ada Lovelace', 'engines.example']].map((cells, index) => ({
-      lineNumber: index + 2,
-      cells,
-      original: cells,
-      summary: '',
-    })),
+    rows: [{ lineNumber: 2, cells: lead, original: lead, summary: '' }],
     rejections: [],
   });
   if (imported.status !== 'imported') {
     throw new Error(`The import was refused: ${imported.status}`);
   }
-  const { listId: sheetId } = imported;
+  const sheetId = imported.listId;
   const [name, company] = await listLiveColumns(target, sheetId);
   const column = await ensureEnrichmentColumn(target, {
     workspaceId,

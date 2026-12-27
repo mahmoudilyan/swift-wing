@@ -45,3 +45,13 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+
+.problem {
+  color: var(--sw-status-failed);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.root[data-failed] {
+  border-color: var(--sw-status-failed);
+}
