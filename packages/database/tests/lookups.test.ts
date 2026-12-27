@@ -1,11 +1,17 @@
 import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
-import { listAttempts, recoverLookup, releaseLookup, settleLookup } from '../src/index.ts';
+import {
+  findUsage,
+  listAttempts,
+  recoverLookup,
+  releaseLookup,
+  settleLookup,
+} from '../src/index.ts';
 import type { LookupAnswer } from '../src/index.ts';
 import { lookups, runs } from '../src/schema/index.ts';
 import { waitForLockWaits } from './lock-waits.ts';
 import { openTestDatabase } from './open-test-database.ts';
-import { found, january, readMoney, startRunningRun } from './running-run.ts';
+import { december, found, january, readMoney, startRunningRun } from './running-run.ts';
 import type { RunningRun } from './running-run.ts';
 import { createSheetFixture } from './sheet-fixture.ts';
 
@@ -19,6 +25,10 @@ function startRunning(options?: Parameters<typeof startRunningRun>[1]) {
 
 function money(run: RunningRun) {
   return readMoney(database, run);
+}
+
+function usage({ workspaceId }: RunningRun) {
+  return findUsage(database, { workspaceId, at: december });
 }
 
 function recover(
@@ -112,6 +122,7 @@ test('20 parallel settlements count once', async () => {
 
   expect(results.filter(Boolean)).toHaveLength(1);
   expect(await money(run)).toEqual({ reservedMicros: 0, spentMicros: 7000, costMicros: 7000 });
+  expect(await usage(run)).toMatchObject({ reservedMicros: 0, spentMicros: 7000 });
 });
 
 test('saves the answer with the lookup', async () => {
@@ -331,6 +342,7 @@ test('10 parallel recoveries correct the total once', async () => {
 
   expect(results.filter(Boolean)).toHaveLength(1);
   expect(await money(run)).toEqual({ reservedMicros: 0, spentMicros: 3000, costMicros: 3000 });
+  expect(await usage(run)).toMatchObject({ reservedMicros: 0, spentMicros: 3000 });
   expect(await readLookup(lookupId)).toMatchObject({
     status: 'found',
     value: found.value,
@@ -436,4 +448,22 @@ test('ignores another workspace', async () => {
   expect(await recover({ ...run, workspaceId }, unknownId)).toBe(false);
 
   expect(await money(run)).toEqual(before);
+});
+
+test('ignores a lookup of another run', async () => {
+  const run = await startRunning();
+  const other = await startRunning({ workspaceId: run.workspaceId });
+  const { workspaceId, runId } = other;
+  const openId = await run.send(0);
+  const unknownId = await run.send(1);
+  await run.settle(1, unknownId, noAnswer);
+  await other.send(0);
+  const before = await Promise.all([money(run), money(other)]);
+  const reference = { workspaceId, runId, rowId: run.rowIdAt(0), lookupId: openId };
+
+  expect(await settleLookup(database, { ...reference, answer: found })).toBe(false);
+  expect(await releaseLookup(database, { ...reference, rateLimitedUntil: null })).toBe(false);
+  expect(await recover(other, unknownId)).toBe(false);
+
+  expect(await Promise.all([money(run), money(other)])).toEqual(before);
 });

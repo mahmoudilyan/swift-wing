@@ -176,3 +176,27 @@ test('no allowance means no monthly limit', async () => {
     allowanceMicros: null,
   });
 });
+
+test('money already spent counts towards the allowance', async () => {
+  const run = await startRunning({ monthlyAllowanceMicros: 7000 });
+  await run.settle(0, await run.send(0));
+
+  expect(await run.reserve(1)).toEqual({ kind: 'no_allowance' });
+  expect(await usageIn(run, december)).toMatchObject({ reservedMicros: 0, spentMicros: 7000 });
+});
+
+test('an allowance of zero stops every lookup', async () => {
+  const run = await startRunning({ monthlyAllowanceMicros: 0 });
+
+  expect(await run.reserve(0)).toEqual({ kind: 'no_allowance' });
+});
+
+test('a lookup counts only for its own workspace', async () => {
+  const first = await startRunning();
+  const second = await startRunning();
+  await first.send(0);
+  await second.send(0);
+
+  expect(await usageIn(first, december)).toMatchObject({ reservedMicros: 7000, spentMicros: 0 });
+  expect(await usageIn(second, december)).toMatchObject({ reservedMicros: 7000, spentMicros: 0 });
+});

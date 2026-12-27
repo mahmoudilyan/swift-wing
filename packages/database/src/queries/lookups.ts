@@ -126,12 +126,18 @@ async function findRefusal(
   return fitsAllowance(credits, priceMicros) ? undefined : 'no_allowance';
 }
 
-async function insertAttempt(
+async function saveAttempt(
   transaction: Transaction,
   { runId, rowId, pass, position }: LookupRequest,
   { lookupId, reused }: { lookupId: string; reused: boolean },
 ) {
-  await transaction.insert(attempts).values({ runId, rowId, pass, position, lookupId, reused });
+  await transaction
+    .insert(attempts)
+    .values({ runId, rowId, pass, position, lookupId, reused })
+    .onConflictDoUpdate({
+      target: [attempts.runId, attempts.rowId, attempts.pass, attempts.position],
+      set: { lookupId, reused, outcome: null, reason: null },
+    });
 }
 
 async function openLookup(
@@ -195,7 +201,7 @@ export function reserveLookup(database: Database, request: LookupRequest): Promi
     const saved = reservationFrom(lookup, request);
     if (saved !== undefined) {
       if (tried === undefined && saved.kind === 'closed') {
-        await insertAttempt(transaction, request, { lookupId: saved.lookupId, reused: true });
+        await saveAttempt(transaction, request, { lookupId: saved.lookupId, reused: true });
       }
       return saved;
     }
@@ -205,7 +211,7 @@ export function reserveLookup(database: Database, request: LookupRequest): Promi
     }
     const lookupId = await openLookup(transaction, request, lookup?.id);
     if (tried === undefined) {
-      await insertAttempt(transaction, request, { lookupId, reused: false });
+      await saveAttempt(transaction, request, { lookupId, reused: false });
     }
     await addMoney(
       transaction,
