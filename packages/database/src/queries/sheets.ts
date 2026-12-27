@@ -24,7 +24,7 @@ export async function createSheet(database: Pick<Database, 'insert'>, sheet: New
 }
 
 export async function findSheet(
-  database: Database,
+  database: Pick<Database, 'select'>,
   { workspaceId, sheetId }: Pick<SheetPageRequest, 'workspaceId' | 'sheetId'>,
 ) {
   const [sheet] = await database

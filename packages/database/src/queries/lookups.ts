@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../create-database.ts';
@@ -32,6 +32,7 @@ export type Reservation =
 export type LookupAnswer = {
   status: 'found' | 'not_found' | 'failed';
   costMicros: number;
+  costSource?: 'treg' | 'assumed';
   value?: string;
   verification?: 'verified' | 'unverified' | 'no_status';
   failureReason?: string;
@@ -215,7 +216,7 @@ export function reserveLookup(database: Database, request: LookupRequest): Promi
   });
 }
 
-function changeLookup(
+export function changeLookup(
   database: Database,
   { workspaceId, runId, lookupId }: LookupReference,
   { from, to }: { from: SQL | undefined; to: PgUpdateSetSource<typeof lookups> },
@@ -253,7 +254,7 @@ function changeLookup(
   });
 }
 
-function isOpenFor(rowId: string) {
+export function isOpenFor(rowId: string) {
   return and(eq(lookups.status, 'in_progress'), eq(lookups.ownerRowId, rowId));
 }
 
@@ -261,7 +262,7 @@ function closedColumns(answer: LookupSettlement['answer']) {
   const cost =
     answer.status === 'unknown'
       ? { costMicros: sql`${lookups.reservedMicros}`, costSource: 'assumed' as const }
-      : { costSource: 'treg' as const };
+      : { costSource: answer.costSource ?? ('treg' as const) };
   return {
     ...answer,
     ...cost,
@@ -287,12 +288,13 @@ export function releaseLookup(
   }: LookupReference & { rowId: string; rateLimitedUntil: Date | null },
 ): Promise<boolean> {
   return changeLookup(database, reference, {
-    from: isOpenFor(rowId),
+    from: and(isOpenFor(rowId), lte(lookups.unansweredSends, 1)),
     to: {
       status: 'waiting',
       reservedMicros: 0,
       rateLimitedUntil,
       sendCount: 0,
+      unansweredSends: 0,
       sentAt: null,
     },
   });
