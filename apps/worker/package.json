@@ -8,6 +8,7 @@
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
     "dev": "node --env-file-if-exists=.env --watch src/main.ts",
+    "resume-paused": "node --env-file-if-exists=.env src/resume-paused.ts",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "typecheck": "tsc --noEmit"
   },

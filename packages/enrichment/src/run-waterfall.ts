@@ -1,18 +1,12 @@
-export type WaterfallResult<Value> =
-  | { status: 'matched'; providerId: string; value: Value; attemptedProviderIds: string[] }
-  | { status: 'exhausted'; attemptedProviderIds: string[] };
-
-export async function runWaterfall<Value>(
-  providerIds: readonly string[],
-  lookup: (providerId: string) => Promise<Value | null>,
-): Promise<WaterfallResult<Value>> {
-  const attemptedProviderIds: string[] = [];
-  for (const providerId of providerIds) {
-    attemptedProviderIds.push(providerId);
-    const value = await lookup(providerId);
-    if (value !== null) {
-      return { status: 'matched', providerId, value, attemptedProviderIds };
+export async function runWaterfall<Step, End>(
+  steps: readonly Step[],
+  tryStep: (step: Step) => Promise<End | null>,
+): Promise<End | null> {
+  for (const step of steps) {
+    const end = await tryStep(step);
+    if (end !== null) {
+      return end;
     }
   }
-  return { status: 'exhausted', attemptedProviderIds };
+  return null;
 }

@@ -16,6 +16,8 @@ import {
 import type { Database } from '@swift-wing/database';
 import { deleteWorkspaceSchema, isSameName, lastDayOf } from '@swift-wing/shared';
 import type { Deletion, DeletionPreview } from '@swift-wing/shared';
+import { signalRun } from '@swift-wing/workflows/client';
+import type { SignalWithStart } from '@swift-wing/workflows/client';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ConnectedBilling } from '../billing/connect-billing.ts';
 import { HttpError } from '../http-error.ts';
@@ -27,6 +29,7 @@ type DeletionRouteOptions = {
   database: Database;
   now: () => Date;
   requireWorkspace: RequireWorkspace;
+  signalWithStart: SignalWithStart;
 };
 
 const daysToRestore = 30;
@@ -40,7 +43,7 @@ function findLastDay(deletedAt: Date) {
 
 export function registerDeletionRoutes(
   server: FastifyInstance,
-  { billing, database, now, requireWorkspace }: DeletionRouteOptions,
+  { billing, database, now, requireWorkspace, signalWithStart }: DeletionRouteOptions,
 ) {
   async function findStoredDeletion(request: FastifyRequest) {
     const workspace = await findWorkspaceState(database, requireOrganization(request));
@@ -55,11 +58,9 @@ export function registerDeletionRoutes(
       await endPlanWithWorkspace(billing.context, workspaceId);
     } catch (error) {
       server.log.error({ reason: describeFailure(error) }, 'Stripe did not end a plan');
-      throw new HttpError(
-        502,
-        'We could not end your plan, so nothing was deleted. Try again.',
-        'billing_unreachable',
-      );
+      throw new HttpError(502, 'We could not end your plan, so nothing was deleted. Try again.', {
+        code: 'billing_unreachable',
+      });
     }
   }
 
@@ -101,10 +102,13 @@ export function registerDeletionRoutes(
     const workspaceId = await requireWorkspace(request);
     const { name } = deleteWorkspaceSchema.parse(request.body);
     if (!isSameName(name, await findWorkspaceName(database, workspaceId))) {
-      throw new HttpError(400, 'The name does not match.', 'name_mismatch');
+      throw new HttpError(400, 'The name does not match.', { code: 'name_mismatch' });
     }
     await endPlan(workspaceId);
-    await deleteWorkspace(database, { workspaceId, at: now() });
+    const { endingRunIds } = await deleteWorkspace(database, { workspaceId, at: now() });
+    await Promise.all(
+      endingRunIds.map((runId) => signalRun(signalWithStart, { workspaceId, runId })),
+    );
     return reply.code(204).send();
   });
 
@@ -128,7 +132,7 @@ export function registerDeletionRoutes(
     const result =
       workspace === undefined ? 'gone' : await restoreWorkspace(database, workspace.id);
     if (workspace === undefined || result === 'gone') {
-      throw new HttpError(410, 'This workspace is gone for good.', 'workspace_gone');
+      throw new HttpError(410, 'This workspace is gone for good.', { code: 'workspace_gone' });
     }
     if (result === 'restored') {
       await restorePlan(workspace.id);

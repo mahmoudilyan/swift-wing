@@ -60,11 +60,9 @@ export function registerSettingsRoutes(
       await directory.renameOrganization(requireOrganization(request), name);
     } catch (error) {
       request.log.error({ reason: describeFailure(error) }, 'Clerk did not rename an organization');
-      throw new HttpError(
-        502,
-        'We could not save the name. Nothing was changed.',
-        'clerk_unreachable',
-      );
+      throw new HttpError(502, 'We could not save the name. Nothing was changed.', {
+        code: 'clerk_unreachable',
+      });
     }
   }
 

@@ -34,7 +34,9 @@ export function isAdmin(request: FastifyRequest): boolean {
 
 export function requireAdmin(request: FastifyRequest): void {
   if (!isAdmin(request)) {
-    throw new HttpError(403, 'Only an admin of this workspace can do this.', 'admin_only');
+    throw new HttpError(403, 'Only an admin of this workspace can do this.', {
+      code: 'admin_only',
+    });
   }
 }
 
@@ -54,7 +56,7 @@ export function createRequireWorkspace({
       });
     }
     if (workspace.deletedAt !== null) {
-      throw new HttpError(410, 'This workspace was deleted.', 'workspace_deleted');
+      throw new HttpError(410, 'This workspace was deleted.', { code: 'workspace_deleted' });
     }
     return workspace.id;
   };

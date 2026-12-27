@@ -5,10 +5,12 @@ const databaseTests = [
   'packages/database/**/*.test.ts',
   'apps/api/src/billing/**/*.test.ts',
   'apps/api/src/connect-to-temporal.test.ts',
-  'apps/api/src/data-source/**/*.test.ts',
   'apps/api/src/settings/**/*.test.ts',
+  'apps/api/src/{columns,data-source,runs}/**/*.test.ts',
+  'apps/api/src/leads/lead-routes.test.ts',
   'apps/api/src/sheets/**/*.test.ts',
   'apps/api/src/workspaces/**/*.test.ts',
+  'packages/workflows/src/runs/**/*.test.ts',
   'apps/worker/src/{hide-activity-values,main}.test.ts',
   'packages/workflows/src/billing/**/*.test.ts',
 ];

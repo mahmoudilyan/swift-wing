@@ -2,7 +2,7 @@ import { clerkPlugin, getAuth } from '@clerk/fastify';
 import type { ClerkFastifyOptions } from '@clerk/fastify';
 import { createDirectory } from '@swift-wing/billing';
 import type { BillingSettings, Directory, StripeServer } from '@swift-wing/billing';
-import { resumeRunsWithCredits } from '@swift-wing/database';
+import { createResumePaidRuns } from '@swift-wing/workflows/client';
 import type { Log, TemporalSettings } from '@swift-wing/workflows/client';
 import fastify from 'fastify';
 import type { FastifyServerOptions } from 'fastify';
@@ -11,9 +11,12 @@ import { connectBilling } from './billing/connect-billing.ts';
 import { registerBillingRoutes } from './billing/register-billing-routes.ts';
 import { registerStripeWebhook } from './billing/register-stripe-webhook.ts';
 import { connectToTemporal } from './connect-to-temporal.ts';
+import { registerColumnRoutes } from './columns/register-column-routes.ts';
 import { registerDataSourceRoutes } from './data-source/register-data-source-routes.ts';
+import { registerLeadRoutes } from './leads/register-lead-routes.ts';
 import { createRequireWorkspace } from './require-workspace.ts';
 import type { WorkspaceOptions } from './require-workspace.ts';
+import { registerRunRoutes } from './runs/register-run-routes.ts';
 import { registerDeletionRoutes } from './settings/register-deletion-routes.ts';
 import { registerSettingsRoutes } from './settings/register-settings-routes.ts';
 import { registerSheetRoutes } from './sheets/register-sheet-routes.ts';
@@ -56,9 +59,7 @@ export function buildServer({
           database,
           log,
           now,
-          onCreditsAdded: async (workspaceId) => {
-            await resumeRunsWithCredits(database, { at: now(), workspaceId });
-          },
+          onCreditsAdded: createResumePaidRuns({ database, now, ...backgroundWork }),
           settings: billingSettings,
           stripeServer,
         });
@@ -87,6 +88,9 @@ export function buildServer({
     registerDeletionRoutes(authenticated, areaOptions);
     registerSettingsRoutes(authenticated, areaOptions);
     registerWorkspaceRoutes(authenticated, areaOptions);
+    registerLeadRoutes(authenticated, areaOptions);
+    registerColumnRoutes(authenticated, areaOptions);
+    registerRunRoutes(authenticated, areaOptions);
     await registerSheetRoutes(authenticated, areaOptions);
   });
   return server;

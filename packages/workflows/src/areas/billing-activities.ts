@@ -6,11 +6,12 @@ import {
   syncStaleBilling,
 } from '@swift-wing/billing';
 import type { StripeServer, SyncContext, WorkerBillingSettings } from '@swift-wing/billing';
-import { deleteFinishedStripeEvents, resumeRunsWithCredits } from '@swift-wing/database';
+import { deleteFinishedStripeEvents } from '@swift-wing/database';
 import { processStripeEvents } from '../billing/process-stripe-events.ts';
 import { purgeDeletedWorkspaces } from '../billing/purge-deleted-workspaces.ts';
 import { recordLowCredits } from '../billing/record-low-credits.ts';
 import { sendNotices } from '../billing/send-notices.ts';
+import { createResumePaidRuns } from '../client/resume-paid-runs.ts';
 import type { AreaContext, CreateAreaActivities, Job } from './area-activities.ts';
 import { workspaceCleaners } from './workspace-cleaners.ts';
 
@@ -26,21 +27,20 @@ const daysToKeepEvents = 90;
 const noPlans = { plans: [], creditPriceWithoutPlanId: null };
 
 function connectStripe(
-  { database, log, now }: AreaContext,
+  context: AreaContext,
   { billing }: WorkerBillingSettings,
   stripeServer: StripeServer | undefined,
 ): SyncContext | null {
   if (billing === null) {
     return null;
   }
+  const { database, log, now } = context;
   const { plans, secretKey } = billing;
   return {
     database,
     log,
     now,
-    onCreditsAdded: async (workspaceId) => {
-      await resumeRunsWithCredits(database, { at: now(), workspaceId });
-    },
+    onCreditsAdded: createResumePaidRuns(context),
     plans,
     stripe: createStripe(secretKey, stripeServer),
   };

@@ -594,6 +594,9 @@ importers:
       '@swift-wing/enrichment':
         specifier: workspace:*
         version: link:../enrichment
+      '@swift-wing/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@temporalio/activity':
         specifier: 'catalog:'
         version: 1.28.0(long@5.3.2)(protobufjs@8.8.1)

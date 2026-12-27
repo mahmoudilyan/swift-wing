@@ -34,3 +34,16 @@ Routes receive `signalWithStart` and `isEnrichmentAvailable`. Save the work in P
 ## Schedules
 
 The worker creates the schedules `swift-wing-maintenance` and `swift-wing-purge` at start when they are missing, and leaves existing ones as they are. Delete a schedule in Temporal and restart the worker to create it again.
+
+## Enrichment runs
+
+One workflow, `enrichmentRun`, works on one run and looks up 25 leads at a time. The API, the billing code and a job that runs every minute call `signalRun` after they change a run in Postgres. The workflow reads the run again on each signal, so a lost or repeated signal does no harm.
+
+Postgres holds everything that matters: which leads are left, which lookups were sent, and what they cost. The workflow history holds only IDs, amounts and outcomes, never values of leads. These rules protect the money:
+
+- The price of a lookup is reserved before it is sent, against the limit of the run and the credits of the month.
+- A lookup keeps its ID as idempotency key, so a repeated request is charged once.
+- A lookup is sent at most three times within 24 hours. Without an answer it is closed at its full price and counts as spent. At the end of the run one more request tries to get the answer back.
+- A lookup that was sent goes back to the queue only when treg said that this request was refused and no earlier request is unanswered.
+
+With live lookups, two daily jobs compare the spending that treg reports with the saved costs, and the prices in the catalog with the prices at treg. They log an error for each difference and change nothing.

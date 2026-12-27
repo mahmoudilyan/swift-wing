@@ -1,10 +1,12 @@
-export class HttpError extends Error {
-  readonly code: string | undefined;
-  readonly statusCode: number;
+export type ErrorDetails = { code?: string; count?: number };
 
-  constructor(statusCode: number, message: string, code?: string) {
+export class HttpError extends Error {
+  readonly statusCode: number;
+  readonly details: ErrorDetails;
+
+  constructor(statusCode: number, message: string, details: ErrorDetails = {}) {
     super(message);
-    this.code = code;
     this.statusCode = statusCode;
+    this.details = details;
   }
 }
