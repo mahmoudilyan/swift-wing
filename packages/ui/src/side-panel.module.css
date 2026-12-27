@@ -74,11 +74,11 @@
 }
 
 @media (max-width: 63.99em) {
-  .edge {
+  .root[data-covers='tablet'] > .edge {
     display: block;
   }
 
-  .root {
+  .root[data-covers='tablet'] {
     position: absolute;
     z-index: 2;
     inset: 0;
@@ -88,10 +88,23 @@
 }
 
 @media (max-width: 47.99em) {
-  .root {
+  .root[data-covers='phone'] > .edge {
+    display: block;
+  }
+
+  .root.root {
     position: fixed;
     z-index: 100;
+    inset: 0;
+    width: 100%;
     height: auto;
+    border-left: 0;
+  }
+
+  .root[data-covers='nothing'] {
+    top: auto;
+    bottom: var(--sw-size-below-page);
+    border-top: 1px solid var(--sw-color-rule);
   }
 
   .header {

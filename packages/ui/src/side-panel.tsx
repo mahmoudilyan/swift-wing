@@ -12,6 +12,7 @@ export type SidePanelProps = {
 } & Optional<{
   note: ReactNode;
   footer: ReactNode;
+  covers: 'tablet' | 'phone' | 'nothing';
 }>;
 
 export type PanelSectionProps = { children: ReactNode } & Optional<{ title: string }>;
@@ -39,7 +40,14 @@ function focusLastStop({ currentTarget }: FocusEvent<HTMLElement>) {
   });
 }
 
-export function SidePanel({ title, note, onClose, children, footer }: SidePanelProps) {
+export function SidePanel({
+  title,
+  note,
+  onClose,
+  children,
+  footer,
+  covers = 'tablet',
+}: SidePanelProps) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useReturnFocus(true);
@@ -52,6 +60,7 @@ export function SidePanel({ title, note, onClose, children, footer }: SidePanelP
       aria-labelledby={id}
       className={classes['root']}
       data-returns-focus=""
+      data-covers={covers}
       onKeyDown={(event) => {
         if (isOwnEscape(event)) {
           event.stopPropagation();

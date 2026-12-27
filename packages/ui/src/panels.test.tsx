@@ -8,8 +8,9 @@ import { Menu } from './menu.ts';
 import { PhoneRule } from './phone-rule.tsx';
 import { PanelRule, RuleGroup, RuleLine } from './rule-row.tsx';
 import { PanelSection, SidePanel } from './side-panel.tsx';
+import { StepChoice } from './step-choice.tsx';
 import { StepFork } from './step-fork.tsx';
-import { NewStepSlot, StepLink, WorkflowStep } from './workflow-step.tsx';
+import { NewStepSlot, StepLink, StepTarget, WorkflowStep } from './workflow-step.tsx';
 
 function PanelWithOpener() {
   const [isOpen, setIsOpen] = useState(false);
@@ -175,7 +176,9 @@ test('workflow steps open, and new ones can be added between them', () => {
         name="Find work email"
         note="Up to 9 credits a lead"
         count="120"
-        state="selected"
+        isSelected
+        aria-expanded
+        aria-label="Find work email. Up to 9 credits a lead. 120 leads this month."
         onOpen={open}
       />
       <StepLink onAdd={add} />
@@ -186,7 +189,8 @@ test('workflow steps open, and new ones can be added between them', () => {
   );
 
   const step = screen.getByRole('button', { name: /Find work email/ });
-  expect(step.getAttribute('aria-pressed')).toBe('true');
+  expect(step.getAttribute('aria-current')).toBe('true');
+  expect(step.getAttribute('aria-expanded')).toBe('true');
   fireEvent.click(step);
   fireEvent.click(screen.getByRole('button', { name: 'Add a step here' }));
   fireEvent.click(screen.getByRole('button', { name: 'New step' }));
@@ -195,4 +199,38 @@ test('workflow steps open, and new ones can be added between them', () => {
   expect(add).toHaveBeenCalledOnce();
   expect(choose).toHaveBeenCalledOnce();
   expect(screen.getByText('104').isConnected).toBe(true);
+});
+
+test('a step that cannot be opened is no button, and a step left out says so', () => {
+  renderUi(
+    <WorkflowStep icon="phone" name="Find phone" note="Up to 15 credits" state="not-taken" />,
+  );
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByText('Not taken').isConnected).toBe(true);
+});
+
+test('a place for a moving step can be pressed', () => {
+  const choose = vi.fn();
+  renderUi(<StepTarget label="Move here, after Wait" onChoose={choose} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Move here, after Wait' }));
+  expect(choose).toHaveBeenCalledOnce();
+});
+
+test('a step that is not set up cannot be added', () => {
+  const choose = vi.fn();
+  renderUi(
+    <>
+      <StepChoice icon="branch" name="If / else" note="Two ways on" onClick={choose} />
+      <StepChoice
+        icon="webhook"
+        name="Call a webhook"
+        note="Not set up on this server"
+        disabled
+        onClick={choose}
+      />
+    </>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /If \/ else/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Call a webhook/ }));
+  expect(choose).toHaveBeenCalledOnce();
 });

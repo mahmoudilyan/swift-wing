@@ -1,4 +1,5 @@
 import { Select } from '@mantine/core';
+import type { ComboboxParsedItem } from '@mantine/core';
 import { useContext } from 'react';
 import type { ReactNode } from 'react';
 import fieldClasses from './field.module.css';
@@ -26,6 +27,7 @@ export type SelectFieldProps = {
   disabled: boolean;
   isSearchable: boolean;
   isMuted: boolean;
+  onSearch: (search: string) => void;
 }>;
 
 const classNames = {
@@ -53,12 +55,21 @@ export function SelectField({
   note,
   isSearchable,
   isMuted,
+  onSearch,
   ...rest
 }: SelectFieldProps) {
   const isInPopover = useContext(PopoverContext);
+  const searchedElsewhere =
+    onSearch === undefined
+      ? {}
+      : {
+          filter: ({ options: found }: { options: ComboboxParsedItem[] }) => found,
+          onSearchChange: onSearch,
+        };
   return (
     <Select
       {...rest}
+      {...searchedElsewhere}
       {...(isLabelHidden === true ? { 'aria-label': label } : { label })}
       data={options.map((option) => ({ ...option }))}
       value={value}
@@ -69,7 +80,7 @@ export function SelectField({
       }}
       allowDeselect={false}
       checkIconPosition="right"
-      searchable={isSearchable === true}
+      searchable={isSearchable === true || onSearch !== undefined}
       nothingFoundMessage="Nothing matches"
       classNames={classNames}
       description={error === undefined ? note : undefined}

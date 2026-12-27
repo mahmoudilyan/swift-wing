@@ -1,4 +1,6 @@
+import { VisuallyHidden } from '@mantine/core';
 import type { ComponentPropsWithRef } from 'react';
+import { flag } from './flag.ts';
 import type { IconName } from './icon-shapes.tsx';
 import { Icon } from './icon.tsx';
 import { joinClasses } from './join-classes.ts';
@@ -7,12 +9,14 @@ import { Logo } from './logo.tsx';
 import type { Optional } from './optional.ts';
 import classes from './workflow-step.module.css';
 
-type StepState = 'selected' | 'failed' | 'problem';
+type StepState = 'failed' | 'problem' | 'not-taken';
 
-type StepOwnProps = { icon: IconName; name: string; note: string; onOpen: () => void } & Optional<{
+type StepOwnProps = { icon: IconName; name: string; note: string } & Optional<{
   logo: LogoName;
   count: string;
   state: StepState;
+  isSelected: boolean;
+  onOpen: () => void;
 }>;
 
 export type WorkflowStepProps = StepOwnProps &
@@ -28,26 +32,11 @@ function StepIcon({ icon, logo, state }: Pick<StepOwnProps, 'icon' | 'logo' | 's
   return logo === undefined ? <Icon name={icon} /> : <Logo name={logo} />;
 }
 
-export function WorkflowStep({
-  icon,
-  logo,
-  name,
-  note,
-  count,
-  state,
-  onOpen,
-  className,
-  ...rest
-}: WorkflowStepProps) {
+type StepPartsProps = Pick<StepOwnProps, 'count' | 'icon' | 'logo' | 'name' | 'note' | 'state'>;
+
+function StepParts({ icon, logo, name, note, count, state }: StepPartsProps) {
   return (
-    <button
-      {...rest}
-      type="button"
-      className={joinClasses(classes['step'], className)}
-      onClick={onOpen}
-      aria-pressed={state === 'selected'}
-      data-state={state}
-    >
+    <>
       <span className={classes['icon']}>
         <StepIcon icon={icon} logo={logo} state={state} />
       </span>
@@ -56,6 +45,44 @@ export function WorkflowStep({
         <span className={classes['note']}>{note}</span>
       </span>
       {count !== undefined && <span className={classes['count']}>{count}</span>}
+      {state === 'not-taken' && <VisuallyHidden>Not taken</VisuallyHidden>}
+    </>
+  );
+}
+
+export function WorkflowStep({
+  icon,
+  logo,
+  name,
+  note,
+  count,
+  state,
+  isSelected,
+  onOpen,
+  className,
+  'aria-label': label,
+  ...rest
+}: WorkflowStepProps) {
+  const parts = (
+    <StepParts icon={icon} logo={logo} name={name} note={note} count={count} state={state} />
+  );
+  const look = {
+    className: joinClasses(classes['step'], className),
+    'data-state': state,
+    'data-selected': flag(isSelected),
+  };
+  return onOpen === undefined ? (
+    <div {...look}>{parts}</div>
+  ) : (
+    <button
+      {...rest}
+      {...look}
+      type="button"
+      aria-label={label}
+      aria-current={isSelected === true ? 'true' : undefined}
+      onClick={onOpen}
+    >
+      {parts}
     </button>
   );
 }
@@ -78,14 +105,33 @@ export function NewStepSlot({ children = 'New step', onChoose }: NewStepSlotProp
   );
 }
 
-export type StepLinkProps = Optional<{ onAdd: () => void; label: string }>;
+export type StepLinkProps = Optional<{ onAdd: () => void; label: string; isFaded: boolean }>;
 
-export function StepLink({ onAdd, label = 'Add a step here' }: StepLinkProps) {
+export function StepLink({ onAdd, label = 'Add a step here', isFaded }: StepLinkProps) {
   return (
-    <div className={classes['link']}>
+    <div className={classes['link']} data-faded={flag(isFaded)}>
       {onAdd !== undefined && (
         <button type="button" className={classes['add']} aria-label={label} onClick={onAdd}>
           <Icon name="plus" size={12} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export type StepTargetProps = { label: string } & Optional<{
+  onChoose: () => void;
+  isNearest: boolean;
+}>;
+
+export function StepTarget({ label, onChoose, isNearest }: StepTargetProps) {
+  return (
+    <div className={classes['link']}>
+      {onChoose === undefined ? (
+        <div className={classes['target']} data-nearest={flag(isNearest)} />
+      ) : (
+        <button type="button" className={classes['target']} aria-label={label} onClick={onChoose}>
+          Move here
         </button>
       )}
     </div>

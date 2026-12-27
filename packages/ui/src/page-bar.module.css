@@ -36,6 +36,43 @@
   white-space: nowrap;
 }
 
+.titlePart {
+  min-width: 0;
+}
+
+@media (min-width: 48em) {
+  .titlePart[data-edited] {
+    display: none;
+  }
+}
+
+.titleButton {
+  max-width: 100%;
+  margin: 0 calc(var(--sw-space-xs) * -1);
+  padding: 0 var(--sw-space-xs);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--sw-radius-badge);
+  background-color: transparent;
+  color: inherit;
+  cursor: text;
+  font: inherit;
+  text-overflow: ellipsis;
+  transition: var(--sw-transition);
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .titleButton:hover {
+    background-color: var(--sw-state-hover);
+  }
+}
+
+.titleButton:focus-visible {
+  outline-offset: -2px;
+}
+
 .count {
   flex-shrink: 0;
   color: var(--sw-color-ink-soft);

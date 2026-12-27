@@ -12,18 +12,32 @@ export type PageBarProps = { title: string } & Optional<{
   phoneAction: ReactNode;
   phoneTitle: string;
   phoneParent: ReactNode;
+  titleEditor: ReactNode;
+  onPressTitle: () => void;
 }>;
 
-type PageTitleProps = Pick<PageBarProps, 'phoneTitle' | 'title'>;
+type PageTitleProps = Pick<PageBarProps, 'onPressTitle' | 'phoneTitle' | 'title'>;
 
-function PageTitle({ title, phoneTitle = title }: PageTitleProps) {
+function WideTitle({ title, onPressTitle }: Pick<PageTitleProps, 'onPressTitle' | 'title'>) {
+  return onPressTitle === undefined ? (
+    title
+  ) : (
+    <button type="button" className={classes['titleButton']} title="Rename" onClick={onPressTitle}>
+      {title}
+    </button>
+  );
+}
+
+function PageTitle({ title, phoneTitle = title, onPressTitle }: PageTitleProps) {
   return (
     <h1 tabIndex={-1} className={classes['title']}>
-      {phoneTitle === title ? (
+      {phoneTitle === title && onPressTitle === undefined ? (
         title
       ) : (
         <>
-          <span className={classes['wideOnly']}>{title}</span>
+          <span className={classes['wideOnly']}>
+            <WideTitle title={title} onPressTitle={onPressTitle} />
+          </span>
           <span className={classes['phoneOnly']}>{phoneTitle}</span>
         </>
       )}
@@ -40,6 +54,8 @@ export function PageBar({
   phoneAction,
   phoneTitle,
   phoneParent,
+  titleEditor,
+  onPressTitle,
 }: PageBarProps) {
   return (
     <div className={classes['root']} data-page-bar>
@@ -53,7 +69,10 @@ export function PageBar({
             </span>
           </>
         )}
-        <PageTitle title={title} phoneTitle={phoneTitle} />
+        <div className={classes['titlePart']} data-edited={flag(titleEditor !== undefined)}>
+          <PageTitle title={title} phoneTitle={phoneTitle} onPressTitle={onPressTitle} />
+        </div>
+        {titleEditor !== undefined && <div className={classes['wideOnly']}>{titleEditor}</div>}
         {titleEnd}
         {count !== undefined && <span className={classes['count']}>{count}</span>}
       </div>
