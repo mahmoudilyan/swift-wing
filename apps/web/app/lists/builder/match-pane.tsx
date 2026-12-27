@@ -22,7 +22,7 @@ const allLeftOut =
 function PeopleTable({ people }: { people: readonly Person[] | null }) {
   return (
     <DataTable
-      label="Who matches"
+      label="The first who match"
       columns={[
         { key: 'name', width: 152 },
         { key: 'job-title', width: 188 },
@@ -60,7 +60,7 @@ function PeopleTable({ people }: { people: readonly Person[] | null }) {
 
 function PeopleList({ people }: { people: readonly Person[] }) {
   return (
-    <ul role="list" aria-label="Who matches" className={classes['list']}>
+    <ul role="list" aria-label="The first who match" className={classes['list']}>
       {people.map(({ company, jobTitle, name }, index) => (
         <li key={index} className={classes['person']}>
           <span className={classes['name']}>{name}</span>
@@ -143,7 +143,7 @@ function MatchBody({ builder }: { builder: Builder }) {
   if (matchState.phase === 'counting') {
     const people = matchState.match?.people ?? null;
     return (
-      <div className={classes['old']}>
+      <div className={classes['old']} inert={people === null}>
         {people === null ? <PeopleTable people={null} /> : <People people={people} />}
       </div>
     );
