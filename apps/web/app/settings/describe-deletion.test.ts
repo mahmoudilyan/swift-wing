@@ -35,6 +35,6 @@ test('warns about the plan, bought credits and people already sent', () => {
     always,
     'Middle ends on 31 December and is not charged again.',
     '5,000 bought credits are lost after that date and are not refunded.',
-    'People already sent to an ad platform stay there.',
+    'Its audiences stay on the ad platforms until that date. Then Swiftwing deletes them there.',
   ]);
 });

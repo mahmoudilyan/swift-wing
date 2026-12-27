@@ -223,6 +223,11 @@ test('renames and deletes only lists of the workspace', async () => {
 
   expect(await stranger.send('PATCH', path, { name: 'Mine' })).toEqual(missing);
   expect(await stranger.send('DELETE', path)).toEqual(missing);
+  expect(await stranger.send('GET', `${path}/uses`)).toEqual(missing);
+  expect(await workspace.send('GET', `${path}/uses`)).toEqual({
+    status: 200,
+    body: { audiences: [], workflows: [] },
+  });
   expect(await workspace.send('PATCH', path, { name: ' ' })).toEqual(invalid);
   expect(await workspace.send('PATCH', path, { name: ' Buyers ' })).toEqual({
     status: 200,
@@ -236,6 +241,7 @@ test('renames and deletes only lists of the workspace', async () => {
 
   expect(signals.at(-1)).toBe('lead-index');
   expect(await workspace.send('DELETE', path)).toEqual(missing);
+  expect(await workspace.send('GET', `${path}/uses`)).toEqual(missing);
   expect(await workspace.send('PATCH', path, { name: 'Again' })).toEqual(missing);
   expect(await workspace.send('PATCH', '/lists/one', { name: 'Again' })).toEqual(missing);
   expect(await readListBuild(database, buildId)).toMatchObject({ status: 'cancelled' });

@@ -1,4 +1,4 @@
-import type { ListActivity, ListPage } from '@swift-wing/shared';
+import type { ListActivity, ListPage, ListUses } from '@swift-wing/shared';
 import type { BadgeStatus } from '@swift-wing/ui';
 import { formatCount, formatNumber } from '../format-count.ts';
 import { listFilterLabels } from './list-view.ts';
@@ -74,4 +74,37 @@ export function describeListDeletion({
   return leadCount === 1
     ? `Its 1 lead goes with it, and leaves any live list it is in. ${runs}`
     : `Its ${formatNumber(leadCount)} leads go with it, and leave any live list they are in. ${runs}`;
+}
+
+const shownNames = 3;
+
+function nameSome(names: readonly string[]) {
+  const shown = names.slice(0, shownNames);
+  const parts =
+    names.length > shownNames
+      ? [...shown, `${formatNumber(names.length - shownNames)} more`]
+      : shown;
+  const last = parts.at(-1) ?? '';
+  return parts.length < 2 ? last : `${parts.slice(0, -1).join(', ')} and ${last}`;
+}
+
+export function describeListUses({ audiences, workflows }: ListUses) {
+  const [audience] = audiences;
+  const [workflow] = workflows;
+  return [
+    ...(audience === undefined
+      ? []
+      : [
+          audiences.length === 1
+            ? `The audience ${audience} stops updating. People already in it stay there.`
+            : `${formatNumber(audiences.length)} audiences stop updating: ${nameSome(audiences)}. People already in them stay there.`,
+        ]),
+    ...(workflow === undefined
+      ? []
+      : [
+          workflows.length === 1
+            ? `The workflow ${workflow} uses this list and needs another one.`
+            : `${formatNumber(workflows.length)} workflows use this list and need another one: ${nameSome(workflows)}.`,
+        ]),
+  ];
 }

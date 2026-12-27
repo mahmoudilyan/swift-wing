@@ -20,7 +20,9 @@ export function describeDeletion(preview: DeletionPreview) {
       boughtLeft === 0
         ? null
         : `${formatNumber(boughtLeft)} bought ${isOne ? 'credit is' : 'credits are'} lost after that date and ${isOne ? 'is' : 'are'} not refunded.`,
-      audienceCount === 0 ? null : 'People already sent to an ad platform stay there.',
+      audienceCount === 0
+        ? null
+        : 'Its audiences stay on the ad platforms until that date. Then Swiftwing deletes them there.',
     ].filter((warning) => warning !== null),
   };
 }

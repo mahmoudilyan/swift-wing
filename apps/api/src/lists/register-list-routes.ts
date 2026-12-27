@@ -7,6 +7,7 @@ import {
   findBuilderFacts,
   findList,
   findListProgress,
+  findListUses,
   findUsage,
   listLists,
   renameList,
@@ -22,7 +23,7 @@ import {
   microsPerCredit,
   nameSchema,
 } from '@swift-wing/shared';
-import type { AddPeople, CreateList, ListBuilder, ListPage } from '@swift-wing/shared';
+import type { AddPeople, CreateList, ListBuilder, ListPage, ListUses } from '@swift-wing/shared';
 import { runListBuild, signalLeadIndex, signalRun } from '@swift-wing/workflows/client';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -171,6 +172,13 @@ export function registerListRoutes(server: FastifyInstance, options: ListRouteOp
     const id = await actions.addPeople(await requireWorkspace(request), { listId }, people);
     reply.code(201);
     return { id };
+  });
+
+  server.get('/lists/:listId/uses', async (request): Promise<ListUses> => {
+    const sheetId = readListId(parametersSchema.parse(request.params).listId);
+    const list = { workspaceId: await requireWorkspace(request), sheetId };
+    requireList(await findList(database, list));
+    return findListUses(database, list);
   });
 
   server.patch('/lists/:listId', async (request) => {

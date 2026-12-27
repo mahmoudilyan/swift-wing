@@ -4,6 +4,7 @@ import {
   describeActivity,
   describeLeads,
   describeListDeletion,
+  describeListUses,
   describeSource,
   findListPause,
 } from './describe-list.ts';
@@ -79,4 +80,18 @@ test('says what goes with a deleted list', () => {
   expect(describeListDeletion({ leadCount: 9, isLive: true })).toBe(
     'Its leads stay in the lists they came from.',
   );
+});
+
+test('names the audiences and workflows that lose their list', () => {
+  expect(describeListUses({ audiences: [], workflows: [] })).toEqual([]);
+  expect(describeListUses({ audiences: ['Buyers'], workflows: ['New leads'] })).toEqual([
+    'The audience Buyers stops updating. People already in it stay there.',
+    'The workflow New leads uses this list and needs another one.',
+  ]);
+  expect(
+    describeListUses({ audiences: ['A', 'B'], workflows: ['One', 'Two', 'Three', 'Four', 'Five'] }),
+  ).toEqual([
+    '2 audiences stop updating: A and B. People already in them stay there.',
+    '5 workflows use this list and need another one: One, Two, Three and 2 more.',
+  ]);
 });

@@ -1,5 +1,5 @@
 import { and, eq, exists, isNull } from 'drizzle-orm';
-import type { Database, Transaction } from '../create-database.ts';
+import type { Transaction } from '../create-database.ts';
 import {
   audienceAdditions,
   audiences,
@@ -100,18 +100,4 @@ export async function removeAudienceMember(
   }
   await raiseTargets(transaction, audienceId);
   return true;
-}
-
-export function countAudiencesUsing(
-  database: Pick<Database, '$count'>,
-  { workspaceId, sheetId }: { workspaceId: string; sheetId: string },
-): Promise<number> {
-  return database.$count(
-    audiences,
-    and(
-      eq(audiences.workspaceId, workspaceId),
-      eq(audiences.sheetId, sheetId),
-      isNull(audiences.deletedAt),
-    ),
-  );
 }

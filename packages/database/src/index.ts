@@ -58,11 +58,7 @@ export type {
   TokenFacts,
   WorkflowResource,
 } from './queries/connections.ts';
-export {
-  addAudienceMember,
-  countAudiencesUsing,
-  removeAudienceMember,
-} from './queries/audience-additions.ts';
+export { addAudienceMember, removeAudienceMember } from './queries/audience-additions.ts';
 export type { AudienceAddition } from './queries/audience-additions.ts';
 export {
   findTargetConnection,
@@ -185,6 +181,7 @@ export {
   renameList,
 } from './queries/lists.ts';
 export type { ListState, ListSummary } from './queries/lists.ts';
+export { findListUses } from './queries/list-uses.ts';
 export {
   listRunningBuilds,
   readListBuild,

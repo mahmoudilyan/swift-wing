@@ -18,7 +18,7 @@ import type {
   ImportResult,
   LeftOutRows,
 } from '@swift-wing/shared';
-import { signalLeadIndex } from '@swift-wing/workflows/client';
+import { nudgeAutomations, signalLeadIndex } from '@swift-wing/workflows/client';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
@@ -133,7 +133,7 @@ export function registerImportRoutes(
     if (result.status !== 'imported') {
       throw describeRefusal(result);
     }
-    await signalLeadIndex(signalWithStart);
+    await Promise.all([signalLeadIndex(signalWithStart), nudgeAutomations(signalWithStart)]);
     reply.code(201);
     return { id: result.importId };
   });

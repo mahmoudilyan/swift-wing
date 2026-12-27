@@ -99,7 +99,7 @@ test('imports clean leads and says why each other row was left out', async () =>
       { lineNumber: 8, summary: 'ada example, ACME', reason: 'Same person as line 2' },
     ],
   });
-  expect(signals).toEqual(['lead-index']);
+  expect(signals).toEqual(['lead-index', 'automation-dispatcher']);
   expect(await readRows(workspace, result.listId)).toEqual([
     [
       ['Name', 'Ada Example'],

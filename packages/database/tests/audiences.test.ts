@@ -5,11 +5,11 @@ import {
   addAudienceMember,
   beginSync,
   changeAudience,
-  countAudiencesUsing,
   createAudience,
   deleteAudience,
   failSync,
   findAudience,
+  findListUses,
   finishSync,
   listAudiences,
   listAudienceSyncs,
@@ -368,9 +368,9 @@ test('a deleted audience is gone, and returns when the platform still uses it', 
   const list = await createList();
   const { workspaceId } = list;
   const { audienceId, targetId } = await make(list);
-  expect(await countAudiencesUsing(database, list)).toBe(1);
+  expect((await findListUses(database, list)).audiences).toHaveLength(1);
   expect(await deleteAudience(database, { workspaceId, audienceId, at })).toEqual([targetId]);
-  expect(await countAudiencesUsing(database, list)).toBe(0);
+  expect((await findListUses(database, list)).audiences).toEqual([]);
   expect(await readState(workspaceId)).toBeUndefined();
 
   await saveRemoveFailure(database, { targetId, failure: 'in_use' });

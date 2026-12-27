@@ -205,6 +205,12 @@ export const listBuilderSchema = z.object({
 });
 export type ListBuilder = z.output<typeof listBuilderSchema>;
 
+export const listUsesSchema = z.object({
+  audiences: z.array(z.string()),
+  workflows: z.array(z.string()),
+});
+export type ListUses = z.output<typeof listUsesSchema>;
+
 export const doNotContactRequestSchema = z.object({
   listId: givenId,
   leadIds: z.array(givenId).min(1).max(1000),

@@ -1,11 +1,11 @@
-import { listHeadSchema } from '@swift-wing/shared';
+import { listHeadSchema, listUsesSchema } from '@swift-wing/shared';
 import { Button, Dialog } from '@swift-wing/ui';
 import { useId } from 'react';
 import { Form, Link, redirect, useLocation, useNavigate, useNavigation } from 'react-router';
 import { z } from 'zod';
 import { loadFromApi, submitToApi } from '../../call-api.server.ts';
 import { catchSendFailure } from '../../catch-send-failure.ts';
-import { describeListDeletion } from '../../lists/describe-list.ts';
+import { describeListDeletion, describeListUses } from '../../lists/describe-list.ts';
 import { DialogError } from '../../settings/dialog-error.tsx';
 import classes from '../../settings/dialog-parts.module.css';
 import type { PageHandle } from '../../shell/read-page-frame.ts';
@@ -20,11 +20,12 @@ export function meta() {
 }
 
 export async function loader(args: Route.LoaderArgs) {
-  const { isLive, leadCount, name } = await loadFromApi(args, {
-    path: `/lists/${encodeURIComponent(args.params.listId)}`,
-    schema: listHeadSchema,
-  });
-  return { isLive, leadCount, name };
+  const path = `/lists/${encodeURIComponent(args.params.listId)}`;
+  const [{ isLive, leadCount, name }, uses] = await Promise.all([
+    loadFromApi(args, { path, schema: listHeadSchema }),
+    loadFromApi(args, { path: `${path}/uses`, schema: listUsesSchema }),
+  ]);
+  return { isLive, leadCount, name, uses };
 }
 
 export async function action(args: Route.ActionArgs) {
@@ -65,7 +66,11 @@ export default function DeleteList({ actionData, loaderData, params }: Route.Com
         </>
       }
     >
-      <p className={classes['words']}>{describeListDeletion(loaderData)}</p>
+      {[describeListDeletion(loaderData), ...describeListUses(loaderData.uses)].map((words) => (
+        <p key={words} className={classes['words']}>
+          {words}
+        </p>
+      ))}
       <Form id={formId} method="post" />
       <DialogError error={isDeleting ? undefined : actionData?.error} />
     </Dialog>
