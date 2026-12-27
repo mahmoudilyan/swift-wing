@@ -72,7 +72,7 @@ function PeopleList({ people }: { people: readonly Person[] }) {
 }
 
 function People({ people }: Pick<Match, 'people'>) {
-  return (
+  return people.length === 0 ? null : (
     <>
       <PeopleTable people={people} />
       <PeopleList people={people} />

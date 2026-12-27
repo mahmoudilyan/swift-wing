@@ -130,6 +130,23 @@ test.describe('finding new people', () => {
     await expect(findMatches(page)).toHaveText(/^[\d,]+ people match$/);
   });
 
+  test('shows no table without rows while it counts again after nobody', async ({ page }) => {
+    await editRule(page, findRule(page, 1), { values: ['Lighthouse keeper of the moon'] });
+    await expect(findMatches(page)).toHaveText(/^0 people match\. Job title matches nobody\./);
+    const counting = page.getByRole('region', { name: 'Who matches' }).getByText('Counting');
+    const answer = Promise.withResolvers<true>();
+    await page.route('**/lists/new/preview*', async (route) => {
+      await answer.promise;
+      await route.continue();
+    });
+    await editRule(page, findRule(page, 1), { values: ['Plant manager'] });
+    await expect(counting).toBeVisible();
+    await expect(page.getByRole('region', { name: people, exact: true })).toHaveCount(0);
+    answer.resolve(true);
+    await expect(findMatches(page)).toHaveText('80 people match');
+    await expect(findRows(page, people)).toHaveCount(15);
+  });
+
   test('asks again after a failure', async ({ page }) => {
     await page.route('**/lists/new/preview*', (route) => route.abort());
     await editRule(page, findRule(page, 1), { values: ['Plant manager'] });
