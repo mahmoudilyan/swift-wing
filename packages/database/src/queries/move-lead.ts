@@ -103,6 +103,16 @@ async function insertCopy(
   return added.id;
 }
 
+export async function isLeadInList(
+  transaction: Transaction,
+  { targetSheetId, ...source }: LeadMove,
+): Promise<boolean> {
+  const lead = await readSource(transaction, { ...source, targetSheetId });
+  return (
+    lead !== undefined && (await findCopy(transaction, targetSheetId, lead.leadId)) !== undefined
+  );
+}
+
 export async function addLeadToList(
   transaction: Transaction,
   move: LeadMove,

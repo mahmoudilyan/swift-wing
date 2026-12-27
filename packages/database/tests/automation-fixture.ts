@@ -11,14 +11,21 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Database } from '../src/create-database.ts';
 import {
   activateEnrollments,
+  beginRun,
   createWorkflow,
   deliverNextEvent,
+  listLookupGroups,
   openStep,
   recordEvents,
+  startLookupRun,
   switchWorkflow,
+  takeRows,
 } from '../src/index.ts';
 import type { StepOptions } from '../src/index.ts';
-import { workflowEnrollments, workflowStepResults } from '../src/schema/index.ts';
+import { usageMonth } from '../src/queries/usage.ts';
+import { lookups, workflowEnrollments, workflowStepResults } from '../src/schema/index.ts';
+import { finishRow } from './enriched-list.ts';
+import type { LeadResult } from './enriched-list.ts';
 
 export const everyPlatform = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'] as const;
 
@@ -201,4 +208,35 @@ export function countByStatus(enrollments: readonly { status: string }[]) {
     counts[status] = (counts[status] ?? 0) + 1;
   }
   return counts;
+}
+
+export async function startLookups(database: Database, workflowId: string, at = new Date()) {
+  const later = new Date(at.getTime() + 6000);
+  const groups = await listLookupGroups(database, { at: later });
+  const started = [];
+  for (const group of groups.filter((candidate) => candidate.workflowId === workflowId)) {
+    started.push(await startLookupRun(database, { ...group, at: later }));
+  }
+  return started.flatMap(({ runIds }) => runIds);
+}
+
+export async function answerRun(
+  database: Database,
+  run: { workspaceId: string; runId: string },
+  answerFor: (rowId: string) => LeadResult,
+) {
+  let answered = 0;
+  await beginRun(database, run);
+  for (;;) {
+    const taken = await takeRows(database, { ...run, openRowIds: [], limit: 25, at: new Date() });
+    if (taken.kind !== 'rows') {
+      break;
+    }
+    for (const { rowId } of taken.rows) {
+      await finishRow(database, { ...run, rowId }, answerFor(rowId));
+      answered += 1;
+    }
+  }
+  await database.update(lookups).set({ usageMonth: usageMonth(new Date()) });
+  return answered;
 }

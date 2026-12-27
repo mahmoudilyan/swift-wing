@@ -10,6 +10,7 @@ export * from './credits.ts';
 export * from './data-source-contract.ts';
 export * from './describe-run-bar.ts';
 export { decideBranch, evaluateRules, readReference } from './evaluate-rules.ts';
+export * from './fill-in-lead.ts';
 export type { LeadFacts } from './evaluate-rules.ts';
 export { isTimeZone, listMessageColumns } from './find-step-problems.ts';
 export type { WorkflowProblem } from './find-step-problems.ts';

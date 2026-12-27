@@ -171,16 +171,19 @@ async function sumCredits(database: Reader, ids: readonly string[], { at }: Mome
 }
 
 async function findLastFinished(database: Reader, ids: readonly string[]) {
-  const rows = await database
-    .select({
-      workflowId: workflows.id,
-      at: sql`(select ${workflowEnrollments.finishedAt} from ${workflowEnrollments}
-        where ${workflowEnrollments.workflowId} = ${workflows.id}
-          and ${workflowEnrollments.status} = 'finished'
-        order by ${workflowEnrollments.finishedAt} desc limit 1)`.mapWith(
-        workflowEnrollments.finishedAt,
+  const last = database
+    .select({ at: workflowEnrollments.finishedAt })
+    .from(workflowEnrollments)
+    .where(
+      and(
+        eq(workflowEnrollments.workflowId, workflows.id),
+        eq(workflowEnrollments.status, 'finished'),
       ),
-    })
+    )
+    .orderBy(desc(workflowEnrollments.finishedAt))
+    .limit(1);
+  const rows = await database
+    .select({ workflowId: workflows.id, at: sql`${last}`.mapWith(workflowEnrollments.finishedAt) })
     .from(workflows)
     .where(isOneOf(workflows.id, ids));
   return index(rows);

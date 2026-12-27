@@ -114,7 +114,7 @@ function dependsOn(
   );
 }
 
-function completeInputs(
+export function completeInputs(
   chosen: readonly ColumnInput[],
   {
     columnId,
@@ -149,12 +149,12 @@ function listCatalogSteps(output: LookupOutput) {
   }));
 }
 
-async function insertVersion(
+export async function insertVersion(
   transaction: Transaction,
   version: {
     sheetId: string;
-    columnId: string;
-    number: number;
+    columnId: string | null;
+    number: number | null;
     output: LookupOutput;
     rowLimitMicros: number | null;
   },
@@ -180,7 +180,7 @@ async function insertVersion(
   return versionId;
 }
 
-async function findLeadLimit(transaction: Transaction, workspaceId: string) {
+export async function findLeadLimit(transaction: Transaction, workspaceId: string) {
   const [workspace] = await transaction
     .select({ micros: workspaces.defaultLeadLimitMicros })
     .from(workspaces)

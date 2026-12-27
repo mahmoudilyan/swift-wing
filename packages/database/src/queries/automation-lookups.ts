@@ -20,6 +20,7 @@ import { ensureEnrichmentColumn, saveWaterfallVersion } from './enrichment-colum
 import { isOneOf } from './id-lists.ts';
 import { listLiveColumns } from './lead-filters.ts';
 import type { LiveColumn } from './lead-filters.ts';
+import { lockRequest } from './lock-list.ts';
 import { listUsableSteps, readRun, skipEndpoint } from './run-engine.ts';
 import type { RunReference } from './run-reference.ts';
 import { changeRunStatus, finishedStatuses, lockRun } from './run-status.ts';
@@ -29,7 +30,7 @@ const gatherMs = 5000;
 const largestRun = 500;
 const finalStatuses = ['found', 'not_found', 'error', 'skipped'] as const;
 
-type FindStep = Extract<WorkflowStep, { type: 'find' }>;
+export type FindStep = Extract<WorkflowStep, { type: 'find' }>;
 
 export type LookupGroup = {
   workspaceId: string;
@@ -119,7 +120,7 @@ function findColumn(columns: readonly LiveColumn[], reference: FieldReference | 
   );
 }
 
-function resolveInputs(step: FindStep, columns: readonly LiveColumn[]) {
+export function resolveInputs(step: FindStep, columns: readonly LiveColumn[]) {
   const needed =
     step.output === 'company_domain' ? (['company'] as const) : (['name', 'company'] as const);
   const found = needed.map((name) => ({ name, column: findColumn(columns, step.inputs[name]) }));
@@ -249,6 +250,7 @@ export function startLookupRun(
   { at, ...group }: LookupGroup & { at: Date },
 ): Promise<StartedLookups> {
   return database.transaction(async (transaction): Promise<StartedLookups> => {
+    await lockRequest(transaction, `lookups ${group.versionId} ${group.stepId} ${group.sheetId}`);
     const waiting = await lockWaiting(transaction, group);
     const [version] = await transaction
       .select({ definition: workflowVersions.definition })

@@ -334,3 +334,30 @@ export {
 export type { LookupGroup, StartedLookups } from './queries/automation-lookups.ts';
 export { addLeadToList, removeLeadFromList } from './queries/move-lead.ts';
 export type { AddLeadResult, LeadMove, RemoveLeadResult } from './queries/move-lead.ts';
+export { listWorkflows, findWorkflowStatistics } from './queries/automation-statistics.ts';
+export { findStepFailures, sendStepAgain } from './queries/automation-failures.ts';
+export type { SendAgainResult } from './queries/automation-failures.ts';
+export {
+  listLeadOptions,
+  readWorkflowContext,
+  readWorkflowOptions,
+} from './queries/automation-context.ts';
+export type { ContextRequest, WorkflowSettings } from './queries/automation-context.ts';
+export {
+  createWorkflowTest,
+  findWorkflowTest,
+  moveWorkflowTest,
+  stopOldWorkflowTests,
+  stopWorkflowTest,
+} from './queries/automation-tests.ts';
+export type {
+  NewWorkflowTest,
+  NewWorkflowTestResult,
+  TestMove,
+} from './queries/automation-tests.ts';
+export {
+  purgeDeletedWorkflows,
+  purgeEvents,
+  purgeWorkflows,
+  purgeWorkflowTests,
+} from './queries/automation-purge.ts';
