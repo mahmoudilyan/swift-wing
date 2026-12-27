@@ -73,6 +73,8 @@ The `.env.example` files list every required setting. These ones have effects wo
 
 `pnpm verify` builds every package, then runs formatting, lint, types, unit, Postgres and Temporal tests, and Playwright tests with WCAG 2.2 AA checks. CI runs the same command on every pull request, and `main` only accepts pull requests that pass it.
 
+CodeQL scans the code and the workflows for security problems on every pull request, on `main` and every Monday. Results appear in the repository's Security tab.
+
 The pre-commit hook lints and formats staged files.
 
 ## Rules
