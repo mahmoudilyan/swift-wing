@@ -35,6 +35,8 @@ export {
   countDoNotContact,
   isDoNotContact,
 } from './queries/do-not-contact.ts';
+export { findListBuild } from './queries/build-status.ts';
+export { endSheetRuns } from './queries/end-sheet-runs.ts';
 export { recordEvents } from './queries/events.ts';
 export type { EventCause, NewEvent } from './queries/events.ts';
 export type { ImportRejection, ImportRow } from './queries/choose-import-rows.ts';
@@ -56,6 +58,23 @@ export { ensureFieldColumns, listColumns } from './queries/list-columns.ts';
 export type { ListColumn } from './queries/list-columns.ts';
 export { createLeadList } from './queries/live-lists.ts';
 export type { LeadListResult, NewLeadList } from './queries/live-lists.ts';
+export {
+  createEmptyList,
+  deleteList,
+  findBuilderFacts,
+  findList,
+  findListProgress,
+  listLists,
+  renameList,
+} from './queries/lists.ts';
+export type { ListState, ListSummary } from './queries/lists.ts';
+export {
+  listRunningBuilds,
+  readListBuild,
+  savePeoplePage,
+  stopListBuild,
+} from './queries/list-builds.ts';
+export type { BuildStatus, PeoplePageResult } from './queries/list-builds.ts';
 export { recoverLookup, releaseLookup, reserveLookup, settleLookup } from './queries/lookups.ts';
 export type {
   LookupAnswer,
@@ -66,6 +85,16 @@ export type {
 } from './queries/lookups.ts';
 export { recordNotice } from './queries/notices.ts';
 export type { NewNotice } from './queries/notices.ts';
+export {
+  failPeopleSearch,
+  findPeopleSearch,
+  finishPeopleSearch,
+  purgePeopleSearches,
+  readPeopleSearch,
+  savePeopleCount,
+  savePeopleSearch,
+} from './queries/people-searches.ts';
+export { emptyDeletedValues, purgeLists, purgePeople } from './queries/purge-lists.ts';
 export { findRun, findWaterfall, listRunCells } from './queries/runs.ts';
 export type {
   CellStatus,
@@ -79,6 +108,8 @@ export type {
 export { changeRunStatus } from './queries/run-status.ts';
 export type { PauseReason, RunStatus, RunStatusChange } from './queries/run-status.ts';
 export { createSheet, findSheetPage, listSheets, purgeSheet } from './queries/sheets.ts';
+export { startListBuild } from './queries/start-list-build.ts';
+export type { NewListBuild, StartBuildResult } from './queries/start-list-build.ts';
 export { startRun } from './queries/start-run.ts';
 export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
 export { usageMonth } from './queries/usage.ts';
