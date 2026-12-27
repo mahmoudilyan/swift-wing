@@ -117,6 +117,7 @@ test('imports a file, explains the rows it leaves out, and takes them once they 
     .replace('Yusuf Demirel,,', 'Yusuf Demirel,Demirel Ltd,')
     .replace(',colmdevane,', ',colmdevane.example,');
   await chooseFile(page, csvFile('partner-referrals-left-out.csv', fixed));
+  await expect(dialog.getByText('partner-referrals-left-out.csv, 4 rows')).toBeVisible();
   await expect(dialog.getByRole('textbox', { name: 'List name' })).toHaveCount(0);
   expect((await readChoices(page)).slice(-3)).toEqual([
     'Partner',
@@ -144,7 +145,7 @@ test('says what is missing before it sends anything', async ({ page }) => {
   await choose(page, 'Name', 'Leave out');
   await choose(page, 'Company', 'New column, Company');
   await start.click();
-  await expect(dialog.getByText('Choose which column is the name.')).toBeFocused();
+  await expect(page.locator(':focus')).toHaveText('Choose which column is the name.');
   await expect(
     dialog.getByText('Choose which column is the company or its website.'),
   ).toBeVisible();

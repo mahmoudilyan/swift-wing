@@ -11,10 +11,10 @@ const filledSchema = z.object({
   tradeShow: z.uuid(),
 });
 
-async function prepare(name: 'empty' | 'filled' | 'off') {
+async function prepare(name: 'empty' | 'filled' | 'off', isReadOnly = false) {
   const api = await request.newContext({ baseURL: `http://127.0.0.1:${E2E_LISTS_API_PORT}` });
   try {
-    const response = await api.post('/test/scenario', { data: { name } });
+    const response = await api.post('/test/scenario', { data: { name, isReadOnly } });
     if (!response.ok()) {
       throw new Error(`The API answered ${response.status()}: ${await response.text()}`);
     }
@@ -27,6 +27,10 @@ async function prepare(name: 'empty' | 'filled' | 'off') {
 
 export async function fillLists() {
   return filledSchema.parse(await prepare('filled'));
+}
+
+export async function shareFilledLists() {
+  return filledSchema.parse(await prepare('filled', true));
 }
 
 export async function clearLists() {

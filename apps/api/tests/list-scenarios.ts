@@ -27,8 +27,12 @@ import { createLeads, operationsLeaders, shareOut, toPerson } from './list-examp
 import type { ExampleLead } from './list-examples.ts';
 import { removeWorkspace } from './remove-workspace.ts';
 
-export const listScenarioSchema = z.object({ name: z.enum(['empty', 'filled', 'off']) });
+export const listScenarioSchema = z.object({
+  name: z.enum(['empty', 'filled', 'off']),
+  isReadOnly: z.boolean(),
+});
 
+export type ListScenario = z.output<typeof listScenarioSchema>;
 type RowRun = { workspaceId: string; runId: string };
 type Lookups = { listId: string; found: number; missed: number; credits: number };
 
@@ -295,7 +299,7 @@ async function fillLists(database: Database, workspaceId: string) {
 
 export async function prepareLists(
   database: Database,
-  { name, organizationId }: z.output<typeof listScenarioSchema> & { organizationId: string },
+  { name, organizationId }: { name: ListScenario['name']; organizationId: string },
 ) {
   await removeWorkspace(database, { organizationId, at: new Date() });
   await claimDataSource(database, { mode: name === 'off' ? 'off' : 'sample', at: new Date() });

@@ -133,10 +133,9 @@ function ChoiceEntry(props: EntryProps) {
         combobox.resetSelectedOption();
       }}
     >
-      <Combobox.Target>
+      <Combobox.Target withExpandedAttribute>
         <input
           type="text"
-          role="combobox"
           aria-label="Values"
           aria-describedby={describedBy}
           aria-invalid={isInvalid || undefined}

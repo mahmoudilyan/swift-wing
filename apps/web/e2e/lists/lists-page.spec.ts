@@ -36,7 +36,7 @@ test('invites to a first list when there is none', async ({ page, prepare }) => 
 
 test.describe('with lists', () => {
   test.beforeEach(async ({ page, prepare }) => {
-    await prepare.fill();
+    await prepare.shareFilled();
     await page.goto('/lists');
   });
 
@@ -79,13 +79,14 @@ test.describe('with lists', () => {
   }) => {
     await page.getByRole('button', { name: 'Filter' }).click();
     const filter = page.getByRole('dialog');
-    await filter.getByRole('checkbox', { name: 'CSV' }).check();
+    await filter.getByRole('checkbox', { name: 'CSV' }).click();
+    await expect(filter.getByRole('checkbox', { name: 'CSV' })).toBeChecked();
     await expect(findNames(page)).toHaveText([
       operations,
       'Clinic owners, north west',
       'Trade show contacts',
     ]);
-    await filter.getByRole('checkbox', { name: 'Paused' }).check();
+    await filter.getByRole('checkbox', { name: 'Paused' }).click();
     await expect(findNames(page)).toHaveText(['Clinic owners, north west']);
     await expectAccessible(page);
     await page.keyboard.press('Escape');
@@ -134,7 +135,9 @@ test.describe('with lists', () => {
   });
 
   test('opens a list from anywhere in its row', async ({ page }) => {
-    await findRows(page).nth(3).getByRole('cell').nth(4).click();
+    await findRows(page)
+      .nth(3)
+      .click({ position: { x: 600, y: 12 } });
 
     await expect(page.getByRole('heading', { level: 1, name: 'Freight buyers' })).toBeVisible();
   });

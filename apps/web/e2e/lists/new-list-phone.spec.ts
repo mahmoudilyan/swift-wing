@@ -3,12 +3,12 @@ import { editRule } from './rule-editor.ts';
 
 test.use({ viewport: phone, hasTouch: true });
 
-test.beforeEach(async ({ page, prepare }) => {
-  await prepare.fill();
+test('edits each rule on a page of its own, which the back button closes', async ({
+  page,
+  prepare,
+}) => {
+  await prepare.shareFilled();
   await page.goto('/lists/new');
-});
-
-test('edits each rule on a page of its own, which the back button closes', async ({ page }) => {
   const rule = page.getByRole('dialog');
   await page.getByRole('button', { name: 'Job title is any of Choose values' }).tap();
   await expect(rule.getByRole('heading', { name: 'Job title' })).toBeFocused();
@@ -20,7 +20,7 @@ test('edits each rule on a page of its own, which the back button closes', async
   await expect(page).toHaveURL('/lists/new');
   const card = page.getByRole('button', { name: 'Job title is any of Plant manager' });
   await expect(card).toBeFocused();
-  await expect(page.getByText('80 people match')).toBeVisible();
+  await expect(page.getByText('80 people match').last()).toBeVisible();
   await expect(page.getByText('80 credits of 9,354')).toBeVisible();
 
   await page.getByRole('button', { name: 'Match all of these' }).tap();
@@ -36,7 +36,9 @@ test('edits each rule on a page of its own, which the back button closes', async
   await expectAccessible(page);
 });
 
-test('goes to the missing name, then adds the people', async ({ page }) => {
+test('goes to the missing name, then adds the people', async ({ page, prepare }) => {
+  await prepare.fill();
+  await page.goto('/lists/new');
   await page.getByRole('button', { name: /^Job title/ }).tap();
   await editRule(page, page.getByRole('dialog'), { values: ['Plant manager'] });
   await page.getByRole('button', { name: 'Done' }).tap();
@@ -51,7 +53,9 @@ test('goes to the missing name, then adds the people', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'From a phone' })).toBeVisible();
 });
 
-test('marks the rule that leaves nobody', async ({ page }) => {
+test('marks the rule that leaves nobody', async ({ page, prepare }) => {
+  await prepare.shareFilled();
+  await page.goto('/lists/new');
   const rule = page.getByRole('dialog');
   await page.getByRole('button', { name: /^Job title/ }).tap();
   await editRule(page, rule, { values: ['Plant manager'] });

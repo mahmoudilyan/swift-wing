@@ -8,7 +8,9 @@ import { ensureSchedules } from '@swift-wing/workflows/client';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { buildServer } from '../src/build-server.ts';
 import { environmentSchema } from '../src/environment.ts';
+import { createScenarioQueue } from './create-scenario-queue.ts';
 import { listScenarioSchema, prepareLists } from './list-scenarios.ts';
+import type { ListScenario } from './list-scenarios.ts';
 
 const { connectionString, stop } = await startPostgres();
 const { CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, HOST, PORT } = parseEnvironment(
@@ -49,9 +51,13 @@ server.addHook('onError', (_request, _reply, error, done) => {
   done();
 });
 
-server.post('/test/scenario', (request) =>
-  prepareLists(database, { ...listScenarioSchema.parse(request.body), ...known }),
-);
+const showScenario = createScenarioQueue(({ name }: ListScenario) => {
+  if (known.organizationId === '') {
+    throw new Error('Open a page as a signed-in user first');
+  }
+  return prepareLists(database, { name, organizationId: known.organizationId });
+});
+server.post('/test/scenario', (request) => showScenario(listScenarioSchema.parse(request.body)));
 
 server.addHook('onClose', async () => {
   if (worker.exitCode === null) {

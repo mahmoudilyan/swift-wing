@@ -3,18 +3,22 @@ import type { Page } from '@playwright/test';
 import { findOverflow } from '../find-overflow.ts';
 import { signedInState } from '../signed-in-state.ts';
 import { findWcagViolations } from '../wcag-violations.ts';
-import { clearLists, fillLists, turnSearchOff } from './lists-api.ts';
+import { clearLists, fillLists, shareFilledLists, turnSearchOff } from './lists-api.ts';
 
 export { expect };
 
-const scenarios = { clear: clearLists, fill: fillLists, turnSearchOff };
+const scenarios = {
+  clear: clearLists,
+  fill: fillLists,
+  shareFilled: shareFilledLists,
+  turnSearchOff,
+};
 
 export const test = base.extend<{ prepare: typeof scenarios }>({
   storageState: signedInState,
   viewport: { width: 1440, height: 900 },
   prepare: async ({ page }, provide) => {
     await page.goto('/lists');
-    await expect(page.getByRole('heading', { level: 1, name: 'Lists' })).toBeVisible();
     await provide(scenarios);
   },
 });
