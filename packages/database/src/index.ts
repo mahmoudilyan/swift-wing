@@ -27,6 +27,37 @@ export {
   workspaceAllowance,
 } from './queries/credits.ts';
 export type { CreditMonth, Credits } from './queries/credits.ts';
+export {
+  blockConnection,
+  claimTokenRefresh,
+  countAudiencesOn,
+  countWorkflowsUsing,
+  findAccountProblem,
+  findAccounts,
+  findDestination,
+  findLastDisconnect,
+  findLiveConnection,
+  isGrantShared,
+  listConnectedAccounts,
+  listConnectionsToClose,
+  listEndedConnections,
+  markSignedOut,
+  readConnection,
+  saveConnection,
+  saveConnectionTokens,
+  startClosing,
+  wipeConnection,
+} from './queries/connections.ts';
+export type {
+  Account,
+  ConnectionRecord,
+  ConnectionStatus,
+  NewConnection,
+  SavedConnection,
+  SealedTokens,
+  TokenFacts,
+  WorkflowResource,
+} from './queries/connections.ts';
 export { claimDataSource, readDataSource, reportDataSourceProblem } from './queries/data-source.ts';
 export type { DataSourceClaim, DataSourceProblem } from './queries/data-source.ts';
 export { recordEvents } from './queries/events.ts';
@@ -55,6 +86,16 @@ export type {
 } from './queries/runs.ts';
 export { changeRunStatus } from './queries/run-status.ts';
 export type { PauseReason, RunStatus, RunStatusChange } from './queries/run-status.ts';
+export {
+  claimSignIn,
+  createSignIn,
+  endSignIn,
+  findSignIn,
+  listExpiredSignIns,
+  offerAccounts,
+  purgeSignIns,
+} from './queries/sign-ins.ts';
+export type { NewSignIn, SignIn, SignInClaim, SignInOwner } from './queries/sign-ins.ts';
 export { createSheet, findSheetPage, listSheets, purgeSheet } from './queries/sheets.ts';
 export { startRun } from './queries/start-run.ts';
 export type { StartRunInput, StartRunResult } from './queries/start-run.ts';

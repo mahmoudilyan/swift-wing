@@ -14,6 +14,7 @@ import { createFakeSlack } from './fake-slack.ts';
 import type { FakeChannel, FakeMessage } from './fake-slack.ts';
 
 export { approveSignIn } from './approve-sign-in.ts';
+export { connectAccount } from './connect-account.ts';
 export type { FakeAccount, FakeAudience, FakeResult } from './fake-audiences.ts';
 export type { FakeAnswer, FakeRequest, Interruption } from './fake-http.ts';
 export type { FakeContact, FakeContactProperty, FakeContactRules } from './fake-hubspot.ts';

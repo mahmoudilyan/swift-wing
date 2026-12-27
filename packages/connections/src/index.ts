@@ -54,6 +54,13 @@ export {
 export type { FinishedSignIn, SignInCallback, StartedSignIn } from './sign-in.ts';
 export { createTokenVault } from './token-vault.ts';
 export type { SealedPlace, TokenVault } from './token-vault.ts';
+export { createConnectionAccess } from './connection-access.ts';
+export type {
+  AccountAccess,
+  ConnectionAccess,
+  ConnectionLog,
+  SealedRecord,
+} from './connection-access.ts';
 export { withAccessToken } from './with-access-token.ts';
 export type { ConnectionStore, StoredConnection } from './with-access-token.ts';
 export { chooseWaitMs, splitIntoBatches } from './sending-limits.ts';
