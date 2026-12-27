@@ -114,11 +114,13 @@ function useAudienceActions({ isPaused, ...audience }: AudienceDetail) {
 
 type Actions = ReturnType<typeof useAudienceActions>;
 
-function PauseButton({ actions }: { actions: Actions }) {
+type PauseButtonProps = { actions: Actions; size: 'action' | 'control' };
+
+function PauseButton({ actions, size }: PauseButtonProps) {
   const { isChangingPause, isPaused, togglePause } = actions;
   return (
     <Button
-      size="action"
+      size={size}
       icon={isPaused ? 'play' : 'pause'}
       isBusy={isChangingPause}
       onClick={togglePause}
@@ -182,7 +184,7 @@ export default function Audience({ loaderData }: Route.ComponentProps) {
           actions={
             isDeleted ? undefined : (
               <>
-                <PauseButton actions={actions} />
+                <PauseButton actions={actions} size="action" />
                 <SyncButton actions={actions} />
               </>
             )
@@ -206,7 +208,7 @@ export default function Audience({ loaderData }: Route.ComponentProps) {
             <AudienceFacts
               audience={audience}
               moments={moments}
-              phoneAction={<PauseButton actions={actions} />}
+              phoneAction={<PauseButton actions={actions} size="control" />}
             />
           </div>
         </div>

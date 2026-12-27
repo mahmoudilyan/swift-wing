@@ -84,8 +84,10 @@ export async function saveAudience(
   if (changed.status === 'refused') {
     return refuse(changed.problem);
   }
-  await signalAudienceSyncs(signalWithStart, changed.targetIds);
-  await signalAudienceRemovals(signalWithStart, changed.removedTargetIds);
+  await Promise.all([
+    signalAudienceSyncs(signalWithStart, changed.targetIds),
+    signalAudienceRemovals(signalWithStart, changed.removedTargetIds),
+  ]);
 }
 
 const stops: Partial<Record<TargetState, (label: string) => string>> = {

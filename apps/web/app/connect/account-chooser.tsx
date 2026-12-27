@@ -28,12 +28,12 @@ function Powers({ platform }: { platform: AdPlatform }) {
       <ul role="list">
         {can.map((words) => (
           <li key={words}>
-            <Icon name="check" />
+            <Icon name="check" size={14} />
             {words}
           </li>
         ))}
         <li data-soft>
-          <Icon name="dash" />
+          <Icon name="dash" size={14} />
           {cannot}
         </li>
       </ul>

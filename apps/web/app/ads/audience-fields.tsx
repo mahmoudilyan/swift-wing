@@ -33,6 +33,7 @@ export function ListField({ form }: FieldProps) {
     <FormPart>
       <SelectField
         label="List"
+        look="form"
         isSearchable
         placeholder="Choose a list"
         value={values.listId}

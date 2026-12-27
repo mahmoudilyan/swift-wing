@@ -41,7 +41,7 @@ export function ConnectButton({
       }}
     >
       <input type="hidden" name="returnTo" value={returnTo} />
-      <input ref={windowField} type="hidden" name="window" defaultValue="same" />
+      <input ref={windowField} type="hidden" name="window" />
       {isWaiting && (
         <Button variant="quiet" onClick={stopWaiting}>
           Cancel

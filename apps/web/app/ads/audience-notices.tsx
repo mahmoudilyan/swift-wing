@@ -43,6 +43,11 @@ export function AudienceNotices({
           {text}
         </Notice>
       ))}
+      {targets.some(({ state }) => state === 'sample_data') && (
+        <Notice tone="plain" title="Sample data, not sent">
+          The people on this server are made up, so no ad platform gets them.
+        </Notice>
+      )}
       <AccountNotices accounts={accounts} moments={moments} returnTo={`/ads/${id}`} isForOne />
       {isPaused && !isDeleted && (
         <Notice tone="plain" title="The sync is paused">

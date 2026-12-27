@@ -35,7 +35,10 @@ export function AccountRow({ account, moments, onDisconnect }: AccountRowProps) 
       noteId={noteId}
       isFailed={isFailed}
       action={
-        <div className={classes['actions']}>
+        <div
+          className={classes['actions']}
+          data-double={canDisconnect && needsSignIn ? true : undefined}
+        >
           {canDisconnect && (
             <Button
               variant={needsSignIn ? 'quiet' : 'default'}

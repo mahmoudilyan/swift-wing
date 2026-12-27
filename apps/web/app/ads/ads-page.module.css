@@ -1,3 +1,10 @@
+.belowBar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  border-top: 1px solid var(--sw-color-rule-soft);
+}
+
 .noAccount {
   display: flex;
   flex: 1;
@@ -37,6 +44,7 @@
     padding: 0;
   }
 
+  .belowBar,
   .noAudience {
     border-top: 0;
   }

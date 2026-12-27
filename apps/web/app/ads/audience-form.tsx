@@ -94,8 +94,8 @@ export function AudienceFormPage({
             </div>
           </div>
         </div>
+        {end}
       </div>
-      {end}
       <PhoneAction>
         <FormNote>{describeWait(form.values.platforms)}</FormNote>
         {button(true)}

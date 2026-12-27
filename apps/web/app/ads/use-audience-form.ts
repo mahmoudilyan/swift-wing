@@ -45,8 +45,16 @@ export function useAudienceForm({ answer, context, start }: AudienceFormOptions)
     match: values.match,
     platforms: values.platforms,
   };
-  const change = (next: Partial<AudienceDraft>) => {
-    setDraft((current) => ({ ...current, ...next }));
+  const change = (changes: Partial<AudienceDraft>) => {
+    setDraft((current) => {
+      const next = { ...current, ...changes };
+      const { hasGooglePermission, hasPermission } = readValues(next, { ...context, withPhone });
+      return {
+        ...next,
+        permission: hasPermission ? next.permission : null,
+        googlePermission: hasGooglePermission ? next.googlePermission : null,
+      };
+    });
   };
 
   return {

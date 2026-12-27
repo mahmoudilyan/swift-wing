@@ -83,12 +83,14 @@ function NoAccount({ accounts }: { accounts: readonly PlatformConnection[] }) {
     <>
       <PageBar title="Ad audiences" />
       <ConnectMessages />
-      <div className={classes['noAccount']}>
-        <EmptyState title="Show ads to the people in your lists">
-          Connect an ad account, then send it a list. Swiftwing adds and removes people as the list
-          changes. You make and pay for the ads on the platform.
-        </EmptyState>
-        <PlatformConnectRows accounts={accounts} returnTo={address} />
+      <div className={classes['belowBar']}>
+        <div className={classes['noAccount']}>
+          <EmptyState title="Show ads to the people in your lists">
+            Connect an ad account, then send it a list. Swiftwing adds and removes people as the
+            list changes. You make and pay for the ads on the platform.
+          </EmptyState>
+          <PlatformConnectRows accounts={accounts} returnTo={address} />
+        </div>
       </div>
     </>
   );

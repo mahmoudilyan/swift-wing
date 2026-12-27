@@ -54,5 +54,6 @@
 
 .powers li > svg {
   flex-shrink: 0;
+  margin: 0.125rem 1px 0;
   color: var(--sw-color-ink-soft);
 }
