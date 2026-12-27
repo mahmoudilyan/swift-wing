@@ -48,7 +48,7 @@ export type PlatformRequest<Schema extends z.ZodType> = {
 
 export type Send = <Schema extends z.ZodType>(
   request: PlatformRequest<Schema>,
-) => Promise<{ data: z.output<Schema>; headers: Headers }>;
+) => Promise<{ data: z.output<Schema>; status: number; headers: Headers }>;
 
 export const signInTimeoutMs = 10_000;
 export const notReachedCode = 'not_reached';
@@ -184,6 +184,6 @@ export function createSend({
         httpStatus: answer.status,
       });
     }
-    return { data: parsed.data, headers: answer.headers };
+    return { data: parsed.data, status: answer.status, headers: answer.headers };
   };
 }

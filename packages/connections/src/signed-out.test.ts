@@ -155,6 +155,18 @@ test.each(['linkedin', 'google_ads', 'hubspot', 'slack'] as const)(
   },
 );
 
+test('HubSpot: a refused token signs out and needs no revoking', async () => {
+  const { oauth } = session.hubspot;
+  const { tokens, person } = await session.signIn('hubspot');
+  const answer = { status: 400, body: { error: 'invalid_grant', status: 'BAD_REFRESH_TOKEN' } };
+  session.fake.interrupt({ platform: 'hubspot', path: /introspect$/, answer });
+  await expect(oauth.readPerson({ accessToken: tokens.accessToken })).rejects.toMatchObject({
+    kind: 'signed_out',
+  });
+  session.fake.interrupt({ platform: 'hubspot', path: /revoke$/, answer });
+  await expect(oauth.revoke?.({ tokens, personId: person.id })).resolves.toBeUndefined();
+});
+
 test.each(['linkedin', 'google_ads', 'hubspot', 'slack'] as const)(
   '%s: wrong app keys do not sign anybody out',
   async (platform) => {

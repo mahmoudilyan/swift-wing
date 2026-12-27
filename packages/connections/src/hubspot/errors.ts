@@ -65,8 +65,8 @@ export function readRefusal(error: HubspotError) {
 function chooseKind(operation: string, error: HubspotError, status: number, problem: Problem) {
   if (statusesToWaitFor.has(status)) return 'rate_limited';
   if (error.error === 'invalid_client') return 'refused';
+  if (operation !== 'exchangeCode' && error.error === 'invalid_grant') return 'signed_out';
   if (operation !== 'refresh' && operation !== 'exchangeCode') return problem.kind;
-  if (operation === 'refresh' && error.error === 'invalid_grant') return 'signed_out';
   return problem.kind === 'signed_out' ? 'refused' : problem.kind;
 }
 

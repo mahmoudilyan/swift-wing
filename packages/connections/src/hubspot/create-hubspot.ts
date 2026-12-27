@@ -38,6 +38,11 @@ const upsertSchema = z.object({
   errors: z.array(hubspotErrorSchema).default([]),
 });
 
+const upsertAnswerSchema = z
+  .unknown()
+  .transform((body) => ({ refusal: body, answer: body }))
+  .pipe(z.object({ refusal: hubspotErrorSchema, answer: upsertSchema }));
+
 type UpsertAnswer = z.output<typeof upsertSchema>;
 
 function toInput({ traceId, email, properties }: HubspotContact) {
@@ -89,19 +94,16 @@ export function createHubspot(
     contacts: readonly HubspotContact[],
   ): Promise<readonly HubspotContactResult[]> {
     const operation = 'upsertContacts';
-    const { data } = await send({
+    const { data, status } = await send({
       operation,
       method: 'POST',
       url: buildUrl(settings.apiUrl, '/crm/objects/2026-09/contacts/batch/upsert'),
       accessToken,
       json: { inputs: contacts.map(toInput) },
-      schema: z.union([
-        hubspotErrorSchema.extend({ category: z.string() }).transform((refusal) => ({ refusal })),
-        upsertSchema,
-      ]),
+      schema: upsertAnswerSchema,
     });
-    if ('refusal' in data) return resendInHalves(accessToken, contacts, data.refusal);
-    const results = contacts.map((contact) => findResult(contact, data));
+    if (status === 400) return resendInHalves(accessToken, contacts, data.refusal);
+    const results = contacts.map((contact) => findResult(contact, data.answer));
     const found = results.filter((result) => result !== undefined);
     if (found.length === contacts.length) return found;
     throw new PlatformError({

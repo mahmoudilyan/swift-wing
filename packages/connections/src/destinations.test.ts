@@ -128,6 +128,17 @@ describe('HubSpot', () => {
     ]);
   });
 
+  test('takes a refusal without a category for a refusal', async () => {
+    session.fake.interrupt({
+      platform: 'hubspot',
+      path: upsertPath,
+      answer: { status: 400, body: { status: 'error', message: 'Not valid' } },
+    });
+    await expect(upsert([createContact(1)])).resolves.toEqual([
+      { traceId: 'trace-1', outcome: 'refused', property: undefined, platformCode: undefined },
+    ]);
+  });
+
   test('leaves one contact after a lost answer', async () => {
     session.fake.interrupt({
       platform: 'hubspot',
