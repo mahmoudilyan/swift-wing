@@ -1,9 +1,9 @@
 import { IconButton, Menu } from '@swift-wing/ui';
-import { Link } from 'react-router';
 import { formatCount } from '../../format-count.ts';
 import { useList } from '../list-context.tsx';
 import type { ListPage } from '../list-context.tsx';
 import { ListItems } from './list-menu.tsx';
+import { MenuLink } from './menu-link.tsx';
 import { RunMenuItems, useCanRun } from './run-menu.tsx';
 
 const canBeEnded: readonly string[] = ['running', 'paused', 'stopped'];
@@ -45,12 +45,12 @@ export function PhoneListMenu() {
             End run
           </Menu.Item>
         )}
-        <Menu.Item component={Link} to={addressOf('/add-column')} disabled={isLive}>
+        <MenuLink to={addressOf('/add-column')} isDisabled={isLive}>
           Add enrichment column
-        </Menu.Item>
-        <Menu.Item component={Link} to={addressOf('/import')} disabled={isLive}>
+        </MenuLink>
+        <MenuLink to={addressOf('/import')} isDisabled={isLive}>
           Import leads
-        </Menu.Item>
+        </MenuLink>
         <Menu.Divider />
         <Menu.Item
           disabled={leadCount === 0}

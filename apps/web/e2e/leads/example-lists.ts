@@ -1,6 +1,8 @@
 import type {
   DataSourceStatus,
   EnrichmentOptions,
+  ImportCheck,
+  ImportResult,
   Lead,
   LeadDetail,
   ListColumn,
@@ -213,6 +215,34 @@ export const estimate: RunEstimate = {
   mostMicros: 936_000,
   defaultLimitMicros: 500_000,
   usage,
+};
+
+export const importCheck: ImportCheck = {
+  rowCount: 1,
+  columns: [
+    {
+      index: 0,
+      header: 'Name',
+      example: 'Judith Whitlock',
+      target: { kind: 'field', field: 'name' },
+    },
+    {
+      index: 1,
+      header: 'Company',
+      example: 'Alder & Rowe',
+      target: { kind: 'field', field: 'company' },
+    },
+  ],
+};
+
+export const importResult: ImportResult = {
+  listId,
+  listName,
+  fileName: 'one.csv',
+  importedCount: 1,
+  rejectedCount: 0,
+  canDownload: false,
+  rejections: [],
 };
 
 type HistoryRow = readonly [

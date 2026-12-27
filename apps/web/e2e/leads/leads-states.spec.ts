@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { chooseFile } from '../import-leads.ts';
 import { changeAnswers, readRequests } from './example-api.ts';
 import type { Answers } from './example-api.ts';
 import { exampleLeads, idOf } from './example-leads.ts';
@@ -9,6 +10,8 @@ import {
   emailColumnId,
   enrichmentOptions,
   estimate,
+  importCheck,
+  importResult,
   listAddress,
   makeBar,
   makeHead,
@@ -228,16 +231,70 @@ test('a live list cannot be changed by hand', async ({ page, open }) => {
   await open(answerList(makeHead({ isLive: true, runBar: null }), exampleLeads), listAddress);
   await expect(page.getByText('This list keeps itself up to date.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Run enrichment' })).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'Import leads' })).toBeDisabled();
   await findRow(page, 'Judith Whitlock').getByRole('gridcell').nth(1).dblclick();
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await expectAccessibleEverywhere(page);
+
+  await page.setViewportSize(phone);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  for (const name of ['Add enrichment column', 'Import leads', 'Find people']) {
+    await expect(page.getByRole('menuitem', { name })).toBeDisabled();
+  }
+  await expect(page.getByRole('menuitem', { name: 'Rename list' })).toBeEnabled();
 });
 
-test('says how many people are still being added', async ({ page, open }) => {
+test('shows the people of a search as they are added', async ({ page, open }) => {
   const build = { status: 'running', requestedCount: 500, addedCount: 150 } as const;
-  await open(answerList(makeHead({ build, runBar: null })), listAddress);
+  const others = exampleLeads.slice(1);
+  const before = makeHead({ build, leadCount: others.length, runBar: null });
+  await open(answerList(before, others), listAddress);
   await expect(page.getByText('Adding people, 150 of 500')).toBeVisible();
+  await expect(findRow(page, 'Judith Whitlock')).toHaveCount(0);
   await expectAccessible(page);
+
+  const after = makeHead({ build: null, leadCount: exampleLeads.length, runBar: null });
+  await changeAnswers(answerList(after, exampleLeads));
+  await expect(findRow(page, 'Judith Whitlock')).toBeVisible();
+  await expect(page.getByText('Adding people')).toHaveCount(0);
+});
+
+test('keeps the import open when the connection drops, and shows the leads after it', async ({
+  page,
+  context,
+  open,
+}) => {
+  const others = exampleLeads.slice(1);
+  const importId = idOf(6, 1);
+  const before = makeHead({ leadCount: others.length, runBar: null });
+  await open(
+    {
+      ...answerList(before, others),
+      'POST /imports/check': { body: importCheck },
+      'POST /imports': { status: 201, body: { id: importId } },
+      [`GET /imports/${importId}`]: { body: importResult },
+    },
+    listAddress,
+  );
+  await page.getByRole('link', { name: 'Import leads' }).click();
+  const dialog = page.getByRole('dialog');
+  await chooseFile(page, {
+    name: 'one.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Name,Company\nJudith Whitlock,Alder & Rowe\n'),
+  });
+  const start = dialog.getByRole('button', { name: 'Import 1 row' });
+  await expect(start).toBeVisible();
+  await context.setOffline(true);
+  await start.click();
+  await expect(dialog.getByRole('alert')).toContainText('We lost the connection');
+  await context.setOffline(false);
+
+  await changeAnswers(answerList(makeHead({ runBar: null }), exampleLeads));
+  await start.click();
+  await expect(page.getByRole('dialog', { name: '1 lead imported' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(findRow(page, 'Judith Whitlock')).toBeVisible();
 });
 
 const panels: { name: string; address: string; heading: string; answers: Answers }[] = [

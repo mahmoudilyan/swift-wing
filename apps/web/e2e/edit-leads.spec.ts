@@ -8,11 +8,11 @@ import { findWcagViolations } from './wcag-violations.ts';
 test.use({ storageState: signedInState, viewport: { width: 1440, height: 900 } });
 
 const leads = [
-  'Name,Company,Share',
-  'Ada Moss,Kestrel,50%',
-  'Ben Hart,Alder & Rowe,500',
-  'Cleo Ruiz,,+1 404 555 0163',
-  'Dan Webb,Osprey,5%',
+  'Name,Company,Share,Partner',
+  'Ada Moss,Kestrel,50%,North',
+  'Ben Hart,Alder & Rowe,500,North',
+  'Cleo Ruiz,Juniper,+1 404 555 0163,',
+  'Dan Webb,Osprey,5%,South',
 ].join('\n');
 
 const listNames = (page: Page) => page.getByRole('rowheader');
@@ -59,7 +59,7 @@ test('searches, filters and sorts, and keeps the view in the address', async ({ 
   await page.getByRole('button', { name: 'Filter' }).click();
   const filter = page.getByRole('dialog');
   await filter.getByRole('combobox', { name: 'Column' }).click();
-  await page.getByRole('option', { name: 'Company' }).click();
+  await page.getByRole('option', { name: 'Partner' }).click();
   await filter.getByRole('combobox', { name: 'Comparison' }).click();
   await page.getByRole('option', { name: 'is not empty' }).click();
   await expect(listNames(page)).toHaveText(['Dan Webb', 'Ben Hart', 'Ada Moss']);

@@ -184,7 +184,7 @@ test('makes a list of the leads somebody already has, which stays up to date', a
   await page.getByRole('textbox', { name: 'List name' }).fill('With an email');
   await page.getByRole('button', { name: 'Create list' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'With an email' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Import leads' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Import leads' })).toBeDisabled();
   await page.goto('/lists');
   await expect(findRows(page).filter({ hasText: 'With an email' })).toHaveText(
     'With an emailYour leads, live2323Just now0',
