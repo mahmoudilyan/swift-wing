@@ -14,7 +14,7 @@ export type SidePanelProps = {
   footer: ReactNode;
 }>;
 
-export type PanelSectionProps = { title: string; children: ReactNode };
+export type PanelSectionProps = { children: ReactNode } & Optional<{ title: string }>;
 
 function isOwnEscape(event: KeyboardEvent<HTMLElement>) {
   return (
@@ -92,6 +92,9 @@ export function SidePanel({ title, note, onClose, children, footer }: SidePanelP
 
 export function PanelSection({ title, children }: PanelSectionProps) {
   const id = useId();
+  if (title === undefined) {
+    return <div className={classes['section']}>{children}</div>;
+  }
   return (
     <section aria-labelledby={id} className={classes['section']}>
       <h3 id={id} className={classes['sectionTitle']}>

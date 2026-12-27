@@ -42,13 +42,13 @@ td.choiceCell {
 
 .number[data-selected] .box,
 .number:focus-within .box,
-[data-table-row]:hover .box {
+[data-table-row]:is(:hover, :focus-within) .box {
   opacity: 1;
 }
 
 .number[data-selected] .digits,
 .number:focus-within .digits,
-[data-table-row]:hover .digits {
+[data-table-row]:is(:hover, :focus-within) .digits {
   opacity: 0;
 }
 
@@ -77,4 +77,10 @@ td.choiceCell {
   align-items: center;
   justify-content: center;
   height: calc(var(--sw-size-header-row) - 1px);
+}
+
+@media (hover: hover) {
+  tr:not(:hover, :focus-within) .selectAllBox:not([data-selected]) {
+    opacity: 0;
+  }
 }

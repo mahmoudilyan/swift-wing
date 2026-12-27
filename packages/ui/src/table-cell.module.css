@@ -49,6 +49,7 @@
 .root[data-state='editing'] {
   position: relative;
   z-index: 1;
+  overflow: visible;
   background-color: var(--sw-color-paper);
   box-shadow: var(--sw-shadow-raised);
 }
@@ -73,7 +74,7 @@
 }
 
 @media (hover: hover) {
-  .root[role='gridcell']:not([data-state='editing']):hover {
+  .root:is([role='gridcell'], [role='rowheader']):not([data-state='editing']):hover {
     background-color: var(--sw-state-hover);
   }
 }

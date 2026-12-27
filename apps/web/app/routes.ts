@@ -10,12 +10,25 @@ export default [
   route('webhooks/stripe', 'routes/stripe-webhook.ts'),
   route('workspace-deleted', 'routes/workspace-deleted.tsx'),
   route('workspace-summary', 'routes/workspace-summary.ts'),
+  route('lists/:listId/rows', 'routes/leads/rows.ts'),
+  route('lists/:listId/live', 'routes/leads/live.ts'),
+  route('lists/:listId/commands', 'routes/leads/commands.ts'),
+  route('lists/:listId/export', 'routes/leads/export.ts'),
+  route('lists/:listId/leads/:leadId/detail', 'routes/leads/lead-detail.ts'),
+  route('runs/live', 'routes/runs/live-page.ts'),
+  route('runs/:runId/live', 'routes/runs/live.ts'),
+  route('runs/:runId/commands', 'routes/runs/commands.ts'),
   layout('routes/app-shell.tsx', [
     layout('routes/app-page.tsx', [
       route('lists', 'routes/lists/lists.tsx'),
       route('lists/new', 'routes/lists/new.tsx'),
-      route('lists/:sheetId', 'routes/lists/sheet.tsx'),
+      route('lists/:listId', 'routes/leads/list.tsx', [
+        route('add-column', 'routes/leads/add-column.tsx'),
+        route('run/:columnId', 'routes/leads/start-run.tsx'),
+        route('leads/:leadId', 'routes/leads/lead.tsx'),
+      ]),
       route('lists/:sheetId/import', 'routes/lists/import-result.tsx'),
+      route('runs', 'routes/runs/history.tsx', [route(':runId', 'routes/runs/run.tsx')]),
       route('more', 'routes/more.tsx'),
       route('settings', 'routes/settings/workspace.tsx', [
         route('delete', 'routes/settings/delete.tsx'),

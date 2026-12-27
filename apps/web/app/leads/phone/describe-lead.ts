@@ -1,0 +1,54 @@
+import type { Lead, ListColumn, LookupOutput } from '@swift-wing/shared';
+import type { BadgeStatus } from '@swift-wing/ui';
+import { describeStatus, readCell, readField, readValue } from '../describe-cell.ts';
+
+export type LeadLine = { status: BadgeStatus; words: string };
+
+const missingNames: Record<LookupOutput, string> = {
+  work_email: 'email',
+  phone_number: 'phone',
+  company_domain: 'domain',
+  job_title: 'job title',
+};
+
+export function describeRole(lead: Pick<Lead, 'values'>, columns: readonly ListColumn[]) {
+  return [readField(lead, columns, 'job_title'), readField(lead, columns, 'company')]
+    .filter((text) => text !== '')
+    .join(', ');
+}
+
+function describeMissing(lead: Lead, columns: readonly ListColumn[]) {
+  const names = columns.flatMap((column) =>
+    column.output !== null && readCell(lead, column).status === 'no_match'
+      ? [`no ${missingNames[column.output]}`]
+      : [],
+  );
+  const words = names.join(', ');
+  return words === '' ? null : `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
+
+export function describeLine(
+  lead: Lead,
+  columns: readonly ListColumn[],
+  drafts?: (column: ListColumn) => string | undefined,
+): LeadLine | null {
+  const contact = (['work_email', 'phone'] as const)
+    .flatMap((field) => columns.filter((column) => column.field === field))
+    .map((column) => drafts?.(column) ?? readValue(lead, column))
+    .find((value) => value.trim() !== '');
+  if (contact !== undefined) {
+    return { status: 'done', words: contact };
+  }
+  const states = columns
+    .filter(({ kind }) => kind === 'waterfall')
+    .flatMap((column) => describeStatus(readCell(lead, column)) ?? []);
+  const wanted: readonly BadgeStatus[] = ['running', 'retrying', 'failed', 'queued'];
+  const first = wanted
+    .map((status) => states.find((state) => state.status === status))
+    .find((state) => state !== undefined);
+  if (first !== undefined) {
+    return first;
+  }
+  const missing = describeMissing(lead, columns);
+  return missing === null ? null : { status: 'none', words: missing };
+}

@@ -90,7 +90,10 @@ export type SelectAllHeaderProps = Pick<
 export function SelectAllHeader(props: SelectAllHeaderProps) {
   return (
     <td className={classes['selectAll']}>
-      <span className={classes['selectAllBox']}>
+      <span
+        className={classes['selectAllBox']}
+        data-selected={flag(props.checked || props.isMixed)}
+      >
         <Checkbox {...props} isLabelHidden />
       </span>
     </td>

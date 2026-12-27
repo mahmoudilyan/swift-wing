@@ -18,11 +18,17 @@ type ApiRequest<Schema extends z.ZodType> = {
 
 type ApiSubmission<Schema extends z.ZodType> = ApiRequest<Schema> & {
   failure: string;
-  method?: 'PATCH' | 'POST';
+  method?: 'DELETE' | 'PATCH' | 'POST';
 };
 
 type ApiAnswer<Value> =
-  { value: Value; error?: never } | { value?: never; error: string; code?: string | undefined };
+  | { value: Value; error?: never }
+  | {
+      value?: never;
+      error: string;
+      code?: string | undefined;
+      count?: number | undefined;
+    };
 
 export async function requireToken(args: LoaderFunctionArgs) {
   const { getToken } = await getAuth(args);
@@ -80,6 +86,10 @@ export async function submitToApi<Schema extends z.ZodType>(
     console.error(error);
     return { error: failure };
   }
+}
+
+export async function openFromApi(args: LoaderFunctionArgs, path: string, init: RequestInit) {
+  return send(await requireToken(args), path, init);
 }
 
 export function writeJson(value: object): RequestInit {

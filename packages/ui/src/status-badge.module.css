@@ -20,6 +20,10 @@
   height: 1rem;
 }
 
+.root[data-tight] {
+  gap: var(--sw-space-xs);
+}
+
 .root[data-status='failed'] .mark {
   color: var(--sw-status-failed);
 }

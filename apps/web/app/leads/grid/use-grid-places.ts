@@ -1,0 +1,104 @@
+import { useState } from 'react';
+import { flushSync } from 'react-dom';
+import { readRowHeight } from '../use-row-window.ts';
+import { headerRow, keepInside } from './find-move.ts';
+import type { GridSize, Place } from './find-move.ts';
+
+export const rowRem = 2;
+const headerRem = 2.25;
+export const stickyColumns = 2;
+
+export type Cursor = Place & { isPicked: boolean };
+
+export function findCell(table: HTMLTableElement | null, { row, column }: Place) {
+  const cells = table?.querySelector(`tr[data-row="${row}"]`)?.children;
+  const cell = cells?.item(column);
+  return cell instanceof HTMLElement ? cell : null;
+}
+
+function focusCell(table: HTMLTableElement | null, place: Place) {
+  const cell = findCell(table, place);
+  const control =
+    place.row === headerRow ? cell?.querySelector<HTMLElement>('button, input') : null;
+  (control ?? cell)?.focus({ preventScroll: true });
+}
+
+export function countPageRows(scroller: HTMLElement | null) {
+  const rows = Math.floor(
+    ((scroller?.clientHeight ?? 0) - readRowHeight(headerRem)) / readRowHeight(rowRem),
+  );
+  return Math.max(1, rows - 1);
+}
+
+function revealRow(scroller: HTMLElement, row: number) {
+  if (row === headerRow) {
+    return;
+  }
+  const height = readRowHeight(rowRem);
+  const shownHeight = scroller.clientHeight - readRowHeight(headerRem);
+  const top = row * height;
+  if (top < scroller.scrollTop) {
+    scroller.scrollTop = top;
+  } else if (top + height > scroller.scrollTop + shownHeight) {
+    scroller.scrollTop = top + height - shownHeight;
+  }
+}
+
+function revealColumn(
+  scroller: HTMLElement,
+  table: HTMLTableElement | null,
+  { row, column }: Place,
+  covered: number,
+) {
+  const cell = findCell(table, { row, column });
+  const lastSticky = findCell(table, { row, column: stickyColumns - 1 });
+  if (cell === null || lastSticky === null || column < stickyColumns) {
+    return;
+  }
+  const stickyWidth = findCell(table, { row, column: 0 })?.offsetWidth ?? 0;
+  const from = stickyWidth + lastSticky.offsetWidth;
+  const shownWidth = scroller.clientWidth - covered;
+  if (cell.offsetLeft < scroller.scrollLeft + from) {
+    scroller.scrollLeft = cell.offsetLeft - from;
+  } else if (cell.offsetLeft + cell.offsetWidth > scroller.scrollLeft + shownWidth) {
+    scroller.scrollLeft = cell.offsetLeft + cell.offsetWidth - shownWidth;
+  }
+}
+
+type GridPlaces = {
+  scroller: HTMLElement | null;
+  table: HTMLTableElement | null;
+  size: Omit<GridSize, 'pageRows'>;
+};
+
+export function useGridPlaces({ scroller, size, table }: GridPlaces) {
+  const [cursor, setCursor] = useState<Cursor>({ row: 0, column: 0, isPicked: false });
+  const limits = { ...size, pageRows: 1 };
+  const shown = { ...keepInside(cursor, limits), isPicked: cursor.isPicked };
+
+  return {
+    cursor: shown,
+    pick: (place: Place) => {
+      if (place.row !== cursor.row || place.column !== cursor.column || !cursor.isPicked) {
+        setCursor({ ...place, isPicked: true });
+      }
+    },
+    forget: () => {
+      setCursor({ row: 0, column: 0, isPicked: false });
+    },
+    moveTo: (wanted: Place) => {
+      const place = keepInside(wanted, limits);
+      if (scroller !== null) {
+        revealRow(scroller, place.row);
+      }
+      flushSync(() => {
+        setCursor({ ...place, isPicked: true });
+      });
+      if (scroller !== null) {
+        const covered = Number.parseFloat(getComputedStyle(scroller).scrollPaddingRight);
+        revealColumn(scroller, table, place, Number.isNaN(covered) ? 0 : covered);
+      }
+      focusCell(table, place);
+    },
+  };
+}

@@ -1,10 +1,12 @@
 import { Select } from '@mantine/core';
+import { useContext } from 'react';
 import type { ReactNode } from 'react';
 import fieldClasses from './field.module.css';
 import { flag } from './flag.ts';
 import { Icon } from './icon.tsx';
 import { joinClasses } from './join-classes.ts';
 import type { Optional } from './optional.ts';
+import { PopoverContext } from './popover-context.ts';
 import classes from './select-field.module.css';
 
 export type SelectFieldOption = { value: string; label: string; disabled?: boolean };
@@ -53,6 +55,7 @@ export function SelectField({
   isMuted,
   ...rest
 }: SelectFieldProps) {
+  const isInPopover = useContext(PopoverContext);
   return (
     <Select
       {...rest}
@@ -75,7 +78,11 @@ export function SelectField({
       inputWrapperOrder={['label', 'input', 'description', 'error']}
       rightSection={<Icon name="chevron-down" size={look === 'cell' ? 14 : 16} />}
       rightSectionPointerEvents="none"
-      comboboxProps={{ offset: 4, transitionProps: { duration: 0 } }}
+      comboboxProps={{
+        offset: 4,
+        transitionProps: { duration: 0 },
+        withinPortal: !isInPopover,
+      }}
       data-look={look}
       data-muted={flag(isMuted)}
     />

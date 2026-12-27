@@ -1,0 +1,100 @@
+import type { LeadCell, LeadDetail, LeadLookup } from '@swift-wing/shared';
+import { expect, test } from 'vitest';
+import { idOf, makeColumn, makeLead } from '../store/list-fixture.ts';
+import { describeLookup, isWaiting, listFacts } from './describe-lookup.ts';
+
+const column = makeColumn(3, { name: 'Work email', kind: 'waterfall', output: 'work_email' });
+const lookup: LeadLookup = {
+  columnId: idOf(2, 3),
+  value: 'ruth@ospreytile.co',
+  verification: 'verified',
+  note: null,
+  lastFailed: false,
+  inputs: [],
+  milliseconds: 2900,
+  costMicros: 9000,
+};
+
+function show(cell: Partial<LeadCell>, value = '', change: Partial<LeadLookup> = {}) {
+  const detail: LeadDetail = {
+    lead: makeLead(4, {
+      values: { 3: value },
+      cells: { 3: { status: 'found', reason: null, tryNumber: null, isTyped: false, ...cell } },
+    }),
+    leadCount: 120,
+    lookups: [{ ...lookup, ...change }],
+  };
+  return describeLookup(detail, column);
+}
+
+test.each([
+  ['a verified answer', {}, {}, 'Verified', false],
+  ['an unverified answer', {}, { verification: 'unverified' }, 'Unverified', false],
+  ['an answer without a check', {}, { verification: 'no_status' }, null, false],
+  [
+    'an earlier answer',
+    {},
+    { lastFailed: true },
+    'The last lookup failed. This is the earlier answer.',
+    true,
+  ],
+  ['a typed value', { isTyped: true }, { lastFailed: true }, 'Typed in or imported', false],
+] as const)('%s', (_name, cell, change, note, canRetry) => {
+  expect(show(cell, 'ruth@ospreytile.co', change)).toMatchObject({
+    value: 'ruth@ospreytile.co',
+    note,
+    canRetry,
+    canEdit: true,
+  });
+});
+
+test.each([
+  [{ status: 'no_match' }, 'No match', 'Nobody we asked had an answer.'],
+  [{ status: 'failed', reason: 'timed_out' }, 'Timed out', 'We did not get an answer.'],
+  [{ status: 'failed', reason: 'failed' }, 'Failed', 'We did not get an answer.'],
+  [
+    { status: 'capped' },
+    'Stopped at cap',
+    'Looking further would have gone over your limit for one lead.',
+  ],
+  [
+    { status: 'missing_input', reason: 'company' },
+    'Missing company',
+    'Fill it in, then run this lead again.',
+  ],
+  [{ status: 'not_run' }, 'Not run', 'This lead has not been looked up.'],
+  [{ status: 'queued' }, 'Queued', 'The answer appears here.'],
+  [{ status: 'looking_up' }, 'Looking up', 'The answer appears here.'],
+  [{ status: 'trying_again' }, 'Trying again', 'The answer appears here.'],
+] as const)('%j without a value', (cell, value, note) => {
+  expect(show(cell)).toMatchObject({ value, note, canRetry: cell.status === 'failed' });
+});
+
+test('only a lead that is not being looked up can be edited', () => {
+  expect(show({ status: 'looking_up' }).canEdit).toBe(false);
+  expect(show({ status: 'failed' }).canEdit).toBe(true);
+});
+
+test('says when somebody asked not to be looked up', () => {
+  expect(show({ status: 'no_match' }, '', { note: 'opted_out' }).note).toBe(
+    'This person asked not to be looked up.',
+  );
+});
+
+test('lists the time and the cost that are known', () => {
+  expect(listFacts(lookup)).toEqual([
+    { name: 'Time', value: '2.9 s', isTotal: false },
+    { name: 'Total', value: '9 credits', isTotal: true },
+  ]);
+  expect(listFacts({ ...lookup, milliseconds: null, costMicros: 0 })).toEqual([
+    { name: 'Total', value: '0 credits', isTotal: true },
+  ]);
+  expect(listFacts(undefined)).toEqual([]);
+});
+
+test('a lead waits while one of its cells does', () => {
+  const cell = { reason: null, tryNumber: null, isTyped: false };
+
+  expect(isWaiting(makeLead(0, { cells: { 3: { ...cell, status: 'queued' } } }))).toBe(true);
+  expect(isWaiting(makeLead(0, { cells: { 3: { ...cell, status: 'failed' } } }))).toBe(false);
+});

@@ -4,7 +4,7 @@ import classes from './data-table.module.css';
 import { flag } from './flag.ts';
 import type { Optional } from './optional.ts';
 
-export type DataTableColumn = { key: string; width: number };
+export type DataTableColumn = { key: string; width: number } & Optional<{ isGrowing: boolean }>;
 
 export type DataTableProps = {
   label: string;
@@ -19,6 +19,8 @@ export function DataTable({
   rowSize = 'dense',
   isShownOnPhones,
 }: DataTableProps) {
+  const chosen = columns.findIndex(({ isGrowing }) => isGrowing === true);
+  const growing = Math.max(0, chosen);
   const smallestWidth = columns.reduce((total, { width }) => total + width, 0);
   return (
     <div
@@ -32,7 +34,7 @@ export function DataTable({
       <table className={classes['table']} style={{ minWidth: columnWidth(smallestWidth) }}>
         <colgroup>
           {columns.map(({ key, width }, index) => (
-            <col key={key} style={index === 0 ? undefined : { width: columnWidth(width) }} />
+            <col key={key} style={index === growing ? undefined : { width: columnWidth(width) }} />
           ))}
         </colgroup>
         {children}

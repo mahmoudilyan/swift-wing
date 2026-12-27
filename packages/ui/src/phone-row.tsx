@@ -12,6 +12,7 @@ export type PhoneRowProps = { title: string } & Optional<{
   note: string;
   state: ReactNode;
   isMuted: boolean;
+  isOneLine: boolean;
 }>;
 
 function PhoneRowRoot({
@@ -19,6 +20,7 @@ function PhoneRowRoot({
   note,
   state,
   isMuted,
+  isOneLine,
   className,
   component: Root = 'a',
   ...rest
@@ -29,6 +31,7 @@ function PhoneRowRoot({
       {...(Root === 'button' ? { type: 'button' } : {})}
       className={joinClasses(classes['root'], className)}
       data-muted={flag(isMuted)}
+      data-one-line={flag(isOneLine)}
     >
       <span className={classes['words']}>
         <span className={classes['title']}>{title}</span>

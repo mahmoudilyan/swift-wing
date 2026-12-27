@@ -1,14 +1,8 @@
 import type { ColumnProgress, ListColumn, RunBar, RunRecord } from '@swift-wing/shared';
 import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
-import {
-  enrichedCells,
-  listBuilds,
-  runCells,
-  sheetRows,
-  sheets,
-  waterfallVersions,
-} from '../schema/index.ts';
+import { enrichedCells, runCells, sheetRows, sheets, waterfallVersions } from '../schema/index.ts';
+import { findListBuild } from './build-status.ts';
 import { listLiveColumns, liveRowsOf } from './lead-filters.ts';
 import type { LiveColumn, SheetReference } from './lead-filters.ts';
 import { countRunLeads, listNewestColumnRuns, listRunBarRuns } from './run-progress.ts';
@@ -129,20 +123,6 @@ async function describeBar(database: Database, reference: SheetReference): Promi
   return { runs: shown, ...leads };
 }
 
-async function findBuild(database: Database, sheetId: string) {
-  const [build] = await database
-    .select({
-      status: listBuilds.status,
-      addedCount: listBuilds.addedCount,
-      requestedCount: listBuilds.requestedCount,
-    })
-    .from(listBuilds)
-    .where(eq(listBuilds.sheetId, sheetId))
-    .orderBy(desc(listBuilds.createdAt), desc(listBuilds.id))
-    .limit(1);
-  return build ?? null;
-}
-
 export async function findListHead(database: Database, reference: SheetReference) {
   const sheet = await findListKind(database, reference);
   if (sheet === undefined) {
@@ -153,7 +133,7 @@ export async function findListHead(database: Database, reference: SheetReference
     describeColumns(database, reference, liveColumns),
     database.$count(sheetRows, liveRowsOf(sheet.id)),
     describeBar(database, reference),
-    findBuild(database, sheet.id),
+    findListBuild(database, reference),
   ]);
   return { ...sheet, columns, leadCount, runBar, build };
 }

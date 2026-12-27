@@ -1,5 +1,6 @@
 import { dataSourceStatusSchema, workspaceSummarySchema } from '@swift-wing/shared';
 import { Outlet, useMatches } from 'react-router';
+import type { ShouldRevalidateFunctionArgs } from 'react-router';
 import { loadFromApi } from '../call-api.server.ts';
 import { DataSourceProvider } from '../shell/data-source.tsx';
 import { LoadingLine } from '../shell/loading-line.tsx';
@@ -18,6 +19,16 @@ export async function loader(args: Route.LoaderArgs) {
     loadFromApi(args, { path: '/data-source', schema: dataSourceStatusSchema }),
   ]);
   return { workspace, dataSource };
+}
+
+export function shouldRevalidate({
+  currentUrl,
+  defaultShouldRevalidate,
+  formMethod,
+  nextUrl,
+}: ShouldRevalidateFunctionArgs) {
+  const isSearching = formMethod === undefined && currentUrl.search !== nextUrl.search;
+  return defaultShouldRevalidate && !(isSearching && currentUrl.pathname === nextUrl.pathname);
 }
 
 export default function AppShell({ loaderData }: Route.ComponentProps) {

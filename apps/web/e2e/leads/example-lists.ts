@@ -1,0 +1,277 @@
+import type {
+  DataSourceStatus,
+  EnrichmentOptions,
+  Lead,
+  LeadDetail,
+  ListColumn,
+  ListHead,
+  RunEstimate,
+  RunRecord,
+  RunSummary,
+  WorkspaceSummary,
+} from '@swift-wing/shared';
+import type { Answers } from './example-api.ts';
+import { changeCells, exampleLeads, idOf, leadCount } from './example-leads.ts';
+
+export const listId = idOf(4, 1);
+export const listName = 'Operations leaders, spring outbound';
+export const listAddress = `/lists/${listId}`;
+export const emailColumnId = idOf(2, 4);
+export const phoneColumnId = idOf(2, 5);
+export const ruthId = idOf(1, 5);
+
+const allowanceMicros = 10_000_000;
+export const usage = { spentMicros: 5_653_000, allowanceMicros };
+export const usedUp = { spentMicros: allowanceMicros, allowanceMicros };
+
+export function makeColumn(key: number, change: Partial<ListColumn>): ListColumn {
+  return {
+    id: idOf(2, key),
+    key,
+    name: `Column ${key}`,
+    kind: 'text',
+    field: null,
+    width: 180,
+    output: null,
+    failedCount: 0,
+    progress: null,
+    ...change,
+  };
+}
+
+export const textColumns = [
+  makeColumn(1, { name: 'Name', field: 'name' }),
+  makeColumn(2, { name: 'Company', field: 'company' }),
+  makeColumn(3, { name: 'Job title', field: 'job_title' }),
+];
+
+export const emailColumn = makeColumn(4, {
+  name: 'Work email',
+  field: 'work_email',
+  kind: 'waterfall',
+  output: 'work_email',
+  failedCount: 1,
+  progress: { state: 'active', done: 15, total: leadCount, found: 13 },
+});
+
+export const phoneColumn = makeColumn(5, {
+  name: 'Phone',
+  field: 'phone',
+  kind: 'waterfall',
+  output: 'phone_number',
+  failedCount: 2,
+  progress: { state: 'active', done: 14, total: leadCount, found: 10 },
+});
+
+export function makeRun(change: Partial<RunSummary> = {}): RunSummary {
+  return {
+    id: idOf(3, 1),
+    revision: 1,
+    columnId: emailColumnId,
+    columnName: 'Work email',
+    output: 'work_email',
+    status: 'running',
+    pauseReason: null,
+    leadCount,
+    doneCount: 15,
+    found: 13,
+    noMatch: 1,
+    failed: 1,
+    skipped: 0,
+    spentMicros: 92_000,
+    limitMicros: 200_000,
+    createdAt: '2026-12-23T16:05:00.000Z',
+    finishedAt: null,
+    ...change,
+  };
+}
+
+export function makePhoneRun(change: Partial<RunSummary> = {}) {
+  return makeRun({
+    id: idOf(3, 2),
+    columnId: phoneColumnId,
+    columnName: 'Phone',
+    output: 'phone_number',
+    doneCount: 14,
+    found: 10,
+    noMatch: 2,
+    failed: 2,
+    ...change,
+  });
+}
+
+export function makeBar(change: Partial<RunSummary> = {}) {
+  return { runs: [makeRun(change), makePhoneRun(change)], leadCount, doneCount: 13 };
+}
+
+export function makeHead(change: Partial<ListHead> = {}): ListHead {
+  return {
+    id: listId,
+    name: listName,
+    source: 'csv',
+    isLive: false,
+    isEnrichmentAvailable: true,
+    leadCount,
+    build: null,
+    columns: [...textColumns, emailColumn, phoneColumn],
+    runBar: makeBar(),
+    usage,
+    ...change,
+  };
+}
+
+export const queuedLeads = changeCells((cell) =>
+  cell.status === 'looking_up' ? { ...cell, status: 'queued' } : cell,
+);
+
+export function makeWorkspace(change: Partial<WorkspaceSummary> = {}): WorkspaceSummary {
+  return {
+    id: idOf(5, 1),
+    name: 'Kestrel Robotics',
+    plan: { name: 'Growth' },
+    credits: {
+      monthly: 10_000,
+      total: 10_000,
+      left: 4347,
+      used: 5653,
+      next: 10_000,
+      renewsOn: '2027-01-01',
+    },
+    hasActiveRun: true,
+    canBuyCredits: true,
+    buyingBlock: null,
+    accountProblem: null,
+    ...change,
+  };
+}
+
+const live: DataSourceStatus = { mode: 'live', isSample: false };
+
+export function answerShell(
+  workspace: WorkspaceSummary = makeWorkspace(),
+  dataSource: DataSourceStatus = live,
+): Answers {
+  return {
+    'GET /workspace': { body: workspace },
+    'GET /data-source': { body: dataSource },
+    'GET /sheets': { body: [] },
+    'GET /lists': { body: { lists: [], listCount: 0 } },
+  };
+}
+
+export function answerList(head: ListHead, leads: readonly Lead[] = exampleLeads): Answers {
+  const { build, columns, leadCount: count, runBar } = head;
+  return {
+    ...answerShell(),
+    [`GET /lists/${head.id}`]: { body: head },
+    [`GET /lists/${head.id}/rows`]: { body: { leads, matchCount: leads.length } },
+    [`GET /lists/${head.id}/live`]: {
+      body: { leads: [], leadCount: count, build, columns, runBar, usage: head.usage },
+    },
+  };
+}
+
+export const ruthDetail: LeadDetail = {
+  lead: exampleLeads[4] ?? never('Ruth'),
+  leadCount,
+  lookups: [
+    {
+      columnId: emailColumnId,
+      value: 'ruth@ospreytile.co',
+      verification: 'verified',
+      note: null,
+      lastFailed: false,
+      inputs: [
+        { label: 'Name', value: 'Ruth Okafor' },
+        { label: 'Company domain', value: 'ospreytile.co' },
+      ],
+      milliseconds: 2900,
+      costMicros: 9000,
+    },
+  ],
+};
+
+function never(name: string): never {
+  throw new Error(`${name} is missing`);
+}
+
+export const enrichmentOptions: EnrichmentOptions = {
+  options: [
+    { output: 'work_email', isTaken: true, maximumMicros: 9000, inputs: ['name', 'company'] },
+    { output: 'phone_number', isTaken: true, maximumMicros: 15_000, inputs: ['name', 'company'] },
+    { output: 'company_domain', isTaken: false, maximumMicros: 6000, inputs: ['company'] },
+    { output: 'job_title', isTaken: false, maximumMicros: 4000, inputs: ['name', 'company'] },
+  ],
+  columns: textColumns.map(({ field, id, name }) => ({ id, name, field })),
+};
+
+export const estimate: RunEstimate = {
+  scopeCount: leadCount,
+  runCount: 104,
+  heldCount: 0,
+  counts: { failed: 1, notFound: 1, found: 13, typed: 2 },
+  perLeadMicros: 9000,
+  mostMicros: 936_000,
+  defaultLimitMicros: 500_000,
+  usage,
+};
+
+type HistoryRow = readonly [
+  createdAt: string,
+  sheetName: string,
+  change: Partial<RunRecord>,
+  credits: number,
+];
+
+const phone = { columnName: 'Phone', output: 'phone_number' } as const;
+const done = { status: 'finished', failed: 8, noMatch: 16 } as const;
+
+const history: readonly HistoryRow[] = [
+  [
+    '2026-12-23T16:05:00.000Z',
+    'Clinic owners, north west',
+    { ...done, doneCount: 120, found: 96, limitMicros: 800_000 },
+    587,
+  ],
+  [
+    '2026-12-22T11:32:00.000Z',
+    'Clinic owners, north west',
+    { ...phone, status: 'stopped', doneCount: 64 },
+    310,
+  ],
+  [
+    '2026-12-19T09:48:00.000Z',
+    'Freight buyers',
+    { status: 'ended', doneCount: 210, leadCount: 400 },
+    1000,
+  ],
+  [
+    '2026-12-12T10:20:00.000Z',
+    'Trade show contacts',
+    { ...done, ...phone, doneCount: 86, leadCount: 86 },
+    642,
+  ],
+  [
+    '2026-12-12T10:02:00.000Z',
+    'Trade show contacts',
+    { ...done, doneCount: 86, leadCount: 86 },
+    430,
+  ],
+];
+
+export const exampleRuns = history.map(
+  ([createdAt, sheetName, change, credits], index): RunRecord => ({
+    ...makeRun({ id: idOf(3, index + 11), createdAt, spentMicros: credits * 1000 }),
+    sheetId: listId,
+    sheetName,
+    ...change,
+  }),
+);
+
+export function answerRuns(runs: readonly RunRecord[] = exampleRuns): Answers {
+  return {
+    ...answerShell(makeWorkspace({ hasActiveRun: false })),
+    'GET /runs': { body: { runs, runCount: runs.length } },
+    ...Object.fromEntries(runs.map((run) => [`GET /runs/${run.id}`, { body: run }])),
+  };
+}
