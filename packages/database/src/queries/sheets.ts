@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, isNotNull, isNull, notExists, notInArray } f
 import type { Database, Transaction } from '../create-database.ts';
 import {
   enrichedCells,
+  listBuilds,
   runs,
   sheetColumns,
   sheetRows,
@@ -97,6 +98,10 @@ async function isPurgeable(transaction: Transaction, { workspaceId, sheetId }: S
     .select({ id: runs.id })
     .from(runs)
     .where(and(eq(runs.sheetId, sheets.id), notInArray(runs.status, [...finishedStatuses])));
+  const runningBuilds = transaction
+    .select({ id: listBuilds.id })
+    .from(listBuilds)
+    .where(and(eq(listBuilds.sheetId, sheets.id), eq(listBuilds.status, 'running')));
   const [sheet] = await transaction
     .select({ id: sheets.id })
     .from(sheets)
@@ -106,6 +111,7 @@ async function isPurgeable(transaction: Transaction, { workspaceId, sheetId }: S
         eq(sheets.workspaceId, workspaceId),
         isNotNull(sheets.deletedAt),
         notExists(unfinishedRuns),
+        notExists(runningBuilds),
       ),
     );
   return sheet !== undefined;

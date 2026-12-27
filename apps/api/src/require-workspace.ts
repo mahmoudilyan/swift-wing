@@ -6,6 +6,8 @@ import { HttpError } from './http-error.ts';
 
 export type RequireWorkspace = (request: FastifyRequest) => Promise<string>;
 
+export type WorkspaceRouteOptions = { database: Database; requireWorkspace: RequireWorkspace };
+
 export type WorkspaceOptions = {
   database: Database;
   findOrganizationName: (organizationId: string) => Promise<string>;

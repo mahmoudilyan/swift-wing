@@ -155,7 +155,7 @@ test('records one event per answer, also when it is saved twice', async () => {
       verification: events.verification,
     })
     .from(events)
-    .where(eq(events.sheetId, list.sheetId))
+    .where(eq(events.runId, run.runId))
     .orderBy(events.id);
 
   expect(recorded).toEqual([

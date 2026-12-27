@@ -1,0 +1,76 @@
+import { setTimeout } from 'node:timers/promises';
+import { previewLeads, readPeopleSearch, savePeopleSearch } from '@swift-wing/database';
+import { leadPreviewRequestSchema, peopleSearchRequestSchema } from '@swift-wing/shared';
+import type { LeadPreview, SearchPreview } from '@swift-wing/shared';
+import { runPeopleSearch } from '@swift-wing/workflows/client';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { HttpError } from '../http-error.ts';
+import { requirePeopleSource } from '../lists/people-source.ts';
+import { requireList } from '../lists/refusals.ts';
+import type { ListRouteOptions } from '../lists/register-list-routes.ts';
+
+type SearchRequest = {
+  workspaceId: string;
+  searchId: string;
+  leaveOutKnown: boolean;
+  leaveOutDoNotContact: boolean;
+};
+
+const parametersSchema = z.object({ searchId: z.uuid().toLowerCase() });
+const leaveOutSchema = z.object({
+  leaveOutKnown: z.stringbool().default(true),
+  leaveOutDoNotContact: z.stringbool().default(true),
+});
+
+export function registerSearchRoutes(
+  server: FastifyInstance,
+  {
+    database,
+    requireWorkspace,
+    signalWithStart,
+    longestWaitMs = 8000,
+  }: ListRouteOptions & { longestWaitMs?: number },
+) {
+  async function waitForPeople(request: SearchRequest): Promise<SearchPreview> {
+    const endsAt = performance.now() + longestWaitMs;
+    let preview = await readPeopleSearch(database, request);
+    while (preview?.status === 'counting' && performance.now() < endsAt) {
+      await setTimeout(250);
+      preview = await readPeopleSearch(database, request);
+    }
+    return requireList(preview);
+  }
+
+  server.post('/people-searches', async (request) => {
+    const { rules, ...leaveOut } = peopleSearchRequestSchema.parse(request.body);
+    const workspaceId = await requireWorkspace(request);
+    await requirePeopleSource(database, rules);
+    const saved = await savePeopleSearch(database, { workspaceId, rules });
+    if (saved.status === 'too_many') {
+      throw new HttpError(429, 'That was a lot of changes at once. Wait a moment.');
+    }
+    const search = { workspaceId, searchId: saved.searchId, ...leaveOut };
+    const preview = await readPeopleSearch(database, search);
+    if (preview?.status === 'done') {
+      return preview;
+    }
+    if (!(await runPeopleSearch(signalWithStart, saved.searchId))) {
+      throw new HttpError(503, 'We could not count the people. Try again.');
+    }
+    return waitForPeople(search);
+  });
+
+  server.get('/people-searches/:searchId', async (request) => {
+    const parameters = parametersSchema.safeParse(request.params);
+    const { searchId } = requireList(parameters.data);
+    const leaveOut = leaveOutSchema.parse(request.query);
+    const workspaceId = await requireWorkspace(request);
+    return waitForPeople({ workspaceId, searchId, ...leaveOut });
+  });
+
+  server.post('/leads/preview', async (request): Promise<LeadPreview> => {
+    const { rules } = leadPreviewRequestSchema.parse(request.body);
+    return previewLeads(database, { workspaceId: await requireWorkspace(request), rules });
+  });
+}

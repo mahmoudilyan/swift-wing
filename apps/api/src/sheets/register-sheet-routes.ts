@@ -1,27 +1,29 @@
-import multipart from '@fastify/multipart';
 import {
   createSheet,
   findImportPage,
   findSheetPage,
-  importSheet,
+  importLeads,
   listSheets,
 } from '@swift-wing/database';
-import type { Database } from '@swift-wing/database';
-import { maximumFileSize, nameSchema, pageSize } from '@swift-wing/shared';
+import type { ImportRejection, ImportRow } from '@swift-wing/database';
+import { nameSchema, pageSize } from '@swift-wing/shared';
 import type { ImportPreview } from '@swift-wing/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
-import { readCsv } from '../imports/read-csv.ts';
-import { readImportForm, readPreviewForm } from '../imports/read-import-form.ts';
-import type { RequireWorkspace } from '../require-workspace.ts';
+import type { CsvFile } from '../imports/read-csv.ts';
+import {
+  readFile,
+  readForm,
+  readImportForm,
+  readPreviewForm,
+} from '../imports/read-import-form.ts';
+import type { WorkspaceRouteOptions } from '../require-workspace.ts';
 
 const previewRowCount = 10;
 const newSheetSchema = z.object({ name: nameSchema });
 const pageSchema = z.object({ page: z.coerce.number().int().min(1).max(1_000_000).catch(1) });
 const parametersSchema = z.object({ sheetId: z.uuid() });
-
-type SheetRouteOptions = { database: Database; requireWorkspace: RequireWorkspace };
 
 function readPageRequest(request: FastifyRequest) {
   const parameters = parametersSchema.safeParse(request.params);
@@ -38,26 +40,24 @@ function requireFound<Value>(value: Value | undefined) {
   return value;
 }
 
-function readForm(request: FastifyRequest) {
-  if (!request.isMultipart()) {
-    throw new HttpError(415, 'Send the file as form data.');
+function splitRows({ rows }: CsvFile) {
+  const accepted: Omit<ImportRow, 'cells'>[] = [];
+  const rejections: ImportRejection[] = [];
+  for (const { lineNumber, values, reason } of rows) {
+    const row = { lineNumber, original: values, summary: '' };
+    if (reason === null) {
+      accepted.push(row);
+    } else {
+      rejections.push({ ...row, reason });
+    }
   }
-  return request.formData();
+  return { accepted, rejections };
 }
 
-async function readFile(file: File) {
-  return readCsv(new Uint8Array(await file.arrayBuffer()));
-}
-
-export async function registerSheetRoutes(
+export function registerSheetRoutes(
   server: FastifyInstance,
-  { database, requireWorkspace }: SheetRouteOptions,
+  { database, requireWorkspace }: WorkspaceRouteOptions,
 ) {
-  await server.register(multipart, {
-    attachFieldsToBody: true,
-    limits: { fields: 2, files: 1, fileSize: maximumFileSize },
-  });
-
   server.get('/sheets', async (request) => listSheets(database, await requireWorkspace(request)));
 
   server.post('/sheets', async (request, reply) => {
@@ -85,32 +85,40 @@ export async function registerSheetRoutes(
     const rejectedCount = rows.filter(({ reason }) => reason !== null).length;
     return {
       columns,
-      rows: rows.slice(0, previewRowCount),
+      rows: rows.slice(0, previewRowCount).map(({ values, ...row }) => ({
+        ...row,
+        values: values.slice(0, columns.length),
+      })),
       importableCount: rows.length - rejectedCount,
       rejectedCount,
     };
   });
 
   server.post('/sheets/imports', async (request, reply) => {
-    const { file, name, columns } = readImportForm(await readForm(request));
+    const { file, name, columns, requestId } = readImportForm(await readForm(request));
     const workspaceId = await requireWorkspace(request);
     const content = await readFile(file);
     if (columns.some(({ index }) => index >= content.columns.length)) {
       throw new HttpError(400, 'The file changed after the preview. Choose it again.');
     }
-    const id = await importSheet(database, {
+    const { accepted, rejections } = splitRows(content);
+    const result = await importLeads(database, {
       workspaceId,
-      name,
+      requestId,
+      destination: { name },
       fileName: file.name,
-      columns: columns.map((column) => column.name),
-      rows: content.rows
-        .filter(({ reason }) => reason === null)
-        .map(({ values }) => columns.map(({ index }) => values[index] ?? '')),
-      rejections: content.rows.flatMap(({ lineNumber, reason }) =>
-        reason === null ? [] : [{ lineNumber, reason }],
-      ),
+      fileColumns: content.columns,
+      targets: columns.map((column) => ({ kind: 'new', name: column.name })),
+      rows: accepted.map((row) => ({
+        ...row,
+        cells: columns.map(({ index }) => row.original[index] ?? ''),
+      })),
+      rejections,
     });
+    if (result.status !== 'imported') {
+      throw new HttpError(400, 'The request is not valid.');
+    }
     reply.code(201);
-    return { id };
+    return { id: result.listId };
   });
 }

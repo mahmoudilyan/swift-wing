@@ -1,11 +1,8 @@
 import { findWorkspaceSummary } from '@swift-wing/database';
-import type { Database } from '@swift-wing/database';
 import type { FastifyInstance } from 'fastify';
 import { HttpError } from '../http-error.ts';
-import type { RequireWorkspace } from '../require-workspace.ts';
+import type { WorkspaceRouteOptions } from '../require-workspace.ts';
 import { describeWorkspace } from './describe-workspace.ts';
-
-type WorkspaceRouteOptions = { database: Database; requireWorkspace: RequireWorkspace };
 
 export function registerWorkspaceRoutes(
   server: FastifyInstance,

@@ -1,18 +1,132 @@
 import { z } from 'zod';
 import { leadFieldSchema } from './lead-fields.ts';
+import { leadRulesSchema, peopleRulesSchema } from './list-rules.ts';
 import { nameSchema } from './sheet-contract.ts';
+
+export const maximumListLeads = 50_000;
+export const maximumPeopleAdded = 10_000;
+export const personPriceMicros = 1000;
+export const listPageSize = 100;
+export const shownRejections = 100;
+export const leftOutColumn = 'Why it was left out';
 
 export const listSources = ['csv', 'people_search', 'leads'] as const;
 export const listSourceSchema = z.enum(listSources);
 export type ListSource = z.output<typeof listSourceSchema>;
 
+export const listSourceFilters = [...listSources, 'live'] as const;
+export const listRunFilters = ['running', 'paused', 'ended', 'finished', 'not_run'] as const;
+export const listSortKeys = [
+  'name',
+  'source',
+  'leads',
+  'emails',
+  'run',
+  'changed',
+  'credits',
+] as const;
+
+const count = z.number().int().min(0);
+const givenId = z.uuid().toLowerCase();
+
+function readChoices<const Choices extends readonly [string, ...string[]]>(choices: Choices) {
+  const known = z.enum(choices);
+  return z
+    .string()
+    .catch('')
+    .transform((text) =>
+      text.split(',').flatMap((choice) => {
+        const result = known.safeParse(choice);
+        return result.success ? [result.data] : [];
+      }),
+    );
+}
+
+export const listQuerySchema = z.object({
+  q: z.string().trim().max(200).catch(''),
+  source: readChoices(listSourceFilters),
+  run: readChoices(listRunFilters),
+  sort: z.enum(listSortKeys).optional().catch(undefined),
+  direction: z.enum(['asc', 'desc']).optional().catch(undefined),
+  page: z.coerce.number().int().min(1).max(1_000_000).catch(1),
+});
+export type ListQuery = z.output<typeof listQuerySchema>;
+
+const progress = { done: count, total: count };
+export const listActivitySchema = z.discriminatedUnion('state', [
+  z.object({ state: z.enum(['adding', 'running', 'paused', 'ended', 'stopped']), ...progress }),
+  z.object({ state: z.enum(['finished', 'not_run', 'none']) }),
+]);
+export type ListActivity = z.output<typeof listActivitySchema>;
+
+export const listPageSchema = z.object({
+  totalCount: count,
+  matchCount: count,
+  creditsUsedMicros: count,
+  lists: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      source: listSourceSchema,
+      isLive: z.boolean(),
+      leadCount: count,
+      emailCount: count.nullable(),
+      activity: listActivitySchema,
+      changedAt: z.iso.datetime(),
+      spentMicros: count,
+    }),
+  ),
+});
+export type ListPage = z.output<typeof listPageSchema>;
+
+export const listBuildSchema = z.object({
+  status: z.enum(['running', 'finished', 'failed', 'cancelled']),
+  addedCount: count,
+  requestedCount: count,
+});
+export type ListBuild = z.output<typeof listBuildSchema>;
+
 export const columnTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('field'), field: leadFieldSchema }),
   z.object({ kind: z.literal('name_part'), part: z.enum(['first', 'last']) }),
-  z.object({ kind: z.literal('column'), columnId: z.uuid() }),
+  z.object({ kind: z.literal('column'), columnId: givenId }),
   z.object({ kind: z.literal('new'), name: nameSchema }),
 ]);
 export type ColumnTarget = z.output<typeof columnTargetSchema>;
+
+export const importCheckSchema = z.object({
+  rowCount: count,
+  columns: z.array(
+    z.object({
+      index: count,
+      header: z.string(),
+      example: z.string(),
+      target: columnTargetSchema.nullable(),
+    }),
+  ),
+});
+export type ImportCheck = z.output<typeof importCheckSchema>;
+
+export const importColumnSchema = z.object({ index: count, target: columnTargetSchema });
+export type ImportColumn = z.output<typeof importColumnSchema>;
+
+export const importResultSchema = z.object({
+  listId: z.uuid(),
+  listName: z.string(),
+  fileName: z.string(),
+  importedCount: count,
+  rejectedCount: count,
+  canDownload: z.boolean(),
+  rejections: z.array(z.object({ lineNumber: count, summary: z.string(), reason: z.string() })),
+});
+export type ImportResult = z.output<typeof importResultSchema>;
+
+export const leftOutRowsSchema = z.object({
+  fileName: z.string(),
+  columns: z.array(z.string()),
+  rows: z.array(z.array(z.string())),
+});
+export type LeftOutRows = z.output<typeof leftOutRowsSchema>;
 
 export const foundPersonSchema = z.object({
   name: z.string(),
@@ -29,3 +143,70 @@ export const searchAdviceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.enum(['none', 'only_rule']) }),
 ]);
 export type SearchAdvice = z.output<typeof searchAdviceSchema>;
+
+const preview = {
+  matchCount: count,
+  isExact: z.boolean(),
+  people: z.array(foundPersonSchema.pick({ name: true, jobTitle: true, company: true })),
+  advice: searchAdviceSchema.nullable(),
+};
+export const searchPreviewSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('counting'), id: z.uuid() }),
+  z.object({ status: z.literal('failed'), id: z.uuid() }),
+  z.object({ status: z.literal('done'), id: z.uuid(), ...preview }),
+]);
+export type SearchPreview = z.output<typeof searchPreviewSchema>;
+
+export const leadPreviewSchema = z.object({ totalCount: count, ...preview });
+export type LeadPreview = z.output<typeof leadPreviewSchema>;
+
+const leaveOut = { leaveOutKnown: z.boolean(), leaveOutDoNotContact: z.boolean() };
+export const peopleSearchRequestSchema = z.object({ rules: peopleRulesSchema, ...leaveOut });
+export const leadPreviewRequestSchema = z.object({ rules: leadRulesSchema });
+
+const addedPeople = {
+  requestId: givenId,
+  rules: peopleRulesSchema,
+  ...leaveOut,
+  peopleCount: z.number().int().min(1).max(maximumPeopleAdded),
+};
+export const addPeopleSchema = z.object(addedPeople);
+export type AddPeople = z.output<typeof addPeopleSchema>;
+
+export const createListSchema = z.discriminatedUnion('source', [
+  z.object({ source: z.literal('people_search'), name: nameSchema, ...addedPeople }),
+  z.object({
+    source: z.literal('leads'),
+    requestId: givenId,
+    name: nameSchema,
+    rules: leadRulesSchema,
+    isLive: z.boolean(),
+  }),
+]);
+export type CreateList = z.output<typeof createListSchema>;
+
+export const createEmptyListSchema = z.object({
+  source: z.undefined().optional(),
+  requestId: givenId.optional(),
+  name: nameSchema,
+});
+
+export const createdSchema = z.object({ id: z.uuid() });
+
+const listName = z.object({ id: z.uuid(), name: z.string() });
+export const listBuilderSchema = z.object({
+  peopleCount: count,
+  listCount: count,
+  doNotContactCount: count,
+  lists: z.array(listName),
+  industries: z.array(z.string()),
+  creditsLeft: count.nullable(),
+  into: listName.nullable(),
+});
+export type ListBuilder = z.output<typeof listBuilderSchema>;
+
+export const doNotContactRequestSchema = z.object({
+  listId: givenId,
+  leadIds: z.array(givenId).min(1).max(1000),
+});
+export const doNotContactAnswerSchema = z.object({ leadCount: count });

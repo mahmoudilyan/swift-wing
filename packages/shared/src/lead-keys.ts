@@ -14,7 +14,7 @@ export type LeadKey = { kind: LeadKeyKind; key: string };
 export type LeadValues = Partial<Record<LeadField, string | null>>;
 
 const longestKey = 500;
-const strongKinds: readonly LeadKeyKind[] = ['linkedin', 'email'];
+export const strongKeyKinds: readonly LeadKeyKind[] = ['linkedin', 'email'];
 
 function readFilled(value: string | null | undefined) {
   return value === null || value === undefined || isBlank(value) ? '' : value;
@@ -39,10 +39,10 @@ export function areSamePerson(left: readonly LeadKey[], right: readonly LeadKey[
   const shared = left.filter(({ kind, key }) =>
     right.some((other) => other.kind === kind && other.key === key),
   );
-  if (shared.some(({ kind }) => strongKinds.includes(kind))) {
+  if (shared.some(({ kind }) => strongKeyKinds.includes(kind))) {
     return true;
   }
-  const disagrees = strongKinds.some((strong) =>
+  const disagrees = strongKeyKinds.some((strong) =>
     [left, right].every((keys) => keys.some(({ kind }) => kind === strong)),
   );
   return shared.length > 0 && !disagrees;

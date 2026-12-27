@@ -1,0 +1,72 @@
+import type { ListBuild } from '@swift-wing/shared';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import type { Database, Transaction } from '../create-database.ts';
+import { listBuilds, sheets } from '../schema/index.ts';
+import { settleSearchCredits } from './credits.ts';
+import { lockUsage } from './usage.ts';
+
+export type OpenBuild = {
+  id: string;
+  workspaceId: string;
+  usageMonth: string;
+  reservedMicros: number;
+};
+
+export async function closeBuild(
+  transaction: Transaction,
+  { id, workspaceId, usageMonth: month, reservedMicros }: OpenBuild,
+  status: 'finished' | 'failed' | 'cancelled',
+) {
+  await transaction
+    .update(listBuilds)
+    .set({ status, reservedMicros: 0, finishedAt: sql`clock_timestamp()` })
+    .where(eq(listBuilds.id, id));
+  await settleSearchCredits(transaction, {
+    workspaceId,
+    month,
+    releasedMicros: reservedMicros,
+    spentMicros: 0,
+  });
+}
+
+export async function cancelSheetBuild(
+  transaction: Transaction,
+  { workspaceId, sheetId }: { workspaceId: string; sheetId: string },
+) {
+  const selectRunning = () =>
+    transaction
+      .select({
+        id: listBuilds.id,
+        usageMonth: listBuilds.usageMonth,
+        reservedMicros: listBuilds.reservedMicros,
+      })
+      .from(listBuilds)
+      .where(and(eq(listBuilds.sheetId, sheetId), eq(listBuilds.status, 'running')));
+  const [seen] = await selectRunning();
+  if (seen === undefined) {
+    return;
+  }
+  await lockUsage(transaction, { workspaceId, month: seen.usageMonth });
+  const [build] = await selectRunning().for('update');
+  if (build !== undefined) {
+    await closeBuild(transaction, { ...build, workspaceId }, 'cancelled');
+  }
+}
+
+export async function findListBuild(
+  database: Pick<Database, 'select'>,
+  { workspaceId, sheetId }: { workspaceId: string; sheetId: string },
+): Promise<ListBuild | null> {
+  const [build] = await database
+    .select({
+      status: listBuilds.status,
+      addedCount: listBuilds.addedCount,
+      requestedCount: listBuilds.requestedCount,
+    })
+    .from(listBuilds)
+    .innerJoin(sheets, eq(sheets.id, listBuilds.sheetId))
+    .where(and(eq(listBuilds.sheetId, sheetId), eq(sheets.workspaceId, workspaceId)))
+    .orderBy(desc(listBuilds.createdAt), desc(listBuilds.id))
+    .limit(1);
+  return build ?? null;
+}

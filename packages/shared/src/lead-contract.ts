@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { leadFieldSchema, lookupOutputSchema } from './lead-fields.ts';
 import { leadSelectionSchema, longestCellValue } from './lead-view.ts';
-import { listSourceSchema } from './list-contract.ts';
+import { listBuildSchema, listSourceSchema } from './list-contract.ts';
 import { runBarSchema, runLimitSchema, usageSchema } from './run-contract.ts';
 import { nameSchema } from './sheet-contract.ts';
 
@@ -57,17 +57,9 @@ export const listColumnSchema = z.object({
   progress: columnProgressSchema.nullable(),
 });
 
-export const listBuildSchema = z
-  .object({
-    status: z.enum(['running', 'finished', 'failed', 'cancelled']),
-    addedCount: count,
-    requestedCount: count,
-  })
-  .nullable();
-
 const listState = {
   leadCount: count,
-  build: listBuildSchema,
+  build: listBuildSchema.nullable(),
   columns: z.array(listColumnSchema),
   runBar: runBarSchema,
   usage: usageSchema,
@@ -169,7 +161,6 @@ export type LeadCell = z.output<typeof cellSchema>;
 export type Lead = z.output<typeof leadSchema>;
 export type ColumnProgress = z.output<typeof columnProgressSchema>;
 export type ListColumn = z.output<typeof listColumnSchema>;
-export type ListBuild = z.output<typeof listBuildSchema>;
 export type ListHead = z.output<typeof listHeadSchema>;
 export type LeadPage = z.output<typeof leadPageSchema>;
 export type LiveLeads = z.output<typeof liveLeadsSchema>;

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createDatabase, migrateDatabase } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
 import {
@@ -239,5 +240,23 @@ describe('access', () => {
 
   test('needs an organization', async () => {
     expect((await get(createToken(), '/sheets')).status).toBe(403);
+  });
+});
+
+test('serves the routes of lists on the same terms, even while nothing works in the background', async () => {
+  const token = createOrganization();
+  const columns = JSON.stringify([
+    { index: 0, target: { kind: 'field', field: 'name' } },
+    { index: 1, target: { kind: 'field', field: 'company' } },
+  ]);
+  const fields = { requestId: randomUUID(), name: 'Leads', columns };
+
+  expect((await fetch(`${address}/lists`)).status).toBe(401);
+  expect((await get(createToken(), '/lists')).status).toBe(403);
+  expect((await post(token, '/imports/check', createForm(leads))).status).toBe(200);
+  expect((await post(token, '/imports', createForm(leads, fields))).status).toBe(201);
+  expect(await (await get(token, '/lists')).json()).toMatchObject({
+    totalCount: 1,
+    lists: [{ name: 'Leads', leadCount: 11 }],
   });
 });

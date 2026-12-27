@@ -6,7 +6,6 @@ import {
   beginRun,
   ensureEnrichmentColumn,
   ensureWorkspace,
-  importSheet,
   listLiveColumns,
   reserveLookup,
   saveAttemptOutcome,
@@ -16,6 +15,7 @@ import {
   takeRows,
 } from '../src/index.ts';
 import { sheetRows, sheets, workspaces } from '../src/schema/index.ts';
+import { importTestFile, toRows } from './import-file.ts';
 
 type EnrichedListOptions = {
   leads?: readonly (readonly [name: string, company: string])[];
@@ -61,13 +61,10 @@ async function importLeads(
   workspaceId: string,
   leads: readonly (readonly string[])[],
 ) {
-  const sheetId = await importSheet(database, {
+  const { listId: sheetId } = await importTestFile(database, {
     workspaceId,
     name: 'Clinic owners',
-    fileName: 'leads.csv',
-    columns: ['Name', 'Company'],
-    rows: leads.map((lead) => [...lead]),
-    rejections: [],
+    rows: toRows(leads),
   });
   const [name, company] = await listLiveColumns(database, sheetId);
   if (name === undefined || company === undefined) {
