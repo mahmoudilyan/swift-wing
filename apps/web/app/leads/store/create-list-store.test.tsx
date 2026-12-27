@@ -217,6 +217,49 @@ test('shows an edit at once and an older answer never brings the old value back'
   expect(store.getState().head.leadCount).toBe(501);
 });
 
+test('saves the edits of a lead one after another, so a slow answer never undoes a later one', async () => {
+  const first = hold<{ value: { lead: Lead } }>();
+  const answers = [
+    first.promise,
+    Promise.resolve({ value: { lead: makeLead(0, { values: { 1: 'Ada', 3: 'ada@b.co' } }) } }),
+  ];
+  const saveCell = vi.fn<ListApi['saveCell']>(() => answers.shift() ?? first.promise);
+  const { store } = openStore({ saveCell });
+  const leadId = idOf(1, 1);
+  const saves = [
+    store.saveCell({ leadId, columnId: nameColumn, value: 'Ada' }),
+    store.saveCell({ leadId, columnId: emailColumn, value: 'ada@b.co' }),
+  ];
+  await vi.advanceTimersByTimeAsync(0);
+  first.resolve({ value: { lead: makeLead(0, { values: { 1: 'Ada' } }) } });
+
+  expect(await Promise.all(saves)).toEqual([true, true]);
+  expect(saveCell.mock.calls.map(([{ value }]) => value)).toEqual(['Ada', 'ada@b.co']);
+  expect(findLeadAt(store.getState(), 0)?.values).toEqual({ 1: 'Ada', 3: 'ada@b.co' });
+  expect(store.getState().drafts.size).toBe(0);
+});
+
+test('keeps the order of several edits of one cell, also after one failed', async () => {
+  const first = hold<Awaited<ReturnType<ListApi['saveCell']>>>();
+  const saveCell = vi.fn<ListApi['saveCell']>(({ value }) =>
+    value === 'A'
+      ? first.promise
+      : Promise.resolve({ value: { lead: makeLead(0, { values: { 1: value } }) } }),
+  );
+  const { store } = openStore({ saveCell });
+  const save = (value: string) =>
+    store.saveCell({ leadId: idOf(1, 1), columnId: nameColumn, value });
+  const saves = [save('A'), save('Ad'), save('Ada')];
+  await vi.advanceTimersByTimeAsync(0);
+  expect(saveCell).toHaveBeenCalledTimes(1);
+  first.resolve({ error: 'down' });
+  await Promise.all(saves);
+
+  expect(saveCell.mock.calls.map(([{ value }]) => value)).toEqual(['A', 'Ad', 'Ada']);
+  expect(findLeadAt(store.getState(), 0)?.values).toEqual({ 1: 'Ada' });
+  expect(store.getState().drafts.size).toBe(0);
+});
+
 test('keeps a value that was not saved, with the reason, until it is saved or dropped', async () => {
   let isDown = true;
   const lead: Lead = makeLead(0, { values: { 3: 'ada@example.com' } });
