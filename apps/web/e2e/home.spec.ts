@@ -72,10 +72,13 @@ test('links to the source and its license', async ({ page }) => {
   );
 });
 
-test('the header and footer lead to the sections', async ({ page }) => {
+test('the header and footer lead to the sections', async ({ page, isMobile }) => {
   await page.goto('/');
+  await expect(findMain(page).getByRole('link', { name: 'Features' })).toBeVisible({
+    visible: !isMobile,
+  });
 
-  for (const navigation of ['Main', 'Footer']) {
+  for (const navigation of isMobile ? ['Footer'] : ['Main', 'Footer']) {
     for (const { link, heading } of [
       { link: 'Features', heading: 'Built for the run that goes wrong' },
       { link: 'Solutions', heading: 'Watch a list finish itself' },

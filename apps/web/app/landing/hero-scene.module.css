@@ -36,7 +36,8 @@
   width: calc(1300 * var(--u));
   height: calc(196 * var(--u));
   background-color: var(--sw-color-night);
-  box-shadow: calc(-8 * var(--u)) calc(40 * var(--u)) calc(40 * var(--u)) rgb(11 34 57 / 30%);
+  box-shadow: calc(-8 * var(--u)) calc(40 * var(--u)) calc(40 * var(--u))
+    color-mix(in srgb, var(--sw-color-night) 30%, transparent);
 }
 
 .sheet {
@@ -50,7 +51,8 @@
   width: calc(1240 * var(--u));
   height: calc(356 * var(--u));
   background-color: var(--sw-color-paper);
-  box-shadow: calc(-10 * var(--u)) calc(60 * var(--u)) calc(44 * var(--u)) rgb(11 34 57 / 35%);
+  box-shadow: calc(-10 * var(--u)) calc(60 * var(--u)) calc(44 * var(--u))
+    color-mix(in srgb, var(--sw-color-night) 35%, transparent);
 }
 
 .cards {
@@ -153,7 +155,8 @@
   left: 0;
   width: calc(300 * var(--u));
   height: calc(92 * var(--u));
-  box-shadow: calc(-6 * var(--u)) calc(34 * var(--u)) calc(26 * var(--u)) rgb(11 34 57 / 28%);
+  box-shadow: calc(-6 * var(--u)) calc(34 * var(--u)) calc(26 * var(--u))
+    color-mix(in srgb, var(--sw-color-night) 28%, transparent);
   transform: translate(
     calc((var(--from-x) + var(--move-x) * var(--p)) * var(--u)),
     calc(var(--from-y) * (1 - var(--p)) * var(--u))
