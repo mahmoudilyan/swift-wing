@@ -152,12 +152,15 @@ test('asking for less motion releases both sections without a reload', async ({ 
   await expect(hero.locator('> div')).toHaveCSS('position', 'static');
 });
 
-test('every stop meets WCAG 2.2 AA', async ({ page }) => {
+test('every hero stop meets WCAG 2.2 AA', async ({ page }) => {
   for (const top of [0, 675, 1350]) {
     await scrollTo(page, top);
     await waitForFades(page);
     expect(await findWcagViolations(page)).toEqual([]);
   }
+});
+
+test('every step of how it works meets WCAG 2.2 AA', async ({ page }) => {
   for (const progress of [0.05, 0.3, 0.55, 0.8]) {
     await scrollThrough(page, howItWorks, progress);
     await waitForFades(page);
