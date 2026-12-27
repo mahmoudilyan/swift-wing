@@ -1,0 +1,2 @@
+ALTER TABLE "sheet_stats" ADD COLUMN "synced_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "events_caused" ON "events" USING btree ("workspace_id","occurred_at") WHERE "events"."depth" > 0;

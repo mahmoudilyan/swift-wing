@@ -4,6 +4,8 @@ import { and, countDistinct, eq, isNull, max, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { leads, liveListLeads, sheetRows, sheets } from '../schema/index.ts';
 import { recordEvents } from './events.ts';
+import type { EventCause } from './events.ts';
+import { findListCauses, markCausesRead } from './find-list-causes.ts';
 import { findLiveChanges } from './find-live-changes.ts';
 import type { LiveChange, LiveList } from './find-live-changes.ts';
 import { isOneOf, splitIntoBatches } from './id-lists.ts';
@@ -143,6 +145,25 @@ async function addMembers(
   return rowIds;
 }
 
+function groupByCause(
+  joining: readonly SourceLead[],
+  rowIds: readonly string[],
+  causes: ReadonlyMap<string, EventCause>,
+) {
+  const groups = new Map<string, { cause: EventCause | undefined; rowIds: string[] }>();
+  for (const [index, { leadId, personId }] of joining.entries()) {
+    const rowId = rowIds[index];
+    const cause = causes.get(leadId) ?? causes.get(personId);
+    const key = JSON.stringify(cause ?? null);
+    const group = groups.get(key) ?? { cause, rowIds: [] };
+    if (rowId !== undefined) {
+      group.rowIds.push(rowId);
+    }
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
 async function applyRules(transaction: Transaction, list: LiveList & { isLive: boolean }) {
   const { sheetId, workspaceId } = list;
   const fieldKeys = readFieldKeys(await listColumns(transaction, sheetId));
@@ -154,9 +175,16 @@ async function applyRules(transaction: Transaction, list: LiveList & { isLive: b
   await removeMembers(transaction, leavingRowIds);
   await updateMembers(transaction, kept);
   const joinedRowIds = await addMembers(transaction, list, joining);
+  const causes = await findListCauses(transaction, { workspaceId, sheetId, joining });
   await recordEvents(transaction, [
     { kind: 'lead_left_list', workspaceId, sheetId, rowIds: leavingRowIds },
-    { kind: 'lead_joined_list', workspaceId, sheetId, rowIds: joinedRowIds },
+    ...groupByCause(joining, joinedRowIds, causes).map(({ cause, rowIds }) => ({
+      kind: 'lead_joined_list' as const,
+      workspaceId,
+      sheetId,
+      rowIds,
+      ...(cause === undefined ? {} : { cause }),
+    })),
   ]);
   await refreshSheetStats(transaction, { sheetId });
   return true;
@@ -177,6 +205,7 @@ export async function syncLiveLists(transaction: Transaction, workspaceId: strin
       (await applyRules(transaction, { sheetId, workspaceId, rules, isLive: true }));
     changedCount += isChanged ? 1 : 0;
   }
+  await markCausesRead(transaction, workspaceId);
   return changedCount;
 }
 

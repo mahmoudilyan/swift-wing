@@ -132,6 +132,7 @@ export const sheetStats = pgTable('sheet_stats', {
   leadCount: integer().notNull(),
   emailCount: integer(),
   changedAt: instant().notNull(),
+  syncedAt: instant(),
 });
 
 export const liveListLeads = pgTable(
