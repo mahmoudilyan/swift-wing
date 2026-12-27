@@ -12,6 +12,7 @@ import { loadFromApi, requireToken, submitToApi, writeJson } from '../../call-ap
 import { catchSendFailure } from '../../catch-send-failure.ts';
 import { AccountChooser, FailedChooser, LoadingChooser } from '../../connect/account-chooser.tsx';
 import { addToAddress, findParentAddress } from '../../connect/sign-in-end.ts';
+import { signInPath } from '../../connect/sign-in-path.server.ts';
 import type { PageHandle } from '../../shell/read-page-frame.ts';
 import type { Route } from './+types/choose-account';
 
@@ -28,7 +29,7 @@ export async function loader(args: Route.LoaderArgs) {
   const answer = submitToApi(args, {
     failure: 'We could not load the accounts. Try again.',
     method: 'GET',
-    path: `/connections/sign-ins/${args.params.signInId}/accounts`,
+    path: signInPath(args.params.signInId, 'accounts'),
     schema: signInAccountsSchema,
   });
   return { answer };
@@ -53,11 +54,10 @@ export async function action(args: Route.ActionArgs) {
   const { params, request, url } = args;
   const parent = findParentAddress(url);
   const form = await request.formData();
-  const signIn = `/connections/sign-ins/${params.signInId}`;
   if (form.get('intent') === 'cancel') {
     await submitToApi(args, {
       failure: 'The sign-in was not given back',
-      path: `${signIn}/cancel`,
+      path: signInPath(params.signInId, 'cancel'),
       schema: z.undefined(),
     });
     return redirect(parent);
@@ -69,7 +69,7 @@ export async function action(args: Route.ActionArgs) {
   }
   const { error, value } = await submitToApi(args, {
     failure: chooseFailure,
-    path: `${signIn}/account`,
+    path: signInPath(params.signInId, 'account'),
     schema: chosenAccountSchema,
     init: writeJson(choice),
   });

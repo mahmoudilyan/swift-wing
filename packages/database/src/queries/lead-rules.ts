@@ -51,15 +51,22 @@ function unlessTrue(condition: SQL) {
 }
 
 function matchesText(field: TextField, { operator, values }: Rule): SQL | undefined {
-  const conditions: Partial<Record<RuleOperator, () => SQL>> = {
-    any_of: () => isAnyOf(field, values),
-    none_of: () => unlessTrue(isAnyOf(field, values)),
-    contains: () => containsAny(field, values),
-    not_contains: () => unlessTrue(containsAny(field, values)),
-    is_empty: () => isNull(textColumns[field]),
-    is_not_empty: () => isNotNull(textColumns[field]),
-  };
-  return conditions[operator]?.();
+  switch (operator) {
+    case 'any_of':
+      return isAnyOf(field, values);
+    case 'none_of':
+      return unlessTrue(isAnyOf(field, values));
+    case 'contains':
+      return containsAny(field, values);
+    case 'not_contains':
+      return unlessTrue(containsAny(field, values));
+    case 'is_empty':
+      return isNull(textColumns[field]);
+    case 'is_not_empty':
+      return isNotNull(textColumns[field]);
+    default:
+      return undefined;
+  }
 }
 
 function matchesSize({ operator, from = 0, to = 0 }: Rule): SQL | undefined {

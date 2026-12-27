@@ -1,27 +1,31 @@
 export type Form = { [key: string]: Form | string | undefined };
 
-function isUnsafe(key: string) {
-  return key === '__proto__' || key === 'constructor' || key === 'prototype';
+type Fields = Map<string, Fields | string>;
+
+function openLevel(fields: Fields, key: string): Fields {
+  const existing = fields.get(key);
+  if (typeof existing === 'object') {
+    return existing;
+  }
+  const level: Fields = new Map();
+  fields.set(key, level);
+  return level;
+}
+
+function toForm(fields: Fields): Form {
+  return Object.fromEntries(
+    [...fields].map(([key, value]) => [key, typeof value === 'string' ? value : toForm(value)]),
+  );
 }
 
 export function parseForm(text: string): Form {
-  const form: Form = {};
+  const form: Fields = new Map();
   for (const [name, value] of new URLSearchParams(text)) {
     const keys = name.replaceAll(']', '').split('[');
-    if (keys.some((key) => isUnsafe(key))) {
-      continue;
-    }
     const last = keys.pop() ?? '';
-    let level = form;
-    for (const key of keys) {
-      const existing = level[key];
-      const next: Form = typeof existing === 'object' ? existing : {};
-      level[key] = next;
-      level = next;
-    }
-    level[last] = value;
+    keys.reduce(openLevel, form).set(last, value);
   }
-  return form;
+  return toForm(form);
 }
 
 export function readText(form: Form | undefined, ...path: string[]) {

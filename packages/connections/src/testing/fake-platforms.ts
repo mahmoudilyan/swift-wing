@@ -210,10 +210,14 @@ export async function startFakePlatforms({
     stop: server.stop,
 
     changeSignIn: (platform: PlatformName, change: Partial<FakeSignIn>) => {
-      Object.assign(signInRules[platform], change);
+      for (const name of platformNames.filter((known) => known === platform)) {
+        Object.assign(signInRules[name], change);
+      }
     },
     changeTokens: (platform: PlatformName, change: Partial<FakeTokenRules>) => {
-      Object.assign(tokenRules[platform], change);
+      for (const name of platformNames.filter((known) => known === platform)) {
+        Object.assign(tokenRules[name], change);
+      }
     },
     endAccessTokens: (platform: PlatformName) => {
       signIns[platform].endAccessTokens();

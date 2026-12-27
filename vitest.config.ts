@@ -15,6 +15,7 @@ const databaseTests = [
   'apps/api/src/lists/list-routes.test.ts',
   'apps/api/src/people/**/*.test.ts',
   'apps/api/src/workspaces/**/*.test.ts',
+  'apps/api/src/tenant-separation.test.ts',
   'packages/workflows/src/runs/**/*.test.ts',
   'apps/worker/src/{hide-activity-values,main}.test.ts',
   'packages/workflows/src/{lead-index,list-build,people-search}.test.ts',

@@ -25,7 +25,7 @@ function ContactButtons({ detail: { lead } }: Pick<PhoneLeadProps, 'detail'>) {
         component="a"
         {...(email === ''
           ? {}
-          : { href: `mailto:${encodeURIComponent(email).replace('%40', '@')}` })}
+          : { href: `mailto:${encodeURIComponent(email).replaceAll('%40', '@')}` })}
         variant="primary"
         size="form"
         icon="mail"

@@ -12,6 +12,9 @@ allowBuilds:
   cpu-features: false
   ssh2: false
 
+overrides:
+  '@esbuild-kit/core-utils>esbuild': ^0.25.12
+
 catalog:
   '@axe-core/playwright': ^4.14.1
   '@clerk/backend': ^3.41.0

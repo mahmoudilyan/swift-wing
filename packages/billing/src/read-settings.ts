@@ -1,4 +1,4 @@
-import { parseEnvironment } from '@swift-wing/shared';
+import { parseEnvironment, withoutEndSlashes } from '@swift-wing/shared';
 import { z } from 'zod';
 import type { Plans } from './plans.ts';
 import { plansTextSchema } from './plans.ts';
@@ -63,7 +63,7 @@ function readShared(environment: NodeJS.ProcessEnv, stripeNames: readonly Stripe
   if (APP_URL === undefined && (hasStripe || hasEmail)) {
     throw new Error('Invalid environment\nAPP_URL is needed for payments and emails');
   }
-  const appUrl = APP_URL?.replace(/\/+$/, '');
+  const appUrl = APP_URL === undefined ? undefined : withoutEndSlashes(APP_URL);
   const email =
     appUrl === undefined || EMAIL_FROM === undefined || SMTP_URL === undefined
       ? null

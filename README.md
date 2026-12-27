@@ -134,6 +134,10 @@ The `.env.example` files list every required setting. These ones have effects wo
 | `CONNECTION_KEY`, platform keys    | `apps/api`, `apps/worker`                      | See [Connected accounts](#connected-accounts).                                                                                                                                                                   |
 | `AUTOMATION_*`                     | `apps/api`, `apps/worker`                      | See [Webhooks of workflows](#webhooks-of-workflows).                                                                                                                                                             |
 
+### Behind a proxy
+
+If a proxy adds HTTPS in front of the web app, set `APP_URL` to the public address. The web app then tells browsers to use only HTTPS for it. The web app refuses forms sent from other websites, requests over 5 MB and imports over 26 MB, so the proxy has to allow 26 MB.
+
 ## Plans and payments
 
 Swiftwing sells plans and extra credits through [Stripe](https://stripe.com). This is optional: without the Stripe settings nothing about paying is shown, and every workspace gets its monthly allowance.

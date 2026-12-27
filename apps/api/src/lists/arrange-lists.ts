@@ -34,20 +34,29 @@ function rankSource({ source, isLive }: ListSummary) {
   return listSources.indexOf(source) + (isLive ? 1 : 0);
 }
 
-const orders: Record<SortKey, Order> = {
-  name: (left, right) => names.compare(left.name, right.name),
-  source: (left, right) => rankSource(left) - rankSource(right),
-  leads: (left, right) => left.leadCount - right.leadCount,
-  emails: (left, right) => (left.emailCount ?? -1) - (right.emailCount ?? -1),
-  run: (left, right) => stateRanks[left.state] - stateRanks[right.state],
-  changed: (left, right) => left.changedAt.getTime() - right.changedAt.getTime(),
-  credits: (left, right) => left.spentMicros - right.spentMicros,
-};
+function compareBy(sort: SortKey, left: ListSummary, right: ListSummary) {
+  switch (sort) {
+    case 'name':
+      return names.compare(left.name, right.name);
+    case 'source':
+      return rankSource(left) - rankSource(right);
+    case 'leads':
+      return left.leadCount - right.leadCount;
+    case 'emails':
+      return (left.emailCount ?? -1) - (right.emailCount ?? -1);
+    case 'run':
+      return stateRanks[left.state] - stateRanks[right.state];
+    case 'changed':
+      return left.changedAt.getTime() - right.changedAt.getTime();
+    case 'credits':
+      return left.spentMicros - right.spentMicros;
+  }
+}
 
 const risingKeys: readonly SortKey[] = ['name', 'source'];
 
 function newestFirst(left: ListSummary, right: ListSummary) {
-  return orders.changed(right, left) || (left.id < right.id ? -1 : 1);
+  return compareBy('changed', right, left) || (left.id < right.id ? -1 : 1);
 }
 
 function liveLast(left: ListSummary, right: ListSummary) {
@@ -59,8 +68,7 @@ function chooseOrder({ sort, direction }: ListQuery): Order {
     return liveLast;
   }
   const isRising = (direction ?? (risingKeys.includes(sort) ? 'asc' : 'desc')) === 'asc';
-  const order = orders[sort];
-  return isRising ? order : (left, right) => order(right, left);
+  return (left, right) => (isRising ? compareBy(sort, left, right) : compareBy(sort, right, left));
 }
 
 function matchesName(name: string, search: string) {
