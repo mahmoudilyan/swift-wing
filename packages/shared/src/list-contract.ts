@@ -84,6 +84,7 @@ export const listBuildSchema = z.object({
   status: z.enum(['running', 'finished', 'failed', 'cancelled']),
   addedCount: count,
   requestedCount: count,
+  finishedAt: z.iso.datetime().nullable().default(null),
   companies: z
     .object({
       checkedCount: count,

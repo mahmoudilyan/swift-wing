@@ -1,6 +1,8 @@
 import type { ListBuilder } from '@swift-wing/shared';
 import { useCallback, useReducer, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { readSource, writeSource } from '../read-source.ts';
+import type { LeadSource } from '../read-source.ts';
 import { useDataSource } from '../../shell/data-source.tsx';
 import { askAbout, changeBuilder, readAmount, startBuilder } from './builder-state.ts';
 import type { BuilderAction, BuilderState } from './builder-state.ts';
@@ -57,10 +59,12 @@ export function useBuilder(builder: ListBuilder) {
   const [state, dispatch] = useReducer(changeBuilder, undefined, startBuilder);
   const [attempt, setAttempt] = useState(0);
   const isOff = useDataSource().mode === 'off';
-  const source: PeopleSource =
-    builder.into === null && parameters.get('source') === 'leads' ? 'leads' : 'people';
+  const chosen = readSource(parameters, builder.into !== null);
+  const source: PeopleSource = chosen === 'leads' ? 'leads' : 'people';
   const isBlocked = source === 'people' ? isOff : builder.peopleCount === 0;
-  const { state: matchState, askAgain } = useMatch(isBlocked ? null : askAbout(state, source));
+  const { state: matchState, askAgain } = useMatch(
+    isBlocked || chosen === 'companies' ? null : askAbout(state, source),
+  );
   const match = findMatch(matchState);
   const rules = state.rules[source];
   const advice =
@@ -96,9 +100,9 @@ export function useBuilder(builder: ListBuilder) {
     },
     source,
     state,
-    chooseSource: (chosen: PeopleSource) => {
+    chooseSource: (next: LeadSource) => {
       setAttempt(0);
-      setParameters(chosen === 'leads' ? { source: 'leads' } : {}, {
+      setParameters(writeSource(next), {
         defaultShouldRevalidate: false,
         preventScrollReset: true,
         replace: true,

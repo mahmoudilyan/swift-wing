@@ -63,6 +63,7 @@ export async function findListBuild(
       kind: listBuilds.kind,
       addedCount: listBuilds.addedCount,
       requestedCount: listBuilds.requestedCount,
+      finishedAt: listBuilds.finishedAt,
       checkedCount: listBuilds.checkedCount,
       goneCount: listBuilds.goneCount,
       outsideCount: listBuilds.outsideCount,
@@ -78,11 +79,12 @@ export async function findListBuild(
   if (found === undefined) {
     return null;
   }
-  const { status, kind, addedCount, requestedCount, ...companies } = found;
+  const { status, kind, addedCount, requestedCount, finishedAt, ...companies } = found;
   return {
     status,
     addedCount,
     requestedCount,
+    finishedAt: finishedAt?.toISOString() ?? null,
     companies: kind === 'companies' ? companies : null,
   };
 }

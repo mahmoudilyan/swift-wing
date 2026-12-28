@@ -20,7 +20,10 @@ const settled = {
   not_run: { status: 'none', words: 'Not run' },
 } as const satisfies Record<string, { status: BadgeStatus; words: string }>;
 
-export function describeActivity(activity: ListActivity): {
+export function describeActivity(
+  activity: ListActivity,
+  source?: ListEntry['source'],
+): {
   status: BadgeStatus;
   words: string;
 } | null {
@@ -31,7 +34,9 @@ export function describeActivity(activity: ListActivity): {
     case 'not_run':
       return settled[activity.state];
     default: {
-      const { status, words } = goingOn[activity.state];
+      const { status, words: usual } = goingOn[activity.state];
+      const isCompanies = activity.state === 'adding' && source === 'technology';
+      const words = isCompanies ? 'Adding companies,' : usual;
       const progress = `${formatNumber(activity.done)} of ${formatNumber(activity.total)}`;
       return { status, words: `${words} ${progress}` };
     }
