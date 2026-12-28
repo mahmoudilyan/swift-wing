@@ -75,9 +75,11 @@ export default [
         route('buy', 'routes/settings/buy-credits.tsx'),
         route('change/:planKey', 'routes/settings/change-plan.tsx'),
       ]),
-      route('settings/connected-accounts', 'routes/settings/connected-accounts.tsx', [
+      route('settings/integrations', 'routes/settings/integrations.tsx', [
         route('connect/:signInId', accountChooser, { id: 'choose-account-in-settings' }),
+        route(':integration', 'routes/settings/integration.tsx'),
       ]),
+      route('settings/connected-accounts/*', 'routes/settings/connected-accounts.ts'),
       route('settings/plan/invoices/:paymentId', 'routes/settings/invoice-file.ts'),
     ]),
   ]),

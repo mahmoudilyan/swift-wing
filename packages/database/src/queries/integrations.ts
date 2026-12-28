@@ -1,8 +1,9 @@
 import { integrationActivitySchema, integrationUseSchema } from '@swift-wing/shared';
-import type { IntegrationActivity, IntegrationUse } from '@swift-wing/shared';
-import { sql } from 'drizzle-orm';
+import type { IntegrationActivity, IntegrationSite, IntegrationUse } from '@swift-wing/shared';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../create-database.ts';
+import { sites } from '../schema/index.ts';
 
 type Reader = Pick<Database, 'execute'>;
 type Owner = { workspaceId: string };
@@ -134,4 +135,16 @@ export async function listIntegrationActivity(
     order by 1
   `);
   return activitySchema.parse(rows);
+}
+
+export async function listIntegrationSites(
+  database: Pick<Database, 'select'>,
+  { workspaceId }: Owner,
+): Promise<IntegrationSite[]> {
+  const found = await database
+    .select({ id: sites.id, domain: sites.domain, lastVisitAt: sites.lastVisitAt })
+    .from(sites)
+    .where(and(eq(sites.workspaceId, workspaceId), isNull(sites.deletedAt)))
+    .orderBy(asc(sites.domain));
+  return found.map((site) => ({ ...site, lastVisitAt: site.lastVisitAt?.toISOString() ?? null }));
 }

@@ -47,7 +47,7 @@ export async function connectAccount({
     ...owner,
     platform,
     stateHash,
-    returnTo: '/settings/connected-accounts',
+    returnTo: '/settings/integrations',
     at,
     expiresAt: new Date(at.getTime() + signInExpiresAfterMs),
     sealVerifier: () => null,

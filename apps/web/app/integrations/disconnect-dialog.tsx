@@ -1,19 +1,20 @@
 import { platformLabels } from '@swift-wing/shared';
-import type { PlatformConnection } from '@swift-wing/shared';
+import type { IntegrationUse, Platform } from '@swift-wing/shared';
 import { Button, Dialog } from '@swift-wing/ui';
 import { useFetcher } from 'react-router';
 import { DialogError } from '../settings/dialog-error.tsx';
-import { describeDisconnect } from './describe-accounts.ts';
+import { describeDisconnect } from './describe-disconnect.ts';
+import { integrationsAddress } from './describe-integrations.ts';
 
 type DisconnectDialogProps = {
-  account: PlatformConnection;
+  platform: Platform;
+  uses: readonly IntegrationUse[];
   connectionId: string;
   onClose: () => void;
 };
 
-export function DisconnectDialog({ account, connectionId, onClose }: DisconnectDialogProps) {
+export function DisconnectDialog({ connectionId, onClose, platform, uses }: DisconnectDialogProps) {
   const fetcher = useFetcher<{ error?: string }>();
-  const { platform } = account;
   const isDisconnecting = fetcher.state !== 'idle';
   return (
     <Dialog
@@ -30,14 +31,19 @@ export function DisconnectDialog({ account, connectionId, onClose }: DisconnectD
           <Button
             isDanger
             isBusy={isDisconnecting}
-            onClick={() => void fetcher.submit({ connectionId, platform }, { method: 'post' })}
+            onClick={() =>
+              void fetcher.submit(
+                { connectionId, platform },
+                { method: 'post', action: integrationsAddress },
+              )
+            }
           >
             {isDisconnecting ? 'Disconnecting' : 'Disconnect'}
           </Button>
         </>
       }
     >
-      {describeDisconnect(account)}
+      {describeDisconnect(platform, uses)}
       <DialogError error={isDisconnecting ? undefined : fetcher.data?.error} />
     </Dialog>
   );

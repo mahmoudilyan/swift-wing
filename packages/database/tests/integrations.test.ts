@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { SignalSettings, WorkflowStep } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import {
@@ -5,11 +6,12 @@ import {
   claimSend,
   closeDigest,
   listIntegrationActivity,
+  listIntegrationSites,
   listIntegrationUses,
   saveDigest,
   saveSend,
 } from '../src/index.ts';
-import { audienceSyncs, connections, trackedSignals } from '../src/schema/index.ts';
+import { audienceSyncs, connections, sites, trackedSignals } from '../src/schema/index.ts';
 import { createAudience, newConnection } from './audience-fixture.ts';
 import {
   createAutomation,
@@ -160,4 +162,29 @@ test('counts what was sent and what stopped, and nothing older', async () => {
   ]);
   const later = new Date(at.getTime() + hourMs);
   expect(await listIntegrationActivity(database, { workspaceId, since: later })).toEqual([]);
+});
+
+test('names the websites of this workspace that are still there', async () => {
+  const workspaceId = await createWorkspace(database);
+  const strangerId = await createWorkspace(database);
+  const lastVisitAt = new Date();
+  const site = (domain: string, change = {}) => ({
+    workspaceId,
+    domain,
+    publicKey: `sw_${randomBytes(12).toString('hex')}`,
+    createdBy: 'user_1',
+    ...change,
+  });
+  await database
+    .insert(sites)
+    .values([
+      site('shop.example.com', { lastVisitAt }),
+      site('docs.example.com'),
+      site('gone.example.com', { deletedAt: new Date() }),
+      site('strange.example.com', { workspaceId: strangerId }),
+    ]);
+  expect(await listIntegrationSites(database, { workspaceId })).toMatchObject([
+    { domain: 'docs.example.com', lastVisitAt: null },
+    { domain: 'shop.example.com', lastVisitAt: lastVisitAt.toISOString() },
+  ]);
 });

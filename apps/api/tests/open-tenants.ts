@@ -116,7 +116,7 @@ export async function openTenants() {
   }
 
   async function startSignIn(person: Person, platform: Platform) {
-    const returnTo = '/settings/connected-accounts';
+    const returnTo = '/settings/integrations';
     const path = `/connections/${platform}/sign-ins`;
     const { signInId, url } = await read(startedSchema, person, 'POST', path, { returnTo });
     const { code = '', state = '' } = await approveSignIn(url);

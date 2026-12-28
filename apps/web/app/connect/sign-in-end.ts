@@ -8,7 +8,7 @@ import type { SignInProblem } from '@swift-wing/shared';
 import { z } from 'zod';
 
 export const connectionChannel = 'swiftwing-connection';
-export const accountsAddress = '/settings/connected-accounts';
+export const accountsAddress = '/settings/integrations';
 
 const signInProblemSchema = z.enum(signInProblems);
 

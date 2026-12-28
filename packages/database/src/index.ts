@@ -181,7 +181,11 @@ export {
 } from './queries/lists.ts';
 export type { ListState, ListSummary } from './queries/lists.ts';
 export { findListUses } from './queries/list-uses.ts';
-export { listIntegrationActivity, listIntegrationUses } from './queries/integrations.ts';
+export {
+  listIntegrationActivity,
+  listIntegrationSites,
+  listIntegrationUses,
+} from './queries/integrations.ts';
 export {
   listRunningBuilds,
   readListBuild,

@@ -1,4 +1,8 @@
-import { listIntegrationActivity, listIntegrationUses } from '@swift-wing/database';
+import {
+  listIntegrationActivity,
+  listIntegrationSites,
+  listIntegrationUses,
+} from '@swift-wing/database';
 import type { Integrations } from '@swift-wing/shared';
 import { integrationDays } from '@swift-wing/shared';
 import type { FastifyInstance } from 'fastify';
@@ -14,7 +18,13 @@ export function registerIntegrationRoutes(server: FastifyInstance, options: Auto
     const since = new Date(access.now().getTime() - integrationDays * dayMs);
     const { addressCount, uses } = await listIntegrationUses(database, { workspaceId });
     const activity = await listIntegrationActivity(database, { workspaceId, since });
+    const sites = await listIntegrationSites(database, { workspaceId });
     reply.header('cache-control', 'no-store');
-    return { uses, activity, webhook: { setUp: webhooks.signingKey !== undefined, addressCount } };
+    return {
+      sites,
+      uses,
+      activity,
+      webhook: { setUp: webhooks.signingKey !== undefined, addressCount },
+    };
   });
 }

@@ -1,6 +1,6 @@
 import type { PlatformConnection } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
-import { describeAccountRow, describeDisconnect, findAccountNotice } from './describe-accounts.ts';
+import { findAccountNotice } from './describe-accounts.ts';
 
 const moments = { now: new Date('2026-12-26T12:00:00Z'), timeZone: 'Europe/Berlin' };
 
@@ -45,47 +45,6 @@ function endingAt(signInEndsAt: string, audienceCount = 0) {
   });
 }
 
-test.each<[PlatformConnection, string, boolean]>([
-  [account({ audienceCount: 3 }), 'Kestrel Robotics. Used by 3 audiences', false],
-  [account({ audienceCount: 1 }), 'Kestrel Robotics. Used by 1 audience', false],
-  [account(), 'Kestrel Robotics. Not used yet', false],
-  [
-    account({ platform: 'hubspot', workflowCount: 2 }, 'kestrel-robotics'),
-    'kestrel-robotics. Used by 2 workflows',
-    false,
-  ],
-  [
-    signedOut({ platform: 'slack', workflowCount: 1 }),
-    'Signed out on 24 December. 1 workflow is failing',
-    true,
-  ],
-  [
-    signedOut({ platform: 'slack', workflowCount: 2 }),
-    'Signed out on 24 December. 2 workflows are failing',
-    true,
-  ],
-  [
-    signedOut({ audienceCount: 2 }),
-    'Signed out on 24 December. 2 audiences stopped updating',
-    true,
-  ],
-  [signedOut({}), 'Signed out on 24 December', true],
-  [
-    account({ platform: 'hubspot', state: 'not_connected', connection: null }),
-    'Creates and updates contacts',
-    false,
-  ],
-  [account({ state: 'not_set_up', connection: null }), 'Not set up on this server', false],
-  [
-    endingAt('2027-01-02T11:00:00Z', 2),
-    'Kestrel Robotics EMEA. Signs you out on 2 January 2027',
-    false,
-  ],
-  [endingAt('2027-01-02T13:00:00Z', 2), 'Kestrel Robotics EMEA. Used by 2 audiences', false],
-])('an account says %#', (shown, note, isFailed) => {
-  expect(describeAccountRow(shown, moments)).toEqual({ note, isFailed });
-});
-
 test('one notice says that a platform signed out, and since when', () => {
   expect(findAccountNotice(signedOut({ audienceCount: 2 }), moments)).toEqual({
     platform: 'meta',
@@ -124,17 +83,4 @@ test('a sign-in that ends within seven days is announced', () => {
     action: 'Sign in again',
   });
   expect(findAccountNotice(endingAt('2027-02-01T12:00:00Z', 3), moments)).toBeUndefined();
-});
-
-test('disconnecting names what stops', () => {
-  expect(describeDisconnect(account({ audienceCount: 3 }))).toBe(
-    '3 audiences stop updating. People already in them stay there, and your ads keep running.',
-  );
-  expect(describeDisconnect(account({ platform: 'hubspot', workflowCount: 2 }))).toBe(
-    '2 workflows stop at their HubSpot step until you connect it again.',
-  );
-  expect(describeDisconnect(account({ platform: 'slack', workflowCount: 1 }))).toBe(
-    '1 workflow stops at its Slack step until you connect it again.',
-  );
-  expect(describeDisconnect(account())).toBe('No audience uses Meta now.');
 });

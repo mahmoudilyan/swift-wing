@@ -1,7 +1,7 @@
 import type { Platform } from '@swift-wing/shared';
 import { Button, VisuallyHidden } from '@swift-wing/ui';
 import { useMediaQuery } from '@mantine/hooks';
-import { useId } from 'react';
+import { useEffect, useId } from 'react';
 import classes from './connect-button.module.css';
 import { useConnectionWindow, wideScreen } from './use-connection-window.ts';
 
@@ -12,6 +12,8 @@ type ConnectButtonProps = {
   label?: string;
   describedBy?: string | undefined;
   isUnavailable?: boolean;
+  variant?: 'default' | 'quiet';
+  onWaiting?: ((isWaiting: boolean) => void) | undefined;
 };
 
 export function ConnectButton({
@@ -21,12 +23,17 @@ export function ConnectButton({
   label,
   describedBy,
   isUnavailable = false,
+  variant = 'default',
+  onWaiting,
 }: ConnectButtonProps) {
   const hintId = useId();
   const { button, isWaiting, open, stopWaiting, waitingWords, windowField } = useConnectionWindow(
     platform,
     returnTo,
   );
+  useEffect(() => {
+    onWaiting?.(isWaiting);
+  }, [isWaiting, onWaiting]);
   const opensWindow = useMediaQuery(wideScreen, false) && !isUnavailable;
   const descriptions = [describedBy, opensWindow ? hintId : undefined].filter(
     (description) => description !== undefined,
@@ -50,6 +57,7 @@ export function ConnectButton({
       <Button
         ref={button}
         type="submit"
+        variant={variant}
         aria-label={isWaiting ? undefined : label}
         aria-describedby={descriptions.length === 0 ? undefined : descriptions.join(' ')}
         disabled={isUnavailable}

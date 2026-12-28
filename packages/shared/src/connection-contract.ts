@@ -30,7 +30,7 @@ export const connectionsSchema = z.object({
 
 const uuid = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const returnAddress = new RegExp(
-  `^/(?:ads(?:/${uuid}(?:/settings)?|/new(?:\\?list=${uuid})?)?|settings/connected-accounts|workflows/${uuid})$`,
+  `^/(?:ads(?:/${uuid}(?:/settings)?|/new(?:\\?list=${uuid})?)?|settings/(?:integrations|connected-accounts)|workflows/${uuid})$`,
 );
 export const returnToSchema = z.string().regex(returnAddress);
 export const startSignInSchema = z.object({ returnTo: returnToSchema });
