@@ -26,7 +26,8 @@ test.describe('signed in', () => {
     expect(await findOverflow(page)).toBe(0);
   });
 
-  test('integrations say what is not set up', async ({ page }) => {
+  test('integrations say what is not set up', async ({ page, viewport }) => {
+    await page.setViewportSize({ width: viewport?.width ?? 1280, height: 1800 });
     await page.goto('/settings/integrations');
     await expect(page.getByText('Not set up on this server')).toHaveCount(9);
     await expect(page.getByRole('button', { name: 'Connect Slack' })).toBeDisabled();
