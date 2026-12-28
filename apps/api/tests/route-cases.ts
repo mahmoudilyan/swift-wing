@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { RuleGroup } from '@swift-wing/shared';
+import { companyQuery } from './open-tenants.ts';
 import type { Tenant } from './open-tenants.ts';
 import { createImportForm, titleRules } from './open-list-api.ts';
 
@@ -27,7 +28,8 @@ const fields = [
   { index: 1, target: { kind: 'field', field: 'company' } },
 ];
 const file = 'Name,Company\nTaken,Taken\n';
-const people = { leaveOutKnown: false, leaveOutDoNotContact: false, peopleCount: 1 };
+const leaveOut = { leaveOutKnown: false, leaveOutDoNotContact: false };
+const people = { ...leaveOut, peopleCount: 1 };
 
 function createCase(tenant: Tenant, route: string, details: Details = {}): RouteCase {
   const values = new Map<string, unknown>(
@@ -73,6 +75,7 @@ function readingCases(tenant: Tenant): [string, Details?][] {
     ['GET /runs', open],
     ['GET /runs/:runId'],
     ['GET /people-searches/:searchId'],
+    ['GET /companies/search/:companySearchId'],
     ['POST /leads/preview', { ...open, body: { rules: listRules(listId) } }],
     ['GET /connections', open],
     ['GET /connections/sign-ins/:signInId/accounts'],
@@ -128,6 +131,13 @@ function changingCases(tenant: Tenant): [string, Details?][] {
       'POST /lists/:listId/people',
       { owner: 201, body: { ...people, requestId, rules: titleRules('Buyer') } },
     ],
+    [
+      'POST /lists/:listId/companies',
+      {
+        owner: 409,
+        body: { ...leaveOut, companyCount: 1, requestId: randomUUID(), query: companyQuery },
+      },
+    ],
     ['PATCH /lists/:listId', { body: { name: `${name} partners` } }],
     ['POST /do-not-contact', { body: { listId, leadIds: [rowId] } }],
     ['POST /lists/:listId/rows/:rowId/cells/:columnId/retry', { body: repeat }],
@@ -154,6 +164,7 @@ function changingCases(tenant: Tenant): [string, Details?][] {
       'POST /people-searches',
       { owner: 503, stranger: 503, body: { ...people, rules: titleRules('Another buyer') } },
     ],
+    ['POST /companies/search', { ...open, body: { query: companyQuery } }],
     ['POST /connections/:platform/sign-ins', { owner: 201, stranger: 201, body: { returnTo } }],
     ['POST /connections/sign-ins/complete', { stranger: 403, body: openSignIn.callback }],
     ['POST /connections/sign-ins/:signInId/account', { owner: 409, body: { accountId: 'none' } }],

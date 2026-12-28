@@ -9,10 +9,12 @@ import {
   migrateDatabase,
   saveAttemptOutcome,
   saveCellResult,
+  saveCompanyCount,
+  saveCompanySearch,
   takeRows,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
-import type { Platform } from '@swift-wing/shared';
+import type { CompanyQuery, Platform } from '@swift-wing/shared';
 import { afterAll, vi } from 'vitest';
 import { z } from 'zod';
 import { buildServer } from '../src/build-server.ts';
@@ -36,6 +38,16 @@ const fileColumns = [
   { index: 0, target: { kind: 'field', field: 'name' } },
   { index: 1, target: { kind: 'field', field: 'company' } },
 ];
+
+export const companyQuery: CompanyQuery = {
+  technologies: ['salla', 'zid'],
+  without: [],
+  match: 'any',
+  countries: ['SA'],
+  includeUnknownCountry: true,
+  seenWithinDays: 180,
+  contact: 'any',
+};
 
 export async function openTenants() {
   const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
@@ -162,6 +174,19 @@ export async function openTenants() {
     return billing.invoices[0]?.id ?? '';
   }
 
+  async function searchCompanies(workspaceId: string) {
+    const saved = await saveCompanySearch(database, { workspaceId, query: companyQuery });
+    if (saved.status !== 'saved') {
+      throw new Error(saved.status);
+    }
+    const { attempt, queryHash, searchId } = saved;
+    await saveCompanyCount(database, {
+      ...{ attempt, queryHash, searchId },
+      ...{ matchCount: 1, unknownCountryCount: 0, isExact: true, companies: [], costMicros: 0 },
+    });
+    return searchId;
+  }
+
   async function openTenant(name: string) {
     const organizationId = `org_${name}`;
     const person = { organizationId, userId: `user_${name}` };
@@ -250,6 +275,7 @@ export async function openTenants() {
       audienceId,
       columnId,
       companyColumnId,
+      companySearchId: await searchCompanies(workspaceId),
       connectionId,
       definition,
       importId,
