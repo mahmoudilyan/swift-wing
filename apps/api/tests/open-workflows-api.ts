@@ -18,6 +18,7 @@ import { answerError } from '../src/answer-error.ts';
 import { registerWorkflowOptionRoutes } from '../src/automations/register-workflow-option-routes.ts';
 import { registerWorkflowRoutes } from '../src/automations/register-workflow-routes.ts';
 import { registerWorkflowTestRoutes } from '../src/automations/register-workflow-test-routes.ts';
+import { registerIntegrationRoutes } from '../src/integrations/register-integration-routes.ts';
 import { createRequireWorkspace } from '../src/require-workspace.ts';
 import { clerk, createToken } from './session-tokens.ts';
 
@@ -69,6 +70,7 @@ export async function openWorkflowsApi() {
   registerWorkflowRoutes(server, options);
   registerWorkflowTestRoutes(server, options);
   registerWorkflowOptionRoutes(server, options);
+  registerIntegrationRoutes(server, options);
 
   beforeEach(() => {
     signals.length = 0;

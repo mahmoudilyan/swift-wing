@@ -6,7 +6,7 @@ const databaseTests = [
   'packages/database/**/*.test.ts',
   'apps/api/src/billing/**/*.test.ts',
   'packages/workflows/src/{audiences,automations}/**/*.test.ts',
-  'apps/api/src/{audiences,automations,connections}/**/*.test.ts',
+  'apps/api/src/{audiences,automations,connections,integrations}/**/*.test.ts',
   'apps/api/src/connect-to-temporal.test.ts',
   'apps/api/src/settings/**/*.test.ts',
   'apps/api/src/{columns,data-source,runs}/**/*.test.ts',

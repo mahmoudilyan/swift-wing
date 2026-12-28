@@ -75,6 +75,7 @@ function readingCases(tenant: Tenant): [string, Details?][] {
     ['GET /people-searches/:searchId'],
     ['POST /leads/preview', { ...open, body: { rules: listRules(listId) } }],
     ['GET /connections', open],
+    ['GET /integrations', open],
     ['GET /connections/sign-ins/:signInId/accounts'],
     ['GET /audiences', open],
     ['GET /audiences/options', open],

@@ -24,6 +24,7 @@ export type { WorkflowProblem } from './find-step-problems.ts';
 export * from './find-workflow-problems.ts';
 export * from './describe-workflow.ts';
 export * from './format-moment.ts';
+export * from './integration-contract.ts';
 export * from './lead-contract.ts';
 export { findMappingProblems } from './find-mapping-problems.ts';
 export type { MappingProblem } from './find-mapping-problems.ts';

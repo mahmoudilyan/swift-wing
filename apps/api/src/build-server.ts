@@ -29,6 +29,7 @@ import { createUserNames } from './create-user-names.ts';
 import type { FindUserName } from './create-user-names.ts';
 import { registerDataSourceRoutes } from './data-source/register-data-source-routes.ts';
 import { registerImportRoutes } from './imports/register-import-routes.ts';
+import { registerIntegrationRoutes } from './integrations/register-integration-routes.ts';
 import { registerLeadRoutes } from './leads/register-lead-routes.ts';
 import { registerListRoutes } from './lists/register-list-routes.ts';
 import { registerSearchRoutes } from './people/register-search-routes.ts';
@@ -151,6 +152,7 @@ export function buildServer({
     registerWorkflowRoutes(authenticated, areaOptions);
     registerWorkflowTestRoutes(authenticated, areaOptions);
     registerWorkflowOptionRoutes(authenticated, areaOptions);
+    registerIntegrationRoutes(authenticated, areaOptions);
   });
   return server;
 }
