@@ -121,6 +121,16 @@ export const iconShapes = {
       />
     </>
   ),
+  copy: (
+    <>
+      <path
+        d="M5.750 5.750h7.500v7.500h-7.500zM10 3.250V2.750H2.750V10h.500"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="square"
+      />
+    </>
+  ),
   credits: (
     <>
       <ellipse cx="8" cy="4.600" rx="5" ry="2.200" stroke="currentColor" strokeWidth="1.75" />
@@ -179,11 +189,42 @@ export const iconShapes = {
       />
     </>
   ),
+  form: (
+    <>
+      <path
+        d="M2.500 3h11v3.500h-11zM2.500 9.500h11V13h-11z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="square"
+      />
+    </>
+  ),
   grip: (
     <>
       <path
         fill="currentColor"
         d="M4.5 2.5H7V5H4.5zM9 2.5h2.5V5H9zM4.5 6.75H7v2.5H4.5zM9 6.75h2.5v2.5H9zM4.5 11H7v2.5H4.5zM9 11h2.5v2.5H9z"
+      />
+    </>
+  ),
+  held: (
+    <>
+      <path
+        d="M8 2.250 13 4v4c0 2.900-1.900 4.800-5 5.900C4.900 12.800 3 10.900 3 8V4z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="square"
+      />
+    </>
+  ),
+  hiring: (
+    <>
+      <circle cx="6.500" cy="5.250" r="2.500" stroke="currentColor" strokeWidth="1.75" />
+      <path
+        d="M2.250 12.750c.4-2.100 2-3.350 4.250-3.350.700 0 1.300.100 1.850.350M12 8.750v4.500M9.750 11h4.500"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="square"
       />
     </>
   ),
@@ -199,6 +240,16 @@ export const iconShapes = {
         d="M8 2.5v7M5 7l3 3 3-3M3 13.5h10"
         stroke="currentColor"
         strokeWidth="2"
+        strokeLinecap="square"
+      />
+    </>
+  ),
+  job: (
+    <>
+      <path
+        d="M2.500 5.500h11v7.500h-11zM6 5V2.750h4V5M3 9h10"
+        stroke="currentColor"
+        strokeWidth="1.75"
         strokeLinecap="square"
       />
     </>
@@ -241,6 +292,16 @@ export const iconShapes = {
       />
     </>
   ),
+  news: (
+    <>
+      <path
+        d="M2.500 3h11v10h-11zM5.500 6h5M5.500 8.250h5M5.500 10.500h2"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="square"
+      />
+    </>
+  ),
   pause: (
     <>
       <path d="M5.5 4v8M10.5 4v8" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
@@ -263,6 +324,16 @@ export const iconShapes = {
   plus: (
     <>
       <path d="M8 3.5v9M3.5 8h9" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
+    </>
+  ),
+  pointer: (
+    <>
+      <path
+        d="M3.500 3.500 13 7.250 9 9 7.250 13z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="square"
+      />
     </>
   ),
   queued: (
@@ -304,12 +375,50 @@ export const iconShapes = {
       <circle cx="6.5" cy="11" r="1.9" stroke="currentColor" strokeWidth="1.75" />
     </>
   ),
+  signals: (
+    <>
+      <path
+        d="M2 8.500h2.500L6.500 3.500l3 9 2-4H14"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="square"
+      />
+    </>
+  ),
   sort: (
     <>
       <path
         d="M5 3.5v9M2.8 10.3 5 12.5l2.2-2.2M11 12.5v-9M8.8 5.7 11 3.5l2.2 2.2"
         stroke="currentColor"
         strokeWidth="2"
+        strokeLinecap="square"
+      />
+    </>
+  ),
+  star: (
+    <>
+      <path
+        fill="currentColor"
+        d="M8 .8l2.2 4.7 5.1.6-3.8 3.5 1 5.1L8 12.2l-4.5 2.5 1-5.1L.7 6.1l5.1-.6z"
+      />
+    </>
+  ),
+  talk: (
+    <>
+      <path
+        d="M2.500 3h11v7.500H8.250L5.500 13v-2.500h-3z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="square"
+      />
+    </>
+  ),
+  tool: (
+    <>
+      <path
+        d="M8 2.500 13.500 5.500 8 8.500 2.500 5.500zM3 9.250l5 2.750 5-2.750"
+        stroke="currentColor"
+        strokeWidth="1.75"
         strokeLinecap="square"
       />
     </>
@@ -331,6 +440,16 @@ export const iconShapes = {
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="square"
+      />
+    </>
+  ),
+  website: (
+    <>
+      <circle cx="8" cy="8" r="5.600" stroke="currentColor" strokeWidth="1.75" />
+      <path
+        d="M2.500 8h11M8 2.500c-2.900 3.300-2.900 7.700 0 11M8 2.500c2.900 3.300 2.900 7.700 0 11"
+        stroke="currentColor"
+        strokeWidth="1.500"
       />
     </>
   ),
