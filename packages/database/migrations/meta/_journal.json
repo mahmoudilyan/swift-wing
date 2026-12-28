@@ -85,13 +85,6 @@
       "when": 1798484388551,
       "tag": "0011_sites",
       "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1798485909508,
-      "tag": "0012_signals",
-      "breakpoints": true
     }
   ]
 }
