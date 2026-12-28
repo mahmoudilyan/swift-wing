@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { companySearchId } from '../treg/company-search.ts';
 import { answer, refuse, refuseParameters } from './answers.ts';
 import type { ProviderAnswer, ScriptedAnswer } from './answers.ts';
 import { acceptsRequest, isSampleEndpointId, readSamplePrice } from './endpoints.ts';
 import type { Parameters, SampleEndpointId } from './endpoints.ts';
+import { answerCompanySearch, readCompanySearchPrice } from './handle-company-search.ts';
 import { answerCompany, answerEmailCheck, answerPerson } from './handle-lookup.ts';
 import { answerSearch } from './handle-search.ts';
 import { createIdempotencyStore } from './idempotency.ts';
@@ -42,6 +44,7 @@ const minuteMs = 60_000;
 const searchesPerMinute = 60;
 const maximumCalls = 100_000;
 const parametersSchema = z.record(z.string(), z.unknown());
+const taskSchema = z.tuple([parametersSchema]).transform(([task]) => task);
 
 const waitFor = (ms: number) =>
   new Promise<void>((resolve) => {
@@ -59,12 +62,17 @@ function waitForever(request: Request) {
   });
 }
 
-function parseParameters(request: Request, body: string): Parameters | undefined {
+function parseParameters(
+  request: Request,
+  endpointId: SampleEndpointId,
+  body: string,
+): Parameters | undefined {
   if (request.method === 'GET') {
     return Object.fromEntries(new URL(request.url).searchParams);
   }
   try {
-    return parametersSchema.safeParse(JSON.parse(body)).data;
+    const schema = endpointId === companySearchId ? taskSchema : parametersSchema;
+    return schema.safeParse(JSON.parse(body)).data;
   } catch {
     return undefined;
   }
@@ -73,8 +81,11 @@ function parseParameters(request: Request, body: string): Parameters | undefined
 function answerNormally(
   { endpointId, parameters }: Call,
   isAlwaysMissed: boolean,
+  now: Date,
 ): ProviderAnswer | null {
   switch (endpointId) {
+    case companySearchId:
+      return answerCompanySearch(parameters, now);
     case 'dropleads.people.search':
     case 'dropleads.people.search.count':
       return answerSearch(endpointId, parameters);
@@ -166,13 +177,13 @@ export function createFakeTreg({
         countCall(call, 0);
         throw new TypeError('fetch failed');
       case 'answer_then_drop':
-        finish(call, answerNormally(call, false));
+        finish(call, answerNormally(call, false, now()));
         throw new TypeError('fetch failed');
       case 'slow':
         await wait(behaviour.ms);
-        return finish(call, answerNormally(call, false));
+        return finish(call, answerNormally(call, false, now()));
       default:
-        return finish(call, answerNormally(call, behaviour?.kind === 'miss'));
+        return finish(call, answerNormally(call, behaviour?.kind === 'miss', now()));
     }
   }
 
@@ -211,12 +222,16 @@ export function createFakeTreg({
       return refuse({ status: 422, code: 'metadata_invalid' });
     }
     const body = await request.text();
-    const parameters = parseParameters(request, body);
+    const parameters = parseParameters(request, endpointId, body);
     if (parameters === undefined || !acceptsRequest(endpointId, method, parameters)) {
       return refuseParameters();
     }
     const maximum = headers.get('X-Treg-Route-Max-Cost');
-    if (maximum !== null && readSamplePrice(endpointId) > Math.round(Number(maximum) * 1e6)) {
+    const price =
+      endpointId === companySearchId
+        ? readCompanySearchPrice(parameters)
+        : readSamplePrice(endpointId);
+    if (maximum !== null && price > Math.round(Number(maximum) * 1e6)) {
       return refuse({ status: 402, code: 'route_max_cost' });
     }
     const fingerprint = `${method} ${url} ${body}`;
