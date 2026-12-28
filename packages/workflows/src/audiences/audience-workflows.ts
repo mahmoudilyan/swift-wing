@@ -1,0 +1,197 @@
+import {
+  condition,
+  continueAsNew,
+  defineSignal,
+  proxyActivities,
+  setHandler,
+  sleep,
+  uuid4,
+} from '@temporalio/workflow';
+import type { SyncFailure } from '@swift-wing/database';
+import type { AudienceActivities, Reference } from './audience-activity-types.ts';
+import { repeatRequest } from './repeat-request.ts';
+
+const records = proxyActivities<AudienceActivities>({
+  startToCloseTimeout: '1 minute',
+  retry: { initialInterval: '1 second', maximumInterval: '1 minute' },
+});
+const plans = proxyActivities<AudienceActivities>({
+  startToCloseTimeout: '30 minutes',
+  heartbeatTimeout: '1 minute',
+  retry: { initialInterval: '1 second', maximumInterval: '1 minute' },
+});
+const requests = proxyActivities<AudienceActivities>({
+  startToCloseTimeout: '5 minutes',
+  scheduleToCloseTimeout: '1 day',
+  retry: { initialInterval: '5 seconds', backoffCoefficient: 2, maximumInterval: '5 minutes' },
+});
+
+const batchesPerRun = 500;
+const mostRepairs = 2;
+const mostStops = 3;
+const longestAnswerPauseMs = 3_600_000;
+const answerPauseGrowth = 1.3;
+
+const requested = defineSignal<[isUrgent?: boolean]>('requested');
+
+type Inbox = { isRequested: boolean; isUrgent: boolean };
+type Sent =
+  | { status: 'finished' }
+  | { status: 'stopped' }
+  | { status: 'missing' }
+  | { status: 'failed'; failure: SyncFailure };
+type Progress = Reference & { batches: number; isSent: boolean };
+
+async function sendPlan(
+  progress: Progress,
+  optOutMark: string,
+): Promise<Sent | { status: 'replan' }> {
+  const { targetId, syncId } = progress;
+  for (;;) {
+    const result = await repeatRequest((retried) =>
+      requests.sendAudienceBatch({ targetId, syncId, optOutMark, ...retried }),
+    );
+    if (result.status !== 'sent') {
+      return result.status === 'done' ? { status: 'finished' } : result;
+    }
+    progress.isSent = true;
+    progress.batches += 1;
+    if (progress.batches >= batchesPerRun) {
+      await continueAsNew<typeof audienceSync>(targetId);
+    }
+  }
+}
+
+async function planAndSend(progress: Progress): Promise<Sent> {
+  const { targetId, syncId } = progress;
+  for (;;) {
+    const plan = await plans.planAudienceSync({ targetId, syncId, planId: uuid4() });
+    if (plan.status === 'stopped') {
+      return plan;
+    }
+    const result = await sendPlan(progress, plan.optOutMark);
+    if (result.status !== 'replan') {
+      return result;
+    }
+  }
+}
+
+async function makeAndSend(progress: Progress): Promise<Sent> {
+  const { targetId, syncId } = progress;
+  const made = await repeatRequest((retried) =>
+    requests.ensureAudience({ targetId, syncId, ...retried }),
+  );
+  if (made.status !== 'ready') {
+    return made;
+  }
+  if (made.settleMs > 0) {
+    await sleep(made.settleMs);
+  }
+  return planAndSend(progress);
+}
+
+async function runSync(reference: Reference): Promise<'ended' | 'stopped'> {
+  const progress: Progress = { ...reference, batches: 0, isSent: false };
+  let result = await makeAndSend(progress);
+  for (let repairs = 0; result.status === 'missing' && repairs < mostRepairs; repairs += 1) {
+    await records.forgetAudience(reference);
+    result = await makeAndSend(progress);
+  }
+  if (result.status === 'finished') {
+    await records.finishAudienceSync({ ...reference, isSent: progress.isSent });
+    return 'ended';
+  }
+  if (result.status === 'stopped') {
+    return 'stopped';
+  }
+  const failure = result.status === 'missing' ? 'refused' : result.failure;
+  await records.failAudienceSync({ ...reference, failure });
+  return 'ended';
+}
+
+async function removeOptOuts(targetId: string, inbox: Inbox) {
+  const planId = uuid4();
+  const { listReadAt } = await plans.planOptOutRemovals({ targetId, planId });
+  for (;;) {
+    const result = await repeatRequest((retried) =>
+      requests.sendOptOutBatch({ targetId, planId, ...retried }),
+    );
+    if (result.status === 'failed') {
+      await condition(() => inbox.isUrgent, '1 hour');
+      return;
+    }
+    if (result.status === 'stopped') {
+      return;
+    }
+    if (result.status !== 'sent') {
+      await records.finishOptOuts({ targetId, listReadAt });
+      return;
+    }
+  }
+}
+
+async function syncUntilIdle(targetId: string, inbox: Inbox) {
+  let stops = 0;
+  while (stops < mostStops) {
+    inbox.isUrgent = false;
+    const start = await records.beginAudienceSync(targetId);
+    if (start.status === 'idle') {
+      return;
+    }
+    if (start.status === 'opt_outs') {
+      await removeOptOuts(targetId, inbox);
+      return;
+    }
+    const outcome = await runSync({ targetId, syncId: start.syncId });
+    stops = outcome === 'stopped' ? stops + 1 : 0;
+  }
+}
+
+export async function audienceSync(targetId: string): Promise<void> {
+  const inbox: Inbox = { isRequested: true, isUrgent: false };
+  setHandler(requested, (isUrgent = false) => {
+    inbox.isRequested = true;
+    inbox.isUrgent ||= isUrgent;
+  });
+  while (inbox.isRequested) {
+    inbox.isRequested = false;
+    await syncUntilIdle(targetId, inbox);
+  }
+}
+
+export async function audienceResult(targetId: string): Promise<void> {
+  setHandler(requested, () => undefined);
+  let waitingSince = '';
+  let pauseMs = 0;
+  for (;;) {
+    const answer = await repeatRequest((retried) =>
+      requests.readAudienceAnswer({ targetId, ...retried }),
+    );
+    if (answer.status !== 'waiting') {
+      return;
+    }
+    pauseMs =
+      answer.waitingSince === waitingSince ? pauseMs * answerPauseGrowth : answer.firstWaitMs;
+    ({ waitingSince } = answer);
+    await sleep(Math.min(Math.round(pauseMs), longestAnswerPauseMs));
+  }
+}
+
+export async function audienceRemove(targetId: string): Promise<void> {
+  setHandler(requested, () => undefined);
+  const result = await repeatRequest((retried) =>
+    requests.removeAudience({ targetId, ...retried }),
+  );
+  if (result.status === 'failed' && result.failure === 'no_answer') {
+    await records.failAudienceRemoval({ targetId });
+  }
+}
+
+export async function connectionClose(connectionId: string): Promise<void> {
+  setHandler(requested, () => undefined);
+  await repeatRequest(async () => {
+    await requests.revokeConnection(connectionId);
+    return { status: 'revoked' };
+  });
+  await records.forgetConnection(connectionId);
+}

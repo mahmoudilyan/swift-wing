@@ -1,0 +1,53 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+
+// Turns something on or off, sized for a table cell. On is filled with ink, as a checked checkbox is, and the word beside it says which. In a table the whole cell can be pressed.
+@variants(offSwitch)
+export onSwitch = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+  children: [track, switchLabel],
+
+  track = frame {
+    width: 32px,
+    height: 18px,
+    fill: colors.color.ink,
+    corner-radius: lengths.radius.control,
+    children: knob,
+
+    knob = frame {
+      left: 17px,
+      top: 3px,
+      width: 12px,
+      height: 12px,
+      fill: colors.color.paper,
+      corner-radius: lengths.radius.badge
+    }
+  }
+
+  switchLabel = text : styles.denseCell {
+    contents: "On"
+  }
+}
+
+export offSwitch = frame : onSwitch {
+  left: 0px,
+  top: 56px,
+
+  switchLabel {
+    fill[0].color: colors.color.ink-soft,
+    contents: "Off"
+  }
+
+  track {
+    border[0].color: colors.color.ink-soft,
+    fill[0].color: colors.color.paper,
+
+    knob {
+      fill[0].color: colors.color.ink-soft,
+      left: 3px
+    }
+  }
+}

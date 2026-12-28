@@ -1,0 +1,121 @@
+import "design/tokens/colors.elyx" as colors
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/components/empty-state.elyx" as empties
+import "design/blocks/page-bar.elyx" as bars
+import "design/assets/logos/meta.svg" as metaLogo
+import "design/assets/logos/google-ads.svg" as googleLogo
+import "design/components/platform-row.elyx" as platforms
+
+// Ads in a workspace with no ad account. Nothing else works until one is connected.
+export adsEmpty = frame {
+  doc: "Ads before any account is connected. Each platform says what it can match people by, because that decides which columns a list needs.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.adsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, content],
+
+    titleBar = frame : bars.pageBar {
+      pagePlace {
+        pageCount {
+          display: .none
+        }
+
+        pageTitle {
+          contents: "Ad audiences"
+        }
+      }
+
+      pageActions {
+        display: .none
+      }
+    }
+
+    content = frame {
+      width: 100%,
+      height: 840px,
+      layout: {
+        stack: {
+          direction: .column,
+          justify-content: .center,
+          align-items: .center,
+          item-gap: 24px
+        }
+      },
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [start, platformList],
+
+      start = frame : empties.emptyState {
+        width: 592px,
+
+        emptyActions {
+          display: .none
+        }
+
+        emptyTitle {
+          contents: "Show ads to the people in your lists"
+        }
+
+        emptyText {
+          contents: "Connect an ad account, then send it a list. Swiftwing adds and removes people as the list changes. You make and pay for the ads on the platform."
+        }
+      }
+
+      platformList = frame {
+        width: 592px,
+        layout: {stack: {direction: .column}},
+        border: {color: colors.color.rule-soft, sides: .top},
+        children: [linkedin, meta, google],
+
+        linkedin = frame : platforms.platformRow {}
+
+        meta = frame : platforms.platformRow {
+          platformBody {
+            platformLogo {
+              contents: metaLogo
+            }
+
+            platformNames {
+              platformName {
+                contents: "Meta"
+              }
+
+              platformNote {
+                contents: "Facebook and Instagram. Matches by email or phone"
+              }
+            }
+          }
+        }
+
+        google = frame : platforms.platformRow {
+          platformBody {
+            platformLogo {
+              contents: googleLogo
+            }
+
+            platformNames {
+              platformName {
+                contents: "Google Ads"
+              }
+
+              platformNote {
+                contents: "Matches by email or phone"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

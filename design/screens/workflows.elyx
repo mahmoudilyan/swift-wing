@@ -1,0 +1,208 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/status-badge.elyx" as badges
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/blocks/page-bar.elyx" as bars
+import "design/components/workflow-row.elyx" as rows
+
+// Every workflow in the workspace, in use or not.
+export workflows = frame {
+  doc: "Workflows. A failure shows in Last run with what went wrong, and pressing the row opens the workflow at that step.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.workflowsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, viewLine, workflowTable],
+
+    titleBar = frame : bars.pageBar {
+      pageActions {
+        secondAction {
+          display: .none
+        }
+
+        mainAction {
+          buttonLabel {
+            contents: "New workflow"
+          }
+        }
+      }
+
+      pagePlace {
+        pageTitle {
+          contents: "Workflows"
+        }
+
+        pageCount {
+          contents: "5 workflows, 4 in use"
+        }
+      }
+    }
+
+    viewLine = frame : bars.viewBar {
+      viewNote {
+        display: .none
+      }
+
+      viewControls {
+        search {
+          placeholder {
+            contents: "Search workflows"
+          }
+        }
+      }
+    }
+
+    workflowTable = frame {
+      width: 100%,
+      height: 792px,
+      layout: {stack: {direction: .column}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [header, route, freshAds, callList, weekly, tidy],
+
+      header = frame : rows.workflowHeader {}
+
+      route = frame : rows.workflowRow {}
+
+      freshAds = frame : rows.workflowRow {
+        workflowName {
+          cellValue {
+            contents: "Keep ad audiences fresh"
+          }
+        }
+
+        startsWhen {
+          cellValue {
+            contents: "Every day at 06:00"
+          }
+        }
+
+        lastRun {
+          cellState {
+            badgeLabel {
+              contents: "Finished, 06:00 today"
+            }
+          }
+        }
+
+        through {
+          cellValue {
+            contents: "2,838"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "0"
+          }
+        }
+      }
+
+      callList = frame : rows.workflowRow {
+        credits {
+          cellValue {
+            contents: "0"
+          }
+        }
+
+        through {
+          cellValue {
+            contents: "41"
+          }
+        }
+
+        lastRun {
+          @with-variant(badges.failedBadge)
+          cellState {
+            badgeLabel {
+              contents: "Failed, Slack signed out"
+            }
+          }
+        }
+
+        startsWhen {
+          cellValue {
+            contents: "A work email lookup finds nothing"
+          }
+        }
+
+        workflowName {
+          cellValue {
+            contents: "Call the ones with no email"
+          }
+        }
+      }
+
+      weekly = frame : rows.workflowRow {
+        workflowName {
+          cellValue {
+            contents: "Weekly handover to sales"
+          }
+        }
+
+        startsWhen {
+          cellValue {
+            contents: "Every Monday at 08:00"
+          }
+        }
+
+        lastRun {
+          cellState {
+            badgeLabel {
+              contents: "Finished, 21 Dec"
+            }
+          }
+        }
+
+        through {
+          cellValue {
+            contents: "325"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "0"
+          }
+        }
+      }
+
+      tidy = frame : rows.offWorkflowRow {
+        startsWhen {
+          cellValue {
+            contents: "Started by hand"
+          }
+        }
+
+        lastRun {
+          cellState {
+            badgeLabel {
+              contents: "Finished, 12 Dec"
+            }
+          }
+        }
+
+        through {
+          cellValue {
+            contents: "86"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "0"
+          }
+        }
+      }
+    }
+  }
+}

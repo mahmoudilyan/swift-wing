@@ -1,0 +1,65 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/lists.svg" as listsIcon
+
+@variants(hoverNavItem, pressedNavItem, focusNavItem, currentNavItem)
+export navItem = frame {
+  left: 0px,
+  top: 0px,
+  width: 184px,
+  height: lengths.size.control,
+  layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+  fill: colors.color.paper,
+  corner-radius: lengths.radius.control,
+  padding: [0px, lengths.space.s],
+  children: [navIcon, navLabel],
+
+  navIcon = asset {
+    width: lengths.size.icon,
+    height: lengths.size.icon,
+    fill: colors.color.ink-soft,
+    contents: listsIcon
+  }
+
+  navLabel = text : styles.denseCell {
+    contents: "Lists"
+  }
+}
+
+// The pointer is over it.
+export hoverNavItem = frame : navItem {
+  left: 224px,
+  top: 0px,
+  fill[0].color: colors.state.hover
+}
+
+// Being pressed.
+export pressedNavItem = frame : navItem {
+  left: 448px,
+  top: 0px,
+  fill[0].color: colors.state.pressed
+}
+
+// Reached with the keyboard.
+export focusNavItem = frame : navItem {
+  left: 672px,
+  top: 0px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}
+
+// The place you are in.
+export currentNavItem = frame : navItem {
+  left: 896px,
+  top: 0px,
+  fill[0].color: colors.state.selected,
+
+  navIcon {
+    fill[0].color: colors.color.ink
+  }
+
+  navLabel {
+    font-style: "Medium"
+  }
+}

@@ -1,0 +1,147 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/check.svg" as checkIcon
+import "design/assets/icons/running.svg" as runningIcon
+import "design/assets/icons/dash.svg" as dashIcon
+import "design/assets/icons/queued.svg" as queuedIcon
+import "design/assets/icons/retry.svg" as retryIcon
+import "design/assets/icons/failed.svg" as failedIcon
+import "design/assets/icons/limit.svg" as limitIcon
+
+@variants(
+  runningBadge,
+  noMatchBadge,
+  failedBadge,
+  queuedBadge,
+  retryingBadge,
+  cappedBadge
+)
+export statusBadge = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+  children: [mark, badgeLabel],
+
+  mark = frame {
+    width: lengths.size.icon,
+    height: lengths.size.icon,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: markIcon,
+
+    markIcon = asset {
+      width: lengths.size.badge-icon,
+      height: lengths.size.badge-icon,
+      fill: colors.color.ink-soft,
+      contents: checkIcon
+    }
+  }
+
+  badgeLabel = text : styles.denseCell {
+    contents: "Found"
+  }
+}
+
+// Being looked up right now.
+export runningBadge = frame : statusBadge {
+  left: 0px,
+  top: 40px,
+
+  badgeLabel {
+    fill[0].color: colors.color.ink-soft,
+    contents: "Running"
+  }
+
+  mark {
+    markIcon {
+      contents: runningIcon
+    }
+  }
+}
+
+// The lookup finished and there was nothing to find.
+export noMatchBadge = frame : statusBadge {
+  left: 0px,
+  top: 80px,
+
+  badgeLabel {
+    fill[0].color: colors.color.ink-soft,
+    contents: "No match"
+  }
+
+  mark {
+    markIcon {
+      contents: dashIcon
+    }
+  }
+}
+
+// The lookup broke before it got an answer, and can be tried again.
+export failedBadge = frame : statusBadge {
+  left: 0px,
+  top: 120px,
+
+  mark {
+    markIcon {
+      fill[0].color: colors.status.failed,
+      width: 14px,
+      height: 14px,
+      contents: failedIcon
+    }
+  }
+
+  badgeLabel {
+    contents: "Failed"
+  }
+}
+
+// The run hasn't reached this cell.
+export queuedBadge = frame : statusBadge {
+  left: 0px,
+  top: 160px,
+
+  badgeLabel {
+    fill[0].color: colors.color.ink-soft,
+    contents: "Queued"
+  }
+
+  mark {
+    markIcon {
+      contents: queuedIcon
+    }
+  }
+}
+
+// The lookup timed out and is being tried again.
+export retryingBadge = frame : statusBadge {
+  left: 0px,
+  top: 200px,
+
+  badgeLabel {
+    fill[0].color: colors.color.ink-soft,
+    contents: "Retrying"
+  }
+
+  mark {
+    markIcon {
+      contents: retryIcon
+    }
+  }
+}
+
+// Looking further would have gone over the credit limit for one lead.
+export cappedBadge = frame : statusBadge {
+  left: 0px,
+  top: 240px,
+
+  badgeLabel {
+    fill[0].color: colors.color.ink-soft,
+    contents: "Stopped at cap"
+  }
+
+  mark {
+    markIcon {
+      contents: limitIcon
+    }
+  }
+}

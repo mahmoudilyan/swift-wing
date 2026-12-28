@@ -1,0 +1,281 @@
+import { readFile } from 'node:fs/promises';
+import type { Page } from '@playwright/test';
+import { expect, expectAccessible, findRows, phone, test } from './open-lists.ts';
+import { csvFile, partnerReferrals } from './partner-referrals.ts';
+
+const leftOut = 'Rows that were left out';
+const reasons = [
+  'LineRowWhy it was left out',
+  '41Halvorsen MarineNo name',
+  '87Yusuf DemirelNo company and no website',
+  '203Paula Reinholt, Stennis GlassSame person as line 17',
+  '266Colm Devane, colmdevaneNot a website address',
+];
+
+type CsvFile = ReturnType<typeof csvFile>;
+
+function findDialog(page: Page) {
+  return page.getByRole('dialog');
+}
+
+async function chooseFile(page: Page, file: CsvFile | string) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    findDialog(page)
+      .getByRole('button', { name: /^Choose a/ })
+      .click(),
+  ]);
+  await chooser.setFiles(file);
+}
+
+async function dropFiles(page: Page, files: CsvFile[]) {
+  const transfer = await page.evaluateHandle(
+    (contents) => {
+      const data = new DataTransfer();
+      for (const { name, text } of contents) {
+        data.items.add(new File([text], name, { type: 'text/csv' }));
+      }
+      return data;
+    },
+    files.map(({ buffer, name }) => ({ name, text: buffer.toString() })),
+  );
+  const heading = findDialog(page).getByRole('heading');
+  await heading.dispatchEvent('dragenter', { dataTransfer: transfer });
+  await heading.dispatchEvent('drop', { dataTransfer: transfer });
+}
+
+function findChoices(page: Page) {
+  return findDialog(page).getByRole('combobox', { name: /^Where .* goes$/ });
+}
+
+async function choose(page: Page, column: string, target: string) {
+  await findDialog(page)
+    .getByRole('combobox', { name: `Where ${column} goes` })
+    .click();
+  await page.getByRole('option', { name: target, exact: true }).click();
+}
+
+async function readChoices(page: Page) {
+  return findChoices(page).evaluateAll((fields) =>
+    fields.map((field) => (field instanceof HTMLInputElement ? field.value : '')),
+  );
+}
+
+test.beforeEach(async ({ page, prepare }) => {
+  await prepare.clear();
+  await page.goto('/lists/import');
+  await expect(findDialog(page).getByRole('heading')).toBeFocused();
+});
+
+test('imports a file, explains the rows it leaves out, and takes them once they are fixed', async ({
+  page,
+}) => {
+  await expectAccessible(page);
+  await chooseFile(page, csvFile('partner-referrals.csv', partnerReferrals));
+  const dialog = findDialog(page);
+  await expect(dialog.getByText('partner-referrals.csv, 318 rows')).toBeVisible();
+  await expect(dialog.getByRole('heading')).toBeFocused();
+  await expect(dialog.getByRole('textbox', { name: 'List name' })).toHaveValue('Partner referrals');
+  expect(await readChoices(page)).toEqual([
+    'Name',
+    'Company',
+    'Company domain',
+    'Job title',
+    'New column, Partner',
+    'New column, Notes',
+  ]);
+  await choose(page, 'notes', 'Leave out');
+  await expect(dialog.getByText('5 of 6 columns will be imported')).toBeVisible();
+  await expectAccessible(page);
+
+  await dialog.getByRole('button', { name: 'Import 318 rows' }).click();
+  await expect(page.getByRole('dialog', { name: '314 leads imported' })).toBeVisible();
+  await expect(dialog.getByRole('heading')).toBeFocused();
+  await expect(
+    dialog.getByText('4 of the 318 rows in partner-referrals.csv were left out.'),
+  ).toBeVisible();
+  await expect(findRows(page, leftOut)).toHaveText(reasons);
+  await expectAccessible(page);
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('link', { name: 'Download the 4 rows' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('partner-referrals-left-out.csv');
+  const text = await readFile(await download.path(), 'utf8');
+  expect(text.startsWith('\uFEFFfull_name,company,website,role,partner,notes,Why it was')).toBe(
+    true,
+  );
+  await dialog.getByRole('link', { name: 'Open list' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Partner referrals' })).toBeVisible();
+  await expect(page.getByText('314 leads')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Import leads' }).click();
+  await expect(dialog).toContainText('Each row becomes a lead in Partner referrals.');
+  const fixed = text
+    .replace(',Halvorsen Marine,', 'Ada Halvorsen,Halvorsen Marine,')
+    .replace('Yusuf Demirel,,', 'Yusuf Demirel,Demirel Ltd,')
+    .replace(',colmdevane,', ',colmdevane.example,');
+  await chooseFile(page, csvFile('partner-referrals-left-out.csv', fixed));
+  await expect(dialog.getByText('partner-referrals-left-out.csv, 4 rows')).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'List name' })).toHaveCount(0);
+  expect((await readChoices(page)).slice(-3)).toEqual([
+    'Partner',
+    'New column, Notes',
+    'Leave out',
+  ]);
+  await dialog.getByRole('button', { name: 'Import 4 rows' }).click();
+  await expect(page.getByRole('dialog', { name: '3 leads imported' })).toBeVisible();
+  await expect(findRows(page, leftOut)).toHaveText([
+    'LineRowWhy it was left out',
+    '4Paula Reinholt, Stennis GlassAlready in this list',
+  ]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('317 leads')).toBeVisible();
+});
+
+test('says what is missing before it sends anything', async ({ page }) => {
+  let imports = 0;
+  page.on('request', (request) => {
+    imports += request.url().includes('step=import') ? 1 : 0;
+  });
+  await chooseFile(page, csvFile('leads.csv', 'Name,Company,Notes\nAda,Acme,Good\n'));
+  const dialog = findDialog(page);
+  const start = dialog.getByRole('button', { name: 'Import 1 row' });
+  await choose(page, 'Name', 'Leave out');
+  await choose(page, 'Company', 'New column, Company');
+  await start.click();
+  await expect(page.locator(':focus')).toHaveText('Choose which column is the name.');
+  await expect(
+    dialog.getByText('Choose which column is the company or its website.'),
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  await choose(page, 'Name', 'Name');
+  await choose(page, 'Notes', 'Name');
+  await choose(page, 'Company', 'Company');
+  await expect(dialog.getByText('Name is used twice.')).toHaveCount(2);
+  await start.click();
+  await expect(findChoices(page).first()).toBeFocused();
+  await expect(findChoices(page).first()).toHaveAttribute('aria-invalid', 'true');
+  await expect(findChoices(page).first()).toHaveAccessibleDescription('Name is used twice.');
+  await expectAccessible(page);
+
+  await choose(page, 'Notes', 'New column, Notes');
+  await dialog.getByRole('textbox', { name: 'List name' }).fill('');
+  await start.click();
+  await expect(dialog.getByRole('textbox', { name: 'List name' })).toBeFocused();
+  await expect(dialog.getByText('Enter a list name.')).toBeVisible();
+  expect(imports).toBe(0);
+});
+
+test('keeps the choices on the way back, until another file is chosen', async ({ page }) => {
+  await chooseFile(page, csvFile('first.csv', 'Name,Company,Notes\nAda,Acme,Good\n'));
+  const dialog = findDialog(page);
+  await choose(page, 'Notes', 'Leave out');
+  await dialog.getByRole('textbox', { name: 'List name' }).fill('My leads');
+  await dialog.getByRole('button', { name: 'Back' }).click();
+  await expect(dialog.getByRole('heading')).toBeFocused();
+  await expect(dialog.getByText('first.csv')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'List name' })).toHaveValue('My leads');
+  expect(await readChoices(page)).toEqual(['Name', 'Company', 'Leave out']);
+
+  await dialog.getByRole('button', { name: 'Back' }).click();
+  await chooseFile(page, csvFile('second.csv', 'Name,Company,Notes\nBob,Birch,\n'));
+  await expect(dialog.getByRole('textbox', { name: 'List name' })).toHaveValue('Second');
+  expect(await readChoices(page)).toEqual(['Name', 'Company', 'New column, Notes']);
+});
+
+test('takes a dropped file, one at a time', async ({ page }) => {
+  const file = csvFile('dropped.csv', 'Name,Company\nAda,Acme\n');
+  await dropFiles(page, [file, file]);
+  await expect(findDialog(page).getByRole('alert')).toHaveText('Drop one file at a time.');
+  await expectAccessible(page);
+  await dropFiles(page, [file]);
+  await expect(findDialog(page).getByText('dropped.csv, 1 row')).toBeVisible();
+});
+
+for (const { problem, content, reason } of [
+  { problem: 'empty', content: '', reason: 'The file is empty.' },
+  {
+    problem: 'without rows',
+    content: 'Name,Company\n\n',
+    reason: 'The file has a header but no rows below it.',
+  },
+  {
+    problem: 'larger than 25 MB',
+    content: 'a'.repeat(25 * 1024 * 1024 + 1),
+    reason: 'The file is larger than 25 MB. Split it into smaller files.',
+  },
+]) {
+  test(`explains why it refuses a file that is ${problem}, and takes the next one`, async ({
+    page,
+  }) => {
+    await chooseFile(page, csvFile('leads.csv', content));
+    const dialog = findDialog(page);
+    await expect(dialog.getByRole('alert')).toHaveText(reason);
+    await expect(dialog.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await chooseFile(page, csvFile('leads.csv', 'Name,Company\nAda,Acme\n'));
+    await expect(dialog.getByRole('button', { name: 'Import 1 row' })).toBeVisible();
+  });
+}
+
+test('says that it checks the file, and cannot be closed while it imports', async ({ page }) => {
+  const checking = Promise.withResolvers<true>();
+  const importing = Promise.withResolvers<true>();
+  await page.route(/step=check/, async (route) => {
+    await checking.promise;
+    await route.continue();
+  });
+  await page.route(/step=import/, async (route) => {
+    await importing.promise;
+    await route.continue();
+  });
+  const dialog = findDialog(page);
+  await chooseFile(page, csvFile('leads.csv', 'Name,Company\nAda,Acme\n'));
+  await expect(dialog.getByRole('status')).toHaveText('Checking leads.csv');
+  checking.resolve(true);
+  await dialog.getByRole('button', { name: 'Import 1 row' }).click();
+  await expect(dialog.getByRole('button', { name: 'Importing' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Back' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  importing.resolve(true);
+  await expect(page.getByRole('dialog', { name: '1 lead imported' })).toBeVisible();
+  await expect(dialog.getByText('Every row in leads.csv was imported.')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: /^Download/ })).toHaveCount(0);
+});
+
+test('keeps every choice when the connection drops, and imports once', async ({
+  page,
+  context,
+}) => {
+  await chooseFile(page, csvFile('leads.csv', 'Name,Company\nAda,Acme\n'));
+  const dialog = findDialog(page);
+  const name = dialog.getByRole('textbox', { name: 'List name' });
+  await name.fill('Kept name');
+  await context.setOffline(true);
+  await dialog.getByRole('button', { name: 'Import 1 row' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('We lost the connection');
+  await expect(name).toHaveValue('Kept name');
+  await context.setOffline(false);
+  await dialog.getByRole('button', { name: 'Import 1 row' }).click();
+  await expect(page.getByRole('dialog', { name: '1 lead imported' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('1 list', { exact: true })).toBeVisible();
+});
+
+test('fits a phone, where every column is a block of its own', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await chooseFile(page, csvFile('partner-referrals.csv', partnerReferrals));
+  const dialog = findDialog(page);
+  await expect(
+    dialog.getByRole('list', { name: 'Where each column goes' }).getByRole('listitem'),
+  ).toHaveCount(6);
+  await dialog.getByRole('button', { name: 'Import 318 rows' }).click();
+  await expect(
+    dialog.getByRole('list', { name: leftOut }).getByRole('listitem').first(),
+  ).toHaveText('Line 41Halvorsen MarineNo name');
+});

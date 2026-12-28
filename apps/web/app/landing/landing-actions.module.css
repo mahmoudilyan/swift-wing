@@ -1,0 +1,12 @@
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem;
+  padding-top: 0.5rem;
+}
+
+@media (forced-colors: active) {
+  .actions > a {
+    border: 1px solid;
+  }
+}

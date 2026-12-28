@@ -1,0 +1,152 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/plus.svg" as plusIcon
+import "design/components/meter.elyx" as meters
+import "design/components/phone-parts.elyx" as phones
+
+// The rest of the app at phone width: credits first, then the places that have no tab.
+export phoneMore = frame {
+  doc: "More, on a phone. Credits come first, since running out stops every run and workflow.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [topBar, moreRows, places],
+
+  topBar = frame : phones.phoneBar {
+    barAction {
+      display: .none
+    }
+
+    barNames {
+      barTitle {
+        contents: "Kestrel Robotics"
+      }
+    }
+  }
+
+  moreRows = frame {
+    width: 390px,
+    height: 724px,
+    layout: {stack: {direction: .column}},
+    overflow: .scroll,
+    children: [creditPart, planRow, accountRow, settingRow, meRow],
+
+    creditPart = frame {
+      width: 390px,
+      layout: {stack: {direction: .column, item-gap: lengths.space.m}},
+      border: {color: colors.color.rule-soft, sides: .bottom},
+      padding: [20px, lengths.space.l],
+      children: [creditNumber, creditMeter, creditNote, buyCredits],
+
+      creditNumber = text : styles.itemTitle {
+        contents: "4,347 credits left",
+        font-size: 24,
+        line-height: 0
+      }
+
+      creditMeter = frame : meters.meter {
+        width: 358px,
+        height: 8px,
+
+        meterFill {
+          width: 43%,
+          height: 8px
+        }
+      }
+
+      creditNote = text : styles.denseCell {
+        contents: "10,000 more arrive on 1 January.",
+        fill[0].color: colors.color.ink-soft
+      }
+
+      buyCredits = frame : buttons.primaryToolbarButton {
+        width: 358px,
+        height: 48px,
+
+        menuIcon {
+          display: .none
+        }
+
+        buttonIcon {
+          contents: plusIcon
+        }
+
+        buttonLabel {
+          contents: "Buy credits"
+        }
+      }
+    }
+
+    planRow = frame : phones.phoneRow {
+      rowWords {
+        rowState {
+          display: .none
+        }
+
+        rowTitle {
+          contents: "Plan and invoices"
+        }
+
+        rowNote {
+          contents: "Growth, 10,000 credits a month"
+        }
+      }
+    }
+
+    accountRow = frame : phones.phoneRow {
+      rowWords {
+        rowState {
+          display: .none
+        }
+
+        rowTitle {
+          contents: "Connected accounts"
+        }
+
+        rowNote {
+          contents: "Slack has signed out"
+        }
+      }
+    }
+
+    settingRow = frame : phones.phoneRow {
+      rowWords {
+        rowState {
+          display: .none
+        }
+
+        rowTitle {
+          contents: "Workspace settings"
+        }
+
+        rowNote {
+          contents: "Name, limits and emails"
+        }
+      }
+    }
+
+    meRow = frame : phones.phoneRow {
+      rowWords {
+        rowState {
+          display: .none
+        }
+
+        rowTitle {
+          contents: "Ines Falk"
+        }
+
+        rowNote {
+          contents: "Your account, and signing out"
+        }
+      }
+    }
+  }
+
+  places = frame : phones.morePhoneTabs {}
+}

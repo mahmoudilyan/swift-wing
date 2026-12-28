@@ -1,0 +1,298 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/status-badge.elyx" as badges
+import "design/assets/icons/connect.svg" as connectIcon
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/blocks/page-bar.elyx" as bars
+import "design/components/audience-row.elyx" as rows
+import "design/assets/logos/meta.svg" as metaLogo
+import "design/assets/logos/google-ads.svg" as googleLogo
+
+// Every list that is kept in step with an ad platform.
+export ads = frame {
+  doc: "Ad audiences. Swiftwing keeps the people in each audience the same as the people in its list. The ads themselves are made and paid for on the platform.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.adsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, viewLine, audienceTable],
+
+    titleBar = frame : bars.pageBar {
+      pageActions {
+        secondAction {
+          buttonIcon {
+            contents: connectIcon
+          }
+
+          buttonLabel {
+            contents: "Connect ad account"
+          }
+        }
+
+        mainAction {
+          buttonLabel {
+            contents: "New audience"
+          }
+        }
+      }
+
+      pagePlace {
+        pageTitle {
+          contents: "Ad audiences"
+        }
+
+        pageCount {
+          contents: "6 on 3 platforms"
+        }
+      }
+    }
+
+    viewLine = frame : bars.viewBar {
+      viewControls {
+        search {
+          placeholder {
+            contents: "Search audiences"
+          }
+        }
+      }
+
+      viewNote {
+        viewNoteText {
+          contents: "Syncing costs no credits"
+        }
+      }
+    }
+
+    audienceTable = frame {
+      width: 100%,
+      height: 792px,
+      layout: {stack: {direction: .column}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [
+        header,
+        foodLinkedin,
+        freightLinkedin,
+        freightMeta,
+        verifiedMeta,
+        verifiedGoogle,
+        leadersLinkedin
+      ],
+
+      header = frame : rows.audienceHeader {}
+
+      foodLinkedin = frame : rows.audienceRow {}
+
+      freightMeta = frame : rows.audienceRow {
+        platform {
+          logo {
+            contents: metaLogo
+          }
+
+          logoName {
+            contents: "Meta"
+          }
+        }
+
+        synced {
+          cellValue {
+            contents: "1 hour ago"
+          }
+        }
+
+        matched {
+          cellValue {
+            contents: "68, 17%"
+          }
+        }
+
+        leads {
+          cellValue {
+            contents: "400"
+          }
+        }
+
+        fromList {
+          cellValue {
+            contents: "Freight buyers"
+          }
+        }
+
+        audienceName {
+          cellValue {
+            contents: "Freight buyers"
+          }
+        }
+      }
+
+      freightLinkedin = frame : rows.audienceRow {
+        audienceName {
+          cellValue {
+            contents: "Freight buyers"
+          }
+        }
+
+        fromList {
+          cellValue {
+            contents: "Freight buyers"
+          }
+        }
+
+        leads {
+          cellValue {
+            contents: "400"
+          }
+        }
+
+        matched {
+          cellValue {
+            contents: "312, 78%"
+          }
+        }
+
+        synced {
+          cellValue {
+            contents: "1 hour ago"
+          }
+        }
+      }
+
+      verifiedMeta = frame : rows.audienceRow {
+        platform {
+          logo {
+            contents: metaLogo
+          }
+
+          logoName {
+            contents: "Meta"
+          }
+        }
+
+        audienceName {
+          cellValue {
+            contents: "Verified contacts"
+          }
+        }
+
+        fromList {
+          cellValue {
+            contents: "Verified emails, every list"
+          }
+        }
+
+        leads {
+          cellValue {
+            contents: "338"
+          }
+        }
+
+        matched {
+          cellValue {
+            contents: "145, 43%"
+          }
+        }
+      }
+
+      verifiedGoogle = frame : rows.audienceRow {
+        synced {
+          cellValue {
+            contents: "Just now"
+          }
+        }
+
+        syncStatus {
+          @with-variant(badges.runningBadge)
+          cellState {
+            badgeLabel {
+              contents: "Matching, up to 2 days"
+            }
+          }
+        }
+
+        platform {
+          logo {
+            contents: googleLogo
+          }
+
+          logoName {
+            contents: "Google Ads"
+          }
+        }
+
+        matched {
+          cellValue {
+            contents: ""
+          }
+        }
+
+        leads {
+          cellValue {
+            contents: "338"
+          }
+        }
+
+        fromList {
+          cellValue {
+            contents: "Verified emails, every list"
+          }
+        }
+
+        audienceName {
+          cellValue {
+            contents: "Verified contacts"
+          }
+        }
+      }
+
+      leadersLinkedin = frame : rows.audienceRow {
+        synced {
+          cellValue {
+            contents: "1 hour ago"
+          }
+        }
+
+        syncStatus {
+          @with-variant(badges.cappedBadge)
+          cellState {
+            badgeLabel {
+              contents: "Too small, needs 300"
+            }
+          }
+        }
+
+        matched {
+          cellValue {
+            contents: "94, 78%"
+          }
+        }
+
+        leads {
+          cellValue {
+            contents: "120"
+          }
+        }
+
+        fromList {
+          cellValue {
+            contents: "Operations leaders, spring outbound"
+          }
+        }
+
+        audienceName {
+          cellValue {
+            contents: "Operations leaders"
+          }
+        }
+      }
+    }
+  }
+}

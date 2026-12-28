@@ -1,0 +1,76 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/table-cell.elyx" as cells
+import "design/components/column-header.elyx" as headers
+
+export mappingHeader = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {}},
+  children: [fileHead, exampleHead, targetHead],
+
+  fileHead = frame : headers.columnHeader {
+    width: 184px,
+
+    columnTitle {
+      columnName {
+        contents: "In the file"
+      }
+    }
+  }
+
+  exampleHead = frame : headers.columnHeader {
+    width: 268px,
+
+    columnTitle {
+      columnName {
+        contents: "First row"
+      }
+    }
+  }
+
+  targetHead = frame : headers.columnHeader {
+    width: 260px,
+    border[0].sides: .bottom,
+
+    columnTitle {
+      columnName {
+        contents: "Goes to"
+      }
+    }
+  }
+}
+
+// A column of an imported file, and the column of the list it fills. Swiftwing guesses, and the arrow opens the other choices.
+export mappingRow = frame {
+  left: 0px,
+  top: 80px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [fileColumn, example, target],
+
+  fileColumn = frame : cells.nameCell {
+    width: 184px,
+
+    cellValue {
+      contents: "full_name"
+    }
+  }
+
+  example = frame : cells.leadCell {
+    width: 268px,
+
+    cellValue {
+      fill[0].color: colors.color.ink-soft,
+      contents: "Marisol Etcheverry"
+    }
+  }
+
+  target = frame : cells.choiceCell {
+    width: 260px,
+    border[0].sides: .bottom,
+
+    cellValue {
+      contents: "Name"
+    }
+  }
+}

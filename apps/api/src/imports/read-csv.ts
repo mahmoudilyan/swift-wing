@@ -123,7 +123,7 @@ export async function readCsv(content: Uint8Array): Promise<CsvFile> {
     }
     rows.push({
       lineNumber: line.lineNumber,
-      values: line.values.slice(0, columns.length),
+      values: line.values,
       reason: describeMismatch(line.values.length, columns.length),
     });
   }

@@ -12,6 +12,8 @@ test('finds every workspace package', () => {
     'apps/api',
     'apps/web',
     'apps/worker',
+    'packages/billing',
+    'packages/connections',
     'packages/database',
     'packages/database-testing',
     'packages/enrichment',

@@ -1,0 +1,157 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/table-cell.elyx" as cells
+import "design/components/column-header.elyx" as headers
+import "design/components/status-cell.elyx" as statuses
+
+export listHeader = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {}},
+  children: [
+    nameHead,
+    sourceHead,
+    leadsHead,
+    emailsHead,
+    runHead,
+    updatedHead,
+    creditsHead
+  ],
+
+  nameHead = frame : headers.columnHeader {
+    width: 336px,
+
+    columnTitle {
+      columnName {
+        contents: "List"
+      }
+    }
+  }
+
+  sourceHead = frame : headers.columnHeader {
+    width: 200px,
+
+    columnTitle {
+      columnName {
+        contents: "Made from"
+      }
+    }
+  }
+
+  leadsHead = frame : headers.columnHeader {
+    width: 96px,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Leads"
+      }
+    }
+  }
+
+  emailsHead = frame : headers.columnHeader {
+    width: 152px,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Emails found"
+      }
+    }
+  }
+
+  runHead = frame : headers.columnHeader {
+    width: 208px,
+
+    columnTitle {
+      columnName {
+        contents: "Last run"
+      }
+    }
+  }
+
+  updatedHead = frame : headers.columnHeader {
+    width: 128px,
+
+    columnTitle {
+      columnName {
+        contents: "Changed"
+      }
+    }
+  }
+
+  creditsHead = frame : headers.columnHeader {
+    width: 112px,
+    border[0].sides: .bottom,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Credits"
+      }
+    }
+  }
+}
+
+// One list of leads. Pressing it opens the list.
+export listRow = frame {
+  left: 0px,
+  top: 80px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [listName, source, leads, emails, lastRun, updated, credits],
+
+  listName = frame : cells.nameCell {
+    width: 336px,
+
+    cellValue {
+      contents: "Operations leaders, spring outbound"
+    }
+  }
+
+  source = frame : cells.leadCell {
+    width: 200px,
+
+    cellValue {
+      contents: "CSV"
+    }
+  }
+
+  leads = frame : cells.leadCell {
+    width: 96px,
+    layout.stack.justify-content: .end,
+
+    cellValue {
+      contents: "120"
+    }
+  }
+
+  emails = frame : cells.leadCell {
+    width: 152px,
+    layout.stack.justify-content: .end,
+
+    cellValue {
+      contents: "13"
+    }
+  }
+
+  lastRun = frame : statuses.statusCell {
+    width: 208px
+  }
+
+  updated = frame : cells.leadCell {
+    width: 128px,
+
+    cellValue {
+      fill[0].color: colors.color.ink-soft,
+      contents: "Just now"
+    }
+  }
+
+  credits = frame : cells.costCell {
+    width: 112px,
+
+    cellValue {
+      contents: "184"
+    }
+  }
+}

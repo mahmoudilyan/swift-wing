@@ -9,7 +9,8 @@
     "build": "react-router typegen && react-router build",
     "dev": "react-router dev",
     "e2e": "playwright test",
-    "start": "react-router-serve build/server/index.js",
+    "start": "node --env-file-if-exists=.env.local --import ./server/check-settings.ts --import ./server/hide-query-values.ts node_modules/@react-router/serve/bin.cjs build/server/index.js",
+    "start:leads-example": "node e2e/leads/start-example-api.ts",
     "typecheck": "tsc --noEmit",
     "typegen": "react-router typegen"
   },
@@ -19,6 +20,7 @@
     "@mantine/hooks": "catalog:",
     "@react-router/node": "catalog:",
     "@react-router/serve": "catalog:",
+    "@swift-wing/enrichment": "workspace:*",
     "@swift-wing/shared": "workspace:*",
     "@swift-wing/ui": "workspace:*",
     "isbot": "catalog:",
@@ -32,12 +34,16 @@
     "@clerk/testing": "catalog:",
     "@playwright/test": "catalog:",
     "@react-router/dev": "catalog:",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "jsdom": "catalog:",
     "postcss": "catalog:",
     "postcss-preset-mantine": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

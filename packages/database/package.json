@@ -23,6 +23,7 @@
     "migrate": "node --env-file-if-exists=.env dist/main.js"
   },
   "dependencies": {
+    "@swift-wing/enrichment": "workspace:*",
     "@swift-wing/shared": "workspace:*",
     "drizzle-orm": "catalog:",
     "pg": "catalog:",

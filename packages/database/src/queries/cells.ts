@@ -24,6 +24,7 @@ import {
   sheets,
 } from '../schema/index.ts';
 import { finishedStatuses } from './run-status.ts';
+import { recordCellEvent } from './run-records.ts';
 
 export type Attempt = typeof attempts.$inferSelect;
 export type EnrichedCell = typeof enrichedCells.$inferSelect;
@@ -204,7 +205,10 @@ async function findHeldCell(transaction: Transaction, { workspaceId, runId, rowI
     .from(runCells)
     .innerJoin(runs, eq(runs.id, runCells.runId))
     .innerJoin(sheets, eq(sheets.id, runCells.sheetId))
-    .leftJoin(sheetColumns, eq(sheetColumns.id, runCells.heldColumnId))
+    .leftJoin(
+      sheetColumns,
+      and(eq(sheetColumns.id, runCells.heldColumnId), isNull(sheetColumns.deletedAt)),
+    )
     .leftJoin(
       enrichedCells,
       and(
@@ -227,10 +231,11 @@ async function updateRunCell(
   transaction: Transaction,
   { runId, rowId, result: { status } }: CellResultRequest,
 ) {
-  await transaction
+  const { rowCount } = await transaction
     .update(runCells)
     .set({ status, changedAt: sql`clock_timestamp()` })
     .where(and(eq(runCells.runId, runId), eq(runCells.rowId, rowId), ne(runCells.status, status)));
+  return rowCount === 1;
 }
 
 async function updateEnrichedCell(
@@ -272,7 +277,7 @@ export function saveCellResult(
     if (cell === undefined || (cell.kind === 'full' && cell.column === null)) {
       return 'not_held';
     }
-    await updateRunCell(transaction, request);
+    const isNew = await updateRunCell(transaction, request);
     if (cell.column === null) {
       return 'saved';
     }
@@ -286,6 +291,9 @@ export function saveCellResult(
       sheetId: cell.sheetId,
       columnId: cell.column.id,
     });
+    if (isNew) {
+      await recordCellEvent(transaction, { runId, rowId, status: result.status });
+    }
     return 'saved';
   });
 }

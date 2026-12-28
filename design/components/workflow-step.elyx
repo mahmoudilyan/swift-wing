@@ -1,0 +1,242 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/failed.svg" as failedIcon
+import "design/assets/icons/plus.svg" as plusIcon
+import "design/assets/icons/mail.svg" as mailIcon
+
+// One step of a workflow: what it does, with what, and how many leads have been through it. Pressing it opens its settings on the right.
+@variants(selectedStep, failedStep, newStepSlot)
+export workflowStep = frame {
+  left: 0px,
+  top: 0px,
+  width: 280px,
+  height: 60px,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: lengths.space.s
+    }
+  },
+  fill: colors.color.paper,
+  border: colors.color.rule,
+  corner-radius: lengths.radius.control,
+  padding: [0px, lengths.space.m],
+  children: [stepBody, stepCount],
+
+  stepBody = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.m}},
+    children: [stepIcon, stepNames],
+
+    stepIcon = asset {
+      width: lengths.size.icon,
+      height: lengths.size.icon,
+      fill: colors.color.ink,
+      contents: mailIcon,
+      sizing: .fit
+    }
+
+    stepNames = frame {
+      layout: {stack: {direction: .column, item-gap: 2px}},
+      children: [stepName, stepNote],
+
+      stepName = text : styles.controlLabel {
+        contents: "Find work email"
+      }
+
+      stepNote = text : styles.denseNote {
+        contents: "Up to 9 credits a lead"
+      }
+    }
+  }
+
+  stepCount = text : styles.denseNote {
+    contents: "120"
+  }
+}
+
+// Its settings are open.
+export selectedStep = frame : workflowStep {
+  left: 320px,
+  top: 0px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}
+
+// Some leads didn't get through. The icon and the count say how many.
+export failedStep = frame : workflowStep {
+  left: 640px,
+  top: 0px,
+  border[0].color: colors.status.failed,
+
+  stepBody {
+    stepIcon {
+      fill[0].color: colors.status.failed,
+      contents: failedIcon
+    }
+
+    stepNames {
+      stepNote {
+        contents: "6 of 104 refused"
+      }
+    }
+  }
+}
+
+// Where a new step will go.
+export newStepSlot = frame : workflowStep {
+  left: 960px,
+  top: 0px,
+  border[0].color: colors.state.focus,
+  border[0].dash: [4px, 4px],
+  fill[0].color: colors.state.selected,
+  layout.stack.justify-content: .center,
+
+  stepBody {
+    stepIcon {
+      fill[0].color: colors.color.sky-high,
+      contents: plusIcon
+    }
+
+    stepNames {
+      stepName {
+        fill[0].color: colors.color.sky-high,
+        contents: "New step"
+      }
+
+      stepNote {
+        display: .none
+      }
+    }
+  }
+
+  stepCount {
+    display: .none
+  }
+}
+
+// The way from one step to the next. The plus adds a step there.
+export stepLink = frame {
+  left: 0px,
+  top: 120px,
+  width: 280px,
+  height: 44px,
+  children: [linkLine, addStep],
+
+  linkLine = frame {
+    left: 139px,
+    top: 0px,
+    width: 2px,
+    height: 44px,
+    fill: colors.color.rule
+  }
+
+  addStep = frame {
+    left: 130px,
+    top: 12px,
+    width: 20px,
+    height: 20px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: colors.color.paper,
+    border: colors.color.ink-soft,
+    corner-radius: 10px,
+    children: addMark,
+
+    addMark = asset {
+      width: 12px,
+      height: 12px,
+      fill: colors.color.ink,
+      contents: plusIcon
+    }
+  }
+}
+
+// Splits the way in two. Each side says which answer takes it and how many leads did.
+export stepFork = frame {
+  left: 0px,
+  top: 220px,
+  width: 672px,
+  height: 96px,
+  children: [trunk, bar, yesLine, noLine, yesAnswer, noAnswer],
+
+  trunk = frame {
+    left: 335px,
+    top: 0px,
+    width: 2px,
+    height: 24px,
+    fill: colors.color.rule
+  }
+
+  bar = frame {
+    left: 139px,
+    top: 24px,
+    width: 394px,
+    height: 2px,
+    fill: colors.color.rule
+  }
+
+  yesLine = frame {
+    left: 139px,
+    top: 24px,
+    width: 2px,
+    height: 72px,
+    fill: colors.color.rule
+  }
+
+  noLine = frame {
+    left: 531px,
+    top: 24px,
+    width: 2px,
+    height: 72px,
+    fill: colors.color.rule
+  }
+
+  yesAnswer = frame {
+    left: 0px,
+    top: 44px,
+    width: 280px,
+    layout: {stack: {justify-content: .center}},
+    children: yesPill,
+
+    yesPill = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+      fill: colors.color.wash,
+      padding: [0px, lengths.space.s],
+      children: [yesWord, yesCount],
+
+      yesWord = text : styles.controlLabel {
+        contents: "Yes"
+      }
+
+      yesCount = text : styles.denseNote {
+        contents: "104"
+      }
+    }
+  }
+
+  noAnswer = frame {
+    left: 392px,
+    top: 44px,
+    width: 280px,
+    layout: {stack: {justify-content: .center}},
+    children: noPill,
+
+    noPill = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+      fill: colors.color.wash,
+      padding: [0px, lengths.space.s],
+      children: [noWord, noCount],
+
+      noWord = text : styles.controlLabel {
+        contents: "No"
+      }
+
+      noCount = text : styles.denseNote {
+        contents: "16"
+      }
+    }
+  }
+}

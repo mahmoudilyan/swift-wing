@@ -1,14 +1,20 @@
 import { SignIn } from '@clerk/react-router';
-import { Center } from '@mantine/core';
+import { AuthFormFallback } from '../components/auth-form-fallback.tsx';
+import { AuthPage } from '../components/auth-page.tsx';
 
 export function meta() {
   return [{ title: 'Sign in | Swiftwing' }];
 }
 
+const formProps = {
+  signUpUrl: '/sign-up',
+  fallback: <AuthFormFallback title="Sign in" fields={['email']} />,
+};
+
 export default function SignInPage() {
   return (
-    <Center component="main" py="xl">
-      <SignIn />
-    </Center>
+    <AuthPage note="Forgot your password? We can email you a code instead.">
+      <SignIn {...formProps} />
+    </AuthPage>
   );
 }

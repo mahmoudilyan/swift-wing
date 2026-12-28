@@ -1,0 +1,53 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/plus.svg" as plusIcon
+
+// Stands where a table would, when there is nothing to list yet. It says what goes here and how to start.
+export emptyState = frame {
+  left: 0px,
+  top: 0px,
+  width: 460px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  children: [emptyTitle, emptyText, emptyActions],
+
+  emptyTitle = text : styles.itemTitle {
+    width: 100%,
+    contents: "No lists yet",
+    font-size: 24
+  }
+
+  emptyText = text : styles.cell {
+    width: 100%,
+    contents: "A list holds the people you want to reach. Search for new people, or bring a CSV you already have.",
+    line-height: 1.5,
+    fill[0].color: colors.color.ink-soft
+  }
+
+  emptyActions = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+    padding-top: lengths.space.m,
+    children: [firstAction, secondAction],
+
+    firstAction = frame : buttons.primaryToolbarButton {
+      menuIcon {
+        display: .none
+      }
+
+      buttonIcon {
+        contents: plusIcon
+      }
+
+      buttonLabel {
+        contents: "New list"
+      }
+    }
+
+    secondAction = frame : buttons.toolbarButton {
+      buttonLabel {
+        contents: "Import a CSV"
+      }
+    }
+  }
+}

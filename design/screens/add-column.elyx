@@ -1,0 +1,16 @@
+import "design/screens/leads-table.elyx" as leads
+import "design/blocks/add-column-panel.elyx" as panels
+
+// Opens from "Add enrichment column" over the leads table.
+export addColumn = frame : leads.leadsTable {
+  doc: "Add an enrichment column. Work email and Phone are taken, because a list has each of them once. There is nothing to set up beyond what to find and what to look it up with.",
+  left: 0px,
+  top: 0px,
+  overrides: [insert(columnPanel, after = leads.leadsTable.main)],
+
+  columnPanel = frame : panels.addColumnPanel {
+    left: 1100px,
+    top: 0px,
+    ignore-stack: .true
+  }
+}

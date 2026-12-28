@@ -1,5 +1,6 @@
 import { createDatabase } from '@swift-wing/database';
 import { afterAll, expect, test } from 'vitest';
+import { offlineTemporal } from '../tests/offline-temporal.ts';
 import { clerk, createToken, unknownPrivateKey } from '../tests/session-tokens.ts';
 import { buildServer } from './build-server.ts';
 
@@ -8,8 +9,10 @@ const logLines: string[] = [];
 const server = buildServer({
   clerk,
   database,
+  findOrganizationName: (organizationId) => Promise.resolve(organizationId),
   logger: { stream: { write: (line) => logLines.push(line) } },
   monthlyAllowanceMicros: null,
+  temporal: offlineTemporal,
 });
 
 afterAll(async () => {
@@ -54,7 +57,7 @@ test.each([
 test('logs an unexpected failure without the query values, and hides it from the user', async () => {
   const response = await server.inject({
     method: 'GET',
-    url: '/sheets',
+    url: '/lists',
     headers: { authorization: `Bearer ${createToken({ organizationId: 'org_example' })}` },
   });
 
@@ -62,4 +65,45 @@ test('logs an unexpected failure without the query values, and hides it from the
   expect(response.json()).toEqual({ error: 'Something went wrong on our side. Try again.' });
   expect(logLines.join('')).toContain('ECONNREFUSED');
   expect(logLines.join('')).not.toContain('org_example');
+});
+
+test('never logs what people search for', async () => {
+  await server.inject({ method: 'GET', url: '/lists?q=grace%40example.com' });
+
+  const lines = logLines.filter((line) => line.includes('incoming request'));
+  expect(lines.at(-1)).toContain('"url":"/lists"');
+  expect(logLines.join('')).not.toContain('grace');
+});
+
+const missingId = '00000000-0000-4000-8000-000000000000';
+
+test.each([
+  ['GET', `/lists/${missingId}`],
+  ['GET', `/lists/${missingId}/live`],
+  ['POST', `/lists/${missingId}/export`],
+  ['PATCH', `/lists/${missingId}/columns/${missingId}`],
+  ['POST', `/lists/${missingId}/columns/${missingId}/runs`],
+  ['GET', '/runs'],
+  ['GET', '/connections'],
+  ['POST', '/connections/linkedin/sign-ins'],
+  ['POST', '/connections/sign-ins/complete'],
+  ['GET', `/connections/sign-ins/${missingId}/accounts`],
+  ['POST', `/connections/${missingId}/disconnect`],
+  ['GET', '/audiences'],
+  ['POST', '/audiences'],
+  ['POST', '/audiences/estimate'],
+  ['GET', `/audiences/${missingId}`],
+  ['POST', `/audiences/${missingId}/syncs`],
+  ['POST', `/audiences/${missingId}/delete`],
+  ['POST', `/runs/${missingId}/pause`],
+] as const)('asks for a session and a workspace on %s %s', async (method, url) => {
+  const anonymous = await server.inject({ method, url });
+  const withoutWorkspace = await server.inject({
+    method,
+    url,
+    headers: { authorization: `Bearer ${createToken()}` },
+  });
+
+  expect(anonymous.statusCode).toBe(401);
+  expect(withoutWorkspace.statusCode).toBe(403);
 });

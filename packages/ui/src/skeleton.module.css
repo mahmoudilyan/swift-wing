@@ -1,0 +1,11 @@
+.root {
+  border-radius: var(--sw-radius-badge);
+}
+
+.root[data-visible]::before {
+  background-color: var(--sw-color-wash);
+}
+
+.root[data-visible]::after {
+  background-color: var(--sw-color-rule-soft);
+}

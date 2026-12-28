@@ -1,0 +1,74 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+
+// One of several choices, where only one can be picked. The whole line can be pressed.
+@variants(chosenOptionRow)
+export optionRow = frame {
+  left: 0px,
+  top: 0px,
+  width: 308px,
+  layout: {stack: {item-gap: lengths.space.s}},
+  padding: [lengths.space.xs, 0px],
+  children: [radio, optionNames, optionEnd],
+
+  radio = frame {
+    width: 16px,
+    height: 16px,
+    fill: colors.color.paper,
+    border: colors.color.ink-soft,
+    corner-radius: 8px,
+    children: dot,
+
+    dot = frame {
+      left: 4px,
+      top: 4px,
+      width: 8px,
+      height: 8px,
+      display: .none,
+      fill: colors.color.paper,
+      corner-radius: 4px
+    }
+  }
+
+  optionNames = frame {
+    width: 180px,
+    layout: {stack: {direction: .column, item-gap: 2px}},
+    children: [optionName, optionNote],
+
+    optionName = text : styles.denseCell {
+      contents: "Phone"
+    }
+
+    optionNote = text : styles.denseNote {
+      width: 100%,
+      contents: "Needs a name and a company"
+    }
+  }
+
+  optionEnd = text : styles.denseNote {
+    width: 96px,
+    contents: "Up to 15",
+    align: .right
+  }
+}
+
+export chosenOptionRow = frame : optionRow {
+  left: 360px,
+  top: 0px,
+
+  radio {
+    fill[0].color: colors.color.ink,
+    border[0].color: colors.color.ink,
+
+    dot {
+      display: .visible
+    }
+  }
+
+  optionNames {
+    optionName {
+      font-style: "Medium"
+    }
+  }
+}

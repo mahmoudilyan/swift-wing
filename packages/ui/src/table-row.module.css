@@ -1,0 +1,34 @@
+.root {
+  position: relative;
+  background-color: var(--sw-color-paper);
+}
+
+@media (hover: hover) {
+  .root:hover {
+    background-color: var(--sw-state-hover);
+  }
+}
+
+.root[data-selected] {
+  background-color: var(--sw-state-selected);
+}
+
+.link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: 2px solid var(--sw-state-focus);
+  outline-offset: -2px;
+}

@@ -1,0 +1,180 @@
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createEmptyDatabase } from '@swift-wing/database-testing';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { Client } from 'pg';
+import { expect, onTestFinished, test } from 'vitest';
+import { z } from 'zod';
+import { createDatabase, indexLeadChanges, migrateDatabase } from '../src/index.ts';
+
+const releasedCount = 3;
+const nameOldColumns = '0009_name-old-columns';
+const migrationsFolder = join(import.meta.dirname, '../migrations');
+const journalSchema = z.looseObject({
+  entries: z.array(z.looseObject({ tag: z.string(), when: z.number() })),
+});
+const journal = journalSchema.parse(
+  JSON.parse(await readFile(join(migrationsFolder, 'meta/_journal.json'), 'utf8')),
+);
+
+async function createReleasedServer() {
+  const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
+  const client = new Client({ connectionString });
+  await client.connect();
+  onTestFinished(() => client.end());
+  await migrateToRelease(client);
+  return { client, connectionString };
+}
+
+async function migrateToRelease(client: Client) {
+  const folder = await mkdtemp(join(tmpdir(), 'released-migrations-'));
+  try {
+    await cp(migrationsFolder, folder, { recursive: true });
+    const entries = journal.entries.slice(0, releasedCount);
+    await writeFile(join(folder, 'meta/_journal.json'), JSON.stringify({ ...journal, entries }));
+    await migrate(drizzle({ client }), { migrationsFolder: folder });
+  } finally {
+    await rm(folder, { recursive: true });
+  }
+}
+
+test('gives every migration a later time than the one before, or servers would skip it', () => {
+  const times = journal.entries.map(({ when }) => when);
+  expect(new Set(times).size).toBe(times.length);
+  expect(times).toEqual(times.toSorted((one, other) => one - other));
+});
+
+test('keeps the data of a server that has lists, imports, runs and usage', async () => {
+  const { client, connectionString } = await createReleasedServer();
+  await client.query(`
+    with workspace as (
+      insert into workspaces (name, monthly_allowance_micros) values ('Mine', 7000000) returning id
+    ), usage as (
+      insert into workspace_usage (workspace_id, month, spent_micros)
+      select id, '2026-12-01', 4000000 from workspace
+    ), sheet as (
+      insert into sheets (workspace_id, name) select id, 'Leads' from workspace returning id
+    ), leads as (
+      insert into sheet_rows (sheet_id, position) select id, 1 from sheet union all select id, 2 from sheet
+    ), created as (
+      insert into imports (sheet_id, file_name, imported_count, rejected_count)
+      select id, 'leads.csv', 2, 1 from sheet returning id
+    )
+    insert into import_rejections (import_id, line_number, reason) select id, 4, 'No name' from created
+  `);
+  await client.query(`
+    with version as (
+      insert into waterfall_versions (sheet_id, output)
+      select id, 'work_email' from sheets returning id, sheet_id
+    ), run as (
+      insert into runs (sheet_id, version_id, column_name, kind, status, spent_micros)
+      select sheet_id, id, 'Work email', 'test', 'finished', 4000000 from version returning id, sheet_id
+    ), cell as (
+      insert into run_cells (sheet_id, run_id, row_id, ordinal, status)
+      select run.sheet_id, run.id, sheet_rows.id, 1, 'found' from run
+      join sheet_rows on sheet_rows.sheet_id = run.sheet_id and position = 1
+    )
+    insert into lookups (run_id, endpoint_id, input_hash, pass, status, owner_row_id, usage_month,
+      token_fingerprint, reserved_micros, cost_micros, cost_source, value)
+    select run.id, 'finder', 'hash', 1, 'found', sheet_rows.id, '2026-12-01', 'token', 0, 4000000,
+      'treg', 'ada@example.com' from run
+    join sheet_rows on sheet_rows.sheet_id = run.sheet_id and position = 1
+  `);
+
+  await migrateDatabase(connectionString);
+  await migrateDatabase(connectionString);
+
+  const { rows: applied } = await client.query(
+    'select count(*)::integer as total from drizzle.__drizzle_migrations',
+  );
+  expect(applied).toEqual([{ total: journal.entries.length }]);
+  const { rows: imports } = await client.query(
+    `select request_id is not null as "hasRequest", columns, summary, reason, "values"
+      from imports join import_rejections on import_rejections.import_id = imports.id`,
+  );
+  expect(imports).toEqual([
+    { hasRequest: true, columns: [], summary: '', reason: 'No name', values: null },
+  ]);
+  const { rows: months } = await client.query(
+    `select month::text, monthly_micros::integer as monthly, search_spent_micros::integer as searches from credit_months`,
+  );
+  expect(months).toEqual([{ month: '2026-12-01', monthly: 7_000_000, searches: 0 }]);
+  const { rows: totals } = await client.query(
+    `select (select count(distinct lead_id)::integer from sheet_rows) as leads,
+      (select count(*)::integer from lead_changes join sheets on sheets.id = sheet_id
+        where row_id is null) as "listsToIndex"`,
+  );
+  expect(totals).toEqual([{ leads: 2, listsToIndex: 1 }]);
+  const { rows: runs } = await client.query(
+    `select runs.status, run_cells.status as cell, lookups.value, unanswered_sends as unanswered
+      from runs join run_cells on run_cells.run_id = runs.id join lookups on lookups.run_id = runs.id`,
+  );
+  expect(runs).toEqual([
+    { status: 'finished', cell: 'found', value: 'ada@example.com', unanswered: 0 },
+  ]);
+});
+
+test('recognises the people of lists imported before columns had a meaning', async () => {
+  const { client, connectionString } = await createReleasedServer();
+  await client.query(`
+    with workspace as (
+      insert into workspaces (name) values ('Mine') returning id
+    ), sheet as (
+      insert into sheets (workspace_id, name) select id, 'Leads' from workspace returning id
+    ), columns as (
+      insert into sheet_columns (sheet_id, key, name, kind, position)
+      select sheet.id, key, name, 'text', key from sheet, (values
+        (1, 'Email Address'), (2, 'full_name'), (3, 'Company'), (4, 'E-mail'), (5, 'Notes')
+      ) as header (key, name)
+    ), created as (
+      insert into imports (sheet_id, file_name, imported_count, rejected_count)
+      select id, 'leads.csv', 1, 0 from sheet
+    )
+    insert into sheet_rows (sheet_id, position, "values")
+    select id, 1, '{"1":"ada@example.com","2":"Ada Lane","3":"Northwind","4":"old@example.com","5":"Met in May"}'
+    from sheet
+  `);
+
+  await migrateDatabase(connectionString);
+
+  const { rows: columns } = await client.query(
+    'select name, field from sheet_columns order by position',
+  );
+  expect(columns).toEqual([
+    { name: 'Email Address', field: 'work_email' },
+    { name: 'full_name', field: 'name' },
+    { name: 'Company', field: 'company' },
+    { name: 'E-mail', field: null },
+    { name: 'Notes', field: null },
+  ]);
+  const { database, close } = createDatabase(connectionString, () => undefined);
+  onTestFinished(() => close());
+  await indexLeadChanges(database);
+  const { rows: leads } = await client.query('select name, company, work_email from leads');
+  expect(leads).toEqual([
+    { name: 'Ada Lane', company: 'Northwind', work_email: 'ada@example.com' },
+  ]);
+});
+
+test('leaves the columns alone whose meaning a person chose', async () => {
+  const { client, connectionString } = await createReleasedServer();
+  await migrateDatabase(connectionString);
+  await client.query(`
+    with workspace as (
+      insert into workspaces (name) values ('Mine') returning id
+    ), sheet as (
+      insert into sheets (workspace_id, name) select id, 'Leads' from workspace returning id
+    ), created as (
+      insert into imports (sheet_id, file_name, imported_count, rejected_count, columns, request_id)
+      select id, 'leads.csv', 1, 0, '["Email"]', gen_random_uuid() from sheet
+    )
+    insert into sheet_columns (sheet_id, key, name, kind, position)
+    select id, 1, 'Email', 'text', 1 from sheet
+  `);
+  await client.query(await readFile(join(migrationsFolder, `${nameOldColumns}.sql`), 'utf8'));
+
+  const { rows } = await client.query('select field from sheet_columns');
+  expect(rows).toEqual([{ field: null }]);
+});

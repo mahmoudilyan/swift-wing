@@ -1,0 +1,41 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/checkbox.elyx" as checkboxes
+
+// A checkbox with words beside it and a count on the right. The whole line can be pressed.
+@variants(checkedChoiceRow)
+export choiceRow = frame {
+  left: 0px,
+  top: 0px,
+  width: 308px,
+  height: 24px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  children: [choice, choiceCount],
+
+  choice = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+    children: [choiceBox, choiceLabel],
+
+    choiceBox = frame : checkboxes.checkbox {}
+
+    choiceLabel = text : styles.denseCell {
+      contents: "No match"
+    }
+  }
+
+  choiceCount = text : styles.denseCell {
+    contents: "1",
+    fill[0].color: colors.color.ink-soft
+  }
+}
+
+export checkedChoiceRow = frame : choiceRow {
+  left: 0px,
+  top: 72px,
+
+  choice {
+    @with-variant(checkboxes.checkedCheckbox)
+    choiceBox {}
+  }
+}

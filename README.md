@@ -6,13 +6,14 @@ Open source lead enrichment with provider waterfalls. A self-hostable alternativ
 
 - Node.js 24 (`nvm install`)
 - pnpm 10 or 11. The exact version is pinned in `package.json` and pnpm switches to it.
-- [Docker](https://docs.docker.com/get-started/get-docker/) to run Postgres locally and in the tests
-- [Temporal CLI](https://docs.temporal.io/cli) to run the worker locally
+- [Docker](https://docs.docker.com/get-started/get-docker/) to run Postgres and Temporal locally, and Postgres in the tests
 - A [Clerk](https://clerk.com) application for authentication. A free development instance is enough.
 
 ## Setup
 
 ```sh
+git clone https://github.com/mahmoudilyan/swift-wing.git
+cd swift-wing
 pnpm install
 pnpm --filter @swift-wing/web exec playwright install chromium
 cp apps/web/.env.example apps/web/.env.local
@@ -21,11 +22,15 @@ cp apps/worker/.env.example apps/worker/.env
 cp packages/database/.env.example packages/database/.env
 ```
 
-In the [Clerk dashboard](https://dashboard.clerk.com), enable Organizations and require membership. New Clerk applications have it switched off, and Swiftwing keeps the tables of each organization apart.
+In the [Clerk dashboard](https://dashboard.clerk.com):
+
+- Enable Organizations and require membership. New Clerk applications have it switched off. Every organization is a workspace, and Swiftwing keeps the lists of each one apart.
+- Let users sign in with an email address, a password and an email verification code. The sign-in page offers the code to people who forgot their password.
+- Enable Google, and first and last names, to match the design.
 
 Add the publishable key and secret key of your Clerk development instance to `apps/web/.env.local` and `apps/api/.env`. The web app, the API and the Playwright tests need them.
 
-Start Postgres, then create the tables. Run the second and third commands again whenever a pull request adds a migration:
+Start Postgres and Temporal, then create the tables. Run the second and third commands again whenever a pull request adds a migration:
 
 ```sh
 docker compose up --detach --wait
@@ -33,47 +38,216 @@ pnpm --filter "./packages/*" run build
 pnpm --filter @swift-wing/database migrate
 ```
 
-The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and a throwaway Postgres database, so they never touch your local tables.
-
-Start Temporal in one terminal and every app in another:
+Then start every app:
 
 ```sh
-temporal server start-dev
 pnpm dev
 ```
 
-The web app runs on <http://localhost:5173> and the API on <http://127.0.0.1:3001/health>.
+The web app runs on <http://localhost:5173>, the API on <http://127.0.0.1:3001/health> and the Temporal web interface on <http://localhost:8233>. If you already run Temporal on port 7233, start only Postgres with `docker compose up --detach --wait postgres`.
+
+### Prepare the browser tests
+
+The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and worker with a throwaway Postgres database and a throwaway Temporal server, so they never touch your local tables, and lookups return made-up data. Every group of tests has its own web app and API, on these ports:
+
+| Group     | Tests                                                               | Ports         | Settings to use others                         |
+| --------- | ------------------------------------------------------------------- | ------------- | ---------------------------------------------- |
+| `app`     | The whole app                                                       | 4317 and 4318 | `E2E_WEB_PORT`, `E2E_API_PORT`                 |
+| `billing` | Plans and payments, with a fake Stripe                              | 4327 and 4328 | `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT` |
+| `lists`   | Lists, with made-up leads and a worker with sample data             | 4337 and 4338 | `E2E_LISTS_WEB_PORT`, `E2E_LISTS_API_PORT`     |
+| `leads`   | The states of the leads table and of workflows, with an example API | 4347 and 4348 | `E2E_LEADS_WEB_PORT`, `E2E_LEADS_API_PORT`     |
+| `ads`     | Ad audiences and connected accounts, with fake ad platforms         | 4357 and 4358 | `E2E_ADS_WEB_PORT`, `E2E_ADS_API_PORT`         |
+
+`E2E_GROUPS` runs only some of them, for example `E2E_GROUPS=lists,ads pnpm check:e2e`.
+
+### Run everything with sample data
+
+Lookups cost money. To try Swiftwing without an account at a data provider, set this in `apps/worker/.env` and leave `TREG_TOKEN` empty:
+
+```sh
+TREG_MODE=sample
+```
+
+The worker then makes up people, emails and phone numbers, calls no provider, and every page of the app says so. A database keeps the kind of data it first received: the worker refuses to start with live lookups on a database that holds sample data, and the other way round. Use a separate database for each. The sample mode is refused when `NODE_ENV` is `production`.
+
+Without `TREG_TOKEN` and `TREG_MODE`, lookups are off and everything else works.
+
+### Resume runs after a problem with the data provider
+
+A run pauses by itself when the treg account is out of money or no provider answers. Nothing more is spent until you fix the cause and resume the runs. Build the packages once with `pnpm codegen`, then:
+
+```sh
+pnpm resume-paused
+```
+
+## What works without other services
+
+Only Clerk, Postgres and Temporal are required. Swiftwing hides or explains what is not set up:
+
+| Service                    | Needed for                                                | Without it                                                                                              |
+| -------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [treg](https://treg.to)    | Finding people, emails, phone numbers and company details | Import, edit, filter and export lists, and build workflows. The sample mode makes up the rest.          |
+| Stripe                     | Selling plans and credits                                 | Nothing about paying is shown. Every workspace gets its monthly allowance.                              |
+| A mail server (SMTP)       | Emails about failures, credits and invoices               | No email is sent. Problems are shown only on the pages they concern.                                    |
+| LinkedIn, Meta, Google Ads | Ad audiences                                              | The platform is shown as not set up on this server.                                                     |
+| HubSpot, Slack             | Workflow steps that send leads there                      | The step is shown as not set up on this server. Webhooks work without any platform, with a signing key. |
+
+## Run it in production
+
+1. Install Node.js and pnpm, and run `pnpm install --frozen-lockfile`. The build needs the development dependencies too, so do not set `NODE_ENV` yet.
+2. Provide a Postgres 18 database and a [Temporal server](https://docs.temporal.io/self-hosted-guide) that answers without TLS on a private network. The Temporal server in `compose.yaml` is only for development.
+3. Set the [settings](#settings) as environment variables or in the files `apps/web/.env.local`, `apps/api/.env`, `apps/worker/.env` and `packages/database/.env`. Use the keys of a production instance of Clerk, and set `APP_URL` for all three apps.
+4. Build with `pnpm build`. `VITE_CLERK_PUBLISHABLE_KEY` becomes part of the web app here, so build again after changing it.
+5. Create or update the tables before each new version starts: `pnpm --filter @swift-wing/database migrate`
+6. Start the three processes with `NODE_ENV=production` and keep them running. Each stops cleanly on `SIGTERM`, and the worker finishes its work within 30 seconds.
+
+```sh
+pnpm --filter @swift-wing/api start
+pnpm --filter @swift-wing/worker start
+HOST=127.0.0.1 PORT=3000 pnpm --filter @swift-wing/web start
+```
+
+Only the web app has to be reachable from the internet. Put it behind a proxy with HTTPS that passes on the `Host` header. The API listens on `127.0.0.1:3001`. Set `HOST` and `PORT` to change that, and `API_URL` for the web app to match. `GET /health` answers once the API runs. You can start several of each process.
+
+Set `DEFAULT_MONTHLY_ALLOWANCE_MICROS`, or everybody who signs up can spend the money of your treg account without a limit. Back up Postgres. It holds everything, and Temporal only the work in progress.
 
 ## Settings
 
 The `.env.example` files list every required setting. These ones have effects worth knowing:
 
-| Setting                            | Where                           | Purpose                                                                                                                        |
-| ---------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                     | `apps/api`, `packages/database` | Postgres connection. The API does not start without it.                                                                        |
-| `API_URL`                          | `apps/web`                      | Address of the API. Defaults to `http://127.0.0.1:3001`.                                                                       |
-| `DEFAULT_MONTHLY_ALLOWANCE_MICROS` | `apps/api`                      | Monthly enrichment allowance of a new workspace, in millionths of a dollar. Without it, new workspaces have no spending limit. |
+| Setting                            | Where                                          | Purpose                                                                                                                                                                                                          |
+| ---------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                     | `apps/api`, `apps/worker`, `packages/database` | Postgres connection. The API and the worker do not start without it.                                                                                                                                             |
+| `TEMPORAL_ADDRESS`                 | `apps/api`, `apps/worker`                      | Address of Temporal. Defaults to `127.0.0.1:7233`. The API also starts and answers while Temporal is away.                                                                                                       |
+| `TEMPORAL_NAMESPACE`               | `apps/api`, `apps/worker`                      | Temporal namespace. Defaults to `default`. Use the same one for both.                                                                                                                                            |
+| `TREG_TOKEN`                       | `apps/worker`                                  | Token of the [treg](https://treg.to) account that pays for lookups. Only the worker needs it.                                                                                                                    |
+| `TREG_MODE`                        | `apps/worker`                                  | `live`, `sample` or `off`. Defaults to `live` with a token and to `off` without one.                                                                                                                             |
+| `TREG_URL`                         | `apps/worker`                                  | Address of treg. Defaults to `https://treg.to`.                                                                                                                                                                  |
+| `TREG_ORG_ID`                      | `apps/worker`                                  | Optional. The treg organization whose usage totals are read, to compare them with the saved costs.                                                                                                               |
+| `API_URL`                          | `apps/web`                                     | Address of the API. Defaults to `http://127.0.0.1:3001`.                                                                                                                                                         |
+| `APP_URL`                          | `apps/web`, `apps/api`, `apps/worker`          | Public address of the web app, for example `https://swiftwing.example`. Without it, the landing page has no canonical address, sharing image or sitemap. The API and the worker need it for payments and emails. |
+| `TERMS_URL`, `PRIVACY_URL`         | `apps/web`                                     | Addresses of your terms and privacy policy. The sign-up page mentions them only when both are set.                                                                                                               |
+| `DEFAULT_MONTHLY_ALLOWANCE_MICROS` | `apps/api`                                     | Monthly enrichment allowance of a new workspace, in millionths of a dollar. Without it, new workspaces have no spending limit.                                                                                   |
+| `SMTP_URL`, `EMAIL_FROM`           | `apps/api`, `apps/worker`                      | Mail server and sender, for example `smtps://user:password@mail.example:465` and `Swiftwing <hello@swiftwing.example>`. Set both, in both apps. Without them no email is sent.                                   |
+| `CLERK_SECRET_KEY`                 | `apps/worker` too                              | The worker needs it to find the addresses of members, and to remove the organization of a workspace that was deleted 30 days ago.                                                                                |
+| `STRIPE_*`                         | `apps/api`, `apps/worker`                      | See [Plans and payments](#plans-and-payments).                                                                                                                                                                   |
+| `CONNECTION_KEY`, platform keys    | `apps/api`, `apps/worker`                      | See [Connected accounts](#connected-accounts).                                                                                                                                                                   |
+| `AUTOMATION_*`                     | `apps/api`, `apps/worker`                      | See [Webhooks of workflows](#webhooks-of-workflows).                                                                                                                                                             |
+
+### Behind a proxy
+
+If a proxy adds HTTPS in front of the web app, set `APP_URL` to the public address. The web app then tells browsers to use only HTTPS for it. The web app refuses forms sent from other websites, requests over 5 MB and imports over 26 MB, so the proxy has to allow 26 MB.
+
+## Plans and payments
+
+Swiftwing sells plans and extra credits through [Stripe](https://stripe.com). This is optional: without the Stripe settings nothing about paying is shown, and every workspace gets its monthly allowance.
+
+Do this once for each environment. Use a separate [sandbox](https://docs.stripe.com/sandboxes) for development.
+
+1. Create one product for each plan, because invoices print its name. Give it a monthly price, and a one-time price for 1,000 more credits. Use one currency for everything.
+2. Create a customer portal configuration that shows invoices and lets customers change their payment method, address, tax ID and email, and cancel at the end of the period. Leave changing the subscription off.
+3. Limit customers to one subscription in the settings of Checkout, and turn on Smart Retries that end with cancelling the subscription.
+4. Add a webhook endpoint for `<APP_URL>/webhooks/stripe` on API version `2026-12-16.endive`, with these events:
+   - `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`
+   - `customer.updated`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.pending_update_applied`, `customer.subscription.pending_update_expired`
+   - `invoice.created`, `invoice.paid`, `invoice.payment_failed`, `invoice.payment_action_required`, `invoice.voided`, `invoice.finalization_failed`
+   - `payment_method.attached`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`, `radar.early_fraud_warning.created`
+5. Create a restricted key that can write customers, Checkout Sessions, subscriptions, invoices and the customer portal, and read prices, payment methods, payment intents, charges and disputes.
+
+| Setting                       | Where                     | Purpose                                               |
+| ----------------------------- | ------------------------- | ----------------------------------------------------- |
+| `STRIPE_SECRET_KEY`           | `apps/api`, `apps/worker` | The restricted key.                                   |
+| `STRIPE_PLANS`                | `apps/api`, `apps/worker` | The plans, from the smallest to the largest, as JSON. |
+| `STRIPE_WEBHOOK_SECRET`       | `apps/api`                | Signing secret of the webhook endpoint.               |
+| `STRIPE_PORTAL_CONFIGURATION` | `apps/api`                | ID of the portal configuration.                       |
+| `STRIPE_AUTOMATIC_TAX`        | `apps/api`                | `true` lets Stripe Tax add tax. Defaults to `false`.  |
+
+```sh
+STRIPE_PLANS='{"plans":[{"key":"basic","name":"Basic","monthlyCredits":5000,"priceId":"price_...","creditPriceId":"price_..."}],"creditPriceWithoutPlanId":null}'
+```
+
+`creditPriceWithoutPlanId` is a price for 1,000 credits for workspaces without a plan. With `null` they have to choose a plan first. Never remove a plan that somebody has: add `"retired": true` to hide it from everybody else.
+
+A plan replaces the free allowance. The API refuses to start when `DEFAULT_MONTHLY_ALLOWANCE_MICROS` is missing or gives as many credits as the smallest plan. One credit is 1,000 micros. Workspaces that exist already keep their allowance until you change it:
+
+```sh
+pnpm --filter @swift-wing/api run set-allowance --workspace <id> --to 5000
+pnpm --filter @swift-wing/api run set-allowance --every-workspace-with 10000 --to 1000
+```
+
+Stripe Tax collects nothing until you [register](https://docs.stripe.com/tax/registering) in the country of your customer. Leave `STRIPE_AUTOMATIC_TAX` off until then. With it, prices say that tax is added, and credits are always paid on the page of Stripe.
+
+In Clerk, do not let admins delete their organization. Deleting a workspace in Swiftwing ends its plan and can be undone for 30 days. Deleting the organization in Clerk does neither.
+
+## Connected accounts
+
+People can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values.
+
+Create an app at each platform you want to offer and allow the redirect address `<APP_URL>/connect/<platform>/callback`, where `<platform>` is `linkedin`, `meta`, `google_ads`, `hubspot` or `slack`. Until a platform approved your app, only its test users can connect:
+
+| Platform   | Settings                                           | What the platform has to approve                                                                                                                                                                        |
+| ---------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LinkedIn   | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`     | The Advertising API, then Matched Audiences, with the scopes `r_ads` and `rw_dmp_segments`, and Sign In with LinkedIn using OpenID Connect. Without refresh tokens, people sign in again every 60 days. |
+| Meta       | `META_APP_ID`, `META_APP_SECRET`                   | Business verification, and `ads_management` with Advanced Access.                                                                                                                                       |
+| Google Ads | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` | The scopes `datamanager` and `adwords`, and access to the Google Ads API. Turn on the Data Manager API as well.                                                                                         |
+| HubSpot    | `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`       | A public app with the scopes `oauth`, `crm.objects.contacts.read`, `crm.objects.contacts.write` and `crm.schemas.contacts.read`. HubSpot limits installs until it was reviewed.                         |
+| Slack      | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`           | A public app with the bot scopes `chat:write`, `chat:write.public`, `channels:read` and `groups:read`. Slack shows a warning until it was reviewed.                                                     |
+
+Two settings are optional: `LINKEDIN_API_VERSION` is the version of the LinkedIn API and defaults to `202611`. `META_LOGIN_CONFIG_ID` is the ID of a configuration of Facebook Login for Business, which replaces the usual Facebook sign-in.
+
+`CONNECTION_KEY` encrypts the tokens of connected accounts in the database. Create it once and keep it safe. Without it everybody has to connect again:
+
+```sh
+openssl rand -base64 32
+```
+
+To change the key, move the old one to `CONNECTION_KEY_PREVIOUS`, set a new `CONNECTION_KEY`, and restart the API and the worker. A daily job encrypts everything again. Remove the old key once the worker logs `Checked which key the stored secrets use` with `remaining` at 0.
+
+Sample data is never sent to a platform. Google Ads only accepts details that people gave you themselves, so it never receives emails or phone numbers that Swiftwing found.
+
+## Webhooks of workflows
+
+A workflow can send each lead to a web address. This is off until the API and the worker have the same signing key of at least 32 characters:
+
+| Setting                             | Where                     | Purpose                                                                                                                                               |
+| ----------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTOMATION_SIGNING_KEY`            | `apps/api`, `apps/worker` | Makes a signing secret for each workspace. Create it with `openssl rand -base64 32`. Changing it changes every secret.                                |
+| `AUTOMATION_ALLOW_PRIVATE_WEBHOOKS` | `apps/api`, `apps/worker` | `true` also allows `http:` and addresses in private networks. Defaults to `false`. Set it only when everybody who can sign in may reach your network. |
+
+Each request is a `POST` with JSON and these headers:
+
+| Header                | Value                                                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `Swiftwing-Id`        | ID of this delivery. It stays the same when the request is repeated, so use it to ignore repeats.                |
+| `Swiftwing-Timestamp` | Unix time in seconds at which the request was sent.                                                              |
+| `Swiftwing-Signature` | `sha256=` and the HMAC-SHA256, in hex, of the timestamp, a dot and the body, with the signing secret as the key. |
+
+The step's panel shows the signing secret of the workspace. Check the signature against the unchanged body, and refuse old timestamps. An answer with status 2xx counts as delivered. After 408, 425, 429, 5xx or no answer within 10 seconds, the request is repeated for up to 24 hours. Redirects are not followed.
 
 ## Structure
 
-| Path                        | Purpose                                        |
-| --------------------------- | ---------------------------------------------- |
-| `apps/web`                  | React, React Router, Mantine and Clerk web app |
-| `apps/api`                  | Fastify HTTP API that verifies Clerk sessions  |
-| `apps/worker`               | Temporal worker process                        |
-| `packages/database`         | Postgres schema, migrations and queries        |
-| `packages/database-testing` | Throwaway Postgres databases for tests         |
-| `packages/enrichment`       | Waterfall domain logic, free of infrastructure |
-| `packages/workflows`        | Temporal workflows and activities              |
-| `packages/shared`           | Runtime helpers shared by services             |
-| `packages/ui`               | Design system: theme and components            |
-| `design`                    | Elyx design files, configured in `elyx.json`   |
+| Path                        | Purpose                                                                                   |
+| --------------------------- | ----------------------------------------------------------------------------------------- |
+| `apps/web`                  | React, React Router, Mantine and Clerk web app                                            |
+| `apps/api`                  | Fastify HTTP API that verifies Clerk sessions                                             |
+| `apps/worker`               | Temporal worker process                                                                   |
+| `packages/billing`          | Plans, credits and invoices through Stripe, emails, and a fake Stripe for tests           |
+| `packages/connections`      | Sign-in, stored tokens and ad audiences at other platforms, and fake platforms for tests  |
+| `packages/database`         | Postgres schema, migrations and queries                                                   |
+| `packages/database-testing` | Throwaway Postgres databases for tests                                                    |
+| `packages/enrichment`       | Waterfall domain logic, free of infrastructure                                            |
+| `packages/workflows`        | Temporal client, workflows and activities. See [Background work](docs/background-work.md) |
+| `packages/shared`           | Runtime helpers shared by services                                                        |
+| `packages/ui`               | Design system: theme and components                                                       |
+| `design`                    | Elyx design files, configured in `elyx.json`                                              |
 
 ## Checks
 
-`pnpm verify` builds every package, then runs formatting, lint, types, unit, Postgres and Temporal tests, and Playwright tests with WCAG 2.2 AA checks. CI runs the same command on every pull request, and `main` only accepts pull requests that pass it.
+`pnpm verify` builds every package, then checks formatting, lint and types, runs unit, Postgres and Temporal tests, and last the Playwright tests with WCAG 2.2 AA checks. Lint needs about 6 GB of memory. CI runs the same checks in parallel jobs on every pull request, and `main` only accepts pull requests for which the last job, `verify`, passes. CI signs in with the repository's Clerk keys. GitHub does not give them to pull requests from forks, so the browser tests of those fail until a maintainer pushes the branch to this repository.
 
 CodeQL scans the code and the workflows for security problems on every pull request, on `main` and every Monday. Results appear in the repository's Security tab.
+
+Tests with a time limit are named `*.speed.test.ts`. They run alone after the others, and still need a computer that is not busy with something else.
 
 The pre-commit hook lints and formats staged files.
 

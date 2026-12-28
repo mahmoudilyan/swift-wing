@@ -1,0 +1,167 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/table-cell.elyx" as cells
+import "design/components/column-header.elyx" as headers
+import "design/components/status-cell.elyx" as statuses
+
+export audienceHeader = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {}},
+  children: [
+    nameHead,
+    platformHead,
+    listHead,
+    leadsHead,
+    matchedHead,
+    statusHead,
+    syncedHead
+  ],
+
+  nameHead = frame : headers.columnHeader {
+    width: 248px,
+
+    columnTitle {
+      columnName {
+        contents: "Audience"
+      }
+    }
+  }
+
+  platformHead = frame : headers.columnHeader {
+    width: 148px,
+
+    columnTitle {
+      columnName {
+        contents: "Sent to"
+      }
+    }
+  }
+
+  listHead = frame : headers.columnHeader {
+    width: 264px,
+
+    columnTitle {
+      columnName {
+        contents: "From list"
+      }
+    }
+  }
+
+  leadsHead = frame : headers.columnHeader {
+    width: 92px,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Leads"
+      }
+    }
+  }
+
+  matchedHead = frame : headers.columnHeader {
+    width: 140px,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Matched"
+      }
+    }
+  }
+
+  statusHead = frame : headers.columnHeader {
+    width: 208px,
+
+    columnTitle {
+      columnName {
+        contents: "Status"
+      }
+    }
+  }
+
+  syncedHead = frame : headers.columnHeader {
+    width: 132px,
+    border[0].sides: .bottom,
+
+    columnTitle {
+      columnName {
+        contents: "Last sync"
+      }
+    }
+  }
+}
+
+// One audience on one ad platform. The same list sent to two platforms takes two rows, since each matches and fails by itself.
+export audienceRow = frame {
+  left: 0px,
+  top: 80px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [
+    audienceName,
+    platform,
+    fromList,
+    leads,
+    matched,
+    syncStatus,
+    synced
+  ],
+
+  audienceName = frame : cells.nameCell {
+    width: 248px,
+
+    cellValue {
+      contents: "Food producers, DACH"
+    }
+  }
+
+  platform = frame : statuses.logoCell {
+    width: 148px
+  }
+
+  fromList = frame : cells.leadCell {
+    width: 264px,
+
+    cellValue {
+      contents: "Food producers, DACH"
+    }
+  }
+
+  leads = frame : cells.leadCell {
+    width: 92px,
+    layout.stack.justify-content: .end,
+
+    cellValue {
+      contents: "2,100"
+    }
+  }
+
+  matched = frame : cells.leadCell {
+    width: 140px,
+    layout.stack.justify-content: .end,
+
+    cellValue {
+      contents: "1,596, 76%"
+    }
+  }
+
+  syncStatus = frame : statuses.statusCell {
+    width: 208px,
+
+    cellState {
+      badgeLabel {
+        contents: "Up to date"
+      }
+    }
+  }
+
+  synced = frame : cells.leadCell {
+    width: 132px,
+    border[0].sides: .bottom,
+
+    cellValue {
+      fill[0].color: colors.color.ink-soft,
+      contents: "5 minutes ago"
+    }
+  }
+}

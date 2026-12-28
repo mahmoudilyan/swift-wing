@@ -1,21 +1,23 @@
-import { Anchor, Container, Stack, Text, Title } from '@mantine/core';
+import { Brand, Button, EmptyState } from '@swift-wing/ui';
+import { describeError } from '../describe-error.ts';
+import classes from './error-page.module.css';
 
-type ErrorPageProps = {
-  isMissing: boolean;
-};
-
-export function ErrorPage({ isMissing }: ErrorPageProps) {
+export function ErrorPage({ error }: { error: unknown }) {
+  const { text, title } = describeError(error);
   return (
-    <Container component="main" size="sm" py="xl">
-      <Stack align="flex-start">
-        <Title order={1}>{isMissing ? 'Page not found' : 'Something went wrong'}</Title>
-        <Text>
-          {isMissing
-            ? 'This page does not exist, or it belongs to another organization.'
-            : 'We could not load this page. Try again in a moment.'}
-        </Text>
-        <Anchor href="/">Go to the home page</Anchor>
-      </Stack>
-    </Container>
+    <main className={classes['root']}>
+      <Brand look="ink" />
+      <EmptyState
+        level={1}
+        title={title}
+        actions={
+          <Button component="a" href="/">
+            Go to the home page
+          </Button>
+        }
+      >
+        {text}
+      </EmptyState>
+    </main>
   );
 }

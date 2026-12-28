@@ -1,0 +1,158 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/chevron-down.svg" as chevronIcon
+import "design/assets/icons/arrow-up.svg" as sortedIcon
+import "design/assets/icons/mail.svg" as mailIcon
+
+@variants(enrichedHeader, hoverHeader, focusHeader, sortedHeader, nightHeader)
+export columnHeader = frame {
+  left: 0px,
+  top: 0px,
+  width: lengths.column.company,
+  height: lengths.size.header-row,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  fill: colors.color.paper,
+  border: {color: colors.color.rule-soft, sides: [.bottom, .right]},
+  padding: [0px, lengths.space.m],
+  children: [columnTitle, columnProgress, columnAction],
+
+  columnTitle = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+    children: [columnIcon, columnName],
+
+    columnIcon = asset {
+      width: lengths.size.icon,
+      height: lengths.size.icon,
+      display: .none,
+      fill: colors.color.ink-soft,
+      contents: mailIcon
+    }
+
+    columnName = text : styles.controlLabel {
+      contents: "Company",
+      font-size: 13,
+      font-style: "Medium",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  columnProgress = text : styles.denseNote {
+    display: .none,
+    contents: "15 of 120"
+  }
+
+  columnAction = asset {
+    width: 14px,
+    height: 14px,
+    display: .none,
+    fill: colors.color.ink-soft,
+    contents: chevronIcon
+  }
+}
+
+// Name of an enrichment column, with an icon for what it finds. This base is running, and counts the leads it has finished.
+@variants(notRunHeader, pausedHeader, doneHeader)
+export enrichedHeader = frame : columnHeader {
+  left: 0px,
+  top: 60px,
+  width: lengths.column.work-email,
+
+  columnTitle {
+    columnName {
+      contents: "Work email"
+    }
+
+    columnIcon {
+      display: .visible
+    }
+  }
+
+  columnProgress {
+    display: .visible
+  }
+}
+
+// Column name on a night background, such as the test run.
+export nightHeader = frame : columnHeader {
+  left: 0px,
+  top: 120px,
+  border[0].color: colors.color.night-line,
+  border[0].sides: .bottom,
+  fill[0].color: colors.color.night,
+
+  columnTitle {
+    columnName {
+      fill[0].color: colors.color.paper,
+      contents: "Returned"
+    }
+  }
+}
+
+// The pointer is over it. The arrow opens the column's menu.
+export hoverHeader = frame : columnHeader {
+  left: 400px,
+  top: 0px,
+  fill[0].color: colors.state.hover,
+
+  columnAction {
+    display: .visible
+  }
+}
+
+// Reached with the keyboard.
+export focusHeader = frame : columnHeader {
+  left: 400px,
+  top: 60px,
+  border[0].color: colors.state.focus,
+  border[0].sides: .nil,
+  border[0].width: 2px
+}
+
+// The table is sorted by this column. The arrow shows which way.
+export sortedHeader = frame : columnHeader {
+  left: 400px,
+  top: 120px,
+
+  columnTitle {
+    columnName {
+      fill[0].color: colors.color.ink
+    }
+  }
+
+  columnAction {
+    fill[0].color: colors.color.ink,
+    display: .visible,
+    contents: sortedIcon
+  }
+}
+
+// The column was added and nobody has run it yet.
+export notRunHeader = frame : enrichedHeader {
+  left: 0px,
+  top: 180px,
+
+  columnProgress {
+    contents: "Not run"
+  }
+}
+
+// The run is paused.
+export pausedHeader = frame : enrichedHeader {
+  left: 0px,
+  top: 240px,
+
+  columnProgress {
+    contents: "Paused at 15"
+  }
+}
+
+// Every lead has an answer.
+export doneHeader = frame : enrichedHeader {
+  left: 0px,
+  top: 300px,
+
+  columnProgress {
+    contents: "104 found"
+  }
+}

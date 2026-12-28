@@ -1,0 +1,23 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-xl);
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: var(--sw-space-xl) var(--sw-space-l);
+}
+
+@media (min-width: 48em) {
+  .root {
+    justify-content: center;
+    width: 28.75rem;
+    margin: 0 auto;
+    padding: var(--sw-space-xl) 0;
+  }
+}
+
+@media (max-width: 47.99em) {
+  .root > div {
+    padding-inline: 0;
+  }
+}

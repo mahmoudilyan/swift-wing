@@ -1,0 +1,95 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/chevron-down.svg" as chevronIcon
+import "design/components/search-field.elyx" as fields
+import "design/assets/icons/plus.svg" as plusIcon
+import "design/assets/icons/sort.svg" as sortIcon
+
+// Toolbar over the leads table. The first line names the list and holds its actions; the second changes what the table shows.
+export leadsToolbar = frame {
+  left: 0px,
+  top: 0px,
+  width: 1232px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  children: [actionLine, viewLine],
+
+  actionLine = frame {
+    width: 100%,
+    height: 60px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    padding: [0px, lengths.space.l],
+    children: [listName, listActions],
+
+    listName = frame {
+      layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+      children: [listTitle, listMenu, leadCount],
+
+      listTitle = text : styles.itemTitle {
+        contents: "Operations leaders, spring outbound",
+        font-size: 18,
+        line-height: 0
+      }
+
+      listMenu = asset {
+        width: lengths.size.icon,
+        height: lengths.size.icon,
+        fill: colors.color.ink-soft,
+        contents: chevronIcon
+      }
+
+      leadCount = text : styles.denseCell {
+        contents: "120 leads",
+        fill[0].color: colors.color.ink-soft
+      }
+    }
+
+    listActions = frame {
+      layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+      children: [importLeads, addEnrichment, runEnrichment],
+
+      importLeads = frame : buttons.toolbarButton {}
+
+      addEnrichment = frame : buttons.toolbarButton {
+        buttonIcon {
+          contents: plusIcon
+        }
+
+        buttonLabel {
+          contents: "Add enrichment column"
+        }
+      }
+
+      runEnrichment = frame : buttons.primaryToolbarButton {}
+    }
+  }
+
+  viewLine = frame {
+    width: 100%,
+    height: 48px,
+    layout: {stack: {}},
+    padding: [0px, lengths.space.l],
+    children: viewControls,
+
+    viewControls = frame {
+      layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+      children: [search, filterButton, sortButton],
+
+      filterButton = frame : buttons.quietToolbarButton {}
+
+      sortButton = frame : buttons.quietToolbarButton {
+        buttonIcon {
+          contents: sortIcon
+        }
+
+        buttonLabel {
+          contents: "Sort"
+        }
+      }
+
+      search = frame : fields.searchField {}
+    }
+  }
+}

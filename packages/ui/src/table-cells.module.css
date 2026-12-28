@@ -1,0 +1,86 @@
+.logo {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-s);
+}
+
+.logoName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.switchCell,
+.choiceCell {
+  position: relative;
+  z-index: 1;
+}
+
+.switchCell label::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+td.choiceCell {
+  padding: 0;
+}
+
+.number {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--sw-size-row) - 1px);
+}
+
+.box {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  opacity: 0;
+}
+
+.number[data-selected] .box,
+.number:focus-within .box,
+[data-table-row]:is(:hover, :focus-within) .box {
+  opacity: 1;
+}
+
+.number[data-selected] .digits,
+.number:focus-within .digits,
+[data-table-row]:is(:hover, :focus-within) .digits {
+  opacity: 0;
+}
+
+@media (hover: none) {
+  .box {
+    opacity: 1;
+  }
+
+  .digits {
+    opacity: 0;
+  }
+}
+
+.selectAll {
+  box-sizing: border-box;
+  height: var(--sw-size-header-row);
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--sw-color-rule-soft);
+  border-bottom: 1px solid var(--sw-color-rule-soft);
+  background-color: var(--sw-color-paper);
+}
+
+.selectAllBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--sw-size-header-row) - 1px);
+}
+
+@media (hover: hover) {
+  tr:not(:hover, :focus-within) .selectAllBox:not([data-selected]) {
+    opacity: 0;
+  }
+}

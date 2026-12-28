@@ -1,0 +1,166 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/workflow-step.elyx" as steps
+import "design/blocks/workflow-panels.elyx" as panels
+import "design/screens/workflow-builder.elyx" as builders
+
+// One lead went through as a test. The way it didn't take is faded.
+export workflowTest = frame : builders.workflowBuilder {
+  doc: "Workflow builder after a test with one lead. Each step says what it did with the lead. Lookups are real and cost credits, but nothing reaches LinkedIn or HubSpot.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    workflowStatus {
+      runControls {
+        runCost {
+          contents: "9 credits used"
+        }
+      }
+
+      runProgress {
+        leadsDone {
+          contents: "Helen Strand took Yes"
+        }
+
+        runTitle {
+          contents: "Test finished"
+        }
+      }
+    }
+
+    builder {
+      overrides: [
+        insert(
+          testResults,
+          after = builders.workflowBuilder.main.builder.stepSettings
+        )
+      ],
+
+      stepSettings {
+        display: .none
+      }
+
+      steps {
+        addToList {
+          stepCount {
+            display: .none
+          }
+
+          opacity: 0.4
+        }
+
+        findPhone {
+          stepCount {
+            display: .none
+          }
+
+          opacity: 0.4
+        }
+
+        sendToCrm {
+          stepCount {
+            display: .none
+          }
+
+          stepBody {
+            stepNames {
+              stepNote {
+                contents: "Not sent in a test"
+              }
+            }
+          }
+        }
+
+        addToAds {
+          stepCount {
+            display: .none
+          }
+
+          stepBody {
+            stepNames {
+              stepNote {
+                contents: "Not sent in a test"
+              }
+            }
+          }
+        }
+
+        @with-variant(steps.workflowStep)
+        checkEmail {
+          stepCount {
+            display: .none
+          }
+
+          stepBody {
+            stepNames {
+              stepNote {
+                contents: "Verified, so Yes"
+              }
+            }
+          }
+        }
+
+        trigger {
+          stepCount {
+            display: .none
+          }
+
+          stepBody {
+            stepNames {
+              stepNote {
+                contents: "Helen Strand"
+              }
+            }
+          }
+        }
+
+        fork {
+          noAnswer {
+            noPill {
+              noCount {
+                display: .none
+              }
+            }
+
+            opacity: 0.4
+          }
+
+          yesAnswer {
+            yesPill {
+              yesCount {
+                display: .none
+              }
+            }
+          }
+        }
+
+        noEnd {
+          opacity: 0.4
+        }
+
+        noLink {
+          opacity: 0.4
+        }
+
+        findEmail {
+          stepCount {
+            contents: "9 credits"
+          }
+
+          stepBody {
+            stepNames {
+              stepNote {
+                contents: "Found and verified"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  testResults = frame : panels.testPanel {
+    border[1].color: colors.color.rule-soft,
+    border[1].sides: .top
+  }
+}

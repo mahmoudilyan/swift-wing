@@ -1,22 +1,23 @@
-import { Anchor, Container, Stack, Text, Title } from '@mantine/core';
+import displayFont from '@swift-wing/ui/fonts/special-gothic-expanded-one-regular.woff2?url';
+import { appOrigin } from '../app-origin.server.ts';
+import { describePage } from '../landing/describe-page.ts';
+import { LandingPage } from '../landing/landing-page.tsx';
+import type { Route } from './+types/home';
 
-export function meta() {
+export function loader() {
+  return { origin: appOrigin };
+}
+
+export function links() {
   return [
-    { title: 'Swiftwing' },
-    { name: 'description', content: 'Open source lead enrichment with provider waterfalls.' },
+    { rel: 'preload', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous', href: displayFont },
   ];
 }
 
+export function meta({ loaderData }: Route.MetaArgs) {
+  return describePage(loaderData.origin);
+}
+
 export default function Home() {
-  return (
-    <Container component="main" size="sm" py="xl">
-      <Stack align="flex-start">
-        <Title order={1}>Swiftwing</Title>
-        <Text c="dimmed">Open source lead enrichment with provider waterfalls.</Text>
-        <Anchor href="https://github.com/mahmoudilyan/swift-wing" underline="always">
-          View the source code
-        </Anchor>
-      </Stack>
-    </Container>
-  );
+  return <LandingPage />;
 }

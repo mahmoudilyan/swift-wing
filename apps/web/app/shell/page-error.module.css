@@ -1,0 +1,10 @@
+@media (min-width: 48em) {
+  .root {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 100dvh;
+    padding: var(--sw-space-xl);
+  }
+}

@@ -1,0 +1,151 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/status-badge.elyx" as badges
+import "design/components/phone-parts.elyx" as phones
+
+// Ad audiences at phone width.
+export phoneAds = frame {
+  doc: "Ad audiences on a phone. The platform joins the match count on the second line.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [topBar, audienceRows, places],
+
+  topBar = frame : phones.phoneBar {
+    barNames {
+      barTitle {
+        contents: "Ad audiences"
+      }
+    }
+  }
+
+  audienceRows = frame {
+    width: 390px,
+    height: 724px,
+    layout: {stack: {direction: .column}},
+    overflow: .scroll,
+    children: [
+      food,
+      freight,
+      freightMeta,
+      verifiedMeta,
+      verifiedGoogle,
+      leaders
+    ],
+
+    food = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Food producers, DACH"
+        }
+
+        rowNote {
+          contents: "LinkedIn, 1,596 of 2,100 matched"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "Up to date"
+          }
+        }
+      }
+    }
+
+    freight = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Freight buyers"
+        }
+
+        rowNote {
+          contents: "LinkedIn, 312 of 400 matched"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "Up to date"
+          }
+        }
+      }
+    }
+
+    freightMeta = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Freight buyers"
+        }
+
+        rowNote {
+          contents: "Meta, 68 of 400 matched"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "Up to date"
+          }
+        }
+      }
+    }
+
+    verifiedMeta = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Verified contacts"
+        }
+
+        rowNote {
+          contents: "Meta, 145 of 338 matched"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "Up to date"
+          }
+        }
+      }
+    }
+
+    verifiedGoogle = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.runningBadge)
+        rowState {
+          badgeLabel {
+            contents: "Matching, up to 2 days"
+          }
+        }
+
+        rowNote {
+          contents: "Google Ads, 338 leads"
+        }
+
+        rowTitle {
+          contents: "Verified contacts"
+        }
+      }
+    }
+
+    leaders = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.cappedBadge)
+        rowState {
+          badgeLabel {
+            contents: "Too small, needs 300"
+          }
+        }
+
+        rowNote {
+          contents: "LinkedIn, 94 of 120 matched"
+        }
+
+        rowTitle {
+          contents: "Operations leaders"
+        }
+      }
+    }
+  }
+
+  places = frame : phones.adsPhoneTabs {}
+}

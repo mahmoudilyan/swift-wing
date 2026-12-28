@@ -1,6 +1,7 @@
-import { Button, Group, Text } from '@mantine/core';
 import { pageSize } from '@swift-wing/shared';
-import { Link } from 'react-router';
+import { Button, Text } from '@swift-wing/ui';
+import { Link, useSearchParams } from 'react-router';
+import classes from './page-links.module.css';
 
 type PageLinksProps = {
   itemCount: number;
@@ -8,25 +9,31 @@ type PageLinksProps = {
 };
 
 export function PageLinks({ itemCount, page }: PageLinksProps) {
+  const [parameters] = useSearchParams();
+  const addressOf = (other: number) => {
+    const changed = new URLSearchParams(parameters);
+    changed.set('page', String(other));
+    return `?${changed.toString()}`;
+  };
   const pageCount = Math.ceil(itemCount / pageSize);
   if (pageCount <= 1) {
     return null;
   }
   return (
-    <Group component="nav" aria-label="Pages">
+    <nav aria-label="Pages" className={classes['root']}>
       {page > 1 && (
-        <Button component={Link} to={`?page=${Math.min(page - 1, pageCount)}`} variant="default">
+        <Button component={Link} to={addressOf(Math.min(page - 1, pageCount))}>
           Previous page
         </Button>
       )}
-      <Text>
+      <Text look="dense-cell">
         Page {page} of {pageCount}
       </Text>
       {page < pageCount && (
-        <Button component={Link} to={`?page=${page + 1}`} variant="default">
+        <Button component={Link} to={addressOf(page + 1)}>
           Next page
         </Button>
       )}
-    </Group>
+    </nav>
   );
 }

@@ -1,0 +1,296 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/running.svg" as busyIcon
+import "design/assets/icons/import.svg" as importIcon
+import "design/assets/icons/play.svg" as playIcon
+import "design/assets/icons/filter.svg" as filterIcon
+import "design/assets/icons/pause.svg" as pauseIcon
+import "design/assets/icons/chevron-down.svg" as chevronIcon
+
+@variants(
+  primaryToolbarButton,
+  quietToolbarButton,
+  nightToolbarButton,
+  hoverToolbarButton,
+  pressedToolbarButton,
+  focusToolbarButton,
+  disabledToolbarButton,
+  busyToolbarButton
+)
+export toolbarButton = frame {
+  left: 0px,
+  top: 0px,
+  height: lengths.size.control,
+  layout: {
+    stack: {
+      justify-content: .center,
+      align-items: .center,
+      item-gap: lengths.space.s
+    }
+  },
+  fill: colors.color.paper,
+  border: colors.color.rule,
+  corner-radius: lengths.radius.control,
+  padding: [0px, lengths.space.m],
+  children: [buttonIcon, buttonLabel, menuIcon],
+
+  buttonIcon = asset {
+    width: lengths.size.icon,
+    height: lengths.size.icon,
+    fill: colors.color.ink,
+    contents: importIcon
+  }
+
+  buttonLabel = text : styles.controlLabel {
+    contents: "Import leads"
+  }
+
+  menuIcon = asset {
+    width: lengths.size.icon,
+    height: lengths.size.icon,
+    display: .none,
+    fill: colors.color.ink,
+    contents: chevronIcon
+  }
+}
+
+// Main action of a toolbar, one per screen. The arrow opens what to run: every lead, the selected ones, or only the failed ones.
+@variants(
+  hoverPrimaryButton,
+  pressedPrimaryButton,
+  focusPrimaryButton,
+  disabledPrimaryButton,
+  busyPrimaryButton
+)
+export primaryToolbarButton = frame : toolbarButton {
+  left: 0px,
+  top: 56px,
+  border[0].visible: .false,
+  fill[0].color: colors.state.primary,
+
+  buttonIcon {
+    contents: playIcon
+  }
+
+  buttonLabel {
+    contents: "Run enrichment"
+  }
+
+  menuIcon {
+    display: .visible
+  }
+}
+
+// Lower emphasis, for changing what the table shows.
+@variants(
+  hoverQuietButton,
+  pressedQuietButton,
+  focusQuietButton,
+  disabledQuietButton,
+  activeQuietButton
+)
+export quietToolbarButton = frame : toolbarButton {
+  left: 0px,
+  top: 112px,
+  padding-left: lengths.space.s,
+  padding-right: lengths.space.s,
+  border[0].visible: .false,
+  fill[0].color: opacity(colors.color.paper, 0%),
+
+  buttonIcon {
+    fill[0].color: colors.color.ink-soft,
+    contents: filterIcon
+  }
+
+  buttonLabel {
+    contents: "Filter"
+  }
+}
+
+// For night backgrounds, such as the test run.
+export nightToolbarButton = frame : toolbarButton {
+  left: 0px,
+  top: 168px,
+  border[0].color: colors.color.night-line,
+  fill[0].color: colors.color.night-raised,
+
+  buttonIcon {
+    fill[0].color: colors.color.paper,
+    contents: pauseIcon
+  }
+
+  buttonLabel {
+    fill[0].color: colors.color.paper,
+    contents: "Pause run"
+  }
+}
+
+// The pointer is over it.
+export hoverToolbarButton = frame : toolbarButton {
+  left: 220px,
+  top: 0px,
+  fill[0].color: colors.state.hover
+}
+
+// Being pressed.
+export pressedToolbarButton = frame : toolbarButton {
+  left: 440px,
+  top: 0px,
+  fill[0].color: colors.state.pressed
+}
+
+// Reached with the keyboard.
+export focusToolbarButton = frame : toolbarButton {
+  left: 660px,
+  top: 0px,
+  shadow[0].drop-shadow.blur-radius: 0px,
+  shadow[0].drop-shadow.color: colors.state.focus,
+  shadow[0].drop-shadow.offset: [0px, 0px],
+  shadow[0].drop-shadow.spread: 2px
+}
+
+// Can't be used right now.
+export disabledToolbarButton = frame : toolbarButton {
+  left: 880px,
+  top: 0px,
+  border[0].color: colors.color.rule-soft,
+
+  buttonIcon {
+    fill[0].color: colors.state.disabled
+  }
+
+  buttonLabel {
+    fill[0].color: colors.state.disabled
+  }
+}
+
+// Working on it. The label says what is happening.
+export busyToolbarButton = frame : toolbarButton {
+  left: 1100px,
+  top: 0px,
+  fill[0].color: colors.state.hover,
+
+  buttonIcon {
+    fill[0].color: colors.color.ink-soft,
+    contents: busyIcon
+  }
+
+  buttonLabel {
+    fill[0].color: colors.color.ink-soft,
+    contents: "Importing"
+  }
+}
+
+// The pointer is over it.
+export hoverPrimaryButton = frame : primaryToolbarButton {
+  left: 220px,
+  top: 56px,
+  fill[0].color: colors.state.primary-hover
+}
+
+// Being pressed.
+export pressedPrimaryButton = frame : primaryToolbarButton {
+  left: 440px,
+  top: 56px,
+  fill[0].color: colors.state.primary-pressed
+}
+
+// Reached with the keyboard.
+export focusPrimaryButton = frame : primaryToolbarButton {
+  left: 660px,
+  top: 56px,
+  shadow[0].drop-shadow.blur-radius: 0px,
+  shadow[0].drop-shadow.color: colors.state.focus,
+  shadow[0].drop-shadow.offset: [0px, 0px],
+  shadow[0].drop-shadow.spread: 2px
+}
+
+// Nothing to run: the list has no leads, or no enrichment columns.
+export disabledPrimaryButton = frame : primaryToolbarButton {
+  left: 880px,
+  top: 56px,
+  fill[0].color: colors.state.pressed,
+
+  buttonIcon {
+    fill[0].color: colors.state.disabled
+  }
+
+  buttonLabel {
+    fill[0].color: colors.state.disabled
+  }
+
+  menuIcon {
+    fill[0].color: colors.state.disabled
+  }
+}
+
+// The run is starting.
+export busyPrimaryButton = frame : primaryToolbarButton {
+  left: 1100px,
+  top: 56px,
+
+  menuIcon {
+    display: .none
+  }
+
+  buttonIcon {
+    contents: busyIcon
+  }
+
+  buttonLabel {
+    contents: "Starting run"
+  }
+}
+
+// The pointer is over it.
+export hoverQuietButton = frame : quietToolbarButton {
+  left: 220px,
+  top: 112px,
+  fill[0].color: colors.state.hover
+}
+
+// Being pressed, or its menu is open.
+export pressedQuietButton = frame : quietToolbarButton {
+  left: 440px,
+  top: 112px,
+  fill[0].color: colors.state.pressed
+}
+
+// Reached with the keyboard.
+export focusQuietButton = frame : quietToolbarButton {
+  left: 660px,
+  top: 112px,
+  border[0].color: colors.state.focus,
+  border[0].visible: .true,
+  border[0].width: 2px
+}
+
+// Can't be used right now, such as when the list is empty.
+export disabledQuietButton = frame : quietToolbarButton {
+  left: 880px,
+  top: 112px,
+
+  buttonIcon {
+    fill[0].color: colors.state.disabled
+  }
+
+  buttonLabel {
+    fill[0].color: colors.state.disabled
+  }
+}
+
+// In effect. The label says how many filters or sorts are on.
+export activeQuietButton = frame : quietToolbarButton {
+  left: 1100px,
+  top: 112px,
+  fill[0].color: colors.state.selected,
+
+  buttonIcon {
+    fill[0].color: colors.color.ink
+  }
+
+  buttonLabel {
+    contents: "2 filters"
+  }
+}

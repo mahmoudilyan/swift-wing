@@ -1,0 +1,195 @@
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/pause.svg" as pauseIcon
+import "design/blocks/run-bar.elyx" as runBars
+
+// The next lookup would go over the limit set when the run started.
+export limitRunBar = frame : runBars.runBar {
+  left: 0px,
+  top: 0px,
+
+  runControls {
+    overrides: [insert(firstAction, after = runBars.runBar.runControls.runCost)],
+
+    runAction {
+      buttonIcon {
+        display: .none
+      }
+
+      buttonLabel {
+        contents: "Raise limit"
+      }
+    }
+
+    runCost {
+      contents: "500 credits used"
+    }
+  }
+
+  runProgress {
+    track {
+      display: .none
+    }
+
+    runIcon {
+      contents: pauseIcon
+    }
+
+    leadsDone {
+      contents: "92 of 104 leads"
+    }
+
+    runTitle {
+      contents: "Paused at your 500 credit limit"
+    }
+  }
+
+  runResults {
+    failedCount {
+      badgeLabel {
+        contents: "6 failed"
+      }
+    }
+
+    noMatchCount {
+      badgeLabel {
+        contents: "11 no match"
+      }
+    }
+
+    foundCount {
+      badgeLabel {
+        contents: "75 found"
+      }
+    }
+  }
+
+  firstAction = frame : buttons.toolbarButton {
+    buttonIcon {
+      display: .none
+    }
+
+    buttonLabel {
+      contents: "End run"
+    }
+  }
+}
+
+// The workspace has used what it may spend this month. It can carry on when the month ends or the allowance is raised.
+export allowanceRunBar = frame : runBars.runBar {
+  left: 0px,
+  top: 100px,
+
+  runControls {
+    runAction {
+      buttonIcon {
+        display: .none
+      }
+
+      buttonLabel {
+        contents: "End run"
+      }
+    }
+
+    runCost {
+      contents: "461 credits used"
+    }
+  }
+
+  runProgress {
+    track {
+      display: .none
+    }
+
+    runIcon {
+      contents: pauseIcon
+    }
+
+    leadsDone {
+      contents: "92 of 104 leads"
+    }
+
+    runTitle {
+      contents: "Paused, no credits left this month"
+    }
+  }
+
+  runResults {
+    failedCount {
+      badgeLabel {
+        contents: "6 failed"
+      }
+    }
+
+    noMatchCount {
+      badgeLabel {
+        contents: "11 no match"
+      }
+    }
+
+    foundCount {
+      badgeLabel {
+        contents: "75 found"
+      }
+    }
+  }
+}
+
+// The fault is ours. The run resumes by itself when it is fixed, so there is nothing for the user to choose.
+export serviceRunBar = frame : runBars.runBar {
+  left: 0px,
+  top: 200px,
+
+  runControls {
+    runAction {
+      buttonIcon {
+        display: .none
+      }
+
+      buttonLabel {
+        contents: "End run"
+      }
+    }
+
+    runCost {
+      contents: "461 credits used"
+    }
+  }
+
+  runProgress {
+    track {
+      display: .none
+    }
+
+    runIcon {
+      contents: pauseIcon
+    }
+
+    leadsDone {
+      contents: "Resumes by itself"
+    }
+
+    runTitle {
+      contents: "Paused, a problem on our side"
+    }
+  }
+
+  runResults {
+    failedCount {
+      badgeLabel {
+        contents: "6 failed"
+      }
+    }
+
+    noMatchCount {
+      badgeLabel {
+        contents: "11 no match"
+      }
+    }
+
+    foundCount {
+      badgeLabel {
+        contents: "75 found"
+      }
+    }
+  }
+}

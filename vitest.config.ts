@@ -1,9 +1,32 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
-const databaseTests = ['packages/database/**/*.test.ts', 'apps/api/src/sheets/**/*.test.ts'];
+const databaseTests = [
+  'packages/connections/src/connection-access.test.ts',
+  'packages/billing/tests/**/*.test.ts',
+  'packages/database/**/*.test.ts',
+  'apps/api/src/billing/**/*.test.ts',
+  'packages/workflows/src/{audiences,automations}/**/*.test.ts',
+  'apps/api/src/{audiences,automations,connections}/**/*.test.ts',
+  'apps/api/src/connect-to-temporal.test.ts',
+  'apps/api/src/settings/**/*.test.ts',
+  'apps/api/src/{columns,data-source,runs}/**/*.test.ts',
+  'apps/api/src/leads/lead-routes.test.ts',
+  'apps/api/src/imports/import-{files,routes}.test.ts',
+  'apps/api/src/lists/list-routes.test.ts',
+  'apps/api/src/people/**/*.test.ts',
+  'apps/api/src/workspaces/**/*.test.ts',
+  'apps/api/src/tenant-separation.test.ts',
+  'packages/workflows/src/runs/**/*.test.ts',
+  'apps/worker/src/{hide-activity-values,main}.test.ts',
+  'packages/workflows/src/{lead-index,list-build,people-search}.test.ts',
+  'packages/workflows/src/areas/lists-activities.test.ts',
+  'packages/workflows/src/billing/**/*.test.ts',
+];
+
+const speedTests = '**/*.speed.test.ts';
 
 const shared = {
-  exclude: [...configDefaults.exclude, 'apps/web/e2e/**'],
+  exclude: [...configDefaults.exclude, 'apps/web/e2e/**', speedTests],
   hookTimeout: 60_000,
   testTimeout: 60_000,
 };
@@ -11,6 +34,7 @@ const shared = {
 export default defineConfig({
   test: {
     allowOnly: false,
+    maxWorkers: '50%',
     projects: [
       {
         test: {
@@ -26,6 +50,17 @@ export default defineConfig({
           name: 'database',
           include: databaseTests,
           globalSetup: ['packages/database/tests/start-postgres.ts'],
+        },
+      },
+      {
+        test: {
+          ...shared,
+          name: 'speed',
+          include: [speedTests],
+          exclude: configDefaults.exclude,
+          fileParallelism: false,
+          globalSetup: ['packages/database/tests/start-postgres.ts'],
+          sequence: { groupOrder: 1 },
         },
       },
       {

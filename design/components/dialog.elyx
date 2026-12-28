@@ -1,0 +1,115 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/cross.svg" as closeIcon
+
+// A dialog over a dimmed screen. Insert the content in dialogBody. Escape and the cross close it, and focus goes back to the button that opened it.
+export dialog = frame {
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: opacity(colors.color.night, 48%),
+  children: dialogBox,
+
+  dialogBox = frame {
+    width: 640px,
+    layout: {stack: {direction: .column}},
+    fill: colors.color.paper,
+    corner-radius: 8px,
+    overflow: .clip,
+    children: [dialogHeader, dialogBody, dialogFooter],
+
+    dialogHeader = frame {
+      width: 100%,
+      layout: {stack: {justify-content: .space-between}},
+      padding: [20px, lengths.space.xl, lengths.space.l],
+      children: [dialogNames, closeDialog],
+
+      dialogNames = frame {
+        layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+        children: [dialogTitle, dialogNote],
+
+        dialogTitle = text : styles.itemTitle {
+          contents: "Import a CSV",
+          font-size: 20,
+          line-height: 0
+        }
+
+        dialogNote = text : styles.denseCell {
+          contents: "Each row becomes a lead.",
+          fill[0].color: colors.color.ink-soft
+        }
+      }
+
+      closeDialog = frame {
+        width: 24px,
+        height: 24px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        children: closeMark,
+
+        closeMark = asset {
+          width: lengths.size.icon,
+          height: lengths.size.icon,
+          fill: colors.color.ink-soft,
+          contents: closeIcon
+        }
+      }
+    }
+
+    dialogBody = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: lengths.space.l}},
+      padding: [0px, lengths.space.xl, lengths.space.xl]
+    }
+
+    dialogFooter = frame {
+      width: 100%,
+      layout: {
+        stack: {
+          justify-content: .space-between,
+          align-items: .center,
+          item-gap: lengths.space.l
+        }
+      },
+      border: {color: colors.color.rule-soft, sides: .top},
+      padding: [lengths.space.l, lengths.space.xl],
+      children: [footerNote, footerActions],
+
+      footerNote = text : styles.denseNote {
+        contents: "50,000 rows at most"
+      }
+
+      footerActions = frame {
+        layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+        children: [cancel, confirm],
+
+        cancel = frame : buttons.toolbarButton {
+          buttonIcon {
+            display: .none
+          }
+
+          buttonLabel {
+            contents: "Cancel"
+          }
+        }
+
+        confirm = frame : buttons.primaryToolbarButton {
+          buttonIcon {
+            display: .none
+          }
+
+          menuIcon {
+            display: .none
+          }
+
+          buttonLabel {
+            contents: "Continue"
+          }
+        }
+      }
+    }
+  }
+}

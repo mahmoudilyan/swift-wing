@@ -1,0 +1,17 @@
+.root {
+  position: sticky;
+  z-index: 10;
+  bottom: 0;
+  display: flex;
+  box-sizing: border-box;
+  height: calc(var(--sw-size-phone-tabs) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--sw-color-rule);
+  background-color: var(--sw-color-paper);
+}
+
+@media (min-width: 48em) {
+  .root {
+    display: none;
+  }
+}

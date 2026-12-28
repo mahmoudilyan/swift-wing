@@ -29,8 +29,8 @@ async function createColumns(database: Database, sheetId: string) {
   const [email, domain] = await database
     .insert(sheetColumns)
     .values([
-      { sheetId, key: 1, kind: 'waterfall', name: 'Work email', position: 1 },
-      { sheetId, key: 2, kind: 'text', name: 'Domain', position: 2 },
+      { sheetId, key: 1, kind: 'waterfall', name: 'Work email', position: 1, field: 'work_email' },
+      { sheetId, key: 2, kind: 'text', name: 'Domain', position: 2, field: 'company_domain' },
     ])
     .returning({ id: sheetColumns.id });
   if (email === undefined || domain === undefined) {
@@ -45,6 +45,7 @@ async function createRows(database: Database, sheetId: string, rowCount: number)
       .select({
         id: sql`uuidv7()`.as('id'),
         sheetId: sql`${sheetId}::uuid`.as('sheet_id'),
+        leadId: sql`uuidv7()`.as('lead_id'),
         position: sql`series.position`.as('position'),
         values: sql`jsonb_build_object('2', 'example-' || series.position || '.com')`.as('values'),
         createdAt: sql`now()`.as('created_at'),

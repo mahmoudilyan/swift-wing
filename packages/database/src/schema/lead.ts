@@ -1,0 +1,156 @@
+import { leadKeyKinds } from '@swift-wing/shared';
+import {
+  bigint,
+  boolean,
+  foreignKey,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { id, instant, now } from './columns.ts';
+import { verification } from './run.ts';
+import { sheetRows, sheets } from './sheet.ts';
+import { workspaces } from './workspace.ts';
+
+export const people = pgTable(
+  'people',
+  {
+    id: id(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    createdAt: now(),
+  },
+  (t) => [unique().on(t.workspaceId, t.id)],
+);
+
+export const personKeyKind = pgEnum('person_key_kind', leadKeyKinds);
+
+export const personKeys = pgTable(
+  'person_keys',
+  {
+    workspaceId: uuid().notNull(),
+    kind: personKeyKind().notNull(),
+    key: text().notNull(),
+    personId: uuid().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.workspaceId, t.personId],
+      foreignColumns: [people.workspaceId, people.id],
+    }).onDelete('cascade'),
+    primaryKey({ columns: [t.workspaceId, t.kind, t.key] }),
+    index().on(t.personId),
+  ],
+);
+
+export const doNotContact = pgTable(
+  'do_not_contact',
+  {
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    entryId: uuid().notNull(),
+    kind: personKeyKind().notNull(),
+    key: text().notNull(),
+    createdAt: now(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.kind, t.key] }),
+    index().on(t.workspaceId, t.entryId),
+  ],
+);
+
+export const leads = pgTable(
+  'leads',
+  {
+    rowId: uuid().primaryKey(),
+    sheetId: uuid().notNull(),
+    workspaceId: uuid().notNull(),
+    personId: uuid().notNull(),
+    name: text(),
+    company: text(),
+    jobTitle: text(),
+    companyDomain: text(),
+    country: text(),
+    industry: text(),
+    companySize: integer(),
+    linkedinUrl: text(),
+    workEmail: text(),
+    phone: text(),
+    isEmailVerified: boolean().notNull().default(false),
+    indexedAt: now(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.sheetId, t.rowId],
+      foreignColumns: [sheetRows.sheetId, sheetRows.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.workspaceId, t.sheetId],
+      foreignColumns: [sheets.workspaceId, sheets.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.workspaceId, t.personId],
+      foreignColumns: [people.workspaceId, people.id],
+    }),
+    index().on(t.workspaceId, t.personId),
+    index().on(t.sheetId),
+    index().on(t.personId),
+  ],
+);
+
+export const emailChecks = pgTable(
+  'email_checks',
+  {
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    email: text().notNull(),
+    verification: verification().notNull(),
+    checkedAt: now(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.email] })],
+);
+
+export const leadChanges = pgTable('lead_changes', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  sheetId: uuid().notNull(),
+  rowId: uuid(),
+  changedAt: now(),
+});
+
+export const sheetStats = pgTable('sheet_stats', {
+  sheetId: uuid()
+    .primaryKey()
+    .references(() => sheets.id, { onDelete: 'cascade' }),
+  leadCount: integer().notNull(),
+  emailCount: integer(),
+  changedAt: instant().notNull(),
+  syncedAt: instant(),
+});
+
+export const liveListLeads = pgTable(
+  'live_list_leads',
+  {
+    sheetId: uuid().notNull(),
+    personId: uuid()
+      .notNull()
+      .references(() => people.id),
+    rowId: uuid().notNull().unique(),
+    sourceRowId: uuid().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.sheetId, t.rowId],
+      foreignColumns: [sheetRows.sheetId, sheetRows.id],
+    }).onDelete('cascade'),
+    index().on(t.personId),
+    primaryKey({ columns: [t.sheetId, t.personId] }),
+  ],
+);

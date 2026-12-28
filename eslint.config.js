@@ -71,6 +71,26 @@ export default defineConfig([
     extends: [reactHooks.configs.flat.recommended],
   },
   {
+    files: scripts,
+    ignores: [
+      'apps/worker/**',
+      'packages/enrichment/**',
+      'packages/workflows/src/**/*-activities.{js,ts}',
+      'packages/workflows/**/*.test.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: ['treg', 'fake-treg'].map((name) => ({
+            name: `@swift-wing/enrichment/${name}`,
+            message: 'Only activities and the worker may call the data source.',
+          })),
+        },
+      ],
+    },
+  },
+  {
     files: ['apps/web/app/**/*.{ts,tsx}'],
     rules: {
       '@typescript-eslint/only-throw-error': [

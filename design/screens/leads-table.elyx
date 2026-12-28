@@ -1,0 +1,2213 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/table-cell.elyx" as cells
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/assets/icons/chevron-down.svg" as downIcon
+import "design/components/checkbox.elyx" as checkboxes
+import "design/components/lead-row.elyx" as rows
+import "design/components/column-header.elyx" as headers
+import "design/blocks/leads-toolbar.elyx" as toolbars
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/search-field.elyx" as fields
+import "design/blocks/run-bar.elyx" as runBars
+import "design/assets/icons/chevron-right.svg" as rightIcon
+import "design/components/nav-item.elyx" as navItems
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/assets/icons/chevron-up.svg" as upIcon
+
+// The app's main screen: one list of leads, filling in while a run works down it.
+export leadsTable = frame {
+  doc: "Leads table while a run is going. The run works down the list, so the top rows are finished, rows 14 to 18 are being looked up, and the rest wait. Every state of its components is on the right.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  toolbar = frame : toolbars.leadsToolbar {}
+
+  sheet = frame {
+    width: 100%,
+    height: 740px,
+    border: {color: colors.color.rule-soft, sides: .top},
+    overflow: .clip,
+    children: sheetGrid,
+
+    sheetGrid = frame {
+      left: 0px,
+      top: 0px,
+      layout: {stack: {direction: .column}},
+      children: [
+        header,
+        row1,
+        row2,
+        row3,
+        row4,
+        row5,
+        row6,
+        row7,
+        row8,
+        row9,
+        row10,
+        row11,
+        row12,
+        row13,
+        row14,
+        row15,
+        row16,
+        row17,
+        row18,
+        row19,
+        row20,
+        row21,
+        row22
+      ],
+
+      header = frame : rows.leadHeader {}
+
+      row1 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "19"
+          }
+        }
+      }
+
+      row2 = frame : rows.leadRow {
+        phone {
+          foundValue {
+            contents: "+1 503 555 0117"
+          }
+        }
+
+        workEmail {
+          foundValue {
+            contents: "sanaa@fennimore.health"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "Director of Operations"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Fennimore Clinics"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Sanaa Rahimi"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "2"
+          }
+        }
+      }
+
+      row3 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "24"
+          }
+        }
+
+        @with-variant(cells.noMatchCell)
+        phone {}
+
+        @with-variant(cells.noMatchCell)
+        workEmail {}
+
+        jobTitle {
+          cellValue {
+            contents: "Head of Logistics"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Port Vell Marine"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Oriol Casals"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "3"
+          }
+        }
+      }
+
+      row4 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "10"
+          }
+        }
+
+        phone {
+          foundValue {
+            contents: "+44 7700 900318"
+          }
+        }
+
+        workEmail {
+          foundValue {
+            contents: "t.abara@cinderpark.com"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "Chief Operating Officer"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Cinderpark"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Tunde Abara"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "4"
+          }
+        }
+      }
+
+      row5 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "10"
+          }
+        }
+
+        phone {
+          foundValue {
+            contents: "+1 404 555 0163"
+          }
+        }
+
+        workEmail {
+          foundValue {
+            contents: "ruth@ospreytile.co"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "Operations Manager"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Osprey Tile"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Ruth Okafor"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "5"
+          }
+        }
+      }
+
+      row6 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "16"
+          }
+        }
+
+        phone {
+          foundValue {
+            contents: "+46 70 174 06 21"
+          }
+        }
+
+        workEmail {
+          foundValue {
+            contents: "e.lind@lindqvistfoods.se"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "Supply Chain Director"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Lindqvist Foods"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Erik Lind"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "6"
+          }
+        }
+      }
+
+      row7 = frame : rows.leadRow {
+        phone {
+          foundValue {
+            contents: "+44 20 7946 0482"
+          }
+        }
+
+        workEmail {
+          foundValue {
+            contents: "priya@harrowstreet.fit"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "General Manager"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Harrow Street Gym"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Priya Nair"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "7"
+          }
+        }
+      }
+
+      row8 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "7"
+          }
+        }
+
+        phone {
+          foundValue {
+            contents: "+1 206 555 0188"
+          }
+        }
+
+        @with-variant(cells.failedCell)
+        workEmail {}
+
+        jobTitle {
+          cellValue {
+            contents: "VP of Supply Chain"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Brightwater Cold"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Dominic Farrell"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "8"
+          }
+        }
+      }
+
+      row9 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "24"
+          }
+        }
+
+        phone {
+          foundValue {
+            contents: "+44 161 496 0274"
+          }
+        }
+
+        workEmail {
+          foundValue {
+            contents: "g.pugh@merrowtextiles.co.uk"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "Factory Manager"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Merrow Textiles"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Gareth Pugh"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "9"
+          }
+        }
+      }
+
+      row10 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "19"
+          }
+        }
+
+        @with-variant(cells.noMatchCell)
+        phone {}
+
+        workEmail {
+          foundValue {
+            contents: "lucia.benitez@casaolmo.com"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "Head of Fulfilment"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Casa Olmo Furniture"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Lucía Benítez"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "10"
+          }
+        }
+      }
+
+      row11 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "7"
+          }
+        }
+
+        @with-variant(cells.failedCell)
+        phone {}
+
+        workEmail {
+          foundValue {
+            contents: "abroussard@pelicanfreight.com"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "Director of Warehousing"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Pelican Freight"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Andre Broussard"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "11"
+          }
+        }
+      }
+
+      row12 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "16"
+          }
+        }
+
+        phone {
+          foundValue {
+            contents: "+1 720 555 0109"
+          }
+        }
+
+        workEmail {
+          foundValue {
+            contents: "megan@sablecreek.beer"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "Chief Operating Officer"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Sable Creek Brewing"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Megan Tilley"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "12"
+          }
+        }
+      }
+
+      row13 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "10"
+          }
+        }
+
+        phone {
+          foundValue {
+            contents: "+49 30 23125 046"
+          }
+        }
+
+        workEmail {
+          foundValue {
+            contents: "j.petersen@nordkai-werft.de"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "Head of Production"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Nordkai Werft"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Jens Petersen"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "13"
+          }
+        }
+      }
+
+      row14 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "10"
+          }
+        }
+
+        @with-variant(cells.runningCell)
+        phone {}
+
+        workEmail {
+          foundValue {
+            contents: "n.haddad@quillonpharma.com"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "VP of Manufacturing"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Quillon Pharma"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Nadia Haddad"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "14"
+          }
+        }
+      }
+
+      row15 = frame : rows.leadRow {
+        @with-variant(cells.runningCell)
+        phone {}
+
+        workEmail {
+          foundValue {
+            contents: "c.gallagher@ardmorepaper.ie"
+          }
+        }
+
+        jobTitle {
+          cellValue {
+            contents: "Plant Manager"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Ardmore Paper"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Cian Gallagher"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "15"
+          }
+        }
+      }
+
+      row16 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "5"
+          }
+        }
+
+        @with-variant(cells.failedCell)
+        phone {}
+
+        @with-variant(cells.runningCell)
+        workEmail {}
+
+        jobTitle {
+          cellValue {
+            contents: "Director of Procurement"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Tessellate Homes"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Hannah Vogel"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "16"
+          }
+        }
+      }
+
+      row17 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: "1"
+          }
+        }
+
+        @with-variant(cells.runningCell)
+        phone {}
+
+        @with-variant(cells.runningCell)
+        workEmail {}
+
+        jobTitle {
+          cellValue {
+            contents: "Operations Lead"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Yarrow & Pine"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Mathieu Gagnon"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "17"
+          }
+        }
+      }
+
+      row18 = frame : rows.leadRow {
+        rowCost {
+          cellValue {
+            contents: ""
+          }
+        }
+
+        @with-variant(cells.queuedCell)
+        phone {}
+
+        @with-variant(cells.runningCell)
+        workEmail {}
+
+        jobTitle {
+          cellValue {
+            contents: "Head of Assembly"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Corvane Motors"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Isabel Duarte"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "18"
+          }
+        }
+      }
+
+      row19 = frame : rows.queuedLeadRow {
+        jobTitle {
+          cellValue {
+            contents: "Logistics Manager"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Bexley Medical"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Samuel Adeyemi"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "19"
+          }
+        }
+      }
+
+      row20 = frame : rows.queuedLeadRow {
+        company {
+          cellValue {
+            contents: "Morava Glassworks"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Tereza Novotná"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "20"
+          }
+        }
+      }
+
+      row21 = frame : rows.queuedLeadRow {
+        jobTitle {
+          cellValue {
+            contents: "Fleet Operations Director"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Fairlead Shipping"
+          }
+        }
+
+        leadName {
+          cellValue {
+            contents: "Owen Marsh"
+          }
+        }
+
+        rowNumber {
+          cellValue {
+            contents: "21"
+          }
+        }
+      }
+    }
+  }
+
+  runStatus = frame : runBars.runBar {}
+
+  navigation = frame : sideNavs.sideNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [toolbar, sheet, runStatus]
+  }
+
+  row22 = frame : rows.queuedLeadRow {
+    rowNumber {
+      cellValue {
+        contents: "22"
+      }
+    }
+
+    leadName {
+      cellValue {
+        contents: "Solène Girard"
+      }
+    }
+
+    company {
+      cellValue {
+        contents: "Atelier Varenne"
+      }
+    }
+
+    jobTitle {
+      cellValue {
+        contents: "Production Manager"
+      }
+    }
+  }
+}
+
+// One state of a component, named above it. The component goes in as the second child.
+specimen = frame {
+  left: 3480px,
+  top: 0px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  children: stateName,
+
+  stateName = text : styles.denseNote {
+    contents: "Default"
+  }
+}
+
+// One component in the state sheet: its name and what to know on the left, its states on the right.
+stateSection = frame {
+  left: 3480px,
+  top: 80px,
+  width: 1432px,
+  layout: {stack: {}},
+  children: about,
+
+  about = frame {
+    width: 200px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+    padding: [0px, lengths.space.xl, 0px, 0px],
+    children: [sectionName, sectionNote],
+
+    sectionName = text : styles.label {
+      contents: "Component"
+    }
+
+    sectionNote = text : styles.denseNote {
+      width: 100%,
+      contents: "What to know about its states.",
+      line-height: 1.4
+    }
+  }
+}
+
+// Every state of the components on the screen, to read next to it.
+componentStates = frame {
+  left: 1760px,
+  top: 0px,
+  width: 1560px,
+  layout: {stack: {direction: .column, item-gap: 64px}},
+  fill: colors.color.paper,
+  padding: 64px,
+  children: [
+    sheetTitle,
+    lookupSection,
+    cellSection,
+    rowSection,
+    headerSection,
+    statusSection,
+    buttonSection,
+    checkboxSection,
+    searchSection,
+    navSection,
+    runSection
+  ],
+
+  sheetTitle = text : styles.itemTitle {
+    contents: "Component states"
+  }
+
+  lookupSection = frame : stateSection {
+    overrides: [insert(lookupFlow, after = stateSection.about)],
+
+    about {
+      sectionNote {
+        contents: "What a lookup goes through, from a new column to an answer. Retry puts a failed cell back in the queue."
+      }
+
+      sectionName {
+        contents: "Enriched cell"
+      }
+    }
+
+    lookupFlow = frame {
+      width: 1232px,
+      height: 372px,
+      children: [
+        notRun,
+        toQueued,
+        queued,
+        toRunning,
+        running,
+        timesOut,
+        timesOutLabel,
+        retrying,
+        outcomes,
+        toFound,
+        found,
+        toNoMatch,
+        noMatch,
+        toCapped,
+        capped,
+        toFailed,
+        failed,
+        retryPath,
+        retryLabel
+      ],
+
+      notRun = frame : specimen {
+        left: 0px,
+        top: 92px,
+        overrides: [insert(lookup, after = specimen.stateName)],
+
+        stateName {
+          contents: "Not run"
+        }
+
+        lookup = frame : cells.notRunCell {
+          width: 216px,
+          border[0].sides: .nil
+        }
+      }
+
+      queued = frame : specimen {
+        left: 338px,
+        top: 92px,
+        overrides: [insert(lookup, after = specimen.stateName)],
+
+        stateName {
+          contents: "Queued"
+        }
+
+        lookup = frame : cells.queuedCell {
+          width: 216px,
+          border[0].sides: .nil
+        }
+      }
+
+      running = frame : specimen {
+        left: 676px,
+        top: 92px,
+        overrides: [insert(lookup, after = specimen.stateName)],
+
+        stateName {
+          contents: "Running"
+        }
+
+        lookup = frame : cells.runningCell {
+          width: 216px,
+          border[0].sides: .nil
+        }
+      }
+
+      retrying = frame : specimen {
+        left: 676px,
+        top: 276px,
+        overrides: [insert(lookup, after = specimen.stateName)],
+
+        stateName {
+          contents: "Retrying"
+        }
+
+        lookup = frame : cells.retryingCell {
+          width: 216px,
+          border[0].sides: .nil
+        }
+      }
+
+      found = frame : specimen {
+        left: 1016px,
+        top: 0px,
+        overrides: [insert(lookup, after = specimen.stateName)],
+
+        stateName {
+          contents: "Found"
+        }
+
+        lookup = frame : cells.enrichedCell {
+          width: 216px,
+          border[0].sides: .nil,
+
+          foundValue {
+            contents: "ruth@ospreytile.co"
+          }
+        }
+      }
+
+      noMatch = frame : specimen {
+        left: 1016px,
+        top: 92px,
+        overrides: [insert(lookup, after = specimen.stateName)],
+
+        stateName {
+          contents: "No match"
+        }
+
+        lookup = frame : cells.noMatchCell {
+          width: 216px,
+          border[0].sides: .nil
+        }
+      }
+
+      capped = frame : specimen {
+        left: 1016px,
+        top: 184px,
+        overrides: [insert(lookup, after = specimen.stateName)],
+
+        stateName {
+          contents: "Stopped at the cost cap"
+        }
+
+        lookup = frame : cells.cappedCell {
+          width: 216px,
+          border[0].sides: .nil
+        }
+      }
+
+      failed = frame : specimen {
+        left: 1016px,
+        top: 276px,
+        overrides: [insert(lookup, after = specimen.stateName)],
+
+        stateName {
+          contents: "Failed"
+        }
+
+        lookup = frame : cells.failedCell {
+          width: 216px,
+          border[0].sides: .nil
+        }
+      }
+    }
+  }
+
+  cellSection = frame : stateSection {
+    overrides: [insert(cellStates, after = stateSection.about)],
+
+    about {
+      sectionNote {
+        contents: "Imported values can be edited in place. Enriched values, on the second line, can only be selected."
+      }
+
+      sectionName {
+        contents: "Cell"
+      }
+    }
+
+    cellStates = frame {
+      width: 1232px,
+      layout: {stack: {direction: .column, item-gap: 24px}},
+      children: [importedLine, enrichedLine],
+
+      importedLine = frame {
+        layout: {stack: {item-gap: 32px}},
+        children: [atRest, hover, selected, editing, blank],
+
+        atRest = frame : specimen {
+          overrides: [insert(cell, after = specimen.stateName)],
+
+          cell = frame : cells.leadCell {
+            width: 220px,
+            border[0].sides: .nil
+          }
+        }
+
+        hover = frame : specimen {
+          overrides: [insert(cell, after = specimen.stateName)],
+
+          stateName {
+            contents: "Hover"
+          }
+
+          cell = frame : cells.hoverLeadCell {
+            width: 220px,
+            border[0].sides: .nil
+          }
+        }
+
+        selected = frame : specimen {
+          overrides: [insert(cell, after = specimen.stateName)],
+
+          stateName {
+            contents: "Selected"
+          }
+
+          cell = frame : cells.selectedLeadCell {
+            width: 220px
+          }
+        }
+
+        editing = frame : specimen {
+          overrides: [insert(cell, after = specimen.stateName)],
+
+          stateName {
+            contents: "Editing"
+          }
+
+          cell = frame : cells.editingLeadCell {
+            width: 220px
+          }
+        }
+
+        blank = frame : specimen {
+          overrides: [insert(cell, after = specimen.stateName)],
+
+          stateName {
+            contents: "Empty, the import had no value"
+          }
+
+          cell = frame : cells.emptyLeadCell {
+            width: 220px,
+            border[0].sides: .nil
+          }
+        }
+      }
+
+      enrichedLine = frame {
+        layout: {stack: {item-gap: 32px}},
+        children: [atRest, hover, selected],
+
+        atRest = frame : specimen {
+          overrides: [insert(cell, after = specimen.stateName)],
+
+          cell = frame : cells.enrichedCell {
+            width: 220px,
+            border[0].sides: .nil,
+
+            foundValue {
+              contents: "ruth@ospreytile.co"
+            }
+          }
+        }
+
+        hover = frame : specimen {
+          overrides: [insert(cell, after = specimen.stateName)],
+
+          stateName {
+            contents: "Hover"
+          }
+
+          cell = frame : cells.hoverEnrichedCell {
+            width: 220px,
+            border[0].sides: .nil,
+
+            foundValue {
+              contents: "ruth@ospreytile.co"
+            }
+          }
+        }
+
+        selected = frame : specimen {
+          overrides: [insert(cell, after = specimen.stateName)],
+
+          stateName {
+            contents: "Selected"
+          }
+
+          cell = frame : cells.selectedEnrichedCell {
+            width: 220px,
+
+            foundValue {
+              contents: "ruth@ospreytile.co"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  rowSection = frame : stateSection {
+    overrides: [insert(rowStates, after = stateSection.about)],
+
+    about {
+      sectionNote {
+        contents: "The number turns into a checkbox under the pointer, and stays one while the row is selected."
+      }
+
+      sectionName {
+        contents: "Row"
+      }
+    }
+
+    rowStates = frame {
+      width: 1232px,
+      layout: {stack: {direction: .column, item-gap: 24px}},
+      children: [atRest, hover, selected, queued],
+
+      atRest = frame : specimen {
+        overrides: [insert(row, after = specimen.stateName)],
+
+        row = frame : rows.leadRow {}
+      }
+
+      hover = frame : specimen {
+        overrides: [insert(row, after = specimen.stateName)],
+
+        stateName {
+          contents: "Hover"
+        }
+
+        row = frame : rows.hoverLeadRow {}
+      }
+
+      selected = frame : specimen {
+        overrides: [insert(row, after = specimen.stateName)],
+
+        stateName {
+          contents: "Selected"
+        }
+
+        row = frame : rows.selectedLeadRow {}
+      }
+
+      queued = frame : specimen {
+        overrides: [insert(row, after = specimen.stateName)],
+
+        stateName {
+          contents: "Queued, before the run gets to it"
+        }
+
+        row = frame : rows.queuedLeadRow {}
+      }
+    }
+  }
+
+  headerSection = frame : stateSection {
+    overrides: [insert(headerStates, after = stateSection.about)],
+
+    about {
+      sectionNote {
+        contents: "The second line is for enriched columns, which also say how far the run is."
+      }
+
+      sectionName {
+        contents: "Column header"
+      }
+    }
+
+    headerStates = frame {
+      width: 1232px,
+      layout: {stack: {direction: .column, item-gap: 24px}},
+      children: [importedLine, enrichedLine],
+
+      importedLine = frame {
+        layout: {stack: {item-gap: 32px}},
+        children: [atRest, hover, focus, sorted],
+
+        atRest = frame : specimen {
+          overrides: [insert(header, after = specimen.stateName)],
+
+          header = frame : headers.columnHeader {
+            width: 284px,
+            border[0].sides: .nil
+          }
+        }
+
+        hover = frame : specimen {
+          overrides: [insert(header, after = specimen.stateName)],
+
+          stateName {
+            contents: "Hover"
+          }
+
+          header = frame : headers.hoverHeader {
+            width: 284px,
+            border[0].sides: .nil
+          }
+        }
+
+        focus = frame : specimen {
+          overrides: [insert(header, after = specimen.stateName)],
+
+          stateName {
+            contents: "Focus"
+          }
+
+          header = frame : headers.focusHeader {
+            width: 284px
+          }
+        }
+
+        sorted = frame : specimen {
+          overrides: [insert(header, after = specimen.stateName)],
+
+          stateName {
+            contents: "Sorted"
+          }
+
+          header = frame : headers.sortedHeader {
+            width: 284px,
+            border[0].sides: .nil
+          }
+        }
+      }
+
+      enrichedLine = frame {
+        layout: {stack: {item-gap: 32px}},
+        children: [notRun, running, paused, done],
+
+        notRun = frame : specimen {
+          overrides: [insert(header, after = specimen.stateName)],
+
+          stateName {
+            contents: "Not run"
+          }
+
+          header = frame : headers.notRunHeader {
+            width: 284px,
+            border[0].sides: .nil
+          }
+        }
+
+        running = frame : specimen {
+          overrides: [insert(header, after = specimen.stateName)],
+
+          stateName {
+            contents: "Running"
+          }
+
+          header = frame : headers.enrichedHeader {
+            width: 284px,
+            border[0].sides: .nil
+          }
+        }
+
+        paused = frame : specimen {
+          overrides: [insert(header, after = specimen.stateName)],
+
+          stateName {
+            contents: "Paused"
+          }
+
+          header = frame : headers.pausedHeader {
+            width: 284px,
+            border[0].sides: .nil
+          }
+        }
+
+        done = frame : specimen {
+          overrides: [insert(header, after = specimen.stateName)],
+
+          stateName {
+            contents: "Finished"
+          }
+
+          header = frame : headers.doneHeader {
+            width: 284px,
+            border[0].sides: .nil
+          }
+        }
+      }
+    }
+  }
+
+  statusSection = frame : stateSection {
+    overrides: [insert(statuses, after = stateSection.about)],
+
+    about {
+      sectionNote {
+        contents: "Icon and words tell them apart. Only a failure has a color."
+      }
+
+      sectionName {
+        contents: "Status"
+      }
+    }
+
+    statuses = frame {
+      width: 1232px,
+      layout: {stack: {}},
+      children: [queued, running, retrying, found, noMatch, capped, failed],
+
+      queued = frame : specimen {
+        width: 176px,
+        overrides: [insert(badge, after = specimen.stateName)],
+
+        stateName {
+          contents: "Queued"
+        }
+
+        badge = frame : badges.queuedBadge {}
+      }
+
+      running = frame : specimen {
+        width: 176px,
+        overrides: [insert(badge, after = specimen.stateName)],
+
+        stateName {
+          contents: "Running"
+        }
+
+        badge = frame : badges.runningBadge {}
+      }
+
+      retrying = frame : specimen {
+        width: 176px,
+        overrides: [insert(badge, after = specimen.stateName)],
+
+        stateName {
+          contents: "Retrying"
+        }
+
+        badge = frame : badges.retryingBadge {}
+      }
+
+      found = frame : specimen {
+        width: 176px,
+        overrides: [insert(badge, after = specimen.stateName)],
+
+        stateName {
+          contents: "Found"
+        }
+
+        badge = frame : badges.statusBadge {}
+      }
+
+      noMatch = frame : specimen {
+        width: 176px,
+        overrides: [insert(badge, after = specimen.stateName)],
+
+        stateName {
+          contents: "No match"
+        }
+
+        badge = frame : badges.noMatchBadge {}
+      }
+
+      capped = frame : specimen {
+        width: 176px,
+        overrides: [insert(badge, after = specimen.stateName)],
+
+        stateName {
+          contents: "Stopped at the cost cap"
+        }
+
+        badge = frame : badges.cappedBadge {}
+      }
+
+      failed = frame : specimen {
+        width: 176px,
+        overrides: [insert(badge, after = specimen.stateName)],
+
+        stateName {
+          contents: "Failed"
+        }
+
+        badge = frame : badges.failedBadge {}
+      }
+    }
+  }
+
+  buttonSection = frame : stateSection {
+    overrides: [insert(buttonStates, after = stateSection.about)],
+
+    about {
+      sectionNote {
+        contents: "One main action per screen, then second actions, then quiet ones that change what the table shows."
+      }
+
+      sectionName {
+        contents: "Button"
+      }
+    }
+
+    buttonStates = frame {
+      width: 1232px,
+      layout: {stack: {direction: .column, item-gap: 24px}},
+      children: [mainLine, secondLine, quietLine],
+
+      mainLine = frame {
+        layout: {stack: {}},
+        children: [atRest, hover, pressed, focus, disabled, busy],
+
+        atRest = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          button = frame : buttons.primaryToolbarButton {}
+        }
+
+        hover = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Hover"
+          }
+
+          button = frame : buttons.hoverPrimaryButton {}
+        }
+
+        pressed = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Pressed"
+          }
+
+          button = frame : buttons.pressedPrimaryButton {}
+        }
+
+        focus = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Focus"
+          }
+
+          button = frame : buttons.focusPrimaryButton {}
+        }
+
+        disabled = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Disabled"
+          }
+
+          button = frame : buttons.disabledPrimaryButton {}
+        }
+
+        busy = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Busy"
+          }
+
+          button = frame : buttons.busyPrimaryButton {}
+        }
+      }
+
+      secondLine = frame {
+        layout: {stack: {}},
+        children: [atRest, hover, pressed, focus, disabled, busy],
+
+        atRest = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          button = frame : buttons.toolbarButton {}
+        }
+
+        hover = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Hover"
+          }
+
+          button = frame : buttons.hoverToolbarButton {}
+        }
+
+        pressed = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Pressed"
+          }
+
+          button = frame : buttons.pressedToolbarButton {}
+        }
+
+        focus = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Focus"
+          }
+
+          button = frame : buttons.focusToolbarButton {}
+        }
+
+        disabled = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Disabled"
+          }
+
+          button = frame : buttons.disabledToolbarButton {}
+        }
+
+        busy = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Busy"
+          }
+
+          button = frame : buttons.busyToolbarButton {}
+        }
+      }
+
+      quietLine = frame {
+        layout: {stack: {}},
+        children: [atRest, hover, pressed, focus, disabled, inEffect],
+
+        atRest = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          button = frame : buttons.quietToolbarButton {}
+        }
+
+        hover = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Hover"
+          }
+
+          button = frame : buttons.hoverQuietButton {}
+        }
+
+        pressed = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Pressed"
+          }
+
+          button = frame : buttons.pressedQuietButton {}
+        }
+
+        focus = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Focus"
+          }
+
+          button = frame : buttons.focusQuietButton {}
+        }
+
+        disabled = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "Disabled"
+          }
+
+          button = frame : buttons.disabledQuietButton {}
+        }
+
+        inEffect = frame : specimen {
+          width: 205px,
+          overrides: [insert(button, after = specimen.stateName)],
+
+          stateName {
+            contents: "In effect"
+          }
+
+          button = frame : buttons.activeQuietButton {}
+        }
+      }
+    }
+  }
+
+  checkboxSection = frame : stateSection {
+    overrides: [insert(checkboxStates, after = stateSection.about)],
+
+    about {
+      sectionNote {
+        contents: "Selects a row. Some selected is for the one over the whole table."
+      }
+
+      sectionName {
+        contents: "Checkbox"
+      }
+    }
+
+    checkboxStates = frame {
+      width: 1232px,
+      layout: {stack: {}},
+      children: [atRest, hover, focus, checked, mixed, disabled],
+
+      atRest = frame : specimen {
+        width: 205px,
+        overrides: [insert(box, after = specimen.stateName)],
+
+        box = frame : checkboxes.checkbox {}
+      }
+
+      hover = frame : specimen {
+        width: 205px,
+        overrides: [insert(box, after = specimen.stateName)],
+
+        stateName {
+          contents: "Hover"
+        }
+
+        box = frame : checkboxes.hoverCheckbox {}
+      }
+
+      focus = frame : specimen {
+        width: 205px,
+        overrides: [insert(box, after = specimen.stateName)],
+
+        stateName {
+          contents: "Focus"
+        }
+
+        box = frame : checkboxes.focusCheckbox {}
+      }
+
+      checked = frame : specimen {
+        width: 205px,
+        overrides: [insert(box, after = specimen.stateName)],
+
+        stateName {
+          contents: "Selected"
+        }
+
+        box = frame : checkboxes.checkedCheckbox {}
+      }
+
+      mixed = frame : specimen {
+        width: 205px,
+        overrides: [insert(box, after = specimen.stateName)],
+
+        stateName {
+          contents: "Some selected"
+        }
+
+        box = frame : checkboxes.mixedCheckbox {}
+      }
+
+      disabled = frame : specimen {
+        width: 205px,
+        overrides: [insert(box, after = specimen.stateName)],
+
+        stateName {
+          contents: "Disabled"
+        }
+
+        box = frame : checkboxes.disabledCheckbox {}
+      }
+    }
+  }
+
+  searchSection = frame : stateSection {
+    overrides: [insert(searchStates, after = stateSection.about)],
+
+    about {
+      sectionNote {
+        contents: "Narrows the table as you type."
+      }
+
+      sectionName {
+        contents: "Search field"
+      }
+    }
+
+    searchStates = frame {
+      width: 1232px,
+      layout: {stack: {item-gap: 32px}},
+      children: [atRest, hover, focus, filled, disabled],
+
+      atRest = frame : specimen {
+        overrides: [insert(field, after = specimen.stateName)],
+
+        field = frame : fields.searchField {}
+      }
+
+      hover = frame : specimen {
+        overrides: [insert(field, after = specimen.stateName)],
+
+        stateName {
+          contents: "Hover"
+        }
+
+        field = frame : fields.hoverSearchField {}
+      }
+
+      focus = frame : specimen {
+        overrides: [insert(field, after = specimen.stateName)],
+
+        stateName {
+          contents: "Focus"
+        }
+
+        field = frame : fields.focusSearchField {}
+      }
+
+      filled = frame : specimen {
+        overrides: [insert(field, after = specimen.stateName)],
+
+        stateName {
+          contents: "Searching"
+        }
+
+        field = frame : fields.filledSearchField {}
+      }
+
+      disabled = frame : specimen {
+        overrides: [insert(field, after = specimen.stateName)],
+
+        stateName {
+          contents: "Disabled"
+        }
+
+        field = frame : fields.disabledSearchField {}
+      }
+    }
+  }
+
+  navSection = frame : stateSection {
+    overrides: [insert(navStates, after = stateSection.about)],
+
+    about {
+      sectionNote {
+        contents: "A place in the app, in the navigation on the left."
+      }
+
+      sectionName {
+        contents: "Navigation item"
+      }
+    }
+
+    navStates = frame {
+      width: 1232px,
+      layout: {stack: {item-gap: 68px}},
+      children: [atRest, hover, pressed, focus, current],
+
+      atRest = frame : specimen {
+        overrides: [insert(item, after = specimen.stateName)],
+
+        item = frame : navItems.navItem {}
+      }
+
+      hover = frame : specimen {
+        overrides: [insert(item, after = specimen.stateName)],
+
+        stateName {
+          contents: "Hover"
+        }
+
+        item = frame : navItems.hoverNavItem {}
+      }
+
+      pressed = frame : specimen {
+        overrides: [insert(item, after = specimen.stateName)],
+
+        stateName {
+          contents: "Pressed"
+        }
+
+        item = frame : navItems.pressedNavItem {}
+      }
+
+      focus = frame : specimen {
+        overrides: [insert(item, after = specimen.stateName)],
+
+        stateName {
+          contents: "Focus"
+        }
+
+        item = frame : navItems.focusNavItem {}
+      }
+
+      current = frame : specimen {
+        overrides: [insert(item, after = specimen.stateName)],
+
+        stateName {
+          contents: "Current, you are here"
+        }
+
+        item = frame : navItems.currentNavItem {}
+      }
+    }
+  }
+
+  runSection = frame : stateSection {
+    overrides: [insert(runStates, after = stateSection.about)],
+
+    about {
+      sectionNote {
+        contents: "Under the table while a run is going, and after it ends."
+      }
+
+      sectionName {
+        contents: "Run bar"
+      }
+    }
+
+    runStates = frame {
+      width: 1232px,
+      layout: {stack: {direction: .column, item-gap: 24px}},
+      children: [running, paused, resuming, finished],
+
+      running = frame : specimen {
+        overrides: [insert(bar, after = specimen.stateName)],
+
+        stateName {
+          contents: "Running"
+        }
+
+        bar = frame : runBars.runBar {
+          border[0].sides: .nil
+        }
+      }
+
+      paused = frame : specimen {
+        overrides: [insert(bar, after = specimen.stateName)],
+
+        stateName {
+          contents: "Paused"
+        }
+
+        bar = frame : runBars.pausedRunBar {
+          border[0].sides: .nil
+        }
+      }
+
+      resuming = frame : specimen {
+        overrides: [insert(bar, after = specimen.stateName)],
+
+        stateName {
+          contents: "Resuming, after the server restarted"
+        }
+
+        bar = frame : runBars.resumingRunBar {
+          border[0].sides: .nil
+        }
+      }
+
+      finished = frame : specimen {
+        overrides: [insert(bar, after = specimen.stateName)],
+
+        stateName {
+          contents: "Finished"
+        }
+
+        bar = frame : runBars.finishedRunBar {
+          border[0].sides: .nil
+        }
+      }
+    }
+  }
+
+  toQueued = frame : stepArrow {
+    left: 224px,
+    top: 109px
+  }
+
+  toRunning = frame : stepArrow {
+    left: 562px,
+    top: 109px,
+
+    arrowLabel {
+      contents: "Its turn"
+    }
+  }
+
+  toFailed = frame : stepArrow {
+    left: 900px,
+    top: 293px,
+    width: 108px,
+
+    arrowLabel {
+      contents: "Third time"
+    }
+  }
+
+  toFound = frame : stepArrow {
+    left: 954px,
+    top: 17px,
+    width: 54px,
+
+    arrowLabel {
+      contents: ""
+    }
+  }
+
+  toNoMatch = frame : stepArrow {
+    left: 900px,
+    top: 109px,
+    width: 108px,
+
+    arrowLabel {
+      contents: ""
+    }
+  }
+
+  toCapped = frame : stepArrow {
+    left: 954px,
+    top: 201px,
+    width: 54px,
+
+    arrowLabel {
+      contents: ""
+    }
+  }
+
+  outcomes = frame {
+    left: 954px,
+    top: 41px,
+    width: 1px,
+    height: 185px,
+    fill: colors.color.ink-soft
+  }
+
+  timesOut = frame {
+    left: 778px,
+    top: 157px,
+    width: 13px,
+    height: 136px,
+    children: [timesOutLine, timesOutHead, askedAgainHead],
+
+    timesOutLine = frame {
+      left: 6px,
+      top: 1px,
+      width: 1px,
+      height: 134px,
+      fill: colors.color.ink-soft
+    }
+
+    timesOutHead = asset {
+      left: 0px,
+      bottom: -4px,
+      width: 13px,
+      height: 13px,
+      fill: colors.color.ink-soft,
+      contents: downIcon
+    }
+
+    askedAgainHead = asset {
+      left: 0px,
+      top: -4px,
+      width: 13px,
+      height: 13px,
+      fill: colors.color.ink-soft,
+      contents: upIcon
+    }
+  }
+
+  timesOutLabel = text : styles.denseNote {
+    left: 796px,
+    top: 217px,
+    contents: "Times out,\nthen tried again"
+  }
+
+  retryPath = frame {
+    left: 446px,
+    top: 157px,
+    width: 678px,
+    height: 208px,
+    children: [retryUp, retryAcross, retryDown, retryHead],
+
+    retryUp = frame {
+      left: 0px,
+      top: 1px,
+      width: 1px,
+      height: 207px,
+      fill: colors.color.ink-soft
+    }
+
+    retryAcross = frame {
+      left: 0px,
+      top: 207px,
+      width: 678px,
+      height: 1px,
+      fill: colors.color.ink-soft
+    }
+
+    retryDown = frame {
+      left: 677px,
+      top: 184px,
+      width: 1px,
+      height: 24px,
+      fill: colors.color.ink-soft
+    }
+
+    retryHead = asset {
+      left: -6px,
+      top: -4px,
+      width: 13px,
+      height: 13px,
+      fill: colors.color.ink-soft,
+      contents: upIcon
+    }
+  }
+
+  retryLabel = text : styles.denseNote {
+    left: 458px,
+    top: 341px,
+    contents: "Someone presses Retry"
+  }
+}
+
+// Leads from one state to the next. Set its width; the label says what moves a cell on.
+stepArrow = frame {
+  left: 3480px,
+  top: 200px,
+  width: 106px,
+  height: 32px,
+  children: [arrowLabel, arrowLine, arrowHead],
+
+  arrowLabel = text : styles.denseNote {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    contents: "Run starts",
+    align: .center
+  }
+
+  arrowLine = frame {
+    left: 0px,
+    top: 24px,
+    right: 1px,
+    height: 1px,
+    fill: colors.color.ink-soft
+  }
+
+  arrowHead = asset {
+    top: 18px,
+    right: -4px,
+    width: 13px,
+    height: 13px,
+    fill: colors.color.ink-soft,
+    contents: rightIcon
+  }
+}

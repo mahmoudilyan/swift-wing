@@ -1,0 +1,24 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-m);
+  padding: var(--sw-space-s) var(--sw-space-l) var(--sw-space-xl);
+  container-type: inline-size;
+}
+
+.match,
+.add {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-s);
+}
+
+.matchChoice {
+  width: 5rem;
+}
+
+@media (max-width: 47.99em) {
+  .root {
+    display: none;
+  }
+}

@@ -1,0 +1,325 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/status-badge.elyx" as badges
+import "design/assets/icons/pause.svg" as pauseIcon
+import "design/assets/icons/cross.svg" as endedIcon
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/blocks/page-bar.elyx" as bars
+import "design/components/list-row.elyx" as rows
+
+// Every list in the workspace. The first place you see after signing in.
+export lists = frame {
+  doc: "Lists. The two at the bottom are made from leads you already have and keep themselves up to date, so they cost nothing.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.sideNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, viewLine, listTable],
+
+    titleBar = frame : bars.pageBar {}
+
+    viewLine = frame : bars.viewBar {}
+
+    listTable = frame {
+      width: 100%,
+      height: 792px,
+      layout: {stack: {direction: .column}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      overflow: .clip,
+      children: [
+        header,
+        operations,
+        clinics,
+        freight,
+        tradeShow,
+        food,
+        verified,
+        callFirst
+      ],
+
+      header = frame : rows.listHeader {}
+
+      operations = frame : rows.listRow {
+        lastRun {
+          @with-variant(badges.runningBadge)
+          cellState {
+            badgeLabel {
+              contents: "Running, 13 of 120"
+            }
+          }
+        }
+      }
+
+      clinics = frame : rows.listRow {
+        lastRun {
+          cellState {
+            mark {
+              markIcon {
+                contents: pauseIcon
+              }
+            }
+
+            badgeLabel {
+              contents: "Paused, 64 of 120"
+            }
+          }
+        }
+
+        listName {
+          cellValue {
+            contents: "Clinic owners, north west"
+          }
+        }
+
+        emails {
+          cellValue {
+            contents: "96"
+          }
+        }
+
+        updated {
+          cellValue {
+            contents: "23 Dec"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "897"
+          }
+        }
+      }
+
+      freight = frame : rows.listRow {
+        lastRun {
+          cellState {
+            mark {
+              markIcon {
+                contents: endedIcon
+              }
+            }
+
+            badgeLabel {
+              contents: "Ended, 210 of 400"
+            }
+          }
+        }
+
+        listName {
+          cellValue {
+            contents: "Freight buyers"
+          }
+        }
+
+        source {
+          cellValue {
+            contents: "People search"
+          }
+        }
+
+        leads {
+          cellValue {
+            contents: "400"
+          }
+        }
+
+        emails {
+          cellValue {
+            contents: "158"
+          }
+        }
+
+        updated {
+          cellValue {
+            contents: "19 Dec"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "1,400"
+          }
+        }
+      }
+
+      tradeShow = frame : rows.listRow {
+        listName {
+          cellValue {
+            contents: "Trade show contacts"
+          }
+        }
+
+        leads {
+          cellValue {
+            contents: "86"
+          }
+        }
+
+        emails {
+          cellValue {
+            contents: "71"
+          }
+        }
+
+        lastRun {
+          cellState {
+            badgeLabel {
+              contents: "Finished"
+            }
+          }
+        }
+
+        updated {
+          cellValue {
+            contents: "12 Dec"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "1,072"
+          }
+        }
+      }
+
+      food = frame : rows.listRow {
+        credits {
+          cellValue {
+            contents: "2,100"
+          }
+        }
+
+        updated {
+          cellValue {
+            contents: "10 Dec"
+          }
+        }
+
+        lastRun {
+          @with-variant(badges.noMatchBadge)
+          cellState {
+            badgeLabel {
+              contents: "Not run"
+            }
+          }
+        }
+
+        emails {
+          cellValue {
+            contents: ""
+          }
+        }
+
+        leads {
+          cellValue {
+            contents: "2,100"
+          }
+        }
+
+        source {
+          cellValue {
+            contents: "People search"
+          }
+        }
+
+        listName {
+          cellValue {
+            contents: "Food producers, DACH"
+          }
+        }
+      }
+
+      verified = frame : rows.listRow {
+        lastRun {
+          cellState {
+            display: .none
+          }
+        }
+
+        listName {
+          cellValue {
+            contents: "Verified emails, every list"
+          }
+        }
+
+        source {
+          cellValue {
+            contents: "Your leads, live"
+          }
+        }
+
+        leads {
+          cellValue {
+            contents: "338"
+          }
+        }
+
+        emails {
+          cellValue {
+            contents: "338"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "0"
+          }
+        }
+      }
+
+      callFirst = frame : rows.listRow {
+        lastRun {
+          cellState {
+            display: .none
+          }
+        }
+
+        listName {
+          cellValue {
+            contents: "No email, call first"
+          }
+        }
+
+        source {
+          cellValue {
+            contents: "Your leads, live"
+          }
+        }
+
+        leads {
+          cellValue {
+            contents: "41"
+          }
+        }
+
+        emails {
+          cellValue {
+            contents: "0"
+          }
+        }
+
+        updated {
+          cellValue {
+            contents: "23 Dec"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "0"
+          }
+        }
+      }
+    }
+  }
+}

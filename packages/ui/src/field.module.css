@@ -1,0 +1,86 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-s);
+  min-width: 0;
+}
+
+.label {
+  display: block;
+  margin: 0;
+  color: var(--sw-color-ink);
+  cursor: default;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.description {
+  margin: 0;
+  color: var(--sw-color-ink-soft);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.error {
+  margin: 0;
+  color: var(--sw-color-miss);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.wrapper {
+  margin: 0;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--sw-size-control);
+  min-height: 0;
+  padding: 0 calc(var(--sw-space-m) - 1px);
+  border: 1px solid var(--sw-color-ink-soft);
+  border-radius: var(--sw-radius-control);
+  background-color: var(--sw-color-paper);
+  color: var(--sw-color-ink);
+  font-family: inherit;
+  font-size: var(--sw-text-field);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  transition: var(--sw-transition);
+}
+
+.input::placeholder {
+  color: var(--sw-color-ink-soft);
+  opacity: 1;
+}
+
+.input[data-field-size='form'] {
+  height: var(--sw-size-form);
+}
+
+@media (hover: hover) {
+  .input:hover {
+    border-color: var(--sw-color-ink);
+  }
+}
+
+.input:is(:focus, :focus-within) {
+  border-color: var(--sw-state-focus);
+  outline: 2px solid var(--sw-state-focus);
+  outline-offset: -2px;
+}
+
+.input:is([data-error], [aria-invalid='true']):not(:focus, :focus-within) {
+  border-color: var(--sw-status-failed);
+}
+
+.input:is(:disabled, [data-disabled]) {
+  border-color: var(--sw-color-rule);
+  background-color: var(--sw-color-wash);
+  color: var(--sw-state-disabled);
+  cursor: not-allowed;
+  opacity: 1;
+}

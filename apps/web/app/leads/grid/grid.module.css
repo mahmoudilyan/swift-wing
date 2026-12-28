@@ -1,0 +1,136 @@
+.scroller {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--sw-color-rule-soft);
+  background-color: var(--sw-color-paper);
+  overscroll-behavior: contain;
+}
+
+.scroller[data-empty] {
+  flex: none;
+  overflow-y: hidden;
+}
+
+.sheet {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 100%;
+  vertical-align: top;
+}
+
+.scroller[data-panel] {
+  scroll-padding-right: var(--sw-size-panel);
+}
+
+.scroller[data-panel] .sheet {
+  padding-right: var(--sw-size-panel);
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.table tr > :is(.number, .first) {
+  position: sticky;
+  z-index: 2;
+  background-color: inherit;
+}
+
+.table tr > .number {
+  left: 0;
+}
+
+.table tr > .first {
+  left: var(--sw-column-number);
+}
+
+.table tr > [data-state='editing'] {
+  z-index: 3;
+}
+
+.table tr > .first[data-state='editing'] {
+  background-color: var(--sw-color-paper);
+}
+
+.table > .header > tr > * {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+}
+
+.table > .header > tr > :nth-child(-n + 2) {
+  z-index: 5;
+}
+
+.table > .header > tr > :first-child {
+  left: 0;
+  background-color: var(--sw-color-paper);
+}
+
+.table > .header > tr > :nth-child(2):not(:last-child) {
+  left: var(--sw-column-number);
+}
+
+.gap > td {
+  padding: 0;
+  border: 0;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sw-space-xs);
+}
+
+.nameText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.more {
+  position: absolute;
+  top: calc((var(--sw-size-row) - 1.5rem) / 2);
+  right: var(--sw-space-xs);
+  background-color: inherit;
+}
+
+.table tr:not(:hover, :focus-within) .more:not([aria-expanded='true']) {
+  opacity: 0;
+}
+
+.table tr:is(:hover, :focus-within) .nameText {
+  padding-right: 1.25rem;
+}
+
+@media (hover: none) {
+  .table tr .more {
+    opacity: 1;
+  }
+
+  .nameText {
+    padding-right: 1.25rem;
+  }
+}
+
+@media (max-width: 47.99em) {
+  .scroller {
+    display: none;
+  }
+}
+
+@media (max-width: 63.99em) {
+  .scroller[data-panel] {
+    scroll-padding-right: 0;
+  }
+
+  .scroller[data-panel] .sheet {
+    padding-right: 0;
+  }
+}

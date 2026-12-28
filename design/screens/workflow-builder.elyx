@@ -1,0 +1,144 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/switch.elyx" as switches
+import "design/assets/icons/play.svg" as playIcon
+import "design/blocks/run-bar.elyx" as runBars
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/blocks/page-bar.elyx" as bars
+import "design/blocks/workflow-canvas.elyx" as canvases
+import "design/blocks/workflow-panels.elyx" as panels
+
+// Where a workflow is put together: steps on the canvas, the open step's settings on the right.
+export workflowBuilder = frame {
+  doc: "Workflow builder. Leads come in at the top and take Yes or No at the If / else. A plus adds a step at that point, and dragging a step moves it. Changes wait for Save, so leads on their way through finish on the old version.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.workflowsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, builder, workflowStatus],
+
+    titleBar = frame : bars.innerPageBar {
+      pagePlace {
+        overrides: [insert(inUse, after = bars.pageBar.pagePlace.pageCount)],
+
+        parentLink {
+          contents: "Workflows"
+        }
+
+        pageTitle {
+          contents: "Enrich and route new leads"
+        }
+      }
+
+      pageActions {
+        mainAction {
+          buttonIcon {
+            display: .none
+          }
+
+          buttonLabel {
+            contents: "Save workflow"
+          }
+        }
+
+        secondAction {
+          buttonIcon {
+            contents: playIcon
+          }
+
+          buttonLabel {
+            contents: "Test with a lead"
+          }
+        }
+
+        quietAction {
+          buttonLabel {
+            contents: "Discard changes"
+          }
+
+          display: .visible
+        }
+      }
+
+      inUse = frame : switches.onSwitch {}
+    }
+
+    builder = frame {
+      width: 100%,
+      height: 788px,
+      layout: {stack: {}},
+      children: [steps, stepSettings],
+
+      steps = frame : canvases.workflowCanvas {
+        checkEmail {
+          stepBody {
+            stepNames {
+              stepNote {
+                contents: "Verified email and a job title"
+              }
+            }
+          }
+        }
+      }
+
+      stepSettings = frame : panels.branchPanel {
+        border[1].color: colors.color.rule-soft,
+        border[1].sides: .top
+      }
+    }
+
+    workflowStatus = frame : runBars.finishedRunBar {
+      runControls {
+        runAction {
+          display: .none
+        }
+
+        runCost {
+          contents: "897 credits used this month"
+        }
+      }
+
+      runResults {
+        display: .none,
+
+        failedCount {
+          display: .none
+        }
+
+        noMatchCount {
+          display: .none
+        }
+
+        foundCount {
+          badgeLabel {
+            contents: "120 through"
+          }
+        }
+      }
+
+      runProgress {
+        track {
+          display: .none
+        }
+
+        leadsDone {
+          contents: "The last one 4 minutes ago"
+        }
+
+        runTitle {
+          contents: "All leads through"
+        }
+      }
+    }
+  }
+}

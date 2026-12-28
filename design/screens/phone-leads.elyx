@@ -1,0 +1,232 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/pause.svg" as pauseIcon
+import "design/components/search-field.elyx" as fields
+import "design/assets/icons/more.svg" as moreIcon
+import "design/components/phone-parts.elyx" as phones
+
+// One list at phone width, while a run goes on.
+export phoneLeads = frame {
+  doc: "A list on a phone, to follow a run and look somebody up. Columns and edits stay on a bigger screen. The run stays in reach above the tabs.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [topBar, searchLine, leadRows, runLine, places],
+
+  topBar = frame : phones.phoneBar {
+    barAction {
+      barActionIcon {
+        contents: moreIcon
+      }
+    }
+
+    barNames {
+      barTitle {
+        contents: "Operations leaders",
+        font-size: 18
+      }
+
+      barBack {
+        display: .visible
+      }
+    }
+  }
+
+  searchLine = frame {
+    width: 390px,
+    layout: {stack: {}},
+    border: {color: colors.color.rule-soft, sides: .bottom},
+    padding: [lengths.space.m, lengths.space.l],
+    children: search,
+
+    search = frame : fields.searchField {
+      width: 358px,
+      height: 44px,
+
+      placeholder {
+        contents: "Search 120 leads"
+      }
+    }
+  }
+
+  leadRows = frame {
+    width: 390px,
+    height: 592px,
+    layout: {stack: {direction: .column}},
+    overflow: .scroll,
+    children: [judith, sanaa, oriol, tunde, ruth, dominic, hannah],
+
+    judith = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Judith Whitlock"
+        }
+
+        rowNote {
+          contents: "VP of Operations, Alder & Rowe"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "j.whitlock@alderrowe.com"
+          }
+        }
+      }
+    }
+
+    sanaa = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Sanaa Rahimi"
+        }
+
+        rowNote {
+          contents: "Director of Operations, Fennimore Clinics"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "sanaa@fennimore.health"
+          }
+        }
+      }
+    }
+
+    oriol = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.noMatchBadge)
+        rowState {
+          badgeLabel {
+            contents: "No email, no phone"
+          }
+        }
+
+        rowNote {
+          contents: "Head of Logistics, Port Vell Marine"
+        }
+
+        rowTitle {
+          contents: "Oriol Casals"
+        }
+      }
+    }
+
+    tunde = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Tunde Abara"
+        }
+
+        rowNote {
+          contents: "Chief Operating Officer, Cinderpark"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "t.abara@cinderpark.com"
+          }
+        }
+      }
+    }
+
+    ruth = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Ruth Okafor"
+        }
+
+        rowNote {
+          contents: "Operations Manager, Osprey Tile"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "ruth@ospreytile.co"
+          }
+        }
+      }
+    }
+
+    dominic = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.failedBadge)
+        rowState {
+          badgeLabel {
+            contents: "Timed out"
+          }
+        }
+
+        rowNote {
+          contents: "VP of Supply Chain, Brightwater Cold"
+        }
+
+        rowTitle {
+          contents: "Dominic Farrell"
+        }
+      }
+    }
+
+    hannah = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.runningBadge)
+        rowState {
+          badgeLabel {
+            contents: "Looking up"
+          }
+        }
+
+        rowNote {
+          contents: "Director of Procurement, Tessellate Homes"
+        }
+
+        rowTitle {
+          contents: "Hannah Vogel"
+        }
+      }
+    }
+  }
+
+  runLine = frame {
+    width: 390px,
+    height: 64px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    fill: colors.color.paper,
+    border: {color: colors.color.rule, sides: .top},
+    padding: [0px, lengths.space.l],
+    children: [runWords, pauseRun],
+
+    runWords = frame {
+      layout: {stack: {direction: .column, item-gap: 2px}},
+      children: [runName, runCount],
+
+      runName = text : styles.controlLabel {
+        contents: "Running, 13 of 120"
+      }
+
+      runCount = text : styles.denseNote {
+        contents: "184 credits used"
+      }
+    }
+
+    pauseRun = frame : buttons.toolbarButton {
+      height: 44px,
+
+      buttonIcon {
+        contents: pauseIcon
+      }
+
+      buttonLabel {
+        contents: "Pause run"
+      }
+    }
+  }
+
+  places = frame : phones.phoneTabs {}
+}

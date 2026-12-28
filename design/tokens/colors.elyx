@@ -1,0 +1,43 @@
+export color = tokens {
+  sky-high: rgb(9.4118%, 39.2157%, 67.0588%),
+  sky: rgb(9.8039%, 44.3137%, 76.0784%),
+  sky-mid: rgb(20%, 60.3922%, 94.1176%),
+  sky-low: rgb(64.7059%, 84.7059%, 100%),
+  sky-line: rgb(81.5686%, 92.1569%, 100%),
+  sky-pale: rgb(92.9412%, 96.4706%, 99.6078%),
+  paper: .white,
+  ink: rgb(4.3137%, 13.3333%, 22.3529%),
+  ink-soft: rgb(28.2353%, 37.6471%, 47.8431%),
+  rule: rgb(82.7451%, 87.451%, 91.7647%),
+  dusk: rgb(100%, 72.1569%, 41.9608%),
+  dusk-pale: rgb(100%, 92.1569%, 83.9216%),
+  night: rgb(3.9216%, 10.9804%, 19.2157%),
+  night-raised: rgb(8.2353%, 18.8235%, 30.5882%),
+  night-line: rgb(17.2549%, 29.0196%, 42.3529%),
+  on-sky-soft: rgb(86.2745%, 93.3333%, 100%),
+  on-night-soft: rgb(68.6275%, 76.8627%, 85.4902%),
+  miss: rgb(72.549%, 22.7451%, 11.7647%),
+  match: rgb(5.098%, 45.098%, 28.6275%),
+  miss-on-night: rgb(100%, 58.0392%, 47.0588%),
+  rule-soft: rgb(90.1961%, 92.549%, 94.902%),
+  wash: rgb(96.0784%, 97.2549%, 98.4314%),
+  dusk-deep: rgb(100%, 65.098%, 30.1961%),
+  dusk-deeper: rgb(95.2941%, 58.8235%, 22.3529%)
+}
+
+// The one enrichment status with a color of its own. The others are told apart by icon and words.
+export status = tokens {
+  failed: color.miss
+}
+
+// How controls, cells and rows answer to the pointer and the keyboard. The same in every component.
+export state = tokens {
+  hover: color.wash,
+  pressed: color.rule-soft,
+  selected: color.sky-pale,
+  focus: color.sky,
+  disabled: rgb(52.1569%, 59.2157%, 66.2745%),
+  primary: color.dusk,
+  primary-hover: color.dusk-deep,
+  primary-pressed: color.dusk-deeper
+}

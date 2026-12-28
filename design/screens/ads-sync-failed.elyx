@@ -1,0 +1,54 @@
+import "design/components/status-badge.elyx" as badges
+import "design/components/notice.elyx" as notices
+import "design/screens/ads.elyx" as adScreens
+
+// A platform signed Swiftwing out, so its audiences stopped changing.
+export adsSyncFailed = frame : adScreens.ads {
+  doc: "Ad audiences when a platform has signed Swiftwing out. One notice covers every audience it affects, and their rows say so too. People stay in the audience as they were at the last sync.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    overrides: [insert(signedOut, after = adScreens.ads.main.viewLine)],
+
+    audienceTable {
+      height: 740px,
+
+      verifiedMeta {
+        synced {
+          cellValue {
+            contents: "24 Dec"
+          }
+        }
+
+        syncStatus {
+          @with-variant(badges.failedBadge)
+          cellState {
+            badgeLabel {
+              contents: "Meta signed out"
+            }
+          }
+        }
+      }
+
+      freightMeta {
+        synced {
+          cellValue {
+            contents: "24 Dec"
+          }
+        }
+
+        syncStatus {
+          @with-variant(badges.failedBadge)
+          cellState {
+            badgeLabel {
+              contents: "Meta signed out"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  signedOut = frame : notices.notice {}
+}

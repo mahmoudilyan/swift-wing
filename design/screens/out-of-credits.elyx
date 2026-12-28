@@ -1,0 +1,42 @@
+import "design/screens/run-paused.elyx" as pausedRuns
+
+// The month's credits are gone, so every run and workflow waits.
+export outOfCredits = frame : pausedRuns.runPaused {
+  doc: "Leads table after the month's credits ran out. Every run in the workspace waits. It carries on from the same lead after more credits are bought, the plan changes, or the month turns.",
+  left: 0px,
+  top: 0px,
+
+  navigation {
+    navBottom {
+      creditsLeft {
+        creditsMeter {
+          meterFill {
+            display: .none
+          }
+        }
+
+        creditsLabel {
+          contents: "No credits left"
+        }
+      }
+    }
+  }
+
+  main {
+    runStatus {
+      runProgress {
+        runTitle {
+          contents: "Paused, no credits left this month"
+        }
+      }
+
+      runControls {
+        runAction {
+          buttonLabel {
+            contents: "Get more credits"
+          }
+        }
+      }
+    }
+  }
+}

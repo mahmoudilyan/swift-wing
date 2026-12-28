@@ -1,0 +1,161 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/plus.svg" as plusIcon
+import "design/components/segmented.elyx" as segments
+import "design/components/phone-parts.elyx" as phones
+import "design/components/phone-rule.elyx" as rules
+
+// The list builder at phone width. The same query as on a bigger screen, read top to bottom.
+export phoneNewList = frame {
+  doc: "New list on a phone. A rule is a sentence you press to change, and a group is indented with its own any or all. The count and the cost stay at the bottom.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [topBar, query, create],
+
+  topBar = frame : phones.phoneBar {
+    barAction {
+      display: .none
+    }
+
+    barNames {
+      barTitle {
+        contents: "New list",
+        font-size: 18
+      }
+
+      barBack {
+        display: .visible
+      }
+    }
+  }
+
+  query = frame {
+    width: 390px,
+    height: 672px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.m}},
+    overflow: .scroll,
+    padding: lengths.space.l,
+    children: [
+      source,
+      matchAll,
+      titleRule,
+      countryRule,
+      anyGroup,
+      sizeRule,
+      addRule
+    ],
+
+    source = frame : segments.segmentedControl {
+      width: 358px,
+      height: 44px,
+
+      firstSegment {
+        width: 175px,
+        height: 38px
+      }
+
+      secondSegment {
+        width: 175px,
+        height: 38px
+      }
+    }
+
+    matchAll = text : styles.controlLabel {
+      contents: "Match all of these"
+    }
+
+    titleRule = frame : rules.phoneRule {}
+
+    countryRule = frame : rules.phoneRule {
+      ruleWords {
+        ruleSubject {
+          contents: "Country is any of"
+        }
+
+        ruleValues {
+          contents: "Germany, Austria, Switzerland"
+        }
+      }
+    }
+
+    anyGroup = frame {
+      width: 358px,
+      layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+      fill: colors.color.wash,
+      border: colors.color.rule,
+      corner-radius: lengths.radius.control,
+      padding: lengths.space.m,
+      children: [matchAny, industryRule, toolRule],
+
+      matchAny = text : styles.controlLabel {
+        contents: "Any of these"
+      }
+
+      industryRule = frame : rules.phoneRule {
+        width: 334px,
+
+        ruleWords {
+          width: 278px,
+
+          ruleSubject {
+            contents: "Industry is any of"
+          }
+
+          ruleValues {
+            contents: "Packaging, Food production"
+          }
+        }
+      }
+
+      toolRule = frame : rules.phoneRule {
+        width: 334px,
+
+        ruleWords {
+          width: 278px,
+
+          ruleSubject {
+            contents: "Company uses any of"
+          }
+
+          ruleValues {
+            contents: "SAP ERP"
+          }
+        }
+      }
+    }
+
+    sizeRule = frame : rules.phoneRule {
+      ruleWords {
+        ruleSubject {
+          contents: "Company size is between"
+        }
+
+        ruleValues {
+          contents: "200 to 5,000 people"
+        }
+      }
+    }
+
+    addRule = frame : buttons.toolbarButton {
+      width: 358px,
+      height: 44px,
+
+      buttonIcon {
+        contents: plusIcon
+      }
+
+      buttonLabel {
+        contents: "Add rule"
+      }
+    }
+  }
+
+  create = frame : phones.phoneAction {}
+}

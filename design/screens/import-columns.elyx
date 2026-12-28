@@ -1,0 +1,189 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/text-field.elyx" as fields
+import "design/components/dialog.elyx" as dialogs
+import "design/screens/lists.elyx" as listScreens
+import "design/components/mapping-row.elyx" as rows
+
+// Second step of an import: say what each column of the file is.
+export importColumns = frame : listScreens.lists {
+  doc: "Import a CSV, step 2. Swiftwing has guessed what each column is from its name and its first rows. Anything it doesn't know becomes a new column, or can be left out.",
+  left: 0px,
+  top: 0px,
+  overrides: [insert(importDialog, after = listScreens.lists.main)],
+
+  importDialog = frame : dialogs.dialog {
+    ignore-stack: .true,
+
+    dialogBox {
+      width: 760px,
+
+      dialogHeader {
+        dialogNames {
+          dialogNote {
+            contents: "partner-referrals.csv, 318 rows"
+          }
+        }
+      }
+
+      dialogBody {
+        overrides: [
+          insert(newListName, after = .nil),
+          insert(mapping, after = newListName)
+        ]
+      }
+
+      dialogFooter {
+        footerNote {
+          contents: "5 of 6 columns will be imported"
+        }
+
+        footerActions {
+          cancel {
+            buttonLabel {
+              contents: "Back"
+            }
+          }
+
+          confirm {
+            buttonLabel {
+              contents: "Import 318 rows"
+            }
+          }
+        }
+      }
+    }
+
+    newListName = frame : fields.textField {
+      width: 712px,
+
+      fieldLabel {
+        contents: "List name"
+      }
+
+      fieldBox {
+        fieldValue {
+          contents: "Partner referrals"
+        }
+      }
+    }
+
+    mapping = frame {
+      layout: {stack: {direction: .column}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [
+        header,
+        nameColumn,
+        companyColumn,
+        websiteColumn,
+        roleColumn,
+        partnerColumn,
+        notesColumn
+      ],
+
+      header = frame : rows.mappingHeader {}
+
+      nameColumn = frame : rows.mappingRow {}
+
+      companyColumn = frame : rows.mappingRow {
+        fileColumn {
+          cellValue {
+            contents: "company"
+          }
+        }
+
+        example {
+          cellValue {
+            contents: "Vantcraft Tools"
+          }
+        }
+
+        target {
+          cellValue {
+            contents: "Company"
+          }
+        }
+      }
+
+      websiteColumn = frame : rows.mappingRow {
+        fileColumn {
+          cellValue {
+            contents: "website"
+          }
+        }
+
+        example {
+          cellValue {
+            contents: "vantcraft.com"
+          }
+        }
+
+        target {
+          cellValue {
+            contents: "Company domain"
+          }
+        }
+      }
+
+      roleColumn = frame : rows.mappingRow {
+        fileColumn {
+          cellValue {
+            contents: "role"
+          }
+        }
+
+        example {
+          cellValue {
+            contents: "Head of Operations"
+          }
+        }
+
+        target {
+          cellValue {
+            contents: "Job title"
+          }
+        }
+      }
+
+      partnerColumn = frame : rows.mappingRow {
+        fileColumn {
+          cellValue {
+            contents: "partner"
+          }
+        }
+
+        example {
+          cellValue {
+            contents: "Northgate"
+          }
+        }
+
+        target {
+          cellValue {
+            contents: "New column, Partner"
+          }
+        }
+      }
+
+      notesColumn = frame : rows.mappingRow {
+        target {
+          cellValue {
+            fill[0].color: colors.color.ink-soft,
+            contents: "Leave out"
+          }
+        }
+
+        fileColumn {
+          cellValue {
+            contents: "notes"
+          }
+        }
+
+        example {
+          cellValue {
+            contents: "Met in Lyon, wants pricing"
+          }
+        }
+      }
+    }
+  }
+}

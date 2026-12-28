@@ -1,0 +1,135 @@
+import "design/screens/leads-table.elyx" as leads
+import "design/assets/icons/cross.svg" as crossIcon
+import "design/blocks/start-run-panel.elyx" as panels
+
+// Opens from "Run enrichment", or from the menu of an enrichment column.
+export startRun = frame : leads.leadsTable {
+  doc: "Start a run for the Work email column. An earlier run was ended after 15 leads, so 104 are left: 103 never run and 1 that failed. Two emails further down were typed in. The highest cost is 104 leads at 9 credits each.",
+  left: 0px,
+  top: 0px,
+  overrides: [insert(startPanel, after = leads.leadsTable.main)],
+
+  main {
+    sheet {
+      sheetGrid {
+        row22 {
+          workEmail {
+            cellStatus {
+              display: .none
+            }
+          }
+        }
+
+        row21 {
+          workEmail {
+            cellStatus {
+              display: .none
+            }
+          }
+        }
+
+        row20 {
+          workEmail {
+            cellStatus {
+              display: .none
+            }
+          }
+        }
+
+        row19 {
+          workEmail {
+            cellStatus {
+              display: .none
+            }
+          }
+        }
+
+        row18 {
+          workEmail {
+            cellNote {
+              display: .none
+            }
+
+            cellStatus {
+              display: .none
+            }
+          }
+        }
+
+        row17 {
+          workEmail {
+            cellNote {
+              display: .none
+            }
+
+            cellStatus {
+              display: .none
+            }
+          }
+        }
+
+        row16 {
+          workEmail {
+            cellNote {
+              display: .none
+            }
+
+            cellStatus {
+              display: .none
+            }
+          }
+        }
+
+        header {
+          emailHeader {
+            columnProgress {
+              contents: "13 found"
+            }
+          }
+        }
+      }
+    }
+
+    runStatus {
+      runProgress {
+        runIcon {
+          contents: crossIcon
+        }
+
+        leadsDone {
+          contents: "15 of 120 leads"
+        }
+
+        runTitle {
+          contents: "Ended"
+        }
+      }
+
+      runResults {
+        failedCount {
+          badgeLabel {
+            contents: "1 failed"
+          }
+        }
+
+        noMatchCount {
+          badgeLabel {
+            contents: "1 no match"
+          }
+        }
+
+        foundCount {
+          badgeLabel {
+            contents: "13 found"
+          }
+        }
+      }
+    }
+  }
+
+  startPanel = frame : panels.startRunPanel {
+    left: 1100px,
+    top: 0px,
+    ignore-stack: .true
+  }
+}

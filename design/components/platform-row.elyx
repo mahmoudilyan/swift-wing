@@ -1,0 +1,106 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/checkbox.elyx" as checkboxes
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/meter.elyx" as meters
+import "design/assets/logos/linkedin.svg" as linkedinLogo
+
+// Another product Swiftwing can be connected to, with what it does here and its action on the right.
+@variants(platformChoice)
+export platformRow = frame {
+  left: 0px,
+  top: 0px,
+  width: 592px,
+  height: 60px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  border: {color: colors.color.rule-soft, sides: .bottom},
+  children: [platformBody, platformAction],
+
+  platformBody = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.m}},
+    children: [platformLogo, platformNames],
+
+    platformLogo = asset {
+      width: 20px,
+      height: 20px,
+      fill: colors.color.ink,
+      contents: linkedinLogo,
+      sizing: .fit
+    }
+
+    platformNames = frame {
+      layout: {stack: {direction: .column, item-gap: 2px}},
+      children: [platformName, platformNote],
+
+      platformName = text : styles.controlLabel {
+        contents: "LinkedIn"
+      }
+
+      platformNote = text : styles.denseNote {
+        contents: "Matches by work email, or by name and company"
+      }
+    }
+  }
+
+  platformAction = frame : buttons.toolbarButton {
+    buttonIcon {
+      display: .none
+    }
+
+    buttonLabel {
+      contents: "Connect"
+    }
+  }
+}
+
+// A platform an audience can be sent to. The checkbox comes first, and a platform with no account has a button instead.
+platformChoice = frame : platformRow {
+  left: 0px,
+  top: 100px,
+
+  platformAction {
+    display: .none
+  }
+
+  platformBody {
+    overrides: [insert(platformBox, after = .nil)]
+  }
+
+  platformBox = frame : checkboxes.checkedCheckbox {}
+}
+
+// How many leads one platform is expected to recognise, or did.
+export matchBar = frame {
+  left: 0px,
+  top: 200px,
+  width: 480px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  children: [matchLine, matchMeter],
+
+  matchLine = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    children: [matchName, matchValue],
+
+    matchName = text : styles.denseCell {
+      contents: "LinkedIn",
+      font-style: "Medium"
+    }
+
+    matchValue = text : styles.denseCell {
+      contents: "1,596 of 2,100, 76%",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  matchMeter = frame : meters.meter {
+    width: 100%,
+    height: 8px,
+
+    meterFill {
+      width: 76%,
+      height: 8px
+    }
+  }
+}

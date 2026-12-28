@@ -1,0 +1,60 @@
+.root {
+  position: relative;
+  height: 6rem;
+}
+
+.trunk,
+.bar,
+.leg {
+  position: absolute;
+  left: var(--fork-left);
+  background-color: var(--sw-color-rule);
+}
+
+.trunk {
+  top: 0;
+  width: 2px;
+  height: 1.5rem;
+}
+
+.bar {
+  top: 1.5rem;
+  height: 2px;
+}
+
+.leg {
+  top: 1.5rem;
+  width: 2px;
+  height: 4.5rem;
+}
+
+.answer {
+  position: absolute;
+  top: 2.75rem;
+  left: var(--fork-left);
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-s);
+  height: 1.5rem;
+  padding: 0 var(--sw-space-s);
+  background-color: var(--sw-color-wash);
+  line-height: 1.3;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.word {
+  color: var(--sw-color-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.answer[data-faded] .word {
+  color: var(--sw-color-ink-soft);
+}
+
+.count {
+  color: var(--sw-color-ink-soft);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}

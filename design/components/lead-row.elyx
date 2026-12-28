@@ -1,0 +1,161 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/table-cell.elyx" as cells
+import "design/components/column-header.elyx" as headers
+import "design/assets/icons/phone.svg" as phoneIcon
+
+export leadHeader = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {}},
+  children: [
+    numberHeader,
+    nameHeader,
+    companyHeader,
+    titleHeader,
+    emailHeader,
+    phoneHeader,
+    costHeader
+  ],
+
+  numberHeader = frame : headers.columnHeader {
+    width: lengths.column.number,
+
+    columnTitle {
+      columnName {
+        contents: ""
+      }
+    }
+  }
+
+  nameHeader = frame : headers.columnHeader {
+    width: lengths.column.lead-name,
+
+    columnTitle {
+      columnName {
+        contents: "Name"
+      }
+    }
+  }
+
+  companyHeader = frame : headers.columnHeader {}
+
+  titleHeader = frame : headers.columnHeader {
+    width: lengths.column.job-title,
+
+    columnTitle {
+      columnName {
+        contents: "Job title"
+      }
+    }
+  }
+
+  emailHeader = frame : headers.enrichedHeader {}
+
+  phoneHeader = frame : headers.enrichedHeader {
+    width: lengths.column.phone,
+
+    columnTitle {
+      columnIcon {
+        contents: phoneIcon
+      }
+
+      columnName {
+        contents: "Phone"
+      }
+    }
+
+    columnProgress {
+      contents: "14 of 120"
+    }
+  }
+
+  costHeader = frame : headers.columnHeader {
+    width: lengths.column.cost,
+    border[0].sides: .bottom,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Credits"
+      }
+    }
+  }
+}
+
+@variants(queuedLeadRow, hoverLeadRow, selectedLeadRow)
+export leadRow = frame {
+  left: 0px,
+  top: 80px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [rowNumber, leadName, company, jobTitle, workEmail, phone, rowCost],
+
+  rowNumber = frame : cells.numberCell {}
+
+  leadName = frame : cells.nameCell {}
+
+  company = frame : cells.leadCell {}
+
+  jobTitle = frame : cells.leadCell {
+    width: lengths.column.job-title,
+
+    cellValue {
+      contents: "VP of Operations"
+    }
+  }
+
+  workEmail = frame : cells.enrichedCell {}
+
+  phone = frame : cells.enrichedCell {
+    width: lengths.column.phone,
+
+    foundValue {
+      contents: "+1 617 555 0142"
+    }
+  }
+
+  rowCost = frame : cells.costCell {
+    cellValue {
+      contents: "2"
+    }
+  }
+}
+
+// A lead the run hasn't reached.
+export queuedLeadRow = frame : leadRow {
+  left: 0px,
+  top: 136px,
+
+  rowCost {
+    cellValue {
+      contents: ""
+    }
+  }
+
+  @with-variant(cells.queuedCell)
+  phone {}
+
+  @with-variant(cells.queuedCell)
+  workEmail {}
+}
+
+// The pointer is over the row. Its number gives way to a checkbox.
+export hoverLeadRow = frame : leadRow {
+  left: 0px,
+  top: 192px,
+  fill[0].color: colors.state.hover,
+
+  @with-variant(cells.hoverNumberCell)
+  rowNumber {}
+}
+
+// The row is selected, for running, exporting or deleting it with others.
+export selectedLeadRow = frame : leadRow {
+  left: 0px,
+  top: 248px,
+  fill[0].color: colors.state.selected,
+
+  @with-variant(cells.checkedNumberCell)
+  rowNumber {}
+}

@@ -1,0 +1,388 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+import "design/components/button.elyx" as buttons
+import "design/assets/icons/check.svg" as checkIcon
+import "design/components/run-event.elyx" as events
+import "design/blocks/nav.elyx" as navs
+import "design/blocks/hero-layers.elyx" as layers
+
+// Hero as the page loads: three layers of one run, resting close together. The scroll variants pull them apart.
+@variants(heroParting, heroApart)
+export hero = frame {
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  fill: {
+    linear-gradient: {
+      angle: 180deg,
+      stops: [
+        stop(0%, colors.color.sky-high),
+        stop(76%, colors.color.sky),
+        stop(100%, colors.color.sky-mid)
+      ]
+    }
+  },
+  children: [
+    historyLayer,
+    cellToHistory,
+    sheetLayer,
+    cardToCell,
+    cardsLayer,
+    message,
+    cardsCaption,
+    sheetCaption,
+    historyCaption,
+    heroNav
+  ],
+
+  historyLayer = frame : layers.historyLayer {
+    left: 470px,
+    top: 748px,
+    transform: [0.961, 0.276, 0, -0.215, 0.75, 0]
+  }
+
+  sheetLayer = frame : layers.sheetLayer {
+    left: 590px,
+    top: 492px,
+    transform: [0.961, 0.276, 0, -0.215, 0.75, 0]
+  }
+
+  cardsLayer = frame : layers.cardsLayer {
+    left: 925px,
+    top: 206px,
+    transform: [0.961, 0.276, 0, -0.215, 0.75, 0]
+  }
+
+  message = frame {
+    left: 80px,
+    top: 142px,
+    width: 800px,
+    layout: {stack: {direction: .column, item-gap: 28px}},
+    children: [headline, promise, actions],
+
+    headline = text : styles.heroTitle {
+      width: 100%,
+      contents: "Lead enrichment\nthat finishes\nthe list.",
+      fill[0].color: colors.color.paper
+    }
+
+    promise = text : styles.lead {
+      width: 440px,
+      contents: "Swiftwing asks your data providers in order, stops at the first answer, and picks up at the same row if anything breaks.",
+      fill[0].color: colors.color.paper
+    }
+
+    actions = frame {
+      layout: {stack: {item-gap: 14px}},
+      padding: [8px, 0px, 0px],
+      children: [startButton, sourceButton],
+
+      startButton = frame : buttons.button {}
+
+      sourceButton = frame : buttons.outlineButton {}
+    }
+  }
+
+  heroNav = frame : navs.nav {
+    left: 0px,
+    top: 0px
+  }
+
+  cellToHistory = frame {
+    left: 1083px,
+    top: 520px,
+    width: 3px,
+    height: 135px,
+    display: .none,
+    fill: colors.color.dusk
+  }
+
+  cardToCell = frame {
+    left: 1013px,
+    top: 236px,
+    width: 3px,
+    height: 211px,
+    display: .none,
+    fill: colors.color.dusk
+  }
+
+  cardsCaption = frame : layerCaption {
+    left: 80px,
+    top: 200px,
+    display: .none,
+
+    captionBody {
+      contents: "Asked in the order you set. The first answer ends the search, so the rest cost nothing."
+    }
+
+    captionTitle {
+      contents: "Your providers"
+    }
+  }
+
+  sheetCaption = frame : layerCaption {
+    left: 80px,
+    top: 410px,
+    display: .none,
+
+    captionBody {
+      contents: "One row per lead. Each cell fills in as its answer arrives."
+    }
+
+    captionTitle {
+      contents: "Your list"
+    }
+  }
+
+  historyCaption = frame : layerCaption {
+    left: 80px,
+    top: 600px,
+    display: .none,
+
+    captionBody {
+      contents: "Every step is saved as it happens, so a crashed run picks up at its last one."
+    }
+
+    captionTitle {
+      contents: "Its run history"
+    }
+  }
+}
+
+// Explains one layer once the layers have come apart.
+layerCaption = frame {
+  left: -700px,
+  top: 0px,
+  width: 330px,
+  layout: {stack: {direction: .column, item-gap: 6px}},
+  children: [captionTitle, captionBody],
+
+  captionTitle = text : styles.itemTitle {
+    width: 100%,
+    contents: "Layer",
+    fill[0].color: colors.color.paper
+  }
+
+  captionBody = text : styles.body {
+    width: 100%,
+    contents: "What it does",
+    fill[0].color: colors.color.paper
+  }
+}
+
+// Half way through the pinned scroll: the layers part, and a worker crashes mid-row.
+export heroParting = frame : hero {
+  left: 2100px,
+  top: 0px,
+
+  cardsLayer {
+    left: 722px,
+
+    card3 {
+      left: 390px,
+      top: 116px
+    }
+
+    card2 {
+      left: 195px,
+      top: 58px,
+
+      cardAnswer {
+        answer {
+          contents: "Waiting for a worker"
+        }
+      }
+    }
+
+    elbow2 {
+      left: 221px,
+      top: 150px,
+      width: 169px,
+      height: 20px,
+      display: .none
+    }
+
+    top: 262px,
+
+    elbow1 {
+      width: 169px,
+      height: 20px,
+      display: .none
+    }
+
+    transform: [0.875, 0.251, 0, -0.1955, 0.6825, 0]
+  }
+
+  sheetLayer {
+    left: 515px,
+    top: 474px,
+    transform: [0.875, 0.251, 0, -0.1955, 0.6825, 0],
+
+    row4 {
+      emailCell {
+        email {
+          contents: "Waiting for a worker"
+        }
+      }
+    }
+  }
+
+  historyLayer {
+    left: 363px,
+    top: 772px,
+    transform: [0.875, 0.251, 0, -0.1955, 0.6825, 0],
+
+    history {
+      @with-variant(events.failedEvent)
+      event5 {
+        eventLabel {
+          contents: "Worker crashed"
+        }
+
+        eventTime {
+          contents: "02:14:38"
+        }
+      }
+
+      @with-variant(events.runEvent)
+      event4 {}
+    }
+  }
+
+  message {
+    display: .none
+  }
+
+  cardsCaption {
+    display: .visible
+  }
+}
+
+// End of the pinned scroll: the layers are fully apart, and row 4 has resumed and found its answer.
+export heroApart = frame : hero {
+  left: 4200px,
+  top: 0px,
+
+  cardsLayer {
+    left: 520px,
+
+    card3 {
+      left: 660px,
+      top: 0px,
+
+      cardAnswer {
+        answer {
+          contents: "Not called"
+        }
+      }
+    }
+
+    card2 {
+      left: 330px,
+      top: 0px,
+
+      cardAnswer {
+        answerIcon {
+          contents: checkIcon
+        }
+
+        answer {
+          contents: "t.abara@cinderpark.com"
+        }
+      }
+    }
+
+    elbow2 {
+      left: 630px,
+      top: 45px,
+      width: 30px,
+      height: 3px
+    }
+
+    elbow1 {
+      left: 300px,
+      top: 45px,
+      width: 30px,
+      height: 3px
+    }
+
+    top: 286px,
+    transform: [0.788, 0.226, 0, -0.176, 0.615, 0]
+  }
+
+  sheetLayer {
+    left: 440px,
+    top: 455px,
+    transform: [0.788, 0.226, 0, -0.176, 0.615, 0],
+
+    row4 {
+      costCell {
+        cost {
+          contents: "$0.04"
+        }
+      }
+
+      sourceCell {
+        source {
+          contents: "Mailfinch"
+        }
+      }
+
+      emailCell {
+        email {
+          contents: "t.abara@cinderpark.com"
+        }
+      }
+    }
+  }
+
+  historyLayer {
+    left: 256px,
+    top: 790px,
+    transform: [0.788, 0.226, 0, -0.176, 0.615, 0],
+
+    history {
+      @with-variant(events.currentEvent)
+      event6 {}
+
+      @with-variant(events.failedEvent)
+      event5 {
+        eventLabel {
+          contents: "Worker crashed"
+        }
+
+        eventTime {
+          contents: "02:14:38"
+        }
+      }
+
+      @with-variant(events.runEvent)
+      event4 {}
+    }
+  }
+
+  message {
+    display: .none
+  }
+
+  historyCaption {
+    display: .visible
+  }
+
+  sheetCaption {
+    display: .visible
+  }
+
+  cardsCaption {
+    display: .visible
+  }
+
+  cardToCell {
+    display: .visible
+  }
+
+  cellToHistory {
+    display: .visible
+  }
+}

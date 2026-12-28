@@ -1,0 +1,793 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+import "design/components/attempt.elyx" as attempts
+
+// Head of one step: what you do, or what Swiftwing does, in that column.
+stepHead = frame {
+  left: 0px,
+  top: -900px,
+  width: 340px,
+  height: 176px,
+  layout: {stack: {direction: .column, item-gap: 8px}},
+  fill: colors.color.sky-line,
+  padding: [26px, 32px, 0px, 24px],
+  children: [stepTitle, stepBody],
+
+  stepTitle = text : styles.itemTitle {
+    width: 100%,
+    contents: "Step"
+  }
+
+  stepBody = text : styles.body {
+    width: 100%,
+    contents: "What happens",
+    fill[0].color: colors.color.ink
+  }
+}
+
+// Step 1 in a row: the lead as it came in.
+leadCell = frame {
+  left: 400px,
+  top: -900px,
+  width: 330px,
+  height: 62px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  padding: [0px, 24px],
+  children: [company, domain],
+
+  company = text : styles.label {
+    contents: "Company",
+    font-size: 17
+  }
+
+  domain = text : styles.cell {
+    contents: "company.com",
+    fill[0].color: colors.color.ink-soft
+  }
+}
+
+// Step 2 in a row: each provider's result, in the order set.
+orderCell = frame {
+  left: 400px,
+  top: -800px,
+  width: 350px,
+  height: 62px,
+  layout: {stack: {align-items: .center, item-gap: 6px}},
+  padding: [0px, 24px],
+  children: [first, second, third],
+
+  first = frame : attempts.attempt {}
+
+  second = frame : attempts.attempt {}
+
+  third = frame : attempts.attempt {}
+}
+
+// Step 3 in a row: the answer and what it cost.
+answerCell = frame {
+  left: 400px,
+  top: -700px,
+  width: 350px,
+  height: 62px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  padding: [0px, 24px],
+  children: [answer, cost],
+
+  answer = text : styles.cell {
+    contents: "name@company.com",
+    font-size: 16
+  }
+
+  cost = text : styles.cell {
+    contents: "$0.04",
+    font-size: 16,
+    fill[0].color: colors.color.ink-soft
+  }
+}
+
+// Step 4 in a row: how the run ended.
+runCell = frame {
+  left: 400px,
+  top: -600px,
+  width: 330px,
+  height: 62px,
+  layout: {stack: {align-items: .center, item-gap: 12px}},
+  padding: [0px, 24px],
+  children: [dot, outcome],
+
+  dot = frame {
+    width: 10px,
+    height: 10px,
+    fill: colors.color.sky
+  }
+
+  outcome = text : styles.cell {
+    contents: "Finished",
+    font-size: 16
+  }
+}
+
+// Ruled row behind the cells, with its number in the page margin.
+ruledRow = frame {
+  left: 0px,
+  top: -500px,
+  width: 1440px,
+  height: 62px,
+  fill: colors.color.paper,
+  border: {color: colors.color.rule, sides: .bottom},
+  children: rowNumber,
+
+  rowNumber = text : styles.cell {
+    left: 24px,
+    top: 21px,
+    width: 32px,
+    contents: "1",
+    align: .center,
+    fill[0].color: colors.color.ink-soft
+  }
+}
+
+// How it works, as one wide sheet. Pinned while you scroll: each step fills its column. This base is the last step.
+@variants(howStepList, howStepOrder, howStepAnswers)
+export howItWorks = frame {
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  fill: colors.color.sky-pale,
+  children: [
+    howTitle,
+    howLead,
+    ruled,
+    headBand,
+    listColumn,
+    orderColumn,
+    answerColumn,
+    runColumn
+  ],
+
+  howTitle = text : styles.sectionTitle {
+    left: 80px,
+    top: 96px,
+    contents: "Watch a list finish itself"
+  }
+
+  howLead = text : styles.lead {
+    left: 80px,
+    top: 166px,
+    contents: "Six leads, three providers, and one crash along the way."
+  }
+
+  headBand = frame {
+    left: 0px,
+    top: 248px,
+    width: 1440px,
+    height: 176px,
+    fill: colors.color.sky-line
+  }
+
+  ruled = frame {
+    left: 0px,
+    top: 424px,
+    width: 1440px,
+    layout: {stack: {direction: .column}},
+    children: [ruled1, ruled2, ruled3, ruled4, ruled5, ruled6],
+
+    ruled1 = frame : ruledRow {}
+
+    ruled2 = frame : ruledRow {
+      rowNumber {
+        contents: "2"
+      }
+    }
+
+    ruled3 = frame : ruledRow {
+      rowNumber {
+        contents: "3"
+      }
+    }
+
+    ruled4 = frame : ruledRow {
+      rowNumber {
+        contents: "4"
+      }
+    }
+
+    ruled5 = frame : ruledRow {
+      rowNumber {
+        contents: "5"
+      }
+    }
+
+    ruled6 = frame : ruledRow {
+      rowNumber {
+        contents: "6"
+      }
+    }
+  }
+
+  listColumn = frame {
+    left: 80px,
+    top: 248px,
+    width: 330px,
+    height: 548px,
+    border: {color: colors.color.rule, sides: .left},
+    children: [listHead, listCells, listNames],
+
+    listHead = frame : stepHead {
+      left: 0px,
+      top: 0px,
+      width: 330px,
+
+      stepTitle {
+        contents: "Drop in a list"
+      }
+
+      stepBody {
+        contents: "Upload a CSV or paste company domains. Each lead becomes a row."
+      }
+    }
+
+    listCells = frame {
+      left: 0px,
+      top: 176px,
+      layout: {stack: {direction: .column}},
+      children: [lead1, lead2, lead3, lead4, lead5, lead6],
+
+      lead1 = frame : leadCell {
+        company {
+          contents: "Alder & Rowe"
+        }
+
+        domain {
+          contents: "alderrowe.com"
+        }
+      }
+
+      lead2 = frame : leadCell {
+        company {
+          contents: "Fennimore Clinics"
+        }
+
+        domain {
+          contents: "fennimore.health"
+        }
+      }
+
+      lead3 = frame : leadCell {
+        company {
+          contents: "Port Vell Marine"
+        }
+
+        domain {
+          contents: "portvellmarine.com"
+        }
+      }
+
+      lead4 = frame : leadCell {
+        company {
+          contents: "Cinderpark"
+        }
+
+        domain {
+          contents: "cinderpark.com"
+        }
+      }
+
+      lead5 = frame : leadCell {
+        company {
+          contents: "Osprey Tile"
+        }
+
+        domain {
+          contents: "ospreytile.co"
+        }
+      }
+
+      lead6 = frame : leadCell {
+        company {
+          contents: "Lindqvist Foods"
+        }
+
+        domain {
+          contents: "lindqvistfoods.se"
+        }
+      }
+    }
+  }
+
+  orderColumn = frame {
+    left: 410px,
+    top: 248px,
+    width: 350px,
+    height: 548px,
+    border: {color: colors.color.rule, sides: .left},
+    children: [orderHead, orderCells, orderNames],
+
+    orderHead = frame : stepHead {
+      left: 0px,
+      top: 0px,
+      width: 350px,
+
+      stepTitle {
+        contents: "Set the order"
+      }
+
+      stepBody {
+        contents: "Choose who gets asked first, second, and third, and cap what a row may cost."
+      }
+    }
+
+    orderCells = frame {
+      left: 0px,
+      top: 176px,
+      layout: {stack: {direction: .column}},
+      children: [order1, order2, order3, order4, order5, order6],
+
+      order1 = frame : orderCell {
+        @with-variant(attempts.skippedAttempt)
+        third {}
+
+        @with-variant(attempts.matchedAttempt)
+        second {}
+      }
+
+      order2 = frame : orderCell {
+        @with-variant(attempts.skippedAttempt)
+        third {}
+
+        @with-variant(attempts.skippedAttempt)
+        second {}
+
+        @with-variant(attempts.matchedAttempt)
+        first {}
+      }
+
+      order3 = frame : orderCell {}
+
+      order4 = frame : orderCell {
+        @with-variant(attempts.skippedAttempt)
+        third {}
+
+        @with-variant(attempts.matchedAttempt)
+        second {}
+      }
+
+      order5 = frame : orderCell {
+        @with-variant(attempts.matchedAttempt)
+        third {}
+      }
+
+      order6 = frame : orderCell {
+        @with-variant(attempts.skippedAttempt)
+        third {}
+
+        @with-variant(attempts.skippedAttempt)
+        second {}
+
+        @with-variant(attempts.matchedAttempt)
+        first {}
+      }
+    }
+  }
+
+  answerColumn = frame {
+    left: 760px,
+    top: 248px,
+    width: 350px,
+    height: 548px,
+    border: {color: colors.color.rule, sides: .left},
+    children: [answerHead, answerCells, answerNames],
+
+    answerHead = frame : stepHead {
+      left: 0px,
+      top: 0px,
+      width: 350px,
+
+      stepTitle {
+        contents: "Get the answers"
+      }
+
+      stepBody {
+        contents: "The first match fills the cell. You see what every row cost, including the misses."
+      }
+    }
+
+    answerCells = frame {
+      left: 0px,
+      top: 176px,
+      layout: {stack: {direction: .column}},
+      children: [answer1, answer2, answer3, answer4, answer5, answer6],
+
+      answer1 = frame : answerCell {
+        answer {
+          contents: "j.whitlock@alderrowe.com"
+        }
+
+        cost {
+          contents: "$0.04"
+        }
+      }
+
+      answer2 = frame : answerCell {
+        answer {
+          contents: "sanaa@fennimore.health"
+        }
+
+        cost {
+          contents: "$0.01"
+        }
+      }
+
+      answer3 = frame : answerCell {
+        answer {
+          fill[0].color: colors.color.ink-soft,
+          contents: "No match"
+        }
+
+        cost {
+          contents: "$0.09"
+        }
+      }
+
+      answer4 = frame : answerCell {
+        answer {
+          contents: "t.abara@cinderpark.com"
+        }
+
+        cost {
+          contents: "$0.04"
+        }
+      }
+
+      answer5 = frame : answerCell {
+        answer {
+          contents: "ruth@ospreytile.co"
+        }
+
+        cost {
+          contents: "$0.09"
+        }
+      }
+
+      answer6 = frame : answerCell {
+        answer {
+          contents: "e.lind@lindqvistfoods.se"
+        }
+
+        cost {
+          contents: "$0.01"
+        }
+      }
+    }
+  }
+
+  runColumn = frame {
+    left: 1110px,
+    top: 248px,
+    width: 330px,
+    height: 548px,
+    border: {color: colors.color.rule, sides: .left},
+    children: [runHead, runCells, runNames],
+
+    runHead = frame : stepHead {
+      left: 0px,
+      top: 0px,
+      width: 330px,
+      fill[0].color: colors.color.dusk,
+
+      stepBody {
+        contents: "Timeouts retry and crashes resume, whether you are watching or not."
+      }
+
+      stepTitle {
+        contents: "Walk away"
+      }
+    }
+
+    runCells = frame {
+      left: 0px,
+      top: 176px,
+      layout: {stack: {direction: .column}},
+      children: [run1, run2, run3, run4, run5, run6],
+
+      run1 = frame : runCell {}
+
+      run2 = frame : runCell {}
+
+      run3 = frame : runCell {
+        dot {
+          fill[0].color: colors.color.rule
+        }
+
+        outcome {
+          contents: "Finished, nobody had it"
+        }
+      }
+
+      run4 = frame : runCell {
+        dot {
+          fill[0].color: colors.color.dusk
+        }
+
+        outcome {
+          contents: "Crashed, then resumed",
+          font-style: "SemiBold"
+        }
+      }
+
+      run5 = frame : runCell {
+        outcome {
+          contents: "Finished after one retry"
+        }
+      }
+
+      run6 = frame : runCell {}
+    }
+  }
+
+  listNames = frame : columnNames {
+    left: 0px,
+    top: 138px,
+    width: 330px
+  }
+
+  orderNames = frame {
+    left: 24px,
+    top: 138px,
+    width: 300px,
+    height: 38px,
+    layout: {stack: {item-gap: 6px}},
+    children: [name1, name2, name3],
+
+    name1 = text : styles.label {
+      width: 96px,
+      contents: "Rolodesk",
+      font-size: 15
+    }
+
+    name2 = text : styles.label {
+      width: 96px,
+      contents: "Mailfinch",
+      font-size: 15
+    }
+
+    name3 = text : styles.label {
+      width: 96px,
+      contents: "Domainwise",
+      font-size: 15
+    }
+  }
+
+  answerNames = frame : columnNames {
+    left: 0px,
+    top: 138px,
+
+    firstName {
+      contents: "Work email"
+    }
+
+    secondName {
+      contents: "Cost"
+    }
+  }
+
+  runNames = frame : columnNames {
+    left: 0px,
+    top: 138px,
+    width: 330px,
+
+    firstName {
+      contents: "How it ended"
+    }
+
+    secondName {
+      contents: ""
+    }
+  }
+}
+
+// Column names at the foot of a step's head, lined up with the cells below.
+columnNames = frame {
+  left: 800px,
+  top: -900px,
+  width: 350px,
+  height: 38px,
+  layout: {stack: {justify-content: .space-between}},
+  padding: [0px, 24px],
+  children: [firstName, secondName],
+
+  firstName = text : styles.label {
+    contents: "Company",
+    font-size: 15
+  }
+
+  secondName = text : styles.label {
+    contents: "Domain",
+    font-size: 15
+  }
+}
+
+// First stop while pinned: the list is in, and nothing has run.
+export howStepList = frame : howItWorks {
+  left: 1800px,
+  top: -500px,
+
+  runColumn {
+    runHead {
+      fill[0].color: colors.color.sky-line
+    }
+
+    runCells {
+      display: .hidden
+    }
+  }
+
+  listColumn {
+    listHead {
+      fill[0].color: colors.color.dusk
+    }
+  }
+
+  answerColumn {
+    answerCells {
+      display: .hidden
+    }
+  }
+
+  orderColumn {
+    orderCells {
+      display: .hidden
+    }
+  }
+}
+
+// Second stop: the providers are in order, and none has been called.
+export howStepOrder = frame : howItWorks {
+  left: 3600px,
+  top: -500px,
+
+  runColumn {
+    runHead {
+      fill[0].color: colors.color.sky-line
+    }
+
+    runCells {
+      display: .hidden
+    }
+  }
+
+  answerColumn {
+    answerCells {
+      display: .hidden
+    }
+  }
+
+  orderColumn {
+    orderCells {
+      order6 {
+        @with-variant(attempts.skippedAttempt)
+        first {}
+      }
+
+      order5 {
+        @with-variant(attempts.skippedAttempt)
+        third {}
+
+        @with-variant(attempts.skippedAttempt)
+        second {}
+
+        @with-variant(attempts.skippedAttempt)
+        first {}
+      }
+
+      order4 {
+        @with-variant(attempts.skippedAttempt)
+        second {}
+
+        @with-variant(attempts.skippedAttempt)
+        first {}
+      }
+
+      order3 {
+        @with-variant(attempts.skippedAttempt)
+        third {}
+
+        @with-variant(attempts.skippedAttempt)
+        second {}
+
+        @with-variant(attempts.skippedAttempt)
+        first {}
+      }
+
+      order2 {
+        @with-variant(attempts.skippedAttempt)
+        first {}
+      }
+
+      order1 {
+        @with-variant(attempts.skippedAttempt)
+        second {}
+
+        @with-variant(attempts.skippedAttempt)
+        first {}
+      }
+    }
+
+    orderHead {
+      fill[0].color: colors.color.dusk
+    }
+  }
+}
+
+// Third stop: answers arrive row by row, and row 4 is being looked up.
+export howStepAnswers = frame : howItWorks {
+  left: 5400px,
+  top: -500px,
+
+  runColumn {
+    runHead {
+      fill[0].color: colors.color.sky-line
+    }
+
+    runCells {
+      display: .hidden
+    }
+  }
+
+  answerColumn {
+    answerHead {
+      fill[0].color: colors.color.dusk
+    }
+
+    answerCells {
+      answer6 {
+        display: .hidden
+      }
+
+      answer5 {
+        display: .hidden
+      }
+
+      answer4 {
+        cost {
+          contents: "$0.01"
+        }
+
+        answer {
+          contents: "Trying Mailfinch",
+          font-style: "SemiBold"
+        }
+      }
+    }
+  }
+
+  orderColumn {
+    orderCells {
+      order6 {
+        @with-variant(attempts.skippedAttempt)
+        first {}
+      }
+
+      order5 {
+        @with-variant(attempts.skippedAttempt)
+        third {}
+
+        @with-variant(attempts.skippedAttempt)
+        second {}
+
+        @with-variant(attempts.skippedAttempt)
+        first {}
+      }
+
+      order4 {
+        @with-variant(attempts.skippedAttempt)
+        second {
+          fill[0].color: colors.color.dusk-pale,
+          border[0].color: colors.color.dusk,
+          border[0].width: 3px
+        }
+      }
+    }
+  }
+}

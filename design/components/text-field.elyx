@@ -1,0 +1,100 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/chevron-down.svg" as chevronIcon
+
+// A form field: its name, what is typed in it, and an optional note under it.
+@variants(selectTextField, focusTextField, errorTextField)
+export textField = frame {
+  left: 0px,
+  top: 0px,
+  width: 320px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  children: [fieldLabel, fieldBox, fieldNote],
+
+  fieldLabel = text : styles.controlLabel {
+    contents: "Workspace name"
+  }
+
+  fieldBox = frame {
+    width: 100%,
+    height: lengths.size.control,
+    layout: {
+      stack: {
+        justify-content: .space-between,
+        align-items: .center,
+        item-gap: lengths.space.s
+      }
+    },
+    fill: colors.color.paper,
+    border: colors.color.ink-soft,
+    corner-radius: lengths.radius.control,
+    padding: [0px, lengths.space.m],
+    children: [fieldValue, fieldArrow],
+
+    fieldValue = text : styles.denseCell {
+      contents: "Kestrel Robotics"
+    }
+
+    fieldArrow = asset {
+      width: lengths.size.icon,
+      height: lengths.size.icon,
+      display: .none,
+      fill: colors.color.ink-soft,
+      contents: chevronIcon
+    }
+  }
+
+  fieldNote = text : styles.denseNote {
+    width: 100%,
+    display: .none,
+    contents: "What the field is for."
+  }
+}
+
+// Opens a list of values to pick from.
+export selectTextField = frame : textField {
+  left: 360px,
+  top: 0px,
+
+  fieldLabel {
+    contents: "List"
+  }
+
+  fieldBox {
+    fieldValue {
+      contents: "Food producers, DACH"
+    }
+
+    fieldArrow {
+      display: .visible
+    }
+  }
+}
+
+// Ready to type in.
+export focusTextField = frame : textField {
+  left: 720px,
+  top: 0px,
+
+  fieldBox {
+    border[0].color: colors.state.focus,
+    border[0].width: 2px
+  }
+}
+
+// What was typed can't be used. The note says what to change.
+export errorTextField = frame : textField {
+  left: 1080px,
+  top: 0px,
+
+  fieldBox {
+    border[0].color: colors.status.failed
+  }
+
+  fieldNote {
+    fill[0].color: colors.status.failed,
+    display: .visible,
+    contents: "Another workspace has this name."
+  }
+}

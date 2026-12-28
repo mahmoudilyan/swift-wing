@@ -1,0 +1,70 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/workflow-step.elyx" as steps
+import "design/blocks/workflow-canvas.elyx" as canvases
+import "design/blocks/workflow-panels.elyx" as panels
+import "design/screens/workflow-builder.elyx" as builders
+
+// A plus was pressed, so the step after it moved down to make room.
+export workflowAddStep = frame : builders.workflowBuilder {
+  doc: "Workflow builder, adding a step. The plus after Add to ad audience was pressed. The dashed place shows where the step goes, and the panel lists every step there is.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    builder {
+      overrides: [
+        insert(
+          stepList,
+          after = builders.workflowBuilder.main.builder.stepSettings
+        )
+      ],
+
+      stepSettings {
+        display: .none
+      }
+
+      steps {
+        overrides: [
+          insert(slotLink, after = canvases.workflowCanvas.yesLink),
+          insert(newSlot, after = canvases.workflowCanvas.addToAds)
+        ],
+
+        sendToCrm {
+          top: 612px
+        }
+
+        @with-variant(steps.workflowStep)
+        checkEmail {}
+
+        yesEnd {
+          top: 672px
+        }
+
+        yesLink {
+          addStep {
+            display: .none
+          }
+        }
+      }
+    }
+  }
+
+  stepList = frame : panels.addStepPanel {
+    border[1].color: colors.color.rule-soft,
+    border[1].sides: .top
+  }
+
+  slotLink = frame : steps.stepLink {
+    left: 110px,
+    top: 568px,
+
+    addStep {
+      display: .none
+    }
+  }
+
+  newSlot = frame : steps.newStepSlot {
+    left: 110px,
+    top: 508px
+  }
+}

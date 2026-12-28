@@ -1,0 +1,75 @@
+import "design/tokens/colors.elyx" as colors
+import "design/blocks/hero.elyx" as heroes
+import "design/blocks/three-guarantees.elyx" as guarantees
+import "design/blocks/how-it-works.elyx" as steps
+import "design/blocks/closing.elyx" as closings
+
+// The whole page, top to bottom.
+export landing = frame {
+  doc: "Landing page, desktop. The hero shows how it looks on load, and How it works shows its last step. Both pin and play as you scroll; their stops are on the right.",
+  left: 6px,
+  top: 0px,
+  width: 1440px,
+  layout: {stack: {direction: .column, reverse-overlap: .true}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [
+    heroSection,
+    guaranteesSection,
+    howSection,
+    closingSection
+  ],
+
+  heroSection = frame : heroes.hero {}
+
+  guaranteesSection = frame : guarantees.threeGuarantees {}
+
+  howSection = frame : steps.howItWorks {}
+
+  closingSection = frame : closings.closing {}
+}
+
+heroOnLoad = frame : heroes.hero {
+  doc: "Hero on load. The three layers rest close together while row 4 is on its second try. The page stays pinned for the next one and a half screens of scroll.",
+  left: 1860px,
+  top: 0px,
+  overflow: .clip
+}
+
+heroHalfway = frame : heroes.heroParting {
+  doc: "Hero at half the pinned scroll. The message leaves first. The cards rise fastest, the list moves least, and the run history drops. The worker crashes here.",
+  left: 3660px,
+  top: 0px,
+  overflow: .clip
+}
+
+heroEnd = frame : heroes.heroApart {
+  doc: "Hero at the end of the pinned scroll. The layers are apart, row 4 has resumed, and lines trace its answer through all three. With reduced motion, show this frame under the message and skip the pinning.",
+  left: 5460px,
+  top: 0px,
+  overflow: .clip
+}
+
+howList = frame : steps.howStepList {
+  doc: "How it works, first stop. The section pins and each step fills its own column. Scrolling back empties it again.",
+  left: 1860px,
+  top: 1240px
+}
+
+howOrder = frame : steps.howStepOrder {
+  doc: "How it works, second stop. The providers are in order and none has been called.",
+  left: 3660px,
+  top: 1240px
+}
+
+howAnswers = frame : steps.howStepAnswers {
+  doc: "How it works, third stop. Answers land row by row, and row 4 is being looked up.",
+  left: 5460px,
+  top: 1240px
+}
+
+howDone = frame : steps.howItWorks {
+  doc: "How it works, last stop. Every row has finished, and the page unpins. With reduced motion, start here.",
+  left: 7260px,
+  top: 1240px
+}

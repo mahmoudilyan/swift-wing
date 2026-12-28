@@ -1,0 +1,47 @@
+import "design/tokens/colors.elyx" as colors
+import "design/assets/icons/cross.svg" as crossIcon
+import "design/assets/icons/check.svg" as checkIcon
+
+// One provider's result in a row's waterfall. This base is a provider that had no match.
+@variants(matchedAttempt, skippedAttempt)
+export attempt = frame {
+  left: 0px,
+  top: 0px,
+  width: 96px,
+  height: 30px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: colors.color.sky-line,
+  children: result,
+
+  result = asset {
+    width: 16px,
+    height: 16px,
+    fill: colors.color.miss,
+    contents: crossIcon
+  }
+}
+
+// The provider that answered.
+export matchedAttempt = frame : attempt {
+  left: 196px,
+  top: 60px,
+  fill[0].color: colors.color.dusk,
+
+  result {
+    fill[0].color: colors.color.ink,
+    contents: checkIcon
+  }
+}
+
+// A provider that was never called.
+export skippedAttempt = frame : attempt {
+  left: 296px,
+  top: 120px,
+  border[0].color: colors.color.rule,
+  border[0].width: 1.5px,
+  fill[0].color: opacity(colors.color.paper, 0%),
+
+  result {
+    display: .none
+  }
+}

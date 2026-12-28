@@ -1,0 +1,113 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/lead-row.elyx" as rows
+import "design/blocks/leads-toolbar.elyx" as toolbars
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/search-field.elyx" as fields
+import "design/assets/icons/search.svg" as searchIcon
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/components/empty-state.elyx" as empties
+
+// A list with no leads in it, such as one whose leads were all deleted.
+export emptyList = frame {
+  doc: "A list with no leads. The columns stay, and everything that needs a lead is off until there is one.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.sideNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [toolbar, sheet],
+
+    toolbar = frame : toolbars.leadsToolbar {
+      viewLine {
+        viewControls {
+          @with-variant(buttons.disabledQuietButton)
+          sortButton {}
+
+          @with-variant(buttons.disabledQuietButton)
+          filterButton {}
+
+          @with-variant(fields.disabledSearchField)
+          search {}
+        }
+      }
+
+      actionLine {
+        listActions {
+          @with-variant(buttons.disabledPrimaryButton)
+          runEnrichment {}
+        }
+
+        listName {
+          leadCount {
+            contents: "No leads"
+          }
+
+          listTitle {
+            contents: "Partner referrals"
+          }
+        }
+      }
+    }
+
+    sheet = frame {
+      width: 100%,
+      height: 792px,
+      layout: {stack: {direction: .column}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [header, content],
+
+      header = frame : rows.leadHeader {
+        emailHeader {
+          columnProgress {
+            contents: "Not run"
+          }
+        }
+
+        phoneHeader {
+          columnProgress {
+            contents: "Not run"
+          }
+        }
+      }
+
+      content = frame {
+        width: 100%,
+        height: 640px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        children: start,
+
+        start = frame : empties.emptyState {
+          emptyActions {
+            firstAction {
+              buttonIcon {
+                contents: searchIcon
+              }
+
+              buttonLabel {
+                contents: "Find people"
+              }
+            }
+          }
+
+          emptyText {
+            contents: "Search for people to add, or import them from a CSV. Your columns are kept."
+          }
+
+          emptyTitle {
+            contents: "This list is empty"
+          }
+        }
+      }
+    }
+  }
+}

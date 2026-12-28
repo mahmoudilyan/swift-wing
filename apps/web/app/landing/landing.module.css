@@ -1,0 +1,57 @@
+.page {
+  --inset: max(clamp(1.25rem, 5.5556vw, 5rem), calc((100% - 80rem) / 2));
+
+  background-color: var(--sw-color-paper);
+  color: var(--sw-color-ink);
+  color-scheme: light;
+  print-color-adjust: exact;
+}
+
+.page :focus-visible {
+  outline: 3px solid var(--sw-color-paper);
+  outline-offset: 3px;
+}
+
+.page section:focus-visible {
+  outline: none;
+}
+
+.heroTitle,
+.sectionTitle,
+.itemTitle,
+.lead,
+.body {
+  margin: 0;
+}
+
+.heroTitle {
+  font-family: var(--sw-font-display);
+  font-size: clamp(2.125rem, 1rem + 5vw, 5rem);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.02;
+}
+
+.sectionTitle {
+  font-family: var(--sw-font-display);
+  font-size: clamp(1.75rem, 1.1rem + 2.7vw, 3.25rem);
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  line-height: 1.08;
+}
+
+.itemTitle {
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.lead {
+  font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.3125rem);
+  line-height: 1.45;
+}
+
+.body {
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}

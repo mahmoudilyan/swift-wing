@@ -1,0 +1,50 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+
+// Main action, one per section. The variants are for lower emphasis on blue and night backgrounds.
+@variants(outlineButton, paperButton)
+export button = frame {
+  left: 0px,
+  top: 0px,
+  height: 54px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: colors.color.dusk,
+  corner-radius: 6px,
+  padding: [0px, 26px],
+  children: buttonLabel,
+
+  buttonLabel = text : styles.label {
+    contents: "Start enriching",
+    font-size: 17
+  }
+}
+
+// Second action beside the main one.
+export outlineButton = frame : button {
+  left: 266px,
+  top: 80px,
+  border[0].color: colors.color.on-sky-soft,
+  border[0].width: 1.5px,
+  fill[0].color: opacity(colors.color.paper, 0%),
+
+  buttonLabel {
+    fill[0].color: colors.color.paper,
+    contents: "View the source"
+  }
+}
+
+// Compact action in the navigation.
+export paperButton = frame : button {
+  left: 539px,
+  top: 160px,
+  height: 42px,
+  padding-left: 20px,
+  padding-right: 20px,
+  fill[0].color: colors.color.paper,
+
+  buttonLabel {
+    fill[0].color: colors.color.sky-high,
+    contents: "Sign in",
+    font-size: 16
+  }
+}

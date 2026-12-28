@@ -1,5 +1,6 @@
 export { createDatabase } from './create-database.ts';
-export type { Database } from './create-database.ts';
+export type { Database, Transaction } from './create-database.ts';
+export { describeFailure } from './describe-failure.ts';
 export { hideRowValues } from './hide-row-values.ts';
 export { migrateDatabase } from './migrate-database.ts';
 export {
@@ -17,8 +18,176 @@ export type {
   EnrichedCell,
   Lookup,
 } from './queries/cells.ts';
-export { findImportPage, importSheet } from './queries/imports.ts';
-export type { SheetImport } from './queries/imports.ts';
+export {
+  addUsage,
+  findCredits,
+  findUsage,
+  fitsAllowance,
+  lockCredits,
+  reserveSearchCredits,
+  settleSearchCredits,
+  workspaceAllowance,
+} from './queries/credits.ts';
+export type { CreditMonth, Credits } from './queries/credits.ts';
+export {
+  blockConnection,
+  claimTokenRefresh,
+  countAudiencesOn,
+  countWorkflowsUsing,
+  findAccountProblem,
+  findAccounts,
+  findDestination,
+  findLastDisconnect,
+  findLiveConnection,
+  isGrantShared,
+  listConnectedAccounts,
+  listEndedConnections,
+  markSignedOut,
+  readConnection,
+  saveConnection,
+  saveConnectionTokens,
+  startClosing,
+  wipeConnection,
+} from './queries/connections.ts';
+export type {
+  Account,
+  ConnectionRecord,
+  ConnectionStatus,
+  NewConnection,
+  SavedConnection,
+  SealedTokens,
+  TokenFacts,
+  WorkflowResource,
+} from './queries/connections.ts';
+export { addAudienceMember, removeAudienceMember } from './queries/audience-additions.ts';
+export type { AudienceAddition } from './queries/audience-additions.ts';
+export {
+  listSecrets,
+  listWorkspaceConnections,
+  listWorkspaceTargets,
+  purgeAudiences,
+  purgeAudienceSyncs,
+  replaceSecret,
+  secretKinds,
+} from './queries/audience-cleanup.ts';
+export type { SecretKind, StoredSecret } from './queries/audience-cleanup.ts';
+export { readAudienceLeads } from './queries/audience-leads.ts';
+export type { AudienceLead, AudienceLeadsRequest } from './queries/audience-leads.ts';
+export {
+  listMembersToRemove,
+  planMembers,
+  planOptOuts,
+  saveAddedMembers,
+  saveRemovedMembers,
+  startAddingMembers,
+} from './queries/audience-members.ts';
+export type { BatchMember, PlannedMember } from './queries/audience-members.ts';
+export {
+  endRunningSync,
+  listRequestIds,
+  markTargetGone,
+  refuseAudience,
+  repairAudience,
+  saveAudienceAnswer,
+  saveRemoveFailure,
+} from './queries/audience-results.ts';
+export type { AudienceAnswer } from './queries/audience-results.ts';
+export {
+  listClosingConnections,
+  listOpenTargets,
+  listRemovedTargets,
+  listWaitingTargets,
+  requestChangedLists,
+  requestDailyChecks,
+  requestOptOuts,
+} from './queries/audience-schedule.ts';
+export type { AudienceClock } from './queries/audience-schedule.ts';
+export {
+  beginSync,
+  failSync,
+  finishSync,
+  forgetExternalAudience,
+  markOptOutsRead,
+  mayReachPlatform,
+  readClock,
+  readOptOutMark,
+  readTarget,
+  saveExternalAudience,
+  savePlan,
+  startMaking,
+} from './queries/audience-syncs.ts';
+export type { FinishedPlan, SyncStart, TargetRecord } from './queries/audience-syncs.ts';
+export type { SyncFailure, SyncKind } from './queries/audience-targets.ts';
+export {
+  findAudience,
+  findAudienceState,
+  findEmailColumn,
+  listAudienceLists,
+  listAudienceNames,
+  listAudiences,
+  listAudienceSyncs,
+  sumMatches,
+} from './queries/audience-view.ts';
+export type { AudiencePage, ShownAudience, ShownTarget } from './queries/audience-view.ts';
+export {
+  changeAudience,
+  createAudience,
+  deleteAudience,
+  pauseAudience,
+  repeatRemovals,
+  requestAudienceSync,
+  resumeAudience,
+} from './queries/audiences.ts';
+export type { ChangedAudience, CreatedAudience, NewAudience } from './queries/audiences.ts';
+export { claimDataSource, readDataSource, reportDataSourceProblem } from './queries/data-source.ts';
+export type { DataSourceClaim, DataSourceProblem } from './queries/data-source.ts';
+export {
+  addLeadsToDoNotContact,
+  addRunLeadToDoNotContact,
+  addToDoNotContact,
+  countDoNotContact,
+  isDoNotContact,
+  listDoNotContactEmails,
+} from './queries/do-not-contact.ts';
+export { findListBuild } from './queries/build-status.ts';
+export { recordEvents } from './queries/events.ts';
+export type { EventCause, NewEvent } from './queries/events.ts';
+export type { ImportRejection, ImportRow } from './queries/choose-import-rows.ts';
+export {
+  findImportResult,
+  findLeftOutRows,
+  forgetLeftOutRows,
+  importLeads,
+} from './queries/imports.ts';
+export type { ImportTarget, LeadImport, LeadImportResult } from './queries/imports.ts';
+export {
+  hasLeadChanges,
+  indexLeadChanges,
+  indexWorkspaceChanges,
+} from './queries/index-changes.ts';
+export { countLeadPeople, previewLeads } from './queries/lead-preview.ts';
+export { ensureFieldColumns, listColumns } from './queries/list-columns.ts';
+export type { ListColumn } from './queries/list-columns.ts';
+export { createLeadList } from './queries/live-lists.ts';
+export type { LeadListResult, NewLeadList } from './queries/live-lists.ts';
+export {
+  createEmptyList,
+  deleteList,
+  findBuilderFacts,
+  findList,
+  findListProgress,
+  listLists,
+  renameList,
+} from './queries/lists.ts';
+export type { ListState, ListSummary } from './queries/lists.ts';
+export { findListUses } from './queries/list-uses.ts';
+export {
+  listRunningBuilds,
+  readListBuild,
+  savePeoplePage,
+  stopListBuild,
+} from './queries/list-builds.ts';
+export type { BuildStatus, PeoplePageResult } from './queries/list-builds.ts';
 export { recoverLookup, releaseLookup, reserveLookup, settleLookup } from './queries/lookups.ts';
 export type {
   LookupAnswer,
@@ -27,6 +196,50 @@ export type {
   LookupSettlement,
   Reservation,
 } from './queries/lookups.ts';
+export {
+  countWorkspaceContents,
+  deleteWorkspace,
+  findDeletion,
+  listPurgeableWorkspaces,
+  purgeWorkspaceRecord,
+  purgeWorkspaceSheets,
+  restoreWorkspace,
+  startWorkspacePurge,
+} from './queries/deletion.ts';
+export type { PurgeableWorkspace, RestoreResult } from './queries/deletion.ts';
+export {
+  closeOldNotices,
+  finishNotice,
+  listLowCredits,
+  listNoticeReaders,
+  listOpenNotices,
+  markEmailSent,
+  recordNotice,
+} from './queries/notices.ts';
+export type { NewNotice, NoticeKind, OpenNotice } from './queries/notices.ts';
+export {
+  createBillingAccount,
+  findBillingAccount,
+  findMonthPlan,
+  findPayment,
+  findWorkspaceByCustomer,
+  listAccountsToSync,
+  listPayments,
+  postponeSync,
+  reversePayment,
+  savePayments,
+} from './queries/payments.ts';
+export type { AccountState, BillingAccount, NewPayment, Payment } from './queries/payments.ts';
+export {
+  failPeopleSearch,
+  findPeopleSearch,
+  finishPeopleSearch,
+  purgePeopleSearches,
+  readPeopleSearch,
+  savePeopleCount,
+  savePeopleSearch,
+} from './queries/people-searches.ts';
+export { emptyDeletedValues, purgeLists, purgePeople } from './queries/purge-lists.ts';
 export { findRun, findWaterfall, listRunCells } from './queries/runs.ts';
 export type {
   CellStatus,
@@ -39,8 +252,164 @@ export type {
 } from './queries/runs.ts';
 export { changeRunStatus } from './queries/run-status.ts';
 export type { PauseReason, RunStatus, RunStatusChange } from './queries/run-status.ts';
-export { createSheet, findSheetPage, listSheets, purgeSheet } from './queries/sheets.ts';
+export {
+  claimSignIn,
+  createSignIn,
+  endSignIn,
+  findSignIn,
+  listExpiredSignIns,
+  offerAccounts,
+  purgeSignIns,
+} from './queries/sign-ins.ts';
+export type { NewSignIn, SignIn, SignInClaim, SignInOwner } from './queries/sign-ins.ts';
+export { findSettings, saveSettings } from './queries/settings.ts';
+export {
+  claimOpenStripeEvents,
+  deleteFinishedStripeEvents,
+  finishStripeEvent,
+  recordStripeEvent,
+} from './queries/stripe-events.ts';
+export type { StripeEvent } from './queries/stripe-events.ts';
+export { createSheet, purgeSheet } from './queries/sheets.ts';
+export { startListBuild } from './queries/start-list-build.ts';
+export type { NewListBuild, StartBuildResult } from './queries/start-list-build.ts';
 export { startRun } from './queries/start-run.ts';
 export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
-export { findUsage, usageMonth } from './queries/usage.ts';
-export { ensureWorkspace } from './queries/workspaces.ts';
+export { usageMonth } from './queries/usage.ts';
+export {
+  ensureWorkspace,
+  findWorkspaceName,
+  findWorkspaceState,
+  findWorkspaceSummary,
+  setMonthlyAllowance,
+} from './queries/workspaces.ts';
+export { deleteColumn, renameColumn } from './queries/change-column.ts';
+export type { DeleteColumnResult } from './queries/change-column.ts';
+export { ensureEnrichmentColumn, saveWaterfallVersion } from './queries/enrichment-columns.ts';
+export type { EnsuredColumn, NewEnrichmentColumn } from './queries/enrichment-columns.ts';
+export { findLead } from './queries/lead-detail.ts';
+export { listLiveColumns } from './queries/lead-filters.ts';
+export type { LiveColumn, SheetReference } from './queries/lead-filters.ts';
+export { findListHead, findListKind } from './queries/list-head.ts';
+export {
+  deleteLeads,
+  listLeads,
+  listLeadsById,
+  listSelectedLeads,
+  streamLeads,
+} from './queries/list-rows.ts';
+export {
+  findLookup,
+  listLookups,
+  listUnansweredRows,
+  maximumSends,
+  recordRecoverySend,
+  recordRefusedSend,
+  recordSend,
+} from './queries/lookup-sends.ts';
+export type { SavedLookup, SendPermission, SendState } from './queries/lookup-sends.ts';
+export { endSheetRuns, raiseRunLimit, retryFailedCells } from './queries/run-control.ts';
+export type { RetryRequest, RetryResult } from './queries/run-control.ts';
+export {
+  beginRun,
+  findLookupInput,
+  findRowAttempts,
+  findRowInputs,
+  readRun,
+  requeueRow,
+  saveResolvedDomain,
+  skipEndpoint,
+} from './queries/run-engine.ts';
+export type { LookupInput } from './queries/run-engine.ts';
+export {
+  estimateRun,
+  findDefaultLimits,
+  findEnrichedOutput,
+  listRunnableRows,
+  mostForOneLead,
+  startColumnRun,
+} from './queries/run-estimate.ts';
+export type { RunScope, StartColumnRunResult } from './queries/run-estimate.ts';
+export {
+  listRunsToSignal,
+  resumeRunsWithCredits,
+  resumeServicePausedRuns,
+  sumLookupCosts,
+} from './queries/run-maintenance.ts';
+export { countRunLeads, findRunSummary, listRunBarRuns, listRuns } from './queries/run-progress.ts';
+export type { RunReference } from './queries/run-reference.ts';
+export { takeRows } from './queries/take-rows.ts';
+export type { TakenRow, TakenRows } from './queries/take-rows.ts';
+export {
+  countOnTheirWay,
+  createWorkflow,
+  deleteWorkflow,
+  findWorkflow,
+  renameWorkflow,
+  saveWorkflow,
+  switchWorkflow,
+} from './queries/automations.ts';
+export type {
+  FoundWorkflow,
+  NewWorkflow,
+  SaveWorkflow,
+  SaveWorkflowResult,
+  SwitchWorkflowResult,
+} from './queries/automations.ts';
+export type { WorkflowReference } from './queries/automation-versions.ts';
+export {
+  activateEnrollments,
+  deliverNextEvent,
+  startByHand,
+  startNextSchedule,
+  wakeOverdue,
+} from './queries/automation-enrollments.ts';
+export type { DeliveredEvent, StartByHandResult } from './queries/automation-enrollments.ts';
+export { openStep } from './queries/automation-steps.ts';
+export type { OpenedStep, StepOptions, Verdict } from './queries/automation-steps.ts';
+export { readWorkflowLeads } from './queries/automation-leads.ts';
+export type { WorkflowLead, WorkflowLeads } from './queries/automation-leads.ts';
+export { closeDigest, listOverdueDigests } from './queries/automation-digests.ts';
+export type { DigestState } from './queries/automation-digests.ts';
+export { claimSend, failStep, saveSend } from './queries/automation-sends.ts';
+export type { ClaimedStep, SendAnswer, SendOptions } from './queries/automation-sends.ts';
+export { claimDigest, failDigest, saveDigest } from './queries/automation-digest-posts.ts';
+export type { ClaimedDigest } from './queries/automation-digest-posts.ts';
+export {
+  hasOpenLookups,
+  listLookupGroups,
+  resumeBlockedWorkflowRuns,
+  startLookupRun,
+  wakeSettledLookups,
+} from './queries/automation-lookups.ts';
+export type { LookupGroup, StartedLookups } from './queries/automation-lookups.ts';
+export { addLeadToList, removeLeadFromList } from './queries/move-lead.ts';
+export type { AddLeadResult, LeadMove, RemoveLeadResult } from './queries/move-lead.ts';
+export { listWorkflows, findWorkflowStatistics } from './queries/automation-statistics.ts';
+export { findStepFailures, sendStepAgain } from './queries/automation-failures.ts';
+export type { SendAgainResult } from './queries/automation-failures.ts';
+export {
+  listHandWorkflows,
+  listLeadOptions,
+  readWorkflowContext,
+  readWorkflowOptions,
+} from './queries/automation-context.ts';
+export type { ContextRequest, WorkflowSettings } from './queries/automation-context.ts';
+export {
+  createWorkflowTest,
+  findWorkflowTest,
+  moveWorkflowTest,
+  stopOldWorkflowTests,
+  stopWorkflowTest,
+} from './queries/automation-tests.ts';
+export type {
+  NewWorkflowTest,
+  NewWorkflowTestResult,
+  TestMove,
+} from './queries/automation-tests.ts';
+export {
+  purgeDeletedWorkflows,
+  purgeEvents,
+  purgeWorkflows,
+  purgeWorkflowTests,
+} from './queries/automation-purge.ts';

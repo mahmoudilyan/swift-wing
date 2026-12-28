@@ -1,0 +1,150 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/table-cell.elyx" as cells
+import "design/components/switch.elyx" as switches
+import "design/components/column-header.elyx" as headers
+import "design/components/status-cell.elyx" as statuses
+
+export workflowHeader = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {}},
+  children: [nameHead, startHead, onHead, lastHead, throughHead, creditsHead],
+
+  nameHead = frame : headers.columnHeader {
+    width: 344px,
+
+    columnTitle {
+      columnName {
+        contents: "Workflow"
+      }
+    }
+  }
+
+  startHead = frame : headers.columnHeader {
+    width: 304px,
+
+    columnTitle {
+      columnName {
+        contents: "Starts when"
+      }
+    }
+  }
+
+  onHead = frame : headers.columnHeader {
+    width: 96px,
+
+    columnTitle {
+      columnName {
+        contents: "In use"
+      }
+    }
+  }
+
+  lastHead = frame : headers.columnHeader {
+    width: 240px,
+
+    columnTitle {
+      columnName {
+        contents: "Last run"
+      }
+    }
+  }
+
+  throughHead = frame : headers.columnHeader {
+    width: 136px,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Leads this month"
+      }
+    }
+  }
+
+  creditsHead = frame : headers.columnHeader {
+    width: 112px,
+    border[0].sides: .bottom,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Credits"
+      }
+    }
+  }
+}
+
+// One workflow. The switch turns it on and off without opening it.
+@variants(offWorkflowRow)
+export workflowRow = frame {
+  left: 0px,
+  top: 80px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [workflowName, startsWhen, inUse, lastRun, through, credits],
+
+  workflowName = frame : cells.nameCell {
+    width: 344px,
+
+    cellValue {
+      contents: "Enrich and route new leads"
+    }
+  }
+
+  startsWhen = frame : cells.leadCell {
+    width: 304px,
+
+    cellValue {
+      contents: "A lead joins Clinic owners"
+    }
+  }
+
+  inUse = frame : cells.switchCell {
+    width: 96px
+  }
+
+  lastRun = frame : statuses.statusCell {
+    width: 240px,
+
+    cellState {
+      badgeLabel {
+        contents: "Finished, 4 minutes ago"
+      }
+    }
+  }
+
+  through = frame : cells.leadCell {
+    width: 136px,
+    layout.stack.justify-content: .end,
+
+    cellValue {
+      contents: "120"
+    }
+  }
+
+  credits = frame : cells.costCell {
+    width: 112px,
+
+    cellValue {
+      contents: "897"
+    }
+  }
+}
+
+// Turned off. Leads that arrive now don't go through it, not even later.
+export offWorkflowRow = frame : workflowRow {
+  left: 0px,
+  top: 136px,
+
+  inUse {
+    @with-variant(switches.offSwitch)
+    rowSwitch {}
+  }
+
+  workflowName {
+    cellValue {
+      fill[0].color: colors.color.ink-soft,
+      contents: "Tidy up after a trade show"
+    }
+  }
+}

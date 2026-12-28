@@ -1,0 +1,142 @@
+.root {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sw-space-s) var(--sw-space-l);
+  box-sizing: border-box;
+  min-height: var(--sw-size-title-bar);
+  padding: var(--sw-space-s) var(--sw-space-l);
+  background-color: var(--sw-color-paper);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-s);
+  min-width: 0;
+}
+
+.crumb {
+  color: var(--sw-color-ink-soft);
+}
+
+.title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--sw-color-ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title:has(> .wideOnly > .titleButton) {
+  overflow: visible;
+}
+
+.titlePart {
+  min-width: 0;
+}
+
+@media (min-width: 48em) {
+  .titlePart[data-edited] {
+    display: none;
+  }
+}
+
+.titleButton {
+  max-width: calc(100% + 2 * var(--sw-space-xs));
+  margin: 0 calc(var(--sw-space-xs) * -1);
+  padding: 0 var(--sw-space-xs);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--sw-radius-badge);
+  background-color: transparent;
+  color: inherit;
+  cursor: text;
+  font: inherit;
+  text-overflow: ellipsis;
+  transition: var(--sw-transition);
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .titleButton:hover {
+    background-color: var(--sw-state-hover);
+  }
+}
+
+.titleButton:focus-visible {
+  outline-offset: -2px;
+}
+
+.count {
+  flex-shrink: 0;
+  color: var(--sw-color-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sw-space-s);
+}
+
+.phoneAction,
+.phoneOnly {
+  display: none;
+}
+
+@media (max-width: 47.99em) {
+  .root {
+    position: sticky;
+    z-index: 10;
+    top: 0;
+    flex-wrap: nowrap;
+    gap: var(--sw-space-s);
+    height: var(--sw-size-phone-bar);
+    min-height: 0;
+    padding: 0 var(--sw-space-xs) 0 var(--sw-space-l);
+    border-bottom: 1px solid var(--sw-color-rule-soft);
+  }
+
+  .place {
+    gap: 0;
+  }
+
+  .place[data-nested] {
+    margin-left: calc(var(--sw-space-m) * -1);
+  }
+
+  .title {
+    font-size: 1.25rem;
+  }
+
+  .place[data-nested] .title {
+    font-size: 1.125rem;
+  }
+
+  .crumb,
+  .count,
+  .actions,
+  .wideOnly {
+    display: none;
+  }
+
+  .phoneOnly {
+    display: contents;
+  }
+
+  .phoneAction {
+    display: flex;
+    flex-shrink: 0;
+  }
+}

@@ -1,0 +1,178 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/chevron-right.svg" as goIcon
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/assets/icons/ads.svg" as adsIcon
+import "design/components/empty-state.elyx" as empties
+import "design/blocks/page-bar.elyx" as bars
+import "design/assets/logos/hubspot.svg" as hubspotLogo
+import "design/assets/icons/mail.svg" as mailIcon
+
+// A finished workflow to start from. Pressing it opens the builder with its steps in place.
+starter = frame {
+  left: 0px,
+  top: 980px,
+  width: 460px,
+  height: 60px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  border: {color: colors.color.rule-soft, sides: .bottom},
+  children: [starterBody, starterGo],
+
+  starterBody = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.m}},
+    children: [starterIcon, starterNames],
+
+    starterIcon = asset {
+      width: lengths.size.icon,
+      height: lengths.size.icon,
+      fill: colors.color.ink,
+      contents: mailIcon,
+      sizing: .fit
+    }
+
+    starterNames = frame {
+      layout: {stack: {direction: .column, item-gap: 2px}},
+      children: [starterName, starterNote],
+
+      starterName = text : styles.denseCell {
+        contents: "Enrich every new lead",
+        font-style: "Medium"
+      }
+
+      starterNote = text : styles.denseNote {
+        contents: "Looks up the email, then the phone if there is none"
+      }
+    }
+  }
+
+  starterGo = asset {
+    width: lengths.size.icon,
+    height: lengths.size.icon,
+    fill: colors.color.ink-soft,
+    contents: goIcon
+  }
+}
+
+// Workflows in a workspace that has none.
+export workflowsEmpty = frame {
+  doc: "Workflows, with none yet. Three finished ones can be opened and changed, for people who would rather not start from nothing.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.workflowsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, content],
+
+    titleBar = frame : bars.pageBar {
+      pagePlace {
+        pageCount {
+          display: .none
+        }
+
+        pageTitle {
+          contents: "Workflows"
+        }
+      }
+
+      pageActions {
+        display: .none
+      }
+    }
+
+    content = frame {
+      width: 100%,
+      height: 840px,
+      layout: {
+        stack: {
+          direction: .column,
+          justify-content: .center,
+          align-items: .center,
+          item-gap: 40px
+        }
+      },
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [start, starters],
+
+      start = frame : empties.emptyState {
+        emptyActions {
+          secondAction {
+            display: .none
+          }
+
+          firstAction {
+            buttonLabel {
+              contents: "New workflow"
+            }
+          }
+        }
+
+        emptyTitle {
+          contents: "No workflows yet"
+        }
+
+        emptyText {
+          contents: "A workflow does the next steps for you. It looks a lead up, checks the answer, and sends the lead where it should go."
+        }
+      }
+
+      starters = frame {
+        width: 460px,
+        layout: {stack: {direction: .column}},
+        children: [startersTitle, enrichStarter, crmStarter, adsStarter],
+
+        startersTitle = text : styles.controlLabel {
+          contents: "Or start from one of these"
+        }
+
+        enrichStarter = frame : starter {}
+
+        crmStarter = frame : starter {
+          starterBody {
+            starterIcon {
+              contents: hubspotLogo
+            }
+
+            starterNames {
+              starterName {
+                contents: "Hand verified leads to sales"
+              }
+
+              starterNote {
+                contents: "Sends each one to HubSpot once its email is verified"
+              }
+            }
+          }
+        }
+
+        adsStarter = frame : starter {
+          starterBody {
+            starterIcon {
+              contents: adsIcon
+            }
+
+            starterNames {
+              starterName {
+                contents: "Keep an ad audience up to date"
+              }
+
+              starterNote {
+                contents: "Adds and removes people as a list changes"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

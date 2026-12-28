@@ -1,0 +1,147 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/search-field.elyx" as fields
+import "design/assets/icons/plus.svg" as plusIcon
+import "design/assets/icons/chevron-right.svg" as crumbIcon
+
+// Title line of a page, on the same height as leadsToolbar: what the page is, then its actions, with the main one last.
+@variants(innerPageBar)
+export pageBar = frame {
+  left: 0px,
+  top: 0px,
+  width: 1232px,
+  height: lengths.size.title-bar,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  fill: colors.color.paper,
+  padding: [0px, lengths.space.l],
+  children: [pagePlace, pageActions],
+
+  pagePlace = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+    children: [parentLink, crumb, pageTitle, pageCount],
+
+    parentLink = text : styles.denseCell {
+      display: .none,
+      contents: "Lists",
+      fill[0].color: colors.color.ink-soft
+    }
+
+    crumb = asset {
+      width: lengths.size.icon,
+      height: lengths.size.icon,
+      display: .none,
+      fill: colors.color.ink-soft,
+      contents: crumbIcon
+    }
+
+    pageTitle = text : styles.itemTitle {
+      contents: "Lists",
+      font-size: 18,
+      line-height: 0
+    }
+
+    pageCount = text : styles.denseCell {
+      contents: "7 lists",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+
+  pageActions = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+    children: [quietAction, secondAction, mainAction],
+
+    quietAction = frame : buttons.quietToolbarButton {
+      display: .none,
+
+      buttonIcon {
+        display: .none
+      }
+
+      buttonLabel {
+        contents: "Discard"
+      }
+    }
+
+    secondAction = frame : buttons.toolbarButton {
+      buttonLabel {
+        contents: "Import a CSV"
+      }
+    }
+
+    mainAction = frame : buttons.primaryToolbarButton {
+      menuIcon {
+        display: .none
+      }
+
+      buttonIcon {
+        contents: plusIcon
+      }
+
+      buttonLabel {
+        contents: "New list"
+      }
+    }
+  }
+}
+
+// Title line of a page inside another, which it names first.
+export innerPageBar = frame : pageBar {
+  left: 0px,
+  top: 100px,
+
+  pagePlace {
+    pageCount {
+      display: .none
+    }
+
+    pageTitle {
+      contents: "New list"
+    }
+
+    parentLink {
+      display: .visible
+    }
+
+    crumb {
+      display: .visible
+    }
+  }
+}
+
+// Second line of a page, which changes what its table shows.
+export viewBar = frame {
+  left: 0px,
+  top: 200px,
+  width: 1232px,
+  height: 48px,
+  layout: {stack: {justify-content: .space-between}},
+  fill: colors.color.paper,
+  padding: [0px, lengths.space.l],
+  children: [viewControls, viewNote],
+
+  viewControls = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+    children: [search, filterButton],
+
+    search = frame : fields.searchField {
+      placeholder {
+        contents: "Search lists"
+      }
+    }
+
+    filterButton = frame : buttons.quietToolbarButton {}
+  }
+
+  viewNote = frame {
+    height: lengths.size.control,
+    layout: {stack: {align-items: .center}},
+    children: viewNoteText,
+
+    viewNoteText = text : styles.denseCell {
+      contents: "5,653 credits used this month",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+}

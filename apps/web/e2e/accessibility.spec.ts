@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { findWcagViolations } from './wcag-violations.ts';
 
 for (const { path, title } of [
-  { path: '/', title: 'Swiftwing' },
+  { path: '/', title: 'Lead enrichment that finishes the list | Swiftwing' },
   { path: '/sign-in', title: 'Sign in | Swiftwing' },
   { path: '/sign-up', title: 'Sign up | Swiftwing' },
   { path: '/unknown-page', title: 'Page not found | Swiftwing' },

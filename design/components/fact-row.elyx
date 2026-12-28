@@ -1,0 +1,37 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+
+// One line of a panel: a name on the left and its value on the right. The total of a list uses totalFactRow.
+@variants(totalFactRow)
+export factRow = frame {
+  left: 0px,
+  top: 0px,
+  width: 308px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  children: [factName, factValue],
+
+  factName = text : styles.denseCell {
+    contents: "Company domain",
+    fill[0].color: colors.color.ink-soft
+  }
+
+  factValue = text : styles.denseCell {
+    contents: "ospreytile.co"
+  }
+}
+
+export totalFactRow = frame : factRow {
+  left: 0px,
+  top: 66px,
+
+  factName {
+    fill[0].color: colors.color.ink,
+    contents: "Total",
+    font-style: "SemiBold"
+  }
+
+  factValue {
+    contents: "9 credits",
+    font-style: "SemiBold"
+  }
+}

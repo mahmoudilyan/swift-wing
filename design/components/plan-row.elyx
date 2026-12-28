@@ -1,0 +1,275 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/table-cell.elyx" as cells
+import "design/components/type.elyx" as styles
+import "design/components/column-header.elyx" as headers
+import "design/components/toolbar-button.elyx" as buttons
+
+export planHeader = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {}},
+  children: [planHead, monthHead, priceHead, extraHead, actionHead],
+
+  planHead = frame : headers.columnHeader {
+    width: 200px,
+
+    columnTitle {
+      columnName {
+        contents: "Plan"
+      }
+    }
+  }
+
+  monthHead = frame : headers.columnHeader {
+    width: 152px,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Credits a month"
+      }
+    }
+  }
+
+  priceHead = frame : headers.columnHeader {
+    width: 152px,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Price a month"
+      }
+    }
+  }
+
+  extraHead = frame : headers.columnHeader {
+    width: 176px,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "1,000 more credits"
+      }
+    }
+  }
+
+  actionHead = frame : headers.columnHeader {
+    width: 200px,
+    border[0].sides: .bottom,
+
+    columnTitle {
+      columnName {
+        contents: ""
+      }
+    }
+  }
+}
+
+// One plan, compared line by line with the others.
+@variants(currentPlanRow)
+export planRow = frame {
+  left: 0px,
+  top: 80px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [planName, monthCredits, monthPrice, extraPrice, planAction],
+
+  planName = frame : cells.nameCell {
+    width: 200px,
+    height: 48px,
+
+    cellValue {
+      contents: "Starter"
+    }
+  }
+
+  monthCredits = frame : cells.leadCell {
+    width: 152px,
+    height: 48px,
+    layout.stack.justify-content: .end,
+
+    cellValue {
+      contents: "2,500"
+    }
+  }
+
+  monthPrice = frame : cells.leadCell {
+    width: 152px,
+    height: 48px,
+    layout.stack.justify-content: .end,
+
+    cellValue {
+      contents: "$49"
+    }
+  }
+
+  extraPrice = frame : cells.leadCell {
+    width: 176px,
+    height: 48px,
+    layout.stack.justify-content: .end,
+
+    cellValue {
+      contents: "$24"
+    }
+  }
+
+  planAction = frame {
+    width: 200px,
+    height: 48px,
+    layout: {stack: {align-items: .center}},
+    border: {color: colors.color.rule-soft, sides: .bottom},
+    padding: [0px, lengths.space.m],
+    children: [switchPlan, planState],
+
+    switchPlan = frame : buttons.toolbarButton {
+      buttonIcon {
+        display: .none
+      }
+
+      buttonLabel {
+        contents: "Change to Starter"
+      }
+    }
+
+    planState = text : styles.controlLabel {
+      display: .none,
+      contents: "Your plan"
+    }
+  }
+}
+
+// The plan the workspace is on.
+export currentPlanRow = frame : planRow {
+  left: 0px,
+  top: 160px,
+  fill[0].color: colors.state.selected,
+
+  planAction {
+    switchPlan {
+      display: .none
+    }
+
+    planState {
+      display: .visible
+    }
+  }
+
+  planName {
+    cellValue {
+      contents: "Growth"
+    }
+  }
+
+  monthCredits {
+    cellValue {
+      contents: "10,000"
+    }
+  }
+
+  monthPrice {
+    cellValue {
+      contents: "$149"
+    }
+  }
+
+  extraPrice {
+    cellValue {
+      contents: "$18"
+    }
+  }
+}
+
+export invoiceHeader = frame {
+  left: 1000px,
+  top: 0px,
+  layout: {stack: {}},
+  children: [dateHead, whatHead, amountHead, fileHead],
+
+  dateHead = frame : headers.columnHeader {
+    width: 200px,
+
+    columnTitle {
+      columnName {
+        contents: "Date"
+      }
+    }
+  }
+
+  whatHead = frame : headers.columnHeader {
+    width: 304px,
+
+    columnTitle {
+      columnName {
+        contents: "For"
+      }
+    }
+  }
+
+  amountHead = frame : headers.columnHeader {
+    width: 176px,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Paid"
+      }
+    }
+  }
+
+  fileHead = frame : headers.columnHeader {
+    width: 200px,
+    border[0].sides: .bottom,
+
+    columnTitle {
+      columnName {
+        contents: "Invoice"
+      }
+    }
+  }
+}
+
+// A payment, with the invoice to download.
+export invoiceRow = frame {
+  left: 1000px,
+  top: 80px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [paidOn, paidFor, paidAmount, invoiceFile],
+
+  paidOn = frame : cells.leadCell {
+    width: 200px,
+
+    cellValue {
+      contents: "1 Dec 2026"
+    }
+  }
+
+  paidFor = frame : cells.leadCell {
+    width: 304px,
+
+    cellValue {
+      contents: "Growth, December"
+    }
+  }
+
+  paidAmount = frame : cells.leadCell {
+    width: 176px,
+    layout.stack.justify-content: .end,
+
+    cellValue {
+      contents: "$149.00"
+    }
+  }
+
+  invoiceFile = frame : cells.leadCell {
+    width: 200px,
+    border[0].sides: .bottom,
+
+    cellValue {
+      contents: "Download",
+      font-style: "Medium",
+      underline: .single
+    }
+  }
+}

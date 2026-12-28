@@ -1,0 +1,227 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/pause.svg" as pauseIcon
+import "design/assets/icons/cross.svg" as crossIcon
+import "design/components/nav-item.elyx" as navItems
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/components/run-row.elyx" as rows
+import "design/blocks/run-panel.elyx" as panels
+
+// Every past run in the workspace, newest first.
+export runHistory = frame {
+  doc: "Run history. The first run is open, so its results and its credits are on the right. A paused run can be resumed. An ended one cannot.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.sideNav {
+    navTop {
+      places {
+        @with-variant(navItems.currentNavItem)
+        runs {}
+
+        lists {
+          fill[0].color: colors.color.paper,
+
+          navIcon {
+            fill[0].color: colors.color.ink-soft
+          }
+
+          navLabel {
+            font-style: "Regular"
+          }
+        }
+      }
+    }
+  }
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, content],
+
+    titleBar = frame {
+      width: 100%,
+      height: lengths.size.title-bar,
+      layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+      padding: [0px, lengths.space.l],
+      children: [pageTitle, runCount],
+
+      pageTitle = text : styles.itemTitle {
+        contents: "Run history",
+        font-size: 18,
+        line-height: 0
+      }
+
+      runCount = text : styles.denseCell {
+        contents: "5 runs",
+        fill[0].color: colors.color.ink-soft
+      }
+    }
+
+    content = frame {
+      width: 100%,
+      height: 840px,
+      layout: {stack: {}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [runTable, runDetails],
+
+      runTable = frame {
+        width: 892px,
+        layout: {stack: {direction: .column}},
+        children: [header, run1, run2, run3, run4, run5],
+
+        header = frame : rows.runHeader {}
+
+        run1 = frame : rows.selectedRunRow {}
+
+        run2 = frame : rows.runRow {
+          status {
+            runState {
+              mark {
+                markIcon {
+                  contents: pauseIcon
+                }
+              }
+
+              badgeLabel {
+                contents: "Paused"
+              }
+            }
+          }
+
+          cost {
+            cellValue {
+              contents: "310"
+            }
+          }
+
+          leads {
+            cellValue {
+              contents: "64 of 120"
+            }
+          }
+
+          column {
+            cellValue {
+              contents: "Phone"
+            }
+          }
+
+          started {
+            cellValue {
+              contents: "22 Dec, 11:32"
+            }
+          }
+        }
+
+        run3 = frame : rows.runRow {
+          status {
+            runState {
+              mark {
+                markIcon {
+                  contents: crossIcon
+                }
+              }
+
+              badgeLabel {
+                contents: "Ended"
+              }
+            }
+          }
+
+          cost {
+            cellValue {
+              contents: "1,000"
+            }
+          }
+
+          leads {
+            cellValue {
+              contents: "210 of 400"
+            }
+          }
+
+          listName {
+            cellValue {
+              contents: "Freight buyers"
+            }
+          }
+
+          started {
+            cellValue {
+              contents: "19 Dec, 09:48"
+            }
+          }
+        }
+
+        run4 = frame : rows.runRow {
+          cost {
+            cellValue {
+              contents: "642"
+            }
+          }
+
+          leads {
+            cellValue {
+              contents: "86"
+            }
+          }
+
+          column {
+            cellValue {
+              contents: "Phone"
+            }
+          }
+
+          listName {
+            cellValue {
+              contents: "Trade show contacts"
+            }
+          }
+
+          started {
+            cellValue {
+              contents: "12 Dec, 10:20"
+            }
+          }
+        }
+
+        run5 = frame : rows.runRow {
+          cost {
+            cellValue {
+              contents: "430"
+            }
+          }
+
+          leads {
+            cellValue {
+              contents: "86"
+            }
+          }
+
+          listName {
+            cellValue {
+              contents: "Trade show contacts"
+            }
+          }
+
+          started {
+            cellValue {
+              contents: "12 Dec, 10:02"
+            }
+          }
+        }
+      }
+
+      runDetails = frame : panels.runPanel {}
+    }
+  }
+}

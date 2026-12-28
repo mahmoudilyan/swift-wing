@@ -1,0 +1,123 @@
+import "design/tokens/colors.elyx" as colors
+import "design/assets/icons/pause.svg" as pauseIcon
+import "design/assets/icons/cross.svg" as endedIcon
+import "design/components/phone-parts.elyx" as phones
+
+// Run history at phone width.
+export phoneRuns = frame {
+  doc: "Run history on a phone, newest first. A paused run can be resumed from its own page.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [topBar, runRows, places],
+
+  topBar = frame : phones.phoneBar {
+    barAction {
+      display: .none
+    }
+
+    barNames {
+      barTitle {
+        contents: "Run history"
+      }
+    }
+  }
+
+  runRows = frame {
+    width: 390px,
+    height: 724px,
+    layout: {stack: {direction: .column}},
+    overflow: .scroll,
+    children: [run1, run2, run3, run4, run5],
+
+    run1 = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Work email, Clinic owners"
+        }
+
+        rowNote {
+          contents: "23 Dec, 120 leads, 587 credits"
+        }
+      }
+    }
+
+    run2 = frame : phones.phoneRow {
+      rowWords {
+        rowState {
+          mark {
+            markIcon {
+              contents: pauseIcon
+            }
+          }
+
+          badgeLabel {
+            contents: "Paused"
+          }
+        }
+
+        rowTitle {
+          contents: "Phone, Clinic owners"
+        }
+
+        rowNote {
+          contents: "22 Dec, 64 of 120 leads, 310 credits"
+        }
+      }
+    }
+
+    run3 = frame : phones.phoneRow {
+      rowWords {
+        rowState {
+          mark {
+            markIcon {
+              contents: endedIcon
+            }
+          }
+
+          badgeLabel {
+            contents: "Ended"
+          }
+        }
+
+        rowTitle {
+          contents: "Work email, Freight buyers"
+        }
+
+        rowNote {
+          contents: "19 Dec, 210 of 400 leads, 1,000 credits"
+        }
+      }
+    }
+
+    run4 = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Phone, Trade show contacts"
+        }
+
+        rowNote {
+          contents: "12 Dec, 86 leads, 642 credits"
+        }
+      }
+    }
+
+    run5 = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Work email, Trade show contacts"
+        }
+
+        rowNote {
+          contents: "12 Dec, 86 leads, 430 credits"
+        }
+      }
+    }
+  }
+
+  places = frame : phones.runsPhoneTabs {}
+}

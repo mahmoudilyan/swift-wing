@@ -1,0 +1,54 @@
+import "design/tokens/colors.elyx" as colors
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/blocks/page-bar.elyx" as bars
+import "design/blocks/list-query.elyx" as queries
+import "design/blocks/list-preview.elyx" as previews
+
+// Builds a list from rules. The switch at the top picks between new people and the leads you already have.
+export newList = frame {
+  doc: "New list from a search. Rules on the left, the people they match on the right. Groups let a rule be one of several. The count changes with every edit, and nothing costs a credit until the list is created.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.sideNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, builder],
+
+    titleBar = frame : bars.innerPageBar {
+      pageActions {
+        secondAction {
+          display: .none
+        }
+
+        mainAction {
+          display: .none
+        }
+
+        quietAction {
+          display: .visible
+        }
+      }
+    }
+
+    builder = frame {
+      width: 100%,
+      height: 840px,
+      layout: {stack: {}},
+      children: [query, preview],
+
+      query = frame : queries.peopleQuery {}
+
+      preview = frame : previews.listPreview {}
+    }
+  }
+}

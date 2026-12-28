@@ -1,0 +1,46 @@
+import "design/screens/sign-in.elyx" as signIns
+
+// Making an account. The workspace is made with it, and opens on an empty Lists page.
+export signUp = frame : signIns.signIn {
+  doc: "Sign up. Ends on an empty Lists page with the plan's first credits in place.",
+  left: 0px,
+  top: 0px,
+
+  formSide {
+    authForm {
+      authTitle {
+        contents: "Create your account"
+      }
+
+      continueAction {
+        buttonLabel {
+          contents: "Create account"
+        }
+      }
+
+      otherWay {
+        otherQuestion {
+          contents: "Have an account?"
+        }
+
+        otherLink {
+          contents: "Sign in"
+        }
+      }
+
+      nameField {
+        display: .visible
+      }
+
+      passwordField {
+        fieldNote {
+          display: .visible
+        }
+      }
+    }
+
+    authNote {
+      contents: "By creating an account you accept the terms and the privacy policy."
+    }
+  }
+}

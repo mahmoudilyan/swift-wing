@@ -1,0 +1,53 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/chevron-down.svg" as chevronIcon
+
+@variants(nightSelectField)
+export selectField = frame {
+  left: 0px,
+  top: 0px,
+  width: 208px,
+  height: lengths.size.control,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: lengths.space.s
+    }
+  },
+  fill: colors.color.paper,
+  border: colors.color.rule,
+  corner-radius: lengths.radius.control,
+  padding: [0px, lengths.space.m],
+  children: [selectedValue, menuIcon],
+
+  selectedValue = text : styles.denseCell {
+    contents: "No match or unverified"
+  }
+
+  menuIcon = asset {
+    width: lengths.size.icon,
+    height: lengths.size.icon,
+    fill: colors.color.ink-soft,
+    contents: chevronIcon
+  }
+}
+
+// For night backgrounds, beside nightToolbarButton.
+export nightSelectField = frame : selectField {
+  left: 0px,
+  top: 64px,
+  width: 232px,
+  border[0].color: colors.color.night-line,
+  fill[0].color: colors.color.night-raised,
+
+  selectedValue {
+    fill[0].color: colors.color.paper,
+    contents: "Ruth Okafor, ospreytile.co"
+  }
+
+  menuIcon {
+    fill[0].color: colors.color.on-night-soft
+  }
+}

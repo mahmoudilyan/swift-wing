@@ -10,7 +10,7 @@ setup('save a signed-in session', async ({ page }) => {
   await clerkSetup();
   await page.goto('/');
   await clerk.signIn({ page, emailAddress: 'swiftwing+clerk_test@example.com' });
-  await page.goto('/tables');
-  await expect(page.getByRole('heading', { level: 1, name: 'Tables' })).toBeVisible();
+  await page.goto('/lists');
+  await expect(page).toHaveURL('/lists');
   await page.context().storageState({ path: signedInState });
 });

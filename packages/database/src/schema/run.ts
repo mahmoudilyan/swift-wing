@@ -175,6 +175,7 @@ export const lookups = pgTable(
     usageMonth: date().notNull(),
     tokenFingerprint: text().notNull(),
     sendCount: integer().notNull().default(0),
+    unansweredSends: integer().notNull().default(0),
     sentAt: instant(),
     rateLimitedUntil: instant(),
     reservedMicros: micros().notNull(),
@@ -191,6 +192,7 @@ export const lookups = pgTable(
   (t) => [
     unique().on(t.runId, t.id),
     unique().on(t.runId, t.endpointId, t.inputHash, t.pass),
+    index().on(t.ownerRowId),
     index('lookups_open')
       .on(t.runId)
       .where(sql`${t.status} in ('waiting', 'in_progress')`),
@@ -198,6 +200,7 @@ export const lookups = pgTable(
       'lookups_reserved',
       sql`${t.reservedMicros} >= 0 and (${t.status} = 'in_progress' or ${t.reservedMicros} = 0)`,
     ),
+    check('lookups_unanswered', sql`${t.unansweredSends} >= 0`),
     check('lookups_cost', sql`${t.costMicros} >= 0`),
     check(
       'lookups_settled',

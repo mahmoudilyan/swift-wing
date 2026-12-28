@@ -1,11 +1,12 @@
+import { emptyLeadView } from '@swift-wing/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
   changeRunStatus,
   editCell,
-  findSheetPage,
   listAttempts,
   listEnrichedCells,
+  listLeads,
   listRunCells,
   saveAttemptOutcome,
   saveCellResult,
@@ -239,8 +240,9 @@ test('a typed value always wins', async () => {
     ]),
   );
 
-  const sheet = await findSheetPage(database, { workspaceId, sheetId, page: 1, pageSize: 20 });
-  expect(sheet?.rows.map((row) => row.values['1'])).toEqual(rowIds.map(() => 'typed'));
+  const list = { workspaceId, sheetId, view: emptyLeadView, offset: 0, limit: 20 };
+  const page = await listLeads(database, list);
+  expect(page?.leads.map(({ values }) => values['1'])).toEqual(rowIds.map(() => 'typed'));
 });
 
 test('a result that waited for an edit keeps the edit', async () => {

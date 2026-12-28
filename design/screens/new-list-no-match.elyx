@@ -1,0 +1,101 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/blocks/list-preview.elyx" as previews
+import "design/screens/new-list.elyx" as newLists
+
+// The rules match nobody. It names the rule to blame, so nobody has to guess.
+export newListNoMatch = frame : newLists.newList {
+  doc: "New list when nothing matches. Swiftwing tries the query without each rule, marks the one that shuts everybody out, and says how many people come back without it.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    builder {
+      preview {
+        createPart {
+          createLine {
+            @with-variant(buttons.disabledPrimaryButton)
+            createList {}
+
+            createCost {
+              costNote {
+                contents: "There is nobody to add yet."
+              }
+
+              costTotal {
+                contents: "No credits"
+              }
+            }
+          }
+        }
+
+        matches {
+          overrides: [
+            insert(advice, after = previews.listPreview.matches.matchCount)
+          ],
+
+          people {
+            display: .none
+          }
+
+          matchCount {
+            countWords {
+              contents: "people match"
+            }
+
+            countNumber {
+              contents: "0"
+            }
+          }
+        }
+      }
+
+      query {
+        rulesPart {
+          rule3 {
+            ruleValue {
+              border[0].color: colors.status.failed,
+
+              ruleText {
+                contents: "20,000 to 50,000 people"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  advice = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    border: {color: colors.color.rule-soft, sides: .top},
+    padding: lengths.space.m,
+    children: [adviceTitle, adviceText, adviceAction],
+
+    adviceTitle = text : styles.itemTitle {
+      contents: "Company size leaves nobody",
+      font-size: 18,
+      line-height: 0
+    }
+
+    adviceText = text : styles.denseCell {
+      width: 440px,
+      contents: "Without that rule, 214 people match. Take it out, or try a smaller size.",
+      line-height: 1.5,
+      fill[0].color: colors.color.ink-soft
+    }
+
+    adviceAction = frame : buttons.toolbarButton {
+      buttonIcon {
+        display: .none
+      }
+
+      buttonLabel {
+        contents: "Take out Company size"
+      }
+    }
+  }
+}

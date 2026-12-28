@@ -1,0 +1,216 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/nav-item.elyx" as navItems
+import "design/components/brand.elyx" as brands
+import "design/assets/icons/lists.svg" as listsIcon
+import "design/assets/icons/history.svg" as historyIcon
+import "design/assets/icons/settings.svg" as settingsIcon
+import "design/assets/icons/account.svg" as accountIcon
+import "design/components/meter.elyx" as meters
+import "design/assets/icons/workflow.svg" as workflowIcon
+import "design/assets/icons/ads.svg" as adsIcon
+
+// Navigation on the left of the app: the places in it at the top, then the credits left this month, settings and your account. This base is on Lists.
+@variants(workflowsNav, adsNav, runsNav, settingsNav, newWorkspaceNav)
+export sideNav = frame {
+  left: 0px,
+  top: 0px,
+  width: lengths.size.side-nav,
+  height: 900px,
+  layout: {stack: {direction: .column, justify-content: .space-between}},
+  fill: colors.color.paper,
+  border: {color: colors.color.rule-soft, sides: .right},
+  padding: [0px, lengths.space.m, lengths.space.m],
+  children: [navTop, navBottom],
+
+  navTop = frame {
+    width: 100%,
+    layout: {stack: {direction: .column}},
+    children: [brandLine, places],
+
+    brandLine = frame {
+      width: 100%,
+      height: lengths.size.title-bar,
+      layout: {stack: {align-items: .center}},
+      padding: [0px, lengths.space.xs],
+      children: navBrand,
+
+      navBrand = frame : brands.inkBrand {}
+    }
+
+    places = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+      children: [lists, workflows, ads, runs],
+
+      lists = frame : navItems.currentNavItem {
+        navIcon {
+          contents: listsIcon
+        }
+
+        navLabel {
+          contents: "Lists"
+        }
+      }
+
+      runs = frame : navItems.navItem {
+        navIcon {
+          contents: historyIcon
+        }
+
+        navLabel {
+          contents: "Run history"
+        }
+      }
+    }
+  }
+
+  navBottom = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+    children: [creditsLeft, settings, account],
+
+    settings = frame : navItems.navItem {
+      navIcon {
+        contents: settingsIcon
+      }
+
+      navLabel {
+        contents: "Settings"
+      }
+    }
+
+    account = frame : navItems.navItem {
+      navIcon {
+        contents: accountIcon
+      }
+
+      navLabel {
+        contents: "Ines Falk"
+      }
+    }
+  }
+
+  workflows = frame : navItems.navItem {
+    navIcon {
+      contents: workflowIcon
+    }
+
+    navLabel {
+      contents: "Workflows"
+    }
+  }
+
+  ads = frame : navItems.navItem {
+    navIcon {
+      contents: adsIcon
+    }
+
+    navLabel {
+      contents: "Ads"
+    }
+  }
+
+  creditsLeft = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    padding: [lengths.space.s, lengths.space.s, lengths.space.m],
+    children: [creditsLabel, creditsMeter],
+
+    creditsLabel = text : styles.denseNote {
+      contents: "4,347 credits left"
+    }
+
+    creditsMeter = frame : meters.meter {
+      width: 100%,
+
+      meterFill {
+        width: 43%
+      }
+    }
+  }
+}
+
+// Workflows is the place you are in.
+export workflowsNav = frame : sideNav {
+  left: 280px,
+  top: 0px,
+
+  navTop {
+    places {
+      @with-variant(navItems.currentNavItem)
+      workflows {}
+
+      @with-variant(navItems.navItem)
+      lists {}
+    }
+  }
+}
+
+export adsNav = frame : sideNav {
+  left: 560px,
+  top: 0px,
+
+  navTop {
+    places {
+      @with-variant(navItems.currentNavItem)
+      ads {}
+
+      @with-variant(navItems.navItem)
+      lists {}
+    }
+  }
+}
+
+export runsNav = frame : sideNav {
+  left: 840px,
+  top: 0px,
+
+  navTop {
+    places {
+      @with-variant(navItems.currentNavItem)
+      runs {}
+
+      @with-variant(navItems.navItem)
+      lists {}
+    }
+  }
+}
+
+export settingsNav = frame : sideNav {
+  left: 1120px,
+  top: 0px,
+
+  navBottom {
+    @with-variant(navItems.currentNavItem)
+    settings {}
+  }
+
+  navTop {
+    places {
+      @with-variant(navItems.navItem)
+      lists {}
+    }
+  }
+}
+
+// No list, run or lookup yet, so nothing is spent.
+export newWorkspaceNav = frame : sideNav {
+  left: 1400px,
+  top: 0px,
+
+  navBottom {
+    creditsLeft {
+      creditsMeter {
+        meterFill {
+          width: 100%
+        }
+      }
+
+      creditsLabel {
+        contents: "10,000 credits left"
+      }
+    }
+  }
+}

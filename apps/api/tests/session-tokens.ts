@@ -16,6 +16,8 @@ type TokenOptions = {
   key?: typeof privateKey;
   lifetime?: number;
   organizationId?: string;
+  role?: 'admin' | 'member';
+  userId?: string;
 };
 
 function encode(value: object) {
@@ -26,6 +28,8 @@ export function createToken({
   key = privateKey,
   lifetime = 60,
   organizationId,
+  role = 'admin',
+  userId = 'user_example',
 }: TokenOptions = {}) {
   const now = Math.floor(Date.now() / 1000);
   const header = encode({
@@ -40,9 +44,9 @@ export function createToken({
     iss: 'https://clerk.example.com',
     nbf: now - 120,
     sid: 'sess_example',
-    sub: 'user_example',
+    sub: userId,
     v: 2,
-    ...(organizationId === undefined ? {} : { o: { id: organizationId, rol: 'admin' } }),
+    ...(organizationId === undefined ? {} : { o: { id: organizationId, rol: role } }),
   });
   const signature = sign('sha256', Buffer.from(`${header}.${payload}`), key).toString('base64url');
   return `${header}.${payload}.${signature}`;

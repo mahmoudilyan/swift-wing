@@ -1,0 +1,58 @@
+import { CrumbLink, Page, PageBar, TabLink, TabLinks } from '@swift-wing/ui';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
+import classes from './settings-page.module.css';
+
+const places = [
+  { address: '/settings', name: 'Workspace', phoneTitle: 'Workspace settings' },
+  { address: '/settings/plan', name: 'Plan and credits', phoneTitle: 'Plan and invoices' },
+  {
+    address: '/settings/connected-accounts',
+    name: 'Connected accounts',
+    phoneTitle: 'Connected accounts',
+  },
+] as const;
+
+type SettingsPageProps = {
+  address: (typeof places)[number]['address'];
+  children: ReactNode;
+  actions?: ReactNode;
+  message?: ReactNode;
+  problem?: ReactNode;
+};
+
+export function SettingsPage({ address, actions, children, message, problem }: SettingsPageProps) {
+  const place = places.find((candidate) => candidate.address === address);
+  return (
+    <Page>
+      <PageBar
+        title="Settings"
+        phoneTitle={place?.phoneTitle}
+        phoneParent={
+          <CrumbLink component={Link} to="/more">
+            More
+          </CrumbLink>
+        }
+        actions={actions}
+      />
+      <div className={classes['tabs']}>
+        <TabLinks label="Settings">
+          {places.map(({ address: to, name }) => (
+            <TabLink key={to} component={Link} to={to} isCurrent={to === address}>
+              {name}
+            </TabLink>
+          ))}
+        </TabLinks>
+      </div>
+      <div className={classes['messages']}>
+        <div role="status">{message}</div>
+        {problem}
+      </div>
+      {children}
+    </Page>
+  );
+}
+
+export function SettingsParts({ children }: { children: ReactNode }) {
+  return <div className={classes['parts']}>{children}</div>;
+}

@@ -8,18 +8,24 @@
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
     "dev": "node --env-file-if-exists=.env --watch src/main.ts",
+    "resume-paused": "node --env-file-if-exists=.env src/resume-paused.ts",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@swift-wing/database": "workspace:*",
+    "@swift-wing/enrichment": "workspace:*",
     "@swift-wing/shared": "workspace:*",
     "@swift-wing/workflows": "workspace:*",
+    "@temporalio/activity": "catalog:",
+    "@temporalio/client": "catalog:",
     "@temporalio/worker": "catalog:",
     "long": "catalog:",
     "protobufjs": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@swift-wing/database-testing": "workspace:*",
     "@temporalio/testing": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",

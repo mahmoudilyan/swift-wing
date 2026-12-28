@@ -1,0 +1,29 @@
+.root {
+  position: relative;
+  display: flex;
+  flex: 0 1 6rem;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 6rem;
+  height: 1.875rem;
+}
+
+.root[data-result='missed'] {
+  background-color: var(--sw-color-sky-line);
+  color: var(--sw-color-miss);
+}
+
+.root[data-result='matched'] {
+  background-color: var(--sw-color-dusk);
+  color: var(--sw-color-ink);
+}
+
+.root[data-result='skipped'] {
+  border: 1.5px solid var(--sw-color-rule);
+}
+
+.root[data-result='asking'] {
+  border: 3px solid var(--sw-color-dusk);
+  background-color: var(--sw-color-dusk-pale);
+}
