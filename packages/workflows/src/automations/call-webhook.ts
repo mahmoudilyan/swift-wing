@@ -1,10 +1,20 @@
 import { createSigningSecret, postWebhook, signWebhook } from '@swift-wing/connections';
 import type { ClaimedStep } from '@swift-wing/database';
+import { describeHit } from '@swift-wing/shared';
 import type { AutomationTools } from './automation-tools.ts';
 import { delivered, refused } from './delivery.ts';
 import type { Delivery } from './delivery.ts';
 
-function writeWebhookBody({ lead, list, sendId, workflow }: ClaimedStep) {
+function describeSignal({ facts, happenedAt, id, name }: NonNullable<ClaimedStep['signal']>) {
+  const { kind, ...details } = facts;
+  return {
+    ...{ id, name, kind, details },
+    description: describeHit(facts),
+    happened_at: happenedAt.toISOString(),
+  };
+}
+
+function writeWebhookBody({ lead, list, sendId, signal, workflow }: ClaimedStep) {
   const { columnsByName, facts, rowId } = lead;
   return JSON.stringify({
     id: sendId,
@@ -16,6 +26,7 @@ function writeWebhookBody({ lead, list, sendId, workflow }: ClaimedStep) {
       columns: columnsByName,
       email_verified: facts.isEmailVerified,
     },
+    ...(signal === null ? {} : { signal: describeSignal(signal) }),
   });
 }
 

@@ -1,8 +1,11 @@
 import { findStep } from '@swift-wing/shared';
-import type { Platform, WorkflowStep } from '@swift-wing/shared';
+import type { Platform, SignalFacts, WorkflowStep } from '@swift-wing/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
+  signalHits,
+  trackedSignals,
+  workflowBatches,
   workflows,
   workflowSends,
   workflowStepResults,
@@ -37,6 +40,8 @@ export type SendAnswer =
       remoteId?: string;
     };
 
+export type StepSignal = { id: string; name: string; happenedAt: Date; facts: SignalFacts };
+
 export type ClaimedStep = {
   kind: 'send';
   sendId: string;
@@ -45,6 +50,7 @@ export type ClaimedStep = {
   workflow: { id: string; name: string };
   list: { id: string; name: string };
   lead: WorkflowLead;
+  signal: StepSignal | null;
 };
 
 export const sent: Verdict = { kind: 'pass', outcome: 'sent' };
@@ -162,6 +168,21 @@ function isSendingStep(step: WorkflowStep): step is SendingStep {
   return ['send_to_hubspot', 'post_to_slack', 'call_webhook'].includes(step.type);
 }
 
+async function findSignal(transaction: Transaction, batchId: string): Promise<StepSignal | null> {
+  const [signal] = await transaction
+    .select({
+      id: trackedSignals.id,
+      name: trackedSignals.name,
+      happenedAt: signalHits.happenedAt,
+      facts: signalHits.facts,
+    })
+    .from(workflowBatches)
+    .innerJoin(signalHits, eq(signalHits.eventId, workflowBatches.eventId))
+    .innerJoin(trackedSignals, eq(trackedSignals.id, signalHits.signalId))
+    .where(eq(workflowBatches.id, batchId));
+  return signal ?? null;
+}
+
 export function claimSend(
   database: Database,
   { stepResultId, ...options }: SendOptions & { stepResultId: string },
@@ -200,6 +221,7 @@ export function claimSend(
       workspaceId: enrollment.workspaceId,
       workflow: { id: enrollment.workflowId, name },
       list: { id: found.list.id, name: found.list.name },
+      signal: await findSignal(transaction, enrollment.batchId),
     };
   });
 }
