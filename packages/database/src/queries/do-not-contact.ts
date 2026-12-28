@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createLeadKeyIndex, leadKeys, strongKeyKinds } from '@swift-wing/shared';
+import { companyKeys, createLeadKeyIndex, leadKeys, strongKeyKinds } from '@swift-wing/shared';
 import type { LeadKey } from '@swift-wing/shared';
 import { and, countDistinct, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
@@ -181,7 +181,9 @@ export async function addLeadsToDoNotContact(
   const fieldKeys = readFieldKeys(columns);
   let total = 0;
   for (const { id, values } of rows) {
-    const keys = [...leadKeys(readLeadValues(values, fieldKeys)), ...strongKeysOf(id)];
+    const lead = readLeadValues(values, fieldKeys);
+    const ownKeys = lead.name === null && lead.linkedin_url === null ? companyKeys(lead) : [];
+    const keys = [...leadKeys(lead), ...ownKeys, ...strongKeysOf(id)];
     const isAdded = await addToDoNotContact(database, { workspaceId, leadKeys: keys });
     total += isAdded ? 1 : 0;
   }

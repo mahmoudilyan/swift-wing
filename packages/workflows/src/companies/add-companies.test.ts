@@ -1,0 +1,308 @@
+import { randomUUID } from 'node:crypto';
+import {
+  findCredits,
+  findListBuild,
+  readListBuild,
+  startListBuild,
+  usageMonth,
+} from '@swift-wing/database';
+import type { NewListBuild } from '@swift-wing/database';
+import { companySearchId, createTregClient } from '@swift-wing/enrichment/treg';
+import {
+  createFakeTreg,
+  createSampleSiteCheck,
+  sampleStores,
+} from '@swift-wing/enrichment/fake-treg';
+import { gulfCountries } from '@swift-wing/shared';
+import type { CheckSite, CompanyQuery } from '@swift-wing/shared';
+import { TestWorkflowEnvironment } from '@temporalio/testing';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import {
+  createListWorkers,
+  createWorkspace,
+  importList,
+  listValues,
+  openDatabase,
+  readHistory,
+} from '../../tests/open-lists.ts';
+import { listBuild } from '../workflows.ts';
+
+const database = await openDatabase();
+let environment: TestWorkflowEnvironment;
+
+beforeAll(async () => {
+  environment = await TestWorkflowEnvironment.createTimeSkipping();
+});
+
+afterAll(async () => {
+  await environment.teardown();
+});
+
+const gulfStores: CompanyQuery = {
+  technologies: ['salla', 'zid'],
+  without: [],
+  match: 'any',
+  countries: [...gulfCountries].toSorted(),
+  includeUnknownCountry: true,
+  seenWithinDays: 180,
+  contact: 'any',
+};
+const gulfNames = new Set([
+  'Saudi Arabia',
+  'United Arab Emirates',
+  'Kuwait',
+  'Qatar',
+  'Bahrain',
+  'Oman',
+]);
+const storesByDomain = new Map(sampleStores.map((store) => [store.domain, store]));
+
+function openSource() {
+  const token = 'test-token';
+  let time = Date.now();
+  const now = () => new Date((time += 10));
+  const treg = createFakeTreg({ token, now });
+  const client = createTregClient({
+    url: 'https://treg.example',
+    token,
+    now,
+    fetch: treg.handle,
+    log: () => undefined,
+  });
+  const checkSite = vi.fn<CheckSite>(createSampleSiteCheck(() => new Date()));
+  const dataSource = { mode: 'sample' as const, treg: client, tokenFingerprint: 'test' };
+  return { treg, checkSite, dataSource };
+}
+
+type Source = ReturnType<typeof openSource>;
+type Changes = {
+  workspaceId?: string;
+  companyCount?: number;
+  query?: Partial<CompanyQuery>;
+};
+
+async function start({ query, companyCount = 60, ...changes }: Changes = {}) {
+  const workspaceId = changes.workspaceId ?? (await createWorkspace(database, 5_000_000));
+  const request: NewListBuild = {
+    workspaceId,
+    requestId: randomUUID(),
+    destination: { name: 'Stores' },
+    query: { ...gulfStores, ...query },
+    leaveOutKnown: true,
+    leaveOutDoNotContact: true,
+    companyCount,
+    at: new Date(),
+  };
+  const result = await startListBuild(database, request);
+  if (result.status !== 'started') {
+    throw new Error(result.status);
+  }
+  const { buildId, listId } = result;
+  return { workspaceId, buildId, listId, workflowId: `list-build-${buildId}` };
+}
+
+type Started = Awaited<ReturnType<typeof start>>;
+
+async function run(source: Source, started: Started, workflowIds = [started.workflowId]) {
+  const { runUntil } = await createListWorkers(environment, {
+    database,
+    dataSource: source.dataSource,
+    checkSite: source.checkSite,
+    signalWithStart: () => Promise.resolve(true),
+  });
+  await runUntil(async () => {
+    for (const workflowId of workflowIds) {
+      await environment.client.workflow.execute(listBuild, {
+        args: [started.buildId],
+        taskQueue: 'people-search',
+        workflowId,
+      });
+    }
+  });
+}
+
+async function readState({ workspaceId, buildId, listId }: Started) {
+  const read = (columnName: string) => listValues(database, { workspaceId, listId, columnName });
+  const [build, credits, progress, domains, countries, checked] = await Promise.all([
+    readListBuild(database, buildId),
+    findCredits(database, { workspaceId, month: usageMonth(new Date()) }),
+    findListBuild(database, { workspaceId, sheetId: listId }),
+    read('Company domain'),
+    read('Country'),
+    read('Checked'),
+  ]);
+  return { build, credits, progress, domains, countries, checked };
+}
+
+test('adds each store once, never one that is gone, and charges only for the added ones', async () => {
+  const source = openSource();
+  const started = await start();
+
+  await run(source, started);
+
+  const { build, credits, progress, domains, countries } = await readState(started);
+  expect(build?.status).toBe('finished');
+  expect(domains).toHaveLength(60);
+  expect(new Set(domains.map((domain) => domain.replace(/^www\./, ''))).size).toBe(60);
+  expect(domains.map((domain) => storesByDomain.get(domain)?.state)).not.toContain('gone');
+  expect(countries.every((name) => name === '' || gulfNames.has(name))).toBe(true);
+  expect(countries).toContain('');
+  expect(credits).toMatchObject({ spentMicros: 120_000, reservedMicros: 0 });
+  expect(progress?.companies?.goneCount).toBeGreaterThan(0);
+  expect(progress?.companies?.checkedCount).toBe(source.checkSite.mock.calls.length);
+  const history = await readHistory(environment, started.workflowId);
+  for (const text of [domains[0] ?? 'nothing', 'salla', 'dataforseo', '+966']) {
+    expect(history).not.toContain(text);
+  }
+});
+
+test('says which stores could not be confirmed', async () => {
+  const started = await start({ companyCount: 200 });
+
+  await run(openSource(), started);
+
+  const { checked, progress, domains } = await readState(started);
+  const unconfirmed = domains.filter((domain) => storesByDomain.get(domain)?.state === 'blocked');
+  expect(unconfirmed.length).toBeGreaterThan(0);
+  expect(checked.filter((value) => value === 'Not confirmed')).toHaveLength(unconfirmed.length);
+  expect(progress?.companies?.unconfirmedCount).toBe(unconfirmed.length);
+});
+
+test('adds only stores with a known country when asked to', async () => {
+  const source = openSource();
+  const started = await start({ companyCount: 30, query: { includeUnknownCountry: false } });
+
+  await run(source, started);
+
+  const { countries } = await readState(started);
+  expect(countries).toHaveLength(30);
+  expect(countries.every((name) => gulfNames.has(name))).toBe(true);
+});
+
+test('leaves out stores with a tool that is not wanted or without the contact', async () => {
+  const started = await start({
+    companyCount: 20,
+    query: { technologies: ['salla'], without: ['tabby'], contact: 'phone' },
+  });
+
+  await run(openSource(), started);
+
+  const { domains, progress } = await readState(started);
+  expect(domains).toHaveLength(20);
+  for (const domain of domains) {
+    expect(storesByDomain.get(domain)?.technologies).not.toContain('tabby');
+    expect(storesByDomain.get(domain)?.phone).not.toBeNull();
+  }
+  expect(progress?.companies?.unfitCount).toBeGreaterThan(0);
+});
+
+test('checks and pays for no store that is known already', async () => {
+  const first = await start({ companyCount: 10 });
+  await run(openSource(), first);
+  const { domains: known } = await readState(first);
+  const workspaceId = await createWorkspace(database, 5_000_000);
+  await importList(database, {
+    workspaceId,
+    fields: ['company', 'company_domain'],
+    rows: known.map((domain) => ['Known store', domain]),
+  });
+  const source = openSource();
+  const second = await start({ workspaceId, companyCount: 10 });
+
+  await run(source, second);
+
+  const { domains, progress } = await readState(second);
+  expect(domains).toHaveLength(10);
+  expect(domains.filter((domain) => known.includes(domain))).toEqual([]);
+  expect(source.checkSite.mock.calls.filter(([domain]) => known.includes(domain))).toEqual([]);
+  expect(progress?.companies?.knownCount).toBeGreaterThanOrEqual(10);
+});
+
+test('gives back the credits of the stores that do not exist', async () => {
+  const started = await start({ companyCount: 500, query: { technologies: ['zid'] } });
+
+  await run(openSource(), started);
+
+  const { build, credits, domains } = await readState(started);
+  expect(build?.status).toBe('finished');
+  expect(domains.length).toBeLessThan(500);
+  expect(credits).toMatchObject({ spentMicros: domains.length * 2000, reservedMicros: 0 });
+});
+
+test('neither pays nor adds twice when a page is run again', async () => {
+  const source = openSource();
+  source.treg.script(companySearchId, [{ kind: 'answer_then_drop' }]);
+  const started = await start();
+
+  await run(source, started, [started.workflowId, `again-${started.buildId}`]);
+
+  const { credits, domains } = await readState(started);
+  expect(domains).toHaveLength(60);
+  expect(credits).toMatchObject({ spentMicros: 120_000, reservedMicros: 0 });
+});
+
+test('keeps and charges what was added when the source fails in the middle', async () => {
+  const source = openSource();
+  const refusal = {
+    kind: 'refusal' as const,
+    status: 429,
+    code: 'provider_rate_limited',
+    retryAfterSeconds: 300,
+  };
+  const started = await start({ companyCount: 300 });
+  source.checkSite.mockImplementationOnce((domain) => {
+    source.treg.script(
+      companySearchId,
+      Array.from({ length: 1000 }, () => refusal),
+    );
+    return createSampleSiteCheck(() => new Date())(domain);
+  });
+
+  await run(source, started);
+
+  const { build, credits, domains } = await readState(started);
+  expect(build?.status).toBe('failed');
+  expect(domains.length).toBeGreaterThan(0);
+  expect(domains.length).toBeLessThan(100);
+  expect(credits).toMatchObject({ spentMicros: domains.length * 2000, reservedMicros: 0 });
+});
+
+test('adds nothing twice when a worker that hung comes back after another one finished', async () => {
+  const source = openSource();
+  const sampleCheck = createSampleSiteCheck(() => new Date());
+  const started = await start({ companyCount: 120 });
+  const { promise: hung, resolve: hang } = Promise.withResolvers<undefined>();
+  const { promise: finished, resolve: finish } = Promise.withResolvers<undefined>();
+  source.checkSite.mockImplementation(async (domain) => {
+    if (source.checkSite.mock.calls.length === 130) {
+      hang(undefined);
+      await finished;
+    }
+    return sampleCheck(domain);
+  });
+  const { runUntil } = await createListWorkers(environment, {
+    database,
+    dataSource: source.dataSource,
+    checkSite: source.checkSite,
+    signalWithStart: () => Promise.resolve(true),
+  });
+  const runAs = (workflowId: string) =>
+    environment.client.workflow.execute(listBuild, {
+      args: [started.buildId],
+      taskQueue: 'people-search',
+      workflowId,
+    });
+
+  await runUntil(async () => {
+    const first = runAs(started.workflowId);
+    await hung;
+    await runAs(`again-${started.buildId}`);
+    finish(undefined);
+    await first;
+  });
+
+  const { credits, domains } = await readState(started);
+  expect(domains).toHaveLength(120);
+  expect(new Set(domains).size).toBe(120);
+  expect(credits).toMatchObject({ spentMicros: 240_000, reservedMicros: 0 });
+});

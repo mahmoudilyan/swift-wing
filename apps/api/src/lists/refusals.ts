@@ -30,7 +30,7 @@ const refusals: Record<Exclude<Refusal['status'], 'no_room' | 'not_enough_credit
   ),
   already_adding: new HttpError(
     409,
-    'People are still being added to this list. Wait until that is done.',
+    'Leads are still being added to this list. Wait until that is done.',
     { code: 'already_adding' },
   ),
   too_many: new HttpError(422, `${fullList} Add a rule.`),
@@ -38,7 +38,7 @@ const refusals: Record<Exclude<Refusal['status'], 'no_room' | 'not_enough_credit
   columns_changed: new HttpError(400, 'The list changed after the check. Choose the file again.'),
 };
 
-export function describeRefusal(refusal: Refusal) {
+export function describeRefusal(refusal: Refusal, added: 'companies' | 'people' = 'people') {
   if (refusal.status === 'no_room') {
     const leads = refusal.room === 1 ? '1 more lead' : `${count.format(refusal.room)} more leads`;
     return new HttpError(422, `This list has room for ${leads}. Split the file into smaller ones.`);
@@ -49,7 +49,7 @@ export function describeRefusal(refusal: Refusal) {
     );
     return new HttpError(
       409,
-      `You have ${left} ${left === '1' ? 'credit' : 'credits'} left. Add fewer people, or get more credits.`,
+      `You have ${left} ${left === '1' ? 'credit' : 'credits'} left. Add fewer ${added}, or get more credits.`,
       { code: 'not_enough_credits' },
     );
   }

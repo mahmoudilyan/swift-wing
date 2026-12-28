@@ -4,6 +4,8 @@ import {
   findListBuild,
   findPeopleSearch,
   importLeads,
+  readCompanyPreview,
+  saveCompanySearch,
   savePeopleSearch,
   startListBuild,
 } from '@swift-wing/database';
@@ -46,6 +48,7 @@ function open({
 }: { days?: number; source?: AreaContext['dataSource'] } = {}) {
   const signals: string[] = [];
   const { activities, maintenance, purge } = createListsActivities({
+    checkSite: () => Promise.reject(new Error('No website may be read')),
     database,
     dataSource: source,
     environment: {},
@@ -93,6 +96,8 @@ test('offers the people search only with a data source', () => {
     'findGuiltyRule',
     'finishSearch',
     'failSearch',
+    'countCompanies',
+    'failCompanySearch',
     'addPeoplePage',
     'stopBuild',
   ]);
@@ -160,4 +165,27 @@ test('forgets searches after a day and left-out rows after thirty days', async (
   expect(before).not.toEqual(after);
   expect(JSON.stringify(before)).toContain('No name');
   expect(await listNames(database, workspaceId, listId)).toEqual(['Ada']);
+});
+
+test('forgets a company search after a week', async () => {
+  const workspaceId = await createWorkspace(database);
+  const saved = await saveCompanySearch(database, {
+    workspaceId,
+    query: {
+      technologies: ['salla'],
+      without: [],
+      match: 'any',
+      countries: ['SA'],
+      includeUnknownCountry: true,
+      seenWithinDays: 180,
+      contact: 'any',
+    },
+  });
+  const searchId = saved.status === 'saved' ? saved.searchId : '';
+
+  await open({ days: 6 }).purge();
+  expect(await readCompanyPreview(database, { workspaceId, searchId })).toBeDefined();
+
+  await open({ days: 8 }).purge();
+  expect(await readCompanyPreview(database, { workspaceId, searchId })).toBeUndefined();
 });

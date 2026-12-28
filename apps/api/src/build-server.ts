@@ -24,6 +24,7 @@ import { registerBillingRoutes } from './billing/register-billing-routes.ts';
 import { registerStripeWebhook } from './billing/register-stripe-webhook.ts';
 import { connectToTemporal } from './connect-to-temporal.ts';
 import { registerColumnRoutes } from './columns/register-column-routes.ts';
+import { registerCompanySearchRoutes } from './companies/register-company-search-routes.ts';
 import { registerConnectionRoutes } from './connections/register-connection-routes.ts';
 import { createUserNames } from './create-user-names.ts';
 import type { FindUserName } from './create-user-names.ts';
@@ -152,6 +153,7 @@ export function buildServer({
     registerListRoutes(authenticated, areaOptions);
     registerImportRoutes(authenticated, areaOptions);
     registerSearchRoutes(authenticated, areaOptions);
+    registerCompanySearchRoutes(authenticated, areaOptions);
     registerConnectionRoutes(authenticated, areaOptions);
     registerAudienceRoutes(authenticated, areaOptions);
     registerWorkflowRoutes(authenticated, areaOptions);

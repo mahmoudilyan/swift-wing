@@ -1,3 +1,5 @@
+export * from './company-query.ts';
+export { readCompanyName } from './read-company-name.ts';
 export { runWaterfall } from './run-waterfall.ts';
 export { decideRowStatus, findMissingInput, sourceUnavailable } from './decide-row-result.ts';
 export type { RowAttempt, RowStatus } from './decide-row-result.ts';

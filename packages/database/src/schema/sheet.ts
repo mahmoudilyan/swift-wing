@@ -99,6 +99,9 @@ export const sheetRows = pgTable(
     index('sheet_rows_live')
       .on(t.sheetId, t.position, t.id)
       .where(sql`${t.deletedAt} is null`),
+    index('sheet_rows_found_contacts')
+      .on(t.sheetId, t.id)
+      .where(sql`${t.hasFoundContacts}`),
   ],
 );
 

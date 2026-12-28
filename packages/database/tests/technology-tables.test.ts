@@ -16,6 +16,7 @@ import { openTestDatabase } from './open-test-database.ts';
 const database = await openTestDatabase();
 const query: CompanyQuery = {
   technologies: ['salla'],
+  without: [],
   match: 'any',
   countries: ['SA'],
   includeUnknownCountry: true,

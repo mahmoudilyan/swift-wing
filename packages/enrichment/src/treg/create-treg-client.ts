@@ -1,10 +1,14 @@
 import { readDomain, readEmail } from '@swift-wing/shared';
+import { readCompanyPagePrice } from '../company-query.ts';
+import type { CompanyPage } from '../company-query.ts';
+import type { CompanyFilters } from '../company-query.ts';
 import type { PeopleFilters } from '../people-query.ts';
 import { readListPriceMicros } from '../provider-catalog.ts';
 import type { LookupEndpointId } from '../provider-catalog.ts';
 import type { EnrichmentInputs } from '../usable-inputs.ts';
 import { lookupAdapters } from './adapters/index.ts';
 import { callEndpoint } from './call-endpoint.ts';
+import { companySearchId, createCompanyReader, describeCompanyTask } from './company-search.ts';
 import { noCharge, noTrace } from './outcomes.ts';
 import type {
   CallReader,
@@ -39,6 +43,15 @@ export type SearchRequest = {
   purpose: 'preview' | 'build';
   idempotencyKey?: string;
 };
+export type CompanySearchRequest = {
+  workspaceId: string;
+  filters: CompanyFilters;
+  cursor: string | null;
+  seenBefore: number;
+  limit: number;
+  purpose: 'preview' | 'build';
+  idempotencyKey: string;
+};
 export type CountRequest = { workspaceId: string; filters: PeopleFilters };
 export type RecoverCallRequest = {
   tregCallId: string;
@@ -55,6 +68,7 @@ export type TregClient = {
   verifyEmail: (request: VerifyEmailRequest) => Promise<TregOutcome<Verification>>;
   searchPeople: (request: SearchRequest) => Promise<TregOutcome<PeoplePage>>;
   countPeople: (request: CountRequest) => Promise<TregOutcome<number>>;
+  searchCompanies: (request: CompanySearchRequest) => Promise<TregOutcome<CompanyPage>>;
   recoverCall: (request: RecoverCallRequest) => Promise<TregOutcome<FoundValue>>;
   readSpendByWorkspace: (day: string) => Promise<SpendReport | null>;
   readPrice: (endpointId: string) => Promise<PriceReading>;
@@ -222,6 +236,20 @@ export function createTregClient(settings: TregSettings): TregClient {
         timeoutMs: searchTimeoutMs,
         isBackground: false,
         reader: countReader,
+      });
+    },
+    searchCompanies: async (request) => {
+      const { filters, cursor, idempotencyKey, limit, purpose, seenBefore, workspaceId } = request;
+      return callEndpoint(settings, gate, {
+        endpointId: companySearchId,
+        method: 'POST',
+        parameters: [describeCompanyTask(filters, { limit, cursor })],
+        workspaceId,
+        idempotencyKey,
+        maximumMicros: readCompanyPagePrice(limit),
+        timeoutMs: searchTimeoutMs,
+        isBackground: purpose === 'build',
+        reader: createCompanyReader(seenBefore),
       });
     },
     recoverCall: ({ endpointId, inputs, tregCallId }) =>
