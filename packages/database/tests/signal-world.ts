@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { CollectedEvent, SignalSettings } from '@swift-wing/shared';
+import type { CollectedEvent, SignalSettings, WorkflowStep } from '@swift-wing/shared';
 import { and, asc, eq } from 'drizzle-orm';
 import type { Database } from '../src/create-database.ts';
 import { recordVisitHits, storeVisit } from '../src/index.ts';
@@ -30,9 +30,9 @@ export function sendForm(email: string, path = '/contact'): CollectedEvent {
   return { id: randomUUID(), kind: 'form', path, email, name: 'Sara Ali', company: 'Noor Store' };
 }
 
-export function viewPage(path: string, at: Date): CollectedEvent {
+export function viewPage(path: string, at: Date, referrer = ''): CollectedEvent {
   return {
-    ...{ id: randomUUID(), kind: 'page', path, title: 'Pricing | Acme', referrer: '' },
+    ...{ id: randomUUID(), kind: 'page', path, title: 'Pricing | Acme', referrer },
     at: at.toISOString(),
   };
 }
@@ -46,7 +46,11 @@ export async function openSignalWorld(database: Database, leads: readonly TestLe
     leads,
   });
 
-  async function track(settings: SignalSettings, change: SignalChange = {}) {
+  async function track(
+    settings: SignalSettings,
+    change: SignalChange = {},
+    steps: WorkflowStep[] = [make.wait()],
+  ) {
     const signalId = await createSignal(database, {
       ...{ workspaceId, sheetId, name: 'Pricing', createdBy: 'user_1' },
       ...{ settings, kind: settings.kind, enabledSince: after(-hourMs) },
@@ -55,7 +59,7 @@ export async function openSignalWorld(database: Database, leads: readonly TestLe
     });
     const { workflowId } = await createAutomation(database, {
       workspaceId,
-      definition: define({ type: 'signal_happens', sheetId: null, signalId }, [make.wait()]),
+      definition: define({ type: 'signal_happens', sheetId: null, signalId }, steps),
     });
     return { signalId, workflowId };
   }
@@ -67,8 +71,8 @@ export async function openSignalWorld(database: Database, leads: readonly TestLe
         { kind: 'page_viewed', siteId, pathContains: '/pricing', times, withinDays: 7 },
         change,
       ),
-    trackForms: (change: SignalChange = {}) =>
-      track({ kind: 'form_sent', siteId, pathContains: '' }, change),
+    trackForms: (change: SignalChange = {}, steps?: WorkflowStep[]) =>
+      track({ kind: 'form_sent', siteId, pathContains: '' }, change, steps),
     visit: (visitorId: string, sent: CollectedEvent[], at = start) =>
       storeVisit(database, { workspaceId, siteId, visitorId, events: sent, at }),
     async viewPricing(visitorId: string, times: number, from = start) {

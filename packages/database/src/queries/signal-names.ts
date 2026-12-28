@@ -4,13 +4,9 @@ import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { sheets, signalHits, sites, trackedSignals } from '../schema/index.ts';
 import { byName } from './by-name.ts';
-import { usageMonth } from './usage.ts';
+import { monthStart } from './usage.ts';
 
 type Reader = Pick<Database, 'select'>;
-
-export function monthStart(at: Date) {
-  return new Date(`${usageMonth(at)}T00:00:00Z`);
-}
 
 export function isOwnSignal(workspaceId: string) {
   return and(eq(trackedSignals.workspaceId, workspaceId), isNull(trackedSignals.deletedAt));

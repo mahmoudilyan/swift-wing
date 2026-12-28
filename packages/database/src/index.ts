@@ -482,3 +482,7 @@ export type {
   SignalReference,
   SwitchedSignal,
 } from './queries/tracked-signals.ts';
+export { listLatestSignals, markSignalsSeen, readSignalFeed } from './queries/signal-feed.ts';
+export type { LatestSignal } from './queries/signal-feed.ts';
+export { findSignalHit } from './queries/signal-detail.ts';
+export { markHitWrong } from './queries/wrong-hits.ts';
