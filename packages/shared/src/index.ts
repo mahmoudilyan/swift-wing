@@ -46,6 +46,7 @@ export * from './run-contract.ts';
 export * from './schedule-times.ts';
 export * from './site-check.ts';
 export * from './site-contract.ts';
+export * from './site-script.ts';
 export * from './technology-catalog.ts';
 export * from './tracked-signal.ts';
 export * from './workflow-context.ts';

@@ -1,3 +1,4 @@
+import type { SiteConsent } from '@swift-wing/shared';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { collectCounters, siteOtherHosts, sites, workspaces } from '../schema/index.ts';
@@ -10,6 +11,7 @@ export type CollectingSite = {
   siteId: string;
   workspaceId: string;
   domain: string;
+  consent: SiteConsent;
   readsForms: boolean;
   quietPaths: string[];
   officeAddresses: string[];
@@ -24,6 +26,7 @@ export async function findCollectingSite(
       siteId: sites.id,
       workspaceId: sites.workspaceId,
       domain: sites.domain,
+      consent: sites.consent,
       readsForms: sites.readsForms,
       quietPaths: sites.quietPaths,
       officeAddresses: sites.officeAddresses,
