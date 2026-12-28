@@ -23,6 +23,7 @@ export async function refreshSheetStats(
               'email_count',
             ),
           changedAt: changed.as('changed_at'),
+          syncedAt: sql`case when ${sheets.isLive} then clock_timestamp() end`.as('synced_at'),
         })
         .from(sheets)
         .leftJoin(

@@ -46,6 +46,9 @@ export const events = pgTable(
     index('events_open')
       .on(t.id)
       .where(sql`${t.deliveredAt} is null and ${t.failedAt} is null`),
+    index('events_caused')
+      .on(t.workspaceId, t.occurredAt)
+      .where(sql`${t.depth} > 0`),
     check('events_rows', sql`cardinality(${t.rowIds}) <= 500`),
     check('events_depth', sql`${t.depth} >= 0`),
   ],
