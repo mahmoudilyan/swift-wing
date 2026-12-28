@@ -1,4 +1,4 @@
-import { and, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, notExists, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
@@ -7,6 +7,7 @@ import {
   siteOtherHosts,
   sites,
   siteVisitors,
+  trackedSignals,
 } from '../schema/index.ts';
 
 const batchSize = 5000;
@@ -81,5 +82,13 @@ export async function purgeCollectCounters(
 }
 
 export async function purgeSites(database: Database, { before }: { before: Date }): Promise<void> {
-  await database.delete(sites).where(and(isNotNull(sites.deletedAt), lt(sites.deletedAt, before)));
+  const isRemoved = and(isNotNull(sites.deletedAt), lt(sites.deletedAt, before));
+  const removed = database.select({ id: sites.id }).from(sites).where(isRemoved);
+  await database.delete(siteVisitors).where(inArray(siteVisitors.siteId, removed));
+  await database.delete(siteOtherHosts).where(inArray(siteOtherHosts.siteId, removed));
+  const itsSignals = database
+    .select({ id: trackedSignals.id })
+    .from(trackedSignals)
+    .where(eq(trackedSignals.siteId, sites.id));
+  await database.delete(sites).where(and(isRemoved, notExists(itsSignals)));
 }

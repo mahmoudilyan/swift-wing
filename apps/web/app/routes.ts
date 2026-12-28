@@ -80,6 +80,11 @@ export default [
       route('settings/connected-accounts', 'routes/settings/connected-accounts.tsx', [
         route('connect/:signInId', accountChooser, { id: 'choose-account-in-settings' }),
       ]),
+      route('settings/website-script', 'routes/settings/website-script.tsx', [
+        route(':siteId/delete', 'routes/settings/delete-website.tsx'),
+      ]),
+      route('settings/website-script/new', 'routes/settings/new-website.tsx'),
+      route('settings/website-script/:siteId', 'routes/settings/install-website.tsx'),
       route('settings/plan/invoices/:paymentId', 'routes/settings/invoice-file.ts'),
     ]),
   ]),

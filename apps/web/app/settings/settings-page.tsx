@@ -11,6 +11,11 @@ const places = [
     name: 'Connected accounts',
     phoneTitle: 'Connected accounts',
   },
+  {
+    address: '/settings/website-script',
+    name: 'Website script',
+    phoneTitle: 'Website script',
+  },
 ] as const;
 
 type SettingsPageProps = {

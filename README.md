@@ -224,6 +224,16 @@ Each request is a `POST` with JSON and these headers:
 
 The step's panel shows the signing secret of the workspace. Check the signature against the unchanged body, and refuse old timestamps. An answer with status 2xx counts as delivered. After 408, 425, 429, 5xx or no answer within 10 seconds, the request is repeated for up to 24 hours. Redirects are not followed.
 
+## Website script
+
+Under Settings, Website script, a workspace gets a line of code for its own website. The web app serves the script at `/signals.js` and takes visits in at `/collect`, so both have to be reachable from the internet at `APP_URL`, over HTTPS. The API can stay private. Without `APP_URL`, the code names the address the page was opened at.
+
+- The proxy in front of the web app has to pass on `X-Forwarded-For`. It is only compared with the office addresses a workspace leaves out, and never stored or logged.
+- `/collect` takes up to 16 KB for each message and always answers 204, also when it keeps nothing.
+- A website can send 1,200 messages a minute, a visitor 60, and 100,000 events are kept each month.
+- The worker deletes visits without an email after 30 days, all others after 90 days, and the visits of a removed website at its next daily cleanup.
+- Reading the work email from sent forms is off until an admin turns it on. Browsers that send Global Privacy Control or Do Not Track are never watched.
+
 ## Structure
 
 | Path                        | Purpose                                                                                   |
