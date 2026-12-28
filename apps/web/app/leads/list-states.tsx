@@ -118,7 +118,7 @@ function BuildNotice() {
   }
   const { text, title, tone } = result;
   return (
-    <div role="status">
+    <div role="status" className={classes['result']}>
       <Notice
         title={title}
         tone={tone}

@@ -153,3 +153,23 @@ test('names the rule that leaves nobody', async () => {
     advice: { kind: 'rule', id: 'b', countWithout: 2 },
   });
 });
+
+test('a lead without a person goes by its company, then its domain', async () => {
+  const ownId = await createWorkspace(database);
+  await createLeadList(database, {
+    workspaceId: ownId,
+    fields: ['name', 'company', 'company_domain'],
+    leads: [
+      { company: 'متجر النور', company_domain: 'noor.example' },
+      { company_domain: 'reem.example' },
+    ],
+  });
+  await indexWorkspaceChanges(database, { workspaceId: ownId });
+
+  const rules = group(rule({ field: 'company_domain', operator: 'is_not_empty' }));
+  const { people } = await previewLeads(database, { workspaceId: ownId, rules });
+  expect(people).toEqual([
+    { name: 'متجر النور', jobTitle: '', company: 'متجر النور' },
+    { name: 'reem.example', jobTitle: '', company: 'reem.example' },
+  ]);
+});
