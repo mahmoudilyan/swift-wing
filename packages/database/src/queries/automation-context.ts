@@ -29,6 +29,7 @@ import { liveRowsOf, listLiveColumns, matchView, valueOf } from './lead-filters.
 import type { SheetReference } from './lead-filters.ts';
 import { findDefaultLimits, mostForOneLead } from './run-estimate.ts';
 import { findSheet } from './sheets.ts';
+import { listSignalNames, listWorkflowSignals } from './signal-names.ts';
 import { usageMonth } from './usage.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
@@ -111,16 +112,18 @@ export async function readWorkflowContext(
   { workspaceId, platformsSetUp, webhooks, at }: ContextRequest,
 ): Promise<WorkflowContext> {
   const accounts = await findAccounts(database, { workspaceId, platformsSetUp });
-  const [source, lists, audienceOptions] = await Promise.all([
+  const [source, lists, audienceOptions, signals] = await Promise.all([
     readDataSource(database),
     listListOptions(database, workspaceId),
     listAudienceOptions(database, workspaceId, accounts),
+    listSignalNames(database, workspaceId),
   ]);
   return {
     now: at,
     isSample: source?.dataKind === 'sample',
     lists,
     audiences: audienceOptions,
+    signals,
     accounts: {
       hubspot: { state: accounts.hubspot.state },
       slack: { state: accounts.slack.state },
@@ -175,11 +178,12 @@ export async function readWorkflowOptions(
   Omit<WorkflowOptions, 'find'> & { find: Record<string, WorkflowOptions['find'][LookupOutput]> }
 > {
   const { workspaceId, at } = request;
-  const [context, accounts, find, left] = await Promise.all([
+  const [context, accounts, find, left, signals] = await Promise.all([
     readWorkflowContext(database, request),
     findAccounts(database, request),
     listPrices(database, workspaceId),
     findPlanLeft(database, workspaceId, at),
+    listWorkflowSignals(database, request),
   ]);
   return {
     isSample: context.isSample,
@@ -188,6 +192,7 @@ export async function readWorkflowOptions(
       ...audience,
       platforms: [...platforms],
     })),
+    signals,
     find,
     accounts: {
       hubspot: describeAccount(accounts.hubspot),

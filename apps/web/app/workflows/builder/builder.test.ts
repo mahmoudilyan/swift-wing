@@ -18,6 +18,7 @@ const options: WorkflowOptions = {
   isSample: false,
   lists: [],
   audiences: [],
+  signals: [],
   find: { work_email: price, phone_number: price, company_domain: price, job_title: price },
   accounts: {
     hubspot: { state: 'not_set_up', name: null, since: null },
