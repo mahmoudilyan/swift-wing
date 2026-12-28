@@ -316,6 +316,42 @@ test('creates a workflow once for a request, and lets only one of two saves thro
   });
 });
 
+test('names companies in tests and failures by their domain when nothing else is known', async () => {
+  const workspaceId = await createWorkspace(database);
+  const stores = await createLeadList(database, {
+    workspaceId,
+    fields: ['company', 'company_domain'],
+    leads: [
+      { company: 'Noor Store', company_domain: 'noor.example' },
+      { company_domain: 'zad.example' },
+    ],
+  });
+  const request = { workspaceId, sheetId: stores.sheetId, search: '' };
+  expect(await listLeadOptions(database, request)).toMatchObject([
+    { name: '', company: 'Noor Store' },
+    { name: '', company: 'zad.example' },
+  ]);
+  expect(await listLeadOptions(database, { ...request, search: 'zad' })).toHaveLength(1);
+
+  const hook = make.webhook();
+  const definition = define({ type: 'lead_joins_list', sheetId: stores.sheetId }, [hook]);
+  const reference = await createAutomation(database, { workspaceId, definition });
+  await joinList(database, stores);
+  await deliverEvents(database);
+  await sendAll(reference.workflowId, () => true);
+  const step = { ...reference, stepId: hook.id };
+  const failures = await findStepFailures(database, {
+    ...step,
+    at: new Date(),
+    limit: 4,
+    offset: 0,
+  });
+  expect(failures?.leads.map(({ company }) => company).toSorted()).toEqual([
+    'Noor Store',
+    'zad.example',
+  ]);
+});
+
 test('describes lists, audiences, accounts and prices for the panels', async () => {
   const workspaceId = await createWorkspace(database, 5000);
   const leads = await createLeadList(database, {

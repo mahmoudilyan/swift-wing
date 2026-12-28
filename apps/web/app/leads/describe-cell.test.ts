@@ -46,6 +46,20 @@ test('knows which cells an answer is on its way for', () => {
   ).toEqual([true, true, true, false, false]);
 });
 
+test('a company goes by its name, or its domain', () => {
+  const columns = [
+    { key: 1, field: 'name' as const },
+    { key: 2, field: 'company' as const },
+    { key: 3, field: 'company_domain' as const },
+  ];
+  const company = { 2: 'Noor Store', 3: 'noor.example' };
+  expect(nameLead({ number: 5, values: { ...company, 1: 'Ruth Okafor' } }, columns)).toBe(
+    'Ruth Okafor',
+  );
+  expect(nameLead({ number: 5, values: company }, columns)).toBe('Noor Store');
+  expect(nameLead({ number: 5, values: { 3: 'noor.example' } }, columns)).toBe('noor.example');
+});
+
 test('a lead without a name goes by its number', () => {
   const columns = [{ key: 1, field: 'name' as const }];
   expect(nameLead({ number: 5, values: { 1: 'Ruth Okafor' } }, columns)).toBe('Ruth Okafor');

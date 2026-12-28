@@ -1,4 +1,4 @@
-import { findStep, lookupOutputFields, nextStep } from '@swift-wing/shared';
+import { findLeadName, findStep, lookupOutputFields, nextStep } from '@swift-wing/shared';
 import type {
   LeadFacts,
   WorkflowDefinition,
@@ -424,7 +424,7 @@ export async function findWorkflowTest(
   return {
     id: testId,
     status,
-    lead: { name: facts?.fields.name ?? '', company: facts?.fields.company ?? '' },
+    lead: { name: facts?.fields.name ?? '', company: findLeadName({ ...facts?.fields, name: '' }) },
     milliseconds: Math.max(0, (finishedAt ?? at).getTime() - createdAt.getTime()),
     creditMicros: steps.reduce((total, step) => total + step.creditMicros, 0),
     steps: steps.flatMap((step) => describeTestStep(step, test, facts)),

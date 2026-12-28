@@ -1,6 +1,6 @@
 import { findDestination } from '@swift-wing/database';
 import type { ClaimedDigest, ClaimedStep } from '@swift-wing/database';
-import { fillMessage } from '@swift-wing/shared';
+import { fillMessage, findLeadName } from '@swift-wing/shared';
 import type { LeadFacts } from '@swift-wing/shared';
 import type { AutomationTools } from './automation-tools.ts';
 import { delivered, readPlatformError, refused } from './delivery.ts';
@@ -19,12 +19,13 @@ function escapeSlack(value: string) {
     .replace(/\s+/g, ' ');
 }
 
-function nameLead({ fields: { company, name } }: LeadFacts) {
-  const parts = [name, company].flatMap((part) => (part ? [escapeSlack(part)] : []));
-  return parts.length === 0 ? 'Unnamed lead' : parts.join(', ');
+function nameLead({ fields }: LeadFacts) {
+  const { company, name } = fields;
+  const parts = name && company ? [name, company] : [findLeadName(fields)];
+  return parts.map((part) => escapeSlack(part)).join(', ') || 'Unnamed lead';
 }
 
-export function writeLeadMessage(step: SlackStep, { facts }: ClaimedStep['lead']) {
+export function writeLeadMessage(step: SlackStep, { facts }: Pick<ClaimedStep['lead'], 'facts'>) {
   const text = fillMessage(step.message, facts, escapeSlack);
   return text === '' ? nameLead(facts) : text;
 }

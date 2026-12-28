@@ -1,3 +1,4 @@
+import { findLeadName } from '@swift-wing/shared';
 import type { Lead, LeadCell, ListColumn, LookupOutput } from '@swift-wing/shared';
 import type { BadgeStatus, IconName } from '@swift-wing/ui';
 
@@ -64,7 +65,11 @@ export function nameLead(
   lead: Pick<Lead, 'number' | 'values'>,
   columns: readonly Pick<ListColumn, 'field' | 'key'>[],
 ) {
-  const name = readField(lead, columns, 'name');
+  const name = findLeadName({
+    name: readField(lead, columns, 'name'),
+    company: readField(lead, columns, 'company'),
+    company_domain: readField(lead, columns, 'company_domain'),
+  });
   return name === '' ? `Lead ${lead.number}` : name;
 }
 

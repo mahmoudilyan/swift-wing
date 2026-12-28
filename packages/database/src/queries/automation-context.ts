@@ -199,6 +199,8 @@ export async function readWorkflowOptions(
   };
 }
 
+const nameFields = ['name', 'company', 'company_domain'] as const;
+
 export async function listLeadOptions(
   database: Database,
   { search, ...sheet }: SheetReference & { search: string },
@@ -207,11 +209,12 @@ export async function listLeadOptions(
     return [];
   }
   const columns = await listLiveColumns(database, sheet.sheetId);
-  const named = columns.filter(({ field }) => field === 'name' || field === 'company');
-  const read = (field: 'name' | 'company') =>
-    sql<string>`coalesce(${valueOf(named.find((column) => column.field === field)?.key ?? -1)}, '')`;
+  const named = columns.filter(({ field }) => nameFields.some((name) => name === field));
+  const read = (field: (typeof nameFields)[number]) =>
+    sql<string>`coalesce(btrim(${valueOf(named.find((column) => column.field === field)?.key ?? -1)}), '')`;
+  const company = sql<string>`coalesce(nullif(${read('company')}, ''), ${read('company_domain')})`;
   return database
-    .select({ rowId: sheetRows.id, name: read('name'), company: read('company') })
+    .select({ rowId: sheetRows.id, name: read('name'), company })
     .from(sheetRows)
     .where(and(liveRowsOf(sheet.sheetId), matchView({ filters: [], search }, named)))
     .orderBy(asc(sheetRows.position), asc(sheetRows.id))
