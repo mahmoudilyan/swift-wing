@@ -10,6 +10,7 @@ import {
   indexWorkspaceChanges,
   listTrackedSignals,
   purgeSignals,
+  purgeSites,
   readSignalOptions,
   saveSend,
 } from '../src/index.ts';
@@ -238,4 +239,24 @@ test('forgets old hits, and signals that were deleted a while ago', async () => 
     .from(trackedSignals)
     .where(eq(trackedSignals.workspaceId, workspaceId));
   expect(left).toEqual([{ id: signalId }]);
+});
+
+test('keeps what happened on a removed website, and forgets its visitors', async () => {
+  const world = await openSignalWorld(database);
+  const { signalId } = await world.trackForms();
+  await world.visit(randomUUID(), [sendForm('sara@noor.example')]);
+  await world.recordAt(inMinutes(10));
+  const { siteId, workspaceId } = world;
+  await deleteSite(database, { workspaceId, siteId, at: start });
+
+  await purgeSites(database, { before: inMinutes(1) });
+  expect(await world.listHits(signalId)).toHaveLength(1);
+  expect((await readList(world)).signals).toMatchObject([
+    { id: signalId, check: { state: 'site_deleted' } },
+  ]);
+  expect(await database.$count(siteVisitors, eq(siteVisitors.siteId, siteId))).toBe(0);
+
+  await database.delete(trackedSignals).where(eq(trackedSignals.id, signalId));
+  await purgeSites(database, { before: inMinutes(1) });
+  expect(await database.$count(sites, eq(sites.id, siteId))).toBe(0);
 });
