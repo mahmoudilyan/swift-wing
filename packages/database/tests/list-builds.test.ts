@@ -109,6 +109,7 @@ test('releases the rest when there are fewer people than asked for', async () =>
     status: 'finished',
     addedCount: 30,
     requestedCount: 214,
+    companies: null,
   });
 });
 

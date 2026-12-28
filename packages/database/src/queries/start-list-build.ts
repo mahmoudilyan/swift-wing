@@ -1,11 +1,16 @@
-import { maximumListLeads, personPriceMicros } from '@swift-wing/shared';
-import type { LeadField, RuleGroup } from '@swift-wing/shared';
+import {
+  companyPriceMicros,
+  companyTextColumns,
+  maximumListLeads,
+  personPriceMicros,
+} from '@swift-wing/shared';
+import type { CompanyQuery, LeadField, ListSource, RuleGroup } from '@swift-wing/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { listBuilds, sheets } from '../schema/index.ts';
 import { findCredits, reserveSearchCredits } from './credits.ts';
 import type { LeaveOut } from './known-people.ts';
-import { ensureFieldColumns } from './list-columns.ts';
+import { ensureFieldColumns, ensureTextColumns } from './list-columns.ts';
 import { countRows } from './append-rows.ts';
 import { refreshSheetStats } from './list-stats.ts';
 import { lockList, lockRequest } from './lock-list.ts';
@@ -21,15 +26,55 @@ const peopleFields = [
   'company_size',
   'linkedin_url',
 ] as const satisfies readonly LeadField[];
+const companyFields = [
+  'company',
+  'company_domain',
+  'country',
+  'work_email',
+  'phone',
+] as const satisfies readonly LeadField[];
 
-export type NewListBuild = LeaveOut & {
+type Order = LeaveOut & {
   workspaceId: string;
   requestId: string;
   destination: { name: string } | { listId: string };
-  rules: RuleGroup;
-  peopleCount: number;
   at: Date;
 };
+export type PeopleBuild = Order & { rules: RuleGroup; peopleCount: number };
+export type CompanyBuild = Order & { query: CompanyQuery; companyCount: number };
+export type NewListBuild = PeopleBuild | CompanyBuild;
+
+type Plan = {
+  source: ListSource;
+  rules: RuleGroup | null;
+  fields: readonly LeadField[];
+  texts: readonly string[];
+  values: Pick<
+    typeof listBuilds.$inferInsert,
+    'kind' | 'priceMicros' | 'query' | 'requestedCount' | 'rules'
+  >;
+};
+
+function planBuild(request: NewListBuild): Plan {
+  if ('query' in request) {
+    const { query, companyCount: requestedCount } = request;
+    return {
+      source: 'technology',
+      rules: null,
+      fields: companyFields,
+      texts: companyTextColumns,
+      values: { kind: 'companies', query, requestedCount, priceMicros: companyPriceMicros },
+    };
+  }
+  const { rules, peopleCount: requestedCount } = request;
+  return {
+    source: 'people_search',
+    rules,
+    fields: peopleFields,
+    texts: [],
+    values: { kind: 'people', rules, requestedCount, priceMicros: personPriceMicros },
+  };
+}
 
 export type StartBuildResult =
   | { status: 'started'; buildId: string; listId: string }
@@ -99,14 +144,15 @@ async function readLeftMicros(
 
 async function openList(
   transaction: Transaction,
-  { workspaceId, destination, rules }: NewListBuild,
+  { workspaceId, destination }: NewListBuild,
+  { source, rules }: Plan,
 ) {
   if ('listId' in destination) {
     return destination.listId;
   }
   const [created] = await transaction
     .insert(sheets)
-    .values({ workspaceId, name: destination.name, source: 'people_search', rules })
+    .values({ workspaceId, name: destination.name, source, rules })
     .returning({ id: sheets.id });
   if (created === undefined) {
     throw new Error('The list was not created');
@@ -124,26 +170,26 @@ export function startListBuild(
     if (answer !== undefined) {
       return answer;
     }
-    const { workspaceId, requestId, rules, leaveOutKnown, leaveOutDoNotContact } = request;
+    const { workspaceId, requestId, leaveOutKnown, leaveOutDoNotContact } = request;
+    const plan = planBuild(request);
     const month = usageMonth(request.at);
-    const micros = request.peopleCount * personPriceMicros;
+    const micros = plan.values.requestedCount * plan.values.priceMicros;
     if (!(await reserveSearchCredits(transaction, { workspaceId, month, micros }))) {
       const leftMicros = await readLeftMicros(transaction, { workspaceId, month });
       return { status: 'not_enough_credits', leftMicros };
     }
-    const listId = await openList(transaction, request);
-    await ensureFieldColumns(transaction, listId, peopleFields);
+    const listId = await openList(transaction, request, plan);
+    await ensureFieldColumns(transaction, listId, plan.fields);
+    await ensureTextColumns(transaction, listId, plan.texts);
     await refreshSheetStats(transaction, { sheetId: listId });
     const [build] = await transaction
       .insert(listBuilds)
       .values({
+        ...plan.values,
         requestId,
         sheetId: listId,
-        rules,
         leaveOutKnown,
         leaveOutDoNotContact,
-        requestedCount: request.peopleCount,
-        priceMicros: personPriceMicros,
         usageMonth: month,
         reservedMicros: micros,
       })

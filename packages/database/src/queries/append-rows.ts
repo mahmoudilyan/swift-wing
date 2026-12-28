@@ -75,7 +75,15 @@ async function markTypedValues(transaction: Transaction, sheetId: string, firstP
 export async function appendRows(
   transaction: Transaction,
   sheetId: string,
-  { columns, rows }: { columns: readonly ListColumn[]; rows: readonly (readonly string[])[] },
+  {
+    columns,
+    rows,
+    hasFoundContacts = false,
+  }: {
+    columns: readonly ListColumn[];
+    rows: readonly (readonly string[])[];
+    hasFoundContacts?: boolean;
+  },
 ): Promise<string[]> {
   const [last] = await transaction
     .select({ position: max(sheetRows.position) })
@@ -91,6 +99,7 @@ export async function appendRows(
           sheetId,
           position: firstPosition + start + index,
           values: toStoredValues(columns, cells),
+          hasFoundContacts,
         })),
       )
       .returning({ id: sheetRows.id });

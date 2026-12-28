@@ -169,6 +169,7 @@ async function createSignals({ workspaceId, sheetId, rowId, workflowId }: Fixtur
     queryHash,
     query: {
       technologies: ['salla'],
+      without: [],
       match: 'any',
       countries: ['SA'],
       includeUnknownCountry: true,
