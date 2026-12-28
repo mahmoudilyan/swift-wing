@@ -1,5 +1,5 @@
 {
-  "id": "4300a13d-80a4-4944-b076-997d5b34cb93",
+  "id": "9ca3bf05-51bb-4156-b9f3-a18f25dd5124",
   "prevId": "c264848c-2ed1-4bf3-8cd6-df3d44ddd19c",
   "version": "7",
   "dialect": "postgresql",
@@ -5103,6 +5103,13 @@
           "notNull": true,
           "default": 0
         },
+        "unfit_count": {
+          "name": "unfit_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "unconfirmed_count": {
           "name": "unconfirmed_count",
           "type": "integer",
@@ -5271,7 +5278,7 @@
         },
         "list_builds_left_out": {
           "name": "list_builds_left_out",
-          "value": "least(\"list_builds\".\"checked_count\", \"list_builds\".\"gone_count\", \"list_builds\".\"outside_count\", \"list_builds\".\"known_count\") >= 0 and \"list_builds\".\"unconfirmed_count\" between 0 and \"list_builds\".\"added_count\""
+          "value": "least(\"list_builds\".\"checked_count\", \"list_builds\".\"gone_count\", \"list_builds\".\"outside_count\", \"list_builds\".\"known_count\", \"list_builds\".\"unfit_count\") >= 0 and \"list_builds\".\"unconfirmed_count\" between 0 and \"list_builds\".\"added_count\""
         },
         "list_builds_money": {
           "name": "list_builds_money",
@@ -6851,6 +6858,13 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
+        "has_found_contacts": {
+          "name": "has_found_contacts",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -7168,6 +7182,123 @@
       },
       "isRLSEnabled": false
     },
+    "public.lead_links": {
+      "name": "lead_links",
+      "schema": "",
+      "columns": {
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sheet_id": {
+          "name": "sheet_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "row_id": {
+          "name": "row_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "lead_links_workspace_id_sheet_id_index": {
+          "name": "lead_links_workspace_id_sheet_id_index",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sheet_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "lead_links_workspace_id_sheet_id_sheets_workspace_id_id_fk": {
+          "name": "lead_links_workspace_id_sheet_id_sheets_workspace_id_id_fk",
+          "tableFrom": "lead_links",
+          "tableTo": "sheets",
+          "columnsFrom": [
+            "workspace_id",
+            "sheet_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "lead_links_sheet_id_row_id_sheet_rows_sheet_id_id_fk": {
+          "name": "lead_links_sheet_id_row_id_sheet_rows_sheet_id_id_fk",
+          "tableFrom": "lead_links",
+          "tableTo": "sheet_rows",
+          "columnsFrom": [
+            "sheet_id",
+            "row_id"
+          ],
+          "columnsTo": [
+            "sheet_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "lead_links_sheetId_rowId_unique": {
+          "name": "lead_links_sheetId_rowId_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "sheet_id",
+            "row_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "lead_links_token": {
+          "name": "lead_links_token",
+          "value": "\"lead_links\".\"token\" ~ '^[A-Za-z0-9_-]{16,64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.site_events": {
       "name": "site_events",
       "schema": "",
@@ -7209,12 +7340,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "page_key": {
-          "name": "page_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "title": {
           "name": "title",
           "type": "text",
@@ -7226,19 +7351,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "seconds": {
-          "name": "seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "starts_visit": {
-          "name": "starts_visit",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "email": {
           "name": "email",
@@ -7254,12 +7366,6 @@
         },
         "company_name": {
           "name": "company_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "company_domain": {
-          "name": "company_domain",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -7306,8 +7412,8 @@
           "method": "btree",
           "with": {}
         },
-        "site_events_of_company": {
-          "name": "site_events_of_company",
+        "site_events_site_id_received_at_index": {
+          "name": "site_events_site_id_received_at_index",
           "columns": [
             {
               "expression": "site_id",
@@ -7316,48 +7422,13 @@
               "nulls": "last"
             },
             {
-              "expression": "company_domain",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "occurred_at",
+              "expression": "received_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"site_events\".\"company_domain\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "site_events_visits": {
-          "name": "site_events_visits",
-          "columns": [
-            {
-              "expression": "site_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "occurred_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "company_domain",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"site_events\".\"starts_visit\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -7437,93 +7508,7 @@
       "checkConstraints": {
         "site_events_values": {
           "name": "site_events_values",
-          "value": "(\"site_events\".\"kind\" = 'identify') = (\"site_events\".\"path\" is null) and (\"site_events\".\"path\" is null) = (\"site_events\".\"page_key\" is null) and (\"site_events\".\"kind\" = 'page') = (\"site_events\".\"email\" is null)"
-        },
-        "site_events_pages": {
-          "name": "site_events_pages",
-          "value": "\"site_events\".\"kind\" = 'page' or (\"site_events\".\"seconds\" is null and not \"site_events\".\"starts_visit\")"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.site_other_hosts": {
-      "name": "site_other_hosts",
-      "schema": "",
-      "columns": {
-        "site_id": {
-          "name": "site_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "host": {
-          "name": "host",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "count": {
-          "name": "count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "last_seen_at": {
-          "name": "last_seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "site_other_hosts_last_seen_at_index": {
-          "name": "site_other_hosts_last_seen_at_index",
-          "columns": [
-            {
-              "expression": "last_seen_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "site_other_hosts_site_id_sites_id_fk": {
-          "name": "site_other_hosts_site_id_sites_id_fk",
-          "tableFrom": "site_other_hosts",
-          "tableTo": "sites",
-          "columnsFrom": [
-            "site_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "site_other_hosts_site_id_host_pk": {
-          "name": "site_other_hosts_site_id_host_pk",
-          "columns": [
-            "site_id",
-            "host"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "site_other_hosts_host": {
-          "name": "site_other_hosts_host",
-          "value": "char_length(\"site_other_hosts\".\"host\") between 1 and 253"
+          "value": "(\"site_events\".\"kind\" = 'identify' or \"site_events\".\"path\" is not null) and (\"site_events\".\"kind\" <> 'form' or \"site_events\".\"email\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -7756,27 +7741,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'always'"
-        },
-        "reads_forms": {
-          "name": "reads_forms",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "quiet_paths": {
-          "name": "quiet_paths",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "office_addresses": {
-          "name": "office_addresses",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
         },
         "install_check": {
           "name": "install_check",
@@ -10143,8 +10107,7 @@
       "values": [
         "site",
         "visitor",
-        "month",
-        "other_host"
+        "month"
       ]
     },
     "public.site_consent": {

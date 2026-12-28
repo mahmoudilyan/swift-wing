@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest';
-import { companyQuerySchema, writeCompanyQuery } from './company-search.ts';
+import {
+  companyQuerySchema,
+  countCompanies,
+  isCountedBeforeChecks,
+  writeCompanyQuery,
+} from './company-search.ts';
 import { addCompaniesSchema, createListSchema } from './list-contract.ts';
 
 const query = {
@@ -14,6 +19,7 @@ test('the same search is written the same way', () => {
   const parsed = companyQuerySchema.parse(query);
   expect(parsed).toEqual({
     technologies: ['salla', 'zid'],
+    without: [],
     match: 'all',
     countries: ['AE', 'SA'],
     includeUnknownCountry: true,
@@ -26,8 +32,40 @@ test('the same search is written the same way', () => {
     countries: ['SA', 'AE'],
   });
   expect(writeCompanyQuery(other)).toBe(writeCompanyQuery(parsed));
-  expect(writeCompanyQuery({ ...parsed, contact: 'email' })).not.toBe(writeCompanyQuery(parsed));
+  expect(writeCompanyQuery({ ...parsed, seenWithinDays: 30 })).not.toBe(writeCompanyQuery(parsed));
   expect(companyQuerySchema.parse(parsed)).toEqual(parsed);
+});
+
+test('what the source is not asked for does not make another search', () => {
+  const parsed = companyQuerySchema.parse({ ...query, technologies: ['salla'] });
+  const other = { ...parsed, contact: 'email', without: ['tabby'], includeUnknownCountry: false };
+  expect(writeCompanyQuery(companyQuerySchema.parse(other))).toBe(writeCompanyQuery(parsed));
+});
+
+test('leaves out only what a home page would show', () => {
+  const read = (change: object) => companyQuerySchema.safeParse({ ...query, ...change }).success;
+  expect(read({ technologies: ['salla'], without: ['tabby', 'tamara', 'mispay'] })).toBe(true);
+  expect(read({ technologies: ['salla', 'tabby'], without: ['tamara'] })).toBe(true);
+  expect(read({ technologies: ['salla', 'zid'], match: 'any', without: ['tabby'] })).toBe(false);
+  expect(read({ technologies: ['zid'], without: ['tabby'] })).toBe(false);
+  expect(read({ technologies: ['salla'], without: ['zid'] })).toBe(false);
+  expect(read({ technologies: ['salla', 'tabby'], without: ['tabby'] })).toBe(false);
+});
+
+test('counts companies without a country only when they are asked for', () => {
+  const counts = { matchCount: 3618, unknownCountryCount: 12_800 };
+  expect(countCompanies({ includeUnknownCountry: true }, counts)).toBe(16_418);
+  expect(countCompanies({ includeUnknownCountry: false }, counts)).toBe(3618);
+  const anywhere = { ...query, countries: [], includeUnknownCountry: false };
+  expect(companyQuerySchema.parse(anywhere).includeUnknownCountry).toBe(true);
+});
+
+test('a count is a limit when the websites decide', () => {
+  const read = (change: object) =>
+    isCountedBeforeChecks(companyQuerySchema.parse({ ...query, ...change }));
+  expect(read({})).toBe(false);
+  expect(read({ contact: 'phone' })).toBe(true);
+  expect(read({ technologies: ['salla'], without: ['tabby'] })).toBe(true);
 });
 
 test('one technology leaves nothing to match', () => {

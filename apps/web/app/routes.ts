@@ -10,6 +10,8 @@ export default [
   route('sitemap.xml', 'routes/sitemap.ts'),
   route('sign-in/*', 'routes/sign-in.tsx'),
   route('sign-up/*', 'routes/sign-up.tsx'),
+  route('collect', 'routes/collect.ts'),
+  route('signals.js', 'routes/site-script.ts'),
   route('webhooks/stripe', 'routes/stripe-webhook.ts'),
   route('workspace-deleted', 'routes/workspace-deleted.tsx'),
   route('workspace-summary', 'routes/workspace-summary.ts'),

@@ -51,6 +51,17 @@ export function readDomain(value: string) {
   return isDomain ? domain : undefined;
 }
 
+const sharedStoreHosts: readonly string[] = ['salla.sa'];
+
+export function readCompanyAddress(value: string) {
+  const domain = readDomain(value);
+  if (domain === undefined || !sharedStoreHosts.includes(domain)) {
+    return domain;
+  }
+  const store = readUrl(value)?.pathname.split('/')[1]?.toLowerCase() ?? '';
+  return store === '' ? domain : `${domain}/${store}`;
+}
+
 function decode(value: string) {
   try {
     return decodeURIComponent(value);

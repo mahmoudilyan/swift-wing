@@ -2,9 +2,10 @@ import { createServer } from 'node:http';
 import type { IncomingHttpHeaders, ServerResponse } from 'node:http';
 import { text } from 'node:stream/consumers';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
+import type { FindAddresses } from '../safe-address.ts';
 import { isPublicAddress } from './is-public-address.ts';
 import { postWebhook } from './post-webhook.ts';
-import type { FindAddresses, WebhookRequest } from './post-webhook.ts';
+import type { WebhookRequest } from './post-webhook.ts';
 import { createSigningSecret, signWebhook } from './sign-webhook.ts';
 import { readWebhookSettings } from './webhook-settings.ts';
 

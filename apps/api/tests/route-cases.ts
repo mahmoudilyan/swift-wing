@@ -10,6 +10,7 @@ type Details = {
   stranger?: number;
   isAdminOnly?: true;
   needsNoWorkspace?: true;
+  isPublic?: true;
 };
 export type RouteCase = Details & { route: string; method: string; path: string };
 
@@ -21,6 +22,7 @@ const limitMicros = 100_000;
 const returnTo = '/settings/connected-accounts';
 const open = { stranger: 200 };
 const admin = { ...open, isAdminOnly: true } as const;
+const isPublic = { needsNoWorkspace: true, isPublic: true } as const;
 const choices = { runFinished: true, runPaused: true, failure: true, lowCredits: true };
 const fields = [
   { index: 0, target: { kind: 'field', field: 'name' } },
@@ -90,6 +92,8 @@ function readingCases(tenant: Tenant): [string, Details?][] {
     ['GET /workflow-options/by-hand', { ...open, query: `?sheetId=${listId}` }],
     ['GET /workflow-options/slack-channels', notConnected],
     ['GET /workflow-options/hubspot-properties', notConnected],
+    ['GET /sites', open],
+    ['GET /site-scripts/:publicKey', { ...open, ...isPublic }],
     ['GET /billing', { ...open, query: '?invoices=all' }],
     ['GET /billing/plans/:planKey/preview', admin],
     ['GET /billing/invoices/:paymentId/file', { isAdminOnly: true }],
@@ -201,7 +205,12 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     ['POST /billing/portal', { ...admin, body: { purpose: 'card' } }],
     ['POST /billing/open-invoice', { ...admin, owner: 409, stranger: 409 }],
     ['POST /connections/:connectionId/disconnect', { owner: 204 }],
-    ['POST /webhooks/stripe', { owner: 400, stranger: 400, needsNoWorkspace: true, body: {} }],
+    ['POST /webhooks/stripe', { owner: 400, stranger: 400, ...isPublic, body: {} }],
+    ['POST /collect', { owner: 204, stranger: 204, ...isPublic, body: {} }],
+    ['POST /sites', { ...admin, owner: 201, stranger: 201, body: { domain: 'new.example' } }],
+    ['PATCH /sites/:siteId', { owner: 204, isAdminOnly: true, body: { readsForms: true } }],
+    ['POST /sites/:siteId/check'],
+    ['DELETE /sites/:siteId', { owner: 204, isAdminOnly: true }],
     ['DELETE /workflows/:workflowId', { owner: 204 }],
     ['DELETE /lists/:listId/columns/:columnId', { owner: 204 }],
     ['POST /lists/:listId/rows/delete', { body: { selection: { kind: 'rows', rowIds: [rowId] } } }],

@@ -1,4 +1,4 @@
-import { maximumFileSize } from '@swift-wing/shared';
+import { collectPath, maximumFileSize, siteScriptPath } from '@swift-wing/shared';
 import { data } from 'react-router';
 import type { MiddlewareFunction } from 'react-router';
 import { appOrigin } from './app-origin.server.ts';
@@ -9,6 +9,10 @@ const readingMethods = ['GET', 'HEAD', 'OPTIONS'];
 const largestForm = 5 * 1024 * 1024;
 const largestImport = maximumFileSize + 1024 * 1024;
 const importPath = /^\/lists\/(?:[^/]+\/)?import$/;
+
+export function isOutsideSessions(pathname: string) {
+  return pathname.startsWith('/webhooks/') || [collectPath, siteScriptPath].includes(pathname);
+}
 
 function findHost(address: string) {
   return URL.parse(address)?.host;
@@ -35,7 +39,7 @@ export function findBodyProblem({ headers }: Request, pathname: string) {
 }
 
 export const guardRequest: MiddlewareFunction<Response> = ({ request, url }) => {
-  if (readingMethods.includes(request.method) || url.pathname.startsWith('/webhooks/')) {
+  if (readingMethods.includes(request.method) || isOutsideSessions(url.pathname)) {
     return;
   }
   if (!isFromThisSite(request, { appOrigin })) {
