@@ -83,17 +83,38 @@ test('says what goes with a deleted list', () => {
   );
 });
 
+const noUses = { audiences: [], workflows: [], signals: [], signalsLeavingOut: [] };
+
 test('names the audiences and workflows that lose their list', () => {
-  expect(describeListUses({ audiences: [], workflows: [] })).toEqual([]);
-  expect(describeListUses({ audiences: ['Buyers'], workflows: ['New leads'] })).toEqual([
+  expect(describeListUses(noUses)).toEqual([]);
+  expect(describeListUses({ ...noUses, audiences: ['Buyers'], workflows: ['New leads'] })).toEqual([
     'The audience Buyers stops updating. People already in it stay there.',
     'The workflow New leads uses this list and needs another one.',
   ]);
   expect(
-    describeListUses({ audiences: ['A', 'B'], workflows: ['One', 'Two', 'Three', 'Four', 'Five'] }),
+    describeListUses({
+      ...noUses,
+      audiences: ['A', 'B'],
+      workflows: ['One', 'Two', 'Three', 'Four', 'Five'],
+    }),
   ).toEqual([
     '2 audiences stop updating: A and B. People already in them stay there.',
     '5 workflows use this list and need another one: One, Two, Three and 2 more.',
+  ]);
+});
+
+test('names the signals that lose their list', () => {
+  expect(
+    describeListUses({ ...noUses, signals: ['Pricing'], signalsLeavingOut: ['Forms'] }),
+  ).toEqual([
+    'The signal Pricing uses this list and needs another one.',
+    'The signal Forms no longer leaves out the companies in this list.',
+  ]);
+  expect(
+    describeListUses({ ...noUses, signals: ['A', 'B'], signalsLeavingOut: ['C', 'D'] }),
+  ).toEqual([
+    '2 signals use this list and need another one: A and B.',
+    '2 signals no longer leave out the companies in this list: C and D.',
   ]);
 });
 

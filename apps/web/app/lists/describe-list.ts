@@ -93,23 +93,35 @@ function nameSome(names: readonly string[]) {
   return parts.length < 2 ? last : `${parts.slice(0, -1).join(', ')} and ${last}`;
 }
 
-export function describeListUses({ audiences, workflows }: ListUses) {
-  const [audience] = audiences;
-  const [workflow] = workflows;
+type UseWords = { one: (name: string) => string; more: (count: string, names: string) => string };
+
+function describeUse(names: readonly string[], { one, more }: UseWords) {
+  const [name] = names;
+  if (name === undefined) {
+    return [];
+  }
+  return [names.length === 1 ? one(name) : more(formatNumber(names.length), nameSome(names))];
+}
+
+export function describeListUses({ audiences, signals, signalsLeavingOut, workflows }: ListUses) {
   return [
-    ...(audience === undefined
-      ? []
-      : [
-          audiences.length === 1
-            ? `The audience ${audience} stops updating. People already in it stay there.`
-            : `${formatNumber(audiences.length)} audiences stop updating: ${nameSome(audiences)}. People already in them stay there.`,
-        ]),
-    ...(workflow === undefined
-      ? []
-      : [
-          workflows.length === 1
-            ? `The workflow ${workflow} uses this list and needs another one.`
-            : `${formatNumber(workflows.length)} workflows use this list and need another one: ${nameSome(workflows)}.`,
-        ]),
+    ...describeUse(audiences, {
+      one: (name) => `The audience ${name} stops updating. People already in it stay there.`,
+      more: (count, names) =>
+        `${count} audiences stop updating: ${names}. People already in them stay there.`,
+    }),
+    ...describeUse(workflows, {
+      one: (name) => `The workflow ${name} uses this list and needs another one.`,
+      more: (count, names) => `${count} workflows use this list and need another one: ${names}.`,
+    }),
+    ...describeUse(signals, {
+      one: (name) => `The signal ${name} uses this list and needs another one.`,
+      more: (count, names) => `${count} signals use this list and need another one: ${names}.`,
+    }),
+    ...describeUse(signalsLeavingOut, {
+      one: (name) => `The signal ${name} no longer leaves out the companies in this list.`,
+      more: (count, names) =>
+        `${count} signals no longer leave out the companies in this list: ${names}.`,
+    }),
   ];
 }

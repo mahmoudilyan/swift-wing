@@ -232,6 +232,8 @@ export type ListBuilder = z.output<typeof listBuilderSchema>;
 export const listUsesSchema = z.object({
   audiences: z.array(z.string()),
   workflows: z.array(z.string()),
+  signals: z.array(z.string()),
+  signalsLeavingOut: z.array(z.string()),
 });
 export type ListUses = z.output<typeof listUsesSchema>;
 

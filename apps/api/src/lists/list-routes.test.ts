@@ -232,7 +232,7 @@ test('renames and deletes only lists of the workspace', async () => {
   expect(await stranger.send('GET', `${path}/uses`)).toEqual(missing);
   expect(await workspace.send('GET', `${path}/uses`)).toEqual({
     status: 200,
-    body: { audiences: [], workflows: [] },
+    body: { audiences: [], workflows: [], signals: [], signalsLeavingOut: [] },
   });
   expect(await workspace.send('PATCH', path, { name: ' ' })).toEqual(invalid);
   expect(await workspace.send('PATCH', path, { name: ' Buyers ' })).toEqual({

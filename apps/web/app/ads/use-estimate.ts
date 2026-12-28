@@ -28,6 +28,7 @@ export function useEstimate({ listId, match, platforms }: EstimateRequest): Esti
       setAsked(request);
       void submit(request, {
         action: '/ads/estimate',
+        defaultShouldRevalidate: false,
         encType: 'application/json',
         method: 'post',
       });
