@@ -1,15 +1,11 @@
-import { lookup as lookUpHost } from 'node:dns/promises';
-import type { LookupAddress } from 'node:dns';
-import { once } from 'node:events';
 import { request as requestHttp } from 'node:http';
 import type { IncomingMessage, RequestOptions } from 'node:http';
 import { request as requestHttps } from 'node:https';
 import { isIP } from 'node:net';
-import type { LookupFunction } from 'node:net';
 import { readRetryAfterMs } from '../http.ts';
+import { failWhenAborted, findAllAddresses, pinTo } from '../safe-address.ts';
+import type { FindAddresses } from '../safe-address.ts';
 import { isPublicAddress } from './is-public-address.ts';
-
-export type FindAddresses = (host: string) => Promise<readonly LookupAddress[]>;
 
 export type WebhookRequest = {
   url: string;
@@ -34,8 +30,6 @@ export type WebhookResult =
 const answerTimeoutMs = 10_000;
 const passingStatuses = new Set([408, 425, 429]);
 
-const findAllAddresses: FindAddresses = (host) => lookUpHost(host, { all: true });
-
 function readTarget(text: string, allowsPrivate: boolean) {
   const url = URL.parse(text);
   if (url?.username !== '' || url.password !== '') {
@@ -46,22 +40,6 @@ function readTarget(text: string, allowsPrivate: boolean) {
     ? ['http:', 'https:'].includes(url.protocol)
     : url.protocol === 'https:' && isIP(host) === 0;
   return isAllowed ? { url, host } : undefined;
-}
-
-function pinTo(addresses: readonly LookupAddress[]): LookupFunction {
-  const [first] = addresses;
-  return (_host, { all }, answer) => {
-    if (all) {
-      answer(null, [...addresses]);
-    } else {
-      answer(null, first?.address ?? '', first?.family);
-    }
-  };
-}
-
-async function failWhenAborted(signal: AbortSignal): Promise<never> {
-  await once(signal, 'abort');
-  throw new Error('The time to answer is over');
 }
 
 function post({ url, body, ...options }: RequestOptions & { url: URL; body: string }) {

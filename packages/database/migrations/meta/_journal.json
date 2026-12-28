@@ -82,8 +82,15 @@
     {
       "idx": 11,
       "version": "7",
-      "when": 1798484388551,
-      "tag": "0011_sites",
+      "when": 1798485258022,
+      "tag": "0011_stores",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798485500000,
+      "tag": "0012_sites",
       "breakpoints": true
     }
   ]

@@ -26,7 +26,6 @@ export const installProblems = [
   'code_missing',
   'code_twice',
   'other_key',
-  'old_code',
   'tag_manager',
   'script_blocked',
   'sending_blocked',

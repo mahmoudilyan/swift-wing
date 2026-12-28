@@ -69,6 +69,7 @@ export const listBuilds = pgTable(
     goneCount: integer().notNull().default(0),
     outsideCount: integer().notNull().default(0),
     knownCount: integer().notNull().default(0),
+    unfitCount: integer().notNull().default(0),
     unconfirmedCount: integer().notNull().default(0),
     priceMicros: micros().notNull(),
     usageMonth: date().notNull(),
@@ -100,7 +101,7 @@ export const listBuilds = pgTable(
     ),
     check(
       'list_builds_left_out',
-      sql`least(${t.checkedCount}, ${t.goneCount}, ${t.outsideCount}, ${t.knownCount}) >= 0 and ${t.unconfirmedCount} between 0 and ${t.addedCount}`,
+      sql`least(${t.checkedCount}, ${t.goneCount}, ${t.outsideCount}, ${t.knownCount}, ${t.unfitCount}) >= 0 and ${t.unconfirmedCount} between 0 and ${t.addedCount}`,
     ),
     check(
       'list_builds_money',

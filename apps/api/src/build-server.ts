@@ -38,6 +38,9 @@ import type { WorkspaceOptions } from './require-workspace.ts';
 import { registerRunRoutes } from './runs/register-run-routes.ts';
 import { registerDeletionRoutes } from './settings/register-deletion-routes.ts';
 import { registerSettingsRoutes } from './settings/register-settings-routes.ts';
+import type { FetchPage } from './sites/check-installation.ts';
+import { registerCollectRoutes } from './sites/register-collect-routes.ts';
+import { registerSiteRoutes } from './sites/register-site-routes.ts';
 import { registerWorkspaceRoutes } from './workspaces/register-workspace-routes.ts';
 
 type BuildServerOptions = WorkspaceOptions & {
@@ -45,6 +48,7 @@ type BuildServerOptions = WorkspaceOptions & {
   clerk: ClerkFastifyOptions & { secretKey: string };
   connections?: ConnectionSettings;
   directory?: Directory;
+  fetchPage?: FetchPage;
   findUserName?: FindUserName;
   isEmailSetUp?: boolean;
   isWorkerRunning?: () => Promise<boolean>;
@@ -75,6 +79,7 @@ export function buildServer({
   clerk,
   connections = readConnectionSettings({}),
   directory = createDirectory(clerk),
+  fetchPage,
   findUserName = createUserNames(clerk),
   isEmailSetUp = false,
   isWorkerRunning,
@@ -124,6 +129,7 @@ export function buildServer({
   server.setErrorHandler(answerError);
   server.get('/health', () => ({ status: 'ok' }));
   registerStripeWebhook(server, billing);
+  registerCollectRoutes(server, areaOptions);
   server.register(async (authenticated) => {
     await authenticated.register(clerkPlugin, { ...clerk, hookName: 'onRequest' });
     await authenticated.register(multipart, {
@@ -153,6 +159,7 @@ export function buildServer({
     registerWorkflowTestRoutes(authenticated, areaOptions);
     registerWorkflowOptionRoutes(authenticated, areaOptions);
     registerIntegrationRoutes(authenticated, areaOptions);
+    registerSiteRoutes(authenticated, { ...areaOptions, appUrl: connections.appUrl, fetchPage });
   });
   return server;
 }
