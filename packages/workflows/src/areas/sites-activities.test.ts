@@ -10,6 +10,7 @@ const at = new Date();
 
 async function purge(days: number) {
   const { purge: jobs = {} } = createSitesActivities({
+    checkSite: () => Promise.reject(new Error('No website may be read')),
     database,
     dataSource: { mode: 'off' },
     environment: {},

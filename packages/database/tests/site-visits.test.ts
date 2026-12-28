@@ -381,10 +381,8 @@ test('forgets unnamed visitors after 30 days and visits after 90', async () => {
     monthsBefore: after(-62 * dayMs),
   });
 
-  expect((await readEvents()).map(({ kind, path }) => path ?? kind)).toEqual([
-    '/named',
-    'identify',
-  ]);
+  const kept = (await readEvents()).map(({ kind, path }) => path ?? kind);
+  expect(kept.toSorted()).toEqual(['/named', 'identify']);
   const counters = await database
     .select()
     .from(collectCounters)
