@@ -74,7 +74,9 @@ function ExampleList({ examples }: { examples: readonly CompanyExample[] }) {
     <ul role="list" aria-label={tableLabel} className={paneClasses['list']}>
       {examples.map(({ country, domain, name, uses }) => (
         <li key={domain} className={paneClasses['person']}>
-          <bdi className={paneClasses['name']}>{name}</bdi>
+          <span className={paneClasses['name']}>
+            <bdi>{name}</bdi>
+          </span>
           <span>{[country ?? 'Country not known', uses].join(', ')}</span>
         </li>
       ))}

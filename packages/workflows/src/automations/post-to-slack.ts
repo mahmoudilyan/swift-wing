@@ -25,13 +25,18 @@ function nameLead({ fields }: LeadFacts) {
   return parts.map((part) => escapeSlack(part)).join(', ') || 'Unnamed lead';
 }
 
+function writeMessage({ message }: SlackStep, facts: LeadFacts) {
+  const fields = { ...facts.fields, name: findLeadName(facts.fields) };
+  return fillMessage(message, { ...facts, fields }, escapeSlack);
+}
+
 export function writeLeadMessage(step: SlackStep, { facts }: Pick<ClaimedStep['lead'], 'facts'>) {
-  const text = fillMessage(step.message, facts, escapeSlack);
+  const text = writeMessage(step, facts);
   return text === '' ? nameLead(facts) : text;
 }
 
 function writeGroupHeading(step: SlackStep, leads: ClaimedDigest['leads']) {
-  const texts = new Set(leads.map(({ facts }) => fillMessage(step.message, facts, escapeSlack)));
+  const texts = new Set(leads.map(({ facts }) => writeMessage(step, facts)));
   const [only = ''] = texts;
   return texts.size === 1
     ? only

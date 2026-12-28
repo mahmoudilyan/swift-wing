@@ -64,7 +64,9 @@ function PeopleList({ people }: { people: readonly Person[] }) {
       {people.map(({ company, jobTitle, name }, index) => (
         <li key={index} className={classes['person']}>
           <span className={classes['name']}>{name}</span>
-          <span>{[jobTitle, company].filter((part) => part !== '').join(', ')}</span>
+          <span>
+            {[jobTitle, company].filter((part) => part !== '' && part !== name).join(', ')}
+          </span>
         </li>
       ))}
     </ul>

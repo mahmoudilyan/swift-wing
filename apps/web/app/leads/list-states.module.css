@@ -12,6 +12,10 @@
   margin: auto;
 }
 
+.result > div {
+  flex-wrap: nowrap;
+}
+
 @media (max-width: 47.99em) {
   .empty {
     padding: 0;
