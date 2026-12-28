@@ -14,6 +14,7 @@ const databaseTests = [
   'apps/api/src/imports/import-{files,routes}.test.ts',
   'apps/api/src/lists/list-routes.test.ts',
   'apps/api/src/people/**/*.test.ts',
+  'apps/api/src/sites/*-routes.test.ts',
   'apps/api/src/workspaces/**/*.test.ts',
   'apps/api/src/tenant-separation.test.ts',
   'packages/workflows/src/runs/**/*.test.ts',

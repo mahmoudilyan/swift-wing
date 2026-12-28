@@ -31,6 +31,7 @@ const columnsSchema = z.object({
 });
 const leadsSchema = z.object({ leads: z.array(z.object({ id: z.uuid() })) });
 const startedSchema = z.object({ signInId: z.uuid(), url: z.url() });
+const sitesSchema = z.object({ sites: z.array(z.object({ publicKey: z.string() })).length(1) });
 const checkoutSchema = z.object({ url: z.url() });
 const fileColumns = [
   { index: 0, target: { kind: 'field', field: 'name' } },
@@ -62,6 +63,7 @@ export async function openTenants() {
       listMembers: () => Promise.resolve([]),
       renameOrganization: () => Promise.resolve(),
     },
+    fetchPage: () => Promise.resolve({ kind: 'no_answer' }),
     findOrganizationName: (id) => Promise.resolve(`Workspace ${id}`),
     findUserName: () => Promise.resolve('Ada Lovelace'),
     isWorkerRunning: () => Promise.resolve(true),
@@ -246,6 +248,8 @@ export async function openTenants() {
       sheetId: listId,
       rowId,
     });
+    const { id: siteId } = await send(createdSchema, '/sites', { domain: `${name}.example` });
+    const { sites } = await read(sitesSchema, person, 'GET', '/sites');
     return {
       audienceId,
       columnId,
@@ -262,10 +266,12 @@ export async function openTenants() {
       otherRowId,
       paymentId: await buyPlan(person),
       person,
+      publicKey: sites[0]?.publicKey ?? '',
       rowId,
       runId,
       searchId: searches[0]?.id ?? '',
       signInId: await signIn(person, 'meta'),
+      siteId,
       stepId: step.id,
       testId,
       workflowId,
