@@ -20,6 +20,10 @@
 
 .icon {
   padding-top: 1px;
+  color: var(--sw-color-ink-soft);
+}
+
+.icon[data-tone='failed'] {
   color: var(--sw-status-failed);
 }
 

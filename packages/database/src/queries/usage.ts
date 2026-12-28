@@ -6,6 +6,10 @@ export function usageMonth(at: Date) {
   return `${at.toISOString().slice(0, 7)}-01`;
 }
 
+export function monthStart(at: Date) {
+  return new Date(`${usageMonth(at)}T00:00:00Z`);
+}
+
 export async function lockUsage(
   transaction: Transaction,
   { workspaceId, month }: { workspaceId: string; month: string },

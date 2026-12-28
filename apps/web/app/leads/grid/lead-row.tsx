@@ -2,6 +2,7 @@ import { formatCreditCount } from '@swift-wing/shared';
 import type { Lead, ListColumn } from '@swift-wing/shared';
 import { EnrichedCell, IconButton, NumberCell, TableCell, TableRow } from '@swift-wing/ui';
 import { memo } from 'react';
+import { Link } from 'react-router';
 import { formatNumber } from '../../format-count.ts';
 import { describeStatus, nameLead, readCell, readValue } from '../describe-cell.ts';
 import { draftKey } from '../store/list-state.ts';
@@ -24,6 +25,7 @@ type LeadRowProps = {
   index: number;
   columns: readonly ListColumn[];
   activeColumn: number | null;
+  signalWords: string | null;
   isPicked: boolean;
   isSelected: boolean;
   canRetry: boolean;
@@ -158,8 +160,29 @@ function TextCell({ row, column, columnIndex }: CellProps) {
   );
 }
 
+function SignalCell({ row }: { row: LeadRowProps }) {
+  const { columns, lead, signalWords } = row;
+  if (signalWords === null) {
+    return null;
+  }
+  return (
+    <TableCell {...describePlace(row, columns.length + 1)} role="gridcell" title={signalWords}>
+      {lead.latestSignal !== null && (
+        <Link
+          to={`/signals/hits/${lead.latestSignal.hitId}`}
+          tabIndex={-1}
+          className={classes['signal']}
+        >
+          {signalWords}
+        </Link>
+      )}
+    </TableCell>
+  );
+}
+
 export const LeadRow = memo(function LeadRow(row: LeadRowProps) {
-  const { columns, index, isSelected, lead } = row;
+  const { columns, index, isSelected, lead, signalWords } = row;
+  const costIndex = columns.length + (signalWords === null ? 1 : 2);
   return (
     <TableRow
       isSelected={isSelected}
@@ -181,19 +204,21 @@ export const LeadRow = memo(function LeadRow(row: LeadRowProps) {
         const Cell = column.kind === 'waterfall' ? LookupCell : TextCell;
         return <Cell key={column.id} row={row} column={column} columnIndex={position + 1} />;
       })}
-      <TableCell {...describePlace(row, columns.length + 1)} role="gridcell" look="cost">
+      <SignalCell row={row} />
+      <TableCell {...describePlace(row, costIndex)} role="gridcell" look="cost">
         {lead.costMicros === null ? '' : formatCreditCount(lead.costMicros)}
       </TableCell>
     </TableRow>
   );
 });
 
-type WaitingRowProps = Pick<LeadRowProps, 'activeColumn' | 'columns' | 'index'> & {
+type WaitingRowProps = Pick<LeadRowProps, 'activeColumn' | 'index'> & {
+  columnCount: number;
   isNumbered: boolean;
 };
 
-export function WaitingRow({ activeColumn, columns, index, isNumbered }: WaitingRowProps) {
-  const cells = Array.from({ length: columns.length + 2 }, (_, position) => position);
+export function WaitingRow({ activeColumn, columnCount, index, isNumbered }: WaitingRowProps) {
+  const cells = Array.from({ length: columnCount }, (_, position) => position);
   return (
     <TableRow aria-rowindex={index + 2} aria-busy="true" data-row={index}>
       {cells.map((position) => (

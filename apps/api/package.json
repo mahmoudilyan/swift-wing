@@ -27,6 +27,7 @@
     "@swift-wing/workflows": "workspace:*",
     "csv-parse": "catalog:",
     "fastify": "catalog:",
+    "isbot": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

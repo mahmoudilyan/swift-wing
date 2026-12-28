@@ -95,6 +95,7 @@ export function ListView({ loaded }: { loaded: LoadedList }) {
                   replace: isLeadOpen,
                 })
               }
+              onOpenSignal={(hitId) => void navigate(`/signals/hits/${hitId}`)}
               onFollow={({ id }, column) => {
                 const shown = column?.kind === 'waterfall' ? column.id : searchParams.get('column');
                 if (isLeadOpen) {

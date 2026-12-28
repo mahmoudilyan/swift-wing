@@ -1,0 +1,105 @@
+import {
+  createFeed,
+  createTrackedList,
+  emptyFeed,
+  freshOptions,
+  shutOutPreview,
+  writeId,
+  writeMoment,
+} from '../../tests/signal-example.ts';
+import type { Answers } from '../leads/example-api.ts';
+import { expect, expectAccessible, phone, test, wide } from '../leads/open-leads.ts';
+import { answerSignals, hitId, signalId } from './example-signals.ts';
+import { now } from './example-signals.ts';
+
+type Screen = { name: string; address: string; shows: string; answers?: Answers };
+
+const sizes = [wide, { width: 768, height: 1024 }, phone, { width: 320, height: 640 }];
+
+const screens: Screen[] = [
+  { name: 'what happened', address: '/signals', shows: 'Signals' },
+  {
+    name: 'a website that went quiet',
+    address: '/signals',
+    shows: 'No visit from kestrel.example since',
+    answers: {
+      'GET /signals': {
+        body: createFeed({
+          silentSites: [
+            {
+              id: writeId(300),
+              domain: 'kestrel.example',
+              lastVisitAt: writeMoment(1200),
+              usualMinutes: 20,
+            },
+          ],
+        }),
+      },
+    },
+  },
+  {
+    name: 'nothing found',
+    address: '/signals?view=form,failed',
+    shows: 'No signal from a form failed',
+    answers: { 'GET /signals': { body: createFeed({ hits: [], matching: 0, total: 98 }) } },
+  },
+  {
+    name: 'nothing set up',
+    address: '/signals',
+    shows: 'Hear when a company is worth a call',
+    answers: {
+      'GET /signals': { body: emptyFeed },
+      'GET /signals/tracked': { body: createTrackedList([]) },
+      'GET /signals/options': { body: freshOptions },
+    },
+  },
+  {
+    name: 'nothing happened yet',
+    address: '/signals',
+    shows: 'Nothing has happened yet',
+    answers: { 'GET /signals': { body: emptyFeed } },
+  },
+  { name: 'the story of a signal', address: `/signals/hits/${hitId}`, shows: 'Osprey Tile' },
+  { name: 'what you track', address: '/signals/tracked', shows: 'Signals' },
+  {
+    name: 'nothing tracked',
+    address: '/signals/tracked',
+    shows: 'You track nothing yet',
+    answers: { 'GET /signals/tracked': { body: createTrackedList([]) } },
+  },
+  { name: 'choosing a signal', address: '/signals/new', shows: 'New signal' },
+  {
+    name: 'choosing before anything is set up',
+    address: '/signals/new',
+    shows: 'Needs the script on your website',
+    answers: { 'GET /signals/options': { body: freshOptions } },
+  },
+  { name: 'a page signal', address: '/signals/new/page', shows: '8 companies in 30 days' },
+  {
+    name: 'a page signal nobody fits',
+    address: '/signals/new/page',
+    shows: 'Nobody in 30 days',
+    answers: { 'POST /signals/preview': { body: shutOutPreview } },
+  },
+  {
+    name: 'a form signal',
+    address: '/signals/new/form',
+    shows: 'Read the work email from sent forms',
+  },
+  { name: 'a tool signal', address: '/signals/new/tool', shows: 'How often would it come in?' },
+  { name: 'changing a signal', address: `/signals/${signalId}`, shows: '8 companies in 30 days' },
+];
+
+for (const { address, answers, name, shows } of screens) {
+  test(`${name}: no WCAG 2.2 AA problem and no sideways scroll`, async ({ open, page }) => {
+    test.slow();
+    await page.clock.setFixedTime(now);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(answerSignals(answers), address);
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await expect(page.getByText(shows).filter({ visible: true }).first()).toBeVisible();
+      await expectAccessible(page);
+    }
+  });
+}

@@ -21,7 +21,7 @@ import {
   emailChecks,
   emailChoices,
   events,
-  leadLinks,
+  siteOtherHosts,
   leads,
   liveListLeads,
   notices,
@@ -43,7 +43,6 @@ import { openTestDatabase } from './open-test-database.ts';
 import {
   createSignal,
   createSite,
-  createSiteKey,
   createVisitor,
   newHit,
   newPageSignal,
@@ -154,8 +153,7 @@ async function createSignals({ workspaceId, sheetId, rowId, workflowId }: Fixtur
   await database
     .insert(collectCounters)
     .values({ siteId, kind: 'month', windowStart: new Date(), count: 1 });
-  const lead = { workspaceId, sheetId, rowId };
-  await database.insert(leadLinks).values({ ...lead, token: createSiteKey(), createdBy: 'user_1' });
+  await database.insert(siteOtherHosts).values({ siteId, host: 'copy.example' });
   const signalId = await createSignal(database, {
     ...newPageSignal({ ...site, sheetId }),
     workflowId,
@@ -169,6 +167,7 @@ async function createSignals({ workspaceId, sheetId, rowId, workflowId }: Fixtur
     queryHash,
     query: {
       technologies: ['salla'],
+      without: [],
       match: 'any',
       countries: ['SA'],
       includeUnknownCountry: true,
@@ -231,7 +230,7 @@ test('leaves nothing of a workspace once its lists and the workspace are deleted
   const { workspaceId, sheetId } = await fillEverything();
   const neighbour = await createEnrollmentFixture(database);
   const neighbourTables = await listFilledTables(neighbour.workspaceId);
-  expect(await listFilledTables(workspaceId)).toHaveLength(30);
+  expect(await listFilledTables(workspaceId)).toHaveLength(29);
 
   await database.delete(waterfallVersions).where(eq(waterfallVersions.sheetId, sheetId));
   await database.delete(sheets).where(eq(sheets.id, sheetId));

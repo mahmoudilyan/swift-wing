@@ -24,11 +24,13 @@ import { registerBillingRoutes } from './billing/register-billing-routes.ts';
 import { registerStripeWebhook } from './billing/register-stripe-webhook.ts';
 import { connectToTemporal } from './connect-to-temporal.ts';
 import { registerColumnRoutes } from './columns/register-column-routes.ts';
+import { registerCompanySearchRoutes } from './companies/register-company-search-routes.ts';
 import { registerConnectionRoutes } from './connections/register-connection-routes.ts';
 import { createUserNames } from './create-user-names.ts';
 import type { FindUserName } from './create-user-names.ts';
 import { registerDataSourceRoutes } from './data-source/register-data-source-routes.ts';
 import { registerImportRoutes } from './imports/register-import-routes.ts';
+import { registerIntegrationRoutes } from './integrations/register-integration-routes.ts';
 import { registerLeadRoutes } from './leads/register-lead-routes.ts';
 import { registerListRoutes } from './lists/register-list-routes.ts';
 import { registerSearchRoutes } from './people/register-search-routes.ts';
@@ -37,6 +39,10 @@ import type { WorkspaceOptions } from './require-workspace.ts';
 import { registerRunRoutes } from './runs/register-run-routes.ts';
 import { registerDeletionRoutes } from './settings/register-deletion-routes.ts';
 import { registerSettingsRoutes } from './settings/register-settings-routes.ts';
+import type { FetchPage } from './sites/check-installation.ts';
+import { registerCollectRoutes } from './sites/register-collect-routes.ts';
+import { registerSignalRoutes } from './signals/register-signal-routes.ts';
+import { registerSiteRoutes } from './sites/register-site-routes.ts';
 import { registerWorkspaceRoutes } from './workspaces/register-workspace-routes.ts';
 
 type BuildServerOptions = WorkspaceOptions & {
@@ -44,6 +50,7 @@ type BuildServerOptions = WorkspaceOptions & {
   clerk: ClerkFastifyOptions & { secretKey: string };
   connections?: ConnectionSettings;
   directory?: Directory;
+  fetchPage?: FetchPage;
   findUserName?: FindUserName;
   isEmailSetUp?: boolean;
   isWorkerRunning?: () => Promise<boolean>;
@@ -74,6 +81,7 @@ export function buildServer({
   clerk,
   connections = readConnectionSettings({}),
   directory = createDirectory(clerk),
+  fetchPage,
   findUserName = createUserNames(clerk),
   isEmailSetUp = false,
   isWorkerRunning,
@@ -123,6 +131,7 @@ export function buildServer({
   server.setErrorHandler(answerError);
   server.get('/health', () => ({ status: 'ok' }));
   registerStripeWebhook(server, billing);
+  registerCollectRoutes(server, areaOptions);
   server.register(async (authenticated) => {
     await authenticated.register(clerkPlugin, { ...clerk, hookName: 'onRequest' });
     await authenticated.register(multipart, {
@@ -146,11 +155,15 @@ export function buildServer({
     registerListRoutes(authenticated, areaOptions);
     registerImportRoutes(authenticated, areaOptions);
     registerSearchRoutes(authenticated, areaOptions);
+    registerCompanySearchRoutes(authenticated, areaOptions);
     registerConnectionRoutes(authenticated, areaOptions);
     registerAudienceRoutes(authenticated, areaOptions);
     registerWorkflowRoutes(authenticated, areaOptions);
     registerWorkflowTestRoutes(authenticated, areaOptions);
     registerWorkflowOptionRoutes(authenticated, areaOptions);
+    registerIntegrationRoutes(authenticated, areaOptions);
+    registerSignalRoutes(authenticated, areaOptions);
+    registerSiteRoutes(authenticated, { ...areaOptions, appUrl: connections.appUrl, fetchPage });
   });
   return server;
 }

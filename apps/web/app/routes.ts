@@ -10,6 +10,8 @@ export default [
   route('sitemap.xml', 'routes/sitemap.ts'),
   route('sign-in/*', 'routes/sign-in.tsx'),
   route('sign-up/*', 'routes/sign-up.tsx'),
+  route('collect', 'routes/collect.ts'),
+  route('signals.js', 'routes/site-script.ts'),
   route('webhooks/stripe', 'routes/stripe-webhook.ts'),
   route('workspace-deleted', 'routes/workspace-deleted.tsx'),
   route('workspace-summary', 'routes/workspace-summary.ts'),
@@ -31,6 +33,10 @@ export default [
   route('workflows/test/:testId', 'routes/workflows/test.ts'),
   route('workflows/:workflowId/live', 'routes/workflows/live.ts'),
   route('workflows/:workflowId/failures/:stepId', 'routes/workflows/failures.ts'),
+  route('signals/live', 'routes/signals/live.ts'),
+  route('signals/commands', 'routes/signals/commands.ts'),
+  route('signals/tracked/live', 'routes/signals/live-tracked.ts'),
+  route('signals/hits/:hitId/live', 'routes/signals/live-hit.ts'),
   layout('routes/app-shell.tsx', [
     layout('routes/app-page.tsx', [
       route('lists', 'routes/lists/lists.tsx', [
@@ -64,6 +70,11 @@ export default [
       route('ads/:audienceId/settings', 'routes/ads/settings.tsx', [
         route('connect/:signInId', accountChooser, { id: 'choose-account-in-audience-settings' }),
       ]),
+      route('signals', 'routes/signals/feed.tsx', [route('hits/:hitId', 'routes/signals/hit.tsx')]),
+      route('signals/tracked', 'routes/signals/tracked.tsx'),
+      route('signals/new', 'routes/signals/choose.tsx'),
+      route('signals/new/:kind', 'routes/signals/new.tsx'),
+      route('signals/:signalId', 'routes/signals/edit.tsx'),
       route('workflows', 'routes/workflows/list.tsx'),
       route('workflows/new', 'routes/workflows/new.tsx'),
       route('workflows/:workflowId', 'routes/workflows/workflow.tsx'),
@@ -75,9 +86,16 @@ export default [
         route('buy', 'routes/settings/buy-credits.tsx'),
         route('change/:planKey', 'routes/settings/change-plan.tsx'),
       ]),
-      route('settings/connected-accounts', 'routes/settings/connected-accounts.tsx', [
+      route('settings/integrations', 'routes/settings/integrations.tsx', [
         route('connect/:signInId', accountChooser, { id: 'choose-account-in-settings' }),
+        route(':integration', 'routes/settings/integration.tsx'),
       ]),
+      route('settings/connected-accounts/*', 'routes/settings/connected-accounts.ts'),
+      route('settings/website-script', 'routes/settings/website-script.tsx', [
+        route(':siteId/delete', 'routes/settings/delete-website.tsx'),
+      ]),
+      route('settings/website-script/new', 'routes/settings/new-website.tsx'),
+      route('settings/website-script/:siteId', 'routes/settings/install-website.tsx'),
       route('settings/plan/invoices/:paymentId', 'routes/settings/invoice-file.ts'),
     ]),
   ]),

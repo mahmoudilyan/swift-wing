@@ -9,10 +9,13 @@ type Screen = {
   scenario: Scenario;
   address: (prepared: PreparedScenario) => string;
   shows: string;
+  isLong?: boolean;
 };
 
 const sizes = [wide, { width: 768, height: 1024 }, phone, { width: 320, height: 640 }];
 const freight = ({ audienceIds }: PreparedScenario) => `/ads/${audienceIds['Freight buyers']}`;
+
+const wholePage = 1800;
 
 const screens: Screen[] = [
   {
@@ -82,10 +85,18 @@ const screens: Screen[] = [
     shows: 'Audience settings',
   },
   {
-    name: 'connected accounts',
+    name: 'integrations',
     scenario: { hasAudiences: true, changes: ['meta_signed_out'] },
-    address: () => '/settings/connected-accounts',
-    shows: 'Used in workflows',
+    address: () => '/settings/integrations',
+    shows: 'Ad platforms',
+    isLong: true,
+  },
+  {
+    name: 'one integration',
+    scenario: { hasAudiences: true, changes: ['meta_signed_out'] },
+    address: () => '/settings/integrations/meta',
+    shows: 'What Swiftwing can do',
+    isLong: true,
   },
 ];
 
@@ -97,14 +108,14 @@ function findWords(page: Page, words: string) {
     .first();
 }
 
-for (const { address, name, scenario, shows } of screens) {
+for (const { address, isLong = false, name, scenario, shows } of screens) {
   test(`${name}: no WCAG 2.2 AA problem and no sideways scroll`, async ({ page, openScenario }) => {
     test.slow();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const prepared = await openScenario(scenario);
     await page.goto(address(prepared));
     for (const size of sizes) {
-      await page.setViewportSize(size);
+      await page.setViewportSize(isLong ? { ...size, height: wholePage } : size);
       await expect(findWords(page, shows)).toBeVisible();
       expect(await findWcagViolations(page), `${size.width} px`).toEqual([]);
       expect(await findOverflow(page), `${size.width} px`).toBe(0);

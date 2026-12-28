@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { leadFieldSchema, lookupOutputSchema } from './lead-fields.ts';
 import { leadSelectionSchema } from './lead-view.ts';
 import { nameSchema } from './sheet-contract.ts';
+import { signalKindSchema } from './tracked-signal.ts';
 import { accountStates, adPlatforms } from './workflow-context.ts';
 import { workflowDefinitionSchema } from './workflow-definition.ts';
 import { workflowProblemSchema } from './workflow-problem.ts';
@@ -206,6 +207,16 @@ const findOptionSchema = z.object({
   setUp: z.boolean(),
 });
 
+const signalOptionSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  kind: signalKindSchema,
+  watches: z.string(),
+  restDays: count,
+  enabled: z.boolean(),
+  month: z.object({ wentIn: count, leftOut: count }),
+});
+
 export const workflowOptionsSchema = z.object({
   isSample: z.boolean(),
   lists: z.array(
@@ -230,6 +241,7 @@ export const workflowOptionsSchema = z.object({
       platforms: z.array(z.object({ platform: z.enum(adPlatforms), state: z.enum(accountStates) })),
     }),
   ),
+  signals: z.array(signalOptionSchema),
   find: z.record(lookupOutputSchema, findOptionSchema),
   accounts: z.object({ hubspot: accountOptionSchema, slack: accountOptionSchema }),
   ads: z.object({ state: z.enum(accountStates) }),

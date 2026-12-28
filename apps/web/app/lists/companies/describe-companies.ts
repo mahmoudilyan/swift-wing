@@ -1,0 +1,169 @@
+import {
+  companyPriceMicros,
+  countCompanies,
+  countries,
+  isCountedBeforeChecks,
+  maximumCompaniesAdded,
+  maximumListLeads,
+  microsPerCredit,
+} from '@swift-wing/shared';
+import type {
+  CompanyContact,
+  CompanyPreview,
+  CompanyQuery,
+  FoundCompany,
+} from '@swift-wing/shared';
+import { formatCount, formatNumber } from '../../format-count.ts';
+import { describePlace, isOnlyStores, nameTechnologies } from './company-form.ts';
+
+export type CompanyMatch = Extract<CompanyPreview, { status: 'done' }>;
+export type CompanyCount = { count: number; isUpTo: boolean; noun: Noun };
+type Noun = { one: string; many: string };
+
+export const creditsForEach = companyPriceMicros / microsPerCredit;
+export const contactLabels: Record<CompanyContact, string> = {
+  any: 'With or without a contact',
+  email: 'Only with an email address',
+  phone: 'Only with a phone number',
+  email_or_phone: 'Only with an email address or a phone number',
+};
+
+const contactWords: Record<Exclude<CompanyContact, 'any'>, string> = {
+  email: 'an email address',
+  phone: 'a phone number',
+  email_or_phone: 'an email address or a phone number',
+};
+const countryNames = new Map(countries.map(({ code, name }) => [code, name]));
+const shownExamples = 10;
+const startingAmount = 500;
+const mostAdded = Math.min(maximumCompaniesAdded, maximumListLeads);
+const either = new Intl.ListFormat('en-GB', { type: 'disjunction' });
+
+function chooseNoun({ technologies }: CompanyQuery): Noun {
+  return isOnlyStores(technologies)
+    ? { one: 'store', many: 'stores' }
+    : { one: 'company', many: 'companies' };
+}
+
+export function countMatch(query: CompanyQuery, match: CompanyMatch): CompanyCount {
+  return {
+    count: countCompanies(query, match),
+    isUpTo: !match.isExact || isCountedBeforeChecks(query),
+    noun: chooseNoun(query),
+  };
+}
+
+export function formatCompanies(count: number) {
+  return `${formatNumber(count)} ${count === 1 ? 'company' : 'companies'}`;
+}
+
+export function describeNumber({ count, isUpTo }: CompanyCount) {
+  return isUpTo && count > 0 ? `Up to ${formatNumber(count)}` : formatNumber(count);
+}
+
+export function describeMatchCount(total: CompanyCount) {
+  const { count, noun } = total;
+  return `${describeNumber(total)} ${count === 1 ? noun.one : noun.many} match${count === 1 ? 'es' : ''}`;
+}
+
+export function describeParts(
+  { countries: chosen, includeUnknownCountry }: CompanyQuery,
+  { matchCount, unknownCountryCount }: CompanyMatch,
+) {
+  if (chosen.length === 0) {
+    return undefined;
+  }
+  const known = `${formatNumber(matchCount)} in ${describePlace(chosen)}`;
+  const unknown = `${formatNumber(unknownCountryCount)} with no country at the source`;
+  return includeUnknownCountry ? `${known}, ${unknown}.` : `${known}. ${unknown} left out.`;
+}
+
+export function explainUpTo({ contact, without }: CompanyQuery, { isExact }: CompanyMatch) {
+  const checks = [
+    ...(contact === 'any' ? [] : [`shows ${contactWords[contact]}`]),
+    ...(without.length === 0 ? [] : [`has no ${either.format(without.map(nameOne))}`]),
+  ];
+  return [
+    ...(checks.length === 0
+      ? []
+      : [
+          `Whether a website ${checks.join(' and ')} is only known once it is checked, so you may get fewer.`,
+        ]),
+    ...(isExact ? [] : ['A company that uses several of these tools is counted more than once.']),
+  ].join(' ');
+}
+
+function nameOne(slug: string) {
+  return nameTechnologies([slug]);
+}
+
+function hasContact({ hasEmail, hasPhone }: FoundCompany, contact: CompanyContact) {
+  const tests: Record<CompanyContact, boolean> = {
+    any: true,
+    email: hasEmail,
+    phone: hasPhone,
+    email_or_phone: hasEmail || hasPhone,
+  };
+  return tests[contact];
+}
+
+export function chooseExamples(query: CompanyQuery, { companies }: CompanyMatch) {
+  const { contact, includeUnknownCountry, without } = query;
+  return companies
+    .filter(
+      (company) =>
+        (includeUnknownCountry || company.isCountryKnown) &&
+        hasContact(company, contact) &&
+        !without.some((slug) => company.technologies.includes(slug)),
+    )
+    .slice(0, shownExamples)
+    .map((company) => ({
+      domain: company.domain,
+      name: company.name,
+      country: countryNames.get(company.country ?? '') ?? null,
+      uses: company.technologies.map(nameOne).join(', '),
+    }));
+}
+
+export type CompanyExample = ReturnType<typeof chooseExamples>[number];
+
+export function describeNobody(query: CompanyQuery, { unknownCountryCount }: CompanyMatch) {
+  if (!query.includeUnknownCountry && unknownCountryCount > 0) {
+    return `For ${formatCompanies(unknownCountryCount)} the source knows no country. Add them, or choose more countries.`;
+  }
+  return query.match === 'all'
+    ? 'Ask for any of these tools instead of all of them, or choose more countries.'
+    : 'Choose more countries or tools, or websites that were seen longer ago.';
+}
+
+type Wish = { total: CompanyCount; creditsLeft: number | null };
+
+export function countPayable(creditsLeft: number | null) {
+  return creditsLeft === null ? mostAdded : Math.floor(creditsLeft / creditsForEach);
+}
+
+export function suggestAmount({ total, creditsLeft }: Wish) {
+  return Math.min(startingAmount, total.count, countPayable(creditsLeft));
+}
+
+export function hasTooFewCredits(amount: number | null, creditsLeft: number | null) {
+  return creditsLeft !== null && Math.max(1, amount ?? 0) > countPayable(creditsLeft);
+}
+
+export function findAmountProblem(amount: number | null, { total, creditsLeft }: Wish) {
+  if (hasTooFewCredits(amount, creditsLeft)) {
+    return `You have ${formatCount(creditsLeft ?? 0, 'credit')} left, enough for ${formatCompanies(countPayable(creditsLeft))}.`;
+  }
+  if (amount === null || amount === 0) {
+    return 'Enter how many companies to add.';
+  }
+  if (amount > total.count) {
+    const { count, noun } = total;
+    return count === 1
+      ? `Only 1 ${noun.one} matches.`
+      : `Only ${formatNumber(count)} ${noun.many} match.`;
+  }
+  return amount > mostAdded
+    ? `Add at most ${formatNumber(mostAdded)} companies at a time.`
+    : undefined;
+}

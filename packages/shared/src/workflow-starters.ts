@@ -1,3 +1,4 @@
+import type { SignalKind } from './tracked-signal.ts';
 import type { FieldReference, LeafStep, WorkflowDefinition } from './workflow-definition.ts';
 
 type HubspotMapping = Extract<LeafStep, { type: 'send_to_hubspot' }>['mapping'];
@@ -7,6 +8,8 @@ export const workflowStarterSlugs = [
   'enrich-every-new-lead',
   'hand-verified-leads-to-sales',
   'keep-an-ad-audience-up-to-date',
+  'reach-companies-that-view-your-pricing',
+  'win-stores-that-start-using-a-tool',
 ] as const;
 export type WorkflowStarterSlug = (typeof workflowStarterSlugs)[number];
 
@@ -14,6 +17,15 @@ export const workflowStarterNames: Record<WorkflowStarterSlug, string> = {
   'enrich-every-new-lead': 'Enrich every new lead',
   'hand-verified-leads-to-sales': 'Hand verified leads to sales',
   'keep-an-ad-audience-up-to-date': 'Keep an ad audience up to date',
+  'reach-companies-that-view-your-pricing': 'Reach companies that view your pricing',
+  'win-stores-that-start-using-a-tool': 'Win stores that start using a tool',
+};
+
+export type StarterSignal = { id: string; kind: SignalKind };
+
+const starterSignalKinds: Partial<Record<WorkflowStarterSlug, SignalKind>> = {
+  'reach-companies-that-view-your-pricing': 'page_viewed',
+  'win-stores-that-start-using-a-tool': 'technology_changed',
 };
 
 const name = { kind: 'field', field: 'name' } as const satisfies FieldReference;
@@ -97,14 +109,77 @@ const builders: Record<
     },
     steps: [{ id: makeId(), type: 'add_to_audience', audienceId: null, removeWhenLeft: true }],
   }),
+  'reach-companies-that-view-your-pricing': (makeId) => ({
+    start: { type: 'signal_happens', sheetId: null, signalId: null },
+    steps: [
+      {
+        id: makeId(),
+        type: 'find',
+        output: 'work_email',
+        inputs: { name, company },
+        skipWhenFilled: true,
+      },
+      {
+        id: makeId(),
+        type: 'post_to_slack',
+        channel: null,
+        each: 'lead',
+        message: '{{company}} looks at your pricing. {{name}} {{work_email}}',
+      },
+    ],
+  }),
+  'win-stores-that-start-using-a-tool': (makeId) => ({
+    start: { type: 'signal_happens', sheetId: null, signalId: null },
+    steps: [
+      {
+        id: makeId(),
+        type: 'if_else',
+        join: 'and',
+        rules: [
+          {
+            id: makeId(),
+            field: workEmail,
+            operator: 'is_not',
+            value: { kind: 'state', state: 'empty' },
+          },
+        ],
+        yes: [{ id: makeId(), type: 'send_to_hubspot', mapping: defaultHubspotMapping }],
+        no: [
+          {
+            id: makeId(),
+            type: 'post_to_slack',
+            channel: null,
+            each: 'lead',
+            message: '{{company}} {{company_domain}} {{phone}}',
+          },
+        ],
+      },
+    ],
+  }),
 };
+
+function chooseSignal(
+  slug: WorkflowStarterSlug,
+  start: WorkflowDefinition['start'],
+  signals: readonly StarterSignal[],
+): WorkflowDefinition['start'] {
+  const signal = signals.find(({ kind }) => kind === starterSignalKinds[slug]);
+  return start?.type === 'signal_happens' && signal !== undefined
+    ? { ...start, signalId: signal.id }
+    : start;
+}
 
 export function createStarter(
   slug: WorkflowStarterSlug,
-  { timeZone, makeId }: { timeZone: string; makeId: MakeId },
+  {
+    timeZone,
+    makeId,
+    signals = [],
+  }: { timeZone: string; makeId: MakeId; signals?: readonly StarterSignal[] },
 ): { name: string; definition: WorkflowDefinition } {
+  const { start, steps } = builders[slug](makeId);
   return {
     name: workflowStarterNames[slug],
-    definition: { schema: 1, timeZone, ...builders[slug](makeId) },
+    definition: { schema: 1, timeZone, start: chooseSignal(slug, start, signals), steps },
   };
 }

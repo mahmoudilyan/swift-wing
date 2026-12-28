@@ -10,6 +10,9 @@ export function ListItems() {
       <MenuLink to={`/lists/new?into=${listId}`} isDisabled={state.head.isLive}>
         Find people
       </MenuLink>
+      <MenuLink to={`/lists/new?into=${listId}&source=companies`} isDisabled={state.head.isLive}>
+        Find companies
+      </MenuLink>
       <MenuLink to={addressOf('/rename')}>Rename list</MenuLink>
       <Menu.Item
         disabled={state.head.leadCount === 0}

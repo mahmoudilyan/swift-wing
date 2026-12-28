@@ -14,7 +14,10 @@ export function describeCount({ head, matchCount, view }: ListState) {
 }
 
 export function describeBuild({ build }: Pick<ListHead, 'build'>) {
-  return build?.status === 'running'
-    ? `Adding people, ${formatNumber(build.addedCount)} of ${formatNumber(build.requestedCount)}`
-    : null;
+  if (build?.status !== 'running') {
+    return null;
+  }
+  const { addedCount, companies, requestedCount } = build;
+  const added = companies === null ? 'people' : 'companies';
+  return `Adding ${added}, ${formatNumber(addedCount)} of ${formatNumber(requestedCount)}`;
 }

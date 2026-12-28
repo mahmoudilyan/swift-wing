@@ -5,10 +5,18 @@ import { setSignIn } from './ads-api.ts';
 import type { PlatformName } from './ads-api.ts';
 import { expect, phone, test, wide } from './open-ads.ts';
 
-const accounts = '/settings/connected-accounts';
+const accounts = '/settings/integrations';
 
 function findPlatform(page: Page, button: string) {
   return page.getByRole('main').getByRole('button', { name: button });
+}
+
+function findConnected(page: Page, name: string) {
+  return page.getByRole('main').getByRole('link', { name, exact: true });
+}
+
+function findDisconnect(page: Page) {
+  return page.getByRole('complementary').getByRole('button', { name: 'Disconnect' });
 }
 
 async function pressAndWaitForWindow(context: BrowserContext, press: () => Promise<void>) {
@@ -62,7 +70,7 @@ for (const [platform, name] of [
     if (platform === 'meta' || platform === 'google_ads') {
       await page.getByRole('button', { name: 'Connect account' }).click();
     }
-    await expect(findPlatform(page, `Disconnect ${name}`)).toBeVisible();
+    await expect(findConnected(page, name)).toBeVisible();
     await expect(page).toHaveURL(accounts);
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   });
@@ -76,7 +84,7 @@ test('a phone and a page without a window sign in where they are', async ({
   await openScenario({ accounts: [], hasLists: false });
   await page.goto(accounts);
   await findPlatform(page, 'Connect Slack').click();
-  await expect(findPlatform(page, 'Disconnect Slack')).toBeVisible();
+  await expect(findConnected(page, 'Slack')).toBeVisible();
 
   await page.setViewportSize(wide);
   await page.addInitScript(() => {
@@ -84,7 +92,7 @@ test('a phone and a page without a window sign in where they are', async ({
   });
   await page.goto(accounts);
   await findPlatform(page, 'Connect HubSpot').click();
-  await expect(findPlatform(page, 'Disconnect HubSpot')).toBeVisible();
+  await expect(findConnected(page, 'HubSpot')).toBeVisible();
   await expect(page).toHaveURL(accounts);
 });
 
@@ -100,7 +108,7 @@ test('without scripts the sign-in ends on the page it started from', async ({
   const page = await context.newPage();
   await page.goto(accounts);
   await findPlatform(page, 'Connect Slack').click();
-  await expect(findPlatform(page, 'Disconnect Slack')).toBeVisible();
+  await expect(findConnected(page, 'Slack')).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(accounts);
   await context.close();
 });
@@ -183,8 +191,10 @@ test('an account is disconnected after saying what stops', async ({ page, openSc
   await page.goto(`${accounts}?connected=linkedin`);
   const connected = page.getByRole('status').filter({ hasText: 'LinkedIn is connected' });
   await expect(connected).toHaveCount(1);
-  await expect(page.getByText('Kestrel Robotics EMEA. Used by 3 audiences')).toBeVisible();
-  await findPlatform(page, 'Disconnect LinkedIn').press('Enter');
+  await expect(page.getByText('Kestrel Robotics EMEA. 3 audiences')).toBeVisible();
+  await findConnected(page, 'LinkedIn').press('Enter');
+  await expect(page).toHaveURL(`${accounts}/linkedin`);
+  await findDisconnect(page).press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Disconnect LinkedIn?' });
   await expect(dialog).toContainText(
     '3 audiences stop updating. People already in them stay there, and your ads keep running.',
@@ -192,9 +202,9 @@ test('an account is disconnected after saying what stops', async ({ page, openSc
   expect(await findWcagViolations(page)).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(findPlatform(page, 'Disconnect LinkedIn')).toBeFocused();
+  await expect(findDisconnect(page)).toBeFocused();
 
-  await findPlatform(page, 'Disconnect LinkedIn').press('Enter');
+  await findDisconnect(page).press('Enter');
   await dialog.getByRole('button', { name: 'Disconnect' }).press('Enter');
   await expect(dialog).toBeHidden();
   await expect(page.getByText('LinkedIn is disconnected.')).toBeVisible();

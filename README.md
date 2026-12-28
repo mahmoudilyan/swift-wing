@@ -50,13 +50,13 @@ The web app runs on <http://localhost:5173>, the API on <http://127.0.0.1:3001/h
 
 The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and worker with a throwaway Postgres database and a throwaway Temporal server, so they never touch your local tables, and lookups return made-up data. Every group of tests has its own web app and API, on these ports:
 
-| Group     | Tests                                                               | Ports         | Settings to use others                         |
-| --------- | ------------------------------------------------------------------- | ------------- | ---------------------------------------------- |
-| `app`     | The whole app                                                       | 4317 and 4318 | `E2E_WEB_PORT`, `E2E_API_PORT`                 |
-| `billing` | Plans and payments, with a fake Stripe                              | 4327 and 4328 | `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT` |
-| `lists`   | Lists, with made-up leads and a worker with sample data             | 4337 and 4338 | `E2E_LISTS_WEB_PORT`, `E2E_LISTS_API_PORT`     |
-| `leads`   | The states of the leads table and of workflows, with an example API | 4347 and 4348 | `E2E_LEADS_WEB_PORT`, `E2E_LEADS_API_PORT`     |
-| `ads`     | Ad audiences and connected accounts, with fake ad platforms         | 4357 and 4358 | `E2E_ADS_WEB_PORT`, `E2E_ADS_API_PORT`         |
+| Group     | Tests                                                           | Ports         | Settings to use others                         |
+| --------- | --------------------------------------------------------------- | ------------- | ---------------------------------------------- |
+| `app`     | The whole app                                                   | 4317 and 4318 | `E2E_WEB_PORT`, `E2E_API_PORT`                 |
+| `billing` | Plans and payments, with a fake Stripe                          | 4327 and 4328 | `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT` |
+| `lists`   | Lists, with made-up leads and a worker with sample data         | 4337 and 4338 | `E2E_LISTS_WEB_PORT`, `E2E_LISTS_API_PORT`     |
+| `leads`   | The states of leads, signals and workflows, with an example API | 4347 and 4348 | `E2E_LEADS_WEB_PORT`, `E2E_LEADS_API_PORT`     |
+| `ads`     | Ad audiences and integrations, with fake ad platforms           | 4357 and 4358 | `E2E_ADS_WEB_PORT`, `E2E_ADS_API_PORT`         |
 
 `E2E_GROUPS` runs only some of them, for example `E2E_GROUPS=lists,ads pnpm check:e2e`.
 
@@ -181,7 +181,7 @@ In Clerk, do not let admins delete their organization. Deleting a workspace in S
 
 ## Connected accounts
 
-People can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values.
+Under Settings, Integrations, people can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values.
 
 Create an app at each platform you want to offer and allow the redirect address `<APP_URL>/connect/<platform>/callback`, where `<platform>` is `linkedin`, `meta`, `google_ads`, `hubspot` or `slack`. Until a platform approved your app, only its test users can connect:
 
@@ -223,6 +223,16 @@ Each request is a `POST` with JSON and these headers:
 | `Swiftwing-Signature` | `sha256=` and the HMAC-SHA256, in hex, of the timestamp, a dot and the body, with the signing secret as the key. |
 
 The step's panel shows the signing secret of the workspace. Check the signature against the unchanged body, and refuse old timestamps. An answer with status 2xx counts as delivered. After 408, 425, 429, 5xx or no answer within 10 seconds, the request is repeated for up to 24 hours. Redirects are not followed.
+
+## Website script
+
+Under Settings, Website script, a workspace gets a line of code for its own website. The web app serves the script at `/signals.js` and takes visits in at `/collect`, so both have to be reachable from the internet at `APP_URL`, over HTTPS. The API can stay private. Without `APP_URL`, the code names the address the page was opened at.
+
+- The proxy in front of the web app has to pass on `X-Forwarded-For`. It is only compared with the office addresses a workspace leaves out, and never stored or logged.
+- `/collect` takes up to 16 KB for each message and always answers 204, also when it keeps nothing.
+- A website can send 1,200 messages a minute, a visitor 60, and 100,000 events are kept each month.
+- The worker deletes visits without an email after 30 days, all others after 90 days, and the visits of a removed website at its next daily cleanup.
+- Reading the work email from sent forms is off until an admin turns it on. Browsers that send Global Privacy Control or Do Not Track are never watched.
 
 ## Structure
 

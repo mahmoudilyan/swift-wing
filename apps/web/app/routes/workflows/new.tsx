@@ -30,7 +30,11 @@ export async function loader(args: Route.LoaderArgs) {
   const starter =
     slug === undefined
       ? { name: 'New workflow', definition: empty }
-      : createStarter(slug, { timeZone, makeId: () => crypto.randomUUID() });
+      : createStarter(slug, {
+          timeZone,
+          makeId: () => crypto.randomUUID(),
+          signals: options.signals,
+        });
   return { ...starter, from: slug ?? null, options, loadedAt: new Date().toISOString() };
 }
 

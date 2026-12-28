@@ -2,7 +2,9 @@ import type { Lead, ListColumn } from '@swift-wing/shared';
 import { useEffect, useMemo, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useStableCallback } from '../../use-stable-callback.ts';
+import { formatNumber } from '../../format-count.ts';
 import { readValue, readWidth } from '../describe-cell.ts';
+import { describeLatestSignal } from '../describe-latest-signal.ts';
 import { writeQuery } from '../list-address.ts';
 import { useList } from '../list-context.tsx';
 import type { MenuSpot } from '../menus/anchored-menu.tsx';
@@ -30,10 +32,12 @@ type LeadGridProps = {
   menu: GridMenu | null;
   onOpenMenu: (menu: GridMenu) => void;
   onOpenLead: (lead: Lead, column: ListColumn) => void;
+  onOpenSignal: (hitId: string) => void;
   onFollow: (lead: Lead, column: ListColumn | undefined) => void;
   onClosePanel: () => void;
 };
 
+const signalWidth = 220;
 const remOf = (pixels: number) => `${pixels / 16}rem`;
 const isCommandPress = ({ ctrlKey, metaKey }: KeyboardEvent) => ctrlKey || metaKey;
 const isTyping = (event: KeyboardEvent) =>
@@ -76,15 +80,17 @@ export function LeadGrid({
   onFollow,
   onOpenLead,
   onOpenMenu,
+  onOpenSignal,
   shownColumnId,
 }: LeadGridProps) {
-  const { runs, selection, selectedCount, state, store, view } = useList();
-  const { columns, isLive, name } = state.head;
+  const { moments, runs, selection, selectedCount, state, store, view } = useList();
+  const { columns, isLive, leadCount, name, signalLeadCount } = state.head;
+  const hasSignals = signalLeadCount > 0;
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const [table, setTable] = useState<HTMLTableElement | null>(null);
   const [rows, setRows] = useState<HTMLElement | null>(null);
   const rowCount = state.matchCount;
-  const columnCount = columns.length + 2;
+  const columnCount = columns.length + (hasSignals ? 3 : 2);
   const shown = useRowWindow({ rows, scroller, rowRem, rowCount });
   const places = useGridPlaces({ scroller, table, size: { rowCount, columnCount } });
   const { cursor } = places;
@@ -138,6 +144,10 @@ export function LeadGrid({
     const column = findColumn(place);
     if (lead !== undefined && column?.kind === 'waterfall') {
       onOpenLead(lead, column);
+      return true;
+    }
+    if (hasSignals && place.column === columns.length + 1 && lead?.latestSignal) {
+      onOpenSignal(lead.latestSignal.hitId);
       return true;
     }
     return false;
@@ -218,14 +228,14 @@ export function LeadGrid({
     if (place === null || place.row === headerRow || !(event.target instanceof Element)) {
       return;
     }
-    const button = event.target.closest('button');
+    const button = event.target.closest('button, a');
     if (place.column === 0) {
       if (event.shiftKey) {
         ticks.extend(cursor.row, place.row);
       } else {
         ticks.tick(place.row);
       }
-    } else if (button?.dataset['rowMenu'] !== undefined) {
+    } else if (button instanceof HTMLButtonElement && button.dataset['rowMenu'] !== undefined) {
       openLeadMenu(place, button);
     } else if (button === null) {
       openPlace(place);
@@ -268,7 +278,7 @@ export function LeadGrid({
         <WaitingRow
           key={index}
           index={index}
-          columns={columns}
+          columnCount={columnCount}
           activeColumn={activeColumn}
           isNumbered={isNumbered}
         />
@@ -283,6 +293,7 @@ export function LeadGrid({
         index={index}
         columns={columns}
         activeColumn={activeColumn}
+        signalWords={hasSignals ? describeLatestSignal(lead.latestSignal, moments) : null}
         isPicked={cursor.isPicked && activeColumn !== null}
         isSelected={isSelected(selection, lead.id)}
         canRetry={isEditable}
@@ -294,7 +305,10 @@ export function LeadGrid({
   }
 
   const shownRows = listShownRows(shown, cursor.row);
-  const width = columns.reduce((total, column) => total + readWidth(column), 44 + 88);
+  const width = columns.reduce(
+    (total, column) => total + readWidth(column),
+    44 + 88 + (hasSignals ? signalWidth : 0),
+  );
   return (
     <div
       ref={setScroller}
@@ -337,6 +351,7 @@ export function LeadGrid({
             {columns.map((column) => (
               <col key={column.id} style={{ width: remOf(readWidth(column)) }} />
             ))}
+            {hasSignals && <col style={{ width: remOf(signalWidth) }} />}
             <col />
           </colgroup>
           <GridHeader
@@ -346,6 +361,9 @@ export function LeadGrid({
             openColumnId={menu?.kind === 'column' ? menu.column.id : null}
             selectedCount={selectedCount}
             matchCount={rowCount}
+            signals={
+              hasSignals ? `${formatNumber(signalLeadCount)} of ${formatNumber(leadCount)}` : null
+            }
             onOpenMenu={(column, trigger) => {
               onOpenMenu({ kind: 'column', column, spot: trigger });
             }}

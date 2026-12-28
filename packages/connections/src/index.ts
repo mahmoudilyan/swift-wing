@@ -82,6 +82,19 @@ export {
 export type { MatchWays } from './match-keys.ts';
 export { createSigningSecret, signWebhook } from './webhook/sign-webhook.ts';
 export { postWebhook } from './webhook/post-webhook.ts';
-export type { FindAddresses, WebhookRequest, WebhookResult } from './webhook/post-webhook.ts';
+export type { WebhookRequest, WebhookResult } from './webhook/post-webhook.ts';
+export type { FindAddresses } from './safe-address.ts';
+export { fetchPage, readUserAgent } from './website/fetch-page.ts';
+export type { Page, PageAnswer, PageRequest } from './website/fetch-page.ts';
+export { createSiteCheck } from './website/create-site-check.ts';
+export type { SiteCheckOptions } from './website/create-site-check.ts';
+export {
+  isPlatformDomain,
+  readCompanyEmail,
+  readInstagramAddress,
+} from './website/read-contacts.ts';
+export { readDomainCountry } from './website/read-domain-country.ts';
+export { readPhoneNumber } from './website/read-phone-number.ts';
+export { detectTechnologies } from './website/detect-technologies.ts';
 export { readWebhookSettings } from './webhook/webhook-settings.ts';
 export type { WebhookSettings } from './webhook/webhook-settings.ts';

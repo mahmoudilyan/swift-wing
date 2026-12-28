@@ -13,6 +13,7 @@ import { createSignaler, ensureSchedules } from '@swift-wing/workflows/client';
 import type { Log } from '@swift-wing/workflows/client';
 import { Client } from '@temporalio/client';
 import { NativeConnection } from '@temporalio/worker';
+import { createCheckSite } from './create-check-site.ts';
 import { createDataSource } from './create-data-source.ts';
 import { createWorkers, runWorkers } from './create-workers.ts';
 import type { readSettings } from './environment.ts';
@@ -63,6 +64,7 @@ async function runOnTemporal(
   try {
     const client = new Client({ connection, namespace });
     const activities = collectActivities(areas, {
+      checkSite: createCheckSite(settings.dataSource.mode, environment),
       database,
       dataSource: watchDataSource(
         createDataSource(settings.dataSource, { log }),

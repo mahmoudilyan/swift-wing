@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { createDatabase } from '@swift-wing/database';
+import {
+  createDatabase,
+  ensureWorkspace,
+  saveCompanyCount,
+  saveCompanySearch,
+} from '@swift-wing/database';
 import { createFakeTreg } from '@swift-wing/enrichment/fake-treg';
 import { createTregClient, tokenFingerprint } from '@swift-wing/enrichment/treg';
 import { expect, test, vi } from 'vitest';
@@ -27,10 +32,10 @@ function openSource(now = () => new Date()) {
   return { fake, treg };
 }
 
-function createChecks(treg: LookupContext['source']['treg']) {
+function createChecks(treg: LookupContext['source']['treg'], now = () => new Date()) {
   const log = vi.fn<AreaContext['log']>();
   const source = { mode: 'live', treg, tokenFingerprint: tokenFingerprint('sample') } as const;
-  const context = { database, log, now: () => new Date(), source };
+  const context = { database, log, now, source };
   return { checkSpend: createSpendCheck(context), checkPrices: createPriceCheck(context), log };
 }
 
@@ -99,6 +104,62 @@ test('names a workspace whose spending at treg we do not know', async () => {
     'treg and the database disagree about spending',
     expect.objectContaining({ workspaceId, reportedMicros: 3600, recordedMicros: 0 }),
   );
+});
+
+test('knows what the searches for companies cost', async () => {
+  const { treg } = openSource();
+  const workspaceId = await ensureWorkspace(database, {
+    clerkOrganizationId: `org_${randomUUID()}`,
+    monthlyAllowanceMicros: null,
+  });
+  const saved = await saveCompanySearch(database, {
+    workspaceId,
+    query: {
+      technologies: ['zid'],
+      without: [],
+      match: 'any',
+      countries: [],
+      includeUnknownCountry: true,
+      seenWithinDays: 365,
+      contact: 'any',
+    },
+  });
+  if (saved.status !== 'saved') {
+    throw new Error(saved.status);
+  }
+  const outcome = await treg.searchCompanies({
+    workspaceId,
+    filters: {
+      terms: ['media.zid.store'],
+      mode: 'entry',
+      conditions: [['last_visited', '>', '2020-01-01 00:00:00 +00:00']],
+    },
+    cursor: null,
+    seenBefore: 0,
+    limit: 10,
+    purpose: 'preview',
+    idempotencyKey: randomUUID(),
+  });
+  const costMicros = outcome.kind === 'found' ? outcome.charge.micros : 0;
+  const { attempt, queryHash, searchId } = saved;
+  await saveCompanyCount(database, {
+    attempt,
+    queryHash,
+    searchId,
+    matchCount: 10,
+    unknownCountryCount: 0,
+    isExact: true,
+    companies: [],
+    costMicros,
+  });
+  const { checkSpend, log } = createChecks(treg, () => new Date(Date.now() + 86_400_000));
+
+  await checkSpend();
+
+  expect(costMicros).toBe(24_000);
+  expect(
+    log.mock.calls.filter(([, , details]) => details?.['workspaceId'] === workspaceId),
+  ).toEqual([]);
 });
 
 test('says when the report or a price cannot be read, and when a price changed', async () => {

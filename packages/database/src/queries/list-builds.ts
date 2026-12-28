@@ -1,6 +1,7 @@
 import { createLeadKeyIndex, maximumListLeads } from '@swift-wing/shared';
 import type { FoundPerson, LeadField } from '@swift-wing/shared';
 import { asc, eq, sql } from 'drizzle-orm';
+import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../create-database.ts';
 import { listBuilds, sheets, workspaces } from '../schema/index.ts';
 import { closeBuild } from './build-status.ts';
@@ -42,6 +43,7 @@ function selectBuild(database: Pick<Database, 'select'>, buildId: string) {
       branch: listBuilds.branch,
       page: listBuilds.page,
       pagesRead: listBuilds.pagesRead,
+      createdAt: listBuilds.createdAt,
     })
     .from(listBuilds)
     .innerJoin(sheets, eq(sheets.id, listBuilds.sheetId))
@@ -54,9 +56,12 @@ export async function readListBuild(database: Database, buildId: string) {
   return build;
 }
 
-type Build = NonNullable<Awaited<ReturnType<typeof readListBuild>>>;
+export type Build = NonNullable<Awaited<ReturnType<typeof readListBuild>>>;
 
-async function lockBuild(transaction: Transaction, buildId: string): Promise<Build | undefined> {
+export async function lockBuild(
+  transaction: Transaction,
+  buildId: string,
+): Promise<Build | undefined> {
   const [seen] = await selectBuild(transaction, buildId);
   if (seen === undefined) {
     return undefined;
@@ -147,10 +152,14 @@ export type PeoplePageResult = {
   isLast: boolean;
 };
 
-async function chargePeople(
+export async function chargeLeads(
   transaction: Transaction,
   build: Build,
-  { total, isLast }: { total: number; isLast: boolean },
+  {
+    total,
+    isLast,
+    ...found
+  }: { total: number; isLast: boolean } & PgUpdateSetSource<typeof listBuilds>,
 ) {
   const micros = total * build.priceMicros;
   const next = {
@@ -162,6 +171,7 @@ async function chargePeople(
   await transaction
     .update(listBuilds)
     .set({
+      ...found,
       ...next,
       addedCount: build.addedCount + total,
       spentMicros: sql`${listBuilds.spentMicros} + ${micros}`,
@@ -190,7 +200,7 @@ async function savePage(
   if (chosen.length > 0) {
     await addPeople(transaction, build, { columns, chosen, country });
   }
-  const next = await chargePeople(transaction, build, { total: chosen.length, isLast });
+  const next = await chargeLeads(transaction, build, { total: chosen.length, isLast });
   if (!isFull && next.branch < branchCount && next.pagesRead < mostPages) {
     return 'running';
   }

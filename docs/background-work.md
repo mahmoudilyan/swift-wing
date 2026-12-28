@@ -48,6 +48,16 @@ Postgres holds everything that matters: which leads are left, which lookups were
 
 With live lookups, two daily jobs compare the spending that treg reports with the saved costs, and the prices in the catalog with the prices at treg. They log an error for each difference and change nothing.
 
+## Lists of companies
+
+`listBuild` fills lists of people and lists of companies. For companies it reads one page of search results at a time and checks every website before anything is added or paid.
+
+- A company that is gone, uses none of the chosen tools, or turns out to be in another country is left out and costs the customer nothing. One whose website cannot be read is added with "Not confirmed", unless the search says which tools it must not use.
+- The credits for the whole order are reserved first. Each saved page settles what it added, and the end releases the rest. A page is saved once, so a retry or a restart of the worker charges nothing twice.
+- A country is written only when the source, a phone number, the domain or the website says so. Otherwise it stays empty.
+- `companySearch` counts for the New list page. All workspaces share an answer for 24 hours, because it holds only public facts about websites. A workspace can start 60 new searches a day.
+- `checkSite` in `packages/connections` reads websites. It refuses private addresses, respects `robots.txt` and names itself as `SwiftwingBot` with `APP_URL`. In sample mode it makes up its answers and no request leaves the machine.
+
 ## Ad audiences and connected accounts
 
 The queue `audiences` runs four workflows: `audienceSync` sends the changes of a list to one platform, `audienceResult` asks how many people were matched, `audienceRemove` deletes the audience at the platform, and `connectionClose` signs an account out. Each works on one record and gets only its ID.
@@ -71,3 +81,15 @@ Postgres decides everything. Temporal only decides when to look again, so a lost
 - A send without an answer is repeated for 24 hours.
 - Sample data and people who asked not to be contacted are held back right before sending. The leads still go on to the next step.
 - `automationTest` pays for real lookups, but has no activity that could send or change anything.
+
+## Signals
+
+A signal watches for one thing, such as a company that views the pricing page, and starts a workflow when it happens. The area `signals` runs two jobs every minute, and cleans up once a day.
+
+- `recordVisits` turns finished visits into signals. A visit is finished after 5 quiet minutes, or after 30 minutes at most. Storing a visit never waits for this job.
+- `checkWebsites` reads the home pages of the companies in watched lists, each at most once every 7 days, 5 at a time and one at a time for each host address. The first check of a website only sets the starting point. A tool counts as gone after two checks without it, at least 2 days apart, and a page that could not be read never counts.
+- When more than 30% of the checked websites that used a tool seem to lose it in one round, and at least 3 of them, the job assumes that the check is wrong. It starts nothing and logs an error.
+- `recordHit` is the only way to save that a signal happened. It locks the signal, then the list, and saves the lead, the signal and the event together. Running a job again, or in two workers at once, changes nothing.
+- A company that is held back is saved with the reason, and starts nothing.
+- What happened after a signal is always read from its workflow, never copied. Marking a signal as wrong cancels the steps that have not run yet. Lookups that already ran stay paid.
+- Signals that happened are deleted after 365 days, website checks nobody watches after 30, and changes of tools after 90.

@@ -19,8 +19,8 @@ export default function ConnectAdAccount() {
       title="Connect an ad account"
       onClose={() => void navigate('/ads', { preventScrollReset: true })}
       footerNote={
-        <Button variant="quiet" component={Link} to="/settings/connected-accounts">
-          Manage connected accounts
+        <Button variant="quiet" component={Link} to="/settings/integrations">
+          Open integrations
         </Button>
       }
     >

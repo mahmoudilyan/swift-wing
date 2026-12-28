@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { RuleGroup } from '@swift-wing/shared';
+import { companyQuery } from './open-tenants.ts';
+import { describeSignal } from './describe-signal.ts';
 import type { Tenant } from './open-tenants.ts';
 import { createImportForm, titleRules } from './open-list-api.ts';
 
@@ -10,6 +12,7 @@ type Details = {
   stranger?: number;
   isAdminOnly?: true;
   needsNoWorkspace?: true;
+  isPublic?: true;
 };
 export type RouteCase = Details & { route: string; method: string; path: string };
 
@@ -18,16 +21,18 @@ const include = { failed: false, notFound: false, found: false, typed: false };
 const match = { name: true, email: true, phone: false };
 const platforms = ['linkedin'];
 const limitMicros = 100_000;
-const returnTo = '/settings/connected-accounts';
+const returnTo = '/settings/integrations';
 const open = { stranger: 200 };
 const admin = { ...open, isAdminOnly: true } as const;
+const isPublic = { needsNoWorkspace: true, isPublic: true } as const;
 const choices = { runFinished: true, runPaused: true, failure: true, lowCredits: true };
 const fields = [
   { index: 0, target: { kind: 'field', field: 'name' } },
   { index: 1, target: { kind: 'field', field: 'company' } },
 ];
 const file = 'Name,Company\nTaken,Taken\n';
-const people = { leaveOutKnown: false, leaveOutDoNotContact: false, peopleCount: 1 };
+const leaveOut = { leaveOutKnown: false, leaveOutDoNotContact: false };
+const people = { ...leaveOut, peopleCount: 1 };
 
 function createCase(tenant: Tenant, route: string, details: Details = {}): RouteCase {
   const values = new Map<string, unknown>(
@@ -73,8 +78,10 @@ function readingCases(tenant: Tenant): [string, Details?][] {
     ['GET /runs', open],
     ['GET /runs/:runId'],
     ['GET /people-searches/:searchId'],
+    ['GET /companies/search/:companySearchId'],
     ['POST /leads/preview', { ...open, body: { rules: listRules(listId) } }],
     ['GET /connections', open],
+    ['GET /integrations', open],
     ['GET /connections/sign-ins/:signInId/accounts'],
     ['GET /audiences', open],
     ['GET /audiences/options', open],
@@ -90,6 +97,12 @@ function readingCases(tenant: Tenant): [string, Details?][] {
     ['GET /workflow-options/by-hand', { ...open, query: `?sheetId=${listId}` }],
     ['GET /workflow-options/slack-channels', notConnected],
     ['GET /workflow-options/hubspot-properties', notConnected],
+    ['GET /signals', open],
+    ['GET /signals/tracked', open],
+    ['GET /signals/options', open],
+    ['GET /signals/hits/:hitId'],
+    ['GET /sites', open],
+    ['GET /site-scripts/:publicKey', { ...open, ...isPublic }],
     ['GET /billing', { ...open, query: '?invoices=all' }],
     ['GET /billing/plans/:planKey/preview', admin],
     ['GET /billing/invoices/:paymentId/file', { isAdminOnly: true }],
@@ -128,6 +141,13 @@ function changingCases(tenant: Tenant): [string, Details?][] {
       'POST /lists/:listId/people',
       { owner: 201, body: { ...people, requestId, rules: titleRules('Buyer') } },
     ],
+    [
+      'POST /lists/:listId/companies',
+      {
+        owner: 409,
+        body: { ...leaveOut, companyCount: 1, requestId: randomUUID(), query: companyQuery },
+      },
+    ],
     ['PATCH /lists/:listId', { body: { name: `${name} partners` } }],
     ['POST /do-not-contact', { body: { listId, leadIds: [rowId] } }],
     ['POST /lists/:listId/rows/:rowId/cells/:columnId/retry', { body: repeat }],
@@ -154,6 +174,7 @@ function changingCases(tenant: Tenant): [string, Details?][] {
       'POST /people-searches',
       { owner: 503, stranger: 503, body: { ...people, rules: titleRules('Another buyer') } },
     ],
+    ['POST /companies/search', { ...open, body: { query: companyQuery } }],
     ['POST /connections/:platform/sign-ins', { owner: 201, stranger: 201, body: { returnTo } }],
     ['POST /connections/sign-ins/complete', { stranger: 403, body: openSignIn.callback }],
     ['POST /connections/sign-ins/:signInId/account', { owner: 409, body: { accountId: 'none' } }],
@@ -201,7 +222,22 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     ['POST /billing/portal', { ...admin, body: { purpose: 'card' } }],
     ['POST /billing/open-invoice', { ...admin, owner: 409, stranger: 409 }],
     ['POST /connections/:connectionId/disconnect', { owner: 204 }],
-    ['POST /webhooks/stripe', { owner: 400, stranger: 400, needsNoWorkspace: true, body: {} }],
+    ['POST /webhooks/stripe', { owner: 400, stranger: 400, ...isPublic, body: {} }],
+    ['POST /collect', { owner: 204, stranger: 204, ...isPublic, body: {} }],
+    [
+      'POST /signals',
+      { owner: 201, stranger: 422, body: { ...describeSignal(tenant), requestId } },
+    ],
+    ['POST /signals/preview', { stranger: 422, body: describeSignal(tenant) }],
+    ['POST /signals/seen', { owner: 204, stranger: 204 }],
+    ['POST /signals/hits/:hitId/wrong', { owner: 204 }],
+    ['PATCH /signals/:signalId', { owner: 204, stranger: 422, body: describeSignal(tenant) }],
+    ['POST /signals/:signalId/switch', { owner: 204, body: { enabled: false } }],
+    ['DELETE /signals/:signalId', { owner: 204 }],
+    ['POST /sites', { ...admin, owner: 201, stranger: 201, body: { domain: 'new.example' } }],
+    ['PATCH /sites/:siteId', { owner: 204, isAdminOnly: true, body: { readsForms: true } }],
+    ['POST /sites/:siteId/check'],
+    ['DELETE /sites/:siteId', { owner: 204, isAdminOnly: true }],
     ['DELETE /workflows/:workflowId', { owner: 204 }],
     ['DELETE /lists/:listId/columns/:columnId', { owner: 204 }],
     ['POST /lists/:listId/rows/delete', { body: { selection: { kind: 'rows', rowIds: [rowId] } } }],
@@ -218,6 +254,22 @@ export function openRouteCases(tenant: Tenant): RouteCase[] {
   return [...readingCases(tenant), ...changingCases(tenant)].map(([route, details]) =>
     createCase(tenant, route, details),
   );
+}
+
+function watchTools({ listId: sheetId, siteId }: Tenant) {
+  const settings = { kind: 'technology_changed', sheetId, technologies: ['zid'], change: 'any' };
+  return { ...describeSignal({ listId: sheetId, siteId }), settings };
+}
+
+function listMixedSignals(owner: Tenant, stranger: Tenant) {
+  const own = describeSignal(stranger);
+  return [
+    { ...own, sheetId: owner.listId },
+    { ...own, settings: { ...own.settings, siteId: owner.siteId } },
+    { ...own, leaveOutSheetIds: [owner.listId] },
+    { ...own, actions: [{ type: 'start_workflow', workflowId: owner.workflowId }] },
+    { ...own, actions: [{ type: 'add_to_audience', audienceId: owner.audienceId }] },
+  ];
 }
 
 export function openMixedCases(owner: Tenant, stranger: Tenant): RouteCase[] {
@@ -290,6 +342,21 @@ export function openMixedCases(owner: Tenant, stranger: Tenant): RouteCase[] {
     own('POST /workflows', {
       stranger: 409,
       body: { requestId: owner.workflowId, name: 'Taken', definition: stranger.definition },
+    }),
+    ...listMixedSignals(owner, stranger).flatMap((body) => [
+      own('POST /signals', { stranger: 422, body: { ...body, requestId } }),
+      own('PATCH /signals/:signalId', { stranger: 422, body }),
+    ]),
+    own('POST /signals', { stranger: 422, body: { ...watchTools(owner), requestId } }),
+    own('POST /signals/preview', { stranger: 422, body: watchTools(owner) }),
+    own('PATCH /signals/:signalId', { body: describeSignal(stranger) }, owner),
+    own('POST /signals', {
+      stranger: 409,
+      body: { ...describeSignal(stranger), requestId: owner.signalId },
+    }),
+    own('POST /signals/preview', {
+      ...open,
+      body: { ...describeSignal(stranger), leaveOutSheetIds: [listId] },
     }),
   ];
 }

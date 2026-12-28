@@ -1,6 +1,6 @@
 import { createFakeTreg } from '@swift-wing/enrichment/fake-treg';
 import type { FakeTreg } from '@swift-wing/enrichment/fake-treg';
-import { createTregClient } from '@swift-wing/enrichment/treg';
+import { companySearchId, createTregClient } from '@swift-wing/enrichment/treg';
 import { expect, test, vi } from 'vitest';
 import { watchAccount } from './watch-account.ts';
 import type { ReportProblem } from './watch-account.ts';
@@ -68,4 +68,29 @@ test('reports again what could not be saved', async () => {
   await lookUp();
 
   expect(report.mock.calls).toEqual([[null], [null]]);
+});
+
+test('watches the search for companies too', async () => {
+  const treg = createFakeTreg();
+  const report = vi.fn<ReportProblem>().mockResolvedValue(true);
+  treg.script(companySearchId, [refuse('insufficient_balance')]);
+  const client = createTregClient({
+    url: 'https://treg.example',
+    token: 'sample',
+    fetch: treg.handle,
+    now: () => new Date(),
+    log: () => undefined,
+  });
+
+  await watchAccount(client, report).searchCompanies({
+    workspaceId: 'workspace',
+    filters: { terms: ['media.zid.store'], mode: 'entry', conditions: [] },
+    cursor: null,
+    seenBefore: 0,
+    limit: 10,
+    purpose: 'preview',
+    idempotencyKey: 'preview',
+  });
+
+  expect(report.mock.calls).toEqual([['balance_empty']]);
 });

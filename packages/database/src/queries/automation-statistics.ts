@@ -23,17 +23,13 @@ import {
   workflowVersions,
 } from '../schema/index.ts';
 import { isOneOf } from './id-lists.ts';
-import { usageMonth } from './usage.ts';
+import { monthStart, usageMonth } from './usage.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinctOn'>;
 type Facts = { id: string; definition: WorkflowDefinition };
 type Moment = { at: Date };
 
 const byWorkflow = { workflowId: workflowEnrollments.workflowId };
-
-function monthStart(at: Date) {
-  return new Date(`${usageMonth(at)}T00:00:00Z`);
-}
 
 function countWhere(filter: SQL) {
   return sql`count(*) filter (where ${filter})`.mapWith(Number);
@@ -161,7 +157,7 @@ async function findFailures(database: Reader, ids: readonly string[]) {
   return index(rows);
 }
 
-async function sumCredits(database: Reader, ids: readonly string[], { at }: Moment) {
+export async function sumCredits(database: Reader, ids: readonly string[], { at }: Moment) {
   const rows = await database
     .select({
       workflowId: workflowRuns.workflowId,
@@ -276,7 +272,7 @@ function describeState(workflow: Facts, facts: AllFacts): WorkflowState {
   return { ...condition, onTheirWay: facts.moving.get(workflow.id)?.total ?? 0 };
 }
 
-function escapeLike(text: string) {
+export function escapeLike(text: string) {
   return text.replace(/[\\%_]/g, String.raw`\$&`);
 }
 

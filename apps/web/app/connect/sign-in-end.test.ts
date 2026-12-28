@@ -21,7 +21,7 @@ test.each([
   ],
   [
     { outcome: 'failed', problem: 'other_workspace' },
-    '/settings/connected-accounts?failed=linkedin&problem=other_workspace',
+    '/settings/integrations?failed=linkedin&problem=other_workspace',
   ],
 ] as const)('%j ends at %s', (end, address) => {
   expect(findEndAddress({ platform: 'linkedin', ...end })).toBe(address);
@@ -32,7 +32,7 @@ test.each([
   [`/ads/connect/${id}`, '', '/ads'],
   [`/ads/new/connect/${id}`, `?list=${id}&connected=meta`, `/ads/new?list=${id}`],
   [`/ads/new/connect/${id}`, '?list=elsewhere', '/ads/new'],
-  [`/settings/connected-accounts/connect/${id}`, '', '/settings/connected-accounts'],
+  [`/settings/integrations/connect/${id}`, '', '/settings/integrations'],
 ])('the dialog at %s%s belongs to %s', (pathname, search, parent) => {
   expect(findParentAddress({ pathname, search })).toBe(parent);
 });

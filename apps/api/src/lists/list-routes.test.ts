@@ -114,7 +114,7 @@ test('starts filling a list with found people, and shows how far it is', async (
   expect(await workspace.send('POST', `/lists/${id}/people`, describeSearch())).toEqual({
     status: 409,
     body: {
-      error: 'People are still being added to this list. Wait until that is done.',
+      error: 'Leads are still being added to this list. Wait until that is done.',
       code: 'already_adding',
     },
   });
@@ -132,7 +132,13 @@ test('adds people to a list of its own, even while the workflows cannot be reach
   }
   expect(
     await findListBuild(database, { workspaceId: workspace.workspaceId, sheetId: id }),
-  ).toEqual({ status: 'running', addedCount: 0, requestedCount: 200 });
+  ).toEqual({
+    status: 'running',
+    addedCount: 0,
+    requestedCount: 200,
+    finishedAt: null,
+    companies: null,
+  });
   const stranger = await openWorkspace();
   expect(await stranger.send('POST', `/lists/${id}/people`, describeSearch())).toEqual(missing);
 });
@@ -178,21 +184,6 @@ test('refuses a search that cannot be asked, and any search without a data sourc
   } finally {
     await claimDataSource(database, { mode: 'sample', at: new Date() });
   }
-  expect(await workspace.read(listPageSchema, 'GET', '/lists')).toMatchObject({ totalCount: 0 });
-});
-
-test('refuses a list of companies, which this server cannot fill yet', async () => {
-  const workspace = await openWorkspace();
-  const query = {
-    technologies: ['salla'],
-    match: 'any',
-    countries: ['SA'],
-    includeUnknownCountry: true,
-    contact: 'any',
-  };
-  const list = describeSearch({ source: 'technology', query, companyCount: 100 });
-
-  expect(await workspace.send('POST', '/lists', list)).toMatchObject({ status: 501 });
   expect(await workspace.read(listPageSchema, 'GET', '/lists')).toMatchObject({ totalCount: 0 });
 });
 

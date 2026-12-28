@@ -294,7 +294,7 @@ export function markSignedOut(
         key: `signed-out:${connectionId}:${tokenVersion}`,
         subject: `${platformLabels[signedOut.platform]} signed you out`,
         text,
-        path: '/settings/connected-accounts',
+        path: '/settings/integrations',
       });
     }
     return true;

@@ -10,7 +10,7 @@ import { clerkAppearance } from './clerk-appearance.ts';
 import { signInWords, signUpWords } from './clerk-localization.ts';
 import { ErrorPage } from './components/error-page.tsx';
 import { describeError } from './describe-error.ts';
-import { guardRequest } from './guard-request.server.ts';
+import { guardRequest, isOutsideSessions } from './guard-request.server.ts';
 import { protectAnswer } from './protect-answer.server.ts';
 
 const recogniseUser = clerkMiddleware({ signInUrl: '/sign-in', signUpUrl: '/sign-up' });
@@ -18,7 +18,7 @@ const recogniseUser = clerkMiddleware({ signInUrl: '/sign-in', signUpUrl: '/sign
 export const middleware: Route.MiddlewareFunction[] = [
   protectAnswer,
   guardRequest,
-  (args, next) => (args.url.pathname.startsWith('/webhooks/') ? next() : recogniseUser(args, next)),
+  (args, next) => (isOutsideSessions(args.url.pathname) ? next() : recogniseUser(args, next)),
 ];
 
 export async function loader(args: Route.LoaderArgs) {

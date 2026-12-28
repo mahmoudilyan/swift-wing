@@ -84,6 +84,18 @@ export const listBuildSchema = z.object({
   status: z.enum(['running', 'finished', 'failed', 'cancelled']),
   addedCount: count,
   requestedCount: count,
+  finishedAt: z.iso.datetime().nullable().default(null),
+  companies: z
+    .object({
+      checkedCount: count,
+      goneCount: count,
+      outsideCount: count,
+      knownCount: count,
+      unfitCount: count,
+      unconfirmedCount: count,
+    })
+    .nullable()
+    .default(null),
 });
 export type ListBuild = z.output<typeof listBuildSchema>;
 
@@ -207,6 +219,7 @@ export const createdSchema = z.object({ id: z.uuid() });
 const listName = z.object({ id: z.uuid(), name: z.string() });
 export const listBuilderSchema = z.object({
   peopleCount: count,
+  companyCount: count.default(0),
   listCount: count,
   doNotContactCount: count,
   lists: z.array(listName),

@@ -12,6 +12,7 @@ export function makeLead(index: number, change: Partial<Lead> = {}): Lead {
     values: { 1: `Lead ${index + 1}`, 2: 'Alder & Rowe' },
     cells: {},
     costMicros: null,
+    latestSignal: null,
     ...change,
   };
 }
@@ -74,6 +75,7 @@ export function makeHead(change: Partial<ListHead> = {}): ListHead {
     isLive: false,
     isEnrichmentAvailable: true,
     leadCount: 500,
+    signalLeadCount: 0,
     build: null,
     columns: listColumns,
     runBar: null,
@@ -87,6 +89,7 @@ export function makeList(change: Partial<LoadedList> = {}): LoadedList {
     head: makeHead(),
     page: { leads: Array.from({ length: 200 }, (_, index) => makeLead(index)), matchCount: 500 },
     view: emptyLeadView,
+    loadedAt: Date.parse('2026-12-23T16:05:00.000Z'),
     ...change,
   };
 }

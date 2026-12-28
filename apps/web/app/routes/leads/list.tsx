@@ -17,7 +17,7 @@ export async function loader(args: Route.LoaderArgs) {
     loadFromApi(args, { path: list, schema: listHeadSchema }),
     loadFromApi(args, { path: `${list}/rows?${rows.toString()}`, schema: leadPageSchema }),
   ]);
-  return { head, page, view };
+  return { head, page, view, loadedAt: Date.now() };
 }
 
 export function shouldRevalidate({

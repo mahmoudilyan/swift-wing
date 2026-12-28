@@ -1,0 +1,10 @@
+.search {
+  width: 13.75rem;
+}
+
+@media (max-width: 47.99em) {
+  .search {
+    flex: 1;
+    width: auto;
+  }
+}

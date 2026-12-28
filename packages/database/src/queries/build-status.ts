@@ -57,16 +57,34 @@ export async function findListBuild(
   database: Pick<Database, 'select'>,
   { workspaceId, sheetId }: { workspaceId: string; sheetId: string },
 ): Promise<ListBuild | null> {
-  const [build] = await database
+  const [found] = await database
     .select({
       status: listBuilds.status,
+      kind: listBuilds.kind,
       addedCount: listBuilds.addedCount,
       requestedCount: listBuilds.requestedCount,
+      finishedAt: listBuilds.finishedAt,
+      checkedCount: listBuilds.checkedCount,
+      goneCount: listBuilds.goneCount,
+      outsideCount: listBuilds.outsideCount,
+      knownCount: listBuilds.knownCount,
+      unfitCount: listBuilds.unfitCount,
+      unconfirmedCount: listBuilds.unconfirmedCount,
     })
     .from(listBuilds)
     .innerJoin(sheets, eq(sheets.id, listBuilds.sheetId))
     .where(and(eq(listBuilds.sheetId, sheetId), eq(sheets.workspaceId, workspaceId)))
     .orderBy(desc(listBuilds.createdAt), desc(listBuilds.id))
     .limit(1);
-  return build ?? null;
+  if (found === undefined) {
+    return null;
+  }
+  const { status, kind, addedCount, requestedCount, finishedAt, ...companies } = found;
+  return {
+    status,
+    addedCount,
+    requestedCount,
+    finishedAt: finishedAt?.toISOString() ?? null,
+    companies: kind === 'companies' ? companies : null,
+  };
 }

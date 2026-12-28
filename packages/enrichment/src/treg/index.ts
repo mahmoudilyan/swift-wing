@@ -1,5 +1,6 @@
 export { createTregClient } from './create-treg-client.ts';
 export type {
+  CompanySearchRequest,
   CountRequest,
   LookUpRequest,
   RecoverCallRequest,
@@ -7,6 +8,8 @@ export type {
   TregClient,
   VerifyEmailRequest,
 } from './create-treg-client.ts';
+export { companySearchId } from './company-search.ts';
+export type { CompanyPage, SourceCompany } from '../company-query.ts';
 export { hashLookupInput, tokenFingerprint } from './hash-lookup-input.ts';
 export type {
   AccountReason,

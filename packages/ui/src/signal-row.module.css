@@ -1,0 +1,35 @@
+.time {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-s);
+}
+
+.time[data-new] {
+  color: var(--sw-color-ink);
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--sw-color-sky);
+}
+
+.company[data-wrong] {
+  color: var(--sw-color-ink-soft);
+  text-decoration: line-through;
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sw-space-s);
+}
+
+.fix {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}

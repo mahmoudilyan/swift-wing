@@ -53,9 +53,15 @@ export default function More() {
         />
         <PhoneRow
           component={Link}
-          to="/settings/connected-accounts"
-          title="Connected accounts"
-          note={accountProblem ?? 'Ad platforms, HubSpot and Slack'}
+          to="/settings/integrations"
+          title="Integrations"
+          note={accountProblem ?? 'Slack, HubSpot, ad platforms and webhooks'}
+        />
+        <PhoneRow
+          component={Link}
+          to="/settings/website-script"
+          title="Website script"
+          note="The code that tells you who visits"
         />
         <PhoneRow
           component={Link}

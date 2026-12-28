@@ -25,16 +25,30 @@ const starters: Record<WorkflowStarterSlug, Starter> = {
     note: 'Adds and removes people as a list changes',
     notSetUp: "Ad platforms aren't set up on this server",
   },
+  'reach-companies-that-view-your-pricing': {
+    icon: 'signals',
+    note: 'Finds a work email, then tells you in Slack',
+    notSetUp: "Slack isn't set up on this server",
+  },
+  'win-stores-that-start-using-a-tool': {
+    icon: 'signals',
+    note: 'Sends the ones with an email to HubSpot, and the others to Slack',
+    notSetUp: "HubSpot and Slack aren't both set up on this server",
+  },
 };
 
 export function readStarterSetUp({
   accounts,
   ads,
 }: Pick<WorkflowOptions, 'accounts' | 'ads'>): StarterSetUp {
+  const hasHubspot = accounts.hubspot.state !== 'not_set_up';
+  const hasSlack = accounts.slack.state !== 'not_set_up';
   return {
     'enrich-every-new-lead': true,
-    'hand-verified-leads-to-sales': accounts.hubspot.state !== 'not_set_up',
+    'hand-verified-leads-to-sales': hasHubspot,
     'keep-an-ad-audience-up-to-date': ads.state !== 'not_set_up',
+    'reach-companies-that-view-your-pricing': hasSlack,
+    'win-stores-that-start-using-a-tool': hasHubspot && hasSlack,
   };
 }
 

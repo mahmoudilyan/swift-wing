@@ -4,7 +4,6 @@ import { expect, test } from 'vitest';
 import {
   collectCounters,
   events,
-  leadLinks,
   sheetRows,
   sheets,
   signalHits,
@@ -89,8 +88,14 @@ test('stores an event of a visitor once, however often it arrives', async () => 
     database.insert(siteEvents).values({ ...event, id: randomUUID(), ...change });
   await expectRefusal(add({ path: null }), 'site_events_values');
   await expectRefusal(add({ kind: 'form' }), 'site_events_values');
+  await expectRefusal(add({ kind: 'page', email: 'sara@noor.example' }), 'site_events_values');
   await expect(add({ kind: 'form', email: 'sara@noor.example' })).resolves.toBeDefined();
-  await expect(add({ kind: 'identify', path: null })).resolves.toBeDefined();
+  const identify = { kind: 'identify', path: null, pageKey: null } as const;
+  await expect(add({ ...identify, email: 'sara@noor.example' })).resolves.toBeDefined();
+  await expectRefusal(
+    add({ ...identify, email: 'sara@noor.example', seconds: 4 }),
+    'site_events_pages',
+  );
 });
 
 test('keeps visitors in the workspace of their site', async () => {
@@ -132,27 +137,6 @@ test('counts what a site sends in one row for each window', async () => {
     .from(collectCounters)
     .where(eq(collectCounters.siteId, siteId));
   expect(counters).toEqual([{ count: 10 }]);
-});
-
-test('gives a lead one link, in its own workspace', async () => {
-  const { rowId, sheetId, workspaceId } = await createPlace();
-  const other = await createPlace();
-  const add = (change: Partial<typeof leadLinks.$inferInsert> = {}) =>
-    database.insert(leadLinks).values({
-      rowId,
-      sheetId,
-      workspaceId,
-      token: createSiteKey(),
-      createdBy: 'user_1',
-      ...change,
-    });
-
-  await expect(add({ workspaceId: other.workspaceId })).rejects.toMatchObject({
-    cause: { code: '23503' },
-  });
-  await expectRefusal(add({ token: 'short' }), 'lead_links_token');
-  await expect(add()).resolves.toBeDefined();
-  await expectRefusal(add(), 'lead_links_sheetId_rowId_unique');
 });
 
 test('a signal uses the site, the list and the workflow of its own workspace', async () => {

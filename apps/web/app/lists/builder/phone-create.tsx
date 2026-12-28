@@ -4,6 +4,7 @@ import { describeCost, SendProblem } from './create-part.tsx';
 import type { CreatePartProps } from './create-part.tsx';
 import { describeMatchCount } from './describe-match.ts';
 import type { Builder } from './use-builder.ts';
+import type { NewListRequest } from './use-new-list.ts';
 
 function describeState({ matchState, source }: Pick<Builder, 'matchState' | 'source'>) {
   switch (matchState.phase) {
@@ -24,20 +25,38 @@ function describeShare(builder: Builder) {
     : credits;
 }
 
-export function PhoneCreate({ builder, request }: CreatePartProps) {
+type PhoneCreateBarProps = {
+  isReady: boolean;
+  request: NewListRequest;
+  share: string;
+  state: string;
+};
+
+export function PhoneCreateBar({ isReady, request, share, state }: PhoneCreateBarProps) {
   const { addLabel, isSending, problem, send, sendingLabel } = request;
   return (
-    <PhoneAction name={describeState(builder)} value={describeShare(builder)}>
+    <PhoneAction name={state} value={share}>
       {problem !== undefined && <SendProblem {...problem} />}
       <Button
         variant="primary"
         isWide
-        disabled={!builder.isReady && !isSending}
+        disabled={!isReady && !isSending}
         isBusy={isSending}
         onClick={send}
       >
         {isSending ? sendingLabel : addLabel}
       </Button>
     </PhoneAction>
+  );
+}
+
+export function PhoneCreate({ builder, request }: CreatePartProps) {
+  return (
+    <PhoneCreateBar
+      isReady={builder.isReady}
+      request={request}
+      share={describeShare(builder)}
+      state={describeState(builder)}
+    />
   );
 }

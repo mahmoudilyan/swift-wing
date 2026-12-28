@@ -7,7 +7,7 @@ import { isStepSetUp } from '../builder/step-choices.ts';
 
 export function AccountLink({ children }: { children: string }) {
   return (
-    <Button component="a" href="/settings/connected-accounts" target="_blank" rel="noreferrer">
+    <Button component="a" href="/settings/integrations" target="_blank" rel="noreferrer">
       {children}
     </Button>
   );
