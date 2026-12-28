@@ -33,10 +33,15 @@ export const trackedSignals = pgTable(
     sheetId: uuid().notNull(),
     restDays: integer().notNull().default(7),
     mostPerDay: integer().notNull().default(50),
+    leaveOutSheetIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     actions: jsonb().$type<SignalAction[]>().notNull().default([]),
     workflowId: uuid(),
     detachedAt: instant(),
     enabledSince: instant(),
+    disabledAt: instant(),
     createdBy: text().notNull(),
     createdAt: now(),
     updatedAt: now(),
@@ -89,6 +94,7 @@ export const signalHits = pgTable(
     signalId: uuid().notNull(),
     dedupeKey: text().notNull(),
     happenedAt: instant().notNull(),
+    countedUntil: instant(),
     companyName: text().notNull().default(''),
     companyDomain: text().notNull(),
     personName: text(),
@@ -122,7 +128,8 @@ export const signalHits = pgTable(
     index().on(t.workspaceId, t.sheetId),
     index().on(t.sheetId, t.rowId),
     index().on(t.signalId, t.companyDomain, t.happenedAt),
-    index().on(t.signalId, t.createdAt),
+    index().on(t.signalId, t.happenedAt),
+    index().on(t.createdAt),
     check('signal_hits_company', sql`${t.companyDomain} <> ''`),
     check('signal_hits_held', sql`${t.holdReason} is null or ${t.eventId} is null`),
     check('signal_hits_wrong', sql`(${t.wrongAt} is null) = (${t.wrongBy} is null)`),
