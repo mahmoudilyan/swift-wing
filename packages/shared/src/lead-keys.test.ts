@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createLeadKeyIndex } from './lead-key-index.ts';
-import { leadKeys } from './lead-keys.ts';
+import { companyKeys, leadKeys } from './lead-keys.ts';
 import type { LeadValues } from './lead-keys.ts';
 
 const ada = { name: 'Ada Lovelace', company: 'Acme Inc.' };
@@ -93,6 +93,17 @@ test('a company is known by its domain', () => {
       { company: 'Shop A', company_domain: 'shop-a.zid.store' },
       { company: 'Shop A', company_domain: 'shop-b.zid.store' },
     ),
+  ).toBe(false);
+});
+
+test('stores that share a host stay apart', () => {
+  const read = (domain: string) => companyKeys({ company_domain: domain }).map(({ key }) => key);
+  expect(read('https://salla.sa/Rose-Shop?lang=ar')).toEqual(['salla.sa/rose-shop']);
+  expect(read('salla.sa')).toEqual(['salla.sa']);
+  expect(read('www.shop-a.zid.store/products')).toEqual(['shop-a.zid.store']);
+  expect(read('-')).toEqual([]);
+  expect(
+    isSame({ company_domain: 'salla.sa/shop-a' }, { company_domain: 'https://salla.sa/shop-b' }),
   ).toBe(false);
 });
 
