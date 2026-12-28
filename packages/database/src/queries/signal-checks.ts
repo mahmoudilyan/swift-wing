@@ -1,0 +1,126 @@
+import type { SignalCheck } from '@swift-wing/shared';
+import { and, count, desc, eq, gte, max, sql } from 'drizzle-orm';
+import type { Database } from '../create-database.ts';
+import { signalHits, siteChecks, trackedSignals } from '../schema/index.ts';
+import type { readSignalNames } from './signal-names.ts';
+import { hitState, listHitSteps, readOutcome } from './signal-outcomes.ts';
+import { listSilentSites } from './silent-sites.ts';
+import { selectWatchedDomains } from './technology-checks.ts';
+
+type Reader = Pick<Database, 'select' | 'selectDistinctOn'>;
+type Moment = { workspaceId: string; at: Date };
+type Signal = typeof trackedSignals.$inferSelect;
+type Names = Awaited<ReturnType<typeof readSignalNames>>;
+
+const dayMs = 24 * 60 * 60_000;
+const failuresShownForMs = 30 * dayMs;
+
+async function listFailures(database: Reader, { workspaceId, at }: Moment) {
+  const isFailed = and(
+    eq(signalHits.workspaceId, workspaceId),
+    gte(signalHits.createdAt, new Date(at.getTime() - failuresShownForMs)),
+    sql`${hitState} = 'failed'`,
+  );
+  const [totals, latest] = await Promise.all([
+    database
+      .select({ signalId: signalHits.signalId, count: count() })
+      .from(signalHits)
+      .where(isFailed)
+      .groupBy(signalHits.signalId),
+    database
+      .selectDistinctOn([signalHits.signalId], {
+        signalId: signalHits.signalId,
+        eventId: signalHits.eventId,
+        holdReason: signalHits.holdReason,
+      })
+      .from(signalHits)
+      .where(isFailed)
+      .orderBy(signalHits.signalId, desc(signalHits.createdAt), desc(signalHits.id)),
+  ]);
+  const stepsOf = await listHitSteps(database, latest);
+  return new Map(
+    latest.map(({ signalId, ...hit }) => {
+      const outcome = readOutcome({ ...hit, state: 'failed' }, stepsOf(hit.eventId));
+      const total = totals.find((row) => row.signalId === signalId)?.count ?? 1;
+      return [signalId, { outcome, total }];
+    }),
+  );
+}
+
+async function countWebsites(database: Reader, workspaceId: string) {
+  const own = eq(trackedSignals.workspaceId, workspaceId);
+  const watched = sql`${selectWatchedDomains(own)} as watched`;
+  const rows = await database
+    .select({
+      signalId: sql<string>`watched.signal_id`,
+      total: count(),
+      done: count(siteChecks.checkedAt),
+      checkedAt: max(siteChecks.checkedAt),
+    })
+    .from(watched)
+    .leftJoin(siteChecks, sql`${siteChecks.domain} = watched.domain`)
+    .groupBy(sql`watched.signal_id`);
+  return new Map(rows.map(({ signalId, ...counts }) => [signalId, counts]));
+}
+
+async function readCheckFacts(database: Reader, moment: Moment) {
+  const [failures, websites, silent] = await Promise.all([
+    listFailures(database, moment),
+    countWebsites(database, moment.workspaceId),
+    listSilentSites(database, moment),
+  ]);
+  return { failures, websites, silentIds: new Set(silent.map(({ id }) => id)) };
+}
+
+type CheckFacts = Awaited<ReturnType<typeof readCheckFacts>> & { names: Names };
+
+function describeFailing({ id }: Signal, { failures }: CheckFacts): SignalCheck | undefined {
+  const failure = failures.get(id);
+  if (failure?.outcome.state !== 'failed') {
+    return undefined;
+  }
+  const { action, code, detail } = failure.outcome;
+  return { state: 'failing', count: failure.total, action, code, detail };
+}
+
+function describeSite({ siteId }: Signal, { names, silentIds }: CheckFacts): SignalCheck {
+  const site = names.sites.find(({ id }) => id === siteId);
+  const lastVisitAt = site?.lastVisitAt?.toISOString();
+  if (site === undefined || lastVisitAt === undefined) {
+    return { state: 'waiting_for_script' };
+  }
+  return { state: silentIds.has(site.id) ? 'silent' : 'live', lastVisitAt };
+}
+
+function describeWebsites({ id }: Signal, { websites }: CheckFacts): SignalCheck {
+  const { checkedAt, done, total } = websites.get(id) ?? { checkedAt: null, done: 0, total: 0 };
+  return checkedAt === null || done < total
+    ? { state: 'checking', done, total }
+    : { state: 'checked', at: checkedAt.toISOString() };
+}
+
+function describeCheck(signal: Signal, facts: CheckFacts): SignalCheck {
+  const { disabledAt, enabledSince, sheetId, siteId } = signal;
+  const { lists, sites } = facts.names;
+  if (siteId !== null && !sites.some(({ id }) => id === siteId)) {
+    return { state: 'site_deleted' };
+  }
+  if (!lists.some(({ id }) => id === sheetId)) {
+    return { state: 'list_deleted' };
+  }
+  if (enabledSince === null) {
+    return { state: 'off', since: disabledAt?.toISOString() ?? null };
+  }
+  return (
+    describeFailing(signal, facts) ??
+    (siteId === null ? describeWebsites(signal, facts) : describeSite(signal, facts))
+  );
+}
+
+export async function createCheckReader(
+  database: Reader,
+  { names, ...moment }: Moment & { names: Names },
+): Promise<(signal: Signal) => SignalCheck> {
+  const facts = { ...(await readCheckFacts(database, moment)), names };
+  return (signal) => describeCheck(signal, facts);
+}

@@ -148,7 +148,7 @@ function describeAds(accounts: Record<Platform, Account>) {
   return { state: bestFirst.find((state) => states.includes(state)) ?? 'not_set_up' };
 }
 
-async function listPrices(database: Reader, workspaceId: string) {
+export async function listPrices(database: Reader, workspaceId: string) {
   const [source, { leadMicros }] = await Promise.all([
     readDataSource(database),
     findDefaultLimits(database, workspaceId),

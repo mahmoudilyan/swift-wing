@@ -486,3 +486,6 @@ export { listLatestSignals, markSignalsSeen, readSignalFeed } from './queries/si
 export type { LatestSignal } from './queries/signal-feed.ts';
 export { findSignalHit } from './queries/signal-detail.ts';
 export { markHitWrong } from './queries/wrong-hits.ts';
+export { listTrackedSignals, readSignalOptions } from './queries/signal-list.ts';
+export { previewSignal } from './queries/signal-preview.ts';
+export type { PreviewedSignal } from './queries/signal-preview.ts';
