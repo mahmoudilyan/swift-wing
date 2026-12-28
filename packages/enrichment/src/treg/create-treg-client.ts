@@ -154,7 +154,11 @@ export function createTregClient(settings: TregSettings): TregClient {
     });
   }
 
-  async function readRecord(request: Pick<TregRequest, 'path' | 'parameters' | 'isPublic'>) {
+  async function readRecord(
+    request: Pick<TregRequest, 'path' | 'isPublic'> & {
+      parameters: Record<string, string | number>;
+    },
+  ) {
     const answer = await sendRequest(settings, {
       ...request,
       method: 'GET',

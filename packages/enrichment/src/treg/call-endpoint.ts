@@ -5,12 +5,10 @@ import type { RateGate } from './rate-gate.ts';
 import { isTregRefusal, readCode } from './read-headers.ts';
 import { recoverAnswer } from './recover-answer.ts';
 import { sendRequest } from './send-request.ts';
-import type { NoAnswer, TregAnswer } from './send-request.ts';
+import type { NoAnswer, TregAnswer, TregParameters } from './send-request.ts';
 
-export type EndpointCall<Value> = {
+export type EndpointCall<Value> = TregParameters & {
   endpointId: string;
-  method: 'GET' | 'POST';
-  parameters: Readonly<Record<string, unknown>>;
   workspaceId: string;
   idempotencyKey?: string | undefined;
   maximumMicros: number;
@@ -84,11 +82,8 @@ export async function callEndpoint<Value>(
   const { endpointId, maximumMicros, reader, timeoutMs, ...request } = call;
   const startedAt = settings.now();
   const answer = await sendRequest(settings, {
+    ...request,
     path: `/call/${endpointId}`,
-    method: request.method,
-    parameters: request.parameters,
-    workspaceId: request.workspaceId,
-    idempotencyKey: request.idempotencyKey,
     maximumMicros,
     timeoutMs,
   });

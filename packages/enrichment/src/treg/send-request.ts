@@ -1,9 +1,12 @@
 import type { TregSettings } from './outcomes.ts';
 
-export type TregRequest = {
+type NamedParameters = Readonly<Record<string, unknown>>;
+export type TregParameters =
+  | { method: 'GET'; parameters: NamedParameters }
+  | { method: 'POST'; parameters: NamedParameters | readonly unknown[] };
+
+export type TregRequest = TregParameters & {
   path: string;
-  method: 'GET' | 'POST';
-  parameters: Readonly<Record<string, unknown>>;
   timeoutMs: number;
   workspaceId: string | null;
   idempotencyKey?: string | undefined;
