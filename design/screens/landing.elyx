@@ -1,9 +1,7 @@
 import "design/tokens/colors.elyx" as colors
 import "design/blocks/hero.elyx" as heroes
-import "design/blocks/customer-logos.elyx" as logos
 import "design/blocks/three-guarantees.elyx" as guarantees
 import "design/blocks/how-it-works.elyx" as steps
-import "design/blocks/customer-proof.elyx" as proof
 import "design/blocks/closing.elyx" as closings
 
 // The whole page, top to bottom.
@@ -17,22 +15,16 @@ export landing = frame {
   overflow: .clip,
   children: [
     heroSection,
-    logosSection,
     guaranteesSection,
     howSection,
-    proofSection,
     closingSection
   ],
 
   heroSection = frame : heroes.hero {}
 
-  logosSection = frame : logos.customerLogos {}
-
   guaranteesSection = frame : guarantees.threeGuarantees {}
 
   howSection = frame : steps.howItWorks {}
-
-  proofSection = frame : proof.customerProof {}
 
   closingSection = frame : closings.closing {}
 }

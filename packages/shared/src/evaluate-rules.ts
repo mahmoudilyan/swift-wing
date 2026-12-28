@@ -75,10 +75,3 @@ export function decideBranch(
   const deciding = rules.find((rule) => matches(rule) === (branch === 'yes'));
   return { branch, ruleId: deciding?.id ?? null };
 }
-
-export function evaluateRules(
-  step: Pick<IfElseStep, 'join' | 'rules'>,
-  facts: LeadFacts,
-): WorkflowBranch {
-  return decideBranch(step, facts).branch;
-}

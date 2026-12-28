@@ -4,7 +4,7 @@ export const enrichmentInputs = ['name', 'company', 'domain', 'linkedin_url'] as
 export type EnrichmentInput = (typeof enrichmentInputs)[number];
 export type EnrichmentInputs = Partial<Record<EnrichmentInput, string>>;
 
-export type PersonName = { full: string; first: string; last: string };
+type PersonName = { full: string; first: string; last: string };
 export type UsableInputs = {
   name: PersonName | undefined;
   company: string | undefined;
@@ -14,7 +14,7 @@ export type UsableInputs = {
 
 const titles = new Set(['dr', 'prof', 'mr', 'mrs', 'ms']);
 
-export function readPersonName(value: string): PersonName | undefined {
+function readPersonName(value: string): PersonName | undefined {
   const words = (value.split(',')[0] ?? '')
     .split(/\s+/)
     .filter((word) => word !== '' && !titles.has(word.toLowerCase().replace(/\.$/, '')));

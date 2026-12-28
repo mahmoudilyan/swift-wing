@@ -4,7 +4,7 @@ import type { AutomationTools } from './automation-tools.ts';
 import { delivered, refused } from './delivery.ts';
 import type { Delivery } from './delivery.ts';
 
-export function writeWebhookBody({ lead, list, sendId, workflow }: ClaimedStep) {
+function writeWebhookBody({ lead, list, sendId, workflow }: ClaimedStep) {
   const { columnsByName, facts, rowId } = lead;
   return JSON.stringify({
     id: sendId,

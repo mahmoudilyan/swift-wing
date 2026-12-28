@@ -29,7 +29,7 @@ function nameLookups(step: WorkflowStep, options: Builder['options']): Account[]
     : [];
 }
 
-export function findAccount(step: WorkflowStep, options: Builder['options']): Account | undefined {
+function findAccount(step: WorkflowStep, options: Builder['options']): Account | undefined {
   const { accounts, ads, audiences, webhooks } = options;
   const ofPlatform = (platform: Platform, state: AccountState) => ({
     name: platformLabels[platform],

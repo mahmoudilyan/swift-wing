@@ -34,16 +34,3 @@ export function leadKeys(lead: LeadValues): LeadKey[] {
     key === undefined || key.length > longestKey ? [] : [{ kind, key }],
   );
 }
-
-export function areSamePerson(left: readonly LeadKey[], right: readonly LeadKey[]) {
-  const shared = left.filter(({ kind, key }) =>
-    right.some((other) => other.kind === kind && other.key === key),
-  );
-  if (shared.some(({ kind }) => strongKeyKinds.includes(kind))) {
-    return true;
-  }
-  const disagrees = strongKeyKinds.some((strong) =>
-    [left, right].every((keys) => keys.some(({ kind }) => kind === strong)),
-  );
-  return shared.length > 0 && !disagrees;
-}

@@ -1,7 +1,7 @@
 import type { UIMatch } from 'react-router';
 import { z } from 'zod';
 
-export const pageHandleSchema = z.object({
+const pageHandleSchema = z.object({
   hidesPhoneTabs: z.boolean().optional(),
   isOverlay: z.boolean().optional(),
 });

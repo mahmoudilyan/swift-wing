@@ -55,6 +55,9 @@ export function createLeadKeyIndex<Owner>(): LeadKeyIndex<Owner> {
     },
     findByStrongKey,
     find(keys) {
+      if (ownersByKey.size === 0) {
+        return undefined;
+      }
       const [sameByStrongKey] = findByStrongKey(keys);
       return (
         sameByStrongKey ??

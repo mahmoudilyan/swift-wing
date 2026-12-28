@@ -73,3 +73,17 @@ test('takes chosen leads of a list, with what is known about them from other lis
   expect(await add({ sheetId: live.requestId, rowIds: members.map(({ id }) => id) })).toBe(1);
   expect(await countDoNotContact(database, workspaceId)).toBe(2);
 });
+
+test('finds a person among thousands of keys, in their own workspace only', async () => {
+  const workspaceId = await createWorkspace(database);
+  await addToDoNotContact(database, { workspaceId, leadKeys: [email] });
+  const others = Array.from({ length: 5000 }, (_, index) => ({
+    kind: 'email' as const,
+    key: `person${index}@acme.com`,
+  }));
+  const isListed = (request: { workspaceId: string }) =>
+    isDoNotContact(database, { ...request, leadKeys: [...others, email] });
+
+  expect(await isListed({ workspaceId })).toBe(true);
+  expect(await isListed({ workspaceId: await createWorkspace(database) })).toBe(false);
+});

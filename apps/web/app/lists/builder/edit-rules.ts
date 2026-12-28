@@ -17,7 +17,7 @@ import type {
 } from '@swift-wing/shared';
 
 export type PeopleSource = 'people' | 'leads';
-export type RuleRow = RuleGroup['rules'][number];
+type RuleRow = RuleGroup['rules'][number];
 
 type Kind = { operators: RuleOperators; findProblems: (group: RuleGroup) => RuleProblem[] };
 
@@ -143,7 +143,7 @@ export function changeOperator({ from, to, ...rule }: Rule, operator: RuleOperat
   }
 }
 
-export function findRuleProblem(rule: Rule, source: PeopleSource) {
+function findRuleProblem(rule: Rule, source: PeopleSource) {
   const group: RuleGroup = { kind: 'group', id: topGroupId, match: 'all', rules: [rule] };
   return kinds[source].findProblems(group)[0]?.message;
 }

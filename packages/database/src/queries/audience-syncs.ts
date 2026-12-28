@@ -1,6 +1,6 @@
 import { platformLabels } from '@swift-wing/shared';
 import type { AdPlatform, Platform } from '@swift-wing/shared';
-import { and, arrayContains, eq, exists, gt, isNull, sql } from 'drizzle-orm';
+import { and, arrayContains, eq, exists, gt, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../create-database.ts';
 import {
@@ -14,7 +14,6 @@ import {
   workspaces,
 } from '../schema/index.ts';
 import { countPlannedMembers, forgetSentMembers, removeUnseenMembers } from './audience-members.ts';
-import { raiseRevision } from './audience-targets.ts';
 import type { SyncFailure, SyncKind } from './audience-targets.ts';
 import { readDataSource } from './data-source.ts';
 import { recordNotice } from './notices.ts';
@@ -431,15 +430,4 @@ export function failSync(
       });
     }
   });
-}
-
-export async function requestSync(
-  database: Pick<Database, 'update'>,
-  { targetId, kind }: { targetId: string; kind: SyncKind },
-): Promise<boolean> {
-  const { rowCount } = await database
-    .update(audienceTargets)
-    .set(raiseRevision(kind))
-    .where(and(eq(audienceTargets.id, targetId), isNull(audienceTargets.removedAt)));
-  return rowCount === 1;
 }

@@ -4,6 +4,7 @@ import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { leads, sheets, sheetStats } from '../schema/index.ts';
 import { cancelSheetBuild } from './build-status.ts';
+import { byName } from './by-name.ts';
 import { countDoNotContact } from './do-not-contact.ts';
 import { endSheetRuns } from './run-control.ts';
 import { countLeadPeople } from './lead-preview.ts';
@@ -195,7 +196,7 @@ function listIndustries(database: Database, workspaceId: string) {
       industry: sql<string>`${spellings.industry}`,
     })
     .from(spellings)
-    .orderBy(sql`lower(${spellings.industry})`, spellings.industry)
+    .orderBy(sql`lower(${spellings.industry})`, byName(spellings.industry))
     .limit(shownIndustries);
 }
 
@@ -213,7 +214,7 @@ export async function findBuilderFacts(database: Database, workspaceId: string) 
           isNull(sheets.deletedAt),
         ),
       )
-      .orderBy(asc(sheets.name), asc(sheets.id)),
+      .orderBy(byName(sheets.name), asc(sheets.id)),
     listIndustries(database, workspaceId),
   ]);
   return {

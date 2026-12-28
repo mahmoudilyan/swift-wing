@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { evaluateRules } from './evaluate-rules.ts';
+import { decideBranch } from './evaluate-rules.ts';
 import type { LeadFacts } from './evaluate-rules.ts';
 import type { WorkflowField, WorkflowRule } from './workflow-definition.ts';
 
@@ -21,10 +21,10 @@ function rule(
 }
 
 function decide(single: WorkflowRule, facts: Partial<LeadFacts>) {
-  return evaluateRules(
+  return decideBranch(
     { join: 'and', rules: [single] },
     { fields: {}, columns: {}, isEmailVerified: false, ...facts },
-  );
+  ).branch;
 }
 
 test.each([
@@ -98,6 +98,6 @@ test('joins rules with and, or', () => {
   const facts = { fields: { job_title: 'CFO' }, columns: {}, isEmailVerified: false };
   const rules = [rule('job_title', 'is', text('CFO')), rule('company', 'is', text('Acme'))];
 
-  expect(evaluateRules({ join: 'and', rules }, facts)).toBe('no');
-  expect(evaluateRules({ join: 'or', rules }, facts)).toBe('yes');
+  expect(decideBranch({ join: 'and', rules }, facts).branch).toBe('no');
+  expect(decideBranch({ join: 'or', rules }, facts).branch).toBe('yes');
 });

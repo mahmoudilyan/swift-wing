@@ -140,24 +140,13 @@ export type FakeEvent = {
   type: string;
 };
 
-export type FakePortalSession = {
+type FakePortalSession = {
   id: string;
   object: 'billing_portal.session';
   customer: string;
   flow: string | undefined;
   url: string;
 };
-
-export type FakeObject =
-  | FakeCharge
-  | FakeCustomer
-  | FakeDispute
-  | FakeIntent
-  | FakeInvoice
-  | FakeMethod
-  | FakePrice
-  | FakeSession
-  | FakeSubscription;
 
 export class FakeStripeError extends Error {
   readonly statusCode: number;

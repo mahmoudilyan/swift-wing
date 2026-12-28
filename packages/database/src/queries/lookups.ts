@@ -222,7 +222,7 @@ export function reserveLookup(database: Database, request: LookupRequest): Promi
   });
 }
 
-export function changeLookup(
+function changeLookup(
   database: Database,
   { workspaceId, runId, lookupId }: LookupReference,
   { from, to }: { from: SQL | undefined; to: PgUpdateSetSource<typeof lookups> },

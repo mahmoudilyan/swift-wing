@@ -20,6 +20,7 @@ import {
   workflows,
   workflowVersions,
 } from '../schema/index.ts';
+import { byName } from './by-name.ts';
 import { findAccounts } from './connections.ts';
 import type { Account } from './connections.ts';
 import { findCredits } from './credits.ts';
@@ -241,5 +242,5 @@ export function listHandWorkflows(
         sql`coalesce(${start} ->> 'sheetId', ${sheetId}) = ${sheetId}`,
       ),
     )
-    .orderBy(asc(workflows.name), asc(workflows.id));
+    .orderBy(byName(workflows.name), asc(workflows.id));
 }

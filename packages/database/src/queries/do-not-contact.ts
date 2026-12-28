@@ -44,6 +44,15 @@ async function listEntryKeys(
         );
 }
 
+export async function hasDoNotContact(database: Pick<Database, 'select'>, workspaceId: string) {
+  const found = await database
+    .select({ entryId: doNotContact.entryId })
+    .from(doNotContact)
+    .where(eq(doNotContact.workspaceId, workspaceId))
+    .limit(1);
+  return found.length > 0;
+}
+
 export async function findDoNotContact(database: Pick<Database, 'select'>, request: KeyRequest) {
   const entries = createLeadKeyIndex<string>();
   for (const { entryId, ...key } of await listEntryKeys(database, request)) {

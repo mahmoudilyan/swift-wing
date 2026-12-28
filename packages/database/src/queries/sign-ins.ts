@@ -2,11 +2,9 @@ import type { Platform } from '@swift-wing/shared';
 import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { connectionSignIns } from '../schema/index.ts';
-import type { signInStatus } from '../schema/index.ts';
 import type { SealedTokens, TokenFacts } from './connections.ts';
 import { takeId } from './take-id.ts';
 
-export type SignInStatus = (typeof signInStatus.enumValues)[number];
 export type SignIn = typeof connectionSignIns.$inferSelect;
 
 export type SignInOwner = { workspaceId: string; userId: string };

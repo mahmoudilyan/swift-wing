@@ -13,7 +13,7 @@ import {
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
 import type { Platform } from '@swift-wing/shared';
-import { afterAll } from 'vitest';
+import { afterAll, vi } from 'vitest';
 import { z } from 'zod';
 import { buildServer } from '../src/build-server.ts';
 import { fakeBilling, planExamples } from './fake-billing.ts';
@@ -156,7 +156,9 @@ export async function openTenants() {
       });
     }
     const invoices = z.object({ invoices: z.array(createdSchema).min(1) });
-    const billing = await read(invoices, person, 'GET', '/billing');
+    const billing = await vi.waitFor(() => read(invoices, person, 'GET', '/billing'), {
+      timeout: 30_000,
+    });
     return billing.invoices[0]?.id ?? '';
   }
 

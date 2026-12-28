@@ -36,7 +36,7 @@ export async function listPeopleKeys(
         );
 }
 
-export async function findKnownPeople(
+async function findKnownPeople(
   database: Pick<Database, 'select'>,
   { sheetId, ...request }: KeyRequest & { sheetId?: string },
 ) {

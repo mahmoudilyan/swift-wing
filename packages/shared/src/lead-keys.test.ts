@@ -1,12 +1,19 @@
 import { expect, test } from 'vitest';
-import { areSamePerson, leadKeys } from './lead-keys.ts';
+import { createLeadKeyIndex } from './lead-key-index.ts';
+import { leadKeys } from './lead-keys.ts';
 import type { LeadValues } from './lead-keys.ts';
 
 const ada = { name: 'Ada Lovelace', company: 'Acme Inc.' };
 
 function isSame(left: LeadValues, right: LeadValues) {
-  const keys = [leadKeys(left), leadKeys(right)] as const;
-  const answers = [areSamePerson(keys[0], keys[1]), areSamePerson(keys[1], keys[0])];
+  const answers = [
+    [left, right],
+    [right, left],
+  ].map(([known = {}, wanted = {}]) => {
+    const index = createLeadKeyIndex<string>();
+    index.add('known', leadKeys(known));
+    return index.find(leadKeys(wanted)) !== undefined;
+  });
   expect(new Set(answers).size).toBe(1);
   return answers[0];
 }

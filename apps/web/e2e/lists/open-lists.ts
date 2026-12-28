@@ -23,7 +23,7 @@ export const test = base.extend<{ prepare: typeof scenarios }>({
   },
 });
 
-export const wide = { width: 1440, height: 900 };
+const wide = { width: 1440, height: 900 };
 export const phone = { width: 390, height: 844 };
 
 const nothingBehindTabs = 3000;

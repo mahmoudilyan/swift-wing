@@ -50,7 +50,7 @@ function readRetryTime(
   return reason === 'workspace_cap' ? findNextDay(now) : null;
 }
 
-export function interpretNoAnswer({ kind }: NoAnswer, isFree: boolean): Failure {
+function interpretNoAnswer({ kind }: NoAnswer, isFree: boolean): Failure {
   if (kind === 'unreachable') {
     return {
       kind: 'failed_retryable',

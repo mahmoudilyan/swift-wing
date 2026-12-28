@@ -59,10 +59,6 @@ function parseJson(text: string, context: z.RefinementCtx<string>): unknown {
 
 export const plansTextSchema = z.string().transform(parseJson).pipe(plansSchema);
 
-export function findPlan({ plans }: Plans, key: string | null) {
-  return plans.find((plan) => plan.key === key);
-}
-
 export function findPlanByPrice({ plans }: Plans, id: string) {
   return plans.find((plan) => plan.priceId === id);
 }

@@ -35,7 +35,7 @@ export type DraftContext = {
 
 export type AudienceField = AudienceProblem['field'] | 'list' | 'name';
 export type AudienceErrors = Partial<Record<AudienceField, string>>;
-export const audienceFields = [
+const audienceFields = [
   'list',
   'platforms',
   'match',

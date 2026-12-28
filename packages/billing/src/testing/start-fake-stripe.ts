@@ -23,7 +23,7 @@ export type FakePlan = {
   creditPrice: number;
 };
 
-export type FakeFailure = 'answer_lost' | 'down' | 'key_in_use';
+type FakeFailure = 'answer_lost' | 'down' | 'key_in_use';
 
 type FakeStripeOptions = {
   now?: () => Date;

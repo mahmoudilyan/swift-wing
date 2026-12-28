@@ -25,7 +25,7 @@
     "check:e2e": "pnpm --filter @swift-wing/web run e2e",
     "format": "prettier --write .",
     "resume-paused": "pnpm --filter @swift-wing/worker run resume-paused",
-    "verify": "pnpm build && pnpm run \"/^check:/\""
+    "verify": "pnpm build && pnpm run \"/^check:(format|lint|types)$/\" && pnpm check:unit && pnpm check:e2e"
   },
   "devDependencies": {
     "@eslint/css": "catalog:",

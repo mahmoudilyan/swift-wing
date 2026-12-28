@@ -28,7 +28,7 @@ import {
 } from '../src/testing/index.ts';
 import type { FakeEvent } from '../src/testing/index.ts';
 
-export const plans = [
+const plans = [
   { key: 'starter', name: 'Starter', monthlyCredits: 2500, monthlyPrice: 4900, creditPrice: 2400 },
   {
     key: 'growth',
@@ -134,7 +134,3 @@ export async function openBilling(options: FixtureOptions = {}) {
 
   return { clock, context, createWorkspace, deliver, fake, handle };
 }
-
-export type TestWorkspace = Awaited<
-  ReturnType<Awaited<ReturnType<typeof openBilling>>['createWorkspace']>
->;

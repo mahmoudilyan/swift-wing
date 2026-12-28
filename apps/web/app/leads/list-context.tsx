@@ -13,7 +13,7 @@ export type ListDialog =
   | { kind: 'rename-column' | 'delete-column'; column: ListColumn }
   | { kind: 'delete-leads' | 'do-not-contact'; leads: readonly Lead[] | null };
 
-export type ListRuns = RunControls & {
+type ListRuns = RunControls & {
   retryCell: (lead: Lead, column: ListColumn) => Promise<void>;
 };
 

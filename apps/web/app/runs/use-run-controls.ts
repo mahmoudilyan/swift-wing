@@ -6,7 +6,7 @@ import { sendToRuns } from './send-run-command.ts';
 
 type Attempt = (acceptRepeatCharge: boolean) => Promise<readonly Answer<unknown>[]>;
 
-export type RunQuestion =
+type RunQuestion =
   | { kind: 'end'; runs: readonly RunSummary[] }
   | { kind: 'raise_limit'; runs: readonly RunSummary[]; listId: string }
   | { kind: 'repeat'; count: number; accept: () => Promise<string | null> };

@@ -24,7 +24,7 @@ import type { RunInput } from '../src/runs/run-steps.ts';
 import { enrichmentTaskQueue } from '../src/task-queues.ts';
 import { enrichmentRun } from '../src/workflows.ts';
 
-export type LeadValues = readonly [name: string, company: string];
+type LeadValues = readonly [name: string, company: string];
 
 type ListOptions = {
   leads: readonly LeadValues[];
@@ -46,13 +46,15 @@ export async function openTestDatabase() {
   return database;
 }
 
-export async function openRunFixture() {
+export async function openRunFixture(
+  createEnvironment = () => TestWorkflowEnvironment.createTimeSkipping(),
+) {
   Runtime.install({ logger: new DefaultLogger('ERROR') });
   const database = await openTestDatabase();
   let environment: TestWorkflowEnvironment;
 
   beforeAll(async () => {
-    environment = await TestWorkflowEnvironment.createTimeSkipping();
+    environment = await createEnvironment();
   });
 
   afterAll(async () => {

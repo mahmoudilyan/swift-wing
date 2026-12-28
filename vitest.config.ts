@@ -23,8 +23,10 @@ const databaseTests = [
   'packages/workflows/src/billing/**/*.test.ts',
 ];
 
+const speedTests = '**/*.speed.test.ts';
+
 const shared = {
-  exclude: [...configDefaults.exclude, 'apps/web/e2e/**'],
+  exclude: [...configDefaults.exclude, 'apps/web/e2e/**', speedTests],
   hookTimeout: 60_000,
   testTimeout: 60_000,
 };
@@ -32,6 +34,7 @@ const shared = {
 export default defineConfig({
   test: {
     allowOnly: false,
+    maxWorkers: '50%',
     projects: [
       {
         test: {
@@ -47,6 +50,17 @@ export default defineConfig({
           name: 'database',
           include: databaseTests,
           globalSetup: ['packages/database/tests/start-postgres.ts'],
+        },
+      },
+      {
+        test: {
+          ...shared,
+          name: 'speed',
+          include: [speedTests],
+          exclude: configDefaults.exclude,
+          fileParallelism: false,
+          globalSetup: ['packages/database/tests/start-postgres.ts'],
+          sequence: { groupOrder: 1 },
         },
       },
       {

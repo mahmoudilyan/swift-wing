@@ -11,7 +11,7 @@ type PlatformChoice = {
   needsDetails: boolean;
 };
 
-export function describeRemoval({ connection, platform, state }: PlatformConnection) {
+function describeRemoval({ connection, platform, state }: PlatformConnection) {
   const label = platformLabels[platform];
   if (state === 'connected') {
     return `${label}'s audience is deleted when you save.`;

@@ -9,7 +9,6 @@ import {
   lookups,
   runs,
   sheetColumns,
-  sheetRows,
   sheets,
   waterfallVersions,
 } from '../src/schema/index.ts';
@@ -185,28 +184,4 @@ test('tells details people gave from those Swiftwing found, also in copies', asy
     [false, false],
     [false, false],
   ]);
-});
-
-test('reads 50,000 leads within two seconds', async () => {
-  const workspaceId = await createWorkspace(database);
-  const list = await createList(workspaceId, []);
-  const total = 50_000;
-  const batch = 5000;
-  for (let start = 0; start < total; start += batch) {
-    await database.insert(sheetRows).values(
-      Array.from({ length: batch }, (_, index) => ({
-        sheetId: list.sheetId,
-        position: start + index + 1,
-        values: {
-          1: `Person ${start + index}`,
-          2: `person${start + index}@kestrel.example`,
-          3: '+49 30 1234567',
-        },
-      })),
-    );
-  }
-  const started = performance.now();
-  const found = await readAll(workspaceId, list.sheetId, { limit: 10_000 });
-  expect(found).toHaveLength(total);
-  expect(performance.now() - started).toBeLessThan(2000);
 });

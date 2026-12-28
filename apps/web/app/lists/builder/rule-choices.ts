@@ -3,7 +3,7 @@ import { maximumRuleValues, readCountry } from '@swift-wing/shared';
 import type { ListBuilder, RuleField } from '@swift-wing/shared';
 import type { PeopleSource } from './edit-rules.ts';
 
-export type RuleChoice = { value: string; label: string };
+type RuleChoice = { value: string; label: string };
 export type RuleFacts = Pick<ListBuilder, 'industries' | 'lists'>;
 export type RuleChoices = { choices: readonly RuleChoice[]; allowsOthers: boolean };
 
