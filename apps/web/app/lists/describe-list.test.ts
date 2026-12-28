@@ -96,3 +96,8 @@ test('names the audiences and workflows that lose their list', () => {
     '5 workflows use this list and need another one: One, Two, Three and 2 more.',
   ]);
 });
+
+test('names what a search for companies adds', () => {
+  const activity = { state: 'adding', done: 150, total: 500 } as const;
+  expect(describeActivity(activity, 'technology')?.words).toBe('Adding companies, 150 of 500');
+});

@@ -28,6 +28,16 @@ import {
 } from './example-lists.ts';
 import { expect, expectAccessible, findBar, findRow, phone, test, wide } from './open-leads.ts';
 
+function describeBuild(requestedCount: number) {
+  return {
+    status: 'running',
+    requestedCount,
+    addedCount: 0,
+    finishedAt: null,
+    companies: null,
+  } as const;
+}
+
 function isOnTop(element: Element) {
   const { left, top, height, width } = element.getBoundingClientRect();
   return element.contains(document.elementFromPoint(left + width - 2, top + height / 2));
@@ -308,7 +318,7 @@ test('a live list cannot be changed by hand', async ({ page, open }) => {
 });
 
 test('shows the people of a search as they are added', async ({ page, open }) => {
-  const build = { status: 'running', requestedCount: 500, addedCount: 150 } as const;
+  const build = { ...describeBuild(500), addedCount: 150 };
   const others = exampleLeads.slice(1);
   const before = makeHead({ build, leadCount: others.length, runBar: null });
   await open(answerList(before, others), listAddress);
@@ -326,7 +336,7 @@ test('a list waits for its first people instead of calling itself empty', async 
   page,
   open,
 }) => {
-  const build = { status: 'running', requestedCount: 40, addedCount: 0 } as const;
+  const build = describeBuild(40);
   await open(answerList(makeHead({ build, leadCount: 0, runBar: null }), []), listAddress);
   await expect(page.getByRole('heading', { name: 'Adding the first people' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'This list is empty' })).toHaveCount(0);
@@ -334,6 +344,40 @@ test('a list waits for its first people instead of calling itself empty', async 
 
   await changeAnswers(answerList(makeHead({ runBar: null })));
   await expect(findRow(page, 'Judith Whitlock')).toBeVisible();
+});
+
+test('says how a search for companies ended', async ({ page, open }) => {
+  const counts = {
+    checkedCount: 90,
+    goneCount: 12,
+    outsideCount: 3,
+    knownCount: 0,
+    unfitCount: 0,
+    unconfirmedCount: 2,
+  };
+  const running = { ...describeBuild(60), addedCount: 20, companies: counts };
+  const head = (build: typeof running) => makeHead({ build, runBar: null });
+  await open(answerList(head(running)), listAddress);
+  await expect(page.getByText('Adding companies, 20 of 60')).toBeVisible();
+
+  const finished = { status: 'finished', finishedAt: new Date().toISOString() } as const;
+  await changeAnswers(
+    answerList(makeHead({ build: { ...running, ...finished, addedCount: 60 }, runBar: null })),
+  );
+  await expect(page.getByText('60 companies were added')).toBeVisible();
+  await expect(
+    page.getByText(
+      'Left out at no cost: 12 that are gone and 3 in another country. 2 could not be confirmed.',
+    ),
+  ).toBeVisible();
+  await expectAccessibleEverywhere(page);
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(page.getByText('60 companies were added')).toHaveCount(0);
+
+  const failed = { ...running, ...finished, status: 'failed' } as const;
+  await open(answerList(makeHead({ build: failed, runBar: null })), listAddress);
+  await expect(page.getByText('The search stopped after 20 of 60 companies')).toBeVisible();
+  await expectAccessible(page);
 });
 
 test('the credits left follow a run and what is added to a list', async ({ page, open }) => {
