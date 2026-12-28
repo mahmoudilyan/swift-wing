@@ -1,5 +1,6 @@
 export * from './audience-contract.ts';
 export * from './audience-words.ts';
+export { findCompanyOfEmail, isFreeMailDomain } from './company-of-email.ts';
 export * from './company-search.ts';
 export * from './connection-contract.ts';
 export * from './connection-words.ts';
@@ -7,6 +8,7 @@ export * from './billing-contract.ts';
 export { formatPrice } from './format-price.ts';
 export { lastDayOf, monthAfter, monthOf } from './next-month.ts';
 export * from './settings-contract.ts';
+export { cleanPagePath, isPageBelow, isPrivatePage, readPageKey } from './page-path.ts';
 export { parseEnvironment } from './parse-environment.ts';
 export { withoutEndSlashes } from './without-end-slashes.ts';
 export * from './sheet-contract.ts';

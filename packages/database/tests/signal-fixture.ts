@@ -40,7 +40,14 @@ export function newPageView(visitor: {
   siteId: string;
   visitorId: string;
 }): typeof siteEvents.$inferInsert {
-  return { ...visitor, id: randomUUID(), kind: 'page', path: '/pricing', occurredAt: new Date() };
+  return {
+    ...visitor,
+    id: randomUUID(),
+    kind: 'page',
+    path: '/pricing',
+    pageKey: '/pricing',
+    occurredAt: new Date(),
+  };
 }
 
 export function newPageSignal({

@@ -413,3 +413,23 @@ export {
   purgeWorkflows,
   purgeWorkflowTests,
 } from './queries/automation-purge.ts';
+export {
+  countUnnamedVisits,
+  listCompanyEvents,
+  listNamedEvents,
+  takeFinishedVisits,
+} from './queries/finished-visits.ts';
+export type { FinishedVisit, SiteEvent } from './queries/finished-visits.ts';
+export { countMessage, countOtherHost, findCollectingSite } from './queries/collecting.ts';
+export type { CollectingSite } from './queries/collecting.ts';
+export { storeVisit } from './queries/store-visit.ts';
+export type { NewVisit, StoredVisit } from './queries/store-visit.ts';
+export { purgeCollectCounters, purgeSites, purgeVisits } from './queries/purge-visits.ts';
+export {
+  changeSite,
+  createSite,
+  deleteSite,
+  listSites,
+  saveInstallCheck,
+} from './queries/sites.ts';
+export type { CreatedSite } from './queries/sites.ts';
