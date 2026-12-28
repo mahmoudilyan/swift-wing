@@ -6936,6 +6936,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "sheet_rows_found_contacts": {
+          "name": "sheet_rows_found_contacts",
+          "columns": [
+            {
+              "expression": "sheet_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"sheet_rows\".\"has_found_contacts\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {

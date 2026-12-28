@@ -154,9 +154,22 @@ async function listFoundTexts(
       sql`${lookups.value} is not null and (${value} = any(${sql.param(emails)}::text[])
         or ${digits} = any(${sql.param(phones)}::text[]))`,
     );
+  const phone = sql<string>`regexp_replace(${leads.phone}, '\\D', '', 'g')`;
+  const fromStores = await database
+    .selectDistinct({ email: leads.workEmail, phone })
+    .from(leads)
+    .innerJoin(sheetRows, and(eq(sheetRows.id, leads.rowId), sheetRows.hasFoundContacts))
+    .where(
+      and(
+        eq(leads.workspaceId, workspaceId),
+        sql`(${leads.workEmail} = any(${sql.param(emails)}::text[])
+          or ${phone} = any(${sql.param(phones)}::text[]))`,
+      ),
+    );
   return new Set([
     ...checked.map(({ text }) => text),
     ...found.flatMap((row) => [row.value, row.digits]),
+    ...fromStores.flatMap((row) => [row.email, row.phone]),
   ]);
 }
 

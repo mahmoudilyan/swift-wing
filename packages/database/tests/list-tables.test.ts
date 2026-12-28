@@ -51,6 +51,7 @@ function newBuild(sheetId: string): typeof listBuilds.$inferInsert {
 
 const query: CompanyQuery = {
   technologies: ['salla'],
+  without: [],
   match: 'any',
   countries: ['SA'],
   includeUnknownCountry: true,

@@ -13,6 +13,7 @@ import {
   waterfallVersions,
 } from '../src/schema/index.ts';
 import { createAudience } from './audience-fixture.ts';
+import { describeCompany, saveCompanies, startCompanyBuild } from './company-build.ts';
 import { createLeadList, createWorkspace } from './lead-list.ts';
 import type { TestLead } from './lead-list.ts';
 import { openTestDatabase } from './open-test-database.ts';
@@ -180,6 +181,32 @@ test('tells details people gave from those Swiftwing found, also in copies', asy
   await database.update(sheets).set({ source: 'leads' }).where(eq(sheets.id, copy.sheetId));
   await indexWorkspaceChanges(database, { workspaceId });
   expect(await own(copy.sheetId)).toEqual([
+    [true, false],
+    [false, false],
+    [false, false],
+  ]);
+});
+
+test('takes the contacts of a store for found ones, in every list', async () => {
+  const workspaceId = await createWorkspace(database);
+  const own = await createList(workspaceId, [
+    { name: 'A', work_email: 'a@kestrel.example', phone: '+44 20 7946 0101' },
+    { work_email: 'sales@shop-1.example', phone: '0044 20' },
+    { name: 'C', work_email: 'c@kestrel.example', phone: '+966 50 000 0101' },
+  ]);
+  const { buildId } = await startCompanyBuild(database, {
+    workspaceId,
+    destination: { listId: own.sheetId },
+    leaveOutKnown: false,
+  });
+  await indexWorkspaceChanges(database, { workspaceId });
+  const stores = [describeCompany(1), describeCompany(2)];
+  await saveCompanies(database, buildId, stores, { isLast: true });
+
+  const found = await readAll(workspaceId, own.sheetId, { findsOwnDetails: true });
+  expect(found.map(({ isEmailOwn, isPhoneOwn }) => [isEmailOwn, isPhoneOwn])).toEqual([
+    [true, true],
+    [false, true],
     [true, false],
     [false, false],
     [false, false],

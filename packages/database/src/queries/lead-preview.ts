@@ -15,6 +15,14 @@ export async function countLeadPeople(database: Pick<Database, 'select'>, worksp
   return { peopleCount: found?.people ?? 0, listCount: found?.lists ?? 0 };
 }
 
+export async function countLeadCompanies(database: Pick<Database, 'select'>, workspaceId: string) {
+  const [found] = await database
+    .select({ total: countDistinct(leads.companyDomain) })
+    .from(leads)
+    .where(eq(leads.workspaceId, workspaceId));
+  return found?.total ?? 0;
+}
+
 type RulesRequest = { workspaceId: string; rules: RuleGroup };
 
 function selectMatching(database: Database, { workspaceId, rules }: RulesRequest) {

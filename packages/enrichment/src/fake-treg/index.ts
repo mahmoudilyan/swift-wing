@@ -3,3 +3,5 @@ export type { FakeTreg, FakeTregCall, FakeTregOptions } from './create-fake-treg
 export type { ScriptedAnswer } from './answers.ts';
 export { sampleCompanies, samplePeople } from './directory.ts';
 export type { SampleCompany, SamplePerson } from './directory.ts';
+export { createSampleSiteCheck, sampleStores } from './sample-stores.ts';
+export type { SampleStore } from './sample-stores.ts';

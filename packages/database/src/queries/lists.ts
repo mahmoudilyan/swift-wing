@@ -7,7 +7,7 @@ import { cancelSheetBuild } from './build-status.ts';
 import { byName } from './by-name.ts';
 import { countDoNotContact } from './do-not-contact.ts';
 import { endSheetRuns } from './run-control.ts';
-import { countLeadPeople } from './lead-preview.ts';
+import { countLeadCompanies, countLeadPeople } from './lead-preview.ts';
 import {
   findNewestBuilds,
   findNewestRuns,
@@ -201,8 +201,9 @@ function listIndustries(database: Database, workspaceId: string) {
 }
 
 export async function findBuilderFacts(database: Database, workspaceId: string) {
-  const [people, doNotContactCount, lists, industries] = await Promise.all([
+  const [people, companyCount, doNotContactCount, lists, industries] = await Promise.all([
     countLeadPeople(database, workspaceId),
+    countLeadCompanies(database, workspaceId),
     countDoNotContact(database, workspaceId),
     database
       .select({ id: sheets.id, name: sheets.name })
@@ -219,6 +220,7 @@ export async function findBuilderFacts(database: Database, workspaceId: string) 
   ]);
   return {
     ...people,
+    companyCount,
     doNotContactCount,
     lists,
     industries: industries.map(({ industry }) => industry),

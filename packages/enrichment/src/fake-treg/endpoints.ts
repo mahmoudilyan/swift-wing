@@ -1,10 +1,11 @@
 import { isLookupEndpointId, readListPriceMicros } from '../provider-catalog.ts';
 import type { LookupEndpointId } from '../provider-catalog.ts';
+import { companySearchId } from '../treg/company-search.ts';
 
 export type EmailCheckId =
   'millionphones.people.email.verify' | 'millionverifier.people.email.verify';
 export type SearchId = 'dropleads.people.search' | 'dropleads.people.search.count';
-export type SampleEndpointId = LookupEndpointId | EmailCheckId | SearchId;
+export type SampleEndpointId = LookupEndpointId | EmailCheckId | SearchId | typeof companySearchId;
 export type Parameters = Readonly<Record<string, unknown>>;
 
 type Endpoint = {
@@ -51,11 +52,17 @@ const endpoints: Readonly<Record<SampleEndpointId, Endpoint>> = {
   },
   'dropleads.people.search': { method: 'POST', accepts: [['filters', 'pagination']] },
   'dropleads.people.search.count': { method: 'POST', accepts: [['filters']] },
+  [companySearchId]: {
+    method: 'POST',
+    accepts: [['search_terms', 'mode', 'filters', 'order_by', 'limit']],
+    optional: ['offset_token'],
+  },
 };
 
 const otherPrices: Readonly<Partial<Record<string, number>>> = {
   'millionphones.people.email.verify': 750,
   'millionverifier.people.email.verify': 1780,
+  [companySearchId]: 12_000,
 };
 
 export function isSampleEndpointId(value: string): value is SampleEndpointId {
