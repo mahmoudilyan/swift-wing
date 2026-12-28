@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { countries } from './countries.ts';
-import { technologySchema } from './technology-catalog.ts';
+import { listRuledOutTechnologies, technologySchema } from './technology-catalog.ts';
 
 export const maximumCompaniesAdded = 50_000;
 export const companyPriceMicros = 2000;
 export const maximumSearchedTechnologies = 10;
+export const maximumExcludedTechnologies = 5;
 export const maximumSearchedCountries = 30;
 export const seenWithinChoices = [30, 90, 180, 365] as const;
 export const companyContacts = ['any', 'email', 'phone', 'email_or_phone'] as const;
@@ -23,6 +24,11 @@ export const companyQuerySchema = z
       .min(1)
       .max(maximumSearchedTechnologies)
       .transform(sortUnique),
+    without: z
+      .array(technologySchema)
+      .max(maximumExcludedTechnologies)
+      .transform(sortUnique)
+      .default([]),
     match: z.enum(['any', 'all']),
     countries: z.array(countryCode).max(maximumSearchedCountries).transform(sortUnique),
     includeUnknownCountry: z.boolean(),
@@ -32,7 +38,12 @@ export const companyQuerySchema = z
   .transform((query) => ({
     ...query,
     match: query.technologies.length === 1 ? ('any' as const) : query.match,
-  }));
+    includeUnknownCountry: query.includeUnknownCountry || query.countries.length === 0,
+  }))
+  .refine((query) => {
+    const ruledOut = listRuledOutTechnologies(query);
+    return query.without.every((slug) => ruledOut.includes(slug));
+  }, 'A website of these companies does not show that a technology is missing.');
 export type CompanyQuery = z.output<typeof companyQuerySchema>;
 export type CompanyContact = CompanyQuery['contact'];
 
@@ -41,10 +52,19 @@ export function writeCompanyQuery(query: CompanyQuery) {
     sortUnique(query.technologies),
     query.match,
     sortUnique(query.countries),
-    query.includeUnknownCountry,
     query.seenWithinDays,
-    query.contact,
   ]);
+}
+
+export function countCompanies(
+  { includeUnknownCountry }: Pick<CompanyQuery, 'includeUnknownCountry'>,
+  { matchCount, unknownCountryCount }: { matchCount: number; unknownCountryCount: number },
+) {
+  return includeUnknownCountry ? matchCount + unknownCountryCount : matchCount;
+}
+
+export function isCountedBeforeChecks({ contact, without }: CompanyQuery) {
+  return contact !== 'any' || without.length > 0;
 }
 
 export const companySearchRequestSchema = z.object({ query: companyQuerySchema });
