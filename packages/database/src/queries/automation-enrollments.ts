@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { findLatestTime, findNextTime } from '@swift-wing/shared';
 import type { WorkflowDefinition } from '@swift-wing/shared';
@@ -7,6 +7,8 @@ import {
   events,
   sheetRows,
   sheets,
+  signalHits,
+  trackedSignals,
   workflowBatches,
   workflowEnrollments,
   workflows,
@@ -32,6 +34,7 @@ const startKinds: Partial<Record<EventRow['kind'], StartKind>> = {
   lead_joined_list: 'lead_joins_list',
   value_found: 'value_found',
   lookup_found_nothing: 'lookup_finds_nothing',
+  signal_happened: 'signal_happens',
 };
 
 function isInLiveWorkspace(database: Pick<Database, 'select'>, workspaceId: SQLWrapper) {
@@ -141,8 +144,32 @@ async function cancelOlder(
     );
 }
 
+function listensToSignal(transaction: Transaction, signalId: string) {
+  const isChosen = sql`${trackedSignals.actions} @> jsonb_build_array(
+    jsonb_build_object('type', 'start_workflow', 'workflowId', ${workflows.id}::text))`;
+  return or(
+    isNull(workflows.startSignalId),
+    eq(workflows.startSignalId, signalId),
+    exists(
+      transaction
+        .select({ id: trackedSignals.id })
+        .from(trackedSignals)
+        .where(and(eq(trackedSignals.id, signalId), isChosen)),
+    ),
+  );
+}
+
+async function isMarkedWrong(transaction: Transaction, eventId: string) {
+  const [hit] = await transaction
+    .select({ wrongAt: signalHits.wrongAt })
+    .from(signalHits)
+    .where(eq(signalHits.eventId, eventId))
+    .for('share');
+  return (hit?.wrongAt ?? null) !== null;
+}
+
 async function lockListeners(transaction: Transaction, event: EventRow, startKind: StartKind) {
-  const { workspaceId, sheetId, output, workflowId } = event;
+  const { workspaceId, sheetId, output, signalId, workflowId } = event;
   return transaction
     .select()
     .from(workflows)
@@ -154,6 +181,7 @@ async function lockListeners(transaction: Transaction, event: EventRow, startKin
         lte(workflows.enabledSince, sql`(select occurred_at from events where id = ${event.id})`),
         or(isNull(workflows.startSheetId), eq(workflows.startSheetId, sheetId ?? '')),
         output === null ? undefined : eq(workflows.startOutput, output),
+        signalId === null ? undefined : listensToSignal(transaction, signalId),
         workflowId === null ? undefined : ne(workflows.id, workflowId),
       ),
     )
@@ -169,6 +197,9 @@ async function enrollFromEvent(transaction: Transaction, event: EventRow) {
   const startKind = startKinds[event.kind];
   const { sheetId, rowIds, depth, id: eventId } = event;
   if (startKind === undefined || sheetId === null || rowIds.length === 0) {
+    return 0;
+  }
+  if (event.signalId !== null && (await isMarkedWrong(transaction, eventId))) {
     return 0;
   }
   let started = 0;

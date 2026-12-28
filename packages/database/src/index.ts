@@ -433,3 +433,7 @@ export {
   saveInstallCheck,
 } from './queries/sites.ts';
 export type { CreatedSite } from './queries/sites.ts';
+export { recordHit } from './queries/signal-hits.ts';
+export type { NewHit, RecordedHit } from './queries/signal-hits.ts';
+export { recordVisitHits } from './queries/visit-hits.ts';
+export type { VisitHits } from './queries/visit-hits.ts';

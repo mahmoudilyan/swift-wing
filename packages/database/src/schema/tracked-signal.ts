@@ -128,7 +128,7 @@ export const signalHits = pgTable(
     index().on(t.workspaceId, t.sheetId),
     index().on(t.sheetId, t.rowId),
     index().on(t.signalId, t.companyDomain, t.happenedAt),
-    index().on(t.signalId, t.happenedAt),
+    index().on(t.signalId, t.createdAt),
     index().on(t.createdAt),
     check('signal_hits_company', sql`${t.companyDomain} <> ''`),
     check('signal_hits_held', sql`${t.holdReason} is null or ${t.eventId} is null`),

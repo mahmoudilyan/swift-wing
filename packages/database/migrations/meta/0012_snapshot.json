@@ -1,5 +1,5 @@
 {
-  "id": "3d3225e8-bff3-4b08-838c-3cddce3d406b",
+  "id": "3996ee17-daad-4050-b105-08b5e95556d3",
   "prevId": "4300a13d-80a4-4944-b076-997d5b34cb93",
   "version": "7",
   "dialect": "postgresql",
@@ -8767,8 +8767,8 @@
           "method": "btree",
           "with": {}
         },
-        "signal_hits_signal_id_happened_at_index": {
-          "name": "signal_hits_signal_id_happened_at_index",
+        "signal_hits_signal_id_created_at_index": {
+          "name": "signal_hits_signal_id_created_at_index",
           "columns": [
             {
               "expression": "signal_id",
@@ -8777,7 +8777,7 @@
               "nulls": "last"
             },
             {
-              "expression": "happened_at",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
