@@ -1,12 +1,14 @@
 import {
   createWorkflow,
   deleteWorkflow,
+  listSelectedLeads,
   renameWorkflow,
   saveWorkflow,
   sendStepAgain,
   startByHand,
   switchWorkflow,
 } from '@swift-wing/database';
+import { maximumHandStarts } from '@swift-wing/shared';
 import type {
   changeWorkflowSchema,
   createWorkflowSchema,
@@ -122,9 +124,18 @@ export async function sendAgain(
 
 export async function startWithLeads(
   { database, signalWithStart }: AutomationOptions,
-  request: Reference & z.output<typeof startWorkflowSchema>,
+  { selection, ...request }: Reference & z.output<typeof startWorkflowSchema>,
 ) {
-  const result = await startByHand(database, request);
+  const rowIds = await listSelectedLeads(database, {
+    workspaceId: request.workspaceId,
+    sheetId: request.sheetId,
+    selection,
+    limit: maximumHandStarts + 1,
+  });
+  if (rowIds.length > maximumHandStarts) {
+    throw new HttpError(400, 'Select up to 5,000 leads at once.');
+  }
+  const result = await startByHand(database, { ...request, rowIds });
   if (result.status !== 'started') {
     return refuse(result.status);
   }

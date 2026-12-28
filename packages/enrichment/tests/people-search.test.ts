@@ -40,7 +40,7 @@ test('reads both spellings of a person the same way', async () => {
     organization_name: 'Acme',
     linkedin_url: linkedin,
     organization_industry: 'computer software',
-    companySize: 201,
+    companySize: '201-500',
   };
   const others = [
     { title: 'Nobody' },
@@ -63,7 +63,7 @@ test('reads both spellings of a person the same way', async () => {
     company: 'Acme',
     linkedinUrl: linkedin,
     industry: 'computer software',
-    companySize: 201,
+    companySize: '201-500',
   };
   const bob = {
     name: 'Bob Example',
@@ -71,7 +71,7 @@ test('reads both spellings of a person the same way', async () => {
     company: '',
     linkedinUrl: '',
     industry: '',
-    companySize: null,
+    companySize: '',
   };
 
   expect(page).toEqual({ people: [ada, ada, bob], total: 4, isLast: true });

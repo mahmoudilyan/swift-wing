@@ -44,9 +44,9 @@ test('an output that is there cannot be chosen again and has no price', () => {
   });
 });
 
-test('takes the company from its domain before its name', () => {
-  expect(guessInput([company, domain], 'company')).toBe(domain.id);
-  expect(guessInput([company], 'company')).toBe(company.id);
+test('takes the company from its name, because the website is always used as well', () => {
+  expect(guessInput([domain, company], 'company')).toBe(company.id);
+  expect(guessInput([domain], 'company')).toBe(domain.id);
   expect(guessInput([company], 'name')).toBeNull();
 });
 

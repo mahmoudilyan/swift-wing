@@ -158,7 +158,7 @@ test('starts leads by hand once for a request', async () => {
   const { create, createList, send } = await openWorkspace();
   const { rowIds, sheetId } = await createList(['Ada', 'Bo', 'Cy']);
   const { url } = await create(describeWorkflow(byHand, [waitADay()]), { isOn: true });
-  const start = { requestId: randomUUID(), sheetId, rowIds };
+  const start = { requestId: randomUUID(), sheetId, selection: { kind: 'rows', rowIds } };
 
   const first = await send('POST', `${url}/starts`, start);
   const second = await send('POST', `${url}/starts`, start);
@@ -179,11 +179,46 @@ test('starts leads by hand once for a request', async () => {
   });
   await send('PATCH', url, { enabled: true });
   const many = Array.from({ length: 5000 }, () => randomUUID());
-  const largest = { ...start, requestId: randomUUID(), rowIds: many };
+  const largest = { ...start, requestId: randomUUID(), selection: { kind: 'rows', rowIds: many } };
   expect((await send('POST', `${url}/starts`, largest)).body).toEqual({
     started: 0,
     skipped: 5000,
   });
+});
+
+test('starts every lead that a view of the list shows', async () => {
+  const { create, createList, send } = await openWorkspace();
+  const { rowIds, sheetId } = await createList(['Ada', 'Bo', 'Cy']);
+  const { url } = await create(describeWorkflow(byHand, [waitADay()]), { isOn: true });
+  const view = { search: '', filters: [], sort: null };
+  const start = {
+    requestId: randomUUID(),
+    sheetId,
+    selection: { kind: 'view', view, exceptRowIds: rowIds.slice(0, 1) },
+  };
+
+  const first = await send('POST', `${url}/starts`, start);
+
+  expect(first).toEqual({ status: 202, body: { started: 2, skipped: 0 } });
+  expect(await send('POST', `${url}/starts`, start)).toEqual(first);
+  const nobodyElse = { ...start.selection, view: { ...view, search: 'nobody' } };
+  const none = { ...start, requestId: randomUUID(), selection: nobodyElse };
+  expect((await send('POST', `${url}/starts`, none)).body).toEqual({ started: 0, skipped: 0 });
+});
+
+test('refuses more leads at once than a workflow takes by hand', async () => {
+  const { create, createList, send } = await openWorkspace();
+  const { sheetId } = await createList(Array.from({ length: 5001 }, (_, index) => `Lead ${index}`));
+  const { url } = await create(describeWorkflow(byHand, [waitADay()]), { isOn: true });
+  const view = { search: '', filters: [], sort: null };
+
+  expect(
+    await send('POST', `${url}/starts`, {
+      requestId: randomUUID(),
+      sheetId,
+      selection: { kind: 'view', view, exceptRowIds: [] },
+    }),
+  ).toMatchObject({ status: 400, body: { error: 'Select up to 5,000 leads at once.' } });
 });
 
 async function refuseOnce(at: Date) {
@@ -217,7 +252,11 @@ test('shows who failed at a step, and sends them again once', async () => {
   const { rowIds, sheetId } = await createList(['Ada', 'Bo']);
   const step = callWebhook();
   const { url } = await create(describeWorkflow(byHand, [step]), { isOn: true });
-  await send('POST', `${url}/starts`, { requestId: randomUUID(), sheetId, rowIds });
+  await send('POST', `${url}/starts`, {
+    requestId: randomUUID(),
+    sheetId,
+    selection: { kind: 'rows', rowIds },
+  });
   await refuseOnce(new Date());
   const stepUrl = `${url}/steps/${step.id}`;
 
@@ -266,7 +305,11 @@ test('shows nothing of another workspace on any route', async () => {
     ['DELETE', url],
     ['GET', `${url}/steps/${step.id}/failures`],
     ['POST', `${url}/steps/${step.id}/send-again`, { version: 1 }],
-    ['POST', `${url}/starts`, { requestId: randomUUID(), sheetId, rowIds }],
+    [
+      'POST',
+      `${url}/starts`,
+      { requestId: randomUUID(), sheetId, selection: { kind: 'rows', rowIds } },
+    ],
     ['GET', '/workflows/not-an-id'],
   ] as const;
   for (const [method, path, body] of requests) {

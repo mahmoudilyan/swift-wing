@@ -1,13 +1,15 @@
 import type { Lead, ListColumn } from '@swift-wing/shared';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRunControls } from '../runs/use-run-controls.ts';
+import { useCreditsAfter } from '../shell/workspace-summary.tsx';
 import { writeQuery } from './list-address.ts';
 import type { ListDialog, ListPage, PageMessage } from './list-context.tsx';
 import { countSelected, noSelection } from './selection.ts';
 import type { Selection } from './selection.ts';
 import { createListStore } from './store/create-list-store.ts';
 import { createListApi, sendListCommand } from './store/list-api.ts';
-import type { LoadedList } from './store/list-state.ts';
+import { isChanging } from './store/list-state.ts';
+import type { ListState, LoadedList } from './store/list-state.ts';
 import { useListView } from './use-list-view.ts';
 
 function useListStore(listId: string, loaded: LoadedList) {
@@ -40,6 +42,10 @@ function useSelection(query: string) {
   };
 }
 
+function describeSpending({ head }: ListState) {
+  return isChanging(head) ? 'spending' : String(head.usage.spentMicros);
+}
+
 const exportFailure: PageMessage = {
   tone: 'failed',
   title: 'The file was not made',
@@ -49,7 +55,8 @@ const exportFailure: PageMessage = {
 export function useListPage(loaded: LoadedList) {
   const listId = loaded.head.id;
   const { store, state } = useListStore(listId, loaded);
-  const { changeView, searchParams, view } = useListView();
+  useCreditsAfter(describeSpending(state));
+  const { changeView, searchParams, settleView, view } = useListView();
   const hasExportFailed = searchParams.get('export') === 'failed';
   const [message, setMessage] = useState<PageMessage | null>(
     hasExportFailed ? exportFailure : null,
@@ -84,6 +91,7 @@ export function useListPage(loaded: LoadedList) {
     state,
     view,
     changeView,
+    settleView,
     addressOf: (place, extra) => `/lists/${listId}${place}${writeQuery(view, extra)}`,
     selection,
     selectedCount: countSelected(selection, state.matchCount),

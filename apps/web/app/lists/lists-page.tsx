@@ -52,12 +52,13 @@ export function ListsPage({ loaded, loadedAt }: ListsPageProps) {
   const state = useListView();
   const { change, isChanging, view } = state;
   const search = writeListView(view);
-  const { creditsUsedMicros, lists, matchCount, totalCount } = useRefreshed({
+  const { value } = useRefreshed({
     loaded,
     path: `/lists/live${search}`,
     schema: listPageSchema,
     findPause: findListPause,
   });
+  const { creditsUsedMicros, lists, matchCount, totalCount } = value;
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const controls = useRef<HTMLDivElement>(null);
   const isSearchShown = isSearchOpen || isNarrowed(view);

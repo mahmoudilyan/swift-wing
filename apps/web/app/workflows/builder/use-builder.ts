@@ -12,6 +12,7 @@ import { useDraft } from './use-draft.ts';
 import type { SavedDefinition } from './use-draft.ts';
 import { useFocusTarget } from './use-focus-target.ts';
 import type { FocusTarget } from './use-focus-target.ts';
+import { useMessage } from './use-message.ts';
 import { useOptions } from './use-options.ts';
 import { usePanel } from './use-panel.ts';
 import { useProblems } from './use-problems.ts';
@@ -46,7 +47,7 @@ export function useBuilder(input: BuilderInput) {
   const [revealed, setRevealed] = useState(readPanelStep(startPanel));
   const test = useTest(workflowId);
   const [ownName, setOwnName] = useState<string | null>(null);
-  const [message, setMessage] = useState(startMessage);
+  const [message, setMessage] = useMessage(startMessage);
   const [notice, setNotice] = useState<BuilderNotice | null>(null);
   const [question, setQuestion] = useState<BuilderQuestion | null>(null);
 

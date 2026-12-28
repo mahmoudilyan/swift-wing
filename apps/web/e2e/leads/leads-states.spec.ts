@@ -14,15 +14,24 @@ import {
   importResult,
   listAddress,
   makeBar,
+  makeColumn,
   makeHead,
   makeRecord,
   makeRun,
   makeWorkspace,
   queuedLeads,
+  ruthDetail,
+  ruthId,
   textColumns,
+  usage,
   usedUp,
 } from './example-lists.ts';
 import { expect, expectAccessible, findBar, findRow, phone, test, wide } from './open-leads.ts';
+
+function isOnTop(element: Element) {
+  const { left, top, height, width } = element.getBoundingClientRect();
+  return element.contains(document.elementFromPoint(left + width - 2, top + height / 2));
+}
 
 async function expectAccessibleEverywhere(page: Page) {
   for (const size of [wide, { width: 768, height: 900 }, phone]) {
@@ -229,6 +238,58 @@ test('a view without a match can be cleared', async ({ page, open }) => {
   await expect(page).toHaveURL(listAddress);
 });
 
+test('a filter typed just before its window closes is kept', async ({ page, open }) => {
+  await open(answerList(makeHead(), exampleLeads), listAddress);
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Value' }).fill('Judith');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('textbox', { name: 'Value' })).toBeHidden();
+  await expect(page.getByRole('button', { name: '1 filter' })).toBeVisible();
+  await expect(page).toHaveURL(/Judith/);
+
+  await page.getByRole('button', { name: '1 filter' }).click();
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(listAddress);
+});
+
+test('the column of a run or an opened cell comes into view on a wide list', async ({
+  page,
+  open,
+}) => {
+  const others = ['City', 'Country', 'Team', 'Source', 'Owner', 'Notes'].map((name, index) =>
+    makeColumn(10 + index, { name }),
+  );
+  await open(
+    {
+      ...answerList(makeHead({ columns: [...textColumns, ...others, emailColumn] }), exampleLeads),
+      [`GET ${listAddress}/rows/${ruthId}`]: { body: ruthDetail },
+    },
+    listAddress,
+  );
+  const header = page.getByRole('columnheader', { name: emailColumn.name });
+  await expect(header).not.toBeInViewport();
+  await page.goto(`${listAddress}/run/${emailColumn.id}`);
+  const panel = page.getByRole('complementary').filter({ hasText: `Run ${emailColumn.name}` });
+  await expect(panel).toBeVisible();
+  await expect(header).toBeInViewport({ ratio: 1 });
+  const corner = page.getByRole('gridcell', { name: 'Select every lead' });
+  await expect(corner).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  expect(await corner.evaluate(isOnTop)).toBe(true);
+  expect(await header.evaluate(isOnTop)).toBe(true);
+
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await expect(panel).toHaveCount(0);
+  await header.evaluate((element) => {
+    element.closest('[role=grid]')?.parentElement?.parentElement?.scrollTo({ left: 760 });
+  });
+  await expect(header).toBeInViewport({ ratio: 1 });
+  await findRow(page, 'Ruth Okafor').getByRole('gridcell', { name: 'ruth@ospreytile.co' }).click();
+  await expect(page.getByRole('heading', { name: 'Ruth Okafor' })).toBeVisible();
+  await expect.poll(() => header.evaluate(isOnTop)).toBe(true);
+});
+
 test('a live list cannot be changed by hand', async ({ page, open }) => {
   await open(answerList(makeHead({ isLive: true, runBar: null }), exampleLeads), listAddress);
   await expect(page.getByText('This list keeps itself up to date.')).toBeVisible();
@@ -259,6 +320,35 @@ test('shows the people of a search as they are added', async ({ page, open }) =>
   await changeAnswers(answerList(after, exampleLeads));
   await expect(findRow(page, 'Judith Whitlock')).toBeVisible();
   await expect(page.getByText('Adding people')).toHaveCount(0);
+});
+
+test('a list waits for its first people instead of calling itself empty', async ({
+  page,
+  open,
+}) => {
+  const build = { status: 'running', requestedCount: 40, addedCount: 0 } as const;
+  await open(answerList(makeHead({ build, leadCount: 0, runBar: null }), []), listAddress);
+  await expect(page.getByRole('heading', { name: 'Adding the first people' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This list is empty' })).toHaveCount(0);
+  await expectAccessibleEverywhere(page);
+
+  await changeAnswers(answerList(makeHead({ runBar: null })));
+  await expect(findRow(page, 'Judith Whitlock')).toBeVisible();
+});
+
+test('the credits left follow a run and what is added to a list', async ({ page, open }) => {
+  const navigation = page.getByRole('navigation', { name: 'Main' });
+  const { credits } = makeWorkspace();
+  const answerWith = (runBar: ReturnType<typeof makeBar>, left: number) => ({
+    ...answerList(makeHead({ runBar, usage: { ...usage, spentMicros: 10_000_000 - left * 1000 } })),
+    ...answerShell(makeWorkspace({ hasActiveRun: false, credits: { ...credits, left } })),
+  });
+  await open(answerWith(makeBar(), 4347), listAddress);
+  await expect(navigation).toContainText('4,347 credits left');
+
+  await changeAnswers(answerWith(makeBar({ status: 'finished' }), 4200));
+  await expect(findBar(page).getByRole('status')).toHaveText('Finished');
+  await expect(navigation).toContainText('4,200 credits left');
 });
 
 test('keeps the import open when the connection drops, and shows the leads after it', async ({

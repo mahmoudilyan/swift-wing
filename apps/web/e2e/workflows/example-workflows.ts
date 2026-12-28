@@ -87,7 +87,7 @@ export const definition: WorkflowDefinition = {
   ],
 };
 
-const quiet = { reason: null, failedStepId: null, leadCount: 0 };
+const quiet = { reason: null, failedStepId: null, leadCount: 0, onTheirWay: 0 };
 
 export function finishedAt(at: string): WorkflowState {
   return { ...quiet, kind: 'finished', at };
@@ -134,6 +134,7 @@ export const failedWorkflow = makeWorkflow({
     reason: 'HubSpot needs a country',
     failedStepId: steps.hubspot,
     leadCount: 6,
+    onTheirWay: 0,
     at: lastFinishedAt,
   },
   statistics: {
@@ -325,6 +326,7 @@ const summaries = [
       reason: 'Slack signed out',
       failedStepId: idOf(9, 9),
       leadCount: 3,
+      onTheirWay: 0,
       at: lastFinishedAt,
     },
     leadCount: 41,

@@ -1,7 +1,7 @@
 import { leadFilterOperators, leadFilterStatuses, maximumFilters } from '@swift-wing/shared';
 import type { ListColumn } from '@swift-wing/shared';
 import { Button, IconButton, SelectField, TextField } from '@swift-wing/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useList } from '../list-context.tsx';
 import {
   changeColumn,
@@ -102,7 +102,7 @@ function Rule({ rule, position, columns, onChange, onRemove }: RuleProps) {
 }
 
 function useDraftRules(startColumn: ListColumn | null) {
-  const { changeView, state, view } = useList();
+  const { settleView, state, view } = useList();
   const { columns } = state.head;
   const first = startColumn ?? columns[0];
   const [rules, setRules] = useState<readonly DraftRule[]>(() => {
@@ -112,21 +112,10 @@ function useDraftRules(startColumn: ListColumn | null) {
       ? [...saved, { id: saved.length, key: first.key, operator: 'contains', value: '' }]
       : saved;
   });
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-    },
-    [],
-  );
 
   function apply(next: readonly DraftRule[], pause: number) {
     setRules(next);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      changeView((current) => ({ ...current, filters: writeRules(next) }));
-    }, pause);
+    settleView((current) => ({ ...current, filters: writeRules(next) }), pause);
   }
 
   return {

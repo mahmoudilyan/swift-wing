@@ -1,9 +1,12 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createFakeTreg, sampleCompanies, samplePeople } from '../src/fake-treg/index.ts';
 import { lookupEndpointIds, providerCatalog, readListPriceMicros } from '../src/index.ts';
 import type { EnrichmentOutput, LookupEndpointId } from '../src/index.ts';
+import { createTregClient } from '../src/treg/index.ts';
 import type { TregClient } from '../src/treg/index.ts';
-import { ada, now, openTestClient, sumCosts } from './open-test-client.ts';
+import { ada, crawlEmail, now, openTestClient, sumCosts } from './open-test-client.ts';
 
 const linkedinPrefix = 'https://www.linkedin.com/in/';
 
@@ -174,6 +177,40 @@ test('never answers for a domain that times out', async () => {
   await expect(lookUp({ inputs: { ...ada, domain: 'timeout.example' } })).resolves.toMatchObject({
     reason: 'timed_out',
   });
+});
+
+test('times out although nothing else holds on to the request', async () => {
+  const createTimeout = AbortSignal.timeout.bind(AbortSignal);
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => createTimeout(200));
+  setFlagsFromString('--expose-gc');
+  const client = createTregClient({
+    url: 'https://treg.example',
+    token: 'sample',
+    organizationId: 'org',
+    now: () => now,
+    fetch: createFakeTreg({ token: 'sample' }).handle,
+    log: () => undefined,
+  });
+  const settled = vi.fn();
+  void client
+    .lookUp({
+      endpointId: crawlEmail,
+      inputs: { ...ada, domain: 'timeout.example' },
+      workspaceId: 'workspace-1',
+      lookupId: 'lookup-1',
+      maximumMicros: 990,
+    })
+    .then(settled);
+  const collecting = setInterval(() => {
+    runInNewContext('gc()');
+  }, 20);
+  await vi
+    .waitFor(() => {
+      expect(settled).toHaveBeenCalledWith(expect.objectContaining({ reason: 'timed_out' }));
+    }, 3000)
+    .finally(() => {
+      clearInterval(collecting);
+    });
 });
 
 test('refuses a request treg would refuse', async () => {

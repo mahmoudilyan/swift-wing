@@ -22,7 +22,7 @@ export function describePerson(number: number): FoundPerson {
     company: `Company ${text}`,
     linkedinUrl: `https://www.linkedin.com/in/person-${text}`,
     industry: 'machinery',
-    companySize: 201,
+    companySize: '201-500',
   };
 }
 

@@ -59,7 +59,14 @@ export function createLeads({
 }
 
 export function toPerson({ company, jobTitle, name }: ExampleLead): FoundPerson {
-  return { name, jobTitle, company, linkedinUrl: '', industry: 'Logistics', companySize: 240 };
+  return {
+    name,
+    jobTitle,
+    company,
+    linkedinUrl: '',
+    industry: 'Logistics',
+    companySize: '201-500',
+  };
 }
 
 export function shareOut(total: number, count: number) {

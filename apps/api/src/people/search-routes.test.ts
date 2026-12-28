@@ -18,7 +18,7 @@ const people = Array.from({ length: 20 }, (_, index) => ({
   company: `Company ${String(index)}`,
   linkedinUrl: `https://www.linkedin.com/in/person-${String(index)}`,
   industry: '',
-  companySize: null,
+  companySize: '',
 }));
 
 function describeSearch(...titles: string[]) {

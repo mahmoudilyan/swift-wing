@@ -29,10 +29,7 @@ function useStart() {
 
   async function start({ id, name }: HandWorkflow) {
     const chosen = writeSelection(selection);
-    if (chosen.kind !== 'rows') {
-      return;
-    }
-    const text = JSON.stringify([id, chosen.rowIds]);
+    const text = JSON.stringify([id, chosen]);
     if (last.current?.text !== text) {
       last.current = { text, requestId: crypto.randomUUID() };
     }
@@ -42,7 +39,7 @@ function useStart() {
       workflowId: id,
       requestId: last.current.requestId,
       sheetId: listId,
-      rowIds: chosen.rowIds,
+      selection: chosen,
     });
     setIsSending(false);
     if (value === undefined) {
@@ -91,9 +88,9 @@ function HandWorkflowItems({ listId, onStart }: HandWorkflowItemsProps) {
 }
 
 export function SendThroughMenu() {
-  const { listId, selectedCount, selection } = useList();
+  const { listId, selectedCount } = useList();
   const { isSending, start } = useStart();
-  const isTooMany = selection.kind === 'view' || selectedCount > maximumHandStarts;
+  const isTooMany = selectedCount > maximumHandStarts;
   return (
     <Menu width={280} position="bottom-start">
       <Menu.Target>
@@ -103,9 +100,7 @@ export function SendThroughMenu() {
           isBusy={isSending}
           disabled={isTooMany}
           title={
-            isTooMany
-              ? `Select up to ${formatNumber(maximumHandStarts)} leads one by one`
-              : undefined
+            isTooMany ? `Select up to ${formatNumber(maximumHandStarts)} leads at once` : undefined
           }
         >
           Send through a workflow

@@ -134,7 +134,7 @@ export const foundPersonSchema = z.object({
   company: z.string(),
   linkedinUrl: z.string(),
   industry: z.string(),
-  companySize: z.number().nullable(),
+  companySize: z.string(),
 });
 export type FoundPerson = z.output<typeof foundPersonSchema>;
 

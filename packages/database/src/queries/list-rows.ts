@@ -125,6 +125,31 @@ export function deleteLeads(
   });
 }
 
+export async function listSelectedLeads(
+  database: Database,
+  {
+    limit,
+    selection,
+    sheetId,
+    workspaceId,
+  }: SheetReference & { selection: LeadSelection; limit: number },
+): Promise<string[]> {
+  if (selection.kind === 'rows') {
+    return [...new Set(selection.rowIds)].slice(0, limit);
+  }
+  if ((await findSheet(database, { workspaceId, sheetId })) === undefined) {
+    return [];
+  }
+  const columns = await listLiveColumns(database, sheetId);
+  const rows = await database
+    .select({ id: sheetRows.id })
+    .from(sheetRows)
+    .where(and(liveRowsOf(sheetId), matchSelection(selection, { columns })))
+    .orderBy(...listOrder)
+    .limit(limit);
+  return rows.map(({ id }) => id);
+}
+
 export async function* streamLeads(
   database: Database,
   { selection, sheetId, workspaceId }: SheetReference & { selection: LeadSelection },

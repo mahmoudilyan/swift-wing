@@ -44,8 +44,8 @@ export function describeWorkflowCommand(command: Command): ApiCommand {
         body: { version: command.version },
       };
     case 'start': {
-      const { requestId, rowIds, sheetId, workflowId } = command;
-      const body = { requestId, rowIds, sheetId };
+      const { requestId, selection, sheetId, workflowId } = command;
+      const body = { requestId, selection, sheetId };
       return { method: 'POST', path: `/workflows/${workflowId}/starts`, body };
     }
   }

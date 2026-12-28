@@ -78,11 +78,13 @@ test('puts the outcome on the step', () => {
 });
 
 test('sums a test up', () => {
-  expect(summariseTest(definition, result, names)).toEqual({
-    status: 'finished',
-    title: 'Test finished',
-    text: 'Helen Strand took Yes',
-  });
+  expect(summariseTest(definition, { ...result, steps: result.steps.slice(0, -1) }, names)).toEqual(
+    {
+      status: 'finished',
+      title: 'Test finished',
+      text: 'Helen Strand took Yes',
+    },
+  );
   const running = { ...result, status: 'running', steps: result.steps.slice(0, 2) } as const;
   expect(summariseTest(definition, running, names)).toMatchObject({
     title: 'Testing with Helen Strand',
@@ -92,4 +94,16 @@ test('sums a test up', () => {
   expect(summariseTest(definition, stopped, names).title).toBe('Test stopped at Find work email');
   const plain = { ...result, lead: { name: '', company: 'Kestrel' }, steps: [] };
   expect(summariseTest(definition, plain, names).text).toBe('Kestrel went through');
+});
+
+test('says where a lead would stop, although the test itself finished', () => {
+  expect(summariseTest(definition, result, names)).toEqual({
+    status: 'failed',
+    title: 'Test finished',
+    text: 'Helen Strand took Yes, then would stop at Send to HubSpot',
+  });
+  const steps = [tested('hubspot', { outcome: 'needs_email' })];
+  expect(summariseTest(definition, { ...result, steps }, names).text).toBe(
+    'Helen Strand would stop at Send to HubSpot',
+  );
 });

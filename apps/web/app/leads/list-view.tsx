@@ -70,6 +70,7 @@ export function ListView({ loaded }: { loaded: LoadedList }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const child = useMatch('/lists/:listId/:child/*')?.params.child;
+  const runColumnId = useMatch('/lists/:listId/run/:columnId')?.params.columnId;
   const isLeadOpen = child === 'leads';
   const hasPanel = isLeadOpen || child === 'add-column' || child === 'run';
   const { addressOf, runs, state } = list;
@@ -84,6 +85,7 @@ export function ListView({ loaded }: { loaded: LoadedList }) {
           <div className={classes['body']}>
             <LeadGrid
               hasPanel={hasPanel}
+              shownColumnId={isLeadOpen ? searchParams.get('column') : runColumnId}
               menu={menu}
               onOpenMenu={setMenu}
               onClosePanel={() => void navigate(addressOf(''), { preventScrollReset: true })}

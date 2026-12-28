@@ -180,7 +180,9 @@ test('a person without accounts can cancel or sign in as somebody else', async (
 test('an account is disconnected after saying what stops', async ({ page, openScenario }) => {
   await page.setViewportSize(wide);
   await openScenario({ hasAudiences: true });
-  await page.goto(accounts);
+  await page.goto(`${accounts}?connected=linkedin`);
+  const connected = page.getByRole('status').filter({ hasText: 'LinkedIn is connected' });
+  await expect(connected).toHaveCount(1);
   await expect(page.getByText('Kestrel Robotics EMEA. Used by 3 audiences')).toBeVisible();
   await findPlatform(page, 'Disconnect LinkedIn').press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Disconnect LinkedIn?' });
@@ -196,6 +198,7 @@ test('an account is disconnected after saying what stops', async ({ page, openSc
   await dialog.getByRole('button', { name: 'Disconnect' }).press('Enter');
   await expect(dialog).toBeHidden();
   await expect(page.getByText('LinkedIn is disconnected.')).toBeVisible();
+  await expect(connected).toHaveCount(0);
   await expect(page.getByText(/open Permitted services in your LinkedIn settings/)).toBeVisible();
   await expect(findPlatform(page, 'Connect LinkedIn')).toBeVisible();
 

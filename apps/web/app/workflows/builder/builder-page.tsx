@@ -1,6 +1,7 @@
 import { describeStep, findStep, listPlaces } from '@swift-wing/shared';
 import { Icon, IconButton, Notice, Page } from '@swift-wing/ui';
 import { useRef } from 'react';
+import { useCreditsAfter } from '../../shell/workspace-summary.tsx';
 import type { Dragged } from '../canvas/canvas-context.ts';
 import { useStepDrag } from '../canvas/use-step-drag.ts';
 import { WorkflowCanvas } from '../canvas/workflow-canvas.tsx';
@@ -107,8 +108,13 @@ function findFailedStep({ state, statistics }: NonNullable<Builder['workflow']>)
   return state.failedStepId ?? counted?.[0];
 }
 
+function describeSpending({ statistics, test }: Pick<Builder, 'statistics' | 'test'>) {
+  return `${statistics?.creditMicros ?? 0} ${test.result?.creditMicros ?? 0}`;
+}
+
 export function BuilderPage(input: BuilderInput) {
   const state = useBuilder(input);
+  useCreditsAfter(describeSpending(state));
   const { blocker, leaveFreely } = useLeaveGuard(state.draft.isChanged || state.isNamed);
   const edits = useStepEdits(state);
   const actions = useWorkflowActions(state, leaveFreely);

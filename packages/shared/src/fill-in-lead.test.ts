@@ -45,3 +45,9 @@ test('writes the values of the lead into a message', () => {
     'Alder &amp; Rowe',
   );
 });
+
+test('names the lead in a message without knowing its list', () => {
+  expect(fillMessage('{{first_name}}, {{work_email}}, {{shoe_size}}', facts)).toBe(
+    'Ada, ada@alder.example, {{shoe_size}}',
+  );
+});

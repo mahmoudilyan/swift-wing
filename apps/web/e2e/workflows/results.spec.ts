@@ -1,12 +1,15 @@
 import { findStep } from '@swift-wing/shared';
 import { changeAnswers, readRequests } from '../leads/example-api.ts';
+import { answerShell, makeWorkspace } from '../leads/example-lists.ts';
 import { expect, expectAccessible, test } from '../leads/open-leads.ts';
 import { findButton, findPanel, findStepButton, keepSaved, saveAndRead } from './builder-page.ts';
 import {
   answerWorkflow,
   failedWorkflow,
   finishedTest,
+  makeWorkflow,
   now,
+  statistics,
   steps,
   testAddress,
   workflowAddress,
@@ -45,6 +48,29 @@ test('a test runs one lead and shows where it went', async ({ open, page }) => {
   expect((await readRequests('POST /workflow-tests'))[0]?.body).toMatchObject({ workflowId });
 });
 
+test('the credits left follow what leads and a test spend', async ({ open, page }) => {
+  const navigation = page.getByRole('navigation', { name: 'Main' });
+  const { credits } = makeWorkspace();
+  const answerWith = (left: number) =>
+    answerShell(makeWorkspace({ hasActiveRun: false, credits: { ...credits, left } }));
+  const state = { ...failedWorkflow.state, onTheirWay: 2 };
+  await open({ ...answerWorkflow(makeWorkflow({ state })), ...answerWith(4347) }, workflowAddress);
+  await expect(navigation).toContainText('4,347 credits left');
+
+  await changeAnswers({
+    ...answerWorkflow(makeWorkflow({ statistics: { ...statistics, creditMicros: 900_000 } })),
+    ...answerWith(4344),
+  });
+  await expect(navigation).toContainText('4,344 credits left', { timeout: 10_000 });
+
+  await changeAnswers({ [`GET ${testAddress}`]: { body: finishedTest }, ...answerWith(4335) });
+  await findButton(page, 'Test with a lead').click();
+  const panel = findPanel(page, 'Test with a lead');
+  await panel.getByRole('button', { name: 'Run test' }).click();
+  await expect(panel).toContainText('9 credits');
+  await expect(navigation).toContainText('4,335 credits left');
+});
+
 test('leads that were refused are fixed and sent again', async ({ open, page }) => {
   await open(answerWorkflow(failedWorkflow), workflowAddress);
 
@@ -71,11 +97,14 @@ test('leads that were refused are fixed and sent again', async ({ open, page }) 
     },
   });
   await findStepButton(page, steps.hubspot).click();
+  await page.clock.install();
   await panel.getByRole('button', { name: 'Send 6 leads again' }).click();
   await expect(page.getByText('6 leads are on their way again.')).toBeVisible();
   expect(
     await readRequests(`POST ${workflowAddress}/steps/${steps.hubspot}/send-again`),
   ).toMatchObject([{ body: { version: 3 } }]);
+  await page.clock.runFor(11_000);
+  await expect(page.getByText('6 leads are on their way again.')).toBeHidden();
 });
 
 test('a fixed value fills what HubSpot asked for', async ({ open, page }) => {

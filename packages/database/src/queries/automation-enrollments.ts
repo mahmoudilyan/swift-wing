@@ -392,7 +392,7 @@ export function startByHand(
       })) ??
       (await findHandBatch(transaction, request)) ??
       0;
-    return { status: 'started', started, skipped: chosen.length - started };
+    return { status: 'started', started, skipped: Math.max(0, chosen.length - started) };
   });
 }
 

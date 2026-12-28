@@ -224,10 +224,12 @@ type AllFacts = Awaited<ReturnType<typeof gatherFacts>>;
 const noneStarted = { started: 0, finished: 0 };
 const nothing = { reason: null, failedStepId: null, leadCount: 0, at: null };
 
+type Condition = Omit<WorkflowState, 'onTheirWay'>;
+
 function describeProblem(
   { id, definition }: Facts,
   { failures, deletedLists }: AllFacts,
-): WorkflowState | undefined {
+): Condition | undefined {
   const failure = failures.get(id);
   if (failure !== undefined) {
     const { code, detail, stepId, total } = failure;
@@ -240,7 +242,7 @@ function describeProblem(
     : undefined;
 }
 
-function describePause({ id }: Facts, { pauses }: AllFacts): WorkflowState | undefined {
+function describePause({ id }: Facts, { pauses }: AllFacts): Condition | undefined {
   const pause = pauses.get(id);
   if (pause === undefined) {
     return undefined;
@@ -250,7 +252,7 @@ function describePause({ id }: Facts, { pauses }: AllFacts): WorkflowState | und
     : { ...nothing, kind: 'our_problem', leadCount: pause.total };
 }
 
-function describeProgress({ id }: Facts, { moving, finished }: AllFacts): WorkflowState {
+function describeProgress({ id }: Facts, { moving, finished }: AllFacts): Condition {
   const progress = moving.get(id);
   if (progress !== undefined) {
     const { total, waiting, nextWakeAt } = progress;
@@ -267,11 +269,11 @@ function toText(at: Date | null) {
 }
 
 function describeState(workflow: Facts, facts: AllFacts): WorkflowState {
-  return (
+  const condition =
     describeProblem(workflow, facts) ??
     describePause(workflow, facts) ??
-    describeProgress(workflow, facts)
-  );
+    describeProgress(workflow, facts);
+  return { ...condition, onTheirWay: facts.moving.get(workflow.id)?.total ?? 0 };
 }
 
 function escapeLike(text: string) {

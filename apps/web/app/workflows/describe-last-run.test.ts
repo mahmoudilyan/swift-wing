@@ -1,9 +1,9 @@
 import type { WorkflowState } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
-import { describeLastRun, describePhoneState } from './describe-last-run.ts';
+import { describeLastRun, describePhoneState, isMoving } from './describe-last-run.ts';
 
 const clock = { now: new Date('2026-12-27T11:00:00Z'), timeZone: 'UTC' };
-const nothing = { reason: null, failedStepId: null, leadCount: 0, at: null };
+const nothing = { reason: null, failedStepId: null, leadCount: 0, onTheirWay: 0, at: null };
 const at = '2026-12-27T10:56:00Z';
 
 test.each<[Partial<WorkflowState> & Pick<WorkflowState, 'kind'>, string, string]>([
@@ -21,6 +21,11 @@ test.each<[Partial<WorkflowState> & Pick<WorkflowState, 'kind'>, string, string]
   [{ kind: 'not_run' }, 'none', 'Not run'],
 ])('describes the last run of %o', (state, status, words) => {
   expect(describeLastRun({ ...nothing, ...state }, clock)).toEqual({ status, words });
+});
+
+test('a workflow keeps moving while leads are on their way, also when others stopped', () => {
+  expect(isMoving({ onTheirWay: 8 })).toBe(true);
+  expect(isMoving({ onTheirWay: 0 })).toBe(false);
 });
 
 test('a workflow that is off says so on a phone, unless it failed', () => {

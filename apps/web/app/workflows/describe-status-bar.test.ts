@@ -5,7 +5,7 @@ import { define, find, wait } from './example-steps.ts';
 
 const clock = { now: new Date('2026-12-27T11:00:00Z'), timeZone: 'UTC' };
 const names = { lists: [{ id: 'list', name: 'Clinic owners' }] };
-const nothing = { reason: null, failedStepId: null, leadCount: 0, at: null };
+const nothing = { reason: null, failedStepId: null, leadCount: 0, onTheirWay: 0, at: null };
 const statistics = {
   started: 120,
   finished: 90,
@@ -49,6 +49,9 @@ test('says at which step leads stopped, or at how many', () => {
     '7 leads stopped at 2 steps',
     'The other 90 went through',
   ]);
+  expect(describe({ kind: 'failed', leadCount: 6, onTheirWay: 8 }, failedAt({ email: 6 }))[1]).toBe(
+    '8 leads on their way',
+  );
 });
 
 test.each<[State, string, string]>([

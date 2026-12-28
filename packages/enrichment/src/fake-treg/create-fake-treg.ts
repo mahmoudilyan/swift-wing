@@ -35,7 +35,7 @@ type Call = {
   workspaceId: string;
   parameters: Parameters;
   fingerprint: string;
-  signal: AbortSignal;
+  request: Request;
 };
 
 const minuteMs = 60_000;
@@ -48,15 +48,14 @@ const waitFor = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-function waitForever(signal: AbortSignal) {
+function waitForever(request: Request) {
   return new Promise<never>((_, reject) => {
-    const stop = () => {
-      reject(new Error('The request was cancelled.'));
-    };
-    if (signal.aborted) {
-      stop();
-    }
-    signal.addEventListener('abort', stop, { once: true });
+    const looking = setInterval(() => {
+      if (request.signal.aborted) {
+        clearInterval(looking);
+        reject(new Error('The request was cancelled.'));
+      }
+    }, 10);
   });
 }
 
@@ -162,7 +161,7 @@ export function createFakeTreg({
       }
       case 'hang':
         countCall(call, 0);
-        return waitForever(call.signal);
+        return waitForever(call.request);
       case 'drop':
         countCall(call, 0);
         throw new TypeError('fetch failed');
@@ -206,7 +205,7 @@ export function createFakeTreg({
     if (!isSampleEndpointId(endpointId)) {
       return refuse({ status: 404, code: 'target_not_found' });
     }
-    const { headers, method, signal, url } = request;
+    const { headers, method, url } = request;
     const workspaceId = /^workspace=([\w-]{1,100})$/.exec(headers.get('X-Treg-Meta') ?? '')?.[1];
     if (workspaceId === undefined) {
       return refuse({ status: 422, code: 'metadata_invalid' });
@@ -222,7 +221,7 @@ export function createFakeTreg({
     }
     const fingerprint = `${method} ${url} ${body}`;
     const key = headers.get('Idempotency-Key');
-    return answerOnce({ endpointId, key, workspaceId, parameters, fingerprint, signal });
+    return answerOnce({ endpointId, key, workspaceId, parameters, fingerprint, request });
   }
 
   function describeCall(tregCallId: string, isResult: boolean) {

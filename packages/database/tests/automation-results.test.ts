@@ -176,6 +176,18 @@ test('counts the refused leads, and sends exactly those again on the newest vers
   expect((await readState(reference)).state).toMatchObject({ kind: 'finished' });
 });
 
+test('says how many leads are still on their way when others stopped', async () => {
+  const { list: leads, reference, workflowId } = await start([make.webhook(), make.wait()], 6);
+  const refused = leads.rowIds.slice(0, 2);
+  await sendAll(workflowId, (rowId) => refused.includes(rowId));
+
+  expect((await readState(reference)).state).toMatchObject({
+    kind: 'failed',
+    leadCount: 2,
+    onTheirWay: 4,
+  });
+});
+
 test('leaves out deleted leads and forgets a step that is gone', async () => {
   const hook = make.webhook();
   const { definition, list: leads, reference, workflowId } = await start([hook], 2);
