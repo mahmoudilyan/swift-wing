@@ -254,6 +254,7 @@ test('knows what the page for a new list shows', async () => {
 
   expect(await findBuilderFacts(database, workspaceId)).toEqual({
     peopleCount: 3,
+    companyCount: 0,
     listCount: 1,
     doNotContactCount: 0,
     lists: [

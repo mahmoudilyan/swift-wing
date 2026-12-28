@@ -73,6 +73,7 @@ export const foundCompanySchema = z.object({
   domain: z.string(),
   name: z.string(),
   country: z.string().nullable(),
+  isCountryKnown: z.boolean(),
   technologies: z.array(z.string()),
   hasEmail: z.boolean(),
   hasPhone: z.boolean(),
@@ -92,3 +93,19 @@ export const companyPreviewSchema = z.discriminatedUnion('status', [
   }),
 ]);
 export type CompanyPreview = z.output<typeof companyPreviewSchema>;
+
+export const companyTextColumns = ['Uses', 'Checked', 'WhatsApp', 'Instagram'] as const;
+export type CompanyTextColumn = (typeof companyTextColumns)[number];
+
+export type CheckedCompany = {
+  domain: string;
+  name: string;
+  countryCode: string | null;
+  email: string | null;
+  phone: string | null;
+  technologies: readonly string[];
+  checkedOn: string | null;
+  whatsapp: string | null;
+  instagram: string | null;
+};
+export const notConfirmed = 'Not confirmed';

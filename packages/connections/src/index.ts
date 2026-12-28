@@ -88,6 +88,13 @@ export { fetchPage, readUserAgent } from './website/fetch-page.ts';
 export type { Page, PageAnswer, PageRequest } from './website/fetch-page.ts';
 export { createSiteCheck } from './website/create-site-check.ts';
 export type { SiteCheckOptions } from './website/create-site-check.ts';
+export {
+  isPlatformDomain,
+  readCompanyEmail,
+  readInstagramAddress,
+} from './website/read-contacts.ts';
+export { readDomainCountry } from './website/read-domain-country.ts';
+export { readPhoneNumber } from './website/read-phone-number.ts';
 export { detectTechnologies } from './website/detect-technologies.ts';
 export { readWebhookSettings } from './webhook/webhook-settings.ts';
 export type { WebhookSettings } from './webhook/webhook-settings.ts';

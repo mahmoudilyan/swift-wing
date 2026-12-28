@@ -13,32 +13,31 @@ function decode(text: string) {
   }
 }
 
-function splitPath(address: string) {
-  const [path = '', ...query] = (address.split('#', 1)[0] ?? '').split('?');
-  return {
-    path: decode(path).replaceAll(controlCharacters, '').normalize('NFC'),
-    query: query.join('?'),
-  };
+function readPath(address: string) {
+  return decode(address.split(/[?#]/, 1).join(''))
+    .replaceAll(controlCharacters, '')
+    .normalize('NFC');
 }
 
 export function cleanPagePath(address: string) {
-  const { path, query } = splitPath(address);
-  const campaign = [...new URLSearchParams(query)].filter(
+  const path = readPath(address);
+  const [, ...query] = address.split('#', 1).join('').split('?');
+  const campaign = [...new URLSearchParams(query.join('?'))].filter(
     ([name, value]) => campaignName.test(name) && !value.includes('@'),
   );
   return campaign.length === 0 ? path : `${path}?${new URLSearchParams(campaign).toString()}`;
 }
 
 export function readPageKey(address: string) {
-  const path = splitPath(address)
-    .path.toLowerCase()
+  const path = readPath(address)
+    .toLowerCase()
     .replaceAll(/\/{2,}/g, '/');
   const rest = path.replace(languagePart, '').replace(/\/$/, '');
   return rest === '' ? '/' : rest;
 }
 
 export function isPrivatePage(address: string) {
-  return privateWords.test(splitPath(address).path.toLowerCase());
+  return privateWords.test(readPath(address).toLowerCase());
 }
 
 export function isPageBelow(address: string, parent: string) {

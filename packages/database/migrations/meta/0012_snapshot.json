@@ -1,6 +1,6 @@
 {
   "id": "4300a13d-80a4-4944-b076-997d5b34cb93",
-  "prevId": "9ca3bf05-51bb-4156-b9f3-a18f25dd5124",
+  "prevId": "a94d1b11-78e0-4d18-a2a1-39c06df63bca",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6933,6 +6933,28 @@
           ],
           "isUnique": false,
           "where": "\"sheet_rows\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sheet_rows_found_contacts": {
+          "name": "sheet_rows_found_contacts",
+          "columns": [
+            {
+              "expression": "sheet_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"sheet_rows\".\"has_found_contacts\"",
           "concurrently": false,
           "method": "btree",
           "with": {}

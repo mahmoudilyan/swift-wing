@@ -276,8 +276,29 @@ export {
 } from './queries/stripe-events.ts';
 export type { StripeEvent } from './queries/stripe-events.ts';
 export { createSheet, purgeSheet } from './queries/sheets.ts';
+export {
+  countReadablePages,
+  leaveOutCompanies,
+  saveCompanyPage,
+} from './queries/company-builds.ts';
+export type { CompanyPageResult, LeftOutCounts } from './queries/company-builds.ts';
+export {
+  failCompanyPreview,
+  findOpenPreview,
+  purgeCompanySearches,
+  readCompanyPreview,
+  saveCompanyCount,
+  saveCompanySearch,
+  sumSearchCosts,
+} from './queries/company-searches.ts';
+export type { CompanyCount, SavedCompanySearch } from './queries/company-searches.ts';
 export { startListBuild } from './queries/start-list-build.ts';
-export type { NewListBuild, StartBuildResult } from './queries/start-list-build.ts';
+export type {
+  CompanyBuild,
+  NewListBuild,
+  PeopleBuild,
+  StartBuildResult,
+} from './queries/start-list-build.ts';
 export { startRun } from './queries/start-run.ts';
 export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
 export { usageMonth } from './queries/usage.ts';

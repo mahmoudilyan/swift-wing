@@ -9,10 +9,12 @@ import {
   migrateDatabase,
   saveAttemptOutcome,
   saveCellResult,
+  saveCompanyCount,
+  saveCompanySearch,
   takeRows,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
-import type { Platform } from '@swift-wing/shared';
+import type { CompanyQuery, Platform } from '@swift-wing/shared';
 import { afterAll, vi } from 'vitest';
 import { z } from 'zod';
 import { buildServer } from '../src/build-server.ts';
@@ -31,11 +33,22 @@ const columnsSchema = z.object({
 });
 const leadsSchema = z.object({ leads: z.array(z.object({ id: z.uuid() })) });
 const startedSchema = z.object({ signInId: z.uuid(), url: z.url() });
+const sitesSchema = z.object({ sites: z.array(z.object({ publicKey: z.string() })).length(1) });
 const checkoutSchema = z.object({ url: z.url() });
 const fileColumns = [
   { index: 0, target: { kind: 'field', field: 'name' } },
   { index: 1, target: { kind: 'field', field: 'company' } },
 ];
+
+export const companyQuery: CompanyQuery = {
+  technologies: ['salla', 'zid'],
+  without: [],
+  match: 'any',
+  countries: ['SA'],
+  includeUnknownCountry: true,
+  seenWithinDays: 180,
+  contact: 'any',
+};
 
 export async function openTenants() {
   const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
@@ -62,6 +75,7 @@ export async function openTenants() {
       listMembers: () => Promise.resolve([]),
       renameOrganization: () => Promise.resolve(),
     },
+    fetchPage: () => Promise.resolve({ kind: 'no_answer' }),
     findOrganizationName: (id) => Promise.resolve(`Workspace ${id}`),
     findUserName: () => Promise.resolve('Ada Lovelace'),
     isWorkerRunning: () => Promise.resolve(true),
@@ -162,6 +176,19 @@ export async function openTenants() {
     return billing.invoices[0]?.id ?? '';
   }
 
+  async function searchCompanies(workspaceId: string) {
+    const saved = await saveCompanySearch(database, { workspaceId, query: companyQuery });
+    if (saved.status !== 'saved') {
+      throw new Error(saved.status);
+    }
+    const { attempt, queryHash, searchId } = saved;
+    await saveCompanyCount(database, {
+      ...{ attempt, queryHash, searchId },
+      ...{ matchCount: 1, unknownCountryCount: 0, isExact: true, companies: [], costMicros: 0 },
+    });
+    return searchId;
+  }
+
   async function openTenant(name: string) {
     const organizationId = `org_${name}`;
     const person = { organizationId, userId: `user_${name}` };
@@ -246,10 +273,13 @@ export async function openTenants() {
       sheetId: listId,
       rowId,
     });
+    const { id: siteId } = await send(createdSchema, '/sites', { domain: `${name}.example` });
+    const { sites } = await read(sitesSchema, person, 'GET', '/sites');
     return {
       audienceId,
       columnId,
       companyColumnId,
+      companySearchId: await searchCompanies(workspaceId),
       connectionId,
       definition,
       importId,
@@ -262,10 +292,12 @@ export async function openTenants() {
       otherRowId,
       paymentId: await buyPlan(person),
       person,
+      publicKey: sites[0]?.publicKey ?? '',
       rowId,
       runId,
       searchId: searches[0]?.id ?? '',
       signInId: await signIn(person, 'meta'),
+      siteId,
       stepId: step.id,
       testId,
       workflowId,
