@@ -1,6 +1,6 @@
 import { installCheckSchema } from '@swift-wing/shared';
-import { Button, Notice, TextField } from '@swift-wing/ui';
-import { data, Link, redirect, useNavigation } from 'react-router';
+import { Notice, TextField } from '@swift-wing/ui';
+import { data, redirect, useNavigation } from 'react-router';
 import { appOrigin } from '../../app-origin.server.ts';
 import { loadFromApi, submitToApi } from '../../call-api.server.ts';
 import { catchSendFailure } from '../../catch-send-failure.ts';
@@ -14,7 +14,6 @@ import {
   placeScript,
   sitesRequest,
   websitesAddress,
-  writeSettingsAddress,
 } from '../../websites/websites-page.ts';
 import type { Route } from './+types/install-website';
 
@@ -56,11 +55,6 @@ export default function InstallWebsite({ actionData, loaderData }: Route.Compone
   return (
     <SettingsPage
       address={websitesAddress}
-      actions={
-        <Button component={Link} to={writeSettingsAddress(site.id)}>
-          All settings
-        </Button>
-      }
       problem={error !== undefined && <Notice isAnnounced title={error} />}
     >
       <SettingsParts key={site.id}>
