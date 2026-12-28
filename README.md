@@ -50,13 +50,13 @@ The web app runs on <http://localhost:5173>, the API on <http://127.0.0.1:3001/h
 
 The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and worker with a throwaway Postgres database and a throwaway Temporal server, so they never touch your local tables, and lookups return made-up data. Every group of tests has its own web app and API, on these ports:
 
-| Group     | Tests                                                               | Ports         | Settings to use others                         |
-| --------- | ------------------------------------------------------------------- | ------------- | ---------------------------------------------- |
-| `app`     | The whole app                                                       | 4317 and 4318 | `E2E_WEB_PORT`, `E2E_API_PORT`                 |
-| `billing` | Plans and payments, with a fake Stripe                              | 4327 and 4328 | `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT` |
-| `lists`   | Lists, with made-up leads and a worker with sample data             | 4337 and 4338 | `E2E_LISTS_WEB_PORT`, `E2E_LISTS_API_PORT`     |
-| `leads`   | The states of the leads table and of workflows, with an example API | 4347 and 4348 | `E2E_LEADS_WEB_PORT`, `E2E_LEADS_API_PORT`     |
-| `ads`     | Ad audiences and connected accounts, with fake ad platforms         | 4357 and 4358 | `E2E_ADS_WEB_PORT`, `E2E_ADS_API_PORT`         |
+| Group     | Tests                                                           | Ports         | Settings to use others                         |
+| --------- | --------------------------------------------------------------- | ------------- | ---------------------------------------------- |
+| `app`     | The whole app                                                   | 4317 and 4318 | `E2E_WEB_PORT`, `E2E_API_PORT`                 |
+| `billing` | Plans and payments, with a fake Stripe                          | 4327 and 4328 | `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT` |
+| `lists`   | Lists, with made-up leads and a worker with sample data         | 4337 and 4338 | `E2E_LISTS_WEB_PORT`, `E2E_LISTS_API_PORT`     |
+| `leads`   | The states of leads, signals and workflows, with an example API | 4347 and 4348 | `E2E_LEADS_WEB_PORT`, `E2E_LEADS_API_PORT`     |
+| `ads`     | Ad audiences and integrations, with fake ad platforms           | 4357 and 4358 | `E2E_ADS_WEB_PORT`, `E2E_ADS_API_PORT`         |
 
 `E2E_GROUPS` runs only some of them, for example `E2E_GROUPS=lists,ads pnpm check:e2e`.
 
@@ -181,7 +181,7 @@ In Clerk, do not let admins delete their organization. Deleting a workspace in S
 
 ## Connected accounts
 
-People can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values.
+Under Settings, Integrations, people can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values.
 
 Create an app at each platform you want to offer and allow the redirect address `<APP_URL>/connect/<platform>/callback`, where `<platform>` is `linkedin`, `meta`, `google_ads`, `hubspot` or `slack`. Until a platform approved your app, only its test users can connect:
 

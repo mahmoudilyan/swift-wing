@@ -66,7 +66,7 @@ test('every group has only what works, with one thing to press', async () => {
     screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent),
   ).toEqual(['Signals come in', 'Leads and messages go out', 'Ad platforms', 'Anything else']);
   expect(screen.getAllByRole('button', { name: /^Connect / })).toHaveLength(5);
-  expect(screen.getByRole('link', { name: 'Set up the website script' })).toHaveProperty(
+  expect(screen.getByRole('link', { name: 'Set it up, website script' })).toHaveProperty(
     'pathname',
     '/settings/website-script',
   );

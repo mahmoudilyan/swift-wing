@@ -26,17 +26,17 @@ test.describe('signed in', () => {
     expect(await findOverflow(page)).toBe(0);
   });
 
-  test('connected accounts say what is not set up', async ({ page }) => {
-    await page.goto('/settings/connected-accounts');
-    await expect(page.getByText('Not set up on this server')).toHaveCount(5);
+  test('integrations say what is not set up', async ({ page }) => {
+    await page.goto('/settings/integrations');
+    await expect(page.getByText('Not set up on this server')).toHaveCount(9);
     await expect(page.getByRole('button', { name: 'Connect Slack' })).toBeDisabled();
     expect(await findWcagViolations(page)).toEqual([]);
     expect(await findOverflow(page)).toBe(0);
   });
 });
 
-test('ads and connected accounts ask for a sign-in and lead back', async ({ page }) => {
-  for (const address of ['/ads', '/ads/new', '/settings/connected-accounts']) {
+test('ads and integrations ask for a sign-in and lead back', async ({ page }) => {
+  for (const address of ['/ads', '/ads/new', '/settings/integrations']) {
     await page.goto(address);
     await expect(page).toHaveURL(
       new RegExp(`/sign-in\\?redirect_url=${encodeURIComponent(address)}`),

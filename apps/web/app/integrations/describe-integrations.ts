@@ -143,7 +143,7 @@ function writeScriptRow({ sites }: LoadedIntegrations, moments: Moments): Integr
     words: 'visits page form tracking pixel',
     icon: 'website',
     address: scriptAddress,
-    ...(isMissing ? { action: { words: 'Set it up', label: 'Set up the website script' } } : {}),
+    ...(isMissing ? { action: { words: 'Set it up', label: 'Set it up, website script' } } : {}),
   };
 }
 

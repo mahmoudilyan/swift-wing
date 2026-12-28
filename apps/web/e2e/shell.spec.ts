@@ -69,8 +69,8 @@ test('shows one navigation with one current place on every page', async ({ page,
   await expect(mainNavigation(page)).toHaveCount(1);
   await expect(mainNavigation(page).getByRole('link')).toHaveText(
     isMobile
-      ? ['Lists', 'Workflows', 'Ads', 'Runs', 'More']
-      : ['Swiftwing', 'Lists', 'Workflows', 'Ads', 'Run history', 'Settings'],
+      ? ['Lists', 'Signals', 'Workflows', 'Ads', 'Runs', 'More']
+      : ['Swiftwing', 'Lists', 'Signals', 'Workflows', 'Ads', 'Run history', 'Settings'],
   );
 
   await page.goto('/lists');
