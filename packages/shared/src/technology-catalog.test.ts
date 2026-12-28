@@ -15,7 +15,7 @@ test('every technology can be told apart and searched for', () => {
   expect(new Set(technologySlugs).size).toBe(technologies.length);
   for (const { slug, searchTerms, homeCountries } of technologies) {
     expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
-    expect(searchTerms.length).toBeGreaterThan(0);
+    expect(searchTerms).toHaveLength(1);
     expect(homeCountries.filter((code) => !codes.has(code))).toEqual([]);
   }
   const terms = technologies.flatMap(({ searchTerms }) => searchTerms);
@@ -25,6 +25,7 @@ test('every technology can be told apart and searched for', () => {
 test('finds a technology by its slug', () => {
   expect(findTechnology('salla')).toMatchObject({ name: 'Salla', arabicName: 'سلة' });
   expect(findTechnology('zid')).toMatchObject({ arabicName: 'زد', homeCountries: ['SA'] });
+  expect(findTechnology('tabby')).toMatchObject({ arabicName: 'تابي', category: 'installments' });
   expect(findTechnology('unknown')).toBeUndefined();
   expect(technologySchema.safeParse('unknown').success).toBe(false);
 });
