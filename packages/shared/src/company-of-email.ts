@@ -12,7 +12,7 @@ const mailDomains = new Set(
 );
 const countryEnding = /^(?:com|net|org|co|[a-z]{2})(?:\.[a-z]{2})?$/;
 
-export function isFreeMailDomain(domain: string) {
+function isFreeMailDomain(domain: string) {
   const [name = '', ...ending] = domain.split('.');
   return mailDomains.has(domain) || (mailNames.has(name) && countryEnding.test(ending.join('.')));
 }

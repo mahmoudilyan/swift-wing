@@ -175,4 +175,3 @@ export const collectedMessageSchema = z.strictObject({
   visitor: visitorId,
   events: z.array(collectedEventSchema).min(1).max(maximumCollectedEvents),
 });
-export type CollectedMessage = z.output<typeof collectedMessageSchema>;

@@ -48,7 +48,7 @@ export const countryChoices: readonly ChipChoice<string>[] = countries.map(
   },
 );
 
-export function simplify(text: string) {
+function simplify(text: string) {
   return text
     .normalize('NFKC')
     .replaceAll(/[\u064b-\u0652\u0640]/g, '')

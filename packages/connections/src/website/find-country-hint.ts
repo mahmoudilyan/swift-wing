@@ -28,7 +28,7 @@ const patterns = Object.entries(writtenNames).map(([code, names]) => ({
 }));
 const codes = new Set(countries.map(({ code }) => code));
 
-export function readCountryCode(value: string) {
+function readCountryCode(value: string) {
   const code = value.trim().toUpperCase();
   return codes.has(code) ? code : findCountryCode(value);
 }

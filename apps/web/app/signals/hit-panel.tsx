@@ -21,7 +21,7 @@ export function describeCompany({ country, industry, size }: SignalHitDetail['ab
   return parts.length === 0 ? undefined : parts.join(', ');
 }
 
-export function describeSeconds(seconds: number) {
+function describeSeconds(seconds: number) {
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
   const parts = [

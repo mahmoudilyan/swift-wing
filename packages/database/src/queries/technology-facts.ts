@@ -5,7 +5,7 @@ export type FactChange = 'started' | 'stopped' | null;
 export type NextFact = { fact: Fact; change: FactChange };
 
 const dayMs = 24 * 60 * 60 * 1000;
-export const surelyMissingAfterMs = 2 * dayMs;
+const surelyMissingAfterMs = 2 * dayMs;
 
 type Seen = { isSeen: boolean; isBaseline: boolean; at: Date };
 

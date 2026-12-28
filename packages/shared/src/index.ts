@@ -1,6 +1,6 @@
 export * from './audience-contract.ts';
 export * from './audience-words.ts';
-export { findCompanyOfEmail, isFreeMailDomain } from './company-of-email.ts';
+export { findCompanyOfEmail } from './company-of-email.ts';
 export * from './company-search.ts';
 export * from './connection-contract.ts';
 export * from './connection-words.ts';

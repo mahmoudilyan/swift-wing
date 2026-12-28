@@ -441,7 +441,6 @@ export {
 } from './queries/automation-purge.ts';
 export {
   countUnnamedVisits,
-  listCompanyEvents,
   listNamedEvents,
   takeFinishedVisits,
 } from './queries/finished-visits.ts';
@@ -478,7 +477,6 @@ export {
   changeTrackedSignal,
   createTrackedSignal,
   deleteTrackedSignal,
-  maximumSignals,
   switchTrackedSignal,
 } from './queries/tracked-signals.ts';
 export type {

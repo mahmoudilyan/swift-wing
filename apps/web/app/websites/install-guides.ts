@@ -76,8 +76,6 @@ export const installGuides = [
   },
 ] as const satisfies readonly InstallGuide[];
 
-export type GuideId = (typeof installGuides)[number]['id'];
-
 export function findGuide(id: string): InstallGuide {
   return installGuides.find((guide) => guide.id === id) ?? installGuides[0];
 }

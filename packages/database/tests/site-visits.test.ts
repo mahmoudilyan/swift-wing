@@ -8,7 +8,6 @@ import {
   countOtherHost,
   countUnnamedVisits,
   findCollectingSite,
-  listCompanyEvents,
   listNamedEvents,
   listSites,
   purgeCollectCounters,
@@ -303,18 +302,17 @@ test('hands out nothing of a deleted site or workspace', async () => {
   expect(await take(after(dayMs))).toEqual([]);
 });
 
-test('reads the visits of a company and of every named company', async () => {
+test('reads the visits of every named company', async () => {
   const { send, siteId, workspaceId } = await openSite();
   await send([view('/pricing'), identify('sara@noor.example')]);
   await send([view('/docs')], after(minuteMs), randomUUID());
   const range = { siteId, since: after(-dayMs) };
 
-  const events = await listCompanyEvents(database, { ...range, companyDomain: 'noor.example' });
+  const events = await listNamedEvents(database, range);
   expect(events.map(({ kind, pageKey }) => [kind, pageKey]).toSorted()).toEqual([
     ['identify', null],
     ['page', '/pricing'],
   ]);
-  expect(await listNamedEvents(database, range)).toHaveLength(2);
   expect(await listNamedEvents(database, { siteId, since: after(1) })).toEqual([]);
   expect(await countUnnamedVisits(database, { workspaceId, since: after(-dayMs) })).toBe(1);
 });

@@ -50,5 +50,3 @@ export function usePreview(request: PreviewSignal | undefined) {
     },
   };
 }
-
-export type PreviewState = ReturnType<typeof usePreview>;

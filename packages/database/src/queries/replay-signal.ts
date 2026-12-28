@@ -45,7 +45,7 @@ type Occurrence = { happenedAt: Date; facts: SignalFacts; lead: SignalLead };
 type Replayed = Occurrence & Happening & { hold: SignalHoldReason | null };
 export type ReplayedCompany = { domain: string; wentIn: Replayed[]; heldBack: Replayed[] };
 
-export function findVisitorPerson(events: readonly SiteEvent[], visitorId: string | undefined) {
+function findVisitorPerson(events: readonly SiteEvent[], visitorId: string | undefined) {
   const named = events.findLast((event) => event.visitorId === visitorId && event.email !== null);
   return named === undefined ? null : { name: named.personName, email: named.email };
 }

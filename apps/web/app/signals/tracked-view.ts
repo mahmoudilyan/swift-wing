@@ -4,7 +4,7 @@ import type { SignalKind, TrackedSignal } from '@swift-wing/shared';
 export const trackedStates = ['on', 'off', 'failing'] as const;
 export type TrackedState = (typeof trackedStates)[number];
 export type TrackedFilter = SignalKind | TrackedState;
-export const trackedFilters: readonly TrackedFilter[] = [...signalKinds, ...trackedStates];
+const trackedFilters: readonly TrackedFilter[] = [...signalKinds, ...trackedStates];
 
 export const trackedStateLabels: Record<TrackedState, string> = {
   on: 'In use',

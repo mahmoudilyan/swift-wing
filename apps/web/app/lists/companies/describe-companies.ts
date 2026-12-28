@@ -138,7 +138,7 @@ export function describeNobody(query: CompanyQuery, { unknownCountryCount }: Com
 
 type Wish = { total: CompanyCount; creditsLeft: number | null };
 
-export function countPayable(creditsLeft: number | null) {
+function countPayable(creditsLeft: number | null) {
   return creditsLeft === null ? mostAdded : Math.floor(creditsLeft / creditsForEach);
 }
 

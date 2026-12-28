@@ -4,7 +4,7 @@ import { defaultHubspotMapping } from './workflow-starters.ts';
 
 type StepAction = Exclude<SignalAction, { type: 'start_workflow' }>;
 
-export const signalSlackMessage = '{{company}}';
+const signalSlackMessage = '{{company}}';
 
 const inputs = {
   name: { kind: 'field', field: 'name' },

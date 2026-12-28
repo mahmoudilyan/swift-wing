@@ -174,7 +174,7 @@ export default function Audience({ loaderData }: Route.ComponentProps) {
   const { isDeleted, match, name, targets } = audience;
   const moments = useMoments(loadedAt);
   const actions = useAudienceActions(audience);
-  useLiveReload(targets.some(isWaiting));
+  useLiveReload(targets.some(isWaiting) && !actions.isDeleting);
   return (
     <>
       <Page>

@@ -3,8 +3,8 @@ import type { Database, Transaction } from '../create-database.ts';
 import { siteEvents, sites, siteVisitors, workspaces } from '../schema/index.ts';
 
 const minuteMs = 60_000;
-export const visitEndsAfterMs = 5 * minuteMs;
-export const longestVisitWaitMs = 30 * minuteMs;
+const visitEndsAfterMs = 5 * minuteMs;
+const longestVisitWaitMs = 30 * minuteMs;
 
 export type FinishedVisit = {
   workspaceId: string;
@@ -143,18 +143,6 @@ function isInRange({ siteId, since, until }: EventRange) {
     gte(siteEvents.occurredAt, since),
     until === undefined ? undefined : lte(siteEvents.occurredAt, until),
   );
-}
-
-export async function listCompanyEvents(
-  database: Pick<Database, 'select'>,
-  { companyDomain, limit = 1000, ...range }: EventRange & { companyDomain: string; limit?: number },
-): Promise<SiteEvent[]> {
-  return database
-    .select(eventColumns)
-    .from(siteEvents)
-    .where(and(isInRange(range), eq(siteEvents.companyDomain, companyDomain)))
-    .orderBy(asc(siteEvents.occurredAt), asc(siteEvents.id))
-    .limit(limit);
 }
 
 export async function listNamedEvents(

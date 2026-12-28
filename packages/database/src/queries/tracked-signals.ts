@@ -19,7 +19,7 @@ import { isOneOf } from './id-lists.ts';
 import { lockRequest } from './lock-list.ts';
 import { isOwnSignal } from './signal-names.ts';
 
-export const maximumSignals = 100;
+const maximumSignals = 100;
 
 export type SignalReference = { workspaceId: string; signalId: string };
 type Owner = { workspaceId: string; userId: string; findProblems: FindProblems };

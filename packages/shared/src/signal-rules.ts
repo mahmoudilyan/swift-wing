@@ -31,7 +31,7 @@ export type Happening = {
 };
 
 export const dayMs = 24 * 60 * 60 * 1000;
-export const samePageMs = 30_000;
+const samePageMs = 30_000;
 
 function readPart(pathContains: string) {
   const path = pathContains.trim().replace(/^[a-z]+:\/\/[^/]*/i, '');
@@ -175,7 +175,7 @@ export function replayHolds<Item extends Happening>(
     });
 }
 
-export function isSameOrBelow(domain: string, own: string) {
+function isSameOrBelow(domain: string, own: string) {
   return domain === own || domain.endsWith(`.${own}`);
 }
 
