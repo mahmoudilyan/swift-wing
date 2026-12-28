@@ -1,0 +1,90 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sw-space-l);
+  box-sizing: border-box;
+  min-height: 3.25rem;
+  padding: var(--sw-space-s) 0;
+  border-bottom: 1px solid var(--sw-color-rule-soft);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sw-space-m);
+  min-width: 0;
+}
+
+.icon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--sw-color-ink-soft);
+}
+
+.item[data-state='passed'] > .row .icon {
+  color: var(--sw-color-ink);
+}
+
+.item[data-state='failed'] > .row .icon {
+  color: var(--sw-status-failed);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  color: var(--sw-color-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.item:is([data-state='skipped'], [data-state='waiting']) > .row .name {
+  color: var(--sw-color-ink-soft);
+}
+
+.note {
+  color: var(--sw-color-ink-soft);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.item[data-state='failed'] > .row .note {
+  color: var(--sw-status-failed);
+}
+
+.help {
+  padding: var(--sw-space-m) var(--sw-space-m) var(--sw-space-m) 1.75rem;
+  border-radius: var(--sw-radius-control);
+  background-color: var(--sw-color-wash);
+  color: var(--sw-color-ink);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.item:has(> .help) > .row {
+  border-bottom: 0;
+}
+
+@media (max-width: 47.99em) {
+  .row:has(> :nth-child(2)) {
+    flex-wrap: wrap;
+  }
+
+  .row > .body {
+    flex-basis: 100%;
+  }
+}
