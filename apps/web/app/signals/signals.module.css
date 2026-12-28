@@ -5,6 +5,10 @@
   min-width: 0;
 }
 
+.controls > div > div {
+  flex-wrap: wrap;
+}
+
 .rows {
   flex: 1;
   min-width: 0;
@@ -148,6 +152,10 @@
   }
 
   .way {
-    flex-wrap: wrap;
+    gap: var(--sw-space-m);
+  }
+
+  .viewSwitch {
+    flex: 1 0 100%;
   }
 }

@@ -15,7 +15,7 @@ const creditColumn: DataTableColumn = { key: 'credits', width: 88 };
 
 export function listTrackedColumns(hasCredits: boolean): readonly DataTableColumn[] {
   return [
-    { key: 'name', width: 240, isGrowing: true },
+    { key: 'name', width: 228, isGrowing: true },
     { key: 'watches', width: 248 },
     { key: 'then', width: 236 },
     { key: 'use', width: 96 },

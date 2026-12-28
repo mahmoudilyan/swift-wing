@@ -6,6 +6,7 @@ import type { Moments } from '../describe-time.ts';
 import { CountsWhen } from './counts-when.tsx';
 import { LeaveOut } from './leave-out.tsx';
 import { PreviewPanel } from './preview-panel.tsx';
+import formClasses from './signal-form.module.css';
 import { suggestName } from './signal-draft.ts';
 import type { SignalForm } from './use-signal-form.ts';
 
@@ -71,7 +72,7 @@ export function SignalFormPage({
           <LeaveOut form={form} />
           {then}
         </div>
-        <div className={classes['right']}>
+        <div className={`${classes['right'] ?? ''} ${formClasses['right'] ?? ''}`}>
           <PreviewPanel form={form} />
           <div className={classes['end']}>
             <NameField form={form} />

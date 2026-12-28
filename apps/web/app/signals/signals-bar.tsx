@@ -1,4 +1,5 @@
 import { Button, IconButton, Notice, PageBar, SegmentedControl, ViewBar } from '@swift-wing/ui';
+import { useMediaQuery } from '@mantine/hooks';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -9,6 +10,8 @@ export const feedAddress = '/signals';
 export const trackedAddress = '/signals/tracked';
 export const newSignalAddress = '/signals/new';
 export const scriptAddress = '/settings/website-script';
+
+const phoneScreen = '(max-width: 47.99em)';
 
 const views = [
   { value: feedAddress, label: 'What happened' },
@@ -60,6 +63,7 @@ type SignalsBarProps = {
 export function SignalsBar({ children, count, isNarrowed, note, view }: SignalsBarProps) {
   const navigate = useNavigate();
   const [isAsked, setIsAsked] = useState(false);
+  const isPhone = useMediaQuery(phoneScreen, false);
   const controls = useRef<HTMLDivElement>(null);
   const isOpen = isAsked || isNarrowed || view === trackedAddress;
 
@@ -80,12 +84,15 @@ export function SignalsBar({ children, count, isNarrowed, note, view }: SignalsB
       />
       <div ref={controls} className={classes['controls']} data-open={isOpen || undefined}>
         <ViewBar note={note}>
-          <SegmentedControl
-            label="View"
-            options={views}
-            value={view}
-            onChange={(next) => void navigate(next)}
-          />
+          <div className={classes['viewSwitch']}>
+            <SegmentedControl
+              label="View"
+              isWide={isPhone}
+              options={views}
+              value={view}
+              onChange={(next) => void navigate(next)}
+            />
+          </div>
           {children}
         </ViewBar>
       </div>

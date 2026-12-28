@@ -160,12 +160,15 @@ export default function EditSignalPage({ loaderData }: Route.ComponentProps) {
             Signals
           </CrumbLink>
         }
-        titleEnd={control}
         actions={
-          <Button variant="quiet" component={Link} to={trackedAddress}>
-            Cancel
-          </Button>
+          <>
+            {control}
+            <Button variant="quiet" component={Link} to={trackedAddress}>
+              Cancel
+            </Button>
+          </>
         }
+        phoneAction={control}
       />
       <ConnectMessages />
       {problem !== null && <FailedNotice title={problem} />}

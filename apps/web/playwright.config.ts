@@ -17,7 +17,7 @@ const clerkKey = environment['VITE_CLERK_PUBLISHABLE_KEY'] ?? '';
 const host = '127.0.0.1';
 
 const testsOf = (area: string) => `**/e2e/${area}/*.spec.ts`;
-const areaTests = ['ads', 'billing', 'leads', 'lists', 'workflows'].map(testsOf);
+const areaTests = ['ads', 'billing', 'leads', 'lists', 'signals', 'workflows'].map(testsOf);
 
 function serve(command: string, port: string, path: string, env: Record<string, string>): Server {
   return {
@@ -94,7 +94,7 @@ const groups = chooseGroups(
       servers: [ads.serveApi(startApi('ads-example')), ads.web],
     },
     leads: {
-      projects: [onlyArea('leads', ['leads', 'workflows'], { baseURL: leads.baseURL })],
+      projects: [onlyArea('leads', ['leads', 'signals', 'workflows'], { baseURL: leads.baseURL })],
       servers: [leads.serveApi('pnpm run start:leads-example'), leads.web],
     },
     lists: {

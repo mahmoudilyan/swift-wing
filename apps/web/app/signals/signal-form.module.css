@@ -170,10 +170,15 @@
   gap: var(--sw-space-m) var(--sw-space-l);
 }
 
-.barActions {
-  display: flex;
-  align-items: center;
-  gap: var(--sw-space-l);
+@media (min-width: 64em) {
+  .right {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100dvh;
+    min-height: calc(100dvh - var(--sw-size-title-bar) - 1px);
+    overflow-y: auto;
+  }
 }
 
 @media (max-width: 63.99em) {

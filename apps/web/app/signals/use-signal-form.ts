@@ -23,7 +23,10 @@ const fields = 'input:not([type="hidden"]), select, textarea, button, [data-fiel
 function focusFirstProblem() {
   requestAnimationFrame(() => {
     const problem = document.querySelector<HTMLElement>('main [data-problem]');
-    problem?.querySelector<HTMLElement>(fields)?.focus();
+    const field =
+      problem?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+      problem?.querySelector<HTMLElement>(fields);
+    field?.focus();
   });
 }
 
