@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { waitForLanding } from './landing-stops.ts';
 import { findWcagViolations } from './wcag-violations.ts';
 
 for (const { path, title } of [
@@ -11,6 +12,9 @@ for (const { path, title } of [
     await page.goto(path);
     await expect(page).toHaveTitle(title);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    if (path === '/') {
+      await waitForLanding(page);
+    }
 
     expect(await findWcagViolations(page)).toEqual([]);
   });

@@ -32,7 +32,12 @@ export function answerSignals(changes: Answers = {}): Answers {
       body: [{ id: 'C1', name: 'sales', isPrivate: false }],
     },
     'GET /sites': {
-      body: { isAdmin: true, appUrl: 'https://app.swiftwing.example', sites: [exampleSite] },
+      body: {
+        isAdmin: true,
+        appUrl: 'https://app.swiftwing.example',
+        emailsFirstVisit: false,
+        sites: [exampleSite],
+      },
     },
     ...changes,
   };
