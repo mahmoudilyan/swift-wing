@@ -48,6 +48,11 @@ export const workflowStartSchema = z.discriminatedUnion('type', [
     leads: z.enum(['all', 'new']),
   }),
   z.object({ type: z.literal('by_hand'), sheetId: z.uuid().nullable() }),
+  z.object({
+    type: z.literal('signal_happens'),
+    sheetId: z.null(),
+    signalId: z.uuid().nullable(),
+  }),
 ]);
 export type WorkflowStart = z.output<typeof workflowStartSchema>;
 
@@ -57,6 +62,7 @@ export const workflowStartTypes = [
   'lookup_finds_nothing',
   'schedule',
   'by_hand',
+  'signal_happens',
 ] as const satisfies readonly WorkflowStart['type'][];
 
 export const workflowRuleSchema = z.object({

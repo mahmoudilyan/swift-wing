@@ -10,6 +10,7 @@ export const listFilterLabels = {
     csv: 'CSV',
     people_search: 'People search',
     leads: 'Your leads',
+    technology: 'Companies',
     live: 'Your leads, live',
   },
   run: {

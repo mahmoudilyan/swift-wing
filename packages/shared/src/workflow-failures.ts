@@ -33,10 +33,16 @@ export const workflowFailureDetailSchema = z.object({
 });
 export type WorkflowFailureDetail = z.output<typeof workflowFailureDetailSchema>;
 
+export type FailedStep = {
+  type: WorkflowStep['type'];
+  url?: string;
+  channel?: { name: string } | null;
+};
+
 export type WorkflowFailure = {
   code: WorkflowFailureCode;
   detail: WorkflowFailureDetail | null;
-  step: WorkflowStep | undefined;
+  step: FailedStep | undefined;
   listName?: string | undefined;
 };
 
@@ -47,14 +53,14 @@ export type FailureWords = {
   action: { kind: 'change' | 'sign_in' | 'connect'; label: string } | null;
 };
 
-function nameDestination(step: WorkflowStep | undefined) {
+function nameDestination(step: FailedStep | undefined) {
   switch (step?.type) {
     case 'send_to_hubspot':
       return 'HubSpot';
     case 'post_to_slack':
       return 'Slack';
     case 'call_webhook':
-      return readHost(step.url) || 'The webhook';
+      return readHost(step.url ?? '') || 'The webhook';
     case 'add_to_audience':
       return 'The ad account';
     case 'find':
@@ -70,7 +76,7 @@ function change(what: string) {
 
 type Words = Record<WorkflowFailureCode, FailureWords>;
 
-function nameChannel(step: WorkflowStep | undefined) {
+function nameChannel(step: FailedStep | undefined) {
   return step?.type === 'post_to_slack' ? `#${step.channel?.name ?? ''}` : 'the channel';
 }
 

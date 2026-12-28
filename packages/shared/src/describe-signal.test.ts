@@ -1,0 +1,90 @@
+import { expect, test } from 'vitest';
+import { describeHit, describeOutcome, describeWatch } from './describe-signal.ts';
+import type { SignalFacts, SignalOutcome, SignalSettings } from './tracked-signal.ts';
+
+const page = {
+  kind: 'page_viewed',
+  path: '/pricing',
+  title: '',
+  times: 1,
+  withinDays: 7,
+} as const;
+
+test.each<[SignalFacts, string]>([
+  [page, 'Viewed /pricing'],
+  [{ ...page, title: 'Pricing | Acme', times: 3 }, 'Viewed Pricing, 3 times in 7 days'],
+  [{ ...page, path: '/', times: 2, withinDays: 1 }, 'Viewed the home page, twice in 1 day'],
+  [{ ...page, title: 'الأسعار - متجر' }, 'Viewed \u2068الأسعار\u2069'],
+  [{ kind: 'form_sent', path: '/contact' }, 'Sent a form on /contact'],
+  [{ kind: 'technology_changed', technology: 'salla', change: 'started' }, 'Started using Salla'],
+  [{ kind: 'technology_changed', technology: 'gone', change: 'stopped' }, 'Stopped using gone'],
+])('says what happened in %j', (facts, words) => {
+  expect(describeHit(facts)).toBe(words);
+});
+
+const failed = { state: 'failed' as const, results: [], detail: null };
+
+test.each<[SignalOutcome, string]>([
+  [{ state: 'running', action: null, results: [] }, 'On its way'],
+  [{ state: 'running', action: 'find_email', results: [] }, 'Finding a work email'],
+  [
+    { state: 'done', results: ['email_found', 'posted_to_slack'] },
+    'Found a work email, posted to Slack',
+  ],
+  [{ state: 'done', results: ['no_email'] }, 'No work email found'],
+  [{ state: 'done', results: [] }, 'Went through the workflow'],
+  [{ ...failed, action: 'post_to_slack', code: 'signed_out' }, 'Not posted, Slack signed out'],
+  [
+    { ...failed, action: 'find_email', code: 'lookup_failed' },
+    'Email not looked up, lookup failed',
+  ],
+  [
+    { ...failed, action: 'call_webhook', code: 'address_refused' },
+    'Not delivered, webhook refused',
+  ],
+  [{ ...failed, action: 'send_to_hubspot', code: null }, 'Not sent'],
+  [{ ...failed, action: null, code: 'list_full' }, 'A step failed, the list is full'],
+  [{ state: 'held', reason: 'resting' }, 'Held back, acted on not long ago'],
+  [{ state: 'held', reason: 'daily_limit' }, 'Held back, daily limit reached'],
+  [{ state: 'held', reason: 'do_not_contact' }, 'Held back, do not contact'],
+  [{ state: 'held', reason: 'own_company' }, 'Held back, your own company'],
+  [{ state: 'watching' }, 'Nothing, only watching'],
+  [{ state: 'wrong' }, 'Marked as wrong'],
+])('says what came of %j', (outcome, words) => {
+  expect(describeOutcome(outcome)).toBe(words);
+});
+
+const names = {
+  sites: [{ id: 'site', domain: 'acme.example' }],
+  lists: [{ id: 'list', name: 'Stores' }],
+};
+const visits = {
+  kind: 'page_viewed',
+  siteId: 'site',
+  pathContains: '/pricing',
+  times: 2,
+  withinDays: 7,
+} as const;
+const tools = {
+  kind: 'technology_changed',
+  sheetId: 'list',
+  technologies: ['salla', 'zid'],
+  change: 'started',
+} satisfies SignalSettings;
+
+test.each<[SignalSettings, string]>([
+  [visits, 'Pages with /pricing in the address on acme.example, twice in 7 days'],
+  [{ ...visits, pathContains: '', times: 1 }, 'Any page on acme.example'],
+  [{ kind: 'form_sent', siteId: 'site', pathContains: '' }, 'Any form on acme.example'],
+  [
+    { kind: 'form_sent', siteId: 'other', pathContains: '/demo' },
+    'Any form on pages with /demo in the address on a deleted website',
+  ],
+  [tools, 'Salla or Zid started, companies in Stores'],
+  [
+    { ...tools, technologies: ['zid'], change: 'any', sheetId: 'other' },
+    'Zid started or stopped, companies in a deleted list',
+  ],
+])('says what %j watches', (settings, words) => {
+  expect(describeWatch(settings, names)).toBe(words);
+});

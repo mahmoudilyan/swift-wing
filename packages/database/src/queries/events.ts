@@ -26,6 +26,7 @@ export type NewEvent = {
       output: OutputKind;
       runId: string;
     }
+  | { kind: Extract<EventKind, 'signal_happened'>; signalId: string }
 );
 
 const maximumRows = 500;
@@ -43,9 +44,11 @@ function* splitRows({ rowIds, cause, ...event }: NewEvent) {
 export async function recordEvents(
   transaction: Transaction,
   newEvents: readonly NewEvent[],
-): Promise<void> {
+): Promise<string[]> {
   const values = newEvents.flatMap((event) => [...splitRows(event)]);
-  if (values.length > 0) {
-    await transaction.insert(events).values(values);
+  if (values.length === 0) {
+    return [];
   }
+  const recorded = await transaction.insert(events).values(values).returning({ id: events.id });
+  return recorded.map(({ id }) => id);
 }

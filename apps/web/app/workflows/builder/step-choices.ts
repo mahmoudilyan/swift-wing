@@ -145,8 +145,14 @@ const startWords: Record<StartType, { name: string; note: string }> = {
   lookup_finds_nothing: { name: 'A lookup finds nothing', note: 'No email, phone or other value' },
   schedule: { name: 'On a schedule', note: 'Every day, week or month' },
   by_hand: { name: 'By hand', note: 'From a list, on the leads you select' },
+  signal_happens: { name: 'A signal comes in', note: 'A visit, a sent form or a new tool' },
 };
-const leadEvents: readonly StartType[] = ['lead_joins_list', 'value_found', 'lookup_finds_nothing'];
+const leadEvents: readonly StartType[] = [
+  'lead_joins_list',
+  'value_found',
+  'lookup_finds_nothing',
+  'signal_happens',
+];
 
 export function listStartChoices(): { title: string; choices: StartOption[] }[] {
   const choices = workflowStartTypes.map((type) => ({
@@ -167,7 +173,15 @@ export function createStart(type: StartType, previous: WorkflowDefinition['start
   if (previous?.type === type) {
     return previous;
   }
-  const sheetId = previous?.sheetId ?? null;
+  return type === 'signal_happens'
+    ? { type, sheetId: null, signalId: null }
+    : createListStart(type, previous?.sheetId ?? null);
+}
+
+function createListStart(
+  type: Exclude<StartType, 'signal_happens'>,
+  sheetId: string | null,
+): WorkflowStart {
   switch (type) {
     case 'lead_joins_list':
     case 'by_hand':

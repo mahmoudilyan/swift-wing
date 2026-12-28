@@ -90,6 +90,9 @@ test('says when a workflow without leads starts', () => {
   expect(starting({ type: 'by_hand', sheetId: null })).toBe(
     'It starts when you send leads through it',
   );
+  expect(starting({ type: 'signal_happens', sheetId: null, signalId: null })).toBe(
+    'It starts when any signal comes in',
+  );
 });
 
 test('a workflow that is off says so, and still says what is on its way', () => {

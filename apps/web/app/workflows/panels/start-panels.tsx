@@ -56,7 +56,8 @@ function StartList({ canBeAny = false }: { canBeAny?: boolean }) {
   const { definition, edits, problems } = useBuilderPage();
   const { start } = definition;
   return (
-    start !== null && (
+    start !== null &&
+    start.type !== 'signal_happens' && (
       <ListField
         canBeAny={canBeAny}
         sheetId={start.sheetId}
@@ -208,6 +209,13 @@ function StartSettings({ start }: { start: WorkflowStart }) {
           <StartList canBeAny />
           <PanelText>Open a list, select leads, and choose Send through a workflow.</PanelText>
         </>
+      );
+    case 'signal_happens':
+      return (
+        <PanelText>
+          Starts for the company, or the person, a signal is about. Signals that are held back
+          don&apos;t start it.
+        </PanelText>
       );
   }
 }

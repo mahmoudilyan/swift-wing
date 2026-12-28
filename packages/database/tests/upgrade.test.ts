@@ -2,6 +2,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
+import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
@@ -19,20 +20,22 @@ const journal = journalSchema.parse(
   JSON.parse(await readFile(join(migrationsFolder, 'meta/_journal.json'), 'utf8')),
 );
 
-async function createReleasedServer() {
+const beforeSignals = 10;
+
+async function createReleasedServer(count = releasedCount) {
   const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
   const client = new Client({ connectionString });
   await client.connect();
   onTestFinished(() => client.end());
-  await migrateToRelease(client);
+  await migrateToRelease(client, count);
   return { client, connectionString };
 }
 
-async function migrateToRelease(client: Client) {
+async function migrateToRelease(client: Client, count: number) {
   const folder = await mkdtemp(join(tmpdir(), 'released-migrations-'));
   try {
     await cp(migrationsFolder, folder, { recursive: true });
-    const entries = journal.entries.slice(0, releasedCount);
+    const entries = journal.entries.slice(0, count);
     await writeFile(join(folder, 'meta/_journal.json'), JSON.stringify({ ...journal, entries }));
     await migrate(drizzle({ client }), { migrationsFolder: folder });
   } finally {
@@ -177,4 +180,67 @@ test('leaves the columns alone whose meaning a person chose', async () => {
 
   const { rows } = await client.query('select field from sheet_columns');
   expect(rows).toEqual([{ field: null }]);
+});
+
+test('keeps builds, workflows and events, and learns to know the companies in old lists', async () => {
+  const { client, connectionString } = await createReleasedServer(beforeSignals);
+  await client.query(`
+    with workspace as (
+      insert into workspaces (name) values ('Mine') returning id
+    ), sheet as (
+      insert into sheets (workspace_id, name, source) select id, 'Leads', 'people_search' from workspace
+      returning id, workspace_id
+    ), columns as (
+      insert into sheet_columns (sheet_id, key, name, kind, position, field)
+      select sheet.id, key, name, 'text', key, name::lead_field from sheet,
+        (values (1, 'name'), (2, 'company'), (3, 'company_domain')) as header (key, name)
+    ), added as (
+      insert into sheet_rows (sheet_id, position, "values") select sheet.id, position, given::jsonb
+      from sheet, (values
+        (1, '{"1":"Ada Lane","2":"Noor Store","3":"noor.example"}'),
+        (2, '{"2":"Noor Store","3":"noor.example"}')
+      ) as lead (position, given)
+    ), build as (
+      insert into list_builds (request_id, sheet_id, rules, leave_out_known, leave_out_do_not_contact,
+        requested_count, added_count, price_micros, usage_month, reserved_micros, spent_micros, status)
+      select gen_random_uuid(), id, '{"kind":"group"}', true, true, 10000, 2, 1000, '2026-12-01', 0,
+        2000, 'finished' from sheet
+    ), workflow as (
+      insert into workflows (workspace_id, name, start_kind, created_by)
+      select id, 'New leads', 'by_hand', 'user_1' from workspace
+    )
+    insert into events (workspace_id, sheet_id, kind) select workspace_id, id, 'lead_joined_list' from sheet
+  `);
+  const old = drizzle({ client, casing: 'snake_case' });
+  await old.execute(sql`delete from lead_changes`);
+  await old.execute(sql`
+    with person as (
+      insert into people (workspace_id) select workspace_id from sheets, sheet_rows returning id, workspace_id
+    ), numbered as (
+      select id, workspace_id, row_number() over (order by id) as position from person
+    )
+    insert into leads (row_id, sheet_id, workspace_id, person_id, name, company, company_domain)
+    select sheet_rows.id, sheet_id, workspace_id, numbered.id, "values" ->> '1', 'Noor Store', 'noor.example'
+    from sheet_rows join numbered using (position)
+  `);
+
+  await migrateDatabase(connectionString);
+
+  const { rows: kept } = await client.query(
+    `select list_builds.kind, added_count as added, cost_micros::integer as cost,
+      start_signal_id as "startSignal", signal_id as signal
+      from list_builds, workflows, events`,
+  );
+  expect(kept).toEqual([{ kind: 'people', added: 2, cost: 0, startSignal: null, signal: null }]);
+  const { rows: changes } = await client.query(
+    'select position::integer from lead_changes join sheet_rows on sheet_rows.id = row_id',
+  );
+  expect(changes).toEqual([{ position: 2 }]);
+  const { database, close } = createDatabase(connectionString, () => undefined);
+  onTestFinished(() => close());
+  await indexLeadChanges(database);
+  const { rows: keys } = await client.query(
+    `select kind, key from person_keys where kind = 'company_domain'`,
+  );
+  expect(keys).toEqual([{ kind: 'company_domain', key: 'noor.example' }]);
 });

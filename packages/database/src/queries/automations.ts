@@ -81,6 +81,7 @@ function readStart({ start }: WorkflowDefinition) {
     startKind: start.type,
     startSheetId: start.sheetId,
     startOutput: 'output' in start ? start.output : null,
+    startSignalId: start.type === 'signal_happens' ? start.signalId : null,
   };
 }
 
@@ -181,6 +182,7 @@ function isSameStart(left: WorkflowDefinition, right: WorkflowDefinition) {
     sheetId: start?.sheetId,
     output: start && 'output' in start ? start.output : undefined,
     verifiedOnly: start && 'verifiedOnly' in start ? start.verifiedOnly : undefined,
+    signalId: start?.type === 'signal_happens' ? start.signalId : undefined,
   });
   return isDeepStrictEqual(describe(left), describe(right));
 }

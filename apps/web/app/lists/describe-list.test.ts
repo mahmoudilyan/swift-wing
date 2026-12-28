@@ -43,6 +43,7 @@ test('says nothing about runs of a live list', () => {
 test('names where a list comes from', () => {
   expect(describeSource({ source: 'csv', isLive: false })).toBe('CSV');
   expect(describeSource({ source: 'people_search', isLive: false })).toBe('People search');
+  expect(describeSource({ source: 'technology', isLive: false })).toBe('Companies');
   expect(describeSource({ source: 'leads', isLive: false })).toBe('Your leads');
   expect(describeSource({ source: 'leads', isLive: true })).toBe('Your leads, live');
 });

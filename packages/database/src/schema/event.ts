@@ -13,6 +13,7 @@ export const eventKind = pgEnum('event_kind', [
   'run_finished',
   'run_paused',
   'workflow_failed',
+  'signal_happened',
 ]);
 export const events = pgTable(
   'events',
@@ -32,6 +33,7 @@ export const events = pgTable(
     runId: uuid(),
     workflowId: uuid(),
     stepId: uuid(),
+    signalId: uuid(),
     depth: integer().notNull().default(0),
     occurredAt: instant()
       .notNull()
@@ -51,5 +53,9 @@ export const events = pgTable(
       .where(sql`${t.depth} > 0`),
     check('events_rows', sql`cardinality(${t.rowIds}) <= 500`),
     check('events_depth', sql`${t.depth} >= 0`),
+    check(
+      'events_signal',
+      sql`(${t.signalId} is not null) = (${t.kind}::text = 'signal_happened')`,
+    ),
   ],
 );

@@ -60,6 +60,7 @@ export const workflows = pgTable(
     startKind: workflowStartKind().notNull(),
     startSheetId: uuid(),
     startOutput: outputKind(),
+    startSignalId: uuid(),
     nextStartAt: instant(),
     lastStartAt: instant(),
     createdBy: text().notNull(),
@@ -76,6 +77,10 @@ export const workflows = pgTable(
     index('workflows_due')
       .on(t.nextStartAt)
       .where(sql`${t.nextStartAt} is not null`),
+    check(
+      'workflows_signal',
+      sql`${t.startSignalId} is null or ${t.startKind}::text = 'signal_happens'`,
+    ),
     check('workflows_name', sql`char_length(${t.name}) between 1 and 200`),
     check(
       'workflows_schedule',
@@ -135,6 +140,7 @@ export const workflowBatches = pgTable(
     unique().on(t.workflowId, t.eventId),
     unique().on(t.workflowId, t.scheduledFor),
     unique().on(t.workflowId, t.requestId),
+    index().on(t.eventId),
     check(
       'workflow_batches_cause',
       sql`num_nonnulls(${t.eventId}, ${t.scheduledFor}, ${t.requestId}) = 1`,

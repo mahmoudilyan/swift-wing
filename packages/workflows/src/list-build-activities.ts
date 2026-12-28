@@ -43,8 +43,8 @@ export function createListBuildActivities({ database, treg, now, signalWithStart
 
   async function addNextPage(build: Build) {
     const { id: buildId, workspaceId, branch, page, rules } = build;
-    const query = compilePeopleQuery(rules);
-    if (query.kind === 'refused') {
+    const query = rules === null ? undefined : compilePeopleQuery(rules);
+    if (query === undefined || query.kind === 'refused') {
       return stopListBuild(database, buildId);
     }
     if (build.pagesRead === 0) {

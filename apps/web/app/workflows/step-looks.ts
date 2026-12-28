@@ -9,6 +9,7 @@ const startIcons: Record<WorkflowStart['type'], IconName> = {
   lookup_finds_nothing: 'dash',
   schedule: 'history',
   by_hand: 'play',
+  signal_happens: 'signals',
 };
 
 const lookupIcons: Record<LookupOutput, IconName> = {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { companyQuerySchema, maximumCompaniesAdded } from './company-search.ts';
 import { leadFieldSchema } from './lead-fields.ts';
 import { leadRulesSchema, peopleRulesSchema } from './list-rules.ts';
 import { nameSchema } from './sheet-contract.ts';
@@ -10,7 +11,7 @@ export const listPageSize = 100;
 export const shownRejections = 100;
 export const leftOutColumn = 'Why it was left out';
 
-export const listSources = ['csv', 'people_search', 'leads'] as const;
+export const listSources = ['csv', 'people_search', 'leads', 'technology'] as const;
 export const listSourceSchema = z.enum(listSources);
 export type ListSource = z.output<typeof listSourceSchema>;
 
@@ -173,8 +174,18 @@ const addedPeople = {
 export const addPeopleSchema = z.object(addedPeople);
 export type AddPeople = z.output<typeof addPeopleSchema>;
 
+const addedCompanies = {
+  requestId: givenId,
+  query: companyQuerySchema,
+  ...leaveOut,
+  companyCount: z.number().int().min(1).max(maximumCompaniesAdded),
+};
+export const addCompaniesSchema = z.object(addedCompanies);
+export type AddCompanies = z.output<typeof addCompaniesSchema>;
+
 export const createListSchema = z.discriminatedUnion('source', [
   z.object({ source: z.literal('people_search'), name: nameSchema, ...addedPeople }),
+  z.object({ source: z.literal('technology'), name: nameSchema, ...addedCompanies }),
   z.object({
     source: z.literal('leads'),
     requestId: givenId,

@@ -181,6 +181,21 @@ test('refuses a search that cannot be asked, and any search without a data sourc
   expect(await workspace.read(listPageSchema, 'GET', '/lists')).toMatchObject({ totalCount: 0 });
 });
 
+test('refuses a list of companies, which this server cannot fill yet', async () => {
+  const workspace = await openWorkspace();
+  const query = {
+    technologies: ['salla'],
+    match: 'any',
+    countries: ['SA'],
+    includeUnknownCountry: true,
+    contact: 'any',
+  };
+  const list = describeSearch({ source: 'technology', query, companyCount: 100 });
+
+  expect(await workspace.send('POST', '/lists', list)).toMatchObject({ status: 501 });
+  expect(await workspace.read(listPageSchema, 'GET', '/lists')).toMatchObject({ totalCount: 0 });
+});
+
 test('creates a list from leads that match, and describes what can be built', async () => {
   const workspace = await openWorkspace();
   const imported = await importLeads(workspace, ['Ada,Acme,CEO', 'Bob,Beta,Chef']);

@@ -71,6 +71,13 @@
       "when": 1798403633259,
       "tag": "0009_name-old-columns",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798483217651,
+      "tag": "0010_signals-and-stores",
+      "breakpoints": true
     }
   ]
 }

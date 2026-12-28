@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { RuleGroup } from '@swift-wing/shared';
+import type { CompanyQuery, RuleGroup } from '@swift-wing/shared';
 import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
@@ -48,6 +48,49 @@ function newBuild(sheetId: string): typeof listBuilds.$inferInsert {
     reservedMicros: 10_000,
   };
 }
+
+const query: CompanyQuery = {
+  technologies: ['salla'],
+  match: 'any',
+  countries: ['SA'],
+  includeUnknownCountry: true,
+  seenWithinDays: 180,
+  contact: 'any',
+};
+
+test('a list is built from people or from companies, never from both or from nothing', async () => {
+  const add = async (change: Partial<typeof listBuilds.$inferInsert>) => {
+    const { sheetId } = await createSheetFixture(database);
+    return database.insert(listBuilds).values({ ...newBuild(sheetId), ...change });
+  };
+  const companies = { kind: 'companies' as const, query, rules: null };
+
+  await expect(add({ ...companies, cursor: 'next' })).resolves.toBeDefined();
+  await expect(add({})).resolves.toBeDefined();
+  await expectRefusal(add({ rules: null }), 'list_builds_source');
+  await expectRefusal(add({ query }), 'list_builds_source');
+  await expectRefusal(add({ ...companies, rules }), 'list_builds_source');
+  await expectRefusal(add({ kind: 'companies', rules: null }), 'list_builds_source');
+});
+
+test('limits what a build adds, charges and leaves out', async () => {
+  const add = async (change: Partial<typeof listBuilds.$inferInsert>) => {
+    const { sheetId } = await createSheetFixture(database);
+    const build = { ...newBuild(sheetId), kind: 'companies' as const, query, rules: null };
+    return database.insert(listBuilds).values({ ...build, priceMicros: 2000, ...change });
+  };
+
+  await expect(add({ requestedCount: 50_000 })).resolves.toBeDefined();
+  await expectRefusal(add({ requestedCount: 50_001 }), 'list_builds_count');
+  await expectRefusal(add({ addedCount: 11, spentMicros: 22_000 }), 'list_builds_count');
+  await expect(
+    add({ addedCount: 3, spentMicros: 6000, unconfirmedCount: 3, goneCount: 7 }),
+  ).resolves.toBeDefined();
+  await expectRefusal(add({ addedCount: 3, spentMicros: 8000 }), 'list_builds_money');
+  await expectRefusal(add({ costMicros: -1 }), 'list_builds_money');
+  await expectRefusal(add({ unconfirmedCount: 1 }), 'list_builds_left_out');
+  await expectRefusal(add({ goneCount: -1 }), 'list_builds_left_out');
+});
 
 test('allows one live column per field, and the field again once its column is deleted', async () => {
   const { sheetId, emailColumnId } = await createSheetFixture(database);

@@ -28,6 +28,7 @@ import { runListBuild, signalLeadIndex, signalRun } from '@swift-wing/workflows/
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { BackgroundWork } from '../connect-to-temporal.ts';
+import { HttpError } from '../http-error.ts';
 import type { WorkspaceRouteOptions } from '../require-workspace.ts';
 import { arrangeLists, describeList } from './arrange-lists.ts';
 import { requirePeopleSource } from './people-source.ts';
@@ -96,6 +97,8 @@ function createListActions({ database, signalWithStart }: ListRouteOptions) {
           return addPeople(workspaceId, { name: list.name }, list);
         case 'leads':
           return addLeads(workspaceId, list);
+        case 'technology':
+          throw new HttpError(501, "This server can't make lists of companies yet.");
         case undefined:
           return addNothing(workspaceId, list);
       }

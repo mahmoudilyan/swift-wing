@@ -18,6 +18,7 @@ export type WorkflowNames = {
     columns?: readonly { id: string; name: string }[];
   }[];
   audiences?: readonly { id: string; name: string }[];
+  signals?: readonly { id: string; name: string }[];
   find?: Partial<Record<LookupOutput, { priceMicros: number; exact: boolean }>>;
 };
 export type StepDescription = { name: string; note: string };
@@ -38,6 +39,7 @@ const startNames: Record<WorkflowStart['type'], string> = {
   lookup_finds_nothing: 'When a lookup finds nothing',
   schedule: 'On a schedule',
   by_hand: 'By hand',
+  signal_happens: 'When a signal comes in',
 };
 const deletedList = 'a deleted list';
 
@@ -61,6 +63,14 @@ function findName(items: readonly { id: string; name: string }[] | undefined, id
   return items?.find((item) => item.id === id)?.name;
 }
 
+function nameSignal(signalId: string | null, { signals }: Pick<WorkflowNames, 'signals'>) {
+  return signalId === null ? 'Any signal' : (findName(signals, signalId) ?? 'A deleted signal');
+}
+
+function nameList(sheetId: string | null, lists: WorkflowNames['lists']) {
+  return sheetId === null ? 'any list' : (findName(lists, sheetId) ?? deletedList);
+}
+
 function describeRepeat({ every, time }: Pick<ScheduleStart, 'every' | 'time'>) {
   if (every.unit === 'day') {
     return `Every day at ${time}`;
@@ -73,9 +83,8 @@ function describeRepeat({ every, time }: Pick<ScheduleStart, 'every' | 'time'>) 
     : `Day ${String(every.day)} of every month at ${time}`;
 }
 
-export function describeStart(start: WorkflowStart, { lists }: WorkflowNames): StepDescription {
-  const list = findName(lists, start.sheetId);
-  const listOrAny = start.sheetId === null ? 'any list' : (list ?? deletedList);
+export function describeStart(start: WorkflowStart, names: WorkflowNames): StepDescription {
+  const listOrAny = nameList(start.sheetId, names.lists);
   const describeNote = () => {
     switch (start.type) {
       case 'lead_joins_list':
@@ -89,6 +98,8 @@ export function describeStart(start: WorkflowStart, { lists }: WorkflowNames): S
           : `${describeRepeat(start)}, ${listOrAny}`;
       case 'by_hand':
         return `From ${listOrAny}`;
+      case 'signal_happens':
+        return nameSignal(start.signalId, names);
     }
   };
   return { name: startNames[start.type], note: describeNote() };
@@ -100,13 +111,12 @@ function describeOutput(output: LookupOutput, verifiedOnly = false) {
 
 export function describeStartsWhen(
   start: WorkflowStart | null,
-  { lists }: Pick<WorkflowNames, 'lists'>,
+  names: Pick<WorkflowNames, 'lists' | 'signals'>,
 ) {
   if (start === null) {
     return '';
   }
-  const list =
-    start.sheetId === null ? 'any list' : (findName(lists, start.sheetId) ?? deletedList);
+  const list = nameList(start.sheetId, names.lists);
   switch (start.type) {
     case 'lead_joins_list':
       return `A lead joins ${list}`;
@@ -120,6 +130,8 @@ export function describeStartsWhen(
       return describeRepeat(start);
     case 'by_hand':
       return 'Started by hand';
+    case 'signal_happens':
+      return `${nameSignal(start.signalId, names)} comes in`;
   }
 }
 
