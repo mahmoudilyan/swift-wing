@@ -108,3 +108,11 @@ test('says when a cookie banner loads the code later', async () => {
   const moved = tag.replace('src=', 'data-cookieblock-src=');
   expect((await check(moved)).steps[2]).toBe('load passed after_consent');
 });
+
+test('a visit proves code that the page itself does not show', async () => {
+  const everything = ['page passed', 'code passed', 'load passed', 'visit passed'];
+  const visited = '2026-12-28T09:00:00.000Z';
+  expect((await check('<p>Shop</p>', {}, visited)).steps).toEqual(everything);
+  expect((await check('<script>GTM-ABC123</script>', {}, visited)).steps).toEqual(everything);
+  expect((await check(otherTag, {}, visited)).steps[1]).toBe('code failed other_key');
+});

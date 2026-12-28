@@ -59,6 +59,12 @@ export default function More() {
         />
         <PhoneRow
           component={Link}
+          to="/settings/website-script"
+          title="Website script"
+          note="The code that tells you who visits"
+        />
+        <PhoneRow
+          component={Link}
           to="/settings"
           title="Workspace settings"
           note="Name, limits and emails"

@@ -74,9 +74,20 @@ function judgeLoading(
   return code.waitsForConsent ? { state: 'passed', problem: 'after_consent' } : passed;
 }
 
-function judgePage(page: Page, { domain, publicKey }: CheckedSite, appUrl: string | undefined) {
+function isLoadedElsewhere({ problem }: FoundCode) {
+  return problem === 'code_missing' || problem === 'tag_manager';
+}
+
+function judgePage(
+  page: Page,
+  { domain, publicKey }: CheckedSite,
+  { appUrl, hasVisits }: { appUrl: string | undefined; hasVisits: boolean },
+) {
   if (!isAtHome(page, domain)) {
     return [fail('other_address')];
+  }
+  if (hasVisits && isLoadedElsewhere(findCode(page.text, page.url, publicKey))) {
+    return [passed, passed, passed];
   }
   const code = findCode(page.text, page.url, publicKey);
   if (code.problem !== null && code.isFailure) {
@@ -122,11 +133,14 @@ export async function checkInstallation(
   const startedAt = now();
   const page = await openSite(site.domain, options);
   const at = now();
-  const results = page === undefined ? [fail('no_answer')] : judgePage(page, site, appUrl);
+  const visit = judgeVisit(site, at);
+  const hasVisits = visit.state === 'passed';
+  const results =
+    page === undefined ? [fail('no_answer')] : judgePage(page, site, { appUrl, hasVisits });
   return {
     checkedAt: at.toISOString(),
     host: page === undefined ? null : new URL(page.url).hostname,
     milliseconds: page === undefined ? null : Math.max(0, at.getTime() - startedAt.getTime()),
-    steps: nameSteps(results, judgeVisit(site, at)),
+    steps: nameSteps(results, visit),
   };
 }
