@@ -468,3 +468,17 @@ export {
 export type { CheckClaim, DomainCheck } from './queries/technology-checks.ts';
 export { deliverNextChange } from './queries/technology-hits.ts';
 export type { DeliveredChange } from './queries/technology-hits.ts';
+export { purgeSignals } from './queries/purge-signals.ts';
+export {
+  changeTrackedSignal,
+  createTrackedSignal,
+  deleteTrackedSignal,
+  maximumSignals,
+  switchTrackedSignal,
+} from './queries/tracked-signals.ts';
+export type {
+  ChangedSignal,
+  CreatedSignal,
+  SignalReference,
+  SwitchedSignal,
+} from './queries/tracked-signals.ts';

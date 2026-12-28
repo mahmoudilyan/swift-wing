@@ -4,6 +4,7 @@ import { createAutomationsActivities } from './automations-activities.ts';
 import { createBillingArea } from './billing-activities.ts';
 import { createListsActivities } from './lists-activities.ts';
 import { createRunsActivities } from './runs-activities.ts';
+import { createSignalsArea } from './signals-activities.ts';
 
 export const areas: readonly CreateAreaActivities[] = [
   createRunsActivities,
@@ -11,4 +12,5 @@ export const areas: readonly CreateAreaActivities[] = [
   createListsActivities,
   createBillingArea(),
   createAutomationsActivities,
+  createSignalsArea(),
 ];

@@ -18,10 +18,11 @@ import { lockWorkflow, readVersion } from './automation-versions.ts';
 import type { LockedWorkflow, WorkflowReference } from './automation-versions.ts';
 import { lockRequest } from './lock-list.ts';
 import { changeRunStatus, finishedStatuses } from './run-status.ts';
+import { detachSignal, lockOwningSignal, removeSignalWorkflow } from './signal-owners.ts';
 
 type Resource = (typeof workflowResource.enumValues)[number];
 type Use = { resource: Resource; resourceId: string };
-type FindProblems = (definition: WorkflowDefinition, isOn: boolean) => WorkflowProblem[];
+export type FindProblems = (definition: WorkflowDefinition, isOn: boolean) => WorkflowProblem[];
 
 export type NewWorkflow = {
   workspaceId: string;
@@ -121,7 +122,7 @@ async function insertVersion(
 }
 
 export function createWorkflow(
-  database: Database,
+  database: Database | Transaction,
   { workspaceId, userId, requestId, name, definition }: NewWorkflow,
 ): Promise<{ status: 'created'; id: string } | { status: 'other_workspace' }> {
   return database.transaction(async (transaction) => {
@@ -215,11 +216,38 @@ async function saveStart(
     .where(eq(workflows.id, current.id));
 }
 
+export async function saveDefinition(
+  transaction: Transaction,
+  current: LockedWorkflow,
+  {
+    definition,
+    findProblems,
+    userId,
+  }: Pick<SaveWorkflow, 'definition' | 'findProblems' | 'userId'>,
+): Promise<Extract<SaveWorkflowResult, { status: 'problems' | 'saved' }> & { isNew: boolean }> {
+  const problems = findProblems(definition, current.enabledSince !== null);
+  if (problems.length > 0) {
+    return { status: 'problems', problems, isNew: false };
+  }
+  const isNew = !isDeepStrictEqual(current.definition, definition);
+  const version = current.currentVersion + (isNew ? 1 : 0);
+  if (isNew) {
+    await insertVersion(transaction, {
+      ...{ workflowId: current.id, number: version, definition, createdBy: userId },
+    });
+    await saveStart(transaction, current, definition);
+    await cancelRemovedSteps(transaction, current.id, definition);
+  }
+  const onTheirWayCount = await countOnTheirWay(transaction, current.id);
+  return { status: 'saved', version, onTheirWay: onTheirWayCount, isNew };
+}
+
 export function saveWorkflow(
   database: Database,
   { baseVersion, definition, findProblems, userId, ...reference }: SaveWorkflow,
 ): Promise<SaveWorkflowResult> {
   return database.transaction(async (transaction): Promise<SaveWorkflowResult> => {
+    const signal = await lockOwningSignal(transaction, reference);
     const current = await lockWorkflow(transaction, reference);
     if (current === undefined) {
       return { status: 'not_found' };
@@ -227,31 +255,17 @@ export function saveWorkflow(
     if (current.currentVersion !== baseVersion) {
       return { status: 'changed' };
     }
-    const problems = findProblems(definition, current.enabledSince !== null);
-    if (problems.length > 0) {
-      return { status: 'problems', problems };
-    }
-    const isNew = !isDeepStrictEqual(current.definition, definition);
+    const change = { definition, findProblems, userId };
+    const { isNew, ...saved } = await saveDefinition(transaction, current, change);
     if (isNew) {
-      await insertVersion(transaction, {
-        workflowId: current.id,
-        number: baseVersion + 1,
-        definition,
-        createdBy: userId,
-      });
-      await saveStart(transaction, current, definition);
-      await cancelRemovedSteps(transaction, current.id, definition);
+      await detachSignal(transaction, signal);
     }
-    return {
-      status: 'saved',
-      version: isNew ? baseVersion + 1 : baseVersion,
-      onTheirWay: await countOnTheirWay(transaction, current.id),
-    };
+    return saved;
   });
 }
 
 export async function renameWorkflow(
-  database: Database,
+  database: Database | Transaction,
   { workspaceId, workflowId, name }: WorkflowReference & { name: string },
 ) {
   const [renamed] = await database
@@ -275,7 +289,7 @@ export async function renameWorkflow(
 }
 
 export function switchWorkflow(
-  database: Database,
+  database: Database | Transaction,
   {
     enabled,
     findProblems,
@@ -356,10 +370,12 @@ export function deleteWorkflow(
   reference: WorkflowReference,
 ): Promise<{ enrollmentIds: string[]; runIds: string[] } | undefined> {
   return database.transaction(async (transaction) => {
+    const signal = await lockOwningSignal(transaction, reference);
     const current = await lockWorkflow(transaction, reference);
     if (current === undefined) {
       return undefined;
     }
+    await removeSignalWorkflow(transaction, signal);
     await transaction
       .update(workflows)
       .set({
