@@ -71,10 +71,17 @@ function namePage({ path, title }: Pick<Facts<'page_viewed'>, 'path' | 'title'>)
   return path === '/' || path === '' ? 'the home page' : keepDirection(path);
 }
 
+function describeOtherPages(pages = 1) {
+  if (pages < 2) {
+    return '';
+  }
+  return pages === 2 ? ' and 1 more page' : ` and ${String(pages - 1)} more pages`;
+}
+
 export function describeHit(facts: SignalFacts) {
   switch (facts.kind) {
     case 'page_viewed':
-      return `Viewed ${namePage(facts)}${describeTimes(facts.times, facts.withinDays)}`;
+      return `Viewed ${namePage(facts)}${describeOtherPages(facts.pages)}${describeTimes(facts.times, facts.withinDays)}`;
     case 'form_sent':
       return `Sent a form on ${namePage({ path: facts.path, title: '' })}`;
     case 'technology_changed':
@@ -89,6 +96,7 @@ const runningWords: Record<SignalActionType, string> = {
   send_to_hubspot: 'Sending to HubSpot',
   call_webhook: 'Calling your webhook',
   add_to_audience: 'Adding to the ad audience',
+  start_workflow: 'Going through the workflow',
 };
 
 const resultWords: Record<SignalResult, string> = {
@@ -102,13 +110,14 @@ const resultWords: Record<SignalResult, string> = {
   added_to_audience: 'Added to the ad audience',
 };
 
-const failedWords: Record<SignalActionType, { step: FailedStep; words: string }> = {
+const failedWords: Record<SignalActionType, { step?: FailedStep; words: string }> = {
   find_email: { step: { type: 'find' }, words: 'Email not looked up' },
   find_phone: { step: { type: 'find' }, words: 'Phone not looked up' },
   post_to_slack: { step: { type: 'post_to_slack' }, words: 'Not posted' },
   send_to_hubspot: { step: { type: 'send_to_hubspot' }, words: 'Not sent' },
   call_webhook: { step: { type: 'call_webhook' }, words: 'Not delivered' },
   add_to_audience: { step: { type: 'add_to_audience' }, words: 'Not added to the ad audience' },
+  start_workflow: { words: 'A step failed' },
 };
 
 const holdWords: Record<SignalHoldReason, string> = {
@@ -116,6 +125,8 @@ const holdWords: Record<SignalHoldReason, string> = {
   daily_limit: 'Held back, daily limit reached',
   do_not_contact: 'Held back, do not contact',
   own_company: 'Held back, your own company',
+  left_out: 'Held back, in a list you leave out',
+  list_full: 'Held back, the list is full',
 };
 
 function describeResults(results: readonly SignalResult[]) {
@@ -126,9 +137,12 @@ function describeResults(results: readonly SignalResult[]) {
 }
 
 function describeFailed({ action, code, detail }: FailedOutcome) {
-  const { step, words } =
-    action === null ? { step: undefined, words: 'A step failed' } : failedWords[action];
-  return code === null ? words : `${words}, ${describeFailure({ code, detail, step }).short}`;
+  const { step, words } = failedWords[action ?? 'start_workflow'];
+  if (code === null) {
+    return words;
+  }
+  const { short } = describeFailure({ code, detail, step });
+  return `${words}, ${short.startsWith('The ') ? lowerFirst(short) : short}`;
 }
 
 export function describeOutcome(outcome: SignalOutcome) {

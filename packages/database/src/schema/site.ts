@@ -2,6 +2,7 @@ import { siteConsents } from '@swift-wing/shared';
 import type { InstallCheck } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -16,13 +17,17 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { id, instant, now } from './columns.ts';
-import { sheetRows, sheets } from './sheet.ts';
 import { signalSource } from './tracked-signal-kinds.ts';
 import { workspaces } from './workspace.ts';
 
 export const siteConsent = pgEnum('site_consent', siteConsents);
 export const siteEventKind = pgEnum('site_event_kind', ['page', 'form', 'identify']);
-export const collectCounterKind = pgEnum('collect_counter_kind', ['site', 'visitor', 'month']);
+export const collectCounterKind = pgEnum('collect_counter_kind', [
+  'site',
+  'visitor',
+  'month',
+  'other_host',
+]);
 
 export const sites = pgTable(
   'sites',
@@ -34,6 +39,9 @@ export const sites = pgTable(
     domain: text().notNull(),
     publicKey: text().notNull().unique(),
     consent: siteConsent().notNull().default('always'),
+    readsForms: boolean().notNull().default(false),
+    quietPaths: text().array().notNull().default([]),
+    officeAddresses: text().array().notNull().default([]),
     installCheck: jsonb().$type<InstallCheck>(),
     createdBy: text().notNull(),
     createdAt: now(),
@@ -102,11 +110,15 @@ export const siteEvents = pgTable(
     visitorId: uuid().notNull(),
     kind: siteEventKind().notNull(),
     path: text(),
+    pageKey: text(),
     title: text(),
     referrer: text(),
+    seconds: integer(),
+    startsVisit: boolean().notNull().default(false),
     email: text(),
     personName: text(),
     companyName: text(),
+    companyDomain: text(),
     occurredAt: instant().notNull(),
     receivedAt: now(),
   },
@@ -117,12 +129,21 @@ export const siteEvents = pgTable(
       foreignColumns: [siteVisitors.siteId, siteVisitors.visitorId],
     }).onDelete('cascade'),
     index().on(t.siteId, t.visitorId, t.occurredAt),
-    index().on(t.siteId, t.receivedAt),
+    index('site_events_of_company')
+      .on(t.siteId, t.companyDomain, t.occurredAt)
+      .where(sql`${t.companyDomain} is not null`),
+    index('site_events_visits')
+      .on(t.siteId, t.occurredAt, t.companyDomain)
+      .where(sql`${t.startsVisit}`),
     index().on(t.workspaceId),
     index().on(t.receivedAt),
     check(
       'site_events_values',
-      sql`(${t.kind} = 'identify' or ${t.path} is not null) and (${t.kind} <> 'form' or ${t.email} is not null)`,
+      sql`(${t.kind} = 'identify') = (${t.path} is null) and (${t.path} is null) = (${t.pageKey} is null) and (${t.kind} = 'page') = (${t.email} is null)`,
+    ),
+    check(
+      'site_events_pages',
+      sql`${t.kind} = 'page' or (${t.seconds} is null and not ${t.startsVisit})`,
     ),
   ],
 );
@@ -145,27 +166,19 @@ export const collectCounters = pgTable(
   ],
 );
 
-export const leadLinks = pgTable(
-  'lead_links',
+export const siteOtherHosts = pgTable(
+  'site_other_hosts',
   {
-    token: text().primaryKey(),
-    workspaceId: uuid().notNull(),
-    sheetId: uuid().notNull(),
-    rowId: uuid().notNull(),
-    createdBy: text().notNull(),
-    createdAt: now(),
+    siteId: uuid()
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    host: text().notNull(),
+    count: integer().notNull().default(1),
+    lastSeenAt: now(),
   },
   (t) => [
-    foreignKey({
-      columns: [t.workspaceId, t.sheetId],
-      foreignColumns: [sheets.workspaceId, sheets.id],
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [t.sheetId, t.rowId],
-      foreignColumns: [sheetRows.sheetId, sheetRows.id],
-    }).onDelete('cascade'),
-    unique().on(t.sheetId, t.rowId),
-    index().on(t.workspaceId, t.sheetId),
-    check('lead_links_token', sql`${t.token} ~ '^[A-Za-z0-9_-]{16,64}$'`),
+    primaryKey({ columns: [t.siteId, t.host] }),
+    index().on(t.lastSeenAt),
+    check('site_other_hosts_host', sql`char_length(${t.host}) between 1 and 253`),
   ],
 );

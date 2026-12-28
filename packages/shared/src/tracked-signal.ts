@@ -12,6 +12,8 @@ export const signalHoldReasons = [
   'daily_limit',
   'do_not_contact',
   'own_company',
+  'left_out',
+  'list_full',
 ] as const;
 export const signalHoldReasonSchema = z.enum(signalHoldReasons);
 export type SignalHoldReason = z.output<typeof signalHoldReasonSchema>;
@@ -25,6 +27,7 @@ export const maximumSignalsPerDay = 1000;
 export const defaultRestDays = 7;
 export const defaultSignalsPerDay = 50;
 export const maximumWatchedTechnologies = 20;
+export const maximumLeftOutLists = 20;
 export const longestPathPart = 200;
 
 const givenId = z.uuid().toLowerCase();
@@ -73,6 +76,7 @@ export const signalActionSchema = z.discriminatedUnion('type', [
       .pipe(z.url({ protocol: /^https?$/ })),
   }),
   z.object({ type: z.literal('add_to_audience'), audienceId: givenId }),
+  z.object({ type: z.literal('start_workflow'), workflowId: givenId }),
 ]);
 export type SignalAction = z.output<typeof signalActionSchema>;
 export type SignalActionType = SignalAction['type'];
@@ -83,6 +87,7 @@ export const signalActionTypes = [
   'send_to_hubspot',
   'call_webhook',
   'add_to_audience',
+  'start_workflow',
 ] as const satisfies readonly SignalActionType[];
 
 export const signalActionsSchema = z
@@ -92,19 +97,24 @@ export const signalActionsSchema = z
     error: 'Use each action once.',
   });
 
-const signalFields = {
-  name: nameSchema,
+export const signalRulesFields = {
   sheetId: givenId,
   settings: signalSettingsSchema,
   restDays: z.number().int().min(0).max(maximumRestDays).default(defaultRestDays),
   mostPerDay: z.number().int().min(1).max(maximumSignalsPerDay).default(defaultSignalsPerDay),
+  leaveOutSheetIds: z
+    .array(givenId)
+    .max(maximumLeftOutLists)
+    .transform((ids) => [...new Set(ids)])
+    .default([]),
   actions: signalActionsSchema,
 };
+const signalFields = { name: nameSchema, ...signalRulesFields };
 
-function keepsItsList({ settings, sheetId }: { settings: SignalSettings; sheetId: string }) {
+export function keepsItsList({ settings, sheetId }: { settings: SignalSettings; sheetId: string }) {
   return settings.kind !== 'technology_changed' || settings.sheetId === sheetId;
 }
-const otherList = { path: ['sheetId'], error: 'Companies stay in the list you watch.' };
+export const otherList = { path: ['sheetId'], error: 'Companies stay in the list you watch.' };
 
 export const trackedSignalInputSchema = z.object(signalFields).refine(keepsItsList, otherList);
 export type TrackedSignalInput = z.output<typeof trackedSignalInputSchema>;
@@ -121,6 +131,7 @@ export const signalFactsSchema = z.discriminatedUnion('kind', [
     title: z.string(),
     times: z.number().int().min(1),
     withinDays: z.number().int().min(1),
+    pages: z.number().int().min(1).optional(),
   }),
   z.object({ kind: z.literal('form_sent'), path: z.string() }),
   z.object({

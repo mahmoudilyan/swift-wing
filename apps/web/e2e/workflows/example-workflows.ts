@@ -195,6 +195,7 @@ export function makeOptions(change: Partial<WorkflowOptions> = {}): WorkflowOpti
         ],
       },
     ],
+    signals: [],
     find: {
       work_email: makePrice(9),
       phone_number: makePrice(15),

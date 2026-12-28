@@ -12,6 +12,7 @@ import {
   WeekdayField,
 } from './fields.tsx';
 import classes from './panel.module.css';
+import { SignalStartSettings } from './signal-start-settings.tsx';
 
 type StartOf<Type extends WorkflowStart['type']> = Extract<WorkflowStart, { type: Type }>;
 type SettingsProps<Type extends WorkflowStart['type']> = { start: StartOf<Type> };
@@ -187,7 +188,7 @@ function ScheduleSettings({ start }: SettingsProps<'schedule'>) {
   );
 }
 
-function StartSettings({ start }: { start: WorkflowStart }) {
+function StartSettings({ start }: { start: Exclude<WorkflowStart, { type: 'signal_happens' }> }) {
   switch (start.type) {
     case 'lead_joins_list':
       return (
@@ -210,13 +211,6 @@ function StartSettings({ start }: { start: WorkflowStart }) {
           <PanelText>Open a list, select leads, and choose Send through a workflow.</PanelText>
         </>
       );
-    case 'signal_happens':
-      return (
-        <PanelText>
-          Starts for the company, or the person, a signal is about. Signals that are held back
-          don&apos;t start it.
-        </PanelText>
-      );
   }
 }
 
@@ -226,12 +220,21 @@ export function StartPanel({ start }: { start: WorkflowStart }) {
     .flatMap(({ choices }) => choices)
     .find(({ type }) => type === start.type);
   return (
-    <SidePanel covers="phone" title={words?.name ?? ''} note={words?.note} onClose={close}>
-      <PanelSection>
-        <Fields>
-          <StartSettings start={start} />
-        </Fields>
-      </PanelSection>
+    <SidePanel
+      covers="phone"
+      title={words?.name ?? ''}
+      note={start.type === 'signal_happens' ? 'Starts once for each company' : words?.note}
+      onClose={close}
+    >
+      {start.type === 'signal_happens' ? (
+        <SignalStartSettings start={start} />
+      ) : (
+        <PanelSection>
+          <Fields>
+            <StartSettings start={start} />
+          </Fields>
+        </PanelSection>
+      )}
       <PanelSection>
         <div className={classes['stepButtons']}>
           <Button

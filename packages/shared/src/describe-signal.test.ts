@@ -13,6 +13,9 @@ const page = {
 test.each<[SignalFacts, string]>([
   [page, 'Viewed /pricing'],
   [{ ...page, title: 'Pricing | Acme', times: 3 }, 'Viewed Pricing, 3 times in 7 days'],
+  [{ ...page, title: 'Pricing', pages: 1 }, 'Viewed Pricing'],
+  [{ ...page, times: 2, pages: 2 }, 'Viewed /pricing and 1 more page, twice in 7 days'],
+  [{ ...page, times: 5, pages: 3 }, 'Viewed /pricing and 2 more pages, 5 times in 7 days'],
   [{ ...page, path: '/', times: 2, withinDays: 1 }, 'Viewed the home page, twice in 1 day'],
   [{ ...page, title: 'الأسعار - متجر' }, 'Viewed \u2068الأسعار\u2069'],
   [{ kind: 'form_sent', path: '/contact' }, 'Sent a form on /contact'],
@@ -43,11 +46,18 @@ test.each<[SignalOutcome, string]>([
     'Not delivered, webhook refused',
   ],
   [{ ...failed, action: 'send_to_hubspot', code: null }, 'Not sent'],
+  [{ state: 'running', action: 'start_workflow', results: [] }, 'Going through the workflow'],
+  [
+    { ...failed, action: 'start_workflow', code: 'no_answer' },
+    "A step failed, the service didn't answer",
+  ],
   [{ ...failed, action: null, code: 'list_full' }, 'A step failed, the list is full'],
   [{ state: 'held', reason: 'resting' }, 'Held back, acted on not long ago'],
   [{ state: 'held', reason: 'daily_limit' }, 'Held back, daily limit reached'],
   [{ state: 'held', reason: 'do_not_contact' }, 'Held back, do not contact'],
   [{ state: 'held', reason: 'own_company' }, 'Held back, your own company'],
+  [{ state: 'held', reason: 'left_out' }, 'Held back, in a list you leave out'],
+  [{ state: 'held', reason: 'list_full' }, 'Held back, the list is full'],
   [{ state: 'watching' }, 'Nothing, only watching'],
   [{ state: 'wrong' }, 'Marked as wrong'],
 ])('says what came of %j', (outcome, words) => {

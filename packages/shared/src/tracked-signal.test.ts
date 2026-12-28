@@ -27,7 +27,7 @@ const accepts = (change: object) =>
 
 test('reads a signal and fills in the usual limits', () => {
   const signal = trackedSignalInputSchema.parse(input);
-  expect(signal).toMatchObject({ restDays: 7, mostPerDay: 50 });
+  expect(signal).toMatchObject({ restDays: 7, mostPerDay: 50, leaveOutSheetIds: [] });
   expect(signal.settings).toMatchObject({ pathContains: '/pricing' });
   expect(signal.actions.map(({ type }) => type)).toEqual(['find_email', 'post_to_slack']);
 });
@@ -40,6 +40,7 @@ test('knows every action', () => {
     { type: 'send_to_hubspot' },
     { type: 'call_webhook', url: 'https://hooks.example/a' },
     { type: 'add_to_audience', audienceId: siteId },
+    { type: 'start_workflow', workflowId: siteId },
   ];
   expect(actions.map(({ type }) => type)).toEqual(signalActionTypes);
   expect(accepts({ actions })).toBe(true);
@@ -64,6 +65,17 @@ test('a technology signal keeps its companies in the list it watches', () => {
   const signal = trackedSignalInputSchema.parse({ ...input, settings: watch });
   expect(signal.settings).toMatchObject({ technologies: ['zid'] });
   expect(accepts({ settings: { ...watch, sheetId: siteId } })).toBe(false);
+});
+
+test('leaves each list out once, and at most 20', () => {
+  const read = (leaveOutSheetIds: readonly string[]) =>
+    trackedSignalInputSchema.safeParse({ ...input, leaveOutSheetIds }).data?.leaveOutSheetIds;
+  expect(read([siteId, siteId.toUpperCase(), sheetId])).toEqual([siteId, sheetId]);
+  const many = Array.from(
+    { length: 21 },
+    (_, index) => `${siteId.slice(0, -2)}${String(index + 10)}`,
+  );
+  expect(read(many)).toBeUndefined();
 });
 
 test('a new signal carries the request that made it', () => {
