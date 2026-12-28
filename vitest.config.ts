@@ -20,7 +20,7 @@ const databaseTests = [
   'packages/workflows/src/runs/**/*.test.ts',
   'apps/worker/src/{hide-activity-values,main}.test.ts',
   'packages/workflows/src/{lead-index,list-build,people-search}.test.ts',
-  'packages/workflows/src/areas/lists-activities.test.ts',
+  'packages/workflows/src/areas/{lists,sites}-activities.test.ts',
   'packages/workflows/src/billing/**/*.test.ts',
 ];
 
