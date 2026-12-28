@@ -10,6 +10,7 @@ export {
   automationEnrollment,
   automationTest,
 } from './automations/automation-workflows.ts';
+export { companySearch } from './companies/company-search.ts';
 export { leadIndex } from './lead-index.ts';
 export { listBuild } from './list-build.ts';
 export { peopleSearch } from './people-search.ts';

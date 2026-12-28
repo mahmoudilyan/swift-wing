@@ -8,12 +8,15 @@ import type { Database } from '@swift-wing/database';
 import { compilePeopleQuery, findOnlyCountry } from '@swift-wing/enrichment';
 import type { PeopleFilters } from '@swift-wing/enrichment';
 import type { TregClient } from '@swift-wing/enrichment/treg';
+import type { CheckSite } from '@swift-wing/shared';
 import { heartbeat } from '@temporalio/activity';
 import type { SignalWithStart } from './client/create-signaler.ts';
 import { signalLeadIndex } from './client/list-signals.ts';
+import { addCompanies } from './companies/add-companies.ts';
 import { readSearchOutcome } from './read-search-outcome.ts';
 
-type BuildContext = {
+export type BuildContext = {
+  checkSite: CheckSite;
   database: Database;
   treg: TregClient;
   now: () => Date;
@@ -23,7 +26,8 @@ type BuildContext = {
 const longestDelayMs = 5 * 60_000;
 const emptyPage = { people: [], isLast: true };
 
-export function createListBuildActivities({ database, treg, now, signalWithStart }: BuildContext) {
+export function createListBuildActivities(context: BuildContext) {
+  const { database, treg, now, signalWithStart } = context;
   type Build = NonNullable<Awaited<ReturnType<typeof readListBuild>>>;
 
   async function findPeople(build: Build, filters: PeopleFilters | undefined) {
@@ -41,19 +45,11 @@ export function createListBuildActivities({ database, treg, now, signalWithStart
     return readSearchOutcome(outcome, { now: now(), longestDelayMs });
   }
 
-  async function addNextPage(build: Build) {
-    const { id: buildId, workspaceId, branch, page, rules } = build;
+  async function addPeople(build: Build) {
+    const { id: buildId, branch, page, rules } = build;
     const query = rules === null ? undefined : compilePeopleQuery(rules);
     if (query === undefined || query.kind === 'refused') {
       return stopListBuild(database, buildId);
-    }
-    if (build.pagesRead === 0) {
-      await indexWorkspaceChanges(database, {
-        workspaceId,
-        onProgress: () => {
-          heartbeat();
-        },
-      });
     }
     const filters = query.branches[branch];
     const { people, isLast } = await findPeople(build, filters);
@@ -67,6 +63,16 @@ export function createListBuildActivities({ database, treg, now, signalWithStart
       country: filters === undefined ? null : findOnlyCountry(filters),
       isLast,
     });
+  }
+
+  async function addNextPage(build: Build) {
+    const onProgress = () => {
+      heartbeat();
+    };
+    if (build.pagesRead === 0) {
+      await indexWorkspaceChanges(database, { workspaceId: build.workspaceId, onProgress });
+    }
+    return build.kind === 'companies' ? addCompanies(context, build, onProgress) : addPeople(build);
   }
 
   return {

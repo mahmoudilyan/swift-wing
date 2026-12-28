@@ -16,6 +16,21 @@ export type CompanyFilters = {
   conditions: readonly CompanyCondition[];
 };
 
+export type SourceCompany = {
+  domain: string;
+  title: string;
+  country: string | null;
+  emails: string[];
+  phones: string[];
+  links: string[];
+};
+export type CompanyPage = {
+  companies: SourceCompany[];
+  total: number;
+  cursor: string | null;
+  isLast: boolean;
+};
+
 export const companyPageSize = 100;
 export const companyExampleCount = 10;
 const callPriceMicros = 12_000;

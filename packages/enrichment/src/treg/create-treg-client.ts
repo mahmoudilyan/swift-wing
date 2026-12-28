@@ -1,5 +1,6 @@
 import { readDomain, readEmail } from '@swift-wing/shared';
 import { readCompanyPagePrice } from '../company-query.ts';
+import type { CompanyPage } from '../company-query.ts';
 import type { CompanyFilters } from '../company-query.ts';
 import type { PeopleFilters } from '../people-query.ts';
 import { readListPriceMicros } from '../provider-catalog.ts';
@@ -8,7 +9,6 @@ import type { EnrichmentInputs } from '../usable-inputs.ts';
 import { lookupAdapters } from './adapters/index.ts';
 import { callEndpoint } from './call-endpoint.ts';
 import { companySearchId, createCompanyReader, describeCompanyTask } from './company-search.ts';
-import type { CompanyPage } from './company-search.ts';
 import { noCharge, noTrace } from './outcomes.ts';
 import type {
   CallReader,

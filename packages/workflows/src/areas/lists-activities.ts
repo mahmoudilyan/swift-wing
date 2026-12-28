@@ -3,12 +3,14 @@ import {
   forgetLeftOutRows,
   hasLeadChanges,
   listRunningBuilds,
+  purgeCompanySearches,
   purgeLists,
   purgePeople,
   purgePeopleSearches,
   stopListBuild,
 } from '@swift-wing/database';
 import { runListBuild, signalLeadIndex } from '../client/list-signals.ts';
+import { createCompanySearchActivities } from '../companies/company-search-activities.ts';
 import { createLeadIndexActivities } from '../lead-index-activities.ts';
 import { createListBuildActivities } from '../list-build-activities.ts';
 import { createPeopleSearchActivities } from '../people-search-activities.ts';
@@ -22,7 +24,11 @@ function createSearchActivities({ dataSource, ...context }: AreaContext): Activi
     return {};
   }
   const search = { ...context, treg: dataSource.treg };
-  return { ...createPeopleSearchActivities(search), ...createListBuildActivities(search) };
+  return {
+    ...createPeopleSearchActivities(search),
+    ...createCompanySearchActivities(search),
+    ...createListBuildActivities(search),
+  };
 }
 
 function createMaintenance({
@@ -56,6 +62,9 @@ function createPurge({ database, now }: AreaContext): Record<string, Job> {
   return {
     async purgePeopleSearches() {
       await purgePeopleSearches(database, daysAgo(1));
+    },
+    async purgeCompanySearches() {
+      await purgeCompanySearches(database, daysAgo(7));
     },
     async purgeLeftOutRows() {
       await forgetLeftOutRows(database, daysAgo(30));

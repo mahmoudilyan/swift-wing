@@ -1,4 +1,4 @@
-import { sumLookupCosts } from '@swift-wing/database';
+import { sumLookupCosts, sumSearchCosts } from '@swift-wing/database';
 import { lookupEndpointIds } from '@swift-wing/enrichment';
 import { findPriceProblems, findSpendDifferences } from '@swift-wing/enrichment/treg';
 import type { Job } from '../areas/area-activities.ts';
@@ -21,11 +21,15 @@ export function createSpendCheck({ database, log, now, source }: LookupContext):
       log('warn', 'The spending at treg could not be read', { day });
       return;
     }
-    const recorded = await sumLookupCosts(database, { from, to });
-    const differences = findSpendDifferences(
-      report,
-      new Map(recorded.map(({ micros, workspaceId }) => [workspaceId, micros])),
-    );
+    const [lookups, searches] = await Promise.all([
+      sumLookupCosts(database, { from, to }),
+      sumSearchCosts(database, { from, to }),
+    ]);
+    const recorded = new Map<string, number>();
+    for (const { micros, workspaceId } of [...lookups, ...searches]) {
+      recorded.set(workspaceId, (recorded.get(workspaceId) ?? 0) + micros);
+    }
+    const differences = findSpendDifferences(report, recorded);
     for (const difference of differences) {
       log('error', 'treg and the database disagree about spending', { day, ...difference });
     }

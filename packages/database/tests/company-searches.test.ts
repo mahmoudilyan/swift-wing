@@ -21,7 +21,8 @@ const company = {
   domain: 'shop.example',
   name: 'متجر',
   country: 'SA',
-  technologies: ['Salla'],
+  isCountryKnown: true,
+  technologies: ['salla'],
   hasEmail: true,
   hasPhone: false,
 };

@@ -129,7 +129,7 @@ function readPhone(country: string, index: number) {
     QA: '+97433000',
     BH: '+97336000',
     OM: '+96892000',
-    EG: '+201000000',
+    EG: '+201001000',
     MA: '+212600000',
   };
   return `${starts[country] ?? '+966500000'}${last}`;

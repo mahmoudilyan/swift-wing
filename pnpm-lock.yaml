@@ -358,6 +358,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@swift-wing/connections':
+        specifier: workspace:*
+        version: link:../../packages/connections
       '@swift-wing/database':
         specifier: workspace:*
         version: link:../../packages/database

@@ -99,10 +99,13 @@ export async function createListWorkers(
   {
     database,
     dataSource,
+    checkSite = () => Promise.reject(new Error('No website may be read')),
     signalWithStart = createSignaler({ client, log: console.error }),
-  }: Pick<AreaContext, 'database' | 'dataSource'> & Partial<Pick<AreaContext, 'signalWithStart'>>,
+  }: Pick<AreaContext, 'database' | 'dataSource'> &
+    Partial<Pick<AreaContext, 'checkSite' | 'signalWithStart'>>,
 ) {
   const activities = collectActivities(areas, {
+    checkSite,
     database,
     dataSource,
     environment: {},

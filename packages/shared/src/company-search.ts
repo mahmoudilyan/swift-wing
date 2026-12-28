@@ -73,6 +73,7 @@ export const foundCompanySchema = z.object({
   domain: z.string(),
   name: z.string(),
   country: z.string().nullable(),
+  isCountryKnown: z.boolean(),
   technologies: z.array(z.string()),
   hasEmail: z.boolean(),
   hasPhone: z.boolean(),

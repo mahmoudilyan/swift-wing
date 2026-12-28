@@ -46,6 +46,10 @@ function collect(source: string, pattern: RegExp) {
   return [...source.matchAll(pattern)].map(([, value = '']) => decode(value));
 }
 
+export function isPlatformDomain(domain: string) {
+  return platformDomains.includes(domain.toLowerCase().replace(/^www\./, ''));
+}
+
 export function readCompanyEmail(value: string) {
   const email = readEmail(value);
   const domain = email?.split('@').at(-1) ?? '';
