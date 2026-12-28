@@ -12,7 +12,10 @@ const missingNames: Record<LookupOutput, string> = {
 };
 
 export function describeRole(lead: Pick<Lead, 'values'>, columns: readonly ListColumn[]) {
-  return [readField(lead, columns, 'job_title'), readField(lead, columns, 'company')]
+  const isNamed = readField(lead, columns, 'name') !== '';
+  const company = readField(lead, columns, 'company');
+  const domain = company === '' ? '' : readField(lead, columns, 'company_domain');
+  return [readField(lead, columns, 'job_title'), isNamed ? company : domain]
     .filter((text) => text !== '')
     .join(', ');
 }

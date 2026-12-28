@@ -1,4 +1,4 @@
-import { chooseAdvice, listRemovals } from '@swift-wing/shared';
+import { chooseAdvice, findLeadName, listRemovals } from '@swift-wing/shared';
 import type { LeadPreview, RuleGroup, SearchAdvice } from '@swift-wing/shared';
 import { and, asc, countDistinct, eq } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
@@ -44,16 +44,17 @@ async function findFirstPeople(database: Database, request: RulesRequest) {
       name: leads.name,
       jobTitle: leads.jobTitle,
       company: leads.company,
+      companyDomain: leads.companyDomain,
     })
     .from(leads)
     .where(selectMatching(database, request))
     .orderBy(leads.personId, leads.rowId)
     .as('oldest');
   const found = await database.select().from(oldest).orderBy(asc(oldest.rowId)).limit(shownPeople);
-  return found.map(({ name, jobTitle, company }) => ({
-    name: name ?? '',
+  return found.map(({ name, jobTitle, company, companyDomain }) => ({
+    name: findLeadName({ name, company, company_domain: companyDomain }),
     jobTitle: jobTitle ?? '',
-    company: company ?? '',
+    company: company ?? companyDomain ?? '',
   }));
 }
 

@@ -1,23 +1,8 @@
 import { countries } from '@swift-wing/shared';
 import { z } from 'zod';
-import type { CompanyFilters } from '../company-query.ts';
+import type { CompanyFilters, CompanyPage, SourceCompany } from '../company-query.ts';
 import { cleanText } from './clean-text.ts';
 import type { AnswerReading, CallReader } from './outcomes.ts';
-
-export type SourceCompany = {
-  domain: string;
-  title: string;
-  country: string | null;
-  emails: string[];
-  phones: string[];
-  links: string[];
-};
-export type CompanyPage = {
-  companies: SourceCompany[];
-  total: number;
-  cursor: string | null;
-  isLast: boolean;
-};
 
 export const companySearchId =
   'dataforseo.domain-analytics-technologies-domains-by-html-terms-live';

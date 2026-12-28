@@ -12,9 +12,9 @@ const step: ClaimedDigest['step'] = {
 
 type Lead = Parameters<typeof writeLeadMessage>[1];
 
-function write(fields: Lead['facts']['fields']) {
+function write(fields: Lead['facts']['fields'], message = '') {
   const facts = { fields, columns: {}, isEmailVerified: false };
-  return writeLeadMessage(step, { facts });
+  return writeLeadMessage({ ...step, message }, { facts });
 }
 
 test.each([
@@ -25,4 +25,12 @@ test.each([
   [{}, 'Unnamed lead'],
 ])('names the lead %j in a message without words', (fields, words) => {
   expect(write(fields)).toBe(words);
+});
+
+test('a company stands where the message asks for a name', () => {
+  const message = 'New lead: {{name}}';
+
+  expect(write({ name: 'Ada Lane', company: 'Acme' }, message)).toBe('New lead: Ada Lane');
+  expect(write({ company: 'Noor <Store>' }, message)).toBe('New lead: Noor &lt;Store&gt;');
+  expect(write({ company_domain: 'noor.example' }, message)).toBe('New lead: noor.example');
 });

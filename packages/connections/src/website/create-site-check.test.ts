@@ -4,7 +4,13 @@ import type { FindAddresses } from '../safe-address.ts';
 import { createSiteCheck } from './create-site-check.ts';
 import { detectTechnologies } from './detect-technologies.ts';
 import { findCountryHint } from './find-country-hint.ts';
-import { readCompanyEmail, readContacts, readInstagramAddress } from './read-contacts.ts';
+import {
+  isPlatformDomain,
+  readCompanyEmail,
+  readContacts,
+  readInstagramAddress,
+} from './read-contacts.ts';
+import { readDomainCountry } from './read-domain-country.ts';
 import { readPhoneNumber } from './read-phone-number.ts';
 import { allowsHome } from './read-robots.ts';
 import { readVisibleText } from './read-visible-text.ts';
@@ -217,6 +223,27 @@ test.each([
   ['', null],
 ])('finds the country in %s', (html, country) => {
   expect(findCountryHint(html)).toBe(country);
+});
+
+test.each([
+  ['shop.com.sa', 'SA'],
+  ['shop.ae', 'AE'],
+  ['shop.co.uk', 'GB'],
+  ['shop.xn--mgberp4a5d4ar', 'SA'],
+  ['shop.com', null],
+  ['shop.co', null],
+  ['shop.me', null],
+  ['shop.store', null],
+])('reads the country of the domain %s', (domain, country) => {
+  expect(readDomainCountry(domain)).toBe(country);
+});
+
+test('knows the websites of the platforms themselves', () => {
+  expect(['www.Salla.sa', 'zid.sa', 'shop.zid.store'].map(isPlatformDomain)).toEqual([
+    true,
+    true,
+    false,
+  ]);
 });
 
 test('reads only what a visitor sees', () => {

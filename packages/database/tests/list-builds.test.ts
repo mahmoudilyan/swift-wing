@@ -105,10 +105,13 @@ test('releases the rest when there are fewer people than asked for', async () =>
     build: [30_000, 0],
     month: [30_000, 0],
   });
-  expect(await findListBuild(database, { workspaceId, sheetId: listId })).toEqual({
+  const build = await findListBuild(database, { workspaceId, sheetId: listId });
+  expect(Date.parse(build?.finishedAt ?? '')).not.toBeNaN();
+  expect(build).toEqual({
     status: 'finished',
     addedCount: 30,
     requestedCount: 214,
+    finishedAt: build?.finishedAt,
     companies: null,
   });
 });

@@ -9,7 +9,7 @@ export type {
   VerifyEmailRequest,
 } from './create-treg-client.ts';
 export { companySearchId } from './company-search.ts';
-export type { CompanyPage, SourceCompany } from './company-search.ts';
+export type { CompanyPage, SourceCompany } from '../company-query.ts';
 export { hashLookupInput, tokenFingerprint } from './hash-lookup-input.ts';
 export type {
   AccountReason,

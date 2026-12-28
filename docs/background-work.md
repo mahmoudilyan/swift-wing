@@ -48,6 +48,16 @@ Postgres holds everything that matters: which leads are left, which lookups were
 
 With live lookups, two daily jobs compare the spending that treg reports with the saved costs, and the prices in the catalog with the prices at treg. They log an error for each difference and change nothing.
 
+## Lists of companies
+
+`listBuild` fills lists of people and lists of companies. For companies it reads one page of search results at a time and checks every website before anything is added or paid.
+
+- A company that is gone, uses none of the chosen tools, or turns out to be in another country is left out and costs the customer nothing. One whose website cannot be read is added with "Not confirmed", unless the search says which tools it must not use.
+- The credits for the whole order are reserved first. Each saved page settles what it added, and the end releases the rest. A page is saved once, so a retry or a restart of the worker charges nothing twice.
+- A country is written only when the source, a phone number, the domain or the website says so. Otherwise it stays empty.
+- `companySearch` counts for the New list page. All workspaces share an answer for 24 hours, because it holds only public facts about websites. A workspace can start 60 new searches a day.
+- `checkSite` in `packages/connections` reads websites. It refuses private addresses, respects `robots.txt` and names itself as `SwiftwingBot` with `APP_URL`. In sample mode it makes up its answers and no request leaves the machine.
+
 ## Ad audiences and connected accounts
 
 The queue `audiences` runs four workflows: `audienceSync` sends the changes of a list to one platform, `audienceResult` asks how many people were matched, `audienceRemove` deletes the audience at the platform, and `connectionClose` signs an account out. Each works on one record and gets only its ID.

@@ -3,13 +3,17 @@ import { catchSendFailure } from '../../catch-send-failure.ts';
 import { newListFailure } from '../../lists/builder/new-list-failures.ts';
 import { NewListPage } from '../../lists/builder/new-list-page.tsx';
 import { createList, loadBuilder } from '../../lists/builder/new-list.server.ts';
+import { readSource } from '../../lists/read-source.ts';
 import type { PageHandle } from '../../shell/read-page-frame.ts';
 import type { Route } from './+types/new';
 
 export const handle: PageHandle = { hidesPhoneTabs: true };
 
-export function meta({ loaderData }: Route.MetaArgs) {
-  const title = loaderData.into ? `Find people for ${loaderData.into.name}` : 'New list';
+export function meta({ loaderData, location }: Route.MetaArgs) {
+  const { into } = loaderData;
+  const isCompanies =
+    readSource(new URLSearchParams(location.search), into !== null) === 'companies';
+  const title = into ? `Find ${isCompanies ? 'companies' : 'people'} for ${into.name}` : 'New list';
   return [{ title: `${title} | Swiftwing` }];
 }
 

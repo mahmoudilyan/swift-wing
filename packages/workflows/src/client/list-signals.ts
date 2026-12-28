@@ -27,3 +27,14 @@ export function runListBuild(signalWithStart: SignalWithStart, buildId: string) 
     args: [buildId],
   });
 }
+
+export function runCompanySearch(
+  signalWithStart: SignalWithStart,
+  { queryHash, attempt }: { queryHash: string; attempt: number },
+) {
+  return look(signalWithStart, 'companySearch', {
+    workflowId: `company-search-${queryHash.slice(0, 32)}-${String(attempt)}`,
+    taskQueue: 'people-search',
+    args: [queryHash, String(attempt)],
+  });
+}

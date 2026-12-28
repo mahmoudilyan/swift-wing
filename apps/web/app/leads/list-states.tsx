@@ -2,6 +2,7 @@ import { isEmptyLeadView } from '@swift-wing/shared';
 import { Button, EmptyState, IconButton, Notice, VisuallyHidden } from '@swift-wing/ui';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { describeBuildResult } from './describe-build-result.ts';
 import { describeCount } from './describe-count.ts';
 import { useList } from './list-context.tsx';
 import type { PageMessage } from './list-context.tsx';
@@ -16,10 +17,15 @@ function EmptyList() {
       </EmptyState>
     );
   }
-  if (state.head.build?.status === 'running') {
-    return (
+  const { build } = state.head;
+  if (build?.status === 'running') {
+    return build.companies === null ? (
       <EmptyState title="Adding the first people">
         They appear here by themselves. You can leave this page.
+      </EmptyState>
+    ) : (
+      <EmptyState title="Checking the first websites">
+        Each company appears here once its website was checked. You can leave this page.
       </EmptyState>
     );
   }
@@ -31,13 +37,16 @@ function EmptyList() {
           <Button variant="primary" icon="search" component={Link} to={`/lists/new?into=${listId}`}>
             Find people
           </Button>
+          <Button icon="search" component={Link} to={`/lists/new?into=${listId}&source=companies`}>
+            Find companies
+          </Button>
           <Button icon="import" component={Link} to={addressOf('/import')}>
             Import a CSV
           </Button>
         </>
       }
     >
-      Search for people to add, or import them from a CSV. Your columns are kept.
+      Search for people or companies to add, or import them from a CSV. Your columns are kept.
     </EmptyState>
   );
 }
@@ -98,6 +107,37 @@ function MessageNotice({ message }: { message: PageMessage }) {
   );
 }
 
+function BuildNotice() {
+  const { state } = useList();
+  const { build } = state.head;
+  const [openedAt] = useState(() => Date.now());
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const result = describeBuildResult(build, openedAt);
+  if (result === null || build?.finishedAt === dismissed) {
+    return null;
+  }
+  const { text, title, tone } = result;
+  return (
+    <div role="status" className={classes['result']}>
+      <Notice
+        title={title}
+        tone={tone}
+        action={
+          <IconButton
+            icon="cross"
+            label="Dismiss"
+            onClick={() => {
+              setDismissed(build?.finishedAt ?? null);
+            }}
+          />
+        }
+      >
+        {text}
+      </Notice>
+    </div>
+  );
+}
+
 export function ListNotices({ message }: { message: PageMessage | null }) {
   const { state, store, view } = useList();
   return (
@@ -124,6 +164,7 @@ export function ListNotices({ message }: { message: PageMessage | null }) {
           We could not reach our server.
         </Notice>
       )}
+      <BuildNotice />
       {message !== null && <MessageNotice message={message} />}
     </>
   );
