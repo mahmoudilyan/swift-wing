@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { RuleGroup } from '@swift-wing/shared';
+import { describeSignal } from './describe-signal.ts';
 import type { Tenant } from './open-tenants.ts';
 import { createImportForm, titleRules } from './open-list-api.ts';
 
@@ -92,6 +93,10 @@ function readingCases(tenant: Tenant): [string, Details?][] {
     ['GET /workflow-options/by-hand', { ...open, query: `?sheetId=${listId}` }],
     ['GET /workflow-options/slack-channels', notConnected],
     ['GET /workflow-options/hubspot-properties', notConnected],
+    ['GET /signals', open],
+    ['GET /signals/tracked', open],
+    ['GET /signals/options', open],
+    ['GET /signals/hits/:hitId'],
     ['GET /sites', open],
     ['GET /site-scripts/:publicKey', { ...open, ...isPublic }],
     ['GET /billing', { ...open, query: '?invoices=all' }],
@@ -207,6 +212,16 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     ['POST /connections/:connectionId/disconnect', { owner: 204 }],
     ['POST /webhooks/stripe', { owner: 400, stranger: 400, ...isPublic, body: {} }],
     ['POST /collect', { owner: 204, stranger: 204, ...isPublic, body: {} }],
+    [
+      'POST /signals',
+      { owner: 201, stranger: 422, body: { ...describeSignal(tenant), requestId } },
+    ],
+    ['POST /signals/preview', { stranger: 422, body: describeSignal(tenant) }],
+    ['POST /signals/seen', { owner: 204, stranger: 204 }],
+    ['POST /signals/hits/:hitId/wrong', { owner: 204 }],
+    ['PATCH /signals/:signalId', { owner: 204, stranger: 422, body: describeSignal(tenant) }],
+    ['POST /signals/:signalId/switch', { owner: 204, body: { enabled: false } }],
+    ['DELETE /signals/:signalId', { owner: 204 }],
     ['POST /sites', { ...admin, owner: 201, stranger: 201, body: { domain: 'new.example' } }],
     ['PATCH /sites/:siteId', { owner: 204, isAdminOnly: true, body: { readsForms: true } }],
     ['POST /sites/:siteId/check'],
@@ -227,6 +242,22 @@ export function openRouteCases(tenant: Tenant): RouteCase[] {
   return [...readingCases(tenant), ...changingCases(tenant)].map(([route, details]) =>
     createCase(tenant, route, details),
   );
+}
+
+function watchTools({ listId: sheetId, siteId }: Tenant) {
+  const settings = { kind: 'technology_changed', sheetId, technologies: ['zid'], change: 'any' };
+  return { ...describeSignal({ listId: sheetId, siteId }), settings };
+}
+
+function listMixedSignals(owner: Tenant, stranger: Tenant) {
+  const own = describeSignal(stranger);
+  return [
+    { ...own, sheetId: owner.listId },
+    { ...own, settings: { ...own.settings, siteId: owner.siteId } },
+    { ...own, leaveOutSheetIds: [owner.listId] },
+    { ...own, actions: [{ type: 'start_workflow', workflowId: owner.workflowId }] },
+    { ...own, actions: [{ type: 'add_to_audience', audienceId: owner.audienceId }] },
+  ];
 }
 
 export function openMixedCases(owner: Tenant, stranger: Tenant): RouteCase[] {
@@ -299,6 +330,21 @@ export function openMixedCases(owner: Tenant, stranger: Tenant): RouteCase[] {
     own('POST /workflows', {
       stranger: 409,
       body: { requestId: owner.workflowId, name: 'Taken', definition: stranger.definition },
+    }),
+    ...listMixedSignals(owner, stranger).flatMap((body) => [
+      own('POST /signals', { stranger: 422, body: { ...body, requestId } }),
+      own('PATCH /signals/:signalId', { stranger: 422, body }),
+    ]),
+    own('POST /signals', { stranger: 422, body: { ...watchTools(owner), requestId } }),
+    own('POST /signals/preview', { stranger: 422, body: watchTools(owner) }),
+    own('PATCH /signals/:signalId', { body: describeSignal(stranger) }, owner),
+    own('POST /signals', {
+      stranger: 409,
+      body: { ...describeSignal(stranger), requestId: owner.signalId },
+    }),
+    own('POST /signals/preview', {
+      ...open,
+      body: { ...describeSignal(stranger), leaveOutSheetIds: [listId] },
     }),
   ];
 }
