@@ -3,7 +3,7 @@ import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-o
 import type { Database } from '../create-database.ts';
 import { enrichedCells, runCells, sheetRows, sheets, waterfallVersions } from '../schema/index.ts';
 import { findListBuild } from './build-status.ts';
-import { countSignalLeads } from './latest-signals.ts';
+import { countSignalLeads } from './count-signal-leads.ts';
 import { listLiveColumns, liveRowsOf } from './lead-filters.ts';
 import type { LiveColumn, SheetReference } from './lead-filters.ts';
 import { countRunLeads, listNewestColumnRuns, listRunBarRuns } from './run-progress.ts';

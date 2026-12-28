@@ -20,6 +20,7 @@ import { registerWorkflowRoutes } from '../src/automations/register-workflow-rou
 import { registerWorkflowTestRoutes } from '../src/automations/register-workflow-test-routes.ts';
 import { registerIntegrationRoutes } from '../src/integrations/register-integration-routes.ts';
 import { createRequireWorkspace } from '../src/require-workspace.ts';
+import { registerSignalRoutes } from '../src/signals/register-signal-routes.ts';
 import { clerk, createToken } from './session-tokens.ts';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -71,6 +72,7 @@ export async function openWorkflowsApi() {
   registerWorkflowTestRoutes(server, options);
   registerWorkflowOptionRoutes(server, options);
   registerIntegrationRoutes(server, options);
+  registerSignalRoutes(server, options);
 
   beforeEach(() => {
     signals.length = 0;

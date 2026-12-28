@@ -29,8 +29,27 @@ export type DomainCheck = {
   check: Pick<SiteCheck, 'countryHint' | 'state' | 'technologies'> | null;
 };
 
+const domainPattern = '^[a-z0-9-]{1,63}(\\.[a-z0-9-]{1,63})+$';
+const canBeChecked = sql`domain ~ ${domainPattern} and length(domain) <= 253
+  and domain <> all(${sql.param([...sharedStoreHosts])}::text[])`;
+
+export function selectListedDomains(isChosen: SQL | undefined) {
+  return sql`(
+    with chosen as (select ${sheets.id} as sheet_id from ${sheets} where ${isChosen}),
+    listed as (
+      select chosen.sheet_id, ${leads.companyDomain} as domain
+      from chosen inner join ${leads} on ${leads.sheetId} = chosen.sheet_id
+      union
+      select chosen.sheet_id, ${leads.companyDomain} as domain
+      from chosen
+      inner join ${liveListLeads} on ${liveListLeads.sheetId} = chosen.sheet_id
+      inner join ${leads} on ${leads.rowId} = ${liveListLeads.sourceRowId}
+    )
+    select sheet_id, domain from listed where ${canBeChecked}
+  )`;
+}
+
 export function selectWatchedDomains(isWatched: SQL | undefined) {
-  const domain = '^[a-z0-9-]{1,63}(\\.[a-z0-9-]{1,63})+$';
   return sql`(
     with watching as (
       select ${trackedSignals.sheetId} as sheet_id, ${trackedSignals.id} as signal_id
@@ -49,8 +68,7 @@ export function selectWatchedDomains(isWatched: SQL | undefined) {
       inner join ${leads} on ${leads.rowId} = ${liveListLeads.sourceRowId}
     )
     select signal_id, domain from listed
-    where domain ~ ${domain} and length(domain) <= 253
-      and domain <> all(${sql.param([...sharedStoreHosts])}::text[])
+    where ${canBeChecked}
   )`;
 }
 

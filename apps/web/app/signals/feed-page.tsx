@@ -15,6 +15,7 @@ import { FeedRows } from './feed-rows.tsx';
 import { SignalFilterMenu } from './signal-filter.tsx';
 import { describeNothing, firstView, readSignalView, writeSignalView } from './signal-view.ts';
 import type { SignalView } from './signal-view.ts';
+import { useNewHits } from './use-new-hits.ts';
 import { feedAddress, scriptAddress, SignalsBar, trackedAddress } from './signals-bar.tsx';
 import classes from './signals.module.css';
 
@@ -137,6 +138,7 @@ export function FeedPage({ children, loaded, moments, view }: FeedPageProps) {
     readPause: ({ hits }) =>
       hits.some(({ outcome }) => outcome.state === 'running') ? movingPause : quietPause,
   });
+  const hits = useNewHits(value.hits);
   const isNarrowed = view.search !== '' || view.filters.length > 0;
   useTitleFocus(view.page);
 
@@ -180,8 +182,8 @@ export function FeedPage({ children, loaded, moments, view }: FeedPageProps) {
       </VisuallyHidden>
       <div className={classes['body']}>
         <div className={classes['rows']} aria-busy={isChanging}>
-          <FeedRows hits={value.hits} moments={moments} openHitId={hitId} search={query} />
-          {value.hits.length === 0 && <div className={classes['nothing']}>{nothing}</div>}
+          <FeedRows hits={hits} moments={moments} openHitId={hitId} search={query} />
+          {hits.length === 0 && <div className={classes['nothing']}>{nothing}</div>}
           {value.matching > signalPageSize && (
             <PageBody>
               <PageLinks itemCount={value.matching} page={view.page} size={signalPageSize} />

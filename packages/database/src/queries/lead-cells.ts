@@ -2,9 +2,9 @@ import type { Lead, LeadCell } from '@swift-wing/shared';
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { attempts, enrichedCells, lookups, runCells } from '../schema/index.ts';
-import { listLatestSignals } from './latest-signals.ts';
 import { currentStatus } from './lead-filters.ts';
-import type { LiveColumn } from './lead-filters.ts';
+import type { LiveColumn, SheetReference } from './lead-filters.ts';
+import { listLatestSignals } from './signal-feed.ts';
 
 export type NumberedRow = { id: string; number: number; values: Record<string, string> };
 
@@ -142,8 +142,8 @@ export async function describeLeads(
   {
     columns,
     rows,
-    sheetId,
-  }: { sheetId: string; columns: readonly LiveColumn[]; rows: readonly NumberedRow[] },
+    ...reference
+  }: SheetReference & { columns: readonly LiveColumn[]; rows: readonly NumberedRow[] },
 ): Promise<Lead[]> {
   if (rows.length === 0) {
     return [];
@@ -153,7 +153,7 @@ export async function describeLeads(
     listHeldCells(database, rowIds),
     listResults(database, rowIds),
     listRowCosts(database, rowIds),
-    listLatestSignals(database, { sheetId, rowIds }),
+    listLatestSignals(database, { ...reference, rowIds }),
   ]);
   const triedByCell = Map.groupBy(await listTried(database, results), ({ rowId, runId }) =>
     cellKey(rowId, runId),
@@ -170,6 +170,7 @@ export async function describeLeads(
         ] as const,
     ),
   );
+  const signalByRow = new Map(signals.map(({ rowId, ...signal }) => [rowId, signal] as const));
   const costByRow = new Map(costs.map(({ micros, rowId }) => [rowId, micros] as const));
   const enrichedColumns = columns.filter(({ kind }) => kind === 'waterfall');
   return rows.map(({ id, number, values }) => ({
@@ -192,6 +193,6 @@ export async function describeLeads(
       }),
     ),
     costMicros: costByRow.get(id) ?? null,
-    latestSignal: signals.get(id) ?? null,
+    latestSignal: signalByRow.get(id) ?? null,
   }));
 }

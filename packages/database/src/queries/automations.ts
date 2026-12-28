@@ -325,7 +325,7 @@ export function switchWorkflow(
   });
 }
 
-async function endOwnRuns(
+export async function endOwnRuns(
   transaction: Transaction,
   { workspaceId, workflowId }: WorkflowReference,
 ) {

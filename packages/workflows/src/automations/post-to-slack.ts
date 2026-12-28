@@ -1,6 +1,6 @@
 import { findDestination } from '@swift-wing/database';
 import type { ClaimedDigest, ClaimedStep } from '@swift-wing/database';
-import { fillMessage, findLeadName } from '@swift-wing/shared';
+import { describeHit, fillMessage, findLeadName } from '@swift-wing/shared';
 import type { LeadFacts } from '@swift-wing/shared';
 import type { AutomationTools } from './automation-tools.ts';
 import { delivered, readPlatformError, refused } from './delivery.ts';
@@ -25,9 +25,13 @@ function nameLead({ fields }: LeadFacts) {
   return parts.map((part) => escapeSlack(part)).join(', ') || 'Unnamed lead';
 }
 
-export function writeLeadMessage(step: SlackStep, { facts }: Pick<ClaimedStep['lead'], 'facts'>) {
-  const text = fillMessage(step.message, facts, escapeSlack);
-  return text === '' ? nameLead(facts) : text;
+export function writeLeadMessage(
+  step: SlackStep,
+  { facts }: Pick<ClaimedStep['lead'], 'facts'>,
+  signal: Pick<NonNullable<ClaimedStep['signal']>, 'facts'> | null = null,
+) {
+  const text = fillMessage(step.message, facts, escapeSlack) || nameLead(facts);
+  return signal === null ? text : `${text}\n${escapeSlack(describeHit(signal.facts))}`;
 }
 
 function writeGroupHeading(step: SlackStep, leads: ClaimedDigest['leads']) {

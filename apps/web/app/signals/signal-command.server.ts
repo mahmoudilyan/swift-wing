@@ -18,6 +18,8 @@ export function describeSignalCommand(command: Command): ApiCommand {
       };
     case 'delete':
       return { method: 'DELETE', path: `/signals/${command.signalId}` };
+    case 'mark-seen':
+      return { method: 'POST', path: '/signals/seen' };
     case 'mark-wrong':
       return { method: 'POST', path: `/signals/hits/${command.hitId}/wrong` };
     case 'read-forms':

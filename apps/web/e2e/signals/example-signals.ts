@@ -26,6 +26,7 @@ export function answerSignals(changes: Answers = {}): Answers {
     'GET /signals/options': { body: createOptions({ lists: oneList }) },
     [`GET /signals/hits/${hitId}`]: { body: createDetail() },
     'POST /signals/preview': { body: createPreview() },
+    'POST /signals/seen': { status: 204, body: null },
     'POST /signals': { status: 201, body: { id: writeId(210) } },
     'GET /workflow-options/slack-channels': {
       body: [{ id: 'C1', name: 'sales', isPrivate: false }],

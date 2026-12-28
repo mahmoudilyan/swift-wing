@@ -7,10 +7,12 @@ import {
   claimDataSource,
   createDatabase,
   migrateDatabase,
+  recordVisitHits,
   saveAttemptOutcome,
   saveCellResult,
   saveCompanyCount,
   saveCompanySearch,
+  storeVisit,
   takeRows,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
@@ -18,6 +20,7 @@ import type { CompanyQuery, Platform } from '@swift-wing/shared';
 import { afterAll, vi } from 'vitest';
 import { z } from 'zod';
 import { buildServer } from '../src/build-server.ts';
+import { describeSignal } from './describe-signal.ts';
 import { fakeBilling, planExamples } from './fake-billing.ts';
 import { createImportForm, titleRules } from './open-list-api.ts';
 import { describeWorkflow, waitADay } from './open-workflows-api.ts';
@@ -35,6 +38,7 @@ const leadsSchema = z.object({ leads: z.array(z.object({ id: z.uuid() })) });
 const startedSchema = z.object({ signInId: z.uuid(), url: z.url() });
 const sitesSchema = z.object({ sites: z.array(z.object({ publicKey: z.string() })).length(1) });
 const checkoutSchema = z.object({ url: z.url() });
+const hitsSchema = z.object({ hits: z.array(createdSchema).length(1) });
 const fileColumns = [
   { index: 0, target: { kind: 'field', field: 'name' } },
   { index: 1, target: { kind: 'field', field: 'company' } },
@@ -189,6 +193,25 @@ export async function openTenants() {
     return searchId;
   }
 
+  async function trackForms(
+    person: Person,
+    {
+      email,
+      listId,
+      ...site
+    }: { email: string; listId: string; siteId: string; workspaceId: string },
+  ) {
+    const signal = { ...describeSignal({ ...site, listId }), requestId: randomUUID() };
+    const { id: signalId } = await read(createdSchema, person, 'POST', '/signals', signal);
+    await storeVisit(database, {
+      ...{ ...site, visitorId: randomUUID(), at: now() },
+      events: [{ id: randomUUID(), kind: 'form', path: '/contact', email }],
+    });
+    await recordVisitHits(database, { at: new Date(Date.now() + 10 * 60_000), limit: 20 });
+    const { hits } = await read(hitsSchema, person, 'GET', '/signals');
+    return { hitId: hits[0]?.id ?? '', signalId };
+  }
+
   async function openTenant(name: string) {
     const organizationId = `org_${name}`;
     const person = { organizationId, userId: `user_${name}` };
@@ -275,6 +298,10 @@ export async function openTenants() {
     });
     const { id: siteId } = await send(createdSchema, '/sites', { domain: `${name}.example` });
     const { sites } = await read(sitesSchema, person, 'GET', '/sites');
+    const { hitId, signalId } = await trackForms(person, {
+      ...{ listId, siteId, workspaceId },
+      email: `ada@visitor-${name}.example`,
+    });
     return {
       audienceId,
       columnId,
@@ -282,6 +309,7 @@ export async function openTenants() {
       companySearchId: await searchCompanies(workspaceId),
       connectionId,
       definition,
+      hitId,
       importId,
       importRequestId,
       listId,
@@ -297,6 +325,7 @@ export async function openTenants() {
       runId,
       searchId: searches[0]?.id ?? '',
       signInId: await signIn(person, 'meta'),
+      signalId,
       siteId,
       stepId: step.id,
       testId,

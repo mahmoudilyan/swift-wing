@@ -105,6 +105,23 @@ test('the feed tells when, who, what, how we know and what was done', async () =
   expect(document.body.textContent).not.toContain('andre@pelicanfreight.com');
 });
 
+test('opening the page marks its signals as seen, and keeps their dots until you leave', async () => {
+  const seen = createFeed({ hits: [createHit({ isNew: false })] });
+  const sent = answerWith({ '/signals/live': seen });
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: exampleNow });
+  await show({ feed: createFeed({ hits: [createHit({ isNew: true })] }) });
+  await waitFor(() => {
+    expect(sent).toEqual([{ intent: 'mark-seen' }]);
+  });
+  await vi.advanceTimersByTimeAsync(31_000);
+  expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+    expect.stringContaining('/signals/live'),
+    expect.anything(),
+  );
+  expect(readRows('Signals')[0]?.[0]).toMatch(/^New/);
+  expect(sent).toHaveLength(1);
+});
+
 test('phones show the same signals as rows', async () => {
   await show();
   const rows = within(screen.getByRole('list', { name: 'Signals' })).getAllByRole('link');
@@ -241,7 +258,7 @@ test('marking the wrong company asks first, and says when it did not work', asyn
   const dialog = await screen.findByRole('dialog', { name: 'Is this the wrong company?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as wrong' }));
   expect(await within(dialog).findByText(/could not reach our server/)).toBeDefined();
-  expect(sent).toEqual([{ intent: 'mark-wrong', hitId: writeId(1) }]);
+  expect(sent).toEqual([{ intent: 'mark-seen' }, { intent: 'mark-wrong', hitId: writeId(1) }]);
   answerWith({});
   fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as wrong' }));
   await waitFor(() => {
