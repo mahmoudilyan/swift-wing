@@ -1,0 +1,99 @@
+import type { SignalKind, SignalOptions } from '@swift-wing/shared';
+import { SignalChoice } from '@swift-wing/ui';
+import { Link } from 'react-router';
+import { describeAge } from '../describe-time.ts';
+import type { Moments } from '../describe-time.ts';
+import { formatCount, formatNumber } from '../format-count.ts';
+import { lowerFirst, signalKindPlaces } from './describe-signals.ts';
+import classes from './signal-form.module.css';
+import { newSignalAddress, scriptAddress } from './signals-bar.tsx';
+
+export function describeSites(sites: SignalOptions['sites'], moments: Moments) {
+  const [site, ...others] = sites;
+  if (site === undefined) {
+    return 'Needs one line of code on your website.';
+  }
+  if (others.length > 0) {
+    return `Watches ${formatCount(sites.length, 'website')}.`;
+  }
+  return site.lastVisitAt === null
+    ? `${site.domain} waits for its first visit.`
+    : `${site.domain} is live, last visit ${lowerFirst(describeAge(site.lastVisitAt, moments))}.`;
+}
+
+function KindChoice({ kinds, kind }: Pick<SignalOptions, 'kinds'> & { kind: SignalKind }) {
+  const { icon, note, slug, title } = signalKindPlaces[kind];
+  const { inUse = 0, needs = null } = kinds.find((option) => option.kind === kind) ?? {};
+  if (needs !== null) {
+    const isWebsite = needs === 'website';
+    return (
+      <SignalChoice
+        component={Link}
+        to={isWebsite ? scriptAddress : '/lists/new'}
+        icon={icon}
+        name={title}
+        note={isWebsite ? 'Needs the script on your website' : 'Needs a list with companies'}
+        end={isWebsite ? 'Set it up' : 'Make a list'}
+        isLocked
+      />
+    );
+  }
+  return (
+    <SignalChoice
+      component={Link}
+      to={`${newSignalAddress}/${slug}`}
+      icon={icon}
+      name={title}
+      note={note}
+      end={inUse === 0 ? 'No credits' : `${formatNumber(inUse)} in use`}
+    />
+  );
+}
+
+type GroupProps = Pick<SignalOptions, 'kinds'> & {
+  id: string;
+  title: string;
+  text: string;
+  shown: readonly SignalKind[];
+};
+
+function ChoiceGroup({ id, kinds, shown, text, title }: GroupProps) {
+  return (
+    <section aria-labelledby={id} className={classes['choiceGroup']}>
+      <div>
+        <h2 id={id} className={classes['choiceTitle']}>
+          {title}
+        </h2>
+        <p className={classes['text']}>{text}</p>
+      </div>
+      <div className={classes['choices']}>
+        {shown.map((kind) => (
+          <KindChoice key={kind} kind={kind} kinds={kinds} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+type ChoosePageProps = Pick<SignalOptions, 'kinds' | 'sites'> & { moments: Moments };
+
+export function ChoosePage({ kinds, moments, sites }: ChoosePageProps) {
+  return (
+    <div className={classes['choiceGroups']}>
+      <ChoiceGroup
+        id="on-your-website"
+        title="On your website"
+        text={describeSites(sites, moments)}
+        shown={['page_viewed', 'form_sent']}
+        kinds={kinds}
+      />
+      <ChoiceGroup
+        id="a-company-does-something"
+        title="A company does something"
+        text="Watches the companies in a list."
+        shown={['technology_changed']}
+        kinds={kinds}
+      />
+    </div>
+  );
+}

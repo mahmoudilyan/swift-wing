@@ -10,6 +10,7 @@ type NativeProps = Omit<
 
 export type TextFieldProps = { label: string } & NativeProps &
   Optional<{
+    isLabelHidden: boolean;
     note: ReactNode;
     error: string;
     size: 'control' | 'form';
@@ -17,6 +18,8 @@ export type TextFieldProps = { label: string } & NativeProps &
   }>;
 
 export function TextField({
+  label,
+  isLabelHidden,
   note,
   error,
   size = 'control',
@@ -26,6 +29,7 @@ export function TextField({
   return (
     <TextInput
       {...rest}
+      {...(isLabelHidden === true ? { 'aria-label': label } : { label })}
       type={type}
       classNames={classes}
       description={error === undefined ? note : undefined}

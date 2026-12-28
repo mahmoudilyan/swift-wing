@@ -31,6 +31,10 @@ export default [
   route('workflows/test/:testId', 'routes/workflows/test.ts'),
   route('workflows/:workflowId/live', 'routes/workflows/live.ts'),
   route('workflows/:workflowId/failures/:stepId', 'routes/workflows/failures.ts'),
+  route('signals/live', 'routes/signals/live.ts'),
+  route('signals/commands', 'routes/signals/commands.ts'),
+  route('signals/tracked/live', 'routes/signals/live-tracked.ts'),
+  route('signals/hits/:hitId/live', 'routes/signals/live-hit.ts'),
   layout('routes/app-shell.tsx', [
     layout('routes/app-page.tsx', [
       route('lists', 'routes/lists/lists.tsx', [
@@ -64,6 +68,11 @@ export default [
       route('ads/:audienceId/settings', 'routes/ads/settings.tsx', [
         route('connect/:signInId', accountChooser, { id: 'choose-account-in-audience-settings' }),
       ]),
+      route('signals', 'routes/signals/feed.tsx', [route('hits/:hitId', 'routes/signals/hit.tsx')]),
+      route('signals/tracked', 'routes/signals/tracked.tsx'),
+      route('signals/new', 'routes/signals/choose.tsx'),
+      route('signals/new/:kind', 'routes/signals/new.tsx'),
+      route('signals/:signalId', 'routes/signals/edit.tsx'),
       route('workflows', 'routes/workflows/list.tsx'),
       route('workflows/new', 'routes/workflows/new.tsx'),
       route('workflows/:workflowId', 'routes/workflows/workflow.tsx'),

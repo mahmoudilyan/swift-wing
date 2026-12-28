@@ -1,12 +1,12 @@
 import { SearchField } from '@swift-wing/ui';
 import { useEffect, useRef, useState } from 'react';
-import classes from './workflow-list.module.css';
+import classes from './typed-search.module.css';
 
 const settlePause = 250;
 
-type WorkflowSearchProps = { search: string; onSearch: (search: string) => void };
+type TypedSearchProps = { label: string; search: string; onSearch: (search: string) => void };
 
-export function WorkflowSearch({ onSearch, search }: WorkflowSearchProps) {
+export function TypedSearch({ label, onSearch, search }: TypedSearchProps) {
   const [text, setText] = useState(search);
   const [seen, setSeen] = useState(search);
   const [isTyping, setIsTyping] = useState(false);
@@ -41,12 +41,7 @@ export function WorkflowSearch({ onSearch, search }: WorkflowSearchProps) {
 
   return (
     <div role="search" className={classes['search']}>
-      <SearchField
-        label="Search workflows"
-        placeholder="Search workflows"
-        value={text}
-        onChange={change}
-      />
+      <SearchField label={label} placeholder={label} value={text} onChange={change} />
     </div>
   );
 }

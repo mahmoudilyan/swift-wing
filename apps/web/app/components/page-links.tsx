@@ -6,16 +6,17 @@ import classes from './page-links.module.css';
 type PageLinksProps = {
   itemCount: number;
   page: number;
+  size?: number;
 };
 
-export function PageLinks({ itemCount, page }: PageLinksProps) {
+export function PageLinks({ itemCount, page, size = pageSize }: PageLinksProps) {
   const [parameters] = useSearchParams();
   const addressOf = (other: number) => {
     const changed = new URLSearchParams(parameters);
     changed.set('page', String(other));
     return `?${changed.toString()}`;
   };
-  const pageCount = Math.ceil(itemCount / pageSize);
+  const pageCount = Math.ceil(itemCount / size);
   if (pageCount <= 1) {
     return null;
   }
