@@ -7,12 +7,15 @@ import { formatCount } from '../format-count.ts';
 import classes from './signal-filter.module.css';
 import { signalFilterLabels, toggleSignalFilter } from './signal-view.ts';
 
-export function FilterButton({ count }: { count: number }) {
-  return (
+type FilterPopoverProps = { children: ReactNode; count: number };
+
+export function FilterPopover({ children, count }: FilterPopoverProps) {
+  const trigger = (
     <Button variant="quiet" icon="filter" isActive={count > 0}>
       {count === 0 ? 'Filter' : formatCount(count, 'filter')}
     </Button>
   );
+  return <Popover trigger={trigger}>{children}</Popover>;
 }
 
 export function FilterGroup({ children, title }: { children: ReactNode; title: string }) {
@@ -50,11 +53,11 @@ export function SignalFilterMenu({ counts, filters, onChange }: SignalFilterProp
     />
   );
   return (
-    <Popover trigger={<FilterButton count={filters.length} />}>
+    <FilterPopover count={filters.length}>
       <FilterGroup title="Came from">{signalSources.filter(isShown).map(renderChoice)}</FilterGroup>
       <FilterGroup title="What Swiftwing did">
         {signalStates.filter(isShown).map(renderChoice)}
       </FilterGroup>
-    </Popover>
+    </FilterPopover>
   );
 }

@@ -122,7 +122,7 @@ export function listCosts({ cost }: SignalPreview) {
     cost.lines.filter(({ output }) => output === wanted),
   );
   const describeMost = (micros: number, isExact: boolean) =>
-    `${isExact || micros === 0 ? '' : 'Up to '}${formatCredits(micros, 'most')}`;
+    micros === 0 ? 'No credits' : `${isExact ? '' : 'Up to '}${formatCredits(micros, 'most')}`;
   return {
     lines: lines.map(({ count, isExact, micros, output }) => ({
       name: `Finding up to ${formatCount(count, lookupWords[output])}`,

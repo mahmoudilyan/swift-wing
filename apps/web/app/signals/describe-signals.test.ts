@@ -1,0 +1,100 @@
+import type { SignalCheck } from '@swift-wing/shared';
+import { expect, test } from 'vitest';
+import { createHit, exampleNow, writeMoment } from '../../tests/signal-example.ts';
+import {
+  describeActions,
+  describeCheck,
+  describeRow,
+  describeUsual,
+  describeWhen,
+  findFix,
+} from './describe-signals.ts';
+
+const moments = { now: new Date(exampleNow), timeZone: 'UTC' };
+
+test('the time gets less exact as it gets older', () => {
+  expect(
+    [0, 9, 59, 200, 1200, 9000].map((minutes) => describeWhen(writeMoment(minutes), moments)),
+  ).toEqual([
+    'Just now',
+    '9 min ago',
+    '59 min ago',
+    'Today, 08:40',
+    'Yesterday, 16:00',
+    '22 Dec, 06:00',
+  ]);
+});
+
+test('a company without a name is shown by its address', () => {
+  const row = describeRow(
+    createHit({ company: { name: '', domain: 'casaolmo.com' }, outcome: { state: 'wrong' } }),
+    moments,
+  );
+  expect(row).toMatchObject({ company: 'casaolmo.com', isWrong: true, status: 'none' });
+});
+
+test('what has not started waits, and what runs says so', () => {
+  const statusOf = (action: 'find_email' | null) =>
+    describeRow(createHit({ outcome: { state: 'running', action, results: [] } }), moments).status;
+  expect(statusOf(null)).toBe('queued');
+  expect(statusOf('find_email')).toBe('running');
+});
+
+test('only an account that is out has a way to fix it', () => {
+  expect(findFix({ action: 'post_to_slack', code: 'signed_out' })).toEqual({
+    words: 'Sign in again',
+    to: '/settings/integrations/slack',
+  });
+  expect(findFix({ action: 'send_to_hubspot', code: 'not_connected' })?.words).toBe('Connect');
+  expect(findFix({ action: 'find_email', code: 'signed_out' })).toBeNull();
+  expect(findFix({ action: null, code: null })).toBeNull();
+});
+
+test('every state of the last check has its words', () => {
+  const lastVisitAt = writeMoment(2);
+  const checks: SignalCheck[] = [
+    { state: 'off', since: null },
+    { state: 'off', since: '2026-12-12T09:00:00.000Z' },
+    { state: 'site_deleted' },
+    { state: 'list_deleted' },
+    { state: 'failing', count: 4, action: 'post_to_slack', code: 'signed_out', detail: null },
+    { state: 'waiting_for_script' },
+    { state: 'silent', lastVisitAt: writeMoment(1200) },
+    { state: 'live', lastVisitAt },
+    { state: 'checking', done: 640, total: 2100 },
+    { state: 'checked', at: writeMoment(200) },
+  ];
+  expect(
+    checks.map((check) => {
+      const { status, words } = describeCheck(check, moments);
+      return `${status}: ${words}`;
+    }),
+  ).toEqual([
+    'paused: Off',
+    'paused: Off since 12 Dec',
+    'failed: The website was deleted',
+    'failed: The list was deleted',
+    'failed: Not posted, Slack signed out, 4 times',
+    'queued: Waits for the website script',
+    'failed: No visit since yesterday, 16:00',
+    'done: Live, 2 minutes ago',
+    'running: Checking 640 of 2,100',
+    'done: Today, 08:40',
+  ]);
+});
+
+test('the actions read as one line', () => {
+  expect(describeActions([])).toBe('Nothing, only watch');
+  expect(describeActions([{ type: 'find_email' }, { type: 'send_to_hubspot' }])).toBe(
+    'Find work email, send to HubSpot',
+  );
+});
+
+test('the usual pause between visits reads naturally', () => {
+  expect([1, 20, 60, 300].map(describeUsual)).toEqual([
+    'every minute',
+    'every 20 minutes',
+    'every hour',
+    'every 5 hours',
+  ]);
+});

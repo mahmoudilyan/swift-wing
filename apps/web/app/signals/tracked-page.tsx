@@ -5,7 +5,7 @@ import {
   trackedSignalsSchema,
 } from '@swift-wing/shared';
 import type { TrackedSignals } from '@swift-wing/shared';
-import { Button, ChoiceRow, EmptyState, Notice, Popover, VisuallyHidden } from '@swift-wing/ui';
+import { Button, ChoiceRow, EmptyState, Notice, VisuallyHidden } from '@swift-wing/ui';
 import { useState } from 'react';
 import { Link, useNavigate, useNavigation } from 'react-router';
 import { TypedSearch } from '../components/typed-search.tsx';
@@ -14,7 +14,7 @@ import { formatCount, formatNumber } from '../format-count.ts';
 import { useLive } from '../use-live.ts';
 import { useTakenParameters } from '../use-taken-parameters.ts';
 import { LoadingFeed } from './feed-rows.tsx';
-import { FilterButton, FilterGroup } from './signal-filter.tsx';
+import { FilterGroup, FilterPopover } from './signal-filter.tsx';
 import {
   FailedNotice,
   feedAddress,
@@ -57,14 +57,14 @@ function TrackedFilterMenu({ filters, onChange, signals }: FilterMenuProps) {
     />
   );
   return (
-    <Popover trigger={<FilterButton count={filters.length} />}>
+    <FilterPopover count={filters.length}>
       <FilterGroup title="Signal">
         {signalKinds.map((kind) => renderChoice(kind, signalKindLabels[kind]))}
       </FilterGroup>
       <FilterGroup title="State">
         {trackedStates.map((state) => renderChoice(state, trackedStateLabels[state]))}
       </FilterGroup>
-    </Popover>
+    </FilterPopover>
   );
 }
 
