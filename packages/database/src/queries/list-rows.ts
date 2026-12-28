@@ -74,7 +74,7 @@ export async function listLeads(
           .offset(offset),
     database.$count(sheetRows, matching),
   ]);
-  return { leads: await describeLeads(database, { columns, rows }), matchCount };
+  return { leads: await describeLeads(database, { sheetId: sheet.id, columns, rows }), matchCount };
 }
 
 export async function listLeadsById(
@@ -95,7 +95,7 @@ export async function listLeadsById(
       .where(and(liveRowsOf(sheet.id), inArray(sheetRows.id, [...rowIds])))
       .orderBy(...listOrder),
   ]);
-  return describeLeads(database, { columns, rows });
+  return describeLeads(database, { sheetId: sheet.id, columns, rows });
 }
 
 export function deleteLeads(

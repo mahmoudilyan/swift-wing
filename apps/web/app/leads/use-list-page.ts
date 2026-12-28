@@ -2,6 +2,7 @@ import type { Lead, ListColumn } from '@swift-wing/shared';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRunControls } from '../runs/use-run-controls.ts';
 import { useCreditsAfter } from '../shell/workspace-summary.tsx';
+import { useMoments } from '../use-moments.ts';
 import { writeQuery } from './list-address.ts';
 import type { ListDialog, ListPage, PageMessage } from './list-context.tsx';
 import { countSelected, noSelection } from './selection.ts';
@@ -56,6 +57,7 @@ export function useListPage(loaded: LoadedList) {
   const listId = loaded.head.id;
   const { store, state } = useListStore(listId, loaded);
   useCreditsAfter(describeSpending(state));
+  const moments = useMoments(loaded.loadedAt);
   const { changeView, searchParams, settleView, view } = useListView();
   const hasExportFailed = searchParams.get('export') === 'failed';
   const [message, setMessage] = useState<PageMessage | null>(
@@ -89,6 +91,7 @@ export function useListPage(loaded: LoadedList) {
     listId,
     store,
     state,
+    moments,
     view,
     changeView,
     settleView,

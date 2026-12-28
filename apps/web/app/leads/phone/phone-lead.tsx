@@ -1,8 +1,10 @@
 import type { LeadDetail, ListColumn } from '@swift-wing/shared';
 import { Button, FactList, FactRow, IconButton, Menu, PageBar } from '@swift-wing/ui';
 import { useEffect, useId, useRef, useState } from 'react';
+import { TextLink } from '../../components/text-action.tsx';
 import { formatNumber } from '../../format-count.ts';
 import { nameLead, readCell, readField, readValue } from '../describe-cell.ts';
+import { describeLatestSignal } from '../describe-latest-signal.ts';
 import { useList } from '../list-context.tsx';
 import { describeLookup, listFacts } from '../panels/describe-lookup.ts';
 import { RetryButton } from '../panels/retry-button.tsx';
@@ -68,6 +70,22 @@ function Values({ detail }: Pick<PhoneLeadProps, 'detail'>) {
             </FactRow>
           );
         })}
+      </FactList>
+    </div>
+  );
+}
+
+function LatestSignal({ lead }: Pick<LeadDetail, 'lead'>) {
+  const { moments } = useList();
+  const { latestSignal } = lead;
+  return latestSignal === null ? null : (
+    <div className={classes['section']}>
+      <FactList>
+        <FactRow name="Latest signal">
+          <TextLink to={`/signals/hits/${latestSignal.hitId}`}>
+            {describeLatestSignal(latestSignal, moments)}
+          </TextLink>
+        </FactRow>
       </FactList>
     </div>
   );
@@ -205,6 +223,7 @@ export function PhoneLead({ detail, onChanged }: PhoneLeadProps) {
             <ContactButtons detail={detail} />
           </div>
           <Values detail={detail} />
+          <LatestSignal lead={lead} />
           {columns
             .filter((column) => hasResult(detail, column))
             .map((column) => (

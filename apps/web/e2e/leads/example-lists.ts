@@ -114,6 +114,7 @@ export function makeHead(change: Partial<ListHead> = {}): ListHead {
     isLive: false,
     isEnrichmentAvailable: true,
     leadCount,
+    signalLeadCount: 0,
     build: null,
     columns: [...textColumns, emailColumn, phoneColumn],
     runBar: makeBar(),
@@ -161,13 +162,21 @@ export function answerShell(
 }
 
 export function answerList(head: ListHead, leads: readonly Lead[] = exampleLeads): Answers {
-  const { build, columns, leadCount: count, runBar } = head;
+  const { build, columns, leadCount: count, runBar, signalLeadCount } = head;
   return {
     ...answerShell(),
     [`GET /lists/${head.id}`]: { body: head },
     [`GET /lists/${head.id}/rows`]: { body: { leads, matchCount: leads.length } },
     [`GET /lists/${head.id}/live`]: {
-      body: { leads: [], leadCount: count, build, columns, runBar, usage: head.usage },
+      body: {
+        leads: [],
+        leadCount: count,
+        signalLeadCount,
+        build,
+        columns,
+        runBar,
+        usage: head.usage,
+      },
     },
   };
 }

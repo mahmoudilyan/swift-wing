@@ -308,7 +308,12 @@ test('a live list cannot be changed by hand', async ({ page, open }) => {
 });
 
 test('shows the people of a search as they are added', async ({ page, open }) => {
-  const build = { status: 'running', requestedCount: 500, addedCount: 150 } as const;
+  const build = {
+    status: 'running',
+    requestedCount: 500,
+    addedCount: 150,
+    companies: null,
+  } as const;
   const others = exampleLeads.slice(1);
   const before = makeHead({ build, leadCount: others.length, runBar: null });
   await open(answerList(before, others), listAddress);
@@ -326,7 +331,7 @@ test('a list waits for its first people instead of calling itself empty', async 
   page,
   open,
 }) => {
-  const build = { status: 'running', requestedCount: 40, addedCount: 0 } as const;
+  const build = { status: 'running', requestedCount: 40, addedCount: 0, companies: null } as const;
   await open(answerList(makeHead({ build, leadCount: 0, runBar: null }), []), listAddress);
   await expect(page.getByRole('heading', { name: 'Adding the first people' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'This list is empty' })).toHaveCount(0);

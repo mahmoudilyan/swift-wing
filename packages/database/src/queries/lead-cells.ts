@@ -2,6 +2,7 @@ import type { Lead, LeadCell } from '@swift-wing/shared';
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { attempts, enrichedCells, lookups, runCells } from '../schema/index.ts';
+import { listLatestSignals } from './latest-signals.ts';
 import { currentStatus } from './lead-filters.ts';
 import type { LiveColumn } from './lead-filters.ts';
 
@@ -138,16 +139,21 @@ const cellKey = (rowId: string, columnId: string | null) => `${rowId} ${String(c
 
 export async function describeLeads(
   database: Database,
-  { columns, rows }: { columns: readonly LiveColumn[]; rows: readonly NumberedRow[] },
+  {
+    columns,
+    rows,
+    sheetId,
+  }: { sheetId: string; columns: readonly LiveColumn[]; rows: readonly NumberedRow[] },
 ): Promise<Lead[]> {
   if (rows.length === 0) {
     return [];
   }
   const rowIds = rows.map(({ id }) => id);
-  const [heldCells, results, costs] = await Promise.all([
+  const [heldCells, results, costs, signals] = await Promise.all([
     listHeldCells(database, rowIds),
     listResults(database, rowIds),
     listRowCosts(database, rowIds),
+    listLatestSignals(database, { sheetId, rowIds }),
   ]);
   const triedByCell = Map.groupBy(await listTried(database, results), ({ rowId, runId }) =>
     cellKey(rowId, runId),
@@ -186,5 +192,6 @@ export async function describeLeads(
       }),
     ),
     costMicros: costByRow.get(id) ?? null,
+    latestSignal: signals.get(id) ?? null,
   }));
 }

@@ -94,6 +94,16 @@
   text-overflow: ellipsis;
 }
 
+.signal {
+  color: inherit;
+  text-decoration: none;
+}
+
+.signal:hover,
+.table td:focus .signal {
+  text-decoration: underline;
+}
+
 .more {
   position: absolute;
   top: calc((var(--sw-size-row) - 1.5rem) / 2);

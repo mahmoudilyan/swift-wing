@@ -24,8 +24,8 @@ function makePage(offset: number, limit: number, matchCount = 500): LeadPage {
 }
 
 function makeLive(change: Partial<LiveLeads> = {}): LiveLeads {
-  const { build, columns, leadCount, runBar, usage } = makeHead();
-  return { build, columns, leadCount, runBar, usage, leads: [], ...change };
+  const { build, columns, leadCount, runBar, signalLeadCount, usage } = makeHead();
+  return { build, columns, leadCount, runBar, signalLeadCount, usage, leads: [], ...change };
 }
 
 function openStore(change: Partial<ListApi> = {}, loaded = makeList()) {
