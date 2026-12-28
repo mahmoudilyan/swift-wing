@@ -13,6 +13,7 @@ const looks = {
   retrying: { icon: 'retry', words: 'Retrying' },
   capped: { icon: 'limit', words: 'Stopped at cap' },
   paused: { icon: 'pause', words: 'Paused' },
+  held: { icon: 'held', words: 'Held back' },
   ended: { icon: 'cross', words: 'Ended' },
 } as const satisfies Record<string, { icon: IconName; words: string }>;
 

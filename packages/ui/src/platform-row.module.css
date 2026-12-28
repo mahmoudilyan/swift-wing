@@ -1,4 +1,5 @@
 .root {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -51,6 +52,37 @@ label.body:has(:disabled) {
 
 .note[data-failed] {
   color: var(--sw-color-miss);
+}
+
+.action {
+  display: flex;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.action > :is(a, button, form, div) {
+  position: relative;
+  z-index: 1;
+}
+
+.root[data-locked] :is(.name, .logo) {
+  color: var(--sw-color-ink-soft);
+}
+
+.root[data-linked] {
+  margin: 0 calc(var(--sw-space-s) * -1);
+  padding-inline: var(--sw-space-s);
+  transition: var(--sw-transition);
+}
+
+@media (hover: hover) {
+  .root[data-linked]:hover {
+    background-color: var(--sw-state-hover);
+  }
+}
+
+.root[data-linked][data-selected] {
+  background-color: var(--sw-state-selected);
 }
 
 @media (max-width: 47.99em) {
