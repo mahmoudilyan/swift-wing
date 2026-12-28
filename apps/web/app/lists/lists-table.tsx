@@ -36,7 +36,7 @@ function ListRow({ list, loadedAt }: { list: ListEntry; loadedAt: string }) {
       <TableCell align="end">{formatNumber(leadCount)}</TableCell>
       <TableCell align="end">{emailCount === null ? '' : formatNumber(emailCount)}</TableCell>
       <TableCell>
-        <ListActivity activity={activity} />
+        <ListActivity activity={activity} source={list.source} />
       </TableCell>
       <TableCell look="note">
         <ChangedTime changedAt={changedAt} loadedAt={loadedAt} />

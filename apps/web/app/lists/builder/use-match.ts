@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
 import { askMatch } from './ask-match.ts';
 import type { MatchAnswer, MatchQuestion } from './ask-match.ts';
 import type { Match } from './describe-match.ts';
+import { useSettledAnswer } from './use-settled-answer.ts';
 
 const pauses = { people: 600, leads: 300 } as const;
 
@@ -11,62 +11,22 @@ export type MatchState =
   | { phase: 'idle' }
   | { phase: 'settled'; match: Match };
 
-type Settled = { key: string; answer: MatchAnswer };
+type Answered = { question: MatchQuestion; answer: MatchAnswer } | null;
 
 export function useMatch(question: MatchQuestion | null): {
   state: MatchState;
   askAgain: () => void;
 } {
-  const [settled, setSettled] = useState<Settled | null>(null);
-  const [latest, setLatest] = useState<{ source: string; match: Match } | null>(null);
-  const [round, setRound] = useState(0);
-  const asked = useRef<MatchQuestion | null>(question);
-  const key = question === null ? null : JSON.stringify([round, question]);
-
-  useEffect(() => {
-    asked.current = question;
+  const { askAgain, kept, settled } = useSettledAnswer(question, {
+    ask: askMatch,
+    failure: { problem: null },
+    isKept: (answer) => 'match' in answer,
+    pauseMs: pauses[question?.source ?? 'people'],
   });
-
-  useEffect(() => {
-    const current = asked.current;
-    if (key === null || current === null) {
-      return;
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      askMatch(current, controller.signal)
-        .catch((): MatchAnswer => ({ problem: null }))
-        .then((answer) => {
-          if (controller.signal.aborted) {
-            return;
-          }
-          setSettled({ key, answer });
-          if ('match' in answer) {
-            setLatest({ source: current.source, match: answer.match });
-          }
-        })
-        .catch(console.error);
-    }, pauses[current.source]);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [key]);
-
-  return {
-    state: readState({ key, latest, question, settled }),
-    askAgain: () => {
-      setRound((current) => current + 1);
-    },
-  };
+  return { state: readState({ kept, question, settled }), askAgain };
 }
 
-type Known = {
-  key: string | null;
-  latest: { source: string; match: Match } | null;
-  question: MatchQuestion | null;
-  settled: Settled | null;
-};
+type Known = { kept: Answered; question: MatchQuestion | null; settled: Answered };
 
 function readAnswer(answer: MatchAnswer): MatchState {
   if ('match' in answer) {
@@ -76,13 +36,16 @@ function readAnswer(answer: MatchAnswer): MatchState {
   return { phase: 'failed', message, ruleId };
 }
 
-function readState({ key, latest, question, settled }: Known): MatchState {
-  if (key === null || question === null) {
+function readState({ kept, question, settled }: Known): MatchState {
+  if (question === null) {
     return { phase: 'idle' };
   }
-  if (settled?.key === key) {
+  if (settled !== null) {
     return readAnswer(settled.answer);
   }
-  const isSameSource = latest?.source === question.source;
-  return { phase: 'counting', match: isSameSource ? latest.match : null };
+  const isSameSource = kept?.question.source === question.source;
+  return {
+    phase: 'counting',
+    match: isSameSource && 'match' in kept.answer ? kept.answer.match : null,
+  };
 }

@@ -1,11 +1,12 @@
 import type { Site } from '@swift-wing/shared';
 import { Button, CheckList, CheckRow, SettingPart } from '@swift-wing/ui';
-import { Form } from 'react-router';
+import { Form, Link } from 'react-router';
 import { describeAge } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
 import { listCheckViews } from './describe-check.ts';
 import type { CheckView } from './describe-check.ts';
 import classes from './websites.module.css';
+import { writeSettingsAddress } from './websites-page.ts';
 
 type CheckPartProps = {
   site: Site | null;
@@ -79,6 +80,13 @@ export function CheckPart({ isChecking, moments, origin, site }: CheckPartProps)
           {describeLast(site, { isChecking, moments })}
         </span>
       </Form>
+      {site !== null && (
+        <div>
+          <Button component={Link} to={writeSettingsAddress(site.id)}>
+            All settings
+          </Button>
+        </div>
+      )}
     </SettingPart>
   );
 }

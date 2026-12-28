@@ -89,10 +89,13 @@ test('tells what it left out, page by page', async () => {
   await saveCompanies(database, buildId, [...describeCompanies(1, 2), unread], { counts });
   await saveCompanies(database, buildId, describeCompanies(1, 2), { counts, isLast: true });
 
-  expect(await findListBuild(database, { workspaceId, sheetId: listId })).toEqual({
+  const build = await findListBuild(database, { workspaceId, sheetId: listId });
+  expect(Date.parse(build?.finishedAt ?? '')).not.toBeNaN();
+  expect(build).toEqual({
     status: 'finished',
     addedCount: 3,
     requestedCount: 50,
+    finishedAt: build?.finishedAt,
     companies: {
       checkedCount: 20,
       goneCount: 6,

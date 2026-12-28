@@ -124,7 +124,7 @@ export default function WebsiteScript({ actionData, loaderData }: Route.Componen
         message={
           isSaved ? (
             <Notice tone="plain" title="Saved">
-              The site follows within 5 minutes.
+              The site follows in a few minutes.
             </Notice>
           ) : (
             <RemovedMessage domains={sites.map(({ domain }) => domain)} />

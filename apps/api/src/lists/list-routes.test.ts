@@ -132,7 +132,13 @@ test('adds people to a list of its own, even while the workflows cannot be reach
   }
   expect(
     await findListBuild(database, { workspaceId: workspace.workspaceId, sheetId: id }),
-  ).toEqual({ status: 'running', addedCount: 0, requestedCount: 200, companies: null });
+  ).toEqual({
+    status: 'running',
+    addedCount: 0,
+    requestedCount: 200,
+    finishedAt: null,
+    companies: null,
+  });
   const stranger = await openWorkspace();
   expect(await stranger.send('POST', `/lists/${id}/people`, describeSearch())).toEqual(missing);
 });

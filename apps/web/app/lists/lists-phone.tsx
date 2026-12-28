@@ -14,7 +14,7 @@ export function PhoneLists({ lists }: { lists: readonly ListEntry[] }) {
           to={`/lists/${list.id}`}
           title={list.name}
           note={describeLeads(list)}
-          state={<ListActivity activity={list.activity} />}
+          state={<ListActivity activity={list.activity} source={list.source} />}
         />
       ))}
     </PhoneRows>

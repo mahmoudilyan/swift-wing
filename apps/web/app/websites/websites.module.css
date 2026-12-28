@@ -61,7 +61,7 @@
 
 .choice {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--sw-space-xs) var(--sw-space-l);
 }

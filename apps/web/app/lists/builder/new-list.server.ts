@@ -12,9 +12,10 @@ export function loadBuilder(args: LoaderFunctionArgs) {
 
 export async function createList(args: ActionFunctionArgs) {
   const into = args.url.searchParams.get('into');
+  const added = args.url.searchParams.get('source') === 'companies' ? 'companies' : 'people';
   const answer = await submitToApi(args, {
     failure: newListFailure,
-    path: into === null ? '/lists' : `/lists/${encodeURIComponent(into)}/people`,
+    path: into === null ? '/lists' : `/lists/${encodeURIComponent(into)}/${added}`,
     schema: createdSchema,
     init: forwardBody(args.request),
   });

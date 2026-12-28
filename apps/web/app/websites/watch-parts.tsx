@@ -41,7 +41,7 @@ export function SeenPart({ isAdmin, site }: PartProps) {
   return (
     <SettingPart
       title="What it sees"
-      note="It names companies. A person gets a name only when they give one."
+      note="A visit gets a name once somebody gives their work email. All others are only counted."
       width={720}
     >
       <div className={classes['choices']}>
