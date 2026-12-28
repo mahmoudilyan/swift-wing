@@ -6,6 +6,7 @@ import { signedInState } from './signed-in-state.ts';
 import { findWcagViolations } from './wcag-violations.ts';
 
 const newAddress = '/settings/website-script/new';
+const visitorEmail = 'sara@noor-trading.example';
 
 type Website = { domain: string; address: string; tag: string };
 
@@ -71,6 +72,11 @@ async function openVisit(
   return { context, messages, page };
 }
 
+async function sendForm(page: Page) {
+  await page.getByRole('textbox').fill(visitorEmail);
+  await page.getByRole('button', { name: 'Ask for a call' }).click();
+}
+
 async function expectFits(page: Page) {
   expect(await findWcagViolations(page)).toEqual([]);
   expect(await findOverflow(page)).toBe(0);
@@ -107,10 +113,9 @@ test('a site that does not answer fails its row, and a visit proves the code', a
   const visit = await openVisit(browser, website);
   await expect.poll(() => visit.messages.length).toBe(1);
   expect(visit.messages[0]).toMatch(/^204 .*"path":"\/pricing\?"/);
-  await visit.page.getByRole('textbox').fill('sara@noor-trading.example');
-  await visit.page.getByRole('button', { name: 'Ask for a call' }).click();
-  await expect.poll(() => visit.messages.join()).toContain('sara@noor-trading.example');
+  await sendForm(visit.page);
   await visit.context.close();
+  expect(visit.messages.join()).not.toContain(visitorEmail);
 
   await page.reload();
   await expect(rows.last()).toContainText('A visit came in');
@@ -146,7 +151,11 @@ test('nobody is watched against their will or on another domain', async ({
 
 test('the settings are saved, and the script follows them', async ({ browser, page, website }) => {
   await page.getByRole('link', { name: 'All settings' }).click();
-  await page.getByRole('checkbox', { name: 'The work email in a form somebody sends' }).uncheck();
+  const readsForms = page.getByRole('checkbox', {
+    name: 'The work email in a form somebody sends',
+  });
+  await expect(readsForms).not.toBeChecked();
+  await readsForms.check();
   await page.getByRole('combobox', { name: "People who haven't said yes to cookies" }).click();
   await page.getByRole('option', { name: 'Ask the banner on the site' }).click();
   await expect(page.getByRole('group', { name: 'Code for somebody who says yes' })).toBeVisible();
@@ -160,14 +169,14 @@ test('the settings are saved, and the script follows them', async ({ browser, pa
 
   await page.reload();
   await expect(page.getByText('/careers and below')).toBeVisible();
-  await expect(
-    page.getByRole('checkbox', { name: 'The work email in a form somebody sends' }),
-  ).not.toBeChecked();
+  await expect(readsForms).toBeChecked();
 
   const asked = await openVisit(browser, website);
   expect(asked.messages).toEqual([]);
   await asked.page.evaluate('window.swiftwing.allow()');
   await expect.poll(() => asked.messages.length).toBe(1);
+  await sendForm(asked.page);
+  await expect.poll(() => asked.messages.join()).toContain(visitorEmail);
   await asked.context.close();
 });
 
