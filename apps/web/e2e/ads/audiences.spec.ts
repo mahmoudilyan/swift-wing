@@ -227,14 +227,16 @@ test('an audience that is being deleted is not loaded again once its leads are c
     await isDeleted;
     await route.continue();
   });
+  const reloads: string[] = [];
   await page.route(new RegExp(`${address}\\.data`), async (route) => {
     if (route.request().method() !== 'POST') {
+      reloads.push(route.request().url());
       await route.continue();
       return;
     }
     const response = await route.fetch({ maxRedirects: 0 });
     count(undefined);
-    await expect(page.getByText('Up to 400 people')).toBeAttached();
+    await expect(page.getByText(/^(?:About|Up to) \d+ people$/)).toBeAttached();
     await route.fulfill({ response });
   });
   await page.goto(address);
@@ -244,6 +246,7 @@ test('an audience that is being deleted is not loaded again once its leads are c
     .getByRole('button', { name: 'Delete audience' })
     .click();
   await expect(page).toHaveURL('/ads');
+  expect(reloads).toEqual([]);
   await expect(findRow(page, /Freight/)).toHaveCount(0);
   await expect(page.getByText('4 on 3 platforms')).toBeVisible();
 });

@@ -37,7 +37,6 @@ const newPages = [
   '/settings/integrations/zapier',
   '/settings/website-script',
   '/settings/website-script/new',
-  `/settings/website-script/${siteId}`,
   '/signals',
   `/signals/${signalId}`,
   `/signals/hits/${hitId}`,
@@ -45,7 +44,6 @@ const newPages = [
   '/signals/new/form',
   '/signals/new/page',
   '/signals/new/tool',
-  '/signals/tracked',
 ];
 
 const opened = new Set(['/more', '/settings', ...newPages]);
@@ -66,14 +64,16 @@ for (const [name, size] of [
   ['a wide screen', wide],
   ['a phone', phone],
 ] as const) {
-  test(`every page about signals can be reached through links on ${name}`, async ({
-    open,
-    page,
-  }) => {
+  test(`every page about signals can be reached by clicking on ${name}`, async ({ open, page }) => {
     test.slow();
     await page.clock.setFixedTime(now);
     await page.setViewportSize(size);
     await open(answers, '/signals');
+    if (size === phone) {
+      await page.getByRole('button', { name: 'Search and filter' }).click();
+    }
+    await page.getByText('What you track').click();
+    await expect(page).toHaveURL('/signals/tracked');
     const found = new Set(await listLinks(page));
     for (const address of found) {
       if (opened.has(address)) {
@@ -85,5 +85,9 @@ for (const [name, size] of [
       }
     }
     expect(newPages.filter((address) => !found.has(address))).toEqual([]);
+
+    await page.goto('/settings/website-script');
+    await page.getByRole('button', { name: 'Check now: kestrel.example' }).click();
+    await expect(page).toHaveURL(`/settings/website-script/${siteId}`);
   });
 }
