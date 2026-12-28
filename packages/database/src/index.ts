@@ -459,3 +459,31 @@ export {
   saveInstallCheck,
 } from './queries/sites.ts';
 export type { CreatedSite } from './queries/sites.ts';
+export { recordHit } from './queries/signal-hits.ts';
+export type { NewHit, RecordedHit } from './queries/signal-hits.ts';
+export { recordVisitHits } from './queries/visit-hits.ts';
+export type { VisitHits } from './queries/visit-hits.ts';
+export {
+  claimSiteChecks,
+  purgeSiteChecks,
+  releaseSiteChecks,
+  saveSiteCheck,
+  seedSiteChecks,
+} from './queries/technology-checks.ts';
+export type { CheckClaim, DomainCheck } from './queries/technology-checks.ts';
+export { deliverNextChange } from './queries/technology-hits.ts';
+export type { DeliveredChange } from './queries/technology-hits.ts';
+export { purgeSignals } from './queries/purge-signals.ts';
+export {
+  changeTrackedSignal,
+  createTrackedSignal,
+  deleteTrackedSignal,
+  maximumSignals,
+  switchTrackedSignal,
+} from './queries/tracked-signals.ts';
+export type {
+  ChangedSignal,
+  CreatedSignal,
+  SignalReference,
+  SwitchedSignal,
+} from './queries/tracked-signals.ts';

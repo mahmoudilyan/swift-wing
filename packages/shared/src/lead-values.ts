@@ -51,7 +51,7 @@ export function readDomain(value: string) {
   return isDomain ? domain : undefined;
 }
 
-const sharedStoreHosts: readonly string[] = ['salla.sa'];
+export const sharedStoreHosts: readonly string[] = ['salla.sa'];
 
 export function readCompanyAddress(value: string) {
   const domain = readDomain(value);
