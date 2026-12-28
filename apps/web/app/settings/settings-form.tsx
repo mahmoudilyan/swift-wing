@@ -16,6 +16,7 @@ const emailNames: { key: keyof EmailChoices; name: string }[] = [
   { key: 'runPaused', name: 'A run pauses' },
   { key: 'failure', name: 'A workflow or an ad sync fails' },
   { key: 'lowCredits', name: 'Fewer than 1,000 credits are left' },
+  { key: 'firstVisit', name: 'A new website gets its first visit' },
 ];
 
 function toCredits(micros: number | null) {

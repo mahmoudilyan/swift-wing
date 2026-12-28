@@ -8,6 +8,7 @@ import {
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { collectCounters, siteEvents, sites, siteVisitors } from '../schema/index.ts';
+import { recordNotice } from './notices.ts';
 
 const secondMs = 1000;
 const minuteMs = 60 * secondMs;
@@ -315,8 +316,8 @@ async function saveVisitor(
     .where(isVisitor(visit));
 }
 
-async function markSiteSeen(transaction: Transaction, { at, siteId }: NewVisit) {
-  await transaction
+async function markSiteSeen(transaction: Transaction, { at, siteId, workspaceId }: NewVisit) {
+  const [seen] = await transaction
     .update(sites)
     .set({
       firstVisitAt: sql`coalesce(${sites.firstVisitAt}, ${sql.param(at, sites.firstVisitAt)})`,
@@ -330,7 +331,16 @@ async function markSiteSeen(transaction: Transaction, { at, siteId }: NewVisit) 
           lt(sites.lastVisitAt, new Date(at.getTime() - siteSeenEveryMs)),
         ),
       ),
-    );
+    )
+    .returning({ domain: sites.domain, firstVisitAt: sites.firstVisitAt });
+  if (seen?.firstVisitAt?.getTime() === at.getTime()) {
+    await recordNotice(transaction, {
+      ...{ workspaceId, kind: 'first_visit', key: `first-visit:${siteId}` },
+      subject: `The first visit to ${seen.domain} came in`,
+      text: `The code on ${seen.domain} works. Swiftwing counts its visits from now on.`,
+      path: `/settings/website-script?site=${siteId}`,
+    });
+  }
 }
 
 async function store(transaction: Transaction, request: NewVisit) {

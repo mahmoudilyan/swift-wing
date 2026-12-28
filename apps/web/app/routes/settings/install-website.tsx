@@ -22,13 +22,18 @@ export function meta() {
 }
 
 export async function loader(args: Route.LoaderArgs) {
-  const { appUrl, sites } = await loadFromApi(args, sitesRequest);
+  const { appUrl, emailsFirstVisit, sites } = await loadFromApi(args, sitesRequest);
   const site = sites.find(({ id }) => id === args.params.siteId);
   if (site === undefined) {
     throw redirect(websitesAddress);
   }
   return data(
-    { appUrl: appUrl ?? appOrigin ?? args.url.origin, loadedAt: Date.now(), site },
+    {
+      appUrl: appUrl ?? appOrigin ?? args.url.origin,
+      emailsFirstVisit,
+      loadedAt: Date.now(),
+      site,
+    },
     { headers: { 'cache-control': 'no-store' } },
   );
 }
@@ -47,7 +52,7 @@ export function clientAction({ serverAction }: Route.ClientActionArgs) {
 }
 
 export default function InstallWebsite({ actionData, loaderData }: Route.ComponentProps) {
-  const { appUrl, loadedAt, site } = loaderData;
+  const { appUrl, emailsFirstVisit, loadedAt, site } = loaderData;
   const moments = useMoments(loadedAt);
   const isChecking = useNavigation().formMethod === 'POST';
   const error = isChecking ? undefined : actionData?.error;
@@ -72,6 +77,7 @@ export default function InstallWebsite({ actionData, loaderData }: Route.Compone
           origin={new URL(appUrl).origin}
           moments={moments}
           isChecking={isChecking}
+          emailsFirstVisit={emailsFirstVisit}
         />
       </SettingsParts>
     </SettingsPage>

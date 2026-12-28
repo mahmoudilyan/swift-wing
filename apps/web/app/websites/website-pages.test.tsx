@@ -86,6 +86,23 @@ test('the first row turns while the site is checked', () => {
   ).not.toBeNull();
 });
 
+test('the page promises an email only when one is sent', () => {
+  const check = (site: Site, isChecking: boolean, emailsFirstVisit: boolean) => {
+    show(<CheckPart {...{ emailsFirstVisit, isChecking, moments, origin: appUrl, site }} />);
+    const words = screen.getByRole('status').textContent;
+    cleanup();
+    return words;
+  };
+  const leave = 'You can leave this page.';
+  const byEmail = 'An email tells you when the first visit comes in.';
+  const byItself = 'The first visit shows up here by itself.';
+  expect(check(newSiteExample, false, true)).toBe(byEmail);
+  expect(check(newSiteExample, true, true)).toBe(`${leave} ${byEmail}`);
+  expect(check(newSiteExample, false, false)).toBe(byItself);
+  expect(check(newSiteExample, true, false)).toBe(`${leave} ${byItself}`);
+  expect(check(siteExample, true, true)).toBe(leave);
+});
+
 test('a failed row opens its help and stops the rows below', () => {
   showCheck({ ...newSiteExample, check: writeCheck('load', 'script_blocked') });
   expect(screen.getByText("The browser can't load it")).toBeDefined();

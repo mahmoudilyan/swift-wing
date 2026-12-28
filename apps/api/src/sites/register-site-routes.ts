@@ -3,6 +3,7 @@ import {
   changeSite,
   createSite,
   deleteSite,
+  findSettings,
   listSites,
   saveInstallCheck,
 } from '@swift-wing/database';
@@ -22,6 +23,7 @@ export type SiteOptions = {
   appUrl: string | undefined;
   database: Database;
   fetchPage?: FetchPage | undefined;
+  isEmailSetUp: boolean;
   now: () => Date;
   requireWorkspace: RequireWorkspace;
 };
@@ -32,7 +34,14 @@ const sameCheckMs = 5000;
 
 export function registerSiteRoutes(
   server: FastifyInstance,
-  { appUrl, database, fetchPage = fetchPublicPage, now, requireWorkspace }: SiteOptions,
+  {
+    appUrl,
+    database,
+    fetchPage = fetchPublicPage,
+    isEmailSetUp,
+    now,
+    requireWorkspace,
+  }: SiteOptions,
 ) {
   async function readSite(request: FastifyRequest) {
     const { siteId } = requireParameters(siteParameter, request, noSite);
@@ -41,11 +50,17 @@ export function registerSiteRoutes(
 
   server.get('/sites', async (request, reply): Promise<Sites> => {
     const workspaceId = await requireWorkspace(request);
+    const clerkUserId = requireUser(request);
     reply.header('cache-control', 'no-store');
+    const [sites, settings] = await Promise.all([
+      listSites(database, { workspaceId, at: now() }),
+      findSettings(database, { workspaceId, clerkUserId }),
+    ]);
     return {
       isAdmin: isAdmin(request),
       appUrl: appUrl ?? null,
-      sites: await listSites(database, { workspaceId, at: now() }),
+      emailsFirstVisit: isEmailSetUp && settings?.emails.firstVisit === true,
+      sites,
     };
   });
 

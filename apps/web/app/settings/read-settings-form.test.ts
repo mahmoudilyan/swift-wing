@@ -17,7 +17,13 @@ test('reads limits as micros, and every email that is not chosen as off', () => 
   ).toEqual({
     change: {
       workspace: { name: 'Kestrel', runLimitMicros: 300_000, leadLimitMicros: 20_000 },
-      emails: { runFinished: false, runPaused: true, failure: false, lowCredits: false },
+      emails: {
+        runFinished: false,
+        runPaused: true,
+        failure: false,
+        lowCredits: false,
+        firstVisit: false,
+      },
     },
   });
 });
@@ -32,7 +38,13 @@ test('an empty limit for one lead means no limit', () => {
 
 test('a member sends only the emails', () => {
   expect(readSettingsForm(createForm({ hasEmails: 'true', name: 'Taken over' })).change).toEqual({
-    emails: { runFinished: false, runPaused: false, failure: false, lowCredits: false },
+    emails: {
+      runFinished: false,
+      runPaused: false,
+      failure: false,
+      lowCredits: false,
+      firstVisit: false,
+    },
   });
 });
 

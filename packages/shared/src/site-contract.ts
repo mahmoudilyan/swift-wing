@@ -77,6 +77,7 @@ export type Site = z.output<typeof siteSchema>;
 export const sitesSchema = z.object({
   isAdmin: z.boolean(),
   appUrl: z.string().nullable(),
+  emailsFirstVisit: z.boolean(),
   sites: z.array(siteSchema),
 });
 export type Sites = z.output<typeof sitesSchema>;

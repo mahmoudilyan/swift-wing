@@ -25,7 +25,13 @@ const returnTo = '/settings/integrations';
 const open = { stranger: 200 };
 const admin = { ...open, isAdminOnly: true } as const;
 const isPublic = { needsNoWorkspace: true, isPublic: true } as const;
-const choices = { runFinished: true, runPaused: true, failure: true, lowCredits: true };
+const choices = {
+  runFinished: true,
+  runPaused: true,
+  failure: true,
+  lowCredits: true,
+  firstVisit: true,
+};
 const fields = [
   { index: 0, target: { kind: 'field', field: 'name' } },
   { index: 1, target: { kind: 'field', field: 'company' } },

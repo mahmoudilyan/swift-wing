@@ -19,6 +19,7 @@ import {
 } from '../src/index.ts';
 import {
   collectCounters,
+  notices,
   siteEvents,
   siteOtherHosts,
   sites,
@@ -102,6 +103,30 @@ test('stores a page view once, however often it is repeated', async () => {
   ]);
   expect(await send([event], after(dayMs))).toBe('nothing_new');
   expect(await readVisitor()).toMatchObject({ lastSeenAt: start, pendingSince: null });
+});
+
+test('the first page view of a website is worth one email, and no later one', async () => {
+  const { siteId, send, workspaceId } = await openSite();
+  const listNotices = () =>
+    database.select().from(notices).where(eq(notices.workspaceId, workspaceId));
+  await send([form('sara@noor.example')]);
+  expect(await listNotices()).toEqual([]);
+
+  await Promise.all(
+    Array.from({ length: 5 }, (_, index) =>
+      send([view('/', after(index))], after(index), randomUUID()),
+    ),
+  );
+  await send([view('/', after(dayMs))], after(dayMs));
+
+  expect(await listNotices()).toMatchObject([
+    {
+      kind: 'first_visit',
+      subject: 'The first visit to acme.example came in',
+      text: 'The code on acme.example works. Swiftwing counts its visits from now on.',
+      path: `/settings/website-script?site=${siteId}`,
+    },
+  ]);
 });
 
 test('an event ID that another visitor used stores nothing and leaves no visitor', async () => {

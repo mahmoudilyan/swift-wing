@@ -99,6 +99,13 @@
       "when": 1798486146065,
       "tag": "0013_signals",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798496456933,
+      "tag": "0014_first-visit-email",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,7 @@ type CheckPartProps = {
   origin: string;
   moments: Moments;
   isChecking: boolean;
+  emailsFirstVisit?: boolean;
 };
 
 function describeButton(site: Site | null, isChecking: boolean) {
@@ -22,18 +23,27 @@ function describeButton(site: Site | null, isChecking: boolean) {
   return (site?.check ?? null) === null ? 'Check the site' : 'Check again';
 }
 
-function describeLast(
-  site: Site | null,
-  { isChecking, moments }: Pick<CheckPartProps, 'isChecking' | 'moments'>,
+function describeFirstVisit(
+  { firstVisitAt }: Site,
+  { emailsFirstVisit = false }: Pick<CheckPartProps, 'emailsFirstVisit'>,
 ) {
+  if (firstVisitAt !== null) {
+    return '';
+  }
+  return emailsFirstVisit
+    ? 'An email tells you when the first visit comes in.'
+    : 'The first visit shows up here by itself.';
+}
+
+function describeLast({ isChecking, moments, site, ...choice }: Omit<CheckPartProps, 'origin'>) {
   if (site === null) {
     return 'Name your website first.';
   }
   if (isChecking) {
-    return 'You can leave this page. The first visit shows up here.';
+    return `You can leave this page. ${describeFirstVisit(site, choice)}`.trim();
   }
   if (site.check === null) {
-    return 'The first visit shows up here by itself.';
+    return describeFirstVisit(site, choice);
   }
   const age = describeAge(site.check.checkedAt, moments);
   return `Last checked ${age.charAt(0).toLowerCase()}${age.slice(1)}.`;
@@ -53,7 +63,8 @@ function VisitAction({ site, view: { state, step } }: VisitActionProps) {
   );
 }
 
-export function CheckPart({ isChecking, moments, origin, site }: CheckPartProps) {
+export function CheckPart({ origin, ...facts }: CheckPartProps) {
+  const { isChecking, moments, site } = facts;
   return (
     <SettingPart
       title="3. Check it"
@@ -77,7 +88,7 @@ export function CheckPart({ isChecking, moments, origin, site }: CheckPartProps)
           {describeButton(site, isChecking)}
         </Button>
         <span role="status" className={classes['quiet']}>
-          {describeLast(site, { isChecking, moments })}
+          {describeLast(facts)}
         </span>
       </Form>
       {site !== null && (

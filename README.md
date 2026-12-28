@@ -88,7 +88,7 @@ Only Clerk, Postgres and Temporal are required. Swiftwing hides or explains what
 | -------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | [treg](https://treg.to)    | Finding people, emails, phone numbers and company details | Import, edit, filter and export lists, and build workflows. The sample mode makes up the rest.          |
 | Stripe                     | Selling plans and credits                                 | Nothing about paying is shown. Every workspace gets its monthly allowance.                              |
-| A mail server (SMTP)       | Emails about failures, credits and invoices               | No email is sent. Problems are shown only on the pages they concern.                                    |
+| A mail server (SMTP)       | Emails about failures, credits and first website visits   | No email is sent. Problems are shown only on the pages they concern.                                    |
 | LinkedIn, Meta, Google Ads | Ad audiences                                              | The platform is shown as not set up on this server.                                                     |
 | HubSpot, Slack             | Workflow steps that send leads there                      | The step is shown as not set up on this server. Webhooks work without any platform, with a signing key. |
 

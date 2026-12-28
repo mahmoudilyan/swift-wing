@@ -72,7 +72,13 @@ test('is sent to the people who chose its kind, and to each of them once', async
   const { workspaceId } = created;
   await recordNotice(database, created);
   const clerkUserIds = ['user_default', 'user_off', 'user_all'];
-  const emails = { runFinished: true, runPaused: true, failure: true, lowCredits: true };
+  const emails = {
+    runFinished: true,
+    runPaused: true,
+    failure: true,
+    lowCredits: true,
+    firstVisit: true,
+  };
   await saveSettings(database, {
     workspaceId,
     clerkUserId: 'user_off',
@@ -88,6 +94,7 @@ test('is sent to the people who chose its kind, and to each of them once', async
   expect(await read('run_paused')).toEqual(['user_default', 'user_all']);
   expect(await read('run_finished')).toEqual(['user_off', 'user_all']);
   expect(await read('low_credits')).toEqual(clerkUserIds);
+  expect(await read('first_visit')).toEqual(clerkUserIds);
 
   await markEmailSent(database, { noticeId, clerkUserId: 'user_default', at: new Date() });
   await markEmailSent(database, { noticeId, clerkUserId: 'user_default', at: new Date() });

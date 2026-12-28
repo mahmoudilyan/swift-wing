@@ -10,6 +10,7 @@ export const defaultEmailChoices: EmailChoices = {
   runPaused: true,
   failure: true,
   lowCredits: true,
+  firstVisit: true,
 };
 
 const choiceColumns = {
@@ -17,6 +18,7 @@ const choiceColumns = {
   runPaused: emailChoices.runPaused,
   failure: emailChoices.failure,
   lowCredits: emailChoices.lowCredits,
+  firstVisit: emailChoices.firstVisit,
 };
 
 export async function findSettings(
