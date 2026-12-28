@@ -177,7 +177,10 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     ['POST /workflows/:workflowId/steps/:stepId/send-again', { owner: 202, body: { version: 1 } }],
     [
       'POST /workflows/:workflowId/starts',
-      { owner: 202, body: { requestId, sheetId: listId, rowIds: [rowId] } },
+      {
+        owner: 202,
+        body: { requestId, sheetId: listId, selection: { kind: 'rows', rowIds: [rowId] } },
+      },
     ],
     [
       'POST /workflow-tests',
@@ -277,11 +280,11 @@ export function openMixedCases(owner: Tenant, stranger: Tenant): RouteCase[] {
     }),
     own('POST /workflows/:workflowId/starts', {
       stranger: 202,
-      body: { requestId, sheetId: ownListId, rowIds: [rowId] },
+      body: { requestId, sheetId: ownListId, selection: { kind: 'rows', rowIds: [rowId] } },
     }),
     own('POST /workflows/:workflowId/starts', {
       stranger: 202,
-      body: { requestId, sheetId: listId, rowIds: [rowId] },
+      body: { requestId, sheetId: listId, selection: { kind: 'rows', rowIds: [rowId] } },
     }),
     own('PUT /workflows/:workflowId', { stranger: 422, body: { baseVersion: 1, definition } }),
     own('POST /workflows', {

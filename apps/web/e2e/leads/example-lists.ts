@@ -23,10 +23,10 @@ const phoneColumnId = idOf(2, 5);
 export const ruthId = idOf(1, 5);
 
 const allowanceMicros = 10_000_000;
-const usage = { spentMicros: 5_653_000, allowanceMicros };
+export const usage = { spentMicros: 5_653_000, allowanceMicros };
 export const usedUp = { spentMicros: allowanceMicros, allowanceMicros };
 
-function makeColumn(key: number, change: Partial<ListColumn>): ListColumn {
+export function makeColumn(key: number, change: Partial<ListColumn>): ListColumn {
   return {
     id: idOf(2, key),
     key,

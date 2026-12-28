@@ -98,7 +98,7 @@ const everybody = { reached: 120, yes: 0, no: 0, failed: 0 };
 const yes = { ...everybody, reached: 96 };
 const no = { ...everybody, reached: 24 };
 
-const statistics: WorkflowStatistics = {
+export const statistics: WorkflowStatistics = {
   started: 120,
   finished: 120,
   creditMicros: 897_000,
