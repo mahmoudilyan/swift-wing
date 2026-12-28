@@ -49,16 +49,19 @@ export function registerCollectRoutes(server: FastifyInstance, { database, now }
     );
     done();
   });
-  server.get(
-    '/site-scripts/:publicKey',
-    { logLevel: 'error' },
-    async (request): Promise<SiteScriptSettings> => {
-      const key = keySchema.safeParse(request.params).data?.publicKey;
-      const site = key === undefined ? undefined : await findCollectingSite(database, key);
-      if (site === undefined) {
-        throw new HttpError(404, 'This website does not exist.');
-      }
-      return siteScriptSettingsSchema.parse(site);
-    },
-  );
+  server.register((scripts, _options, done) => {
+    scripts.get(
+      '/site-scripts/:publicKey',
+      { logLevel: 'error' },
+      async (request): Promise<SiteScriptSettings> => {
+        const key = keySchema.safeParse(request.params).data?.publicKey;
+        const site = key === undefined ? undefined : await findCollectingSite(database, key);
+        if (site === undefined) {
+          throw new HttpError(404, 'This website does not exist.');
+        }
+        return siteScriptSettingsSchema.parse(site);
+      },
+    );
+    done();
+  });
 }
