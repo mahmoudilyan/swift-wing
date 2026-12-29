@@ -254,28 +254,48 @@ function ChangeField({ form: { change, draft } }: { form: SignalForm }) {
   );
 }
 
-export function CountsWhen({ form, moments }: FieldsProps) {
-  const { kind } = form.draft;
+function KindFields({ form, moments }: FieldsProps) {
+  switch (form.draft.kind) {
+    case 'page_viewed':
+      return (
+        <>
+          <SiteField form={form} moments={moments} />
+          <PathField form={form} />
+          <TimesField form={form} />
+        </>
+      );
+    case 'form_sent':
+      return (
+        <>
+          <SiteField form={form} moments={moments} />
+          <PathField form={form} />
+        </>
+      );
+    case 'technology_changed':
+      return (
+        <>
+          <WatchedListField form={form} />
+          <ToolsField form={form} />
+          <ChangeField form={form} />
+        </>
+      );
+    case 'job_posted':
+    case 'funding_raised':
+      return <WatchedListField form={form} />;
+    case 'meeting':
+      return null;
+  }
+}
+
+export function CountsWhen(props: FieldsProps) {
   return (
     <>
       <FormPart title="It counts when">
         <div className={classes['rules']}>
-          {kind === 'technology_changed' ? (
-            <>
-              <WatchedListField form={form} />
-              <ToolsField form={form} />
-              <ChangeField form={form} />
-            </>
-          ) : (
-            <>
-              <SiteField form={form} moments={moments} />
-              <PathField form={form} />
-              {kind === 'page_viewed' && <TimesField form={form} />}
-            </>
-          )}
+          <KindFields {...props} />
         </div>
       </FormPart>
-      <ReadFormsField form={form} />
+      <ReadFormsField form={props.form} />
     </>
   );
 }

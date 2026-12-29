@@ -1,4 +1,9 @@
-import { purgeSignals, purgeSiteChecks, purgeSiteNetworks } from '@swift-wing/database';
+import {
+  purgeSignals,
+  purgeSiteChecks,
+  purgeSiteNetworks,
+  purgeSourceCalls,
+} from '@swift-wing/database';
 import { createCheckWebsites } from '../signals/check-websites.ts';
 import { createRecordVisits } from '../signals/record-visits.ts';
 import type { AreaActivities, AreaContext, Job } from './area-activities.ts';
@@ -10,6 +15,7 @@ function createPurge({ database, now }: AreaContext): Record<string, Job> {
   return {
     async purgeSignals() {
       await purgeSignals(database, { deletedBefore: daysAgo(30), hitsBefore: daysAgo(365) });
+      await purgeSourceCalls(database, { before: daysAgo(90) });
     },
     async purgeSiteChecks() {
       await purgeSiteChecks(database, { checksBefore: daysAgo(30), changesBefore: daysAgo(90) });

@@ -29,7 +29,7 @@ it('tells Slack and a webhook what happened, once', async () => {
     ...{ ...owner, findProblems: () => [] },
     signal: {
       ...{ requestId: signalId, name: 'Contact form', sheetId, actions: [] },
-      ...{ restDays: 7, mostPerDay: 50, leaveOutSheetIds: [] },
+      ...{ restDays: 7, mostPerDay: 50, creditsPerMonth: null, leaveOutSheetIds: [] },
       settings: { kind: 'form_sent', siteId, pathContains: '' },
     },
   });

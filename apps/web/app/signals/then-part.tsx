@@ -1,4 +1,4 @@
-import { platformLabels, signalActionTypes } from '@swift-wing/shared';
+import { platformLabels, signalActionTypes, signalWatches } from '@swift-wing/shared';
 import type { SignalActionType } from '@swift-wing/shared';
 import { ActionRow, AmountField, Button, SelectField, TextField } from '@swift-wing/ui';
 import { Link } from 'react-router';
@@ -181,7 +181,7 @@ export function ThenPart(props: ThenPartProps) {
   const { change, draft, errors } = form;
   return (
     <FormPart title="Then">
-      {draft.kind !== 'technology_changed' && <ReceiverField form={form} />}
+      {signalWatches[draft.kind] !== 'list' && <ReceiverField form={form} />}
       <div>
         {signalActionTypes.map((type) => (
           <ActionField key={type} {...props} type={type} />

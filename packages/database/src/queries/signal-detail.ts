@@ -185,7 +185,7 @@ export async function findSignalHit(
   const isShown = found.state !== 'held' && found.state !== 'watching';
   return {
     ...visited,
-    ...{ about, creditMicros },
+    ...{ about, creditMicros: creditMicros + found.hit.creditMicros },
     hit: describeFoundHit(found, steps),
     steps: isShown
       ? [...Map.groupBy(steps, ({ enrollmentId }) => enrollmentId).values()].flatMap(

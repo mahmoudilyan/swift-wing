@@ -48,6 +48,14 @@
   background-color: var(--sw-color-sky-mid);
 }
 
+.companies {
+  background-color: var(--sw-color-match);
+}
+
+.signals {
+  background-color: var(--sw-color-dusk-deeper);
+}
+
 .key {
   display: flex;
   flex-wrap: wrap;

@@ -3,7 +3,9 @@ import {
   createTrackedList,
   emptyFeed,
   freshOptions,
+  hiringTracked,
   shutOutPreview,
+  stoppedTracked,
   writeId,
   writeMoment,
 } from '../../tests/signal-example.ts';
@@ -66,6 +68,18 @@ const screens: Screen[] = [
     address: '/signals/tracked',
     shows: 'You track nothing yet',
     answers: { 'GET /signals/tracked': { body: createTrackedList([]) } },
+  },
+  {
+    name: 'paid signals that stopped',
+    address: '/signals/tracked',
+    shows: 'Stopped at 100 credits',
+    answers: { 'GET /signals/tracked': { body: createTrackedList(stoppedTracked) } },
+  },
+  {
+    name: 'a paid signal with its price and limit',
+    address: `/signals/${hiringTracked.id}`,
+    shows: 'Credits a month',
+    answers: { 'GET /signals/tracked': { body: createTrackedList(stoppedTracked) } },
   },
   { name: 'choosing a signal', address: '/signals/new', shows: 'New signal' },
   {

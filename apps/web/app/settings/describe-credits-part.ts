@@ -44,9 +44,21 @@ export function describeUsed({ left, total, used }: Credits) {
       };
 }
 
-export function measureCredits({ lookups, search, total, used }: Credits) {
-  const whole = Math.max(total ?? 0, used, 1);
-  return { lookups: lookups / whole, search: search / whole };
+const creditParts = [
+  { part: 'lookups', label: 'Lookups' },
+  { part: 'search', label: 'People from search' },
+  { part: 'companies', label: 'Company lists' },
+  { part: 'signals', label: 'Signals' },
+] as const;
+
+export function listCreditParts(credits: Credits) {
+  const whole = Math.max(credits.total ?? 0, credits.used, 1);
+  return creditParts.map(({ label, part }) => ({
+    part,
+    label,
+    credits: credits[part],
+    share: credits[part] / whole,
+  }));
 }
 
 export function describeCreditCount(credits: number) {

@@ -1,9 +1,4 @@
-import {
-  formatCredits,
-  signalKindLabels,
-  signalKinds,
-  trackedSignalsSchema,
-} from '@swift-wing/shared';
+import { formatCredits, signalKindLabels, trackedSignalsSchema } from '@swift-wing/shared';
 import type { TrackedSignals } from '@swift-wing/shared';
 import { Button, ChoiceRow, EmptyState, Notice, SearchField, VisuallyHidden } from '@swift-wing/ui';
 import { useState } from 'react';
@@ -25,6 +20,7 @@ import {
 import classes from './signals.module.css';
 import { TrackedRows } from './tracked-rows.tsx';
 import {
+  listKindChoices,
   matchesTrackedFilter,
   pickTracked,
   toggleTrackedFilter,
@@ -59,7 +55,9 @@ function TrackedFilterMenu({ filters, onChange, signals }: FilterMenuProps) {
   return (
     <FilterPopover count={filters.length}>
       <FilterGroup title="Signal">
-        {signalKinds.map((kind) => renderChoice(kind, signalKindLabels[kind]))}
+        {listKindChoices(signals, filters).map((kind) =>
+          renderChoice(kind, signalKindLabels[kind]),
+        )}
       </FilterGroup>
       <FilterGroup title="State">
         {trackedStates.map((state) => renderChoice(state, trackedStateLabels[state]))}

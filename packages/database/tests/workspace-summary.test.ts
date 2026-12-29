@@ -23,6 +23,8 @@ test('describes the name, the money of the month and the active runs', async () 
     monthlyMicros: null,
     boughtMicros: 0,
     searchSpentMicros: 0,
+    companySpentMicros: 0,
+    signalSpentMicros: 0,
   });
 });
 

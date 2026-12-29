@@ -16,6 +16,7 @@ async function purge(days: number) {
     environment: {},
     log: () => undefined,
     now: () => new Date(at.getTime() + days * dayMs),
+    signalDailyLimitMicros: 0,
     signalWithStart: () => Promise.resolve(true),
   });
   for (const job of Object.values({ ...maintenance, ...jobs })) {

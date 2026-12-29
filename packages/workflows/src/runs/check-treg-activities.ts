@@ -1,6 +1,10 @@
-import { sumLookupCosts, sumSearchCosts } from '@swift-wing/database';
+import { sumLookupCosts, sumSearchCosts, sumSourceCosts } from '@swift-wing/database';
 import { lookupEndpointIds } from '@swift-wing/enrichment';
-import { findPriceProblems, findSpendDifferences } from '@swift-wing/enrichment/treg';
+import {
+  findPriceProblems,
+  findSpendDifferences,
+  signalChecksTag,
+} from '@swift-wing/enrichment/treg';
 import type { Job } from '../areas/area-activities.ts';
 import type { LookupContext } from './lookup-context.ts';
 
@@ -21,11 +25,12 @@ export function createSpendCheck({ database, log, now, source }: LookupContext):
       log('warn', 'The spending at treg could not be read', { day });
       return;
     }
-    const [lookups, searches] = await Promise.all([
+    const [lookups, searches, checkMicros] = await Promise.all([
       sumLookupCosts(database, { from, to }),
       sumSearchCosts(database, { from, to }),
+      sumSourceCosts(database, { from, to }),
     ]);
-    const recorded = new Map<string, number>();
+    const recorded = new Map([[signalChecksTag, checkMicros]]);
     for (const { micros, workspaceId } of [...lookups, ...searches]) {
       recorded.set(workspaceId, (recorded.get(workspaceId) ?? 0) + micros);
     }

@@ -16,6 +16,7 @@ export type AreaContext = {
   environment: NodeJS.ProcessEnv;
   log: Log;
   now: () => Date;
+  signalDailyLimitMicros: number;
   signalWithStart: SignalWithStart;
 };
 

@@ -94,6 +94,8 @@ test('refuses a frozen month that is negative or does not start on the first', a
   await expectRefusal(save({ month: '2026-12-31' }), 'credit_months_month');
   await expectRefusal(save({ monthlyMicros: -1 }), 'credit_months_money');
   await expectRefusal(save({ searchSpentMicros: -1 }), 'credit_months_money');
+  await expectRefusal(save({ companySpentMicros: -1 }), 'credit_months_money');
+  await expectRefusal(save({ signalSpentMicros: -1 }), 'credit_months_money');
 });
 
 test('ties a Stripe customer to one workspace', async () => {

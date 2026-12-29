@@ -10,6 +10,8 @@ import {
   exampleNow,
   exampleTracked,
   freshOptions,
+  fundingTracked,
+  hiringTracked,
   listId,
   shutOutPreview,
   siteId,
@@ -152,11 +154,42 @@ test('a page signal counts the last 30 days and is saved once', async () => {
         },
         restDays: 7,
         mostPerDay: 50,
+        creditsPerMonth: null,
         leaveOutSheetIds: [],
         actions: [{ type: 'find_email' }],
       },
     },
   ]);
+});
+
+test('a paid signal shows its price and its limit, and saves the limit', async () => {
+  const sent = answerWith({ save: {} });
+  await show(`/signals/${hiringTracked.id}`, { signal: hiringTracked });
+  const cost = within(screen.getByRole('region', { name: 'What it costs' }));
+  expect(cost.getByText('Each job post')).toBeDefined();
+  expect(cost.getByText('1 credit')).toBeDefined();
+  expect(cost.getByText('100 credits')).toBeDefined();
+  type('Credits a month', '');
+  press('Save');
+  expect(await screen.findByText('Enter 1 to 100,000 credits.')).toBeDefined();
+  expect(cost.queryByText('100 credits')).toBeNull();
+  type('Credits a month', '250');
+  expect(cost.getByText('250 credits')).toBeDefined();
+  press('Save');
+  expect(await screen.findByRole('heading', { name: 'What you track' })).toBeDefined();
+  expect(sent).toMatchObject([{ intent: 'save', signal: { creditsPerMonth: 250 } }]);
+});
+
+test('a round has its own price, and a free signal has neither price nor limit', async () => {
+  answerWith({ preview: { value: createPreview() } });
+  await show(`/signals/${fundingTracked.id}`, { signal: fundingTracked });
+  expect(screen.getByText('Each round')).toBeDefined();
+  expect(screen.getByText('10 credits')).toBeDefined();
+  expect(screen.getByRole('heading', { name: 'It starts with the next round' })).toBeDefined();
+  cleanup();
+  await show(`/signals/${writeId(201)}`);
+  expect(screen.queryByLabelText('Credits a month')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'What it costs' })).toBeNull();
 });
 
 test('what is missing is said beside its field, and nothing is sent', async () => {

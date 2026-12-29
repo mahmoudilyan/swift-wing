@@ -1,13 +1,17 @@
+import { offeredSignalKinds, signalKinds } from '@swift-wing/shared';
 import type { SignalCheck } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import { createHit, exampleNow, writeMoment } from '../../tests/signal-example.ts';
 import {
   describeActions,
   describeCheck,
+  describePrice,
   describeRow,
   describeUsual,
   describeWhen,
   findFix,
+  findKind,
+  signalKindPlaces,
 } from './describe-signals.ts';
 
 const moments = { now: new Date(exampleNow), timeZone: 'UTC' };
@@ -63,6 +67,11 @@ test('every state of the last check has its words', () => {
     { state: 'live', lastVisitAt },
     { state: 'checking', done: 640, total: 2100 },
     { state: 'checked', at: writeMoment(200) },
+    { state: 'limit_reached', credits: 100 },
+    { state: 'limit_reached', credits: 1 },
+    { state: 'no_credits' },
+    { state: 'watching', checkedAt: null },
+    { state: 'watching', checkedAt: writeMoment(200) },
   ];
   expect(
     checks.map((check) => {
@@ -80,7 +89,28 @@ test('every state of the last check has its words', () => {
     'done: Live, 2 minutes ago',
     'running: Checking 640 of 2,100',
     'done: Today, 08:40',
+    'capped: Stopped at 100 credits',
+    'capped: Stopped at 1 credit',
+    'capped: Stopped, no credits left',
+    'queued: Waits for the first check',
+    'done: Today, 08:40',
   ]);
+});
+
+test('each kind says what one signal costs', () => {
+  expect(signalKinds.map(describePrice)).toEqual([
+    ...['No credits', 'No credits', 'No credits'],
+    ...['1 credit a job post', '10 credits a round', 'No credits'],
+  ]);
+});
+
+test('only a kind that is offered has a page to make one', () => {
+  expect(['page', 'form', 'tool'].map(findKind)).toEqual([...offeredSignalKinds]);
+  const hidden = signalKinds.filter((kind) => !offeredSignalKinds.includes(kind));
+  expect(hidden.map((kind) => findKind(signalKindPlaces[kind].slug))).toEqual(
+    hidden.map(() => undefined),
+  );
+  expect(new Set(signalKinds.map((kind) => signalKindPlaces[kind].slug)).size).toBe(6);
 });
 
 test('the actions read as one line', () => {

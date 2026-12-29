@@ -278,7 +278,7 @@ test('a plan paid after bought credits were used gives those credits back for la
     const usage = { workspaceId, month: '2026-12-01' };
     await reserveSearchCredits(transaction, { ...usage, micros: 3_000_000 });
     await settleSearchCredits(transaction, {
-      ...usage,
+      ...{ ...usage, kind: 'people' },
       releasedMicros: 3_000_000,
       spentMicros: 3_000_000,
     });

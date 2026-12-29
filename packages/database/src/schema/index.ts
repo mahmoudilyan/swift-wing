@@ -8,6 +8,7 @@ export * from './lead.ts';
 export * from './list-build.ts';
 export * from './run.ts';
 export * from './sheet.ts';
+export * from './signal-schedule.ts';
 export * from './site.ts';
 export * from './technology.ts';
 export * from './tracked-signal.ts';

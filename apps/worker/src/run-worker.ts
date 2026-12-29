@@ -73,6 +73,7 @@ async function runOnTemporal(
       environment,
       log,
       now: () => new Date(),
+      signalDailyLimitMicros: settings.signalDailyLimitMicros,
       signalWithStart: createSignaler({ client, log }),
     });
     const { mode } = settings.dataSource;

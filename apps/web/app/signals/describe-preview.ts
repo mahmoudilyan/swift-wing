@@ -1,4 +1,11 @@
-import { describeHit, findTechnologyName, formatCredits, lookupOutputs } from '@swift-wing/shared';
+import {
+  describeHit,
+  findTechnologyName,
+  formatCredits,
+  lookupOutputs,
+  signalPriceMicros,
+  toMicros,
+} from '@swift-wing/shared';
 import type { LookupOutput, SignalFacts, SignalKind, SignalPreview } from '@swift-wing/shared';
 import { formatCount, formatNumber } from '../format-count.ts';
 
@@ -41,13 +48,50 @@ export function describeOften(preview: SignalPreview, kind: SignalKind): Words {
   };
 }
 
+const starts: Partial<Record<SignalKind, Words>> = {
+  job_posted: {
+    title: 'It starts with the next job post',
+    text: 'Posts from before you start tracking never count.',
+  },
+  funding_raised: {
+    title: 'It starts with the next round',
+    text: 'How often a company in this list raised money before is not known.',
+  },
+  meeting: {
+    title: 'It starts with the next meeting',
+    text: 'Meetings from before you start tracking never count.',
+  },
+};
+
+export function describeStart(kind: SignalKind) {
+  return starts[kind];
+}
+
+const pricedThings: Partial<Record<SignalKind, string>> = {
+  job_posted: 'Each job post',
+  funding_raised: 'Each round',
+};
+
+export function describePrices(kind: SignalKind, creditsPerMonth: number | null) {
+  const priceMicros = signalPriceMicros[kind];
+  if (priceMicros === 0) {
+    return [];
+  }
+  return [
+    { name: pricedThings[kind] ?? 'Each signal', value: formatCredits(priceMicros) },
+    ...(creditsPerMonth === null
+      ? []
+      : [{ name: 'Stops each month at', value: formatCredits(toMicros(creditsPerMonth)) }]),
+  ];
+}
+
 export function describeExample(facts: SignalFacts) {
   switch (facts.kind) {
     case 'page_viewed':
       return `${facts.path}, ${formatCount(facts.times, 'visit')}`;
     case 'form_sent':
       return facts.path;
-    case 'technology_changed':
+    default:
       return describeHit(facts);
   }
 }

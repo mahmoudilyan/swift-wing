@@ -50,7 +50,7 @@ test('the plan page is drawn like the design', async ({ page, openScenario }) =>
   const widths = await bar
     .locator('span')
     .evaluateAll((parts) => parts.map((part) => Math.round(part.getBoundingClientRect().width)));
-  expect(widths).toEqual([277, 220]);
+  expect(widths).toEqual([277, 141, 67, 12]);
   const plans = page.getByRole('region', { name: 'Plans' });
   await expect(plans.getByRole('row')).toHaveText([
     /^Plan/,

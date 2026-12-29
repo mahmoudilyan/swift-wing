@@ -1,9 +1,12 @@
+import type { TrackedSignal } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import {
   createOptions,
   createTracked,
   customersId,
   exampleTracked,
+  fundingTracked,
+  hiringTracked,
   listId,
   liveListId,
   shutOutPreview,
@@ -42,6 +45,17 @@ test('each kind suggests its own name', () => {
   expect(suggestName({ ...tool, technologies: ['zid', 'salla'], change: 'any' })).toBe(
     'Starts or stops using Zid or 1 more',
   );
+  const job = { ...start, kind: 'job_posted' } as const;
+  expect(suggestName(job)).toBe('Hires for a role');
+  expect(suggestName({ ...job, words: ['Controls engineer', 'PLC'] })).toBe(
+    'Hires for Controls engineer or 1 more',
+  );
+  const round = { ...start, kind: 'funding_raised' } as const;
+  expect(suggestName(round)).toBe('Raises money');
+  expect(suggestName({ ...round, amountFrom: 5_000_000 })).toBe('Raises $5 million or more');
+  const meeting = { ...start, kind: 'meeting' } as const;
+  expect(suggestName(meeting)).toBe('Books a meeting');
+  expect(suggestName({ ...meeting, meetingChange: 'any' })).toBe('Books or cancels a meeting');
 });
 
 test('a draft that is not finished names every field to fix', () => {
@@ -69,6 +83,12 @@ test('a draft that is not finished names every field to fix', () => {
 test('a saved signal opens and saves the same, whatever its kind', () => {
   for (const signal of [
     ...exampleTracked,
+    hiringTracked,
+    fundingTracked,
+    createTracked({
+      kind: 'meeting',
+      settings: { kind: 'meeting', change: 'cancelled' },
+    }),
     createTracked({
       actions: [
         { type: 'call_webhook', url: 'https://hooks.example/in' },
@@ -77,9 +97,11 @@ test('a saved signal opens and saves the same, whatever its kind', () => {
       ],
     }),
   ]) {
-    const { actions, leaveOutSheetIds, mostPerDay, name, restDays, settings, sheetId } = signal;
+    const { actions, creditsPerMonth, leaveOutSheetIds, mostPerDay } = signal;
+    const { name, restDays, settings, sheetId } = signal;
     expect(checkDraft(readSignalDraft(signal, options)).input).toEqual({
       actions,
+      creditsPerMonth,
       leaveOutSheetIds,
       mostPerDay,
       name,
@@ -90,10 +112,27 @@ test('a saved signal opens and saves the same, whatever its kind', () => {
   }
 });
 
+test('only a paid signal needs a limit, of at least one signal', () => {
+  const limited = (signal: TrackedSignal, creditsPerMonth: number | null) =>
+    checkDraft({ ...readSignalDraft(signal, options), creditsPerMonth }).errors.creditsPerMonth;
+  expect(startSignalDraft('job_posted', options).creditsPerMonth).toBe(100);
+  expect(limited(createTracked(), null)).toBeUndefined();
+  expect(limited(hiringTracked, 1)).toBeUndefined();
+  expect(limited(hiringTracked, null)).toBe('Enter 1 to 100,000 credits.');
+  expect(limited(fundingTracked, 9)).toBe('Enter 10 to 100,000 credits.');
+  expect(limited(fundingTracked, 100_001)).toBe('Enter 10 to 100,000 credits.');
+});
+
+test('a list that fills itself can be watched for jobs, but takes no meetings', () => {
+  expect(listReceivers('job_posted', options.lists)).toHaveLength(3);
+  expect(listReceivers('meeting', options.lists)).toHaveLength(2);
+});
+
 test('counting waits for the rules, not for the steps', () => {
   const draft = { ...start, listId, chosen: ['find_email', 'post_to_slack'] } as const;
   expect(readPreviewRequest(start)).toBeUndefined();
   expect(readPreviewRequest(draft)?.actions).toEqual([{ type: 'find_email' }]);
+  expect(readPreviewRequest(readSignalDraft(hiringTracked, options))).toBeUndefined();
 });
 
 test('relaxing takes over the rules that were tried', () => {

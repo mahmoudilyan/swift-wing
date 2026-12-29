@@ -13,7 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { workflows } from './automation.ts';
-import { id, instant, now } from './columns.ts';
+import { id, instant, micros, now } from './columns.ts';
 import { sheetRows, sheets } from './sheet.ts';
 import { sites } from './site.ts';
 import { signalHoldReason, signalKind, signalSource } from './tracked-signal-kinds.ts';
@@ -33,6 +33,7 @@ export const trackedSignals = pgTable(
     sheetId: uuid().notNull(),
     restDays: integer().notNull().default(7),
     mostPerDay: integer().notNull().default(50),
+    creditsPerMonth: integer(),
     leaveOutSheetIds: uuid()
       .array()
       .notNull()
@@ -70,17 +71,19 @@ export const trackedSignals = pgTable(
       .where(sql`${t.enabledSince} is not null and ${t.deletedAt} is null`),
     index('tracked_signals_of_list')
       .on(t.sheetId)
-      .where(
-        sql`${t.kind} = 'technology_changed' and ${t.enabledSince} is not null and ${t.deletedAt} is null`,
-      ),
+      .where(sql`${t.siteId} is null and ${t.enabledSince} is not null and ${t.deletedAt} is null`),
     check('tracked_signals_name', sql`char_length(${t.name}) between 1 and 200`),
     check(
       'tracked_signals_settings',
-      sql`(${t.kind} = 'technology_changed') = (${t.siteId} is null) and ${t.settings} ->> 'kind' is not distinct from ${t.kind}::text`,
+      sql`(${t.kind} in ('page_viewed', 'form_sent')) = (${t.siteId} is not null) and ${t.settings} ->> 'kind' is not distinct from ${t.kind}::text`,
     ),
     check(
       'tracked_signals_limits',
       sql`${t.restDays} between 0 and 90 and ${t.mostPerDay} between 1 and 1000`,
+    ),
+    check(
+      'tracked_signals_credits',
+      sql`(${t.kind}::text in ('job_posted', 'funding_raised')) = (${t.creditsPerMonth} is not null) and coalesce(${t.creditsPerMonth}, 1) between 1 and 100000`,
     ),
     check('tracked_signals_deleted', sql`${t.deletedAt} is null or ${t.enabledSince} is null`),
   ],
@@ -102,6 +105,7 @@ export const signalHits = pgTable(
     facts: jsonb().$type<SignalFacts>().notNull(),
     source: signalSource().notNull(),
     holdReason: signalHoldReason(),
+    creditMicros: micros().notNull().default(0),
     sheetId: uuid(),
     rowId: uuid(),
     eventId: uuid().unique(),
@@ -132,6 +136,10 @@ export const signalHits = pgTable(
     index().on(t.createdAt),
     check('signal_hits_company', sql`${t.companyDomain} <> ''`),
     check('signal_hits_held', sql`${t.holdReason} is null or ${t.eventId} is null`),
+    check(
+      'signal_hits_credits',
+      sql`${t.creditMicros} >= 0 and (${t.holdReason} is null or ${t.creditMicros} = 0)`,
+    ),
     check('signal_hits_wrong', sql`(${t.wrongAt} is null) = (${t.wrongBy} is null)`),
   ],
 );

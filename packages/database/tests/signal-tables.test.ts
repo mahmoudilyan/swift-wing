@@ -181,6 +181,38 @@ test('refuses signals that do not fit together', async () => {
   );
 });
 
+test('only signals that cost credits have a limit of credits, and only they need no website', async () => {
+  const { sheetId, siteId, workspaceId } = await createPlace();
+  const own = { workspaceId, sheetId, name: 'Hiring', createdBy: 'user_1' };
+  const hiring = {
+    ...{ ...own, kind: 'job_posted' as const, creditsPerMonth: 100 },
+    settings: {
+      ...{ kind: 'job_posted' as const, sheetId, words: ['Buyer'] },
+      lookIn: 'title' as const,
+    },
+  };
+  const meeting = {
+    ...{ ...own, kind: 'meeting' as const },
+    settings: { kind: 'meeting' as const, change: 'any' as const },
+  };
+
+  await expect(createSignal(database, hiring)).resolves.toBeDefined();
+  await expect(createSignal(database, meeting)).resolves.toBeDefined();
+  for (const creditsPerMonth of [null, 0, 100_001]) {
+    await expectRefusal(
+      createSignal(database, { ...hiring, creditsPerMonth }),
+      'tracked_signals_credits',
+    );
+  }
+  await expectRefusal(
+    createSignal(database, { ...meeting, creditsPerMonth: 5 }),
+    'tracked_signals_credits',
+  );
+  for (const signal of [hiring, meeting]) {
+    await expectRefusal(createSignal(database, { ...signal, siteId }), 'tracked_signals_settings');
+  }
+});
+
 test('a workflow belongs to one signal, and the signal stays when the workflow goes', async () => {
   const place = await createPlace();
   const { workflowId } = await createWorkflow(database, place.workspaceId);
@@ -231,6 +263,9 @@ test('a hit that is held back starts nothing, and a wrong one says who said so',
   await expectRefusal(add({ holdReason: 'resting', eventId: randomUUID() }), 'signal_hits_held');
   await expectRefusal(add({ wrongAt: new Date() }), 'signal_hits_wrong');
   await expectRefusal(add({ companyDomain: '' }), 'signal_hits_company');
+  await expect(add({ creditMicros: 1000 })).resolves.toBeDefined();
+  await expectRefusal(add({ creditMicros: -1 }), 'signal_hits_credits');
+  await expectRefusal(add({ creditMicros: 1000, holdReason: 'resting' }), 'signal_hits_credits');
 });
 
 test('hits stay in their workspace, and outlive the lead they made', async () => {

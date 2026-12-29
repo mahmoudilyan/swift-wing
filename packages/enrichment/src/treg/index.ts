@@ -25,5 +25,5 @@ export type {
   Verification,
 } from './outcomes.ts';
 export type { PeoplePage } from './people-search.ts';
-export { findPriceProblems, findSpendDifferences } from './usage-report.ts';
+export { findPriceProblems, findSpendDifferences, signalChecksTag } from './usage-report.ts';
 export type { PriceProblem, PriceReading, SpendDifference, SpendReport } from './usage-report.ts';

@@ -76,7 +76,7 @@ async function track(
     ...{ workspaceId, userId: 'user_1', findProblems: () => [] },
     signal: {
       ...{ requestId: randomUUID(), name: 'Signal', sheetId, settings },
-      ...{ restDays: 7, mostPerDay: 50, leaveOutSheetIds: [] },
+      ...{ restDays: 7, mostPerDay: 50, creditsPerMonth: null, leaveOutSheetIds: [] },
       actions: [{ type: 'find_email' }],
     },
   });

@@ -59,7 +59,7 @@ export function selectWatchedDomains(isWatched: SQL | undefined) {
       inner join ${sheets} on ${sheets.id} = ${trackedSignals.sheetId} and ${sheets.deletedAt} is null
       inner join ${workspaces} on ${workspaces.id} = ${trackedSignals.workspaceId}
         and ${workspaces.deletedAt} is null
-      where ${and(eq(trackedSignals.kind, 'technology_changed'), isNull(trackedSignals.deletedAt), isWatched)}
+      where ${and(eq(trackedSignals.kind, 'technology_changed'), isNull(trackedSignals.siteId), isNull(trackedSignals.deletedAt), isWatched)}
     ), listed as (
       select watching.signal_id, ${leads.companyDomain} as domain
       from watching inner join ${leads} on ${leads.sheetId} = watching.sheet_id

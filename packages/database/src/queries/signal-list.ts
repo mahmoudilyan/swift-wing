@@ -1,4 +1,4 @@
-import { describeWatch, signalKinds } from '@swift-wing/shared';
+import { describeWatch, offeredSignalKinds, signalWatches } from '@swift-wing/shared';
 import type { SignalKind, SignalOptions, TrackedSignals } from '@swift-wing/shared';
 import { and, count, desc, eq, isNotNull, isNull, notExists, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
@@ -7,6 +7,7 @@ import { readWorkflowOptions } from './automation-context.ts';
 import { sumCredits } from './automation-statistics.ts';
 import { byName } from './by-name.ts';
 import { createCheckReader } from './signal-checks.ts';
+import { createStopReader } from './signal-money.ts';
 import { countMonthlyHits, isOwnSignal, readSignalNames } from './signal-names.ts';
 import { selectListedDomains } from './technology-checks.ts';
 
@@ -38,16 +39,18 @@ export async function listTrackedSignals(
     countMonthlyHits(database, { workspaceId, at }),
   ]);
   const workflowIds = found.flatMap(({ workflow }) => workflow?.id ?? []);
-  const [readCheck, credits] = await Promise.all([
-    createCheckReader(database, { workspaceId, at, names }),
+  const [readStop, credits] = await Promise.all([
+    createStopReader(database, { signals: found.map(({ signal }) => signal), at }),
     sumCredits(database, workflowIds, { at }),
   ]);
+  const readCheck = await createCheckReader(database, { workspaceId, at, names, readStop });
   const listNames = new Map(names.lists.map(({ id, name }) => [id, name]));
   const signals = found.map(({ signal, workflow }) => {
-    const { actions, id, kind, mostPerDay, name, restDays, settings, sheetId } = signal;
+    const { actions, creditsPerMonth, id, kind, mostPerDay, name } = signal;
+    const { restDays, settings, sheetId } = signal;
     const month = months.get(id) ?? { wentIn: 0, leftOut: 0 };
     return {
-      ...{ actions, id, kind, mostPerDay, name, restDays, settings, sheetId },
+      ...{ actions, creditsPerMonth, id, kind, mostPerDay, name, restDays, settings, sheetId },
       watches: describeWatch(settings, names),
       listName: listNames.get(sheetId) ?? null,
       leaveOutSheetIds: signal.leaveOutSheetIds.filter((leftOutId) => listNames.has(leftOutId)),
@@ -60,7 +63,7 @@ export async function listTrackedSignals(
       check: readCheck(signal),
       thisMonth: month.wentIn,
       heldThisMonth: month.leftOut,
-      creditMicros: credits.get(workflow?.id ?? '')?.micros ?? 0,
+      creditMicros: (credits.get(workflow?.id ?? '')?.micros ?? 0) + readStop(signal).spentMicros,
       createdAt: signal.createdAt.toISOString(),
     };
   });
@@ -129,10 +132,11 @@ function listStartable(database: Reader, workspaceId: string) {
 type Lists = SignalOptions['lists'];
 
 function findNeed(kind: SignalKind, lists: Lists, siteCount: number) {
-  if (kind === 'technology_changed') {
+  const watches = signalWatches[kind];
+  if (watches === 'list') {
     return lists.length === 0 ? 'list' : null;
   }
-  if (siteCount === 0) {
+  if (watches === 'website' && siteCount === 0) {
     return 'website';
   }
   return lists.every(({ live }) => live) ? 'list' : null;
@@ -153,7 +157,7 @@ export async function readSignalOptions(
   const { accounts, ads, audiences, find, isSample, plan, webhooks } = shared;
   return {
     ...{ accounts, ads, audiences, find, isSample, lists, plan, webhooks },
-    kinds: signalKinds.map((kind) => ({
+    kinds: offeredSignalKinds.map((kind) => ({
       kind,
       needs: findNeed(kind, lists, names.sites.length),
       inUse: inUse.find((row) => row.kind === kind)?.total ?? 0,

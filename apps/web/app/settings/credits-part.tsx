@@ -8,38 +8,35 @@ import {
   describeBought,
   describeCreditsNote,
   describeUsed,
-  measureCredits,
+  listCreditParts,
 } from './describe-credits-part.ts';
 
 type CreditsPartProps = { billing: Billing };
 
-function CreditBar({ credits }: Pick<Billing, 'credits'>) {
-  const { lookups, search } = measureCredits(credits);
+type PartsProps = { parts: ReturnType<typeof listCreditParts> };
+
+function CreditBar({ parts }: PartsProps) {
   return (
     <div aria-hidden="true" className={classes['bar']} data-credit-bar>
-      <span className={classes['lookups']} style={{ width: `${lookups * 100}%` }} />
-      <span className={classes['search']} style={{ width: `${search * 100}%` }} />
+      {parts.map(({ part, share }) => (
+        <span key={part} className={classes[part]} style={{ width: `${share * 100}%` }} />
+      ))}
     </div>
   );
 }
 
-function CreditKey({ credits: { lookups, search } }: Pick<Billing, 'credits'>) {
+function CreditKey({ parts }: PartsProps) {
   return (
     <ul role="list" className={classes['key']}>
-      <li>
-        <span
-          aria-hidden="true"
-          className={`${classes['square'] ?? ''} ${classes['lookups'] ?? ''}`}
-        />
-        Lookups, {formatNumber(lookups)}
-      </li>
-      <li>
-        <span
-          aria-hidden="true"
-          className={`${classes['square'] ?? ''} ${classes['search'] ?? ''}`}
-        />
-        New people from search, {formatNumber(search)}
-      </li>
+      {parts.map(({ credits, label, part }) => (
+        <li key={part}>
+          <span
+            aria-hidden="true"
+            className={`${classes['square'] ?? ''} ${classes[part] ?? ''}`}
+          />
+          {label}, {formatNumber(credits)}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -48,6 +45,7 @@ export function CreditsPart({ billing }: CreditsPartProps) {
   const { canBuyCredits, credits, month, setup } = billing;
   const { note, title } = describeUsed(credits);
   const bought = describeBought(credits);
+  const parts = listCreditParts(credits);
   return (
     <SettingPart
       title={`Credits in ${formatMonth(month)}`}
@@ -59,8 +57,8 @@ export function CreditsPart({ billing }: CreditsPartProps) {
           <p className={classes['left']}>{title}</p>
           {note !== null && <p className={classes['soft']}>{note}</p>}
         </div>
-        <CreditBar credits={credits} />
-        <CreditKey credits={credits} />
+        <CreditBar parts={parts} />
+        <CreditKey parts={parts} />
         {bought !== null && <p>{bought}</p>}
         {setup === 'not_set_up' && credits.total !== null && (
           <p className={classes['soft']}>

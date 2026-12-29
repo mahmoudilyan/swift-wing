@@ -153,11 +153,11 @@ async function requireChosenWorkflow(
 }
 
 function readSiteId(settings: SignalSettings) {
-  return settings.kind === 'technology_changed' ? null : settings.siteId;
+  return 'siteId' in settings ? settings.siteId : null;
 }
 
 function describeList({ settings, sheetId }: Pick<TrackedSignalInput, 'settings' | 'sheetId'>) {
-  return { sheetId, mayBeLive: settings.kind === 'technology_changed' };
+  return { sheetId, mayBeLive: 'sheetId' in settings };
 }
 
 type OwnWorkflow = {
@@ -216,7 +216,7 @@ async function insertSignal(
   { requestId: id, name, settings, sheetId, actions, ...input }: CreateTrackedSignal,
 ) {
   const { workspaceId } = owner;
-  const { leaveOutSheetIds, mostPerDay, restDays } = input;
+  const { creditsPerMonth, leaveOutSheetIds, mostPerDay, restDays } = input;
   await requireSite(transaction, workspaceId, readSiteId(settings));
   await requireList(transaction, { workspaceId, ...describeList({ settings, sheetId }) });
   const leftOut = await chooseLeftOut(transaction, { workspaceId, sheetIds: leaveOutSheetIds }, []);
@@ -225,7 +225,7 @@ async function insertSignal(
   const own = { signalId: id, name, actions, isOn: true };
   await transaction.insert(trackedSignals).values({
     ...{ id, workspaceId, name, settings, sheetId, actions, mostPerDay, restDays },
-    kind: settings.kind,
+    ...{ creditsPerMonth, kind: settings.kind },
     siteId: readSiteId(settings),
     leaveOutSheetIds: leftOut,
     workflowId: hasSteps ? await createOwnWorkflow(transaction, owner, own) : null,
@@ -315,7 +315,8 @@ async function saveChange(
   { before, change }: { before: Signal; change: TrackedSignalInput },
 ) {
   const { workspaceId } = owner;
-  const { leaveOutSheetIds: sheetIds, mostPerDay, name, restDays, settings, sheetId } = change;
+  const { creditsPerMonth, mostPerDay, name, restDays, settings, sheetId } = change;
+  const { leaveOutSheetIds: sheetIds } = change;
   await requireList(transaction, { workspaceId, ...describeList(change) });
   const leaveOutSheetIds = await chooseLeftOut(
     transaction,
@@ -332,7 +333,8 @@ async function saveChange(
   await transaction
     .update(trackedSignals)
     .set({
-      ...{ actions, leaveOutSheetIds, mostPerDay, name, restDays, settings, sheetId },
+      ...{ actions, creditsPerMonth, leaveOutSheetIds, mostPerDay, name },
+      ...{ restDays, settings, sheetId },
       siteId: readSiteId(settings),
       workflowId: isDetached
         ? before.workflowId

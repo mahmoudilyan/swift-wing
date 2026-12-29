@@ -45,6 +45,9 @@ export const signalFilterLabels: Record<SignalFilter, string> = {
   form: 'Forms on your website',
   link: 'Links you sent',
   website_check: 'Checks of their website',
+  job_post: 'Job posts',
+  news: 'News',
+  calendly: 'Calendly',
   running: 'On its way',
   done: 'Done',
   failed: 'Failed',
@@ -58,6 +61,9 @@ const cameFrom: Record<(typeof signalSources)[number], string> = {
   form: 'a form',
   link: 'a link',
   website_check: 'a website check',
+  job_post: 'a job post',
+  news: 'the news',
+  calendly: 'Calendly',
 };
 
 const endings: Record<(typeof signalStates)[number], string> = {

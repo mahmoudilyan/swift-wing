@@ -1,7 +1,9 @@
+import { toCredits } from '@swift-wing/shared';
 import type { SignalCheck } from '@swift-wing/shared';
 import { and, count, desc, eq, gte, max, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
-import { signalHits, siteChecks, trackedSignals } from '../schema/index.ts';
+import { signalHits, signalSchedules, siteChecks, trackedSignals } from '../schema/index.ts';
+import type { createStopReader } from './signal-money.ts';
 import type { readSignalNames } from './signal-names.ts';
 import { hitState, listHitSteps, readOutcome } from './signal-outcomes.ts';
 import { listSilentSites } from './silent-sites.ts';
@@ -11,6 +13,7 @@ type Reader = Pick<Database, 'select' | 'selectDistinctOn'>;
 type Moment = { workspaceId: string; at: Date };
 type Signal = typeof trackedSignals.$inferSelect;
 type Names = Awaited<ReturnType<typeof readSignalNames>>;
+type StopReader = Awaited<ReturnType<typeof createStopReader>>;
 
 const dayMs = 24 * 60 * 60_000;
 const failuresShownForMs = 30 * dayMs;
@@ -63,16 +66,39 @@ async function countWebsites(database: Reader, workspaceId: string) {
   return new Map(rows.map(({ signalId, ...counts }) => [signalId, counts]));
 }
 
+async function listCheckTimes(database: Reader, workspaceId: string) {
+  const rows = await database
+    .select({ signalId: signalSchedules.signalId, checkedAt: signalSchedules.checkedAt })
+    .from(signalSchedules)
+    .innerJoin(trackedSignals, eq(trackedSignals.id, signalSchedules.signalId))
+    .where(eq(trackedSignals.workspaceId, workspaceId));
+  return new Map(rows.map(({ signalId, checkedAt }) => [signalId, checkedAt]));
+}
+
 async function readCheckFacts(database: Reader, moment: Moment) {
-  const [failures, websites, silent] = await Promise.all([
+  const [failures, websites, silent, checkTimes] = await Promise.all([
     listFailures(database, moment),
     countWebsites(database, moment.workspaceId),
     listSilentSites(database, moment),
+    listCheckTimes(database, moment.workspaceId),
   ]);
-  return { failures, websites, silentIds: new Set(silent.map(({ id }) => id)) };
+  return { failures, websites, checkTimes, silentIds: new Set(silent.map(({ id }) => id)) };
 }
 
-type CheckFacts = Awaited<ReturnType<typeof readCheckFacts>> & { names: Names };
+type CheckFacts = Awaited<ReturnType<typeof readCheckFacts>> & {
+  names: Names;
+  readStop: StopReader;
+};
+
+function describeStop(signal: Signal, { readStop }: CheckFacts): SignalCheck | undefined {
+  const { reason, spentMicros } = readStop(signal);
+  if (reason === null) {
+    return undefined;
+  }
+  return reason === 'no_credits'
+    ? { state: 'no_credits' }
+    : { state: 'limit_reached', credits: toCredits({ spentMicros, allowanceMicros: null }).used };
+}
 
 function describeFailing({ id }: Signal, { failures }: CheckFacts): SignalCheck | undefined {
   const failure = failures.get(id);
@@ -99,6 +125,15 @@ function describeWebsites({ id }: Signal, { websites }: CheckFacts): SignalCheck
     : { state: 'checked', at: checkedAt.toISOString() };
 }
 
+function describeRunning(signal: Signal, facts: CheckFacts): SignalCheck {
+  if (signal.siteId !== null) {
+    return describeSite(signal, facts);
+  }
+  return signal.kind === 'technology_changed'
+    ? describeWebsites(signal, facts)
+    : { state: 'watching', checkedAt: facts.checkTimes.get(signal.id)?.toISOString() ?? null };
+}
+
 function describeCheck(signal: Signal, facts: CheckFacts): SignalCheck {
   const { disabledAt, enabledSince, sheetId, siteId } = signal;
   const { lists, sites } = facts.names;
@@ -112,15 +147,14 @@ function describeCheck(signal: Signal, facts: CheckFacts): SignalCheck {
     return { state: 'off', since: disabledAt?.toISOString() ?? null };
   }
   return (
-    describeFailing(signal, facts) ??
-    (siteId === null ? describeWebsites(signal, facts) : describeSite(signal, facts))
+    describeStop(signal, facts) ?? describeFailing(signal, facts) ?? describeRunning(signal, facts)
   );
 }
 
 export async function createCheckReader(
   database: Reader,
-  { names, ...moment }: Moment & { names: Names },
+  { names, readStop, ...moment }: Moment & { names: Names; readStop: StopReader },
 ): Promise<(signal: Signal) => SignalCheck> {
-  const facts = { ...(await readCheckFacts(database, moment)), names };
+  const facts = { ...(await readCheckFacts(database, moment)), names, readStop };
   return (signal) => describeCheck(signal, facts);
 }

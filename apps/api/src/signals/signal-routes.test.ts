@@ -8,6 +8,7 @@ import {
 } from '@swift-wing/database';
 import {
   createdSignalSchema,
+  offeredSignalKinds,
   signalFeedSchema,
   signalHitDetailSchema,
   signalOptionsSchema,
@@ -89,6 +90,22 @@ test('says plainly why a signal cannot be made', async () => {
   expect((await send('PATCH', '/signals/none', describe())).status).toBe(404);
 });
 
+test.each([
+  { kind: 'job_posted', words: ['Head of sales'], lookIn: 'title' },
+  { kind: 'funding_raised', amountFrom: null },
+  { kind: 'meeting', change: 'booked' },
+])('$kind is refused until it is offered', async (rules) => {
+  const { create, describe, listId, readTracked, send } = await openWorkspace();
+  const settings = rules.kind === 'meeting' ? rules : { ...rules, sheetId: listId };
+  const { id } = createdSignalSchema.parse((await create()).body);
+  const signal = describe({ settings });
+  const refused = { status: 422, body: { code: 'not_offered' } };
+  expect(await create({ settings })).toMatchObject(refused);
+  expect(await send('PATCH', `/signals/${id}`, signal)).toMatchObject(refused);
+  expect(await send('POST', '/signals/preview', signal)).toMatchObject(refused);
+  expect((await readTracked()).signals).toHaveLength(1);
+});
+
 test('a repeated request makes one signal', async () => {
   const { create, readTracked } = await openWorkspace();
   const requestId = randomUUID();
@@ -142,6 +159,7 @@ test('offers choices, and previews without keeping anything', async () => {
   const options = signalOptionsSchema.parse((await send('GET', '/signals/options')).body);
   expect(options.sites).toMatchObject([{ id: siteId }]);
   expect(options.lists).toMatchObject([{ name: 'Freight buyers' }]);
+  expect(options.kinds.map(({ kind }) => kind)).toEqual(offeredSignalKinds);
 
   await visit({ workspaceId, siteId }, 'sara@noor.example');
   const answer = await send('POST', '/signals/preview', describe());

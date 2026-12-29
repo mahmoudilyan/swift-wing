@@ -6,6 +6,7 @@ import {
   cancelListBuild,
   countReadablePages,
   deleteList,
+  findCredits,
   findListBuild,
   leaveOutCompanies,
   readListBuild,
@@ -149,6 +150,10 @@ test('saves a page and its checks once, however many at a time they are sent', a
   expect(await readBuildMoney(database, workspaceId, buildId)).toMatchObject({
     build: [20_000, 180_000],
     month: [20_000, 180_000],
+  });
+  expect(await findCredits(database, { workspaceId, month: '2026-12-01' })).toMatchObject({
+    searchSpentMicros: 0,
+    companySpentMicros: 20_000,
   });
   expect(
     (await findListBuild(database, { workspaceId, sheetId: listId }))?.companies,

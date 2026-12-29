@@ -1,10 +1,11 @@
+import { offeredSignalKinds, signalWatches } from '@swift-wing/shared';
 import type { SignalKind, SignalOptions } from '@swift-wing/shared';
 import { SignalChoice } from '@swift-wing/ui';
 import { Link } from 'react-router';
 import { describeAge } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
 import { formatCount, formatNumber } from '../format-count.ts';
-import { lowerFirst, signalKindPlaces } from './describe-signals.ts';
+import { describePrice, lowerFirst, signalKindPlaces } from './describe-signals.ts';
 import classes from './signal-form.module.css';
 import { newSignalAddress, scriptAddress } from './signals-bar.tsx';
 
@@ -45,7 +46,7 @@ function KindChoice({ kinds, kind }: Pick<SignalOptions, 'kinds'> & { kind: Sign
       icon={icon}
       name={title}
       note={note}
-      end={inUse === 0 ? 'No credits' : `${formatNumber(inUse)} in use`}
+      end={inUse === 0 ? describePrice(kind) : `${formatNumber(inUse)} in use`}
     />
   );
 }
@@ -54,10 +55,14 @@ type GroupProps = Pick<SignalOptions, 'kinds'> & {
   id: string;
   title: string;
   text: string;
-  shown: readonly SignalKind[];
+  watches: (typeof signalWatches)[SignalKind];
 };
 
-function ChoiceGroup({ id, kinds, shown, text, title }: GroupProps) {
+function ChoiceGroup({ id, kinds, text, title, watches }: GroupProps) {
+  const shown = offeredSignalKinds.filter((kind) => signalWatches[kind] === watches);
+  if (shown.length === 0) {
+    return null;
+  }
   return (
     <section aria-labelledby={id} className={classes['choiceGroup']}>
       <div>
@@ -84,14 +89,21 @@ export function ChoosePage({ kinds, moments, sites }: ChoosePageProps) {
         id="on-your-website"
         title="On your website"
         text={describeSites(sites, moments)}
-        shown={['page_viewed', 'form_sent']}
+        watches="website"
         kinds={kinds}
       />
       <ChoiceGroup
         id="a-company-does-something"
         title="A company does something"
         text="Watches the companies in a list."
-        shown={['technology_changed']}
+        watches="list"
+        kinds={kinds}
+      />
+      <ChoiceGroup
+        id="in-your-accounts"
+        title="In an account you use"
+        text="Reads what happens there and changes nothing."
+        watches="account"
         kinds={kinds}
       />
     </div>

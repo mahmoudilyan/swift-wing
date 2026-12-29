@@ -114,6 +114,7 @@ export async function createListWorkers(
     environment: {},
     log: () => undefined,
     now: () => new Date(),
+    signalDailyLimitMicros: 0,
     signalWithStart,
   });
   const queues = ['lists', 'people-search', 'maintenance'] as const;

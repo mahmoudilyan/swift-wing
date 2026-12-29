@@ -1,5 +1,6 @@
+import { offeredSignalKinds } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
-import { exampleTracked, noCounts } from '../../tests/signal-example.ts';
+import { exampleTracked, noCounts, stoppedTracked } from '../../tests/signal-example.ts';
 import {
   describeNothing,
   firstView,
@@ -7,7 +8,7 @@ import {
   toggleSignalFilter,
   writeSignalView,
 } from './signal-view.ts';
-import { pickTracked, readTrackedView, writeTrackedView } from './tracked-view.ts';
+import { listKindChoices, pickTracked, readTrackedView, writeTrackedView } from './tracked-view.ts';
 
 test('a view survives the address, and nonsense falls away', () => {
   const view = { search: 'قهوة', filters: ['script', 'failed'], page: 3 } as const;
@@ -39,6 +40,15 @@ test('finding nothing says which choice leaves nothing', () => {
   expect(describe('osprey', []).title).toBe('No signal matches "osprey"');
 });
 
+test('a kind that is not offered is in the menu only once somebody tracks it', () => {
+  expect(listKindChoices(exampleTracked, [])).toEqual(offeredSignalKinds);
+  expect(listKindChoices(stoppedTracked, [])).toEqual([
+    ...offeredSignalKinds,
+    ...['job_posted', 'funding_raised'],
+  ]);
+  expect(listKindChoices([], ['meeting'])).toContain('meeting');
+});
+
 test('tracked signals are found by name, by what they watch and by state', () => {
   const find = (address: string) =>
     pickTracked(exampleTracked, readTrackedView(new URLSearchParams(address))).map(
@@ -49,5 +59,8 @@ test('tracked signals are found by name, by what they watch and by state', () =>
   expect(find('view=failing')).toEqual(['Asks for a demo']);
   expect(find('view=page_viewed,off')).toEqual(['Reads the docs']);
   expect(find('view=on,off')).toHaveLength(4);
+  expect(pickTracked(stoppedTracked, readTrackedView(new URLSearchParams('view=failing')))).toEqual(
+    stoppedTracked,
+  );
   expect(writeTrackedView({ search: 'a', filters: ['on'] }).toString()).toBe('q=a&view=on');
 });

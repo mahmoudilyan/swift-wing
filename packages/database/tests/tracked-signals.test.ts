@@ -39,7 +39,7 @@ async function openPlace() {
   const describe = (change: Partial<CreateTrackedSignal> = {}): CreateTrackedSignal => ({
     ...{ requestId: randomUUID(), name: 'Pricing', sheetId, restDays: 7, mostPerDay: 50 },
     settings: { kind: 'form_sent', siteId, pathContains: '' },
-    leaveOutSheetIds: [],
+    ...{ creditsPerMonth: null, leaveOutSheetIds: [] },
     actions: [{ type: 'find_email' }, slack],
     ...change,
   });
@@ -225,6 +225,27 @@ test('counts from now when what it watches changes, and keeps its kind', async (
       signal: { ...signal, settings: tools },
     }),
   ).toEqual({ status: 'other_kind' });
+});
+
+test('keeps the limit of credits a month that was chosen', async () => {
+  const { create, owner, sheetId } = await openPlace();
+  const { signal, signalId } = await create({
+    ...{ creditsPerMonth: 40, actions: [] },
+    settings: { kind: 'job_posted', sheetId, words: ['Buyer'], lookIn: 'title' },
+  });
+  const before = await readSignal(signalId);
+  expect(before.signal).toMatchObject({ kind: 'job_posted', siteId: null, creditsPerMonth: 40 });
+
+  await changeTrackedSignal(database, {
+    ...{ ...owner, signalId },
+    signal: { ...signal, creditsPerMonth: 250 },
+  });
+
+  const after = await readSignal(signalId);
+  expect(after.signal).toMatchObject({
+    creditsPerMonth: 250,
+    enabledSince: before.signal.enabledSince,
+  });
 });
 
 test('lets go of its actions when somebody edits the workflow by hand', async () => {

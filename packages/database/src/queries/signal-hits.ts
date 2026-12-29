@@ -1,4 +1,4 @@
-import { decideHold, isOwnDomain } from '@swift-wing/shared';
+import { decideHold, isOwnDomain, signalWatches } from '@swift-wing/shared';
 import type { SignalFacts, SignalHoldReason, SignalSource } from '@swift-wing/shared';
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
@@ -17,6 +17,7 @@ import { isOneOf } from './id-lists.ts';
 import { lockList } from './lock-list.ts';
 import { addSignalLead, findSignalLead, listSignalKeys } from './signal-leads.ts';
 import type { ListedLead, SignalLead } from './signal-leads.ts';
+import { findPaymentHold, lockSignalCredits, paySignal } from './signal-money.ts';
 
 export type NewHit = SignalLead & {
   workspaceId: string;
@@ -57,7 +58,10 @@ async function lockSignal(
   return signal;
 }
 
-export async function lockSignalsInOrder(transaction: Transaction, signalIds: readonly string[]) {
+export async function lockSignalsInOrder(
+  transaction: Transaction,
+  { signalIds, at }: { signalIds: readonly string[]; at: Date },
+) {
   const signals = await transaction
     .select()
     .from(trackedSignals)
@@ -75,6 +79,7 @@ export async function lockSignalsInOrder(transaction: Transaction, signalIds: re
     )
     .orderBy(asc(sheets.id))
     .for('no key update');
+  await lockSignalCredits(transaction, { signals, at });
   return signals;
 }
 
@@ -173,7 +178,7 @@ async function findHold(
   const { domain } = company;
   const request = { workspaceId, leadKeys: [...listSignalKeys(hit), ...(listed?.keys ?? [])] };
   const leaveOut = { workspaceId, sheetIds: signal.leaveOutSheetIds, domains: [domain] };
-  return decideHold(
+  const reason = decideHold(
     {
       isOwnCompany: await isOwnCompany(transaction, workspaceId, domain),
       isDoNotContact: await isDoNotContact(transaction, request),
@@ -184,6 +189,7 @@ async function findHold(
     },
     signal,
   );
+  return reason ?? (await findPaymentHold(transaction, signal, at));
 }
 
 const neverAdded: readonly (SignalHoldReason | null)[] = [
@@ -225,11 +231,12 @@ function describePerson(person: SignalLead['person']) {
 
 async function saveHit(
   transaction: Transaction,
-  { sheetId }: Signal,
+  signal: Signal,
   { hit, listed, hold }: { hit: NewHit; listed: ListedLead | undefined; hold: Hold },
 ): Promise<RecordedHit> {
   const { at, company, countedUntil, person, ...happened } = hit;
   const { reason, rowId } = hold;
+  const { sheetId } = signal;
   const eventId = await announce(transaction, hit, { ...hold, sheetId });
   const [saved] = await transaction
     .insert(signalHits)
@@ -241,6 +248,7 @@ async function saveHit(
       companyDomain: company.domain,
       eventId,
       holdReason: reason,
+      creditMicros: reason === null ? await paySignal(transaction, signal, at) : 0,
       sheetId: rowId === null ? null : sheetId,
       rowId,
       createdAt: at,
@@ -267,7 +275,7 @@ export async function recordHit(transaction: Transaction, hit: NewHit): Promise<
   if ((await lockList(transaction, { workspaceId: hit.workspaceId, sheetId })) === undefined) {
     return { status: 'list_deleted' };
   }
-  const isWatchedList = signal.kind === 'technology_changed';
+  const isWatchedList = signalWatches[signal.kind] === 'list';
   const listed = await findSignalLead(transaction, { sheetId, lead: hit, anyone: isWatchedList });
   if (isWatchedList && listed === undefined) {
     return { status: 'not_in_list' };

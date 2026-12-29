@@ -106,7 +106,10 @@ function findChanges(
     }));
 }
 
-function findOccurrences({ changes, companies }: SignalPast, settings: SignalSettings) {
+function findOccurrences(
+  { changes, companies }: SignalPast,
+  settings: SignalSettings,
+): Occurrence[] {
   switch (settings.kind) {
     case 'page_viewed':
       return companies.flatMap((company) => findPageViews(company, settings));
@@ -114,6 +117,10 @@ function findOccurrences({ changes, companies }: SignalPast, settings: SignalSet
       return companies.flatMap((company) => findForms(company, settings));
     case 'technology_changed':
       return findChanges(changes, settings);
+    case 'job_posted':
+    case 'funding_raised':
+    case 'meeting':
+      return [];
   }
 }
 
@@ -209,6 +216,10 @@ function listAttempts(past: SignalPast, { leaveOutSheetIds, settings }: SignalRu
       return [...relaxPath(settings), ...lists];
     case 'technology_changed':
       return [...relaxTools(past, settings), ...lists];
+    case 'job_posted':
+    case 'funding_raised':
+    case 'meeting':
+      return lists;
   }
 }
 

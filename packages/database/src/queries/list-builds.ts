@@ -178,6 +178,7 @@ export async function chargeLeads(
     .set({ ...changes, ...next, spentMicros: sql`${listBuilds.spentMicros} + ${micros}` })
     .where(eq(listBuilds.id, build.id));
   await settleSearchCredits(transaction, {
+    kind: build.query === null ? 'people' : 'companies',
     workspaceId: build.workspaceId,
     month: build.usageMonth,
     releasedMicros: micros,

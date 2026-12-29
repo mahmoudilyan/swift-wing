@@ -25,6 +25,9 @@ export const signalKindLabels: Record<SignalKind, string> = {
   page_viewed: 'Visits a page',
   form_sent: 'Sends a form',
   technology_changed: 'Starts or stops using a tool',
+  job_posted: 'Hires for a role',
+  funding_raised: 'Raises money',
+  meeting: 'Books or cancels a meeting',
 };
 
 export const signalSourceLabels: Record<SignalSource, string> = {
@@ -32,9 +35,19 @@ export const signalSourceLabels: Record<SignalSource, string> = {
   form: 'Form on your site',
   link: 'Link you sent',
   website_check: 'Check of their website',
+  job_post: 'Job post',
+  news: 'News',
+  calendly: 'Calendly',
 };
 
 const changeWords = { started: 'Started using', stopped: 'Stopped using' } as const;
+const meetingWords = { booked: 'Booked a meeting', cancelled: 'Cancelled a meeting' } as const;
+const watchedMeetings = { booked: 'booked', cancelled: 'cancelled', any: 'booked or cancelled' };
+const shortAmount = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  compactDisplay: 'long',
+  maximumFractionDigits: 1,
+});
 const watchedChanges = { started: 'started', stopped: 'stopped', any: 'started or stopped' };
 
 function keepDirection(text: string) {
@@ -78,6 +91,20 @@ function describeOtherPages(pages = 1) {
   return pages === 2 ? ' and 1 more page' : ` and ${String(pages - 1)} more pages`;
 }
 
+function describeJob({ place, title }: Facts<'job_posted'>) {
+  const where = place === '' ? '' : ` in ${keepDirection(place)}`;
+  return `Posted a job, ${keepDirection(title)}${where}`;
+}
+
+export function formatDollars(amount: number) {
+  return `$${shortAmount.format(amount)}`;
+}
+
+function describeRound({ amount, round }: Facts<'funding_raised'>) {
+  const raised = amount === null ? 'Raised money' : `Raised ${formatDollars(amount)}`;
+  return round === '' ? raised : `${raised}, ${keepDirection(round)}`;
+}
+
 export function describeHit(facts: SignalFacts) {
   switch (facts.kind) {
     case 'page_viewed':
@@ -86,6 +113,12 @@ export function describeHit(facts: SignalFacts) {
       return `Sent a form on ${namePage({ path: facts.path, title: '' })}`;
     case 'technology_changed':
       return `${changeWords[facts.change]} ${nameTechnology(facts.technology)}`;
+    case 'job_posted':
+      return describeJob(facts);
+    case 'funding_raised':
+      return describeRound(facts);
+    case 'meeting':
+      return `${meetingWords[facts.change]}, ${keepDirection(facts.meetingType)}`;
   }
 }
 
@@ -129,6 +162,8 @@ const holdWords: Record<SignalHoldReason, string> = {
   own_company: 'Held back, your own company',
   left_out: 'Held back, in a list you leave out',
   list_full: 'Held back, the list is full',
+  monthly_limit: 'Held back, credit limit of the month reached',
+  no_credits: 'Held back, no credits left',
 };
 
 function describeResults(results: readonly SignalResult[]) {
@@ -182,11 +217,26 @@ function describeForms(settings: Settings<'form_sent'>, names: SignalNames) {
   return `${nameSite(settings, names)}, any form${pages}`;
 }
 
-function describeTools(settings: Settings<'technology_changed'>, { lists }: SignalNames) {
+function nameList({ sheetId }: { sheetId: string }, { lists }: SignalNames) {
+  const name = lists.find(({ id }) => id === sheetId)?.name;
+  return name === undefined ? 'A deleted list' : keepDirection(name);
+}
+
+function describeTools(settings: Settings<'technology_changed'>, names: SignalNames) {
   const tools = joinWithOr(settings.technologies.map(nameTechnology));
-  const list = lists.find(({ id }) => id === settings.sheetId)?.name;
-  const place = list === undefined ? 'A deleted list' : keepDirection(list);
-  return `${place}, ${tools} ${watchedChanges[settings.change]}`;
+  return `${nameList(settings, names)}, ${tools} ${watchedChanges[settings.change]}`;
+}
+
+function describeJobs(settings: Settings<'job_posted'>, names: SignalNames) {
+  const words = joinWithOr(settings.words.map(keepDirection));
+  const place = settings.lookIn === 'title' ? 'in the title' : 'anywhere in the post';
+  return `${nameList(settings, names)}, jobs with ${words} ${place}`;
+}
+
+function describeRounds(settings: Settings<'funding_raised'>, names: SignalNames) {
+  const { amountFrom } = settings;
+  const rounds = amountFrom === null ? 'any round' : `rounds from ${formatDollars(amountFrom)}`;
+  return `${nameList(settings, names)}, ${rounds}`;
 }
 
 export function describeWatch(settings: SignalSettings, names: SignalNames) {
@@ -197,5 +247,11 @@ export function describeWatch(settings: SignalSettings, names: SignalNames) {
       return describeForms(settings, names);
     case 'technology_changed':
       return describeTools(settings, names);
+    case 'job_posted':
+      return describeJobs(settings, names);
+    case 'funding_raised':
+      return describeRounds(settings, names);
+    case 'meeting':
+      return `Calendly, ${watchedMeetings[settings.change]} meetings`;
   }
 }

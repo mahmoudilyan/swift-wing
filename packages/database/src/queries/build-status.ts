@@ -4,7 +4,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { listBuilds, sheets } from '../schema/index.ts';
 import { endsEarly } from './company-pages.ts';
-import { settleSearchCredits } from './credits.ts';
+import { releaseSearchCredits } from './credits.ts';
 import { lockList } from './lock-list.ts';
 import { lockUsage } from './usage.ts';
 
@@ -31,12 +31,7 @@ export async function closeBuild(
       waitingUntil: null,
     })
     .where(eq(listBuilds.id, id));
-  await settleSearchCredits(transaction, {
-    workspaceId,
-    month,
-    releasedMicros: reservedMicros,
-    spentMicros: 0,
-  });
+  await releaseSearchCredits(transaction, { workspaceId, month, micros: reservedMicros });
 }
 
 export async function cancelSheetBuild(

@@ -16,6 +16,7 @@ import {
   lockCredits,
   reserveSearchCredits,
   settleSearchCredits,
+  spendSignalCredits,
 } from '@swift-wing/database';
 import type { Database } from '@swift-wing/database';
 import { z } from 'zod';
@@ -36,7 +37,14 @@ type ScenarioOptions = {
   monthlyAllowanceMicros: number;
 };
 
-type Spending = { workspaceId: string; month: string; lookups: number; search: number };
+type Spending = {
+  workspaceId: string;
+  month: string;
+  lookups: number;
+  people?: number;
+  companies?: number;
+  signals?: number;
+};
 
 const today = '2026-12-20T00:00:00Z';
 const microsPerCredit = 1000;
@@ -102,20 +110,24 @@ export function createScenarios({
     return { buyer, subscription };
   }
 
-  function spend({ lookups, search, ...month }: Spending) {
+  function spend({ companies = 0, lookups, people = 0, signals = 0, ...month }: Spending) {
     return database.transaction(async (transaction) => {
       await lockCredits(transaction, month);
       await addUsage(transaction, month, {
         reservedMicros: 0,
         spentMicros: lookups * microsPerCredit,
       });
-      const micros = search * microsPerCredit;
-      await reserveSearchCredits(transaction, { ...month, micros });
-      await settleSearchCredits(transaction, {
-        ...month,
-        releasedMicros: micros,
-        spentMicros: micros,
-      });
+      for (const [kind, credits] of [
+        ['people', people],
+        ['companies', companies],
+      ] as const) {
+        const micros = credits * microsPerCredit;
+        await reserveSearchCredits(transaction, { ...month, micros });
+        await settleSearchCredits(transaction, {
+          ...{ ...month, kind, releasedMicros: micros, spentMicros: micros },
+        });
+      }
+      await spendSignalCredits(transaction, { ...month, spentMicros: signals * microsPerCredit });
     });
   }
 
@@ -133,7 +145,7 @@ export function createScenarios({
       useSavedMethod: true,
     });
     await settleEvents();
-    await spend({ workspaceId, month: '2026-11-01', lookups: 11_000, search: 0 });
+    await spend({ workspaceId, month: '2026-11-01', lookups: 11_000 });
   }
 
   async function changeCard(workspaceId: string, card: Scenario['card']) {
@@ -164,10 +176,11 @@ export function createScenarios({
       await moveTo('2026-12-01T00:00:00Z');
       clock.at = new Date(today);
       if (name === 'growth') {
-        await spend({ workspaceId, month: '2026-12-01', lookups: 3153, search: 2500 });
+        const parts = { lookups: 3153, people: 1600, companies: 760, signals: 140 };
+        await spend({ workspaceId, month: '2026-12-01', ...parts });
       }
       if (name === 'out-of-credits') {
-        await spend({ workspaceId, month: '2026-12-01', lookups: 9000, search: 1000 });
+        await spend({ workspaceId, month: '2026-12-01', lookups: 9000, people: 1000 });
       }
       if (card !== 'ok') {
         await changeCard(workspaceId, card);

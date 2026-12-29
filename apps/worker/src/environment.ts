@@ -8,6 +8,14 @@ export const connectionSchema = z.object({
   TEMPORAL_NAMESPACE: z.string().min(1).default('default'),
 });
 
+const signalChecksSchema = z.object({
+  SIGNAL_DAILY_LIMIT_MICROS: z
+    .string()
+    .regex(/^\d{1,15}$/, 'Give a whole number of millionths of a dollar.')
+    .transform(Number)
+    .default(5_000_000),
+});
+
 export function readSettings(environment: NodeJS.ProcessEnv) {
   const { DATABASE_URL, TEMPORAL_ADDRESS, TEMPORAL_NAMESPACE } = parseEnvironment(
     connectionSchema,
@@ -16,6 +24,8 @@ export function readSettings(environment: NodeJS.ProcessEnv) {
   return {
     databaseUrl: DATABASE_URL,
     temporal: { address: TEMPORAL_ADDRESS, namespace: TEMPORAL_NAMESPACE },
+    signalDailyLimitMicros: parseEnvironment(signalChecksSchema, environment)
+      .SIGNAL_DAILY_LIMIT_MICROS,
     dataSource: parseEnvironment(dataSourceEnvironmentSchema, environment),
   };
 }

@@ -1,5 +1,5 @@
 import { countries, describeHit, formatCredits, signalSourceLabels } from '@swift-wing/shared';
-import type { SignalHitDetail } from '@swift-wing/shared';
+import type { SignalHitDetail, SignalSource } from '@swift-wing/shared';
 import { Button, FactList, FactRow, PanelSection, SidePanel, StatusBadge } from '@swift-wing/ui';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../components/confirm-dialog.tsx';
 import { TextLink } from '../components/text-action.tsx';
 import { describeMoment } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
+import { describeFacts } from './describe-facts.ts';
 import { describeRow, describeStep, findFix, nameCompany } from './describe-signals.ts';
 import type { StatusWords } from './describe-signals.ts';
 import { sendSignalCommand } from './signal-commands.ts';
@@ -45,11 +46,24 @@ function WhatHappened({ detail, moments }: DetailProps) {
             {seconds !== null && `, ${describeSeconds(seconds)}`}
           </FactRow>
         ))}
+        {describeFacts(hit.facts, moments).map(({ link, name, value }) => (
+          <FactRow key={name} name={name}>
+            {link === undefined ? (
+              <bdi>{value}</bdi>
+            ) : (
+              <TextLink to={link} target="_blank" rel="noreferrer">
+                {value}
+              </TextLink>
+            )}
+          </FactRow>
+        ))}
         {cameFrom !== null && <FactRow name="Came from">{cameFrom}</FactRow>}
       </FactList>
     </PanelSection>
   );
 }
+
+const visitSources: readonly SignalSource[] = ['script', 'form', 'link'];
 
 function HowWeKnow({ hit: { company, person, source } }: Pick<SignalHitDetail, 'hit'>) {
   return (
@@ -64,7 +78,7 @@ function HowWeKnow({ hit: { company, person, source } }: Pick<SignalHitDetail, '
         )}
         {person !== null && person.email !== null && <FactRow name="Email">{person.email}</FactRow>}
       </FactList>
-      {person === null && source !== 'website_check' && (
+      {person === null && visitSources.includes(source) && (
         <p className={classes['soft']}>This names the company, not the person who visited.</p>
       )}
     </PanelSection>

@@ -1,8 +1,12 @@
 import {
   describeHit,
   describeOutcome,
+  formatCredits,
+  offeredSignalKinds,
   signalKindLabels,
+  signalPriceMicros,
   signalSourceLabels,
+  toMicros,
 } from '@swift-wing/shared';
 import type {
   SignalAction,
@@ -132,14 +136,31 @@ export function describeSince(at: string, moments: Moments) {
   return /^\d/.test(words) ? words : lowerFirst(words);
 }
 
-export function describeCheck(check: SignalCheck, moments: Moments): StatusWords {
+function describeWatching({ checkedAt }: Check<'watching'>, moments: Moments): StatusWords {
+  return checkedAt === null
+    ? { status: 'queued', words: 'Waits for the first check' }
+    : { status: 'done', words: describeMoment(checkedAt, moments) };
+}
+
+type Stopped = Check<'site_deleted' | 'list_deleted' | 'limit_reached' | 'no_credits'>;
+
+function describeStop(check: Stopped): StatusWords {
   switch (check.state) {
-    case 'off':
-      return describeOff(check, moments);
     case 'site_deleted':
       return { status: 'failed', words: 'The website was deleted' };
     case 'list_deleted':
       return { status: 'failed', words: 'The list was deleted' };
+    case 'limit_reached':
+      return { status: 'capped', words: `Stopped at ${formatCredits(toMicros(check.credits))}` };
+    case 'no_credits':
+      return { status: 'capped', words: 'Stopped, no credits left' };
+  }
+}
+
+export function describeCheck(check: SignalCheck, moments: Moments): StatusWords {
+  switch (check.state) {
+    case 'off':
+      return describeOff(check, moments);
     case 'failing':
       return describeFailing(check);
     case 'waiting_for_script':
@@ -161,6 +182,10 @@ export function describeCheck(check: SignalCheck, moments: Moments): StatusWords
       };
     case 'checked':
       return { status: 'done', words: describeMoment(check.at, moments) };
+    case 'watching':
+      return describeWatching(check, moments);
+    default:
+      return describeStop(check);
   }
 }
 
@@ -193,11 +218,11 @@ export function describeStep(step: SignalStep): StatusWords {
   };
 }
 
-export type KindSlug = 'page' | 'form' | 'tool';
+type KindSlug = 'page' | 'form' | 'tool' | 'job' | 'funding' | 'meeting';
 
 export const signalKindPlaces: Record<
   SignalKind,
-  { slug: KindSlug; icon: IconName; title: string; note: string }
+  { slug: KindSlug; icon: IconName; title: string; note: string; unit?: string }
 > = {
   page_viewed: {
     slug: 'page',
@@ -217,11 +242,36 @@ export const signalKindPlaces: Record<
     title: signalKindLabels.technology_changed,
     note: 'Such as a rival, or one you work with',
   },
+  job_posted: {
+    slug: 'job',
+    icon: 'hiring',
+    title: signalKindLabels.job_posted,
+    note: 'Job posts with the titles or words you choose',
+    unit: 'job post',
+  },
+  funding_raised: {
+    slug: 'funding',
+    icon: 'credits',
+    title: signalKindLabels.funding_raised,
+    note: 'Rounds that a second source confirms',
+    unit: 'round',
+  },
+  meeting: {
+    slug: 'meeting',
+    icon: 'talk',
+    title: signalKindLabels.meeting,
+    note: 'In your Calendly account',
+  },
 };
 
 export function findKind(slug: string | undefined): SignalKind | undefined {
-  const kinds: SignalKind[] = ['page_viewed', 'form_sent', 'technology_changed'];
-  return kinds.find((kind) => signalKindPlaces[kind].slug === slug);
+  return offeredSignalKinds.find((kind) => signalKindPlaces[kind].slug === slug);
+}
+
+export function describePrice(kind: SignalKind) {
+  const { unit = 'signal' } = signalKindPlaces[kind];
+  const priceMicros = signalPriceMicros[kind];
+  return priceMicros === 0 ? 'No credits' : `${formatCredits(priceMicros)} a ${unit}`;
 }
 
 export function describeUsual(minutes: number) {

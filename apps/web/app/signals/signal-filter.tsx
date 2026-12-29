@@ -36,7 +36,7 @@ type SignalFilterProps = {
   onChange: (filters: SignalFilter[]) => void;
 };
 
-const rareFilters: readonly SignalFilter[] = ['link'];
+const rareFilters: readonly SignalFilter[] = ['link', 'job_post', 'news', 'calendly'];
 
 export function SignalFilterMenu({ counts, filters, onChange }: SignalFilterProps) {
   const isShown = (filter: SignalFilter) =>

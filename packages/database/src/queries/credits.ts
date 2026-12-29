@@ -1,5 +1,5 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
-import type { SQL } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import type { AnyColumn, SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { creditMonths, payments, workspaces, workspaceUsage } from '../schema/index.ts';
 import { lockUsage, usageMonth } from './usage.ts';
@@ -14,15 +14,19 @@ export type Credits = {
   spentMicros: number;
   reservedMicros: number;
   searchSpentMicros: number;
+  companySpentMicros: number;
+  signalSpentMicros: number;
 };
+type ChosenMonth = { workspaceIds: readonly string[]; month: string };
 
-function sumPayments(database: Pick<Database, 'select'>, { workspaceId, month }: CreditMonth) {
+function sumPayments(database: Pick<Database, 'select'>, { workspaceIds, month }: ChosenMonth) {
   const total = (filter: SQL) =>
     sql`coalesce(sum(${payments.creditMicros} - ${payments.reversedMicros}) filter (where ${filter}), 0)`.mapWith(
       Number,
     );
   return database
     .select({
+      workspaceId: payments.workspaceId,
       planMicros: total(sql`${payments.kind} = 'plan' and ${payments.month} = ${month}`).as(
         'plan_micros',
       ),
@@ -32,14 +36,16 @@ function sumPayments(database: Pick<Database, 'select'>, { workspaceId, month }:
       creditMicros: total(sql`${payments.kind} = 'credits'`).as('credit_micros'),
     })
     .from(payments)
-    .where(eq(payments.workspaceId, workspaceId))
+    .where(inArray(payments.workspaceId, [...workspaceIds]))
+    .groupBy(payments.workspaceId)
     .as('paid');
 }
 
-function sumOverflow(database: Pick<Database, 'select'>, { workspaceId, month }: CreditMonth) {
+function sumOverflow(database: Pick<Database, 'select'>, { workspaceIds, month }: ChosenMonth) {
   const used = sql`${workspaceUsage.spentMicros} + ${workspaceUsage.reservedMicros}`;
   return database
     .select({
+      workspaceId: creditMonths.workspaceId,
       overflowMicros: sql`coalesce(sum(greatest(0, ${used} - ${creditMonths.monthlyMicros})), 0)`
         .mapWith(Number)
         .as('overflow_micros'),
@@ -52,7 +58,8 @@ function sumOverflow(database: Pick<Database, 'select'>, { workspaceId, month }:
         eq(workspaceUsage.month, creditMonths.month),
       ),
     )
-    .where(and(eq(creditMonths.workspaceId, workspaceId), ne(creditMonths.month, month)))
+    .where(and(inArray(creditMonths.workspaceId, [...workspaceIds]), ne(creditMonths.month, month)))
+    .groupBy(creditMonths.workspaceId)
     .as('other_months');
 }
 
@@ -67,28 +74,38 @@ function findAllowance({
   return monthlyMicros === null ? null : Math.max(0, monthlyMicros + boughtMicros);
 }
 
-export async function findCredits(
+export async function listCredits(
   database: Pick<Database, 'select'>,
-  request: CreditMonth,
-): Promise<Credits | undefined> {
-  const { workspaceId, month } = request;
+  request: ChosenMonth,
+): Promise<Map<string, Credits>> {
+  const { workspaceIds, month } = request;
+  if (workspaceIds.length === 0) {
+    return new Map();
+  }
   const paid = sumPayments(database, request);
   const otherMonths = sumOverflow(database, request);
-  const [found] = await database
+  const orNothing = (amount: AnyColumn | SQL.Aliased) =>
+    sql`coalesce(${amount}, 0)`.mapWith(Number);
+  const rows = await database
     .select({
+      workspaceId: workspaces.id,
       freeMicros: workspaces.monthlyAllowanceMicros,
       deletedAt: workspaces.deletedAt,
-      planMicros: paid.planMicros,
-      partMicros: paid.partMicros,
-      creditMicros: paid.creditMicros,
-      overflowMicros: otherMonths.overflowMicros,
-      spentMicros: workspaceUsage.spentMicros,
-      reservedMicros: workspaceUsage.reservedMicros,
-      searchSpentMicros: creditMonths.searchSpentMicros,
+      planMicros: orNothing(paid.planMicros),
+      partMicros: orNothing(paid.partMicros),
+      creditMicros: orNothing(paid.creditMicros),
+      overflowMicros: orNothing(otherMonths.overflowMicros),
+      spent: {
+        spentMicros: orNothing(workspaceUsage.spentMicros),
+        reservedMicros: orNothing(workspaceUsage.reservedMicros),
+        searchSpentMicros: orNothing(creditMonths.searchSpentMicros),
+        companySpentMicros: orNothing(creditMonths.companySpentMicros),
+        signalSpentMicros: orNothing(creditMonths.signalSpentMicros),
+      },
     })
     .from(workspaces)
-    .crossJoin(paid)
-    .crossJoin(otherMonths)
+    .leftJoin(paid, eq(paid.workspaceId, workspaces.id))
+    .leftJoin(otherMonths, eq(otherMonths.workspaceId, workspaces.id))
     .leftJoin(
       workspaceUsage,
       and(eq(workspaceUsage.workspaceId, workspaces.id), eq(workspaceUsage.month, month)),
@@ -97,22 +114,24 @@ export async function findCredits(
       creditMonths,
       and(eq(creditMonths.workspaceId, workspaces.id), eq(creditMonths.month, month)),
     )
-    .where(eq(workspaces.id, workspaceId));
-  if (found === undefined) {
-    return undefined;
-  }
-  const { freeMicros, planMicros, partMicros, creditMicros, overflowMicros } = found;
-  const monthlyMicros = freeMicros === null ? null : Math.max(freeMicros, planMicros) + partMicros;
-  const boughtMicros = creditMicros - overflowMicros;
-  return {
-    freeMicros,
-    monthlyMicros,
-    boughtMicros,
-    allowanceMicros: findAllowance({ deletedAt: found.deletedAt, monthlyMicros, boughtMicros }),
-    spentMicros: found.spentMicros ?? 0,
-    reservedMicros: found.reservedMicros ?? 0,
-    searchSpentMicros: found.searchSpentMicros ?? 0,
-  };
+    .where(inArray(workspaces.id, [...workspaceIds]));
+  return new Map(
+    rows.map(({ workspaceId, freeMicros, deletedAt, planMicros, spent, ...rest }) => {
+      const monthlyMicros =
+        freeMicros === null ? null : Math.max(freeMicros, planMicros) + rest.partMicros;
+      const boughtMicros = rest.creditMicros - rest.overflowMicros;
+      const allowanceMicros = findAllowance({ deletedAt, monthlyMicros, boughtMicros });
+      return [workspaceId, { freeMicros, monthlyMicros, boughtMicros, allowanceMicros, ...spent }];
+    }),
+  );
+}
+
+export async function findCredits(
+  database: Pick<Database, 'select'>,
+  { workspaceId, month }: CreditMonth,
+): Promise<Credits | undefined> {
+  const found = await listCredits(database, { workspaceIds: [workspaceId], month });
+  return found.get(workspaceId);
 }
 
 export async function workspaceAllowance(
@@ -199,23 +218,53 @@ export async function reserveSearchCredits(
   return true;
 }
 
+export async function releaseSearchCredits(
+  transaction: Transaction,
+  { micros, ...request }: CreditMonth & { micros: number },
+): Promise<void> {
+  await lockUsage(transaction, request);
+  await addUsage(transaction, request, { reservedMicros: -micros, spentMicros: 0 });
+}
+
+const spentColumns = {
+  people: 'searchSpentMicros',
+  companies: 'companySpentMicros',
+  signals: 'signalSpentMicros',
+} as const;
+
+async function addMonthSpending(
+  transaction: Transaction,
+  { workspaceId, month }: CreditMonth,
+  { kind, spentMicros }: { kind: keyof typeof spentColumns; spentMicros: number },
+) {
+  const column = spentColumns[kind];
+  const { rowCount } = await transaction
+    .update(creditMonths)
+    .set({ [column]: sql`${creditMonths[column]} + ${spentMicros}` })
+    .where(and(eq(creditMonths.workspaceId, workspaceId), eq(creditMonths.month, month)));
+  if (rowCount !== 1) {
+    throw new Error('Credits were spent without a reservation');
+  }
+}
+
 export async function settleSearchCredits(
   transaction: Transaction,
   {
+    kind,
     releasedMicros,
     spentMicros,
     ...request
-  }: CreditMonth & { releasedMicros: number; spentMicros: number },
+  }: CreditMonth & { kind: 'people' | 'companies'; releasedMicros: number; spentMicros: number },
 ): Promise<void> {
   await lockUsage(transaction, request);
   await addUsage(transaction, request, { reservedMicros: -releasedMicros, spentMicros });
-  const { rowCount } = await transaction
-    .update(creditMonths)
-    .set({ searchSpentMicros: sql`${creditMonths.searchSpentMicros} + ${spentMicros}` })
-    .where(
-      and(eq(creditMonths.workspaceId, request.workspaceId), eq(creditMonths.month, request.month)),
-    );
-  if (rowCount !== 1) {
-    throw new Error('Search credits were settled without a reservation');
-  }
+  await addMonthSpending(transaction, request, { kind, spentMicros });
+}
+
+export async function spendSignalCredits(
+  transaction: Transaction,
+  { spentMicros, ...request }: CreditMonth & { spentMicros: number },
+): Promise<void> {
+  await addUsage(transaction, request, { reservedMicros: 0, spentMicros });
+  await addMonthSpending(transaction, request, { kind: 'signals', spentMicros });
 }

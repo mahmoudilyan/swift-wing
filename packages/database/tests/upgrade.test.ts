@@ -21,6 +21,7 @@ const journal = journalSchema.parse(
 );
 
 const beforeSignals = 10;
+const beforeSignalCredits = 16;
 
 async function createReleasedServer(count = releasedCount) {
   const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
@@ -243,4 +244,49 @@ test('keeps builds, workflows and events, and learns to know the companies in ol
     `select kind, key from person_keys where kind = 'company_domain'`,
   );
   expect(keys).toEqual([{ kind: 'company_domain', key: 'noor.example' }]);
+});
+
+test('takes the credits of company lists out of what people from search cost', async () => {
+  const { client, connectionString } = await createReleasedServer(beforeSignalCredits);
+  await client.query(`
+    with workspace as (
+      insert into workspaces (name) values ('Mine'), ('Only people') returning id, name
+    ), months as (
+      insert into credit_months (workspace_id, month, search_spent_micros)
+      select id, month::date, spent from workspace join (values
+        ('Mine', '2026-11-01', 5000), ('Mine', '2026-12-01', 9000), ('Only people', '2026-12-01', 3000)
+      ) as given (owner, month, spent) on owner = name
+    ), sheet as (
+      insert into sheets (workspace_id, name) select id, 'Leads' from workspace returning id, workspace_id
+    ), build as (
+      insert into list_builds (request_id, sheet_id, kind, query, leave_out_known,
+        leave_out_do_not_contact, requested_count, added_count, price_micros, usage_month,
+        reserved_micros, spent_micros, status)
+      select gen_random_uuid(), sheet.id, 'companies', '{}', true, true, 10, added, 2000,
+        month::date, 0, added * 2000, 'finished'
+      from sheet join workspace on workspace.id = workspace_id
+      join (values ('2026-11-01', 1), ('2026-12-01', 1), ('2026-12-01', 2)) as given (month, added)
+        on name = 'Mine'
+      returning id
+    ), people as (
+      insert into list_builds (request_id, sheet_id, rules, leave_out_known, leave_out_do_not_contact,
+        requested_count, added_count, price_micros, usage_month, reserved_micros, spent_micros, status)
+      select gen_random_uuid(), id, '{"kind":"group"}', true, true, 10, 3, 1000, '2026-12-01', 0,
+        3000, 'finished' from sheet
+    )
+    select 1
+  `);
+
+  await migrateDatabase(connectionString);
+
+  const { rows } = await client.query(
+    `select name, month::text, search_spent_micros::integer as people,
+      company_spent_micros::integer as companies, signal_spent_micros::integer as signals
+      from credit_months join workspaces on workspaces.id = workspace_id order by name, month`,
+  );
+  expect(rows).toEqual([
+    { name: 'Mine', month: '2026-11-01', people: 3000, companies: 2000, signals: 0 },
+    { name: 'Mine', month: '2026-12-01', people: 3000, companies: 6000, signals: 0 },
+    { name: 'Only people', month: '2026-12-01', people: 3000, companies: 0, signals: 0 },
+  ]);
 });

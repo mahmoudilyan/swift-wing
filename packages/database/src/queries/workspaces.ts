@@ -104,7 +104,8 @@ export async function setMonthlyAllowance(
           ? eq(workspaces.id, chosen.workspaceId)
           : eq(workspaces.monthlyAllowanceMicros, chosen.currentMicros),
       )
-      .orderBy(workspaces.id);
+      .orderBy(workspaces.id)
+      .for('no key update');
     for (const { id: workspaceId } of changed) {
       await lockCredits(transaction, { workspaceId, month });
       await transaction

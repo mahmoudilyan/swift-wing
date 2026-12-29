@@ -1,4 +1,5 @@
-import { Button, Notice, PhoneAction, TextField } from '@swift-wing/ui';
+import { signalPriceMicros } from '@swift-wing/shared';
+import { AmountField, Button, Notice, PhoneAction, TextField } from '@swift-wing/ui';
 import type { ReactNode } from 'react';
 import classes from '../ads/audience-form.module.css';
 import { FormNote } from '../ads/form-part.tsx';
@@ -34,6 +35,25 @@ function NameField({ form: { change, draft, errors } }: { form: SignalForm }) {
         error={errors.name}
         onChange={({ currentTarget: { value } }) => {
           change({ name: value });
+        }}
+      />
+    </div>
+  );
+}
+
+function LimitField({ form: { change, draft, errors } }: { form: SignalForm }) {
+  if (signalPriceMicros[draft.kind] === 0) {
+    return null;
+  }
+  return (
+    <div data-problem={errors.creditsPerMonth !== undefined || undefined}>
+      <AmountField
+        label="Credits a month"
+        value={draft.creditsPerMonth}
+        error={errors.creditsPerMonth}
+        note="At this limit it stops until the next month."
+        onChange={(creditsPerMonth) => {
+          change({ creditsPerMonth });
         }}
       />
     </div>
@@ -76,6 +96,7 @@ export function SignalFormPage({
           <PreviewPanel form={form} />
           <div className={classes['end']}>
             <NameField form={form} />
+            <LimitField form={form} />
             <div className={classes['finish']}>
               <FormNote>{note}</FormNote>
               {renderButton(false)}

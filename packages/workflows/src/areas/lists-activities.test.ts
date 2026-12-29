@@ -54,6 +54,7 @@ function open({
     environment: {},
     log: () => undefined,
     now: () => new Date(Date.now() + days * dayMs),
+    signalDailyLimitMicros: 0,
     signalWithStart: (_workflow, { workflowId }) => {
       signals.push(workflowId);
       return Promise.resolve(true);

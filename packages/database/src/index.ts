@@ -23,9 +23,12 @@ export {
   findCredits,
   findUsage,
   fitsAllowance,
+  listCredits,
   lockCredits,
+  releaseSearchCredits,
   reserveSearchCredits,
   settleSearchCredits,
+  spendSignalCredits,
   workspaceAllowance,
 } from './queries/credits.ts';
 export type { CreditMonth, Credits } from './queries/credits.ts';
@@ -463,8 +466,23 @@ export {
   saveInstallCheck,
 } from './queries/sites.ts';
 export type { CreatedSite } from './queries/sites.ts';
-export { recordHit } from './queries/signal-hits.ts';
+export { lockSignalsInOrder, recordHit } from './queries/signal-hits.ts';
 export type { NewHit, RecordedHit } from './queries/signal-hits.ts';
+export {
+  claimSignalChecks,
+  finishSignalCheck,
+  releaseSignalChecks,
+} from './queries/signal-schedule.ts';
+export type { SignalCheckClaim } from './queries/signal-schedule.ts';
+export {
+  purgeSourceCalls,
+  reserveSourceCall,
+  settleSourceCall,
+  sumSourceCosts,
+} from './queries/source-budget.ts';
+export type { ReservedCall, SourceCall } from './queries/source-budget.ts';
+export { listCheckableSignals } from './queries/signal-money.ts';
+export type { CheckableSignal } from './queries/signal-money.ts';
 export { recordVisitHits } from './queries/visit-hits.ts';
 export type { VisitHits } from './queries/visit-hits.ts';
 export {

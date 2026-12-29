@@ -93,6 +93,8 @@ export const signalCheckSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('off'), since: moment.nullable() }),
   z.object({ state: z.literal('site_deleted') }),
   z.object({ state: z.literal('list_deleted') }),
+  z.object({ state: z.literal('limit_reached'), credits: count }),
+  z.object({ state: z.literal('no_credits') }),
   z.object({
     state: z.literal('failing'),
     count,
@@ -105,6 +107,7 @@ export const signalCheckSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('live'), lastVisitAt: moment }),
   z.object({ state: z.literal('checking'), done: count, total: count }),
   z.object({ state: z.literal('checked'), at: moment }),
+  z.object({ state: z.literal('watching'), checkedAt: moment.nullable() }),
 ]);
 export type SignalCheck = z.output<typeof signalCheckSchema>;
 
@@ -118,6 +121,7 @@ export const trackedSignalSchema = z.object({
   listName: z.string().nullable(),
   restDays: count,
   mostPerDay: count,
+  creditsPerMonth: count.nullable(),
   leaveOutSheetIds: z.array(z.uuid()),
   actions: signalActionsSchema,
   enabled: z.boolean(),

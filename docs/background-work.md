@@ -97,3 +97,41 @@ A signal watches for one thing, such as a company that views the pricing page, a
 - A company that is held back is saved with the reason, and starts nothing.
 - What happened after a signal is always read from its workflow, never copied. Marking a signal as wrong cancels the steps that have not run yet. Lookups that already ran stay paid.
 - Signals that happened are deleted after 365 days, website checks nobody watches after 30, and changes of tools after 90.
+
+### What a signal costs
+
+A job post costs 1 credit and a funding round 10. All other signals cost nothing. The prices are in `signalPriceMicros` in `packages/shared/src/tracked-signal.ts`, and `offeredSignalKinds` beside them lists the kinds people can make today. The API and the web app read both.
+
+- `recordHit` charges in the transaction that saves the signal, and writes the price beside it. Checking costs nothing. A signal that is found again, or held back, costs nothing.
+- Each paid signal has a limit of credits a month, 100 unless changed. The months are those of the credits, in UTC. Without room under this limit, or without credits in the workspace, the signal is held back as `monthly_limit` or `no_credits`.
+- `listCheckableSignals` answers which signals of a kind may be checked now: switched on, room under the limit, credits left or no limit on them, and the list not deleted. Ask it before every check. It locks and reserves nothing, so `recordHit` decides again. A signal goes on by itself when the month changes, the limit is raised or credits are added.
+- The price stays paid when somebody marks the signal as wrong, and when the signal is deleted.
+- `credit_months` counts what was spent on company lists and on signals apart from people from search. Migration 0016 moved what lists of companies had cost before out of the people. Lists that were already gone could not be moved and still count as people.
+
+Everything that charges locks in one order, so that two workers never wait for each other:
+
+1. the row of the workspace, where its allowance changes
+2. signals, by ID
+3. lists, by ID
+4. credits, by the ID of the workspace
+5. leads, signals that happened and events
+
+A transaction that saves signals of several workspaces takes the first locks with `lockSignalsInOrder`, which also locks the credits of the paid ones. Never lock a signal or a list after credits.
+
+### What checks cost us
+
+What we pay a data source for a check is our cost and never uses credits of a customer. `SIGNAL_DAILY_LIMIT_MICROS` is the most that all checks together may spend in a day, counted in UTC.
+
+- Ask a source only through `askSource` of `createSourceBudget`. It reserves the highest price before the call and replaces it with the real one after it. The row of the day is locked while it is counted, so many workers never pass the limit together.
+- After a crash, or when the answer does not say what it cost, the reserved price counts until the day is over. The limit can stop checks too early, but never too late.
+- At the limit `askSource` answers `limit_reached` and asks nothing. The first time in a day it logs a warning. Release what you claimed, so that the same period is read later.
+- Give treg the tag `signalChecksTag` where a lookup gives the ID of its workspace. The daily comparison with treg then compares these costs with the saved ones, apart from every workspace.
+- The calls are deleted after 90 days.
+
+### Check a signal once a period
+
+`claimSignalChecks`, `releaseSignalChecks` and `finishSignalCheck` keep a schedule for signals that are checked as a whole, once a period.
+
+- A claim gives the signals of a kind that are due and may be checked, with the period to read, `from` and `to`. The first period starts when the signal was switched on. A claim ends by itself after its time, so a check that crashed is done again for the same period.
+- Release a claim when the source did not answer. Nothing of the period is lost. `retryAt` moves the next attempt.
+- Finish with `readUntil`, which should be the `to` of the claim or an earlier moment when the source is slow to publish. It never moves back. A finish answers `false` when the claim was lost to another worker.

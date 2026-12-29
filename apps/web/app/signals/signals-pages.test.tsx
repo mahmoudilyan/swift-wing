@@ -18,6 +18,7 @@ import {
   emptyFeed,
   exampleNow,
   exampleTracked,
+  stoppedTracked,
   freshOptions,
   writeId,
   writeMoment,
@@ -257,6 +258,29 @@ test('who typed a form is named, because they said so themselves', async () => {
   expect(panel.getByText('Held back, do not contact')).toBeDefined();
 });
 
+test('the story of a job post leads to the post', async () => {
+  const link = 'https://jobs.example/controls-engineer';
+  const hit = createHit({
+    source: 'job_post',
+    facts: {
+      kind: 'job_posted',
+      title: 'Controls engineer',
+      place: 'Graz',
+      link,
+      publishedOn: '2026-12-22',
+    },
+  });
+  const detail = createDetail({ hit, visits: [], cameFrom: null });
+  await show({ detail, address: `/signals/hits/${writeId(1)}` });
+  const panel = within(await screen.findByRole('complementary'));
+  expect(
+    panel.getByRole('heading', { name: 'Posted a job, Controls engineer in Graz' }),
+  ).toBeDefined();
+  expect(panel.getByRole('link', { name: 'jobs.example' }).getAttribute('href')).toBe(link);
+  expect(panel.getByText('22 Dec 2026')).toBeDefined();
+  expect(panel.queryByText(/not the person who visited/)).toBeNull();
+});
+
 test('marking the wrong company asks first, and says when it did not work', async () => {
   const sent = answerWith({ 'mark-wrong': { error: 'We could not reach our server. Try again.' } });
   await show({ address: `/signals/hits/${writeId(1)}` });
@@ -282,6 +306,15 @@ test('what you track tells what each signal watches, does and how it goes', asyn
   ]);
   expect(screen.getByText('4 signals, 3 in use')).toBeDefined();
   expect(screen.getByText('214 credits used on signals this month')).toBeDefined();
+});
+
+test('a paid signal that stopped says so in the list', async () => {
+  await show({ address: '/signals/tracked', tracked: createTrackedList(stoppedTracked) });
+  const states = readRows('Tracked signals').map((cells) => cells.slice(-3));
+  expect(states).toEqual([
+    ['Stopped at 100 credits', '100', '100'],
+    ['Stopped, no credits left', '4', '40'],
+  ]);
 });
 
 test('credits are left out when no signal spent any', async () => {

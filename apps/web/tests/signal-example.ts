@@ -106,6 +106,9 @@ export const noCounts: SignalFeed['counts'] = {
   form: 0,
   link: 0,
   website_check: 0,
+  job_post: 0,
+  news: 0,
+  calendly: 0,
   running: 0,
   done: 0,
   failed: 0,
@@ -192,6 +195,7 @@ export function createTracked(change: Partial<TrackedSignal> = {}): TrackedSigna
     listName: 'Warm companies',
     restDays: 7,
     mostPerDay: 50,
+    creditsPerMonth: null,
     leaveOutSheetIds: [customersId],
     actions: [
       { type: 'find_email' },
@@ -255,6 +259,39 @@ export const exampleTracked: TrackedSignal[] = [
     creditMicros: 0,
   }),
 ];
+
+export const hiringTracked = createTracked({
+  id: writeId(205),
+  name: 'Hires for automation',
+  kind: 'job_posted',
+  watches: 'Warm companies, jobs with controls engineer in the title',
+  settings: {
+    kind: 'job_posted',
+    sheetId: listId,
+    words: ['controls engineer'],
+    lookIn: 'title',
+  },
+  creditsPerMonth: 100,
+  actions: [],
+  check: { state: 'limit_reached', credits: 100 },
+  thisMonth: 100,
+  creditMicros: 100_000,
+});
+
+export const fundingTracked = createTracked({
+  id: writeId(206),
+  name: 'Raises $5 million or more',
+  kind: 'funding_raised',
+  watches: 'Warm companies, rounds from $5 million',
+  settings: { kind: 'funding_raised', sheetId: listId, amountFrom: 5_000_000 },
+  creditsPerMonth: 250,
+  actions: [],
+  check: { state: 'no_credits' },
+  thisMonth: 4,
+  creditMicros: 40_000,
+});
+
+export const stoppedTracked = [hiringTracked, fundingTracked];
 
 export function createTrackedList(signals = exampleTracked): TrackedSignals {
   return {
