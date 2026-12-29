@@ -21,8 +21,15 @@ import { expect, expectAccessible, phone, test, wide } from '../leads/open-leads
 import { answerSignals, hitId, signalId } from './example-signals.ts';
 import { now } from './example-signals.ts';
 
-type Screen = { name: string; address: string; shows: string; answers?: Answers };
+type Screen = {
+  name: string;
+  address: string;
+  shows: string;
+  answers?: Answers;
+  isLong?: true;
+};
 
+const wholePage = 1800;
 const sizes = [wide, { width: 768, height: 1024 }, phone, { width: 320, height: 640 }];
 
 const screens: Screen[] = [
@@ -138,6 +145,7 @@ const screens: Screen[] = [
     address: '/signals/new',
     shows: 'Needs the script on your website',
     answers: { 'GET /signals/options': { body: freshOptions } },
+    isLong: true,
   },
   { name: 'a page signal', address: '/signals/new/page', shows: '8 companies in 30 days' },
   {
@@ -220,14 +228,14 @@ const screens: Screen[] = [
   { name: 'changing a signal', address: `/signals/${signalId}`, shows: '8 companies in 30 days' },
 ];
 
-for (const { address, answers, name, shows } of screens) {
+for (const { address, answers, isLong = false, name, shows } of screens) {
   test(`${name}: no WCAG 2.2 AA problem and no sideways scroll`, async ({ open, page }) => {
     test.slow();
     await page.clock.setFixedTime(now);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await open(answerSignals(answers), address);
     for (const size of sizes) {
-      await page.setViewportSize(size);
+      await page.setViewportSize(isLong ? { ...size, height: wholePage } : size);
       await expect(page.getByText(shows).filter({ visible: true }).first()).toBeVisible();
       await expectAccessible(page);
     }
