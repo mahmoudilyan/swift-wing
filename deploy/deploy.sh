@@ -28,8 +28,8 @@ end_on_signal
 trap '' HUP
 (umask 077 && : >"$log")
 exec </dev/null > >(
-  trap '' INT PIPE TERM
-  exec tee "$log"
+  trap '' PIPE TERM
+  exec tee -i "$log"
 ) 2>&1
 output=$!
 
