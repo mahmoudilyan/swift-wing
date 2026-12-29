@@ -7,13 +7,20 @@ const namedCharacters = new Map([
   ['gt', '>'],
 ]);
 const lastCharacter = 0x10_ff_ff;
+const firstHalfCharacter = 0xd8_00;
+const lastHalfCharacter = 0xdf_ff;
+
+function isWholeCharacter(code: number) {
+  const isHalf = code >= firstHalfCharacter && code <= lastHalfCharacter;
+  return code > 0 && code <= lastCharacter && !isHalf;
+}
 
 function readCharacter(whole: string, name: string) {
   if (!name.startsWith('#')) {
     return namedCharacters.get(name.toLowerCase()) ?? whole;
   }
   const code = /^#x/i.test(name) ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1));
-  return code > 0 && code <= lastCharacter ? String.fromCodePoint(code) : '';
+  return isWholeCharacter(code) ? String.fromCodePoint(code) : '';
 }
 
 export function readHtmlText(html: string) {

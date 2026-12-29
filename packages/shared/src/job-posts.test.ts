@@ -64,6 +64,7 @@ test('reads the words of a page without its tags', () => {
     '<style>p{}</style><p>Sales&nbsp;&amp; <b>marketing</b></p><script>x()</script>&#1605;&#x641;&bad;';
   expect(readHtmlText(html)).toBe('Sales & marketing مف&bad;');
   expect(readHtmlText('&#99999999;')).toBe('');
+  expect(readHtmlText('Buyer &#xD800;&#57343;&#0;')).toBe('Buyer');
 });
 
 test('says how many companies of a list can be watched', () => {

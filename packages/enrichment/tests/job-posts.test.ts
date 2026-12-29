@@ -93,17 +93,18 @@ test('reads the facts of a post and drops what is not a post', async () => {
     job,
     { ...job, _id: 'post-2', location_raw: null, date_posted: null },
     { ...job, _id: 'post-3', application_link: 'javascript:alert(1)' },
+    { ...job, _id: 'post-7', application_link: 'https://jobs.example/\uD800' },
     { ...job, _id: 'post-4', job_title: ' ' },
     { ...job, _id: 'post-5', first_ingested: null },
     { ...job, _id: 'post-6', company_link: null },
     'x',
   ];
   treg.script(search, [
-    answerWith({ jobs, next_cursor: 'next', title_fallback: null, keyword_fallback: null }, 12_250),
+    answerWith({ jobs, next_cursor: 'next', title_fallback: null, keyword_fallback: null }, 14_000),
   ]);
 
   const outcome = await client.findJobPosts(request);
-  expect(outcome).toMatchObject({ charge: { micros: 12_250 } });
+  expect(outcome).toMatchObject({ charge: { micros: 14_000 } });
   const read = {
     id: 'post-1',
     title: 'Head of Sales',
@@ -115,8 +116,13 @@ test('reads the facts of a post and drops what is not a post', async () => {
     companyDomain: 'noor.example',
   };
   expect(readFound(outcome)).toEqual({
-    posts: [read, { ...read, id: 'post-2' }],
+    posts: [
+      read,
+      { ...read, id: 'post-2' },
+      { ...read, id: 'post-7', link: 'https://jobs.example/%EF%BF%BD' },
+    ],
     cursor: 'next',
+    paidPosts: 8,
   });
 });
 
@@ -127,7 +133,9 @@ test.each(['title_fallback', 'keyword_fallback'])(
     treg.script(search, [
       answerWith({ jobs: [job], next_cursor: 'next', [field]: { used: ['sales'] } }, 1750),
     ]);
-    expect(readFound(await client.findJobPosts(request))).toEqual({ posts: [], cursor: null });
+    expect(readFound(await client.findJobPosts(request))).toEqual({
+      ...{ posts: [], cursor: null, paidPosts: 1 },
+    });
   },
 );
 

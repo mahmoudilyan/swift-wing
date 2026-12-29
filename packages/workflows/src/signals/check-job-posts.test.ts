@@ -89,6 +89,57 @@ test('repeats a check that failed for the same period', async () => {
   expect(await listHits()).toHaveLength(1);
 });
 
+test('pays at most three times for a page that nobody can read, and then leaves it out', async () => {
+  const worker = openHiringWorker(database);
+  const domains = Array.from({ length: 120 }, (_, index) => `page${String(100 + index)}.example`);
+  const listHits = await worker.watch({ domains, mostPerDay: 200 });
+  worker.answerUnreadable(3);
+  worker.answerJobs([worker.job(3 * hourMs, { company_link: 'page219.example' })]);
+  for (let passed = 0; passed < dayMs; passed += 11 * minuteMs) {
+    await worker.checkAfter(dayMs + passed);
+  }
+  const questions = worker.questions();
+  expect(questions.map(({ limit }) => limit)).toEqual([100, 50, 25, 100]);
+  expect(questions[3]?.['company_domains']).toHaveLength(20);
+  expect(new Set(questions.map((question) => question['ingested_before'])).size).toBe(1);
+  expect(await listHits()).toHaveLength(1);
+  expect(worker.logged).toEqual([
+    'The job posts of some companies could not be read, so the rest of their day is left out',
+  ]);
+});
+
+test('reads a page in smaller parts when it was too large', async () => {
+  const worker = openHiringWorker(database);
+  const listHits = await worker.watch({ domains: ['noor.example'], mostPerDay: 200 });
+  const description = 'x'.repeat(25_000);
+  const jobs = Array.from({ length: 100 }, (_, index) =>
+    worker.job(3 * hourMs, { job_title: `Buyer ${String(index)}`, description }),
+  );
+  worker.answerJobs(jobs);
+  worker.answerJobs(jobs.slice(0, 50), 'next');
+  worker.answerJobs(jobs.slice(50));
+  await worker.checkAfter(dayMs);
+  expect(await listHits()).toEqual([]);
+  await worker.checkAfter(dayMs + 11 * minuteMs);
+  expect(worker.questions().map(({ limit }) => limit)).toEqual([100, 50, 50]);
+  expect(await listHits()).toHaveLength(50);
+  expect(worker.logged).toEqual([]);
+});
+
+test('one post that cannot be saved does not hold back the others', async () => {
+  const worker = openHiringWorker(database);
+  const listHits = await worker.watch({ domains: ['noor.example'] });
+  worker.answerJobs([
+    worker.job(3 * hourMs, { first_ingested: '+200000-01-01T00:00:00.000Z' }),
+    worker.job(3 * hourMs, { job_title: 'Buyer &#xD800;' }),
+  ]);
+  await worker.checkAfter(dayMs);
+  await worker.checkAfter(dayMs + 2 * hourMs);
+  expect(worker.questions()).toHaveLength(1);
+  expect(await listHits()).toMatchObject([{ facts: { title: 'Buyer' } }]);
+  expect(worker.logged).toEqual(['A job post could not be saved, so it is left out']);
+});
+
 test('asks a page again under the same key when its answer was lost', async () => {
   const worker = openHiringWorker(database);
   await worker.watch({ domains: ['noor.example'] });
@@ -118,6 +169,28 @@ test('stops when no more fits today, and does not come back for the rest', async
   const [first, second] = worker.questions();
   expect(second?.['ingested_after']).toBe(first?.['ingested_before']);
   expect(second).not.toHaveProperty('cursor');
+});
+
+test('stops as soon as the day is full, also when only repeated posts are left', async () => {
+  const worker = openHiringWorker(database);
+  const listHits = await worker.watch({ domains: ['noor.example'], mostPerDay: 1 });
+  const again = [worker.job(3 * hourMs), worker.job(3 * hourMs)];
+  worker.answerJobs(again, 'next');
+  worker.answerJobs(again, 'next');
+  await worker.checkAfter(dayMs);
+  await worker.checkAfter(dayMs + hourMs);
+  expect(worker.questions()).toHaveLength(1);
+  expect(await listHits()).toHaveLength(1);
+  expect(worker.logged).toEqual([]);
+});
+
+test('asks nothing about the next companies once the day is full', async () => {
+  const worker = openHiringWorker(database);
+  const domains = Array.from({ length: 130 }, (_, index) => `full${String(100 + index)}.example`);
+  await worker.watch({ domains, mostPerDay: 1 });
+  worker.answerJobs([worker.job(3 * hourMs, { company_link: 'full100.example' })]);
+  await worker.checkAfter(dayMs);
+  expect(worker.questions()).toHaveLength(1);
 });
 
 test('drops a company that began to rest, and never asks about no company', async () => {
@@ -170,6 +243,20 @@ test('gives up on a day with endless posts, and says so in the log', async () =>
   ]);
   await worker.checkAfter(dayMs + hourMs);
   expect(worker.questions()).toHaveLength(10);
+});
+
+test('counts every post that was paid, also those it cannot read', async () => {
+  const worker = openHiringWorker(database);
+  await worker.watch({ domains: ['noor.example'] });
+  const jobs = Array.from({ length: 51 }, () => worker.job(3 * hourMs, { application_link: '' }));
+  for (let page = 0; page < 40; page += 1) {
+    worker.answerJobs(jobs, 'next');
+  }
+  await worker.checkAfter(dayMs);
+  expect(worker.questions()).toHaveLength(20);
+  expect(worker.logged).toEqual([
+    'A signal matches too many job posts, so the rest of its day is left out',
+  ]);
 });
 
 test('goes on with the same period on the next day when our limit is reached', async () => {

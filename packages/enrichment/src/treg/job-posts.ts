@@ -13,7 +13,7 @@ const texts = z.array(z.string()).nullish().catch(null);
 const jobSchema = z.object({
   _id: z.string().min(1),
   job_title: z.string(),
-  application_link: z.url({ protocol: /^https?$/ }),
+  application_link: z.url({ protocol: /^https?$/, normalize: true }),
   company_link: z.string(),
   first_ingested: z.coerce.date().min(new Date(1)),
   date_posted: z.iso.date().nullish().catch(null),
@@ -85,11 +85,12 @@ function readPage(body: unknown): AnswerReading<JobPostPage> {
     return { kind: 'unreadable' };
   }
   const isLoosened = isUsed(page.title_fallback) || isUsed(page.keyword_fallback);
+  const paidPosts = page.jobs.length;
   return {
     kind: 'found',
     value: isLoosened
-      ? { posts: [], cursor: null }
-      : { posts: page.jobs.flatMap(readPost), cursor: page.next_cursor ?? null },
+      ? { posts: [], cursor: null, paidPosts }
+      : { posts: page.jobs.flatMap(readPost), cursor: page.next_cursor ?? null, paidPosts },
   };
 }
 

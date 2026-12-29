@@ -17,6 +17,7 @@ export type JobCheckProgress = {
     readTo: string;
     cursor: string | null;
     limit: number;
+    paidFailures: number;
   } | null;
 };
 

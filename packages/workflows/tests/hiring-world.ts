@@ -43,6 +43,13 @@ export function openHiringWorker(database: Database, change: Partial<AreaContext
         ...facts,
       };
     },
+    answerUnreadable: (times: number) => {
+      const broken = answerWith({ jobs: 'x' }, 175_000);
+      treg.script(
+        jobSearch,
+        Array.from({ length: times }, () => broken),
+      );
+    },
     answerJobs(jobs: readonly object[], nextCursor: string | null = null) {
       const loosened = { title_fallback: null, keyword_fallback: null };
       treg.script(jobSearch, [

@@ -20,7 +20,7 @@ export type JobPost = {
   savedAt: Date;
   companyDomain: string;
 };
-export type JobPostPage = { posts: JobPost[]; cursor: string | null };
+export type JobPostPage = { posts: JobPost[]; cursor: string | null; paidPosts: number };
 
 export const jobPageSize = 100;
 export const mostJobCompanies = 100;
