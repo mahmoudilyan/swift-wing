@@ -14,7 +14,7 @@ import { TableRow } from './table-row.tsx';
 export const signalColumns: readonly DataTableColumn[] = [
   { key: 'when', width: 136 },
   { key: 'company', width: 216 },
-  { key: 'event', width: 320, isGrowing: true },
+  { key: 'event', width: 344, isGrowing: true },
   { key: 'source', width: 196 },
   { key: 'action', width: 340 },
 ];

@@ -33,12 +33,6 @@
   text-overflow: ellipsis;
 }
 
-.root:is(
-    [data-status='done'],
-    [data-status='failed'],
-    [data-status='paused'],
-    [data-status='ended']
-  )
-  .words {
+.root:is([data-status='done'], [data-status='failed'], [data-status='ended']) .words {
   color: var(--sw-color-ink);
 }

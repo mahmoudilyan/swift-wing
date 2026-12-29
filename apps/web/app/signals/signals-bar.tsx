@@ -3,7 +3,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useNavigation } from 'react-router';
 import classes from './signals.module.css';
 
 export const feedAddress = '/signals';
@@ -54,7 +54,7 @@ function PhoneActions({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => v
 
 type SignalsBarProps = {
   view: typeof feedAddress | typeof trackedAddress;
-  count: string;
+  count: string | undefined;
   note: ReactNode;
   isNarrowed: boolean;
   children: ReactNode;
@@ -62,6 +62,8 @@ type SignalsBarProps = {
 
 export function SignalsBar({ children, count, isNarrowed, note, view }: SignalsBarProps) {
   const navigate = useNavigate();
+  const { location: next } = useNavigation();
+  const wanted = views.find(({ value }) => value === next?.pathname)?.value ?? view;
   const [isAsked, setIsAsked] = useState(false);
   const isPhone = useMediaQuery(phoneScreen, false);
   const controls = useRef<HTMLDivElement>(null);
@@ -89,7 +91,7 @@ export function SignalsBar({ children, count, isNarrowed, note, view }: SignalsB
               label="View"
               isWide={isPhone}
               options={views}
-              value={view}
+              value={wanted}
               onChange={(next) => void navigate(next)}
             />
           </div>

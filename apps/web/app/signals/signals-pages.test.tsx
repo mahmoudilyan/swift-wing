@@ -47,21 +47,27 @@ type Shown = {
   tracked?: TrackedSignals;
   detail?: SignalHitDetail;
   address?: string;
+  isFeedSlow?: boolean;
 };
 
 async function show({
   address = '/signals',
   detail = createDetail(),
   feed = createFeed(),
+  isFeedSlow = false,
   tracked = createTrackedList(),
   ways = null,
 }: Shown = {}) {
-  const loadFeed = vi.fn(({ request }: { request: Request }) => ({
-    feed,
-    ways,
-    loadedAt: exampleNow,
-    view: readSignalView(new URL(request.url).searchParams),
-  }));
+  const loadFeed = vi.fn(({ request }: { request: Request }) =>
+    isFeedSlow
+      ? new Promise<never>(() => undefined)
+      : {
+          feed,
+          ways,
+          loadedAt: exampleNow,
+          view: readSignalView(new URL(request.url).searchParams),
+        },
+  );
   showPage(
     [
       {
@@ -269,10 +275,10 @@ test('marking the wrong company asks first, and says when it did not work', asyn
 test('what you track tells what each signal watches, does and how it goes', async () => {
   await show({ address: '/signals/tracked' });
   expect(readRows('Tracked signals').map((cells) => cells.join(' | '))).toEqual([
-    'Pricing page, twice in 7 days | Pages with /pricing in the address on kestrel.example, twice in 7 days | Find work email, post to Slack | On | Live, 2 minutes ago | 38 | 214',
-    'يبدأ باستخدام زد | Zid started, companies in Warm companies | Nothing, only watch | On | Checking 64 of 212 | 3 | 0',
-    'Asks for a demo | Any form on kestrel.example | Post to Slack | On | Not posted, Slack signed out, 4 times | 11 | 0',
-    'Reads the docs | Pages with /pricing in the address on kestrel.example, twice in 7 days | Edited as a workflow | Off | Off since 12 Dec | 0 | 0',
+    'Pricing page, twice in 7 days | kestrel.example, pages with /pricing in the address, twice in 7 days | Find work email, post to Slack | On | Live, 2 minutes ago | 38 | 214',
+    'يبدأ باستخدام زد | Warm companies, Zid started | Nothing, only watch | On | Checking 64 of 212 | 3 | 0',
+    'Asks for a demo | kestrel.example, any form | Post to Slack | On | Not posted, Slack signed out, 4 times | 11 | 0',
+    'Reads the docs | kestrel.example, pages with /pricing in the address, twice in 7 days | Edited as a workflow | Off | Off since 12 Dec | 0 | 0',
   ]);
   expect(screen.getByText('4 signals, 3 in use')).toBeDefined();
   expect(screen.getByText('214 credits used on signals this month')).toBeDefined();
@@ -328,7 +334,12 @@ test('what was just done is said once and can be hidden', async () => {
 });
 
 test('going back to what happened shows its shape while it loads', async () => {
-  await show({ address: '/signals/tracked' });
+  await show({ address: '/signals/tracked', isFeedSlow: true });
   fireEvent.click(screen.getByRole('radio', { name: 'What happened' }));
-  expect(await screen.findByRole('region', { name: 'Signals' })).toBeDefined();
+  expect(await screen.findByText('Loading signals')).toBeDefined();
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'What happened' }).checked).toBe(true);
+  expect(
+    screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search companies' }).disabled,
+  ).toBe(true);
+  expect(screen.queryByText(/in use$/)).toBeNull();
 });

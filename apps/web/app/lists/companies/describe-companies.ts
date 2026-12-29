@@ -14,7 +14,13 @@ import type {
   FoundCompany,
 } from '@swift-wing/shared';
 import { formatCount, formatNumber } from '../../format-count.ts';
-import { describePlace, isOnlyStores, nameTechnologies } from './company-form.ts';
+import {
+  describePlace,
+  isOnlyStores,
+  nameAnyTechnology,
+  nameTechnologies,
+} from './company-form.ts';
+import type { CompanyForm } from './company-form.ts';
 
 export type CompanyMatch = Extract<CompanyPreview, { status: 'done' }>;
 export type CompanyCount = { count: number; isUpTo: boolean; noun: Noun };
@@ -37,7 +43,6 @@ const countryNames = new Map(countries.map(({ code, name }) => [code, name]));
 const shownExamples = 10;
 const startingAmount = 500;
 const mostAdded = Math.min(maximumCompaniesAdded, maximumListLeads);
-const either = new Intl.ListFormat('en-GB', { type: 'disjunction' });
 
 function chooseNoun({ technologies }: CompanyQuery): Noun {
   return isOnlyStores(technologies)
@@ -78,10 +83,20 @@ export function describeParts(
   return includeUnknownCountry ? `${known}, ${unknown}.` : `${known}. ${unknown} left out.`;
 }
 
+export function nameUnknownChoice(match: Pick<CompanyMatch, 'unknownCountryCount'> | null) {
+  const added = match === null ? 'companies' : formatNumber(match.unknownCountryCount);
+  return `Add ${added} with no country at the source`;
+}
+
+export function describeChecks({ leaveOutKnown }: Pick<CompanyForm, 'leaveOutKnown'>) {
+  const others = leaveOutKnown ? ', or in your lists already,' : '';
+  return `Each website is checked before you pay. Companies that are gone${others} are left out.`;
+}
+
 export function explainUpTo({ contact, without }: CompanyQuery, { isExact }: CompanyMatch) {
   const checks = [
     ...(contact === 'any' ? [] : [`shows ${contactWords[contact]}`]),
-    ...(without.length === 0 ? [] : [`has no ${either.format(without.map(nameOne))}`]),
+    ...(without.length === 0 ? [] : [`has no ${nameAnyTechnology(without)}`]),
   ];
   return [
     ...(checks.length === 0

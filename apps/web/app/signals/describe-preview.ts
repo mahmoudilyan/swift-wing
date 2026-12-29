@@ -15,8 +15,11 @@ function describeSeen({ seen }: SignalPreview, kind: SignalKind): string {
       ? 'No website in this list was compared yet. It takes two checks to see a change.'
       : `${countCompanies(seen.checked)} checked, and none of them fits every rule.`;
   }
-  return seen.visits === 0
-    ? 'No visit has come in yet. It counts from the first one.'
+  if (seen.visits === 0) {
+    return 'No visit has come in yet. It counts from the first one.';
+  }
+  return seen.companies === 0
+    ? `${formatCount(seen.visits, 'visit')}, and no company is known for any of them. A visit gets its company from a form somebody sends, or from a link you sent them.`
     : `${formatCount(seen.visits, 'visit')}, ${countCompanies(seen.companies)} named, and none of them fits every rule.`;
 }
 
@@ -125,7 +128,10 @@ export function listCosts({ cost }: SignalPreview) {
     micros === 0 ? 'No credits' : `${isExact ? '' : 'Up to '}${formatCredits(micros, 'most')}`;
   return {
     lines: lines.map(({ count, isExact, micros, output }) => ({
-      name: `Finding up to ${formatCount(count, lookupWords[output])}`,
+      name:
+        count === 0
+          ? `Every ${lookupWords[output]} is there already`
+          : `Finding up to ${formatCount(count, lookupWords[output])}`,
       value: describeMost(micros, isExact),
     })),
     total: describeMost(

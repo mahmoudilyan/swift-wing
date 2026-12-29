@@ -28,6 +28,7 @@ export const regions = [
 const countryNames = new Map(countries.map(({ code, name }) => [code, name]));
 const namedAtMost = 3;
 const list = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+const either = new Intl.ListFormat('en-GB', { type: 'disjunction' });
 
 function splitParameter(parameters: URLSearchParams, name: string) {
   return (parameters.get(name) ?? '').split(',').map((part) => part.trim().toLowerCase());
@@ -105,15 +106,21 @@ export function describePlace(codes: readonly string[]) {
     : list.format(codes.map((code) => countryNames.get(code) ?? code));
 }
 
-export function suggestName({ countries: codes, technologies }: CompanyForm) {
+export function nameAnyTechnology(slugs: readonly string[]) {
+  return either.format(slugs.map((slug) => nameTechnologies([slug])));
+}
+
+function nameFew(slugs: readonly string[], write: (slugs: readonly string[]) => string) {
+  return slugs.length > namedAtMost ? `${String(slugs.length)} tools` : write(slugs);
+}
+
+export function suggestName({ countries: codes, technologies, without }: CompanyForm) {
   if (technologies.length === 0) {
     return '';
   }
-  const tools =
-    technologies.length > namedAtMost
-      ? `${String(technologies.length)} tools`
-      : nameTechnologies(technologies);
+  const tools = nameFew(technologies, nameTechnologies);
+  const missing = without.length === 0 ? '' : ` without ${nameFew(without, nameAnyTechnology)}`;
   const subject = isOnlyStores(technologies) ? `Stores on ${tools}` : `Companies using ${tools}`;
   const place = codes.length === 0 ? '' : ` in ${describePlace(codes)}`;
-  return `${subject}${place}`.slice(0, maximumNameLength);
+  return `${subject}${missing}${place}`.slice(0, maximumNameLength);
 }

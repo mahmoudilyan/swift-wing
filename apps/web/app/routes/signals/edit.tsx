@@ -87,7 +87,7 @@ function useSwitchPart(signal: SignalProps['signal']) {
       <Switch
         label={`${signal.name} in use`}
         checked={switches.isOn(signal)}
-        disabled={switches.isTurning(signal.id)}
+        isBusy={switches.isTurning(signal.id)}
         onChange={(enabled) => void switches.turn(signal.id, enabled)}
       />
     ),
@@ -98,7 +98,7 @@ function EditSignal({ formSites, loadedAt, options, signal }: Route.ComponentPro
   const address = `${feedAddress}/${signal.id}`;
   const navigate = useNavigate();
   const moments = useMoments(loadedAt);
-  const [start] = useState(() => readSignalDraft(signal));
+  const [start] = useState(() => readSignalDraft(signal, options));
   const [isDone, setIsDone] = useState(false);
   const leave = (done: 'saved' | 'deleted') => {
     flushSync(() => {

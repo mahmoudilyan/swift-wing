@@ -5,7 +5,7 @@ import {
   trackedSignalsSchema,
 } from '@swift-wing/shared';
 import type { TrackedSignals } from '@swift-wing/shared';
-import { Button, ChoiceRow, EmptyState, Notice, VisuallyHidden } from '@swift-wing/ui';
+import { Button, ChoiceRow, EmptyState, Notice, SearchField, VisuallyHidden } from '@swift-wing/ui';
 import { useState } from 'react';
 import { Link, useNavigate, useNavigation } from 'react-router';
 import { TypedSearch } from '../components/typed-search.tsx';
@@ -141,6 +141,23 @@ function describeNote(tracked: TrackedSignals, shownCount: number, isNarrowed: b
     : `${formatCredits(tracked.creditMicros)} used on signals this month`;
 }
 
+function LoadingTools() {
+  return (
+    <>
+      <SearchField
+        disabled
+        label="Search companies"
+        placeholder="Search companies"
+        value=""
+        onChange={() => undefined}
+      />
+      <Button variant="quiet" icon="filter" disabled>
+        Filter
+      </Button>
+    </>
+  );
+}
+
 type TrackedPageProps = { loaded: TrackedSignals; moments: Moments; view: TrackedView };
 
 export function TrackedPage({ loaded, moments, view }: TrackedPageProps) {
@@ -156,10 +173,22 @@ export function TrackedPage({ loaded, moments, view }: TrackedPageProps) {
   const switches = useSignalSwitches(refresh);
   const shown = pickTracked(value.signals, view);
   const isNarrowed = view.search !== '' || view.filters.length > 0;
+  const isLeaving = next?.pathname === feedAddress;
 
   function change(part: Partial<TrackedView>) {
     const search = writeTrackedView({ ...view, ...part }).toString();
     void navigate({ search }, { preventScrollReset: true, replace: true });
+  }
+
+  if (isLeaving) {
+    return (
+      <>
+        <SignalsBar view={trackedAddress} count={undefined} note={undefined} isNarrowed={false}>
+          <LoadingTools />
+        </SignalsBar>
+        <LoadingFeed />
+      </>
+    );
   }
 
   const nothing =
@@ -200,19 +229,13 @@ export function TrackedPage({ loaded, moments, view }: TrackedPageProps) {
       <VisuallyHidden role="status">
         {isNarrowed && `${formatCount(shown.length, 'signal')} found`}
       </VisuallyHidden>
-      {next?.pathname === feedAddress ? (
-        <LoadingFeed />
-      ) : (
-        <>
-          <TrackedRows
-            signals={shown}
-            switches={switches}
-            moments={moments}
-            hasCredits={value.creditMicros > 0}
-          />
-          {shown.length === 0 && <div className={classes['nothing']}>{nothing}</div>}
-        </>
-      )}
+      <TrackedRows
+        signals={shown}
+        switches={switches}
+        moments={moments}
+        hasCredits={value.creditMicros > 0}
+      />
+      {shown.length === 0 && <div className={classes['nothing']}>{nothing}</div>}
     </>
   );
 }

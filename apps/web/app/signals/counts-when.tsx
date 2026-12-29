@@ -20,17 +20,19 @@ import type { SignalForm } from './use-signal-form.ts';
 type FieldsProps = { form: SignalForm; moments: Moments };
 
 function SiteState({ form, moments }: FieldsProps) {
-  const site = form.options.sites.find(({ id }) => id === form.draft.siteId);
-  if (site === undefined) {
+  const { sites } = form.options;
+  const site = sites.find(({ id }) => id === form.draft.siteId);
+  if (site === undefined && sites.length > 0) {
     return null;
   }
-  return site.lastVisitAt === null ? (
+  const lastVisitAt = site?.lastVisitAt ?? null;
+  return lastVisitAt === null ? (
     <span className={classes['pair']}>
       <StatusBadge status="queued">Waits for the website script</StatusBadge>
       <TextLink to={scriptAddress}>Set it up</TextLink>
     </span>
   ) : (
-    <StatusBadge status="done">{`Last visit ${describeLastVisit(site.lastVisitAt, moments)}`}</StatusBadge>
+    <StatusBadge status="done">{`Last visit ${describeLastVisit(lastVisitAt, moments)}`}</StatusBadge>
   );
 }
 

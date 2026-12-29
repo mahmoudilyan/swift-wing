@@ -23,7 +23,9 @@
   position: sticky;
   top: 0;
   align-self: stretch;
+  box-sizing: border-box;
   max-height: 100dvh;
+  border-top: 1px solid var(--sw-color-rule-soft);
 }
 
 .nothing {
@@ -75,6 +77,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--sw-space-xl) var(--sw-space-l);
+  border-top: 1px solid var(--sw-color-rule-soft);
 }
 
 .emptyBox {
@@ -139,6 +142,7 @@
     z-index: 100;
     inset: 0;
     max-height: none;
+    border-top: 0;
   }
 }
 
@@ -149,6 +153,7 @@
 
   .empty {
     justify-content: flex-start;
+    border-top: 0;
   }
 
   .way {

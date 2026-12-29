@@ -5,7 +5,7 @@ const pricing = {
   id: 'pricing',
   name: 'Pricing visits',
   kind: 'page_viewed' as const,
-  watches: 'Pages with /pricing in the address on acme.example, twice in 7 days',
+  watches: 'acme.example, pages with /pricing in the address, twice in 7 days',
   restDays: 30,
   enabled: true,
   month: { wentIn: 38, leftOut: 7 },

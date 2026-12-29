@@ -51,7 +51,7 @@ export type TrackedRowProps = {
   words: string;
   monthCount: number;
   link: (name: ReactNode) => ReactNode;
-} & Optional<{ credits: string; hasNoActions: boolean; isSwitchDisabled: boolean }>;
+} & Optional<{ credits: string; hasNoActions: boolean; isSwitching: boolean }>;
 
 export function TrackedRow({
   name,
@@ -65,7 +65,7 @@ export function TrackedRow({
   link,
   credits,
   hasNoActions,
-  isSwitchDisabled,
+  isSwitching,
 }: TrackedRowProps) {
   return (
     <TableRow>
@@ -81,7 +81,7 @@ export function TrackedRow({
       <SwitchCell
         label={`${name} in use`}
         checked={isOn}
-        disabled={isSwitchDisabled}
+        isBusy={isSwitching}
         onChange={onSwitch}
       />
       <TableCell title={words}>

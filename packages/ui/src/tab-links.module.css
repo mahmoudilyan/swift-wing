@@ -27,6 +27,7 @@
 
 @media (hover: hover) {
   .link:hover {
+    border-bottom-color: var(--sw-color-rule);
     color: var(--sw-color-ink);
   }
 }

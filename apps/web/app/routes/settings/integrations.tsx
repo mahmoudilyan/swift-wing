@@ -104,6 +104,7 @@ export default function IntegrationsPage({ loaderData }: Route.ComponentProps) {
   const groups = searchIntegrations(listIntegrationGroups(loaded, moments), search);
   const field = (
     <SearchField
+      isWide
       label="Search integrations"
       placeholder="Search integrations"
       value={search}

@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import {
   chooseExamples,
   countMatch,
+  describeChecks,
   describeMatchCount,
   describeNobody,
   describeNumber,
@@ -10,6 +11,7 @@ import {
   explainUpTo,
   findAmountProblem,
   hasTooFewCredits,
+  nameUnknownChoice,
   suggestAmount,
 } from './describe-companies.ts';
 import type { CompanyMatch } from './describe-companies.ts';
@@ -61,6 +63,20 @@ test('shows the numbers with and without a country', () => {
     '3,618 in the Gulf. 12,800 with no country at the source left out.',
   );
   expect(describeParts({ ...query, countries: [] }, match)).toBeUndefined();
+});
+
+test('says who is left out before anybody pays', () => {
+  expect(describeChecks({ leaveOutKnown: true })).toBe(
+    'Each website is checked before you pay. Companies that are gone, or in your lists already, are left out.',
+  );
+  expect(describeChecks({ leaveOutKnown: false })).toBe(
+    'Each website is checked before you pay. Companies that are gone are left out.',
+  );
+});
+
+test('names the choice about countries before anything is counted', () => {
+  expect(nameUnknownChoice(null)).toBe('Add companies with no country at the source');
+  expect(nameUnknownChoice(match)).toBe('Add 12,800 with no country at the source');
 });
 
 test('says up to, and why, when only the check of a website can tell', () => {

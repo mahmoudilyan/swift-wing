@@ -10,6 +10,7 @@ import {
   deleteTrackedSignal,
   deleteWorkflow,
   findWorkflow,
+  listWorkflows,
   recordHit,
   saveWorkflow,
   switchTrackedSignal,
@@ -79,6 +80,22 @@ test('makes a signal and its workflow together, once for a repeated request', as
     },
   });
   expect(found.workflow?.enabled).toBe(true);
+});
+
+test('its workflow is listed with the name of the signal', async () => {
+  const { create, owner } = await openPlace();
+  const { signalId } = await create();
+  const listStarts = async () => {
+    const { workflows: shown } = await listWorkflows(database, {
+      ...{ workspaceId: owner.workspaceId, search: '', states: [] },
+      ...{ limit: 10, offset: 0, at: new Date() },
+    });
+    return shown.map(({ startsWhen }) => startsWhen);
+  };
+  expect(await listStarts()).toEqual(['Pricing comes in']);
+
+  await deleteTrackedSignal(database, { workspaceId: owner.workspaceId, signalId });
+  expect(await listStarts()).toEqual(['A deleted signal comes in']);
 });
 
 test('a signal that only watches has no workflow', async () => {
@@ -287,6 +304,18 @@ test('is not switched on without its website or its list', async () => {
     status: 'list_missing',
   });
   expect(sheetId).not.toBe(other.sheetId);
+});
+
+test('a deleted website turns off its signals together with their workflows', async () => {
+  const { create, siteId, workspaceId } = await openPlace();
+  const { signalId } = await create();
+  await create({ actions: [] });
+
+  await deleteSite(database, { workspaceId, siteId, at: new Date() });
+  const { signal, workflow } = await readSignal(signalId);
+  expect(signal.enabledSince).toBeNull();
+  expect(signal.disabledAt).toBeInstanceOf(Date);
+  expect(workflow?.enabled).toBe(false);
 });
 
 test('only watches once its workflow is deleted by hand', async () => {

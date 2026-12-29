@@ -54,6 +54,11 @@
   cursor: not-allowed;
 }
 
+.body .input:disabled:is(:checked, [data-indeterminate]) {
+  border-color: var(--sw-state-disabled);
+  background-color: var(--sw-state-disabled);
+}
+
 .icon {
   position: absolute;
   inset: 0;
@@ -72,10 +77,6 @@
 .input:is(:checked, [data-indeterminate]) + .icon {
   color: var(--sw-color-paper);
   opacity: 1;
-}
-
-.input:disabled + .icon {
-  color: var(--sw-state-disabled);
 }
 
 .labelWrapper {

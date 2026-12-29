@@ -37,7 +37,7 @@ const groups = [
   { key: 'failed', label: 'Failed last time' },
   { key: 'notFound', label: 'No match' },
   { key: 'found', label: 'Found' },
-  { key: 'typed', label: 'Typed in by you' },
+  { key: 'typed', label: 'Filled in without a lookup' },
 ] as const;
 
 function useScope(column: ListColumn) {

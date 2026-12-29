@@ -78,7 +78,7 @@ test('a saved signal opens and saves the same, whatever its kind', () => {
     }),
   ]) {
     const { actions, leaveOutSheetIds, mostPerDay, name, restDays, settings, sheetId } = signal;
-    expect(checkDraft(readSignalDraft(signal)).input).toEqual({
+    expect(checkDraft(readSignalDraft(signal, options)).input).toEqual({
       actions,
       leaveOutSheetIds,
       mostPerDay,

@@ -13,6 +13,7 @@ import paneClasses from '../builder/match-pane.module.css';
 import classes from './company-pane.module.css';
 import {
   chooseExamples,
+  describeChecks,
   describeMatchCount,
   describeNobody,
   describeNumber,
@@ -122,9 +123,9 @@ function describeSilence({ isOff, matchState }: CompanyBuilder) {
   return matchState.phase === 'idle' ? 'Choose a tool to see which companies use it.' : undefined;
 }
 
-type FoundProps = { isOld: boolean; match: CompanyMatch; query: CompanyQuery };
+type FoundProps = PaneProps & { isOld: boolean; match: CompanyMatch; query: CompanyQuery };
 
-function Found({ isOld, match, query }: FoundProps) {
+function Found({ builder, isOld, match, query }: FoundProps) {
   const examples = chooseExamples(query, match);
   const upTo = explainUpTo(query, match);
   const parts = describeParts(query, match);
@@ -132,7 +133,7 @@ function Found({ isOld, match, query }: FoundProps) {
     <div className={isOld ? paneClasses['old'] : undefined}>
       <div className={classes['notes']}>
         {parts !== undefined && <p className={classes['parts']}>{parts}</p>}
-        <p>Each website is checked before you pay. Companies that are gone are left out.</p>
+        <p>{describeChecks(builder.form)}</p>
         {upTo !== '' && <p>{upTo}</p>}
       </div>
       {examples.length > 0 && (
@@ -145,7 +146,7 @@ function Found({ isOld, match, query }: FoundProps) {
   );
 }
 
-function Nobody({ builder, match, query }: PaneProps & Omit<FoundProps, 'isOld'>) {
+function Nobody({ builder, match, query }: Omit<FoundProps, 'isOld'>) {
   const canAddUnknown = !query.includeUnknownCountry && match.unknownCountryCount > 0;
   return (
     <div className={paneClasses['advice']}>
@@ -183,7 +184,7 @@ function PaneBody({ builder }: PaneProps) {
   return total.count === 0 && !isCounting ? (
     <Nobody builder={builder} match={match} query={query} />
   ) : (
-    <Found isOld={isCounting} match={match} query={query} />
+    <Found builder={builder} isOld={isCounting} match={match} query={query} />
   );
 }
 

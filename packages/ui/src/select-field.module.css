@@ -6,6 +6,10 @@
   padding-right: calc(var(--sw-space-m) + 1.5rem);
 }
 
+.input[data-look='toolbar'] {
+  --sw-field-hover: var(--sw-color-paper);
+}
+
 .input[data-look='toolbar']:not(:focus, [aria-invalid='true']) {
   border-color: var(--sw-color-rule);
 }
@@ -18,6 +22,7 @@
 
 .input[data-look='night'] {
   --sw-state-focus: var(--sw-color-on-night-soft);
+  --sw-field-hover: var(--sw-color-night-raised);
 
   border-color: var(--sw-color-night-line);
   background-color: var(--sw-color-night-raised);
@@ -29,6 +34,8 @@
 }
 
 .input[data-look='cell'] {
+  --sw-field-hover: transparent;
+
   height: calc(var(--sw-size-row) - 1px);
   padding-left: var(--sw-space-m);
   border: 0;
@@ -89,7 +96,7 @@
 }
 
 .option:is(:hover, [data-combobox-selected]) {
-  background-color: var(--sw-state-hover);
+  background-color: var(--sw-state-pressed);
 }
 
 .option[data-combobox-disabled] {

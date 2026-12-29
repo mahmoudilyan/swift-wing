@@ -65,6 +65,10 @@ label.body:has(:disabled) {
   z-index: 1;
 }
 
+.root .action > [data-status='done'] > span {
+  color: var(--sw-color-ink-soft);
+}
+
 .root[data-locked] :is(.name, .logo) {
   color: var(--sw-color-ink-soft);
 }
@@ -72,7 +76,17 @@ label.body:has(:disabled) {
 .root[data-linked] {
   margin: 0 calc(var(--sw-space-s) * -1);
   padding-inline: var(--sw-space-s);
+  border-bottom-color: transparent;
   transition: var(--sw-transition);
+}
+
+.root[data-linked]::after {
+  position: absolute;
+  right: var(--sw-space-s);
+  bottom: -1px;
+  left: var(--sw-space-s);
+  border-bottom: 1px solid var(--sw-color-rule-soft);
+  content: '';
 }
 
 @media (hover: hover) {

@@ -23,6 +23,7 @@ import {
   workflowVersions,
 } from '../schema/index.ts';
 import { isOneOf } from './id-lists.ts';
+import { listSignalNames } from './signal-names.ts';
 import { monthStart, usageMonth } from './usage.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinctOn'>;
@@ -313,7 +314,7 @@ export async function listWorkflows(
     search === '' ? undefined : sql`${workflows.name} ilike ${`%${escapeLike(search)}%`}`,
     matchFilter(database, states),
   );
-  const [[totals], matchingCount, found, lists] = await Promise.all([
+  const [[totals], matchingCount, found, lists, signals] = await Promise.all([
     database
       .select({ total: count(), inUse: count(workflows.enabledSince) })
       .from(workflows)
@@ -342,6 +343,7 @@ export async function listWorkflows(
       .select({ id: sheets.id, name: sheets.name })
       .from(sheets)
       .where(and(eq(sheets.workspaceId, workspaceId), isNull(sheets.deletedAt))),
+    listSignalNames(database, workspaceId),
   ]);
   const facts = await gatherFacts(database, found, { at });
   return {
@@ -352,7 +354,7 @@ export async function listWorkflows(
       id: workflow.id,
       name: workflow.name,
       enabled: workflow.enabledSince !== null,
-      startsWhen: describeStartsWhen(workflow.definition.start, { lists }),
+      startsWhen: describeStartsWhen(workflow.definition.start, { lists, signals }),
       state: describeState(workflow, facts),
       leadCount: facts.started.get(workflow.id)?.started ?? 0,
       creditMicros: facts.credits.get(workflow.id)?.micros ?? 0,

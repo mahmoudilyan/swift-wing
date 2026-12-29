@@ -86,7 +86,7 @@ test('a workflow starts with a signal, and keeps the one that is chosen', async 
     id: 'a0000000-0000-4000-8000-000000000001',
     name: 'Pricing visits',
     kind: 'page_viewed' as const,
-    watches: 'Pages with /pricing in the address on kestrel.example, twice in 7 days',
+    watches: 'kestrel.example, pages with /pricing in the address, twice in 7 days',
     restDays: 30,
     enabled: true,
     month: { wentIn: 38, leftOut: 7 },
@@ -122,6 +122,8 @@ test('a workflow starts with a signal, and keeps the one that is chosen', async 
   await choose(page, signal, 'Pricing visits');
   await expect(panel.getByText(pricing.watches)).toBeVisible();
   await expect(panel.getByText('38 companies')).toBeVisible();
+
+  await expect(page.getByText('A deleted signal')).toHaveCount(0);
 
   await findButton(page, 'Add a step after the start').click();
   await page.getByRole('button', { name: 'Find phone' }).click();

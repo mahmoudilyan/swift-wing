@@ -36,6 +36,11 @@ test.each<[SignalOutcome, string]>([
   ],
   [{ state: 'done', results: ['no_email'] }, 'No work email found'],
   [{ state: 'done', results: [] }, 'Went through the workflow'],
+  [
+    { state: 'done', results: ['had_email', 'phone_found'] },
+    'Already had a work email, found a phone',
+  ],
+  [{ state: 'done', results: ['had_phone'] }, 'Already had a phone'],
   [{ ...failed, action: 'post_to_slack', code: 'signed_out' }, 'Not posted, Slack signed out'],
   [
     { ...failed, action: 'find_email', code: 'lookup_failed' },
@@ -83,17 +88,17 @@ const tools = {
 } satisfies SignalSettings;
 
 test.each<[SignalSettings, string]>([
-  [visits, 'Pages with /pricing in the address on acme.example, twice in 7 days'],
-  [{ ...visits, pathContains: '', times: 1 }, 'Any page on acme.example'],
-  [{ kind: 'form_sent', siteId: 'site', pathContains: '' }, 'Any form on acme.example'],
+  [visits, 'acme.example, pages with /pricing in the address, twice in 7 days'],
+  [{ ...visits, pathContains: '', times: 1 }, 'acme.example, any page'],
+  [{ kind: 'form_sent', siteId: 'site', pathContains: '' }, 'acme.example, any form'],
   [
     { kind: 'form_sent', siteId: 'other', pathContains: '/demo' },
-    'Any form on pages with /demo in the address on a deleted website',
+    'A deleted website, any form on pages with /demo in the address',
   ],
-  [tools, 'Salla or Zid started, companies in Stores'],
+  [tools, 'Stores, Salla or Zid started'],
   [
     { ...tools, technologies: ['zid'], change: 'any', sheetId: 'other' },
-    'Zid started or stopped, companies in a deleted list',
+    'A deleted list, Zid started or stopped',
   ],
 ])('says what %j watches', (settings, words) => {
   expect(describeWatch(settings, names)).toBe(words);

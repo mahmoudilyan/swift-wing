@@ -38,7 +38,7 @@ test.each([
     'The last lookup failed. This is the earlier answer.',
     true,
   ],
-  ['a typed value', { isTyped: true }, { lastFailed: true }, 'Typed in or imported', false],
+  ['a typed value', { isTyped: true }, { lastFailed: true }, 'Filled in without a lookup', false],
 ] as const)('%s', (_name, cell, change, note, canRetry) => {
   expect(show(cell, 'ruth@ospreytile.co', change)).toMatchObject({
     value: 'ruth@ospreytile.co',

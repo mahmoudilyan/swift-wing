@@ -84,7 +84,7 @@ test('lists what is tracked, with its workflow, its month and what it cost', asy
     },
     {
       id: tracked.signalId,
-      watches: 'Any form on acme.example',
+      watches: 'acme.example, any form',
       listName: 'Leads',
       enabled: true,
       workflow: { id: tracked.workflowId, enabled: true },
