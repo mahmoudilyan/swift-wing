@@ -102,7 +102,7 @@ Postgres decides everything. Temporal only decides when to look again, so a lost
 
 ## Signals
 
-A signal watches for one thing, such as a company that views the pricing page, and starts a workflow when it happens. The area `signals` runs two jobs every minute, and cleans up once a day.
+A signal watches for one thing, such as a company that views the pricing page, and starts a workflow when it happens. The area `signals` runs four jobs every minute, and cleans up once a day. `checkJobPosts` and `checkCareersPages` run only with a data source and are explained under [Hiring](#hiring).
 
 - `recordVisits` turns finished visits into signals. A visit is finished after 5 quiet minutes, or after 30 minutes at most. Storing a visit never waits for this job.
 - `checkWebsites` reads the home pages of the companies in watched lists, each at most once every 7 days, 5 at a time and in the shared pace of the platform. The first check of a website only sets the starting point. A tool counts as gone after two checks without it, at least 2 days apart, and a page that could not be read, broke off or asked to slow down never counts.
@@ -110,7 +110,7 @@ A signal watches for one thing, such as a company that views the pricing page, a
 - `recordHit` is the only way to save that a signal happened. It locks the signal, then the list, and saves the lead, the signal and the event together. Running a job again, or in two workers at once, changes nothing.
 - A company that is held back is saved with the reason, and starts nothing.
 - What happened after a signal is always read from its workflow, never copied. Marking a signal as wrong cancels the steps that have not run yet. Lookups that already ran stay paid.
-- Signals that happened are deleted after 365 days, website checks nobody watches after 30, and changes of tools after 90.
+- Signals that happened are deleted after 365 days, website checks nobody watches after 30, and changes of tools after 90. Careers pages nobody watches are deleted 30 days after they were due, and job titles 90 days after they were last seen.
 
 ### What a signal costs
 
@@ -149,3 +149,40 @@ What we pay a data source for a check is our cost and never uses credits of a cu
 - A claim gives the signals of a kind that are due and may be checked, with the period to read, `from` and `to`. The first period starts when the signal was switched on. A claim ends by itself after its time, so a check that crashed is done again for the same period.
 - Release a claim when the source did not answer. Nothing of the period is lost. `retryAt` moves the next attempt.
 - Finish with `readUntil`, which should be the `to` of the claim or an earlier moment when the source is slow to publish. It never moves back. A finish answers `false` when the claim was lost to another worker.
+- `saveSignalCheckProgress` keeps the place inside a period and makes the claim last longer. The next claim gets it back, unless the signal was changed or switched on again. `finishSignalCheck` clears it.
+
+### Which companies a signal watches
+
+`selectWatchedCompanies` in `packages/database` is the one rule for every paid signal that watches a list: the first 1,000 companies that have a website address, in the order in which they came into the list. When one leaves the list, the next one moves up. Read them with `listWatchedCompanies`, up to 100 at a time.
+
+`canBeWatched` in `packages/shared` says for the page how many are watched, how many are over the limit and how many have no website address. `readSignalRoom` says which companies do not rest and are not left out, and how many more signals fit today and this month. Use both for a new kind.
+
+### Hiring
+
+`checkJobPosts` asks the job source once a day for each signal. `findNewJobPosts` in `job-source-activities.ts` answers which new posts these companies have in this period, whoever the provider is. Today it is Hirebase, through treg.
+
+- A period ends two hours ago, because a new post needs up to 90 minutes until it can be found. The next period starts where the last one ended.
+- One question names 1 to 100 companies. A question without companies matches every post there is, so `describeJobSearch` refuses it with an error before anything is sent.
+- Titles and words are asked in quotes, so the provider never loosens them. If it says that it did anyway, nothing of the answer counts. Our own check of the company, the date and the words decides, and only whole words count.
+- "Title or text" takes two questions, because the search in the text leaves out the title. A post that both find makes one signal.
+- The key of a signal is the company, the title and the week, starting on Monday. So a job in several places or on several boards counts once.
+- A page is as large as the room that is left, plus one post, and at most 100. Its highest price is reserved first.
+- After each page the place is saved. A check that failed goes on there after 10 minutes, for the same period. At our own limit of the day it goes on the next day.
+
+Some posts are never read. This is on purpose, and these are the cases:
+
+- The signal has no more room today or this month. The first post without room is saved as held back, with its reason, and the rest of the period is dropped. Reading it later would cost money for posts that are old by then, and fill the room of the next day too. Companies that come later in the list miss their turn on such a day.
+- 1,000 posts were read for one signal in one period, for example because one company published the same title in hundreds of places. The log then says "A signal matches too many job posts".
+- A company rests or is left out. The source is not asked about it, so its posts are not listed as held back.
+- The signal could not be checked for more than a day, because it was at its limit, without credits, or the worker was off. Then only the last 7 days are read.
+
+`checkCareersPages` helps with companies the source does not know.
+
+- The source says for free whether it has posts of a company. Swiftwing asks once, and again after 30 days. A company it knows is never looked up on its own website.
+- For the others, `createCareersReader` in `packages/connections` finds the careers page from the home page once a week. It follows `robots.txt` for each address and uses the address safety and the pace of the website checks. An address outside the company's own domain is read only on a known job board.
+- Only links that lead to a job count: a job on a known job board, or an address below the careers page. Headings and plain text never do.
+- Firecrawl reads the page only when we found no jobs on it, for at most $0.002. When the page is not there for Firecrawl either, it is asked again after a week.
+- `careers_pages` and `careers_posts` hold the result once for all workspaces. They hold only what the page shows everybody.
+- The first look only sets the starting point. A title counts once, when it is new since the look before, and only for signals that were on at that look. Its date is the day it was first seen, and the page gives no place.
+- A look is a new starting point when the last good one is more than 30 days old. The same goes when all titles changed at once and at least 3 are gone or more than 3 are new, because then the website was probably rebuilt.
+- Only the title is compared, also for a signal that looks in the text. The form says so.
