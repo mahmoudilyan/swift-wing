@@ -171,11 +171,15 @@ test('a tracked signal that is off is quiet', () => {
   );
 });
 
-test('a switch that is being saved cannot be pressed again', () => {
-  expect(within(showTracked({ isSwitchDisabled: true })).getByRole('switch')).toHaveProperty(
-    'disabled',
-    true,
-  );
+test('a switch that is being saved cannot be pressed again, and keeps the focus', () => {
+  const onSwitch = vi.fn();
+  const control = within(showTracked({ isSwitching: true, onSwitch })).getByRole('switch');
+  control.focus();
+  fireEvent.click(control);
+
+  expect(onSwitch).not.toHaveBeenCalled();
+  expect(control.getAttribute('aria-busy')).toBe('true');
+  expect(document.activeElement).toBe(control);
 });
 
 test.each([

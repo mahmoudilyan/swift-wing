@@ -87,7 +87,7 @@ function useSwitchPart(signal: SignalProps['signal']) {
       <Switch
         label={`${signal.name} in use`}
         checked={switches.isOn(signal)}
-        disabled={switches.isTurning(signal.id)}
+        isBusy={switches.isTurning(signal.id)}
         onChange={(enabled) => void switches.turn(signal.id, enabled)}
       />
     ),

@@ -51,6 +51,12 @@
 @media (hover: hover) {
   .body:hover .input:not(:disabled) + .track {
     border-color: var(--sw-color-ink);
+    background-color: var(--sw-state-pressed);
+  }
+
+  .body:hover .input:checked:not(:disabled) + .track {
+    border-color: var(--sw-color-ink-soft);
+    background-color: var(--sw-color-ink-soft);
   }
 }
 
@@ -96,6 +102,32 @@
 
 .input:disabled ~ .labelWrapper .label {
   color: var(--sw-state-disabled);
+}
+
+.input:disabled:checked + .track {
+  border-color: var(--sw-state-disabled);
+  background-color: var(--sw-state-disabled);
+}
+
+.input:disabled:checked + .track > .thumb {
+  background-color: var(--sw-color-paper);
+}
+
+.body .input[aria-busy='true'] + .track {
+  border-color: var(--sw-color-ink-soft);
+  background-color: var(--sw-color-paper);
+  cursor: default;
+}
+
+.input[aria-busy='true'] + .track > .thumb {
+  left: 9px;
+  background-color: transparent;
+  color: var(--sw-color-ink-soft);
+  transition: none;
+}
+
+.input[aria-busy='true'] ~ .labelWrapper .label {
+  color: var(--sw-color-ink-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {

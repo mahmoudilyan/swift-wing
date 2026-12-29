@@ -43,7 +43,7 @@ export function TrackedRows({ hasCredits, moments, signals, switches }: TrackedR
               actions={describeThen(signal)}
               hasNoActions={signal.actions.length === 0 && !signal.isDetached}
               isOn={isOn}
-              isSwitchDisabled={switches.isTurning(signal.id)}
+              isSwitching={switches.isTurning(signal.id)}
               onSwitch={(enabled) => void switches.turn(signal.id, enabled)}
               status={status}
               words={words}

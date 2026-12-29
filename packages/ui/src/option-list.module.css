@@ -41,6 +41,10 @@
   .row:not([data-disabled]):hover .radio {
     border-color: var(--sw-color-ink);
   }
+
+  .row:not([data-disabled]):hover .radio:not(:checked) {
+    background-color: var(--sw-state-pressed);
+  }
 }
 
 .words {
