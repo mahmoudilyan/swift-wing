@@ -1,29 +1,13 @@
 import type { WorkspaceSummary } from '@swift-wing/shared';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { exampleWorkspace as loaded } from '../../tests/workspace-example.ts';
 import { reloadPage } from '../reload-page.ts';
 import { CreditsLeft } from './credits-left.tsx';
 import { WorkspaceSummaryProvider } from './workspace-summary.tsx';
 
 vi.mock('../reload-page.ts', () => ({ reloadPage: vi.fn() }));
 
-const loaded: WorkspaceSummary = {
-  id: '0193b4c0-0000-7000-8000-000000000001',
-  name: 'Kestrel Robotics',
-  plan: null,
-  credits: {
-    monthly: 10_000,
-    total: 10_000,
-    left: 4347,
-    used: 5653,
-    next: 10_000,
-    renewsOn: '2027-01-01',
-  },
-  hasActiveRun: false,
-  canBuyCredits: false,
-  buyingBlock: 'not_set_up',
-  accountProblem: null,
-};
 const later = { ...loaded, credits: { ...loaded.credits, left: 4300, used: 5700 } };
 const answer = vi.fn<(...request: Parameters<typeof fetch>) => Promise<Response>>();
 

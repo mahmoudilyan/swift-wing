@@ -24,7 +24,7 @@ const permissions: Record<Platform, string> = {
 export function describeSignInProblem(platform: Platform, problem: SignInProblem): string {
   const label = platformLabels[platform];
   const words: Record<SignInProblem, string> = {
-    admin_only: 'Only an admin of this workspace can connect another account instead.',
+    admin_only: 'Only an admin of this workspace can connect an account.',
     not_set_up: `${label} isn't set up on this server.`,
     other_workspace: 'You switched workspace while signing in. Switch back and try again.',
     permission_missing: `${label} didn't give Swiftwing permission to ${permissions[platform]}. Try again and allow everything it asks for.`,

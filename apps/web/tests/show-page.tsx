@@ -3,14 +3,18 @@ import { render } from '@testing-library/react';
 import { createRoutesStub, Outlet } from 'react-router';
 import { vi } from 'vitest';
 import { z } from 'zod';
+import { WorkspaceSummaryProvider } from '../app/shell/workspace-summary.tsx';
+import { exampleWorkspace } from './workspace-example.ts';
 
 type StubRoutes = Parameters<typeof createRoutesStub>[0];
 
-const Shell = () => (
+const createShell = (isAdmin: boolean) => () => (
   <SwiftwingProvider>
-    <main>
-      <Outlet />
-    </main>
+    <WorkspaceSummaryProvider loaded={{ ...exampleWorkspace, isAdmin }}>
+      <main>
+        <Outlet />
+      </main>
+    </WorkspaceSummaryProvider>
   </SwiftwingProvider>
 );
 
@@ -50,7 +54,7 @@ export function standInForBrowser() {
   );
 }
 
-export function showPage(children: StubRoutes, address: string) {
-  const Stub = createRoutesStub([{ path: '/', Component: Shell, children }]);
+export function showPage(children: StubRoutes, address: string, { isAdmin = true } = {}) {
+  const Stub = createRoutesStub([{ path: '/', Component: createShell(isAdmin), children }]);
   return render(<Stub initialEntries={[address]} />);
 }

@@ -140,6 +140,7 @@ export function makeWorkspace(change: Partial<WorkspaceSummary> = {}): Workspace
       next: 10_000,
       renewsOn: '2027-01-01',
     },
+    isAdmin: true,
     hasActiveRun: true,
     canBuyCredits: true,
     buyingBlock: null,

@@ -38,11 +38,21 @@ afterEach(() => {
 const readyForms: FormSites = { isAdmin: true, sites: [{ id: siteId, readsForms: true }] };
 const oneList = createOptions().lists.slice(0, 1);
 
-type Shown = { options?: SignalOptions; formSites?: FormSites; signal?: TrackedSignal };
+type Shown = {
+  options?: SignalOptions;
+  formSites?: FormSites;
+  isAdmin?: boolean;
+  signal?: TrackedSignal;
+};
 
 async function show(
   address: string,
-  { formSites = readyForms, options = createOptions(), signal = createTracked() }: Shown = {},
+  {
+    formSites = readyForms,
+    isAdmin = true,
+    options = createOptions(),
+    signal = createTracked(),
+  }: Shown = {},
 ) {
   const loadedAt = exampleNow;
   showPage(
@@ -72,6 +82,7 @@ async function show(
       { path: 'lists/new', Component: () => <h1>New list</h1> },
     ],
     address,
+    { isAdmin },
   );
   await screen.findByRole('heading', { level: 1 });
 }
@@ -284,6 +295,18 @@ test('an action that cannot run says why, with the way out beside it', async () 
   ).toEqual([false, true, true, true]);
 });
 
+test('a member reads who can connect an account', async () => {
+  answerWith({});
+  await show('/signals/new/page', {
+    isAdmin: false,
+    options: createOptions({
+      accounts: { slack: accountOf('signed_out'), hubspot: accountOf('not_connected') },
+    }),
+  });
+  expect(screen.getAllByText('Only an admin can connect it')).toHaveLength(2);
+  expect(screen.queryByRole('button', { name: /^Connect|^Sign in/ })).toBeNull();
+});
+
 test('sample data offers no action that sends it anywhere', async () => {
   answerWith({});
   await show('/signals/new/page', { options: createOptions({ isSample: true }) });
@@ -348,7 +371,7 @@ test('deleting asks first and tells what stays', async () => {
   expect(dialog.textContent).toContain('Companies it found stay in your list.');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete signal' }));
   expect(await screen.findByRole('heading', { name: 'What you track' })).toBeDefined();
-  expect(sent.at(-1)).toEqual({ intent: 'delete', signalId: writeId(201) });
+  expect(sent).toContainEqual({ intent: 'delete', signalId: writeId(201) });
 });
 
 test('leaving with changes asks first', async () => {
