@@ -1,12 +1,17 @@
-import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, eq, ne } from 'drizzle-orm';
 import { beforeEach, expect, test } from 'vitest';
 import {
   beginRun,
   changeRunStatus,
   claimDataSource,
+  findLookup,
   readRun,
   resumeServicePausedRuns,
   retryServicePausedRuns,
+  saveAttemptOutcome,
+  saveCellResult,
+  settleLookup,
   skipEndpoint,
   takeRows,
 } from '../src/index.ts';
@@ -28,14 +33,11 @@ type Run = { workspaceId: string; runId: string };
 const database = await openTestDatabase();
 const start = new Date('2026-12-15T12:00:00Z');
 const minutes = (count: number) => new Date(start.getTime() + count * 60_000);
-const ids = (found: readonly Run[]) => found.map(({ runId }) => runId).toSorted();
 
 beforeEach(async () => {
   await claimDataSource(database, { mode: 'live', at: start });
-  await database.update(dataSource).set({ retryAt: null, retryCount: 0 });
-  await database
-    .update(runs)
-    .set({ status: 'ended', pauseReason: null, finishedAt: start, retriedAt: null });
+  await database.update(dataSource).set({ answeredAt: null });
+  await database.update(runs).set({ status: 'ended', pauseReason: null, finishedAt: start });
 });
 
 async function pause(run: Run, pauseReason: PauseReason = 'service_unavailable') {
@@ -66,7 +68,14 @@ async function answerOne({ list, run }: { list: EnrichedList; run: Run }) {
   return take(run);
 }
 
-test('tries one run after another, with pauses that grow up to half an hour', async () => {
+async function failUntil(run: Run, end: number) {
+  for (const minute of [0, 2, 6, 14, 30].filter((turn) => turn <= end)) {
+    expect(await retryServicePausedRuns(database, { at: minutes(minute) })).toEqual([run]);
+    await failAgain(run);
+  }
+}
+
+test('tries a run again with pauses that grow up to half an hour', async () => {
   const { run } = await createPaused();
   const triedAt: number[] = [];
 
@@ -82,60 +91,68 @@ test('tries one run after another, with pauses that grow up to half an hour', as
   expect(triedAt).toEqual([0, 2, 6, 14, 30, 60, 90, 120]);
 });
 
-test('lets one run ask for all of them while the problem lasts, each in its turn', async () => {
-  const first = await createPaused();
-  const second = await createPaused();
-  const third = await createPaused();
-  const all = [first.run, second.run, third.run];
-
-  expect(ids(await retryServicePausedRuns(database, { at: start }))).toEqual(ids(all));
-  for (const run of all) {
-    await failAgain(run);
+test('runs that always fail hold back no run whose problem is over', async () => {
+  for (let index = 0; index < 5; index += 1) {
+    await createPaused();
   }
-  const turns = [];
-  for (const minute of [2, 6, 14]) {
-    const retried = await retryServicePausedRuns(database, { at: minutes(minute) });
-    expect(retried).toHaveLength(1);
-    for (const run of retried) {
-      await failAgain(run);
+  const healthy = await createPaused();
+  const fixedAt = 125;
+  const answeredAt: number[] = [];
+
+  for (let minute = 0; minute <= 200; minute += 1) {
+    for (const run of await retryServicePausedRuns(database, { at: minutes(minute) })) {
+      if (run.runId === healthy.run.runId && minute >= fixedAt) {
+        await answerOne(healthy);
+        answeredAt.push(minute);
+      } else {
+        await failAgain(run);
+      }
     }
-    turns.push(...retried);
   }
 
-  expect(ids(turns)).toEqual(ids(all));
+  expect(answeredAt).toEqual([150]);
 });
 
-test('lets a run that waits for the first time go before those that were tried', async () => {
+test('tries at most 50 runs a minute, and the others in the next one', async () => {
+  const { list, run } = await createPaused();
+  const [sample] = await database.select().from(runs).where(eq(runs.id, run.runId));
+  if (sample === undefined) {
+    throw new Error('The run does not exist');
+  }
+  const copies = Array.from({ length: 51 }, () => ({ ...sample, id: randomUUID() }));
+  await database.insert(runs).values(copies);
+
+  expect(await retryServicePausedRuns(database, { at: start })).toHaveLength(50);
+  expect(await retryServicePausedRuns(database, { at: minutes(1) })).toHaveLength(2);
+  await database.delete(runs).where(and(eq(runs.sheetId, list.sheetId), ne(runs.id, run.runId)));
+});
+
+test('tries a run that pauses later without waiting for the others', async () => {
   const early = await createPaused();
-  await retryServicePausedRuns(database, { at: start });
-  await failAgain(early.run);
+  await failUntil(early.run, 6);
   const late = await createPaused();
 
-  expect(await retryServicePausedRuns(database, { at: minutes(2) })).toEqual([late.run]);
+  expect(await retryServicePausedRuns(database, { at: minutes(7) })).toEqual([late.run]);
 });
 
 test('asks for one lead at a time until a provider answers, then all runs go on', async () => {
-  const first = await createPaused();
-  const second = await createPaused();
-  await retryServicePausedRuns(database, { at: start });
-  await failAgain(first.run);
-  await failAgain(second.run);
-  const [retried] = await retryServicePausedRuns(database, { at: minutes(2) });
-  const { going, waiting } =
-    retried?.runId === first.run.runId
-      ? { going: first, waiting: second }
-      : { going: second, waiting: first };
+  const waiting = await createPaused();
+  await failUntil(waiting.run, 14);
+  const { list, run } = await createPaused();
+  expect(await retryServicePausedRuns(database, { at: minutes(15) })).toEqual([run]);
 
-  const { list, run } = going;
   const rowId = rowAt(list, 0);
   await beginRun(database, run);
   expect(await take(run)).toMatchObject({ kind: 'rows', rows: [{ rowId }] });
   expect(await take(run, [rowId])).toEqual({ kind: 'wait' });
-  expect(await retryServicePausedRuns(database, { at: minutes(3) })).toEqual([]);
+  expect(await retryServicePausedRuns(database, { at: minutes(16) })).toEqual([]);
 
   await finishRow(database, { ...run, rowId }, 'found');
   expect(await take(run)).toMatchObject({ kind: 'rows', rows: { length: 4 } });
-  expect(await retryServicePausedRuns(database, { at: minutes(4) })).toEqual([waiting.run]);
+  expect(await retryServicePausedRuns(database, { at: minutes(17) })).toEqual([waiting.run]);
+  await failAgain(waiting.run);
+  expect(await retryServicePausedRuns(database, { at: minutes(18) })).toEqual([]);
+  expect(await retryServicePausedRuns(database, { at: minutes(19) })).toEqual([waiting.run]);
 });
 
 test('does not take a refusal, or a lead without a lookup, for an answer', async () => {
@@ -162,21 +179,19 @@ test('does not take an answer from before the problem for a new one', async () =
 
 test('starts with short pauses again after a problem that is over', async () => {
   const early = await createPaused();
-  for (const minute of [0, 2, 6]) {
-    await retryServicePausedRuns(database, { at: minutes(minute) });
-    await failAgain(early.run);
+  await failUntil(early.run, 14);
+  expect(await retryServicePausedRuns(database, { at: minutes(30) })).toEqual([early.run]);
+  await answerOne(early);
+  await pause(early.run);
+
+  const triedAt: number[] = [];
+  for (let minute = 40; minute <= 50; minute += 1) {
+    if ((await retryServicePausedRuns(database, { at: minutes(minute) })).length > 0) {
+      triedAt.push(minute);
+      await failAgain(early.run);
+    }
   }
-  await changeRunStatus(database, {
-    ...early.run,
-    revision: (await readRun(database, early.run))?.revision ?? 0,
-    from: 'paused',
-    to: 'ending',
-  });
-  expect(await retryServicePausedRuns(database, { at: minutes(7) })).toEqual([]);
-
-  const { run } = await createPaused();
-
-  expect(await retryServicePausedRuns(database, { at: minutes(8) })).toEqual([run]);
+  expect(triedAt).toEqual([40, 42, 46]);
 });
 
 test('keeps the long pauses while the run that asks still waits for its answer', async () => {
@@ -194,16 +209,14 @@ test('keeps the long pauses while the run that asks still waits for its answer',
 });
 
 test('ten workers at once try a run once', async () => {
-  const first = await createPaused();
-  await retryServicePausedRuns(database, { at: start });
-  await failAgain(first.run);
-  await createPaused();
+  const { run } = await createPaused();
+  await failUntil(run, 0);
 
   const retried = await Promise.all(
     Array.from({ length: 10 }, () => retryServicePausedRuns(database, { at: minutes(2) })),
   );
 
-  expect(retried.flat()).toHaveLength(1);
+  expect(retried.flat()).toEqual([run]);
 });
 
 test('leaves alone what a person, a limit or missing credits paused', async () => {
@@ -264,15 +277,48 @@ test('tells people once about a problem on our side, however often it is tried',
   ]);
 });
 
-test('the command resumes every run at full speed and forgets the pauses', async () => {
+test('the command resumes every run and forgets the pauses', async () => {
   const { list, run } = await createPaused();
-  await retryServicePausedRuns(database, { at: start });
-  await failAgain(run);
+  await failUntil(run, 14);
 
   expect(await resumeServicePausedRuns(database)).toEqual([run]);
 
-  expect(await openRun(database, run)).toMatchObject({ kind: 'rows', rows: { length: 5 } });
-  await reserveFirst(database, { ...run, rowId: rowAt(list, 0) });
+  expect(await answerOne({ list, run })).toMatchObject({ kind: 'rows', rows: { length: 4 } });
   await pause(run);
   expect(await retryServicePausedRuns(database, { at: minutes(1) })).toEqual([run]);
+});
+
+test('asks again for free refusals of unfinished leads, and only for those', async () => {
+  const list = await createEnrichedList(database);
+  const run = await list.startRun();
+  await openRun(database, run);
+  const refuse = async (index: number, costMicros: number) => {
+    const row = { ...run, rowId: rowAt(list, index) };
+    const lookupId = await reserveFirst(database, row);
+    await settleLookup(database, {
+      ...row,
+      lookupId,
+      answer: { status: 'failed', costMicros, failureReason: 'source_unavailable' },
+    });
+    const outcome = { outcome: 'failed', reason: 'source_unavailable' } as const;
+    await saveAttemptOutcome(database, { ...row, pass: 1, position: 1, ...outcome });
+    return { lookupId, row };
+  };
+  const free = await refuse(0, 0);
+  const paid = await refuse(1, 900);
+  const finished = await refuse(2, 0);
+  await saveCellResult(database, { ...finished.row, result: { status: 'error' } });
+  await pause(run);
+
+  await retryServicePausedRuns(database, { at: start });
+
+  const read = ({ lookupId }: { lookupId: string }) => findLookup(database, { ...run, lookupId });
+  expect(await read(free)).toMatchObject({
+    status: 'waiting',
+    costMicros: null,
+    failureReason: null,
+    sendCount: 0,
+  });
+  expect(await read(paid)).toMatchObject({ status: 'failed', costMicros: 900 });
+  expect(await read(finished)).toMatchObject({ status: 'failed', costMicros: 0 });
 });

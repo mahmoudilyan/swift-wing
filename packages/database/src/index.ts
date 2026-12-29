@@ -366,7 +366,12 @@ export {
   resumeRunsWithCredits,
   sumLookupCosts,
 } from './queries/run-maintenance.ts';
-export { resumeServicePausedRuns, retryServicePausedRuns } from './queries/run-retries.ts';
+export {
+  holdBackRow,
+  isRunWaitingForAnswer,
+  resumeServicePausedRuns,
+  retryServicePausedRuns,
+} from './queries/run-retries.ts';
 export { countRunLeads, findRunSummary, listRunBarRuns, listRuns } from './queries/run-progress.ts';
 export type { RunReference } from './queries/run-reference.ts';
 export { takeRows } from './queries/take-rows.ts';

@@ -48,14 +48,16 @@ Postgres holds everything that matters: which leads are left, which lookups were
 
 A run that was paused because of a problem on our side goes on by itself. The job `retryPausedRuns` looks every minute, and these rules keep a long outage cheap and quiet:
 
-- The next try waits 2 minutes, then twice as long each time, up to 30 minutes. The wait is one row in `data_source`, so all workers share it and a restart does not shorten it. The worker that locks the row gets the turn, the others do nothing.
-- The first try resumes up to 50 runs. Every later one resumes a single run, and the runs take turns.
+- Each run has its own wait, in `runs.retry_at`. The next try waits 2 minutes, then twice as long each time, up to 30 minutes. So a run that can never go on holds back no other. All workers share the waits and a restart does not shorten them. The worker that locks a run tries it, the others do nothing.
+- One turn tries at most 50 runs. The others follow a minute later.
 - A resumed run sends one lead at a time until it gets an answer. That lead is a lookup the customer ordered anyway, and a refused request is free, so there is no paid test call. When it is refused, the run pauses again.
-- The first answer ends the wait. The run goes on at full speed, and the other runs follow, up to 50 each minute.
+- Every try asks all providers again. A refusal that cost nothing is opened again for the leads that are not finished.
+- Until the first answer, a lead whose other providers are away goes back to the queue. It is never closed as failed or not found because of an outage.
+- The first answer ends the wait. The run goes on at full speed, and it sets `data_source.answered_at`, which lets all runs that were tried before follow at once.
 - Only the reasons `service_unavailable`, `provider_unavailable` and `provider_price` are tried again. A run that a person stopped, or that waits for its limit or for credits, is left alone.
 - The email about the pause is sent once per run, however often it is tried.
 
-The lookups of a workflow are such runs too, so its status bar keeps the same promise. `pnpm resume-paused` forgets the wait and resumes every run at once.
+The lookups of a workflow are such runs too, so its status bar keeps the same promise. `pnpm resume-paused` forgets the waits and resumes every run at once. These runs start with one lead too, so the command does no harm while the problem lasts.
 
 With live lookups, two daily jobs compare the spending that treg reports with the saved costs, and the prices in the catalog with the prices at treg. They log an error for each difference and change nothing.
 

@@ -1,5 +1,5 @@
 {
-  "id": "63a47b47-bf63-4f57-99b3-7ec4199eaa3a",
+  "id": "fb129c87-9497-4bad-a826-b863f024b5ff",
   "prevId": "b2b39f49-bd55-4b80-a07f-2f216935ecb3",
   "version": "7",
   "dialect": "postgresql",
@@ -4065,18 +4065,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "retry_at": {
-          "name": "retry_at",
+        "answered_at": {
+          "name": "answered_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "retry_count": {
-          "name": "retry_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         }
       },
       "indexes": {},
@@ -4092,10 +4085,6 @@
         "data_source_problem_at": {
           "name": "data_source_problem_at",
           "value": "(\"data_source\".\"problem\" is null) = (\"data_source\".\"problem_at\" is null)"
-        },
-        "data_source_retries": {
-          "name": "data_source_retries",
-          "value": "\"data_source\".\"retry_count\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -6464,6 +6453,19 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "retry_at": {
+          "name": "retry_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "retry_count": {
+          "name": "retry_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         }
       },
       "indexes": {
@@ -6581,6 +6583,10 @@
         "runs_money": {
           "name": "runs_money",
           "value": "\"runs\".\"reserved_micros\" >= 0 and \"runs\".\"spent_micros\" >= 0"
+        },
+        "runs_retries": {
+          "name": "runs_retries",
+          "value": "\"runs\".\"retry_count\" >= 0"
         },
         "runs_pause": {
           "name": "runs_pause",

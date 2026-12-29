@@ -1,4 +1,9 @@
-import { addRunLeadToDoNotContact, findRowAttempts, saveCellResult } from '@swift-wing/database';
+import {
+  addRunLeadToDoNotContact,
+  findRowAttempts,
+  holdBackRow,
+  saveCellResult,
+} from '@swift-wing/database';
 import type { CellResult, Database } from '@swift-wing/database';
 import { decideRowStatus } from '@swift-wing/enrichment';
 import type { RowInput } from './run-steps.ts';
@@ -22,16 +27,18 @@ export async function settleRow(
   { isBroken, ...row }: RowInput & { isBroken: boolean },
 ): Promise<void> {
   const { rowId, runId, workspaceId } = row;
+  const reference = { workspaceId, runId, rowId };
   const found = await findRowAttempts(database, row);
-  if (found?.attempts.some(({ outcome }) => outcome === 'opted_out') === true) {
-    await addRunLeadToDoNotContact(database, { workspaceId, runId, rowId });
+  if (found === undefined) {
+    return;
   }
-  if (found !== undefined) {
-    await saveCellResult(database, {
-      workspaceId,
-      runId,
-      rowId,
-      result: decideResult(found, isBroken),
-    });
+  const isOptedOut = found.attempts.some(({ outcome }) => outcome === 'opted_out');
+  if (isOptedOut) {
+    await addRunLeadToDoNotContact(database, reference);
+  }
+  const result = decideResult(found, isBroken);
+  const isFinal = isBroken || isOptedOut || found.isDeleted || result.status === 'found';
+  if (isFinal || !(await holdBackRow(database, reference))) {
+    await saveCellResult(database, { ...reference, result });
   }
 }

@@ -83,8 +83,8 @@ async function isOver(automation: Automation) {
 }
 
 async function listRuns({ sheetId }: Automation) {
-  return query<{ status: string; pause_reason: string | null; spent: string }>(
-    'select status, pause_reason, spent_micros as spent from runs where sheet_id = $1',
+  return query<{ status: string; revision: number; pause_reason: string | null; spent: string }>(
+    'select status, revision, pause_reason, spent_micros as spent from runs where sheet_id = $1',
     [sheetId],
   );
 }
@@ -141,9 +141,12 @@ it('waits while credits are spent, and repeats no lookup after they are raised',
   );
 });
 
-it('goes on by itself after a problem on our side', async () => {
+it.each([
+  ['the balance is empty', 402, 'insufficient_balance'],
+  ['no provider answers', 503, 'provider_capacity_unavailable'],
+])('goes on by itself after %s', async (_name, status, code) => {
   const fake = createFakeTreg();
-  fake.interrupt({ kind: 'refusal', status: 402, code: 'insufficient_balance' });
+  fake.interrupt({ kind: 'refusal', status, code });
   const automation = await open([make.find()], 10);
   await automations.withWorker(
     async () => {
@@ -151,7 +154,17 @@ it('goes on by itself after a problem on our side', async () => {
       await dispatchUntil(async () => (await listRuns(automation))[0]?.status === 'paused');
       expect((await automation.read()).state).toMatchObject({ kind: 'our_problem' });
 
+      await createPausedRunRetries(context)();
+      await dispatchUntil(async () => {
+        const [run] = await listRuns(automation);
+        return run?.status === 'paused' && run.revision > 3;
+      });
+      expect((await automation.read()).state).toMatchObject({ kind: 'our_problem' });
+      const enrollments = await automation.listEnrollments();
+      expect(enrollments.filter(({ status }) => status === 'active')).toHaveLength(10);
+
       fake.interrupt(null);
+      clock.aheadMs += 30 * 60_000;
       await createPausedRunRetries(context)();
       await dispatchUntil(() => isOver(automation));
     },

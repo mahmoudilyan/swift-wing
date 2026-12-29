@@ -1,4 +1,16 @@
-import { and, asc, eq, inArray, isNotNull, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  not,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { readDomain } from '@swift-wing/shared';
 import type { Database, Transaction } from '../create-database.ts';
@@ -13,6 +25,7 @@ import {
 } from '../schema/index.ts';
 import { lockCredits } from './credits.ts';
 import type { Credits } from './credits.ts';
+import { isHeldBack } from './refused-lookups.ts';
 import { listUsableSteps, readRun } from './run-engine.ts';
 import type { RunReference } from './run-reference.ts';
 import { isWaitingForAnswer } from './run-retries.ts';
@@ -37,6 +50,7 @@ export type TakenRows =
       revision: number;
     };
 
+type Taking = TakeRowsRequest & { isWaiting: boolean };
 type Candidate = { rowId: string; isDeleted: boolean; neededMicros: number };
 type Room = { runMicros: number | null; monthMicros: number | null };
 
@@ -62,6 +76,13 @@ function isUnfinished({ runId, openRowIds }: TakeRowsRequest) {
   return and(
     eq(runCells.runId, runId),
     openRowIds.length > 0 ? notInArray(runCells.rowId, [...openRowIds]) : undefined,
+  );
+}
+
+function isAskable(transaction: Transaction, request: Taking) {
+  return and(
+    isUnfinished(request),
+    request.isWaiting ? not(sql`(${isHeldBack(transaction)})`) : undefined,
   );
 }
 
@@ -97,7 +118,7 @@ async function skipDeletedRows(
   }
 }
 
-function listStartedRows(transaction: Transaction, request: TakeRowsRequest) {
+function listStartedRows(transaction: Transaction, request: Taking) {
   const openLookups = transaction
     .select({ rowId: lookups.ownerRowId })
     .from(lookups)
@@ -105,7 +126,7 @@ function listStartedRows(transaction: Transaction, request: TakeRowsRequest) {
   return listCandidates(
     transaction,
     and(
-      isUnfinished(request),
+      isAskable(transaction, request),
       or(
         eq(runCells.status, 'running'),
         and(eq(runCells.status, 'queued'), inArray(runCells.rowId, openLookups)),
@@ -129,10 +150,10 @@ function pickFitting(candidates: readonly Candidate[], room: number, limit: numb
 
 async function listQueuedRows(
   transaction: Transaction,
-  request: TakeRowsRequest,
+  request: Taking,
   { firstPriceMicros, room, limit }: { firstPriceMicros: number; room: number; limit: number },
 ): Promise<string[]> {
-  const queued = and(isUnfinished(request), eq(runCells.status, 'queued'));
+  const queued = and(isAskable(transaction, request), eq(runCells.status, 'queued'));
   const needed = sql`coalesce(${runCells.neededMicros}, ${firstPriceMicros})`;
   for (;;) {
     const candidates = await listCandidates(
@@ -192,11 +213,11 @@ async function openRows(
     }));
 }
 
-async function hasUnfinishedRows(transaction: Transaction, request: TakeRowsRequest) {
+async function hasUnfinishedRows(transaction: Transaction, filter: SQL | undefined) {
   const [unfinished] = await transaction
     .select({ rowId: runCells.rowId })
     .from(runCells)
-    .where(and(isUnfinished(request), inArray(runCells.status, ['queued', 'running'])))
+    .where(and(filter, inArray(runCells.status, ['queued', 'running'])))
     .limit(1);
   return unfinished !== undefined;
 }
@@ -209,7 +230,7 @@ function explainBlock({ monthMicros }: Room, neededMicros: number) {
 
 async function findSmallestNeed(
   transaction: Transaction,
-  request: TakeRowsRequest,
+  request: Taking,
   firstPriceMicros: number,
 ) {
   const [smallest] = await transaction
@@ -217,7 +238,7 @@ async function findSmallestNeed(
       micros: sql`min(coalesce(${runCells.neededMicros}, ${firstPriceMicros}))`.mapWith(Number),
     })
     .from(runCells)
-    .where(and(isUnfinished(request), eq(runCells.status, 'queued')));
+    .where(and(isAskable(transaction, request), eq(runCells.status, 'queued')));
   return smallest?.micros ?? firstPriceMicros;
 }
 
@@ -241,7 +262,7 @@ async function readRunMoney(transaction: Transaction, runId: string) {
 
 async function pickRows(
   transaction: Transaction,
-  request: TakeRowsRequest,
+  request: Taking,
   { firstPriceMicros, room }: { firstPriceMicros: number | undefined; room: Room },
 ) {
   const started = await listStartedRows(transaction, request);
@@ -259,30 +280,32 @@ async function pickRows(
 
 async function explainNoRows(
   transaction: Transaction,
-  request: TakeRowsRequest,
+  request: Taking,
   {
     firstPriceMicros,
     revision,
     room,
   }: { firstPriceMicros: number | undefined; revision: number; room: Room },
 ): Promise<TakenRows> {
-  if (!(await hasUnfinishedRows(transaction, request))) {
-    return { kind: 'done', revision };
-  }
   if (request.openRowIds.length > 0) {
     return { kind: 'wait' };
   }
-  const reason =
-    firstPriceMicros === undefined
-      ? 'service_unavailable'
-      : explainBlock(room, await findSmallestNeed(transaction, request, firstPriceMicros));
+  if (!(await hasUnfinishedRows(transaction, isUnfinished(request)))) {
+    return { kind: 'done', revision };
+  }
+  const isOutOfReach =
+    firstPriceMicros === undefined ||
+    !(await hasUnfinishedRows(transaction, isAskable(transaction, request)));
+  const reason = isOutOfReach
+    ? 'service_unavailable'
+    : explainBlock(room, await findSmallestNeed(transaction, request, firstPriceMicros));
   return { kind: 'blocked', reason, revision };
 }
 
-async function limitToOneTry(transaction: Transaction, request: TakeRowsRequest) {
-  return (await isWaitingForAnswer(transaction, request.runId))
-    ? { ...request, limit: Math.max(0, 1 - request.openRowIds.length) }
-    : request;
+async function limitToOneTry(transaction: Transaction, request: TakeRowsRequest): Promise<Taking> {
+  const isWaiting = await isWaitingForAnswer(transaction, request.runId);
+  const limit = isWaiting ? Math.max(0, 1 - request.openRowIds.length) : request.limit;
+  return { ...request, isWaiting, limit };
 }
 
 export function takeRows(database: Database, wanted: TakeRowsRequest): Promise<TakenRows> {
