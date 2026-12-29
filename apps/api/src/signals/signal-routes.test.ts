@@ -9,17 +9,19 @@ import {
 } from '@swift-wing/database';
 import {
   createdSignalSchema,
+  hubspotCompaniesScope,
   offeredSignalKinds,
   signalFeedSchema,
   signalHitDetailSchema,
   signalOptionsSchema,
   signalPreviewSchema,
+  workflowOptionsSchema,
 } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import { z } from 'zod';
 import { openSignalsApi } from '../../tests/open-signals-api.ts';
 
-const { database, openWorkspace, signals } = await openSignalsApi();
+const { database, fake, openWorkspace, signals } = await openSignalsApi();
 const webhook = { type: 'call_webhook', url: 'https://hooks.example.com/in' };
 const refusalSchema = z.object({ error: z.string(), code: z.string().optional() });
 
@@ -104,6 +106,45 @@ test.each([
   expect(await send('PATCH', `/signals/${id}`, signal)).toMatchObject(refused);
   expect(await send('POST', '/signals/preview', signal)).toMatchObject(refused);
   expect((await readTracked()).signals).toHaveLength(1);
+});
+
+test('customers can be left out once HubSpot is connected and may be read', async () => {
+  fake.changeSignIn('hubspot', { withheldScopes: [hubspotCompaniesScope] });
+  await (await openWorkspace()).connect('hubspot');
+  const { connect, create, describe, listId, readTracked, send } = await openWorkspace();
+  const choice = { leaveOutCustomers: true };
+  const readAccount = async () => {
+    const { body } = await send('GET', '/workflow-options');
+    return workflowOptionsSchema.parse(body).accounts.hubspot;
+  };
+  const refused = {
+    status: 422,
+    body: { code: 'hubspot_not_ready', error: 'Sign in to HubSpot first to leave out customers.' },
+  };
+  expect(await create(choice)).toMatchObject(refused);
+  await connect('hubspot');
+  expect(await readAccount()).toMatchObject({ state: 'connected', readsCompanies: false });
+  expect(await create(choice)).toMatchObject(refused);
+
+  const { id } = createdSignalSchema.parse((await create()).body);
+  expect((await readTracked()).signals).toMatchObject([{ id, leaveOutCustomers: false }]);
+  expect(await send('PATCH', `/signals/${id}`, describe(choice))).toMatchObject(refused);
+
+  fake.changeSignIn('hubspot', { withheldScopes: [] });
+  await connect('hubspot');
+  expect(await readAccount()).toMatchObject({ state: 'connected', readsCompanies: true });
+  expect((await send('PATCH', `/signals/${id}`, describe(choice))).status).toBe(204);
+  const website = { kind: 'technology_changed', sheetId: listId, technologies: ['zid'] };
+  const second = await create({ ...choice, settings: { ...website, change: 'any' } });
+  expect(second.status).toBe(201);
+  expect((await readTracked()).signals.map((signal) => signal.leaveOutCustomers)).toEqual([
+    ...[true, true],
+  ]);
+
+  fake.signOut('hubspot');
+  expect((await send('GET', '/workflow-options/hubspot-properties')).status).toBe(409);
+  const check = { state: 'hubspot_not_ready', obstacle: 'signed_out', waiting: 0 };
+  expect((await readTracked()).signals).toMatchObject([{ check }, { check }]);
 });
 
 test('meetings can be tracked once Calendly is connected, and end with it', async () => {
