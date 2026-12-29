@@ -83,7 +83,7 @@ The script does this:
 1. It builds the images and gives them a version, such as `20261229-061234-518a237`.
 2. It starts Postgres and Temporal, and updates the tables of Temporal.
 3. It runs the migrations of the new version. They run in one transaction. When one fails, nothing changed and the old version was never stopped.
-4. It replaces the web app, the API, the worker and the backup, and waits up to 2 minutes until all are healthy. If they are not, it shows their last logs and starts the version before again.
+4. It replaces the web app, the API, the worker and the backup, and waits up to 2 minutes until all are healthy. If they are not, it shows their last logs and starts the version before again. The script looks at the health of each service itself, because `docker compose up --wait` also reports success when its time limit is over.
 5. It loads the settings of the proxy and removes images older than the last two versions.
 
 Visitors wait a few seconds while the web app restarts, because the proxy tries again for 20 seconds. The worker gets 45 seconds to finish what it does.

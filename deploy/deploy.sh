@@ -16,15 +16,29 @@ compose() {
   SWIFTWING_VERSION=$version "$folder/compose.sh" "$@"
 }
 
-start_foundation() {
-  compose up --detach --wait --wait-timeout 180 postgres
-  compose run --rm temporal-tools sh /scripts/update-schema.sh
-  compose up --detach --wait --wait-timeout 180 temporal
-  compose run --rm temporal-tools sh /scripts/create-namespace.sh
+wait_until_healthy() {
+  local end healthy
+  end=$(($(date +%s) + 120))
+  while [ "$(date +%s)" -lt "$end" ]; do
+    healthy=$(compose ps --all --format '{{.Health}}' "$@" | grep -cx healthy || true)
+    if [ "$healthy" -eq $# ]; then
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Not healthy after 2 minutes. Look at: ./deploy/compose.sh ps $*" >&2
+  return 1
 }
 
-start_version() {
-  compose up --detach --no-build --no-deps --wait --wait-timeout 120 "${services[@]}"
+start() {
+  compose up --detach --no-build --no-deps "$@" && wait_until_healthy "$@"
+}
+
+start_foundation() {
+  start postgres
+  compose run --rm temporal-tools sh /scripts/update-schema.sh
+  start temporal
+  compose run --rm temporal-tools sh /scripts/create-namespace.sh
 }
 
 go_back() {
@@ -36,7 +50,7 @@ go_back() {
   echo "Version $version is not healthy. Going back to $previous." >&2
   local failed=$version
   version=$previous
-  if start_version; then
+  if start "${services[@]}"; then
     echo "Version $previous runs again. Version $failed was not kept." >&2
   else
     echo "Version $previous is not healthy either. Look at deploy/.env, Postgres and Temporal." >&2
@@ -45,7 +59,7 @@ go_back() {
 }
 
 start_proxy() {
-  compose up --detach --no-deps --wait --wait-timeout 60 caddy
+  start caddy
   compose exec -T caddy caddy reload --config /etc/caddy/caddyfile --adapter caddyfile
 }
 
@@ -70,8 +84,10 @@ if ! compose run --rm migrate; then
   exit 1
 fi
 
-start_version || go_back
+start "${services[@]}" || go_back
 echo "$version" >"$version_file"
 start_proxy
-remove_old_images
+if [ "$previous" != "$version" ]; then
+  remove_old_images
+fi
 echo "Version $version runs"

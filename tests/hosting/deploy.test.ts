@@ -13,7 +13,13 @@ import { join } from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import { deployFolder } from './read-compose.ts';
 
-type Server = { failures?: string[]; running?: string; script?: string; version?: string };
+type Server = {
+  failures?: string[];
+  running?: string;
+  script?: string;
+  unhealthy?: string[];
+  version?: string;
+};
 
 const fakeDocker = `#!/usr/bin/env bash
 call="\${SWIFTWING_VERSION:-} $*"
@@ -22,6 +28,11 @@ case "$call" in
   *"config --images"*) echo "swiftwing/web:$SWIFTWING_VERSION" ;;
   *" images "*) printf '%s\\n' old current next ;;
   *"ps --services"*) printf "$RUNNING" ;;
+  *"ps --all --format {{.Health}} "*)
+    for service in "\${@:6}"; do
+      [[ " $UNHEALTHY " == *" $SWIFTWING_VERSION "* && $service = api ]] && echo starting || echo healthy
+    done
+    ;;
 esac
 while read -r failure; do
   if [ -n "$failure" ] && [[ $call == *"$failure"* ]]; then
@@ -30,9 +41,14 @@ while read -r failure; do
 done <<<"$FAILURES"
 `;
 
+const fakeClock = `#!/usr/bin/env bash
+now=$(($(<"$CLOCK") + 10))
+echo "$now" | tee "$CLOCK"
+`;
+
 function run(
   args: string[],
-  { failures = [], running = '', script = 'deploy.sh', version }: Server = {},
+  { failures = [], running = '', script = 'deploy.sh', unhealthy = [], version }: Server = {},
 ) {
   const folder = mkdtempSync(join(tmpdir(), 'deploy-'));
   onTestFinished(() => {
@@ -46,6 +62,9 @@ function run(
   });
   mkdirSync(join(folder, 'bin'));
   writeFileSync(join(folder, 'bin/docker'), fakeDocker, { mode: 0o755 });
+  writeFileSync(join(folder, 'bin/sleep'), '#!/bin/sh\n', { mode: 0o755 });
+  writeFileSync(join(folder, 'bin/date'), fakeClock, { mode: 0o755 });
+  writeFileSync(join(folder, 'clock'), '0');
   writeFileSync(calls, '');
   if (version !== undefined) {
     writeFileSync(versionFile, `${version}\n`);
@@ -56,7 +75,9 @@ function run(
       PATH: `${join(folder, 'bin')}:${process.env['PATH'] ?? ''}`,
       CALLS: calls,
       FAILURES: failures.join('\n'),
+      CLOCK: join(folder, 'clock'),
       RUNNING: running,
+      UNHEALTHY: unhealthy.join(' '),
     },
   });
   return {
@@ -69,7 +90,7 @@ function run(
 }
 
 const start = (version: string) =>
-  `${version} compose up --detach --no-build --no-deps --wait --wait-timeout 120 web api worker backup`;
+  `${version} compose up --detach --no-build --no-deps web api worker backup`;
 
 function findStarts(calls: readonly string[]) {
   return calls.filter((call) => call.includes('web api worker backup') && call.includes(' up '));
@@ -103,7 +124,7 @@ test('keeps the old version up when the migration fails', () => {
 
 test('goes back to the version before when the new one is not healthy', () => {
   const { calls, status, stderr, version } = run(['next'], {
-    failures: [start('next')],
+    unhealthy: ['next'],
     version: 'current',
   });
 
@@ -113,9 +134,27 @@ test('goes back to the version before when the new one is not healthy', () => {
   expect(version).toBe('current');
 });
 
+test('goes back when the new version cannot be started at all', () => {
+  const { calls, status, version } = run(['next'], {
+    failures: [start('next')],
+    version: 'current',
+  });
+
+  expect(status).toBe(1);
+  expect(findStarts(calls)).toEqual([start('next'), start('current')]);
+  expect(version).toBe('current');
+});
+
+test('gives a version 2 minutes to get healthy', () => {
+  const { calls } = run(['next'], { unhealthy: ['next'] });
+  const looks = calls.filter((call) => call.includes('ps --all') && call.includes('web api'));
+
+  expect(looks).toHaveLength(11);
+});
+
 test('says so when the version before is not healthy either, or when there is none', () => {
-  const both = run(['next'], { failures: ['--wait-timeout 120'], version: 'current' });
-  const first = run(['next'], { failures: ['--wait-timeout 120'] });
+  const both = run(['next'], { unhealthy: ['next', 'current'], version: 'current' });
+  const first = run(['next'], { unhealthy: ['next'] });
 
   expect(both.status).toBe(1);
   expect(both.stderr).toContain('Version current is not healthy either');
@@ -128,6 +167,13 @@ test('keeps the images of the last two versions and removes older ones', () => {
   const { calls } = run(['next'], { version: 'current' });
 
   expect(calls.filter((call) => call.includes(' rmi '))).toEqual([' rmi swiftwing/web:old']);
+});
+
+test('keeps the version to go back to when the same version starts again', () => {
+  const { calls, status } = run(['current'], { version: 'current' });
+
+  expect(status).toBe(0);
+  expect(calls.some((call) => call.includes(' rmi '))).toBe(false);
 });
 
 test('restores only where nothing runs', () => {
