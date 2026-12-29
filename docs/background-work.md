@@ -97,16 +97,19 @@ Postgres decides everything. Temporal only decides when to look again, so a lost
 - A lead finishes the version it started with. Saving a workflow adds a version and never changes an old one.
 - Before something is sent, the send is saved under its own ID. After a crash, a HubSpot contact or a webhook is sent again under the same ID. A Slack message is not, because Slack cannot recognize repeats. That lead fails instead, and a person decides.
 - A send without an answer is repeated for 24 hours.
+- An If / else step can ask whether HubSpot has the lead already. It takes the same way as a send: the question is saved, asked outside of any transaction, and its answer is saved with the branch the lead takes. Without an answer it is asked again for 24 hours, and then the lead stops at this step. It never goes on as if HubSpot did not know the lead. When HubSpot is not connected, signed out or may not read companies, the lead stops at once and says why.
+- HubSpot is asked by work email, or by website address when a lead has no email. Without both, or with a website at a public mail provider, the answer is no. Sample data is never asked.
 - Sample data and people who asked not to be contacted are held back right before sending. The leads still go on to the next step.
-- `automationTest` pays for real lookups, but has no activity that could send or change anything.
+- `automationTest` pays for real lookups and reads from HubSpot, but has no activity that could send or change anything. It waits up to 5 minutes for HubSpot.
 
 ## Signals
 
-A signal watches for one thing, such as a company that views the pricing page, and starts a workflow when it happens. The area `signals` runs five jobs every minute, and cleans up once a day.
+A signal watches for one thing, such as a company that views the pricing page, and starts a workflow when it happens. The area `signals` runs six jobs every minute, and cleans up once a day.
 
 - `recordVisits` turns finished visits into signals. A visit is finished after 5 quiet minutes, or after 30 minutes at most. Storing a visit never waits for this job.
 - `checkWebsites` reads the home pages of the companies in watched lists, each at most once every 7 days, 5 at a time and in the shared pace of the platform. The first check of a website only sets the starting point. A tool counts as gone after two checks without it, at least 2 days apart, and a page that could not be read, broke off or asked to slow down never counts.
 - When more than 30% of the checked websites that used a tool seem to lose it in one round, and at least 3 of them, the job assumes that the check is wrong. It starts nothing and logs an error.
+- `leaveOutCustomers` asks HubSpot about signals that [leave out customers](#customers-in-hubspot).
 - `recordMeetings`, `keepCalendly` and `readMissedMeetings` look after [meetings in Calendly](#meetings-in-calendly).
 - `recordHit` is the only way to save that a signal happened. It locks the signal, then the list, and saves the lead, the signal and the event together. Running a job again, or in two workers at once, changes nothing.
 - A company that is held back is saved with the reason, and starts nothing.
@@ -126,6 +129,16 @@ Calendly sends a message to `POST /webhooks/calendly/<subscription>` on the web 
 - `readMissedMeetings` reads those meetings from Calendly, 20 for each account in a minute and at most 30 days back, and saves them like messages. Meetings that were already heard change nothing.
 - When an owner or an admin of the organization at Calendly connects it, Swiftwing hears of the meetings of the whole organization. When anybody else does, it hears of their own meetings only.
 - `connectionClose` removes the subscription at Calendly before it deletes the tokens. Disconnecting switches off the signals that need Calendly at once.
+
+### Customers in HubSpot
+
+`recordHit` runs in a transaction and holds locks, so it never calls HubSpot. A signal that leaves out customers is saved as held back with the reason `waiting_for_hubspot`, and starts nothing yet. It costs nothing while it waits, and neither the rest of a company nor the limit for a day counts it.
+
+- `leaveOutCustomers` reads the waiting signals without a lock, 100 for each workspace in a round, the longest waiting first. It asks HubSpot, and then decides each one in its own transaction. A customer is held back with the reason `customer`. Everybody else goes through the remaining rules, is paid for and starts its actions.
+- When HubSpot does not answer, or asks to slow down, the signals stay where they are, and the next round asks again. One account that does not answer does not hold up the others.
+- While HubSpot is disconnected, signed out or may not read companies, nothing is asked and nothing is started. The page of tracked signals says how many wait and what to do. They go on by themselves after that.
+- Switching a signal off drops what waits for it. When its choice is turned off, the waiting ones go on without a question. Whatever still waits after 365 days is deleted like every other signal.
+- The people are read by email, 100 at once, together with their companies. Companies are searched by domain. HubSpot allows five searches a second for each account, so there are about 100 domains in a search and a pause of 250 ms between two. A public mail provider never stands for a company.
 
 ### What a signal costs
 

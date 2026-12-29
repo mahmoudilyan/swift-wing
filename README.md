@@ -86,14 +86,14 @@ pnpm resume-paused
 
 Only Clerk, Postgres and Temporal are required. Swiftwing hides or explains what is not set up:
 
-| Service                    | Needed for                                              | Without it                                                                                                    |
-| -------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| [treg](https://treg.to)    | Finding people, companies, emails and phone numbers     | Import, edit, filter and export lists, build workflows, and track signals. The sample mode makes up the rest. |
-| Stripe                     | Selling plans and credits                               | Nothing about paying is shown. Every workspace gets its monthly allowance.                                    |
-| A mail server (SMTP)       | Emails about failures, credits and first website visits | No email is sent. Problems are shown only on the pages they concern.                                          |
-| LinkedIn, Meta, Google Ads | Ad audiences                                            | The platform is shown as not set up on this server.                                                           |
-| HubSpot, Slack             | Workflow steps that send leads there                    | The step is shown as not set up on this server. Webhooks work without any platform, with a signing key.       |
-| Calendly                   | Signals about booked and cancelled meetings             | The integration and the signal are shown as not set up on this server.                                        |
+| Service                    | Needed for                                                                     | Without it                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| [treg](https://treg.to)    | Finding people, companies, emails and phone numbers                            | Import, edit, filter and export lists, build workflows, and track signals. The sample mode makes up the rest.           |
+| Stripe                     | Selling plans and credits                                                      | Nothing about paying is shown. Every workspace gets its monthly allowance.                                              |
+| A mail server (SMTP)       | Emails about failures, credits and first website visits                        | No email is sent. Problems are shown only on the pages they concern.                                                    |
+| LinkedIn, Meta, Google Ads | Ad audiences                                                                   | The platform is shown as not set up on this server.                                                                     |
+| HubSpot, Slack             | Workflow steps that send leads there, and leaving out the customers in HubSpot | The step and the choice are shown as not set up on this server. Webhooks work without any platform, with a signing key. |
+| Calendly                   | Signals about booked and cancelled meetings                                    | The integration and the signal are shown as not set up on this server.                                                  |
 
 ## Run it in production
 
@@ -198,7 +198,7 @@ A check is kept for 7 days and shared by all workspaces, because it holds only w
 
 ## Connected accounts
 
-Settings, Integrations shows the website script, connected accounts and webhooks in one place, each with its state and what uses it. There, people can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, HubSpot and Slack for workflows, and Calendly for signals about meetings. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values. Every member can connect an account and sign in to it again. Only an admin can disconnect it or put another account in its place, because that stops the audiences, workflows and signals of the whole team.
+Settings, Integrations shows the website script, connected accounts and webhooks in one place, each with its state and what uses it. There, people can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, HubSpot and Slack for workflows and signals, and Calendly for signals about meetings. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values. Every member can connect an account and sign in to it again. Only an admin can disconnect it or put another account in its place, because that stops the audiences, workflows and signals of the whole team.
 
 Create an app at each platform you want to offer and allow the redirect address `<APP_URL>/connect/<platform>/callback`, where `<platform>` is `linkedin`, `meta`, `google_ads`, `hubspot`, `slack` or `calendly`. Until a platform approved your app, only its test users can connect:
 
@@ -207,11 +207,47 @@ Create an app at each platform you want to offer and allow the redirect address 
 | LinkedIn   | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`     | The Advertising API, then Matched Audiences, with the scopes `r_ads` and `rw_dmp_segments`, and Sign In with LinkedIn using OpenID Connect. Without refresh tokens, people sign in again every 60 days.      |
 | Meta       | `META_APP_ID`, `META_APP_SECRET`                   | Business verification, and `ads_management` with Advanced Access.                                                                                                                                            |
 | Google Ads | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` | The scopes `datamanager` and `adwords`, and access to the Google Ads API. Turn on the Data Manager API as well.                                                                                              |
-| HubSpot    | `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`       | A public app with the scopes `oauth`, `crm.objects.contacts.read`, `crm.objects.contacts.write` and `crm.schemas.contacts.read`. HubSpot limits installs until it was reviewed.                              |
+| HubSpot    | `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`       | An app on HubSpot's developer platform, as described [below](#the-hubspot-app). HubSpot limits installs until it lists the app.                                                                              |
 | Slack      | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`           | A public app with the bot scopes `chat:write`, `chat:write.public`, `channels:read` and `groups:read`. Slack shows a warning until it was reviewed.                                                          |
 | Calendly   | `CALENDLY_CLIENT_ID`, `CALENDLY_CLIENT_SECRET`     | An OAuth app with the scopes `users:read`, `scheduled_events:read` and `webhooks:write`. An app has exactly one redirect address, so make a Sandbox app for development and a Production app for the server. |
 
 Two settings are optional: `LINKEDIN_API_VERSION` is the version of the LinkedIn API and defaults to `202611`. `META_LOGIN_CONFIG_ID` is the ID of a configuration of Facebook Login for Business, which replaces the usual Facebook sign-in.
+
+### The HubSpot app
+
+HubSpot does not allow new apps of the old public kind any more: [since May 26, 2026 for new accounts and since June 23, 2026 for all others](https://developers.hubspot.com/changelog/legacy-public-app-creation-sunset). Existing ones keep working. A new app is a project that you upload with the HubSpot command line tool:
+
+1. [Install the tool and sign in](https://developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/install-the-cli) with `hs account auth`. Run `hs project create`, and choose an app, the marketplace as distribution and OAuth.
+2. Fill in `auth` in [`app-hsmeta.json`](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/app-configuration):
+
+   ```json
+   {
+     "type": "oauth",
+     "redirectUrls": ["https://app.example.com/connect/hubspot/callback"],
+     "requiredScopes": [
+       "oauth",
+       "crm.objects.contacts.read",
+       "crm.objects.contacts.write",
+       "crm.schemas.contacts.read"
+     ],
+     "optionalScopes": ["crm.objects.companies.read"],
+     "conditionallyRequiredScopes": []
+   }
+   ```
+
+3. Upload it with `hs project upload`. The client ID and the client secret are [on the Auth tab of the app](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/manage-apps-in-hubspot) in HubSpot, under Development, Projects.
+
+HubSpot [limits how many accounts can install the app](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/manage-apps-in-hubspot#installation-limits). Developer test accounts do not count:
+
+| Distribution                                 | Accounts                                  |
+| -------------------------------------------- | ----------------------------------------- |
+| `marketplace`, not listed yet                | 25                                        |
+| `marketplace`, listed after HubSpot's review | No limit                                  |
+| `private`                                    | 10, each added to a list in the app first |
+
+Swiftwing reads contacts and companies to leave out customers from signals, and to answer in a workflow whether HubSpot has a lead already. Reading companies is the optional scope `crm.objects.companies.read`. Add it to an app you made earlier too, before you update Swiftwing. An account that was connected before keeps sending contacts. Only the two new choices ask an admin to sign in once more, and say so beside the choice.
+
+A customer is a person or a company with the lifecycle stage Customer. That holds when the stage was renamed, but not for a stage you added yourself. A contact counts through its companies as well. A company is found by its main domain, not by the additional domains HubSpot can keep.
 
 Calendly sends its messages to `<APP_URL>/webhooks/calendly/<ID>`, so `APP_URL` has to be a public address with HTTPS. Calendly refuses `localhost`. The signing key that Calendly shows for the app is not needed, because Swiftwing makes one for each connected account.
 

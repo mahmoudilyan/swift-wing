@@ -28,6 +28,10 @@ _Avoid_: Investment, deal
 Somebody books or cancels a meeting in the Calendly account of the workspace.
 _Avoid_: Appointment, event
 
+**Customer in HubSpot**:
+A person or a company with the lifecycle stage Customer in the connected HubSpot. A person counts through their company as well.
+_Avoid_: Client, closed deal
+
 ### Paying
 
 **Credit**:
