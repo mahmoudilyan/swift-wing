@@ -47,6 +47,9 @@ function post({ url, body, ...options }: RequestOptions & { url: URL; body: stri
     const send = url.protocol === 'https:' ? requestHttps : requestHttp;
     send(url, { ...options, method: 'POST', agent: false }, resolve)
       .once('error', reject)
+      .once('close', () => {
+        reject(new Error('The connection ended without an answer'));
+      })
       .end(body);
   });
 }

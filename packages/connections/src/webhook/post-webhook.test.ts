@@ -115,6 +115,15 @@ test('stops reading a long answer and gives up on a silent server', async () => 
   );
 });
 
+test('gives up on a server that changes the protocol', async () => {
+  answer = (response) => {
+    response.socket?.write(
+      'HTTP/1.1 101 Switching Protocols\r\nupgrade: other\r\nconnection: upgrade\r\n\r\n',
+    );
+  };
+  expect(await post()).toMatchObject({ outcome: 'no_answer', isUnsent: false });
+}, 5000);
+
 test.each([
   '127.0.0.1',
   '10.0.0.1',

@@ -42,14 +42,15 @@ type Opened = { response: IncomingMessage; addresses: string[] };
 const megabyte = 1024 * 1024;
 const largestHeaderBytes = 64 * 1024;
 const missingDomainCodes: readonly unknown[] = ['ENOTFOUND', 'ENODATA'];
-const decoders: Readonly<
-  Partial<Record<string, () => ReturnType<typeof createGunzip | typeof createBrotliDecompress>>>
-> = {
-  br: createBrotliDecompress,
-  deflate: createInflate,
-  gzip: createGunzip,
-  'x-gzip': createGunzip,
-};
+const decoders = new Map<
+  string,
+  () => ReturnType<typeof createGunzip | typeof createBrotliDecompress>
+>([
+  ['br', createBrotliDecompress],
+  ['deflate', createInflate],
+  ['gzip', createGunzip],
+  ['x-gzip', createGunzip],
+]);
 
 export function readUserAgent(appUrl: string | undefined) {
   const address = appUrl?.trim() ?? '';
@@ -114,16 +115,19 @@ function send(
       resolve,
     )
       .on('error', reject)
+      .on('close', () => {
+        reject(new Error('The connection ended without an answer'));
+      })
       .end();
   });
 }
 
 function openBody(response: IncomingMessage): Readable {
-  const decoder = decoders[response.headers['content-encoding']?.trim().toLowerCase() ?? ''];
+  const decoder = decoders.get(response.headers['content-encoding']?.trim().toLowerCase() ?? '');
   return decoder === undefined ? response : pipeline(response, decoder(), () => undefined);
 }
 
-async function readBody(response: IncomingMessage, maximumBytes: number) {
+async function readBody(response: IncomingMessage, maximumBytes: number, signal: AbortSignal) {
   const chunks: Buffer[] = [];
   let size = 0;
   const body: AsyncIterable<Uint8Array> = openBody(response);
@@ -135,7 +139,7 @@ async function readBody(response: IncomingMessage, maximumBytes: number) {
         return { bytes: Buffer.concat(chunks), isCut: true };
       }
     }
-    return { bytes: Buffer.concat(chunks), isCut: false };
+    return { bytes: Buffer.concat(chunks), isCut: signal.aborted };
   } catch {
     return { bytes: Buffer.concat(chunks), isCut: true };
   }
@@ -162,9 +166,9 @@ function findRedirect({ headers, statusCode = 0 }: IncomingMessage) {
 async function readPage(
   { url }: Target,
   { addresses, response }: Opened,
-  maximumBytes: number,
+  { maximumBytes = megabyte, signal }: PageRequest,
 ): Promise<Page> {
-  const { bytes, isCut } = await readBody(response, maximumBytes);
+  const { bytes, isCut } = await readBody(response, maximumBytes, signal);
   return {
     kind: 'page',
     url: url.href,
@@ -193,7 +197,7 @@ async function follow(
   }
   const location = findRedirect(opened.response);
   if (location === undefined) {
-    return readPage(target, opened, request.maximumBytes ?? megabyte);
+    return readPage(target, opened, request);
   }
   opened.response.destroy();
   return redirectsLeft === 0

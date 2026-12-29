@@ -174,3 +174,32 @@ test('names the server in the user agent when it has an address', () => {
   );
   expect(readUserAgent(' ')).toBe('SwiftwingBot/1.0');
 });
+
+test('reads a page whose packing is named after a part of every object', async () => {
+  for (const name of ['constructor', '__proto__', 'toString']) {
+    answer = (_request, response) => {
+      response.writeHead(200, { 'content-encoding': name }).end('shop');
+    };
+    expect(await open()).toMatchObject({ kind: 'page', text: 'shop' });
+  }
+});
+
+test('waits for nobody who changes the protocol', async () => {
+  answer = (_request, response) => {
+    response.socket?.write(
+      'HTTP/1.1 101 Switching Protocols\r\nupgrade: other\r\nconnection: upgrade\r\n\r\n',
+    );
+  };
+  expect(await open({ signal: AbortSignal.timeout(500) })).toEqual({ kind: 'no_answer' });
+}, 5000);
+
+test('says that a page is not whole when the time ends in the middle of it', async () => {
+  answer = (_request, response) => {
+    response.socket?.write('HTTP/1.1 200 OK\r\n\r\n<title>Shop');
+  };
+  expect(await open({ signal: AbortSignal.timeout(500) })).toMatchObject({
+    kind: 'page',
+    isCut: true,
+    text: '<title>Shop',
+  });
+});

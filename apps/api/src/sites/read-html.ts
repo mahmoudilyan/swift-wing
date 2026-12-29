@@ -1,6 +1,7 @@
 export type ScriptTag = ReadonlyMap<string, string>;
 
 const longestTag = 4000;
+const mostUnendedTags = 100;
 const attributePattern =
   /([^\s"'<>/=]{1,100})(?:\s{0,20}=\s{0,20}(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
@@ -37,11 +38,15 @@ function readAttributes(text: string): ScriptTag {
 export function listTags(html: string, name: 'meta' | 'script'): ScriptTag[] {
   const tags: ScriptTag[] = [];
   const opening = new RegExp(`<${name}(?=[\\s/>])`, 'gi');
-  for (const { index } of html.matchAll(opening)) {
-    const start = index + name.length + 1;
+  let unendedTags = 0;
+  for (let match = opening.exec(html); match !== null; match = opening.exec(html)) {
+    const start = opening.lastIndex;
     const end = findTagEnd(html, start);
     if (end !== undefined) {
       tags.push(readAttributes(html.slice(start, end)));
+      opening.lastIndex = end;
+    } else if ((unendedTags += 1) > mostUnendedTags) {
+      break;
     }
   }
   return tags;
