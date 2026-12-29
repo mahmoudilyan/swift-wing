@@ -47,6 +47,7 @@
 
 .use {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--sw-space-l);
 }
