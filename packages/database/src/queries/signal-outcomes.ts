@@ -83,8 +83,8 @@ function listStepRows(database: Reader, eventIds: readonly string[]) {
 }
 
 const actionResults: Partial<Record<SignalActionType, Record<string, SignalResult>>> = {
-  find_email: { found: 'email_found', not_found: 'no_email' },
-  find_phone: { found: 'phone_found', not_found: 'no_phone' },
+  find_email: { found: 'email_found', already_had: 'had_email', not_found: 'no_email' },
+  find_phone: { found: 'phone_found', already_had: 'had_phone', not_found: 'no_phone' },
   post_to_slack: { sent: 'posted_to_slack' },
   send_to_hubspot: { sent: 'sent_to_hubspot' },
   call_webhook: { sent: 'webhook_called' },

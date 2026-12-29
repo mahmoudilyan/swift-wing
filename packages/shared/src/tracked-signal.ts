@@ -144,8 +144,10 @@ export type SignalFacts = z.output<typeof signalFactsSchema>;
 
 export const signalResults = [
   'email_found',
+  'had_email',
   'no_email',
   'phone_found',
+  'had_phone',
   'no_phone',
   'posted_to_slack',
   'sent_to_hubspot',

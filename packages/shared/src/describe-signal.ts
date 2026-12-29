@@ -101,8 +101,10 @@ const runningWords: Record<SignalActionType, string> = {
 
 const resultWords: Record<SignalResult, string> = {
   email_found: 'Found a work email',
+  had_email: 'Already had a work email',
   no_email: 'No work email found',
   phone_found: 'Found a phone',
+  had_phone: 'Already had a phone',
   no_phone: 'No phone found',
   posted_to_slack: 'Posted to Slack',
   sent_to_hubspot: 'Sent to HubSpot',
@@ -163,28 +165,28 @@ export function describeOutcome(outcome: SignalOutcome) {
 }
 
 function nameSite({ siteId }: { siteId: string }, { sites }: SignalNames) {
-  return sites.find(({ id }) => id === siteId)?.domain ?? 'a deleted website';
+  return sites.find(({ id }) => id === siteId)?.domain ?? 'A deleted website';
 }
 
 function describePages(settings: Settings<'page_viewed'>, names: SignalNames) {
   const { pathContains, times, withinDays } = settings;
   const pages =
-    pathContains === '' ? 'Any page' : `Pages with ${keepDirection(pathContains)} in the address`;
-  return `${pages} on ${nameSite(settings, names)}${describeTimes(times, withinDays)}`;
+    pathContains === '' ? 'any page' : `pages with ${keepDirection(pathContains)} in the address`;
+  return `${nameSite(settings, names)}, ${pages}${describeTimes(times, withinDays)}`;
 }
 
 function describeForms(settings: Settings<'form_sent'>, names: SignalNames) {
   const { pathContains } = settings;
   const pages =
     pathContains === '' ? '' : ` on pages with ${keepDirection(pathContains)} in the address`;
-  return `Any form${pages} on ${nameSite(settings, names)}`;
+  return `${nameSite(settings, names)}, any form${pages}`;
 }
 
 function describeTools(settings: Settings<'technology_changed'>, { lists }: SignalNames) {
   const tools = joinWithOr(settings.technologies.map(nameTechnology));
   const list = lists.find(({ id }) => id === settings.sheetId)?.name;
-  const place = list === undefined ? 'a deleted list' : keepDirection(list);
-  return `${tools} ${watchedChanges[settings.change]}, companies in ${place}`;
+  const place = list === undefined ? 'A deleted list' : keepDirection(list);
+  return `${place}, ${tools} ${watchedChanges[settings.change]}`;
 }
 
 export function describeWatch(settings: SignalSettings, names: SignalNames) {

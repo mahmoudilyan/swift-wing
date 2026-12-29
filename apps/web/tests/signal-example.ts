@@ -186,7 +186,7 @@ export function createTracked(change: Partial<TrackedSignal> = {}): TrackedSigna
   return {
     id: writeId(201),
     kind: 'page_viewed',
-    watches: 'Pages with /pricing in the address on kestrel.example, twice in 7 days',
+    watches: 'kestrel.example, pages with /pricing in the address, twice in 7 days',
     settings: { kind: 'page_viewed', siteId, pathContains: '/pricing', times: 2, withinDays: 7 },
     sheetId: listId,
     listName: 'Warm companies',
@@ -216,7 +216,7 @@ export const exampleTracked: TrackedSignal[] = [
     id: writeId(202),
     name: 'يبدأ باستخدام زد',
     kind: 'technology_changed',
-    watches: 'Zid started, companies in Warm companies',
+    watches: 'Warm companies, Zid started',
     settings: {
       kind: 'technology_changed',
       sheetId: listId,
@@ -232,7 +232,7 @@ export const exampleTracked: TrackedSignal[] = [
     id: writeId(203),
     name: 'Asks for a demo',
     kind: 'form_sent',
-    watches: 'Any form on kestrel.example',
+    watches: 'kestrel.example, any form',
     settings: { kind: 'form_sent', siteId, pathContains: '' },
     actions: [{ type: 'post_to_slack', channel: { id: 'C1', name: 'sales' } }],
     check: {

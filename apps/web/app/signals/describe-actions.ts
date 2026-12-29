@@ -78,7 +78,14 @@ function describeWorkflows({ workflows }: SignalOptions): ActionState {
     : { isUsable: true };
 }
 
-export function describeActionState(
+const sendingActions: readonly SignalActionType[] = [
+  'post_to_slack',
+  'send_to_hubspot',
+  'call_webhook',
+  'add_to_audience',
+];
+
+function describeAction(
   type: SignalActionType,
   options: SignalOptions,
   moments: Moments,
@@ -100,4 +107,15 @@ export function describeActionState(
     case 'start_workflow':
       return describeWorkflows(options);
   }
+}
+
+export function describeActionState(
+  type: SignalActionType,
+  options: SignalOptions,
+  moments: Moments,
+): ActionState {
+  const state = describeAction(type, options, moments);
+  return options.isSample && state.isUsable && sendingActions.includes(type)
+    ? { isUsable: false, note: "Sample data can't be sent anywhere" }
+    : state;
 }

@@ -152,6 +152,15 @@ test('says what a lookup found and what it cost', async () => {
   expect(detail?.creditMicros).toBeGreaterThan(0);
 });
 
+test('says when there was nothing left to look up', async () => {
+  const { open, readDetail, world } = await openForms([make.find('work_email')]);
+  await open();
+  expect(await readOutcomes(world)).toEqual([{ state: 'done', results: ['had_email'] }]);
+  expect((await readDetail())?.steps).toMatchObject([
+    { action: 'find_email', state: 'done', result: 'had_email' },
+  ]);
+});
+
 test('says when nothing was started: only watched, held back, or already on its way', async () => {
   const world = await openSignalWorld(database);
   const forms = await world.trackForms({ restDays: 0 });

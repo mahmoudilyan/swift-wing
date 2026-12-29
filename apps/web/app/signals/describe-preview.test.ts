@@ -24,6 +24,12 @@ test('nobody is explained by what was seen', () => {
     'No visit has come in yet. It counts from the first one.',
   );
   expect(describeOften(seenNothing, 'technology_changed').text).toContain('two checks');
+  expect(
+    describeOften({ ...seenNothing, seen: { visits: 2, companies: 0, checked: 0 } }, 'page_viewed')
+      .text,
+  ).toBe(
+    '2 visits, and no company is known for any of them. A visit gets its company from a form somebody sends, or from a link you sent them.',
+  );
   expect(describeOften(checked, 'technology_changed').text).toBe(
     '84 companies checked, and none of them fits every rule.',
   );
@@ -69,6 +75,19 @@ test('a cost that may be lower is "up to", and nothing to pay is said as such', 
   expect(listCosts(createPreview())).toEqual({
     lines: [{ name: 'Finding up to 8 work emails', value: 'Up to 16 credits' }],
     total: 'Up to 16 credits',
+  });
+  const known = createPreview();
+  expect(
+    listCosts({
+      ...known,
+      cost: {
+        totalMicros: 0,
+        lines: known.cost.lines.map((line) => ({ ...line, count: 0, micros: 0 })),
+      },
+    }),
+  ).toEqual({
+    lines: [{ name: 'Every work email is there already', value: 'No credits' }],
+    total: 'No credits',
   });
   expect(listCosts(shutOutPreview)).toEqual({ lines: [], total: 'No credits' });
 });

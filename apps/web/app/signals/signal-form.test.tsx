@@ -268,6 +268,20 @@ test('an action that cannot run says why, with the way out beside it', async () 
   ).toEqual([false, true, true, true]);
 });
 
+test('sample data offers no action that sends it anywhere', async () => {
+  answerWith({});
+  await show('/signals/new/page', { options: createOptions({ isSample: true }) });
+  const isDisabled = (name: string) =>
+    screen.getByRole<HTMLInputElement>('checkbox', { name }).disabled;
+  expect(
+    [
+      ...['Find work email', 'Start a workflow'],
+      ...['Post to Slack', 'Call a webhook', 'Add to an ad audience'],
+    ].map(isDisabled),
+  ).toEqual([false, false, true, true, true]);
+  expect(screen.getAllByText("Sample data can't be sent anywhere")).toHaveLength(3);
+});
+
 test('the channel is chosen from the channels of Slack', async () => {
   answerWith({
     '/workflows/options/slack-channels': [
