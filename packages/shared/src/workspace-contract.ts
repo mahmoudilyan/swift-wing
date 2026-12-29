@@ -16,7 +16,6 @@ export const workspaceSummarySchema = z.object({
     next: creditCount.nullable(),
     renewsOn: z.iso.date(),
   }),
-  isAdmin: z.boolean(),
   hasActiveRun: z.boolean(),
   canBuyCredits: z.boolean(),
   buyingBlock: z.enum(buyingBlocks).nullable(),

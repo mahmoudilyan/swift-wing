@@ -82,6 +82,7 @@ The queue `audiences` runs four workflows: `audienceSync` sends the changes of a
 - A sync compares the leads with the people sent before, and sends only the difference in batches. It saves who is about to be added before each request and the result after it, so a sync that was cut off continues where it stopped.
 - The people to send are chosen in Postgres. Sample data, people without a matching detail and people who asked not to be contacted are left out, and the last ones are removed even while the audience is paused.
 - Call platforms only through `withAccessToken` from `packages/connections`. It opens the stored token and refreshes it once, however many callers need it. A token never reaches the Temporal history or a log.
+- `saveConnection` decides under its lock whether an account replaces another one. The API lets only admins do that, so a member who finishes a sign-in late cannot swap the account either.
 - Jobs that run every minute pick up lost signals, changed lists, daily checks and sign-ins that ended. Daily jobs delete old records and encrypt secrets again after a change of the key.
 
 ## Workflows that people build

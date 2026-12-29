@@ -1,8 +1,6 @@
 import { platformLabels } from '@swift-wing/shared';
 import type { AccountState, Platform, WorkflowStep } from '@swift-wing/shared';
 import { Button, Notice } from '@swift-wing/ui';
-import { connectForAdmins } from '../../connect/connect-button.tsx';
-import { useWorkspaceSummary } from '../../shell/workspace-summary.tsx';
 import { useBuilderPage } from '../builder/builder-context.ts';
 import type { Builder } from '../builder/builder-context.ts';
 import { isStepSetUp } from '../builder/step-choices.ts';
@@ -74,11 +72,6 @@ function describeAccount({ name, state }: Account) {
   }
 }
 
-function AccountAction({ children }: { children: string }) {
-  const { isAdmin } = useWorkspaceSummary();
-  return isAdmin ? <AccountLink>{children}</AccountLink> : connectForAdmins;
-}
-
 export function AccountNotice({ step }: { step: WorkflowStep }) {
   const { options } = useBuilderPage();
   const account = findAccount(step, options);
@@ -90,7 +83,7 @@ export function AccountNotice({ step }: { step: WorkflowStep }) {
     <Notice
       title={title}
       tone={account.state === 'signed_out' ? 'failed' : 'plain'}
-      action={button !== undefined && <AccountAction>{button}</AccountAction>}
+      action={button !== undefined && <AccountLink>{button}</AccountLink>}
     >
       {text}
     </Notice>

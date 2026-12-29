@@ -3,7 +3,6 @@ import { describeWorkspace } from './describe-workspace.ts';
 
 const stored = {
   accountProblem: 'Slack has signed out',
-  isAdmin: true,
   name: 'Kestrel Robotics',
   hasActiveRun: true,
   reservedMicros: 900_000,
@@ -43,7 +42,6 @@ test('counts credits without promising the reserved ones back', () => {
       next: 40_000,
       renewsOn: '2027-01-01',
     },
-    isAdmin: true,
     hasActiveRun: true,
     canBuyCredits: true,
     buyingBlock: null,

@@ -6,9 +6,3 @@
   gap: var(--sw-space-s);
   margin: 0;
 }
-
-.words {
-  margin: 0;
-  color: var(--sw-color-ink-soft);
-  font-size: 0.8125rem;
-}

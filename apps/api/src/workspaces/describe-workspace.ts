@@ -14,13 +14,12 @@ export function describeWorkspace(
   id: string,
   {
     accountProblem,
-    isAdmin,
     name,
     hasActiveRun,
     spentMicros,
     allowanceMicros,
     monthlyMicros,
-  }: StoredSummary & { accountProblem: string | null; isAdmin: boolean },
+  }: StoredSummary & { accountProblem: string | null },
   { planName, nextMicros, buyingBlock }: WorkspaceBilling,
   at: Date,
 ): WorkspaceSummary {
@@ -40,7 +39,6 @@ export function describeWorkspace(
       next,
       renewsOn: monthAfter(monthOf(at)),
     },
-    isAdmin,
     hasActiveRun,
     canBuyCredits: buyingBlock === null,
     buyingBlock,

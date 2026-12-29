@@ -1,18 +1,26 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { SwiftwingProvider } from '@swift-wing/ui';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createRoutesStub, Outlet } from 'react-router';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import {
   exampleNow,
   freshIntegrations,
   usedIntegrations,
 } from '../../tests/integration-example.ts';
-import { showPage, standInForBrowser } from '../../tests/show-page.tsx';
 import Integration from '../routes/settings/integration.tsx';
 import IntegrationsPage from '../routes/settings/integrations.tsx';
 import type { LoadedIntegrations } from './describe-integrations.ts';
 
+beforeAll(() => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+});
+
 beforeEach(() => {
   vi.setSystemTime(exampleNow);
-  standInForBrowser();
 });
 
 afterEach(() => {
@@ -20,24 +28,32 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const Shell = () => (
+  <SwiftwingProvider>
+    <Outlet />
+  </SwiftwingProvider>
+);
+
 async function show(loaded: LoadedIntegrations, address = '/settings/integrations') {
   const action = vi.fn(async ({ request }: { request: Request }) =>
     Object.fromEntries(await request.formData()),
   );
-  const { isAdmin } = loaded;
-  showPage(
-    [
-      {
-        path: 'settings/integrations',
-        Component: IntegrationsPage,
-        loader: () => ({ loaded, loadedAt: exampleNow }),
-        action,
-        children: [{ path: ':integration', Component: Integration }],
-      },
-    ],
-    address,
-    { isAdmin },
-  );
+  const Stub = createRoutesStub([
+    {
+      path: '/',
+      Component: Shell,
+      children: [
+        {
+          path: 'settings/integrations',
+          Component: IntegrationsPage,
+          loader: () => ({ loaded, loadedAt: exampleNow }),
+          action,
+          children: [{ path: ':integration', Component: Integration }],
+        },
+      ],
+    },
+  ]);
+  render(<Stub initialEntries={[address]} />);
   await screen.findByRole('heading', { level: 1 });
   return action;
 }
@@ -116,24 +132,19 @@ test('an admin can disconnect an ad account and change it', async () => {
   expect(panel.queryByText(/^Only an admin/)).toBeNull();
 });
 
-test('a member reads who can connect an account and gets no button for it', async () => {
+test('a member still connects what is not connected and signs in again', async () => {
   await show({ ...usedIntegrations, isAdmin: false }, '/settings/integrations/slack');
-  const words = 'Only an admin can connect it';
-  expect(within(findPanel()).getByText(words)).toBeDefined();
-  expect(screen.getAllByText(words)).toHaveLength(4);
-  expect(screen.queryByRole('button', { name: /^Sign in|^Connect (?!Meta)/ })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Connect Meta' }).getAttribute('aria-disabled')).toBe(
-    'true',
-  );
+  expect(within(findPanel()).getByRole('button', { name: 'Sign in again' })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Connect Google Ads' })).toBeDefined();
 });
 
-test('somebody who may not finish a sign-in reads who can', async () => {
+test('a member who signed in to another account reads who can change it', async () => {
   await show(
     { ...usedIntegrations, isAdmin: false },
     '/settings/integrations?failed=hubspot&problem=admin_only',
   );
   expect(screen.getByRole('alert').textContent).toContain(
-    'Only an admin of this workspace can connect an account.',
+    'Only an admin of this workspace can connect another account instead.',
   );
 });
 

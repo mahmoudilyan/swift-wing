@@ -10,7 +10,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
 import { requireParameters } from '../leads/list-request.ts';
-import { requireAdmin, requireUser } from '../require-workspace.ts';
+import { isAdmin, requireAdmin, requireUser } from '../require-workspace.ts';
 import { cancelSignIn, chooseAccount, listSignInAccounts, noSignIn } from './choose-account.ts';
 import { completePlatformSignIn } from './complete-platform-sign-in.ts';
 import type { ConnectionOptions } from './connection-options.ts';
@@ -29,14 +29,9 @@ export function registerConnectionRoutes(server: FastifyInstance, options: Conne
     return { userId: requireUser(request), workspaceId: await requireWorkspace(request) };
   }
 
-  async function requireOwner(request: FastifyRequest) {
-    const owner = await readOwner(request);
-    requireAdmin(request);
-    return owner;
-  }
-
-  function readSignInId(request: FastifyRequest) {
-    return requireParameters(signInParameter, request, noSignIn).signInId;
+  async function readSignIn(request: FastifyRequest) {
+    const { signInId } = requireParameters(signInParameter, request, noSignIn);
+    return { ...(await readOwner(request)), signInId };
   }
 
   server.get('/connections', async (request, reply) => {
@@ -47,7 +42,7 @@ export function registerConnectionRoutes(server: FastifyInstance, options: Conne
   });
 
   server.post('/connections/:platform/sign-ins', async (request, reply) => {
-    const owner = await requireOwner(request);
+    const owner = await readOwner(request);
     const { platform } = platformParameter.parse(request.params);
     const { returnTo } = startSignInSchema.parse(request.body);
     reply.code(201).header('cache-control', 'no-store');
@@ -55,30 +50,34 @@ export function registerConnectionRoutes(server: FastifyInstance, options: Conne
   });
 
   server.post('/connections/sign-ins/complete', async (request, reply) => {
-    const owner = await requireOwner(request);
+    const owner = await readOwner(request);
     const callback = completeSignInSchema.parse(request.body);
     reply.header('cache-control', 'no-store');
-    return completePlatformSignIn(options, owner, callback);
+    return completePlatformSignIn(options, owner, {
+      ...callback,
+      mayReplace: isAdmin(request),
+    });
   });
 
   server.get('/connections/sign-ins/:signInId/accounts', async (request, reply) => {
     reply.header('cache-control', 'no-store');
-    const owner = await requireOwner(request);
-    return listSignInAccounts(options, { ...owner, signInId: readSignInId(request) });
+    return listSignInAccounts(options, await readSignIn(request));
   });
 
   server.post('/connections/sign-ins/:signInId/account', async (request, reply) => {
-    const owner = await requireOwner(request);
-    const signInId = readSignInId(request);
+    const signIn = await readSignIn(request);
     const { accountId } = chooseAccountSchema.parse(request.body);
-    const chosen = await chooseAccount(options, { ...owner, signInId, accountId });
+    const chosen = await chooseAccount(options, {
+      ...signIn,
+      accountId,
+      mayReplace: isAdmin(request),
+    });
     reply.code(201);
     return chosen;
   });
 
   server.post('/connections/sign-ins/:signInId/cancel', async (request, reply) => {
-    const owner = await readOwner(request);
-    await cancelSignIn(options, { ...owner, signInId: readSignInId(request) });
+    await cancelSignIn(options, await readSignIn(request));
     return reply.code(204).send();
   });
 

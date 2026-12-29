@@ -6,7 +6,7 @@ import {
 } from '../../tests/integration-example.ts';
 import type { Answers } from '../leads/example-api.ts';
 import { changeAnswers, readRequests } from '../leads/example-api.ts';
-import { answerShell, makeWorkspace } from '../leads/example-lists.ts';
+import { answerShell } from '../leads/example-lists.ts';
 import { expect, expectAccessible, phone, test, wide } from '../leads/open-leads.ts';
 
 const address = '/settings/integrations';
@@ -20,7 +20,7 @@ const sizes = [
 
 function answerIntegrations({ accounts, ...integrations }: typeof usedIntegrations): Answers {
   return {
-    ...answerShell(makeWorkspace({ isAdmin: integrations.isAdmin })),
+    ...answerShell(),
     'GET /connections': { body: { platforms: accounts } },
     'GET /integrations': { body: integrations },
   };
@@ -39,12 +39,6 @@ for (const { loaded, name, place, shows } of [
     loaded: asMember,
     place: '/linkedin',
     shows: 'Only an admin of this workspace can disconnect it or change the account.',
-  },
-  {
-    name: 'Slack signed out, as a member',
-    loaded: asMember,
-    place: '/slack',
-    shows: 'Only an admin can connect it',
   },
   { name: 'Slack signed out', loaded: usedIntegrations, place: '/slack', shows: 'Used by' },
   { name: 'webhooks', loaded: usedIntegrations, place: '/webhooks', shows: 'What arrives' },

@@ -44,18 +44,11 @@ test('creates the workspace on first use and describes it', async () => {
   expect(rest).toEqual({
     name: 'Name of org_first',
     plan: null,
-    isAdmin: true,
     hasActiveRun: false,
     canBuyCredits: false,
     buyingBlock: 'not_set_up',
     accountProblem: null,
   });
-});
-
-test('says whether the person is an admin', async () => {
-  const token = createToken({ organizationId: 'org_first', role: 'member' });
-
-  expect((await getWorkspace(token)).json()).toMatchObject({ isAdmin: false });
 });
 
 test('keeps organizations apart and reads each name once', async () => {

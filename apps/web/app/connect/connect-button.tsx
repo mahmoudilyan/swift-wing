@@ -2,7 +2,6 @@ import type { Platform } from '@swift-wing/shared';
 import { Button, VisuallyHidden } from '@swift-wing/ui';
 import { useMediaQuery } from '@mantine/hooks';
 import { useEffect, useId } from 'react';
-import { useWorkspaceSummary } from '../shell/workspace-summary.tsx';
 import classes from './connect-button.module.css';
 import { useConnectionWindow, wideScreen } from './use-connection-window.ts';
 
@@ -17,7 +16,7 @@ type ConnectButtonProps = {
   onWaiting?: ((isWaiting: boolean) => void) | undefined;
 };
 
-function ConnectForm({
+export function ConnectButton({
   platform,
   returnTo,
   children,
@@ -69,16 +68,5 @@ function ConnectForm({
       </Button>
       {opensWindow && <VisuallyHidden id={hintId}>Opens a new window</VisuallyHidden>}
     </form>
-  );
-}
-
-export const connectForAdmins = 'Only an admin can connect it';
-
-export function ConnectButton(props: ConnectButtonProps) {
-  const { isAdmin } = useWorkspaceSummary();
-  return isAdmin || props.isUnavailable === true ? (
-    <ConnectForm {...props} />
-  ) : (
-    <p className={classes['words']}>{connectForAdmins}</p>
   );
 }

@@ -19,7 +19,6 @@ export function registerWorkspaceRoutes(
   server.get('/workspace', async (request, reply) => {
     const workspaceId = await requireWorkspace(request);
     const at = now();
-    const role = { isAdmin: isAdmin(request) };
     const stored = await findWorkspaceSummary(database, { workspaceId, at });
     if (stored === undefined) {
       throw new HttpError(404, 'This workspace does not exist.');
@@ -27,9 +26,9 @@ export function registerWorkspaceRoutes(
     const plan =
       billing === null
         ? { planName: null, nextMicros: stored.freeMicros, buyingBlock: 'not_set_up' as const }
-        : await describeSummary(billing.context, { workspaceId, ...role });
+        : await describeSummary(billing.context, { workspaceId, isAdmin: isAdmin(request) });
     const accountProblem = await findAccountProblem(database, { workspaceId });
     reply.header('cache-control', 'no-store');
-    return describeWorkspace(workspaceId, { ...stored, ...role, accountProblem }, plan, at);
+    return describeWorkspace(workspaceId, { ...stored, accountProblem }, plan, at);
   });
 }

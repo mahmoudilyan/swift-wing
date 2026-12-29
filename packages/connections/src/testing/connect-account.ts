@@ -71,8 +71,9 @@ export async function connectAccount({
     account: { ...place, ...account },
     person,
     connectedBy: owner.userId,
+    mayReplace: true,
     seal: (recordId) => access.sealTokens(tokens, { workspaceId, recordId }),
   });
-  if (saved === undefined) throw new Error('The connection was not saved');
+  if (saved.status !== 'saved') throw new Error(`The connection was not saved: ${saved.status}`);
   return saved.connectionId;
 }

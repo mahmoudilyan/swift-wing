@@ -12,7 +12,7 @@ import type { SignIn, SignInOwner } from '@swift-wing/database';
 import type { AdPlatform, SignInAccounts } from '@swift-wing/shared';
 import { HttpError } from '../http-error.ts';
 import type { ConnectionOptions } from './connection-options.ts';
-import { gaveNoAnswer, hasExpired, requirePlatform } from './connection-refusals.ts';
+import { gaveNoAnswer, hasExpired, mayNotReplace, requirePlatform } from './connection-refusals.ts';
 import { saveAccount } from './save-account.ts';
 
 type Request = SignInOwner & { signInId: string };
@@ -122,7 +122,7 @@ async function findFinished(
 
 export async function chooseAccount(
   options: ConnectionOptions,
-  { accountId, ...request }: Request & { accountId: string },
+  { accountId, mayReplace, ...request }: Request & { accountId: string; mayReplace: boolean },
 ): Promise<{ connectionId: string; platform: SignIn['platform'] }> {
   const found = await requireSignIn(options, request);
   const finished = await findFinished(options, found, accountId);
@@ -137,19 +137,22 @@ export async function chooseAccount(
     throw new HttpError(409, "This account can't be used.", { code: 'account_unusable' });
   }
   const person = { id: signIn.externalUserId, name: signIn.externalUserName ?? undefined };
-  const connectionId = await saveAccount(
+  const saved = await saveAccount(
     options,
-    { ...request, platform, tokens, person },
+    { ...request, platform, tokens, person, mayReplace },
     account,
   );
-  const saved =
-    connectionId === undefined
-      ? await findFinished(options, await requireSignIn(options, request), accountId)
-      : { connectionId, platform };
-  if (saved === undefined) {
+  if (saved.status === 'other_account') {
+    throw mayNotReplace(platform);
+  }
+  if (saved.status === 'saved') {
+    return { connectionId: saved.connectionId, platform };
+  }
+  const byAnother = await findFinished(options, await requireSignIn(options, request), accountId);
+  if (byAnother === undefined) {
     throw hasExpired(platform);
   }
-  return saved;
+  return byAnother;
 }
 
 export async function cancelSignIn(options: ConnectionOptions, request: Request): Promise<void> {
