@@ -9,6 +9,7 @@ export const companySearchId =
 
 const goodStatus = 20_000;
 const nothingFoundStatus = 40_102;
+const refusedStatuses = { first: 40_400, last: 40_599 };
 const mostTexts = 20;
 const countryCodes = new Set(countries.map(({ code }) => code));
 
@@ -88,7 +89,7 @@ function readPage(body: unknown, seenBefore: number): AnswerReading<CompanyPage>
   if (code === nothingFoundStatus) {
     return { kind: 'found', value: nothing };
   }
-  if (code >= 40_000 && code < 50_000) {
+  if (code >= refusedStatuses.first && code <= refusedStatuses.last) {
     return { kind: 'rejected' };
   }
   return result ? { kind: 'found', value: readResult(result, seenBefore) } : { kind: 'unreadable' };

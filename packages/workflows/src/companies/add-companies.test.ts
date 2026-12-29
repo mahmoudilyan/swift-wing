@@ -270,6 +270,41 @@ test('keeps and charges what was added when the source fails in the middle', asy
   expect(credits).toMatchObject({ spentMicros: domains.length * 2000, reservedMicros: 0 });
 });
 
+function answerError(statusCode: number) {
+  const tasks = [{ status_code: statusCode, result: [null] }];
+  const body = { status_code: 20_000, tasks };
+  return { kind: 'provider' as const, status: 200, costMicros: 0, body };
+}
+
+test('asks again when the source reports an error inside a good answer', async () => {
+  const source = openSource();
+  source.treg.script(companySearchId, [answerError(50_000), answerError(40_202)]);
+  const started = await start();
+
+  await run(source, started);
+
+  const { build, credits, domains } = await readState(started);
+  expect(build?.status).toBe('finished');
+  expect(domains).toHaveLength(60);
+  expect(credits).toMatchObject({ spentMicros: 120_000, reservedMicros: 0 });
+});
+
+test('ends soon and unpaid when the source reports nothing but errors', async () => {
+  const source = openSource();
+  source.treg.script(
+    companySearchId,
+    Array.from({ length: 200 }, () => answerError(50_000)),
+  );
+  const started = await start();
+
+  await run(source, started);
+
+  const { build, credits } = await readState(started);
+  expect(build?.status).toBe('failed');
+  expect(credits).toMatchObject({ spentMicros: 0, reservedMicros: 0 });
+  expect(source.treg.calls.length).toBeLessThan(80);
+});
+
 test('adds nothing twice when a worker that hung comes back after another one finished', async () => {
   const source = openSource();
   const sampleCheck = createSampleSiteCheck(() => new Date());

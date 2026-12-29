@@ -14,6 +14,7 @@ import {
 } from '@swift-wing/enrichment';
 import type { CompanyBranch } from '@swift-wing/enrichment';
 import type { CompanyQuery } from '@swift-wing/shared';
+import { activityInfo, ApplicationFailure } from '@temporalio/activity';
 import type { BuildContext } from '../list-build-activities.ts';
 import { readSearchOutcome } from '../read-search-outcome.ts';
 import { checkCompanies, isSharedNetwork } from './check-companies.ts';
@@ -24,22 +25,47 @@ type Step = { status: BuildStatus | undefined; waitMs: number };
 type Search = { query: CompanyQuery; branch: CompanyBranch };
 
 const longestDelayMs = 5 * 60_000;
+const mostRepeats = 10;
 const mostWaiting = 50;
 const mostPending = 300;
 
-async function findPage({ treg, now }: BuildContext, build: Build, search: Search) {
+type PageOutcome = Awaited<ReturnType<BuildContext['treg']['searchCompanies']>>;
+
+function isUnpaidError(outcome: PageOutcome) {
+  return (
+    outcome.kind === 'failed_final' &&
+    outcome.reason === 'answer_unreadable' &&
+    outcome.charge.micros === 0
+  );
+}
+
+async function askForPage({ treg }: BuildContext, build: Build, search: Search) {
   const { id, workspaceId, branch, page, cursor, createdAt } = build;
   const scope = search.query.includeUnknownCountry ? 'with_unknown' : 'known';
-  const outcome = await treg.searchCompanies({
-    workspaceId,
-    filters: describeCompanyFilters(search.query, search.branch, { scope, at: createdAt }),
-    cursor,
-    seenBefore: (page - 1) * companyPageSize,
-    limit: companyPageSize,
-    purpose: 'build',
-    idempotencyKey: `${id}-${String(branch)}-${String(page)}`,
-  });
-  const found = readSearchOutcome(outcome, { now: now(), longestDelayMs });
+  const ask = (repeat: number) =>
+    treg.searchCompanies({
+      workspaceId,
+      filters: describeCompanyFilters(search.query, search.branch, { scope, at: createdAt }),
+      cursor,
+      seenBefore: (page - 1) * companyPageSize,
+      limit: companyPageSize,
+      purpose: 'build',
+      idempotencyKey: `${id}-${String(branch)}-${String(page)}${repeat === 0 ? '' : `-${String(repeat)}`}`,
+    });
+  const { attempt } = activityInfo();
+  let outcome = await ask(0);
+  for (let repeat = 1; repeat < attempt && isUnpaidError(outcome); repeat += 1) {
+    outcome = await ask(repeat);
+  }
+  if (attempt >= mostRepeats && isUnpaidError(outcome)) {
+    throw ApplicationFailure.nonRetryable('The source answers only with errors', 'SearchFailed');
+  }
+  return outcome;
+}
+
+async function findPage(context: BuildContext, build: Build, search: Search) {
+  const outcome = await askForPage(context, build, search);
+  const found = readSearchOutcome(outcome, { now: context.now(), longestDelayMs });
   return { found, costMicros: 'charge' in outcome ? outcome.charge.micros : 0 };
 }
 
