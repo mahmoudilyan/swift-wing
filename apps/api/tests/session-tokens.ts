@@ -12,11 +12,13 @@ export const clerk = {
   secretKey: 'sk_test_example',
 };
 
+export type Role = 'admin' | 'member';
+
 type TokenOptions = {
   key?: typeof privateKey;
   lifetime?: number;
   organizationId?: string;
-  role?: 'admin' | 'member';
+  role?: Role | undefined;
   userId?: string;
 };
 

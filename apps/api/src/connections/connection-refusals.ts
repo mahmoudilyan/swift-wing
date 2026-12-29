@@ -42,3 +42,7 @@ export function gaveNoAnswer(platform: Platform, details?: ReturnAddress) {
 export function gaveNoPermission(platform: Platform, details: ReturnAddress) {
   return refuseSignIn({ status: 422, platform, problem: 'permission_missing' }, details);
 }
+
+export function mayNotReplace(platform: Platform, details?: ReturnAddress) {
+  return refuseSignIn({ status: 403, platform, problem: 'admin_only' }, details);
+}

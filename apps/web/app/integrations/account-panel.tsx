@@ -20,16 +20,20 @@ type AccountPanelProps = {
 };
 
 type EndPartProps = Pick<AccountPanelProps, 'account' | 'onDisconnect'> & {
+  isAdmin: boolean;
   uses: readonly IntegrationUse[];
 };
 
-function EndPart({ account, onDisconnect, uses }: EndPartProps) {
+function EndPart({ account, isAdmin, onDisconnect, uses }: EndPartProps) {
   const { connection, platform, state } = account;
   const canChange = platform !== 'hubspot' && platform !== 'slack' && state === 'connected';
   const stopping = describeStopping(platform, uses);
+  if (connection === null) {
+    return null;
+  }
   return (
-    connection !== null && (
-      <PanelSection>
+    <PanelSection>
+      {isAdmin ? (
         <div className={classes['actions']}>
           <Button
             onClick={() => {
@@ -44,9 +48,13 @@ function EndPart({ account, onDisconnect, uses }: EndPartProps) {
             </ConnectButton>
           )}
         </div>
-        {stopping !== undefined && <p className={classes['soft']}>{stopping}</p>}
-      </PanelSection>
-    )
+      ) : (
+        <p className={classes['soft']}>
+          Only an admin of this workspace can disconnect it{canChange && ' or change the account'}.
+        </p>
+      )}
+      {stopping !== undefined && <p className={classes['soft']}>{stopping}</p>}
+    </PanelSection>
   );
 }
 
@@ -88,7 +96,7 @@ export function AccountPanel({
         ))}
         <StatusBadge status="none">{cannot}</StatusBadge>
       </PanelSection>
-      <EndPart account={account} uses={uses} onDisconnect={onDisconnect} />
+      <EndPart account={account} isAdmin={loaded.isAdmin} uses={uses} onDisconnect={onDisconnect} />
     </SidePanel>
   );
 }

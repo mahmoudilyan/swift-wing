@@ -196,7 +196,7 @@ A check is kept for 7 days and shared by all workspaces, because it holds only w
 
 ## Connected accounts
 
-Settings, Integrations shows the website script, connected accounts and webhooks in one place, each with its state and what uses it. There, people can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values.
+Settings, Integrations shows the website script, connected accounts and webhooks in one place, each with its state and what uses it. There, people can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values. Every member can connect an account and sign in to it again. Only an admin can disconnect it or put another account in its place, because that stops the audiences and workflows of the whole team.
 
 Create an app at each platform you want to offer and allow the redirect address `<APP_URL>/connect/<platform>/callback`, where `<platform>` is `linkedin`, `meta`, `google_ads`, `hubspot` or `slack`. Until a platform approved your app, only its test users can connect:
 

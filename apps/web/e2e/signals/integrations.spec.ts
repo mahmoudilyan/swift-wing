@@ -26,6 +26,7 @@ function answerIntegrations({ accounts, ...integrations }: typeof usedIntegratio
   };
 }
 
+const asMember = { ...usedIntegrations, isAdmin: false };
 const noWebhooks = { ...freshIntegrations, webhook: { setUp: false, addressCount: 0 } };
 
 for (const { loaded, name, place, shows } of [
@@ -33,6 +34,12 @@ for (const { loaded, name, place, shows } of [
   { name: 'some in use', loaded: usedIntegrations, place: '', shows: 'Slack signed you out' },
   { name: 'webhooks not set up', loaded: noWebhooks, place: '', shows: 'Anything else' },
   { name: 'HubSpot', loaded: usedIntegrations, place: '/hubspot', shows: 'What Swiftwing can do' },
+  {
+    name: 'LinkedIn as a member',
+    loaded: asMember,
+    place: '/linkedin',
+    shows: 'Only an admin of this workspace can disconnect it or change the account.',
+  },
   { name: 'Slack signed out', loaded: usedIntegrations, place: '/slack', shows: 'Used by' },
   { name: 'webhooks', loaded: usedIntegrations, place: '/webhooks', shows: 'What arrives' },
   { name: 'a guide', loaded: usedIntegrations, place: '/zapier', shows: 'How to set it up' },

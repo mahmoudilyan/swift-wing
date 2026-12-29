@@ -113,6 +113,41 @@ test('disconnecting asks first and names what stops', async () => {
   });
 });
 
+test.each([
+  ['hubspot', 'Only an admin of this workspace can disconnect it.'],
+  ['slack', 'Only an admin of this workspace can disconnect it.'],
+  ['linkedin', 'Only an admin of this workspace can disconnect it or change the account.'],
+])('a member reads who can disconnect %s and gets no button for it', async (platform, words) => {
+  await show({ ...usedIntegrations, isAdmin: false }, `/settings/integrations/${platform}`);
+  const panel = within(findPanel());
+  expect(panel.getByText(words)).toBeDefined();
+  expect(panel.queryByRole('button', { name: /Disconnect|Change account/ })).toBeNull();
+});
+
+test('an admin can disconnect an ad account and change it', async () => {
+  await show(usedIntegrations, '/settings/integrations/linkedin');
+  const panel = within(findPanel());
+  expect(panel.getByRole('button', { name: 'Disconnect' })).toBeDefined();
+  expect(panel.getByRole('button', { name: 'Change account' })).toBeDefined();
+  expect(panel.queryByText(/^Only an admin/)).toBeNull();
+});
+
+test('a member still connects what is not connected and signs in again', async () => {
+  await show({ ...usedIntegrations, isAdmin: false }, '/settings/integrations/slack');
+  expect(within(findPanel()).getByRole('button', { name: 'Sign in again' })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Connect Google Ads' })).toBeDefined();
+});
+
+test('a member who signed in to another account reads who can change it', async () => {
+  await show(
+    { ...usedIntegrations, isAdmin: false },
+    '/settings/integrations?failed=hubspot&problem=admin_only',
+  );
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Only an admin of this workspace can connect another account instead.',
+  );
+});
+
 test('a sign-in that ended is said once, at the top, in the row and in the details', async () => {
   await show(usedIntegrations, '/settings/integrations/slack');
   expect(screen.getByText('Slack signed you out')).toBeDefined();

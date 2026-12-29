@@ -227,7 +227,7 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     ['POST /billing/credits', { ...admin, owner: 409, stranger: 409, body: purchase }],
     ['POST /billing/portal', { ...admin, body: { purpose: 'card' } }],
     ['POST /billing/open-invoice', { ...admin, owner: 409, stranger: 409 }],
-    ['POST /connections/:connectionId/disconnect', { owner: 204 }],
+    ['POST /connections/:connectionId/disconnect', { owner: 204, isAdminOnly: true }],
     ['POST /webhooks/stripe', { owner: 400, stranger: 400, ...isPublic, body: {} }],
     ['POST /collect', { owner: 204, stranger: 204, ...isPublic, body: {} }],
     [
