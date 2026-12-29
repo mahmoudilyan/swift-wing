@@ -222,25 +222,39 @@ type KindSlug = 'page' | 'form' | 'tool' | 'job' | 'funding' | 'meeting';
 
 export const signalKindPlaces: Record<
   SignalKind,
-  { slug: KindSlug; icon: IconName; title: string; note: string; unit?: string }
+  {
+    slug: KindSlug;
+    icon: IconName;
+    title: string;
+    note: string;
+    unit?: string;
+    listUse: string;
+    fromNow: string;
+  }
 > = {
   page_viewed: {
     slug: 'page',
     icon: 'website',
     title: signalKindLabels.page_viewed,
     note: 'Pricing, a product, or any page you pick',
+    listUse: 'Companies that visit your website are added to a list.',
+    fromNow: 'It counts from now. Past visits stay as they are.',
   },
   form_sent: {
     slug: 'form',
     icon: 'form',
     title: signalKindLabels.form_sent,
     note: 'Names the person, by the email they type',
+    listUse: 'Companies that send you a form are added to a list.',
+    fromNow: 'It counts from now. Forms sent before stay as they are.',
   },
   technology_changed: {
     slug: 'tool',
     icon: 'tool',
     title: signalKindLabels.technology_changed,
     note: 'Such as a rival, or one you work with',
+    listUse: 'Swiftwing checks the websites of the companies in a list.',
+    fromNow: 'It counts from now. The first check of a website is only the start to compare with.',
   },
   job_posted: {
     slug: 'job',
@@ -248,6 +262,8 @@ export const signalKindPlaces: Record<
     title: signalKindLabels.job_posted,
     note: 'Job posts with the titles or words you choose',
     unit: 'job post',
+    listUse: 'Swiftwing looks for job posts from the companies in a list.',
+    fromNow: 'It counts from now. Earlier job posts stay as they are.',
   },
   funding_raised: {
     slug: 'funding',
@@ -255,12 +271,16 @@ export const signalKindPlaces: Record<
     title: signalKindLabels.funding_raised,
     note: 'Rounds that a second source confirms',
     unit: 'round',
+    listUse: 'Swiftwing looks for new rounds of the companies in a list.',
+    fromNow: 'It counts from now. Each company is checked once a week.',
   },
   meeting: {
     slug: 'meeting',
     icon: 'talk',
     title: signalKindLabels.meeting,
     note: 'In your Calendly account',
+    listUse: 'People who book or cancel a meeting are added to a list.',
+    fromNow: 'It counts from now. Earlier bookings and cancellations stay as they are.',
   },
 };
 

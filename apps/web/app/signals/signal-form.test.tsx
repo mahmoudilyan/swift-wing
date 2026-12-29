@@ -1,4 +1,5 @@
-import type { SignalOptions, TrackedSignal } from '@swift-wing/shared';
+import { signalKinds } from '@swift-wing/shared';
+import type { SignalKind, SignalOptions, TrackedSignal } from '@swift-wing/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { answerWith, showPage, standInForBrowser } from '../../tests/show-page.tsx';
@@ -40,11 +41,16 @@ afterEach(() => {
 const readyForms: FormSites = { isAdmin: true, sites: [{ id: siteId, readsForms: true }] };
 const oneList = createOptions().lists.slice(0, 1);
 
-type Shown = { options?: SignalOptions; formSites?: FormSites; signal?: TrackedSignal };
+type Shown = {
+  options?: SignalOptions;
+  formSites?: FormSites;
+  signal?: TrackedSignal;
+  kind?: SignalKind;
+};
 
 async function show(
   address: string,
-  { formSites = readyForms, options = createOptions(), signal = createTracked() }: Shown = {},
+  { formSites = readyForms, kind, options = createOptions(), signal = createTracked() }: Shown = {},
 ) {
   const loadedAt = exampleNow;
   showPage(
@@ -59,7 +65,7 @@ async function show(
         Component: NewSignalPage,
         loader: ({ params }) => ({
           formSites,
-          kind: findKind(params['kind']),
+          kind: kind ?? findKind(params['kind']),
           loadedAt,
           options,
           requestId: writeId(900),
@@ -116,6 +122,52 @@ test('a kind that misses something goes to where that is made', async () => {
   cleanup();
   await show('/signals/new/tool', { options: freshOptions });
   expect(screen.getByRole('heading', { name: 'Make a list first' })).toBeDefined();
+});
+
+test('each kind says what a list is for when there is none', async () => {
+  const wordsOf: Record<SignalKind, string> = {
+    page_viewed: 'Companies that visit your website are added to a list.',
+    form_sent: 'Companies that send you a form are added to a list.',
+    technology_changed: 'Swiftwing checks the websites of the companies in a list.',
+    job_posted: 'Swiftwing looks for job posts from the companies in a list.',
+    funding_raised: 'Swiftwing looks for new rounds of the companies in a list.',
+    meeting: 'People who book or cancel a meeting are added to a list.',
+  };
+  for (const kind of signalKinds) {
+    const options = createOptions({ kinds: [{ kind, needs: 'list', inUse: 0 }], lists: [] });
+    await show('/signals/new/any', { kind, options });
+    expect(screen.getByText(wordsOf[kind])).toBeDefined();
+    cleanup();
+  }
+});
+
+test('each kind says from when it counts', async () => {
+  answerWith({});
+  const wordsOf: Record<SignalKind, string> = {
+    page_viewed: 'It counts from now. Past visits stay as they are.',
+    form_sent: 'It counts from now. Forms sent before stay as they are.',
+    technology_changed:
+      'It counts from now. The first check of a website is only the start to compare with.',
+    job_posted: 'It counts from now. Earlier job posts stay as they are.',
+    funding_raised: 'It counts from now. Each company is checked once a week.',
+    meeting: 'It counts from now. Earlier bookings and cancellations stay as they are.',
+  };
+  for (const kind of signalKinds) {
+    await show('/signals/new/any', { kind });
+    expect(screen.getAllByText(wordsOf[kind])).not.toHaveLength(0);
+    cleanup();
+  }
+});
+
+test('a website kind without a list of its own asks for one for new leads', async () => {
+  const kinds = [
+    { kind: 'page_viewed' as const, needs: 'list' as const, inUse: 0 },
+    { kind: 'technology_changed' as const, needs: 'list' as const, inUse: 0 },
+  ];
+  await show('/signals/new', { options: createOptions({ kinds }) });
+  const noteOf = (name: RegExp) => screen.getByRole('link', { name }).textContent;
+  expect(noteOf(/^Visits a page/)).toContain('Needs a list for new leads');
+  expect(noteOf(/^Starts or stops/)).toContain('Needs a list with companies');
 });
 
 test('a page signal counts the last 30 days and is saved once', async () => {

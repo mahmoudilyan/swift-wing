@@ -48,7 +48,9 @@ export async function loader(args: Route.LoaderArgs) {
 
 type LoaderData = Route.ComponentProps['loaderData'];
 
-function MissingPart({ needs }: { needs: 'website' | 'list' }) {
+type MissingPartProps = Pick<LoaderData, 'kind'> & { needs: 'website' | 'list' };
+
+function MissingPart({ kind, needs }: MissingPartProps) {
   const isWebsite = needs === 'website';
   return (
     <div className={classes['empty']}>
@@ -62,7 +64,7 @@ function MissingPart({ needs }: { needs: 'website' | 'list' }) {
       >
         {isWebsite
           ? 'One line of code on your website tells Swiftwing about visits and forms.'
-          : 'Swiftwing checks the websites of the companies in a list.'}
+          : signalKindPlaces[kind].listUse}
       </EmptyState>
     </div>
   );
@@ -96,11 +98,7 @@ function NewSignal({ formSites, kind, loadedAt, options, requestId }: LoaderData
         then={<ThenPart form={form} moments={moments} returnTo={address} />}
         words="Start tracking"
         busyWords="Starting"
-        note={
-          kind === 'technology_changed'
-            ? 'It counts from now. The first check of a website is only the start to compare with.'
-            : 'It counts from now. Past visits stay as they are.'
-        }
+        note={signalKindPlaces[kind].fromNow}
       />
       <LeaveDialog
         base={address}
@@ -130,7 +128,11 @@ export default function NewSignalPage({ loaderData }: Route.ComponentProps) {
         }
       />
       <ConnectMessages />
-      {needs === null ? <NewSignal key={kind} {...loaderData} /> : <MissingPart needs={needs} />}
+      {needs === null ? (
+        <NewSignal key={kind} {...loaderData} />
+      ) : (
+        <MissingPart kind={kind} needs={needs} />
+      )}
     </Page>
   );
 }

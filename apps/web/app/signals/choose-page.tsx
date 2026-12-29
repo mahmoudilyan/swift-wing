@@ -27,13 +27,15 @@ function KindChoice({ kinds, kind }: Pick<SignalOptions, 'kinds'> & { kind: Sign
   const { inUse = 0, needs = null } = kinds.find((option) => option.kind === kind) ?? {};
   if (needs !== null) {
     const isWebsite = needs === 'website';
+    const listNote =
+      signalWatches[kind] === 'list' ? 'Needs a list with companies' : 'Needs a list for new leads';
     return (
       <SignalChoice
         component={Link}
         to={isWebsite ? scriptAddress : '/lists/new'}
         icon={icon}
         name={title}
-        note={isWebsite ? 'Needs the script on your website' : 'Needs a list with companies'}
+        note={isWebsite ? 'Needs the script on your website' : listNote}
         end={isWebsite ? 'Set it up' : 'Make a list'}
         isLocked
       />

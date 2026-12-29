@@ -100,7 +100,7 @@ A signal watches for one thing, such as a company that views the pricing page, a
 
 ### What a signal costs
 
-A job post costs 1 credit and a funding round 10. All other signals cost nothing. The prices are in `signalPriceMicros` in `packages/shared/src/tracked-signal.ts`, and `offeredSignalKinds` beside them lists the kinds people can make today. The API and the web app read both.
+A job post costs 1 credit and a funding round 10. All other signals cost nothing. The prices are in `signalPriceMicros` in `packages/shared/src/tracked-signal.ts`, and `offeredSignalKinds` beside them lists the kinds people can make today. The API and the web app read both. Before you add a kind to that list, give it its fields in `KindFields` in `apps/web/app/signals/counts-when.tsx`. The words for its pages are in `signalKindPlaces` in `describe-signals.ts` beside it.
 
 - `recordHit` charges in the transaction that saves the signal, and writes the price beside it. Checking costs nothing. A signal that is found again, or held back, costs nothing.
 - Each paid signal has a limit of credits a month, 100 unless changed. The months are those of the credits, in UTC. Without room under this limit, or without credits in the workspace, the signal is held back as `monthly_limit` or `no_credits`.
