@@ -1,3 +1,4 @@
+import { clerk } from '@clerk/testing/playwright';
 import { expect, test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { signedInState } from '../signed-in-state.ts';
@@ -16,6 +17,7 @@ export const test = base.extend<{ openScenario: typeof prepareAds }>({
   openScenario: async ({ page }, provide) => {
     await page.goto('/lists');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await clerk.loaded({ page });
     await provide(prepareAds);
     for (const platform of platforms) {
       await setSignIn({ platform });
