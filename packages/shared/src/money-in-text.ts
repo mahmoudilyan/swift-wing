@@ -47,7 +47,7 @@ const words =
   'dollar|riyal|dirham|dinar|euro|pound|rupee|دولار|ريال|درهم|دينار|جنيه|يورو|جنيه إسترليني';
 const pattern = new RegExp(
   [
-    String.raw`(?<![\p{L}\p{N}$.,])(?:(?<before>${signs}|(?:${codes})\b) ?)?`,
+    String.raw`(?<![\p{L}\p{N}$.,])(?:(?<before>${signs}|(?:${codes})(?!\p{L})) ?)?`,
     String.raw`(?<![\p{N}.,])(?<digits>${number})(?:[ -]?(?<scale>${scale})(?![\p{L}]))?`,
     String.raw`(?:[ -]?(?<after>${codes}|${words})(?:s|ا|ًا|اً)?(?![\p{L}]))?`,
   ].join(''),

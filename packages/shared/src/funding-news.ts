@@ -34,10 +34,22 @@ const anyFunds = new RegExp(
   `(?:^| )(?:${namedRound}|seed|funding|financing|fundraise|round|investment|capital|loan|debt|facility|bridge|backing|valuation|investors?)(?: |$)`,
 );
 const contract = /(?:^| )(?:contracts?|orders?|tenders?|deals? with)(?: |$)/;
+const takingSum = new RegExp(
+  `^(?:${joinWords('secures secured lands landed bags bagged closes closed')})$`,
+);
+const sumAlone = new RegExp(
+  `^(?:(?:${joinWords('another over nearly almost about around')}|more than|up to) )?${money}(?: (?:${joinWords('to from led as at after amid ahead while for with by , :')}) .+)?$`,
+);
+const otherSum =
+  / (?:from (?:[^ ,:]+ ){0,3}(?:sales?|exit|stakes?|customers)|for (?:[^ ,:]+ ){0,3}(?:funds?|projects?|stakes?))(?: |$)/;
 
 const arabicRaising = joinWords('تجمع جمعت يجمع جمع');
 const arabicReceiving = joinWords(
   'تحصل حصلت يحصل حصل حصول تغلق اغلقت يغلق اغلق اغلاق تستقطب استقطبت استقطاب تومن امنت تنهي انهت تتلقي تلقت تكمل اكملت',
+);
+const arabicOthers = joinWords('بمشاركه بقياده بدعم بتمويل باستثمار بمساهمه من');
+const arabicPlan = new RegExp(
+  `(?:^| )و?(?:${joinWords('تعتزم يعتزم تسعي يسعي تخطط يخطط تدرس يدرس تنوي ينوي تستعد يستعد تستهدف يستهدف')}) (?:(?!بعد )[^ :]+ ){0,3}(?:ال|لل|[لب])?(?:${arabicRaising}|${arabicReceiving})(?: |$)`,
 );
 const arabicFunds =
   /(?:^| )[وبلفك]?(?:ال)?(?:تمويل|تمويلا|تمويليه|جوله|جولتها|استثمار|استثمارا|استثماريه)(?: |$)/;
@@ -75,6 +87,10 @@ function escapeName(name: string) {
     .join(`[ ${hyphen}]`);
 }
 
+function takesSum(verb: string, text: string) {
+  return takingSum.test(verb) && sumAlone.test(text) && !otherSum.test(text);
+}
+
 function hasFunds(verb: string, rest: string) {
   if (otherThings.test(rest.split(money)[0] ?? '')) {
     return false;
@@ -83,7 +99,10 @@ function hasFunds(verb: string, rest: string) {
   if (new RegExp(`^(?:${raising})$`).test(verb)) {
     return text.includes(money) || anyFunds.test(text);
   }
-  return !contract.test(text) && (text.includes(money) ? anyFunds : roundOrFunds).test(text);
+  return (
+    !contract.test(text) &&
+    ((text.includes(money) ? anyFunds : roundOrFunds).test(text) || takesSum(verb, text))
+  );
 }
 
 function saysCompanyRaised(text: string, name: string) {
@@ -99,7 +118,7 @@ function namesRoundOfCompany(text: string, name: string) {
   const plain = text.replaceAll(hyphen, ' ');
   return [
     `(?:^| )${name}(?: s)? ${money} (?:[^ ,:]+ ){0,2}(?:${namedRound}|round|funding|financing)(?: |$)`,
-    `(?:^| )${name}(?: s)? ${namedRound}(?: |$)`,
+    `(?:^| )${name}(?: s)?(?: new)? ${namedRound}(?: |$)`,
   ].some((pattern) => new RegExp(pattern).test(plain));
 }
 
@@ -114,15 +133,16 @@ function saysOthersInvested(text: string, name: string) {
 
 function saysSoInArabic(text: string, name: string) {
   const verbs = `${arabicRaising}|${arabicReceiving}`;
-  const company = `[وبلفك]?${name}`;
+  const company = `(?<!(?:${arabicOthers}) )[وبلفك]?${name}`;
   const isSaid = [
     `(?:^| )${company} (?:[^ :]+ ){0,6}(?:${verbs})(?: |$)`,
-    `(?:^| )[وبلفك]?(?:${verbs}) (?:[^ :]+ ){0,4}${company}(?: |$)`,
+    `(?:^| )[وبلفك]?(?:${verbs}) (?:(?!(?:${arabicOthers}) )[^ :]+ ){0,4}${company}(?: |$)`,
   ].some((pattern) => new RegExp(pattern).test(text));
   const hasSum = text.includes(money);
   const isGathered = new RegExp(`(?:^| )(?:${arabicRaising})(?: |$)`).test(text);
   return (
     isSaid &&
+    !arabicPlan.test(text) &&
     (hasSum
       ? isGathered || arabicFunds.test(text)
       : arabicFunds.test(text) && arabicRound.test(text))
