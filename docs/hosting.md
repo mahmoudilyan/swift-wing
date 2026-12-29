@@ -82,11 +82,24 @@ The script does this:
 
 1. It builds the images and gives them a version, such as `20261229-061234-518a237`.
 2. It starts Postgres and Temporal, and updates the tables of Temporal.
-3. It runs the migrations of the new version. They run in one transaction. When one fails, nothing changed and the old version was never stopped.
-4. It replaces the web app, the API, the worker and the backup, and waits up to 2 minutes until all are healthy. If they are not, it shows their last logs and starts the version before again. The script looks at the health of each service itself, because `docker compose up --wait` also reports success when its time limit is over.
-5. It loads the settings of the proxy and removes images older than the last two versions.
+3. It waits up to 10 minutes for a running backup, because a backup and a migration can block each other.
+4. It runs the migrations of the new version. They run in one transaction. When one fails, nothing changed and the old version was never stopped.
+5. It replaces the backup, the worker, the API and the web app, one after another, and waits up to 2 minutes until all are healthy. If they are not, it shows their last logs and starts the version before again, the API and the web app first. The script looks at the health of each service itself, because `docker compose up --wait` also reports success when its time limit is over.
+6. It loads the settings of the proxy and removes images older than the last two versions.
 
-Visitors wait a few seconds while the web app restarts, because the proxy tries again for 20 seconds. The worker gets 45 seconds to finish what it does.
+Visitors wait a few seconds while the web app restarts, because the proxy tries again for 20 seconds. The worker gets 45 seconds to finish what it does, and the web app keeps running in that time.
+
+A lost connection does not stop the script. It goes on, and starts the version before again when the new one is not healthy. Sign in again and read `deploy/deploy.log`, which holds everything the last deploy said. `deploy/.deploying` exists while a deploy runs.
+
+Ctrl-C ends the script. Before step 5 the old version simply keeps running. During step 5 the script starts the version before again. That can take some minutes, and pressing Ctrl-C again changes nothing.
+
+Never end the script with `kill -9`, because then nothing goes back by itself. If that happened, or the server went down during a deploy, start the last good version again:
+
+```sh
+rmdir deploy/.deploying
+./deploy/compose.sh rm --stop --force web api worker backup
+./deploy/deploy.sh "$(cat deploy/.version)"
+```
 
 To go back to an older version whose images are still there, name it: `./deploy/deploy.sh 20261229-061234-518a237`. The running version is in `deploy/.version`.
 
