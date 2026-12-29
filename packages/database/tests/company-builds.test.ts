@@ -440,3 +440,30 @@ test('stops at once while it waits, and gives the credits back', async () => {
   ).toBe('cancelled');
   expect(await listDomains(listId)).toEqual([]);
 });
+
+test.each([
+  { leaveOutKnown: false, isSameList: true, added: 1 },
+  { leaveOutKnown: true, isSameList: false, added: 1 },
+  { leaveOutKnown: false, isSameList: false, added: 2 },
+])(
+  'does not add or charge a store somebody imported a moment ago (%j)',
+  async ({ added, isSameList, leaveOutKnown }) => {
+    const workspaceId = await createWorkspace(database);
+    const { sheetId } = await createLeadList(database, {
+      workspaceId,
+      fields: ['company', 'company_domain'],
+      leads: [{ company: 'One', company_domain: 'https://www.shop-1.example/ar' }],
+    });
+    const { buildId } = await startCompanyBuild(database, {
+      workspaceId,
+      leaveOutKnown,
+      ...(isSameList ? { destination: { listId: sheetId } } : {}),
+    });
+    await saveCompanies(database, buildId, describeCompanies(1, 2), { isLast: true });
+
+    expect(await readBuildMoney(database, workspaceId, buildId)).toMatchObject({
+      addedCount: added,
+      build: [added * 2000, 0],
+    });
+  },
+);

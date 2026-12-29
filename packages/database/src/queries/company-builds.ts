@@ -22,6 +22,7 @@ import type { Build, BuildStatus } from './list-builds.ts';
 import { findTextColumn, listColumns } from './list-columns.ts';
 import type { ListColumn } from './list-columns.ts';
 import { refreshSheetStats } from './list-stats.ts';
+import { listUnindexedCompanies } from './unindexed-companies.ts';
 
 const pageSize = 100;
 const readForEachAsked = 5;
@@ -87,7 +88,14 @@ async function listKnownDomains(
         leaveOutKnown ? undefined : isInList,
       ),
     );
-  return new Set(found.map(({ domain }) => domain));
+  const changed = await listUnindexedCompanies(database, {
+    workspaceId,
+    sheetId: leaveOutKnown ? undefined : sheetId,
+  });
+  return new Set([
+    ...found.map(({ domain }) => domain),
+    ...changed.filter(({ hasPerson }) => leaveOutKnown || !hasPerson).map(({ domain }) => domain),
+  ]);
 }
 
 export async function leaveOutCompanies<Company extends Candidate>(
