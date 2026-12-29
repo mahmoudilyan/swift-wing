@@ -85,7 +85,8 @@ export function openSourceWorker(database: Database, change: Partial<AreaContext
         ...{ workspaceId, userId: 'user_1', findProblems: () => [] },
         signal: {
           ...{ requestId: randomUUID(), name: 'Signal', sheetId, creditsPerMonth: 100 },
-          ...{ restDays: 0, mostPerDay: 50, leaveOutSheetIds: [], ...rules },
+          ...{ restDays: 0, mostPerDay: 50, leaveOutSheetIds: [], leaveOutCustomers: false },
+          ...rules,
           settings: describe(sheetId),
           actions: [{ type: 'find_email' }],
         },

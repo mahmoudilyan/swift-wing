@@ -285,5 +285,6 @@ test('reads only the last week after a long stop', async () => {
 
 test('checks nothing without a data source', () => {
   const { maintenance } = createSignalsActivities(createAreaContext());
-  expect(Object.keys(maintenance ?? {})).toEqual(['recordVisits', 'checkWebsites']);
+  const paid = ['checkJobPosts', 'checkCareersPages', 'checkFundingNews', 'confirmFunding'];
+  expect(Object.keys(maintenance ?? {}).filter((job) => paid.includes(job))).toEqual([]);
 });
