@@ -5,6 +5,10 @@
   "description": "Swiftwing web app",
   "license": "AGPL-3.0-only",
   "type": "module",
+  "files": [
+    "build",
+    "server"
+  ],
   "scripts": {
     "build": "react-router typegen && react-router build",
     "dev": "react-router dev",

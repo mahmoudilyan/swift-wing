@@ -94,6 +94,8 @@ Only Clerk, Postgres and Temporal are required. Swiftwing hides or explains what
 
 ## Run it in production
 
+[Hosting](docs/hosting.md) explains how to run everything on one server with Docker, with HTTPS, updates, backups and restore. To run the apps yourself, without Docker:
+
 1. Install Node.js and pnpm, and run `pnpm install --frozen-lockfile`. The build needs the development dependencies too, so do not set `NODE_ENV` yet.
 2. Provide a Postgres 18 database and a [Temporal server](https://docs.temporal.io/self-hosted-guide) that answers without TLS on a private network. The Temporal server in `compose.yaml` is only for development.
 3. Set the [settings](#settings) as environment variables or in the files `apps/web/.env.local`, `apps/api/.env`, `apps/worker/.env` and `packages/database/.env`. Use the keys of a production instance of Clerk, and set `APP_URL` for all three apps.
@@ -107,7 +109,9 @@ pnpm --filter @swift-wing/worker start
 HOST=127.0.0.1 PORT=3000 pnpm --filter @swift-wing/web start
 ```
 
-Only the web app has to be reachable from the internet. Put it behind a proxy with HTTPS that passes on the `Host` header. The API listens on `127.0.0.1:3001`. Set `HOST` and `PORT` to change that, and `API_URL` for the web app to match. `GET /health` answers once the API runs. You can start several of each process.
+Only the web app has to be reachable from the internet. Put it behind a proxy with HTTPS that passes on the `Host` header. The API listens on `127.0.0.1:3001`. Set `HOST` and `PORT` to change that, and `API_URL` for the web app to match. You can start several of each process.
+
+`GET /health` answers as long as the web app or the API runs. `GET /ready` answers 200 only when Postgres and Temporal can be reached too, and 503 otherwise. The worker answers `GET /ready` on `127.0.0.1` when `HEALTH_PORT` is set.
 
 Set `DEFAULT_MONTHLY_ALLOWANCE_MICROS`, or everybody who signs up can spend the money of your treg account without a limit. Back up Postgres. It holds everything, and Temporal only the work in progress.
 
@@ -120,6 +124,7 @@ The `.env.example` files list every required setting. These ones have effects wo
 | `DATABASE_URL`                     | `apps/api`, `apps/worker`, `packages/database` | Postgres connection. The API and the worker do not start without it.                                                                                                                                                                                                                   |
 | `TEMPORAL_ADDRESS`                 | `apps/api`, `apps/worker`                      | Address of Temporal. Defaults to `127.0.0.1:7233`. The API also starts and answers while Temporal is away.                                                                                                                                                                             |
 | `TEMPORAL_NAMESPACE`               | `apps/api`, `apps/worker`                      | Temporal namespace. Defaults to `default`. Use the same one for both.                                                                                                                                                                                                                  |
+| `HEALTH_PORT`                      | `apps/worker`                                  | Port on which the worker answers `GET /ready`. Off without it.                                                                                                                                                                                                                         |
 | `TREG_TOKEN`                       | `apps/worker`                                  | Token of the [treg](https://treg.to) account that pays for lookups. Only the worker needs it.                                                                                                                                                                                          |
 | `TREG_MODE`                        | `apps/worker`                                  | `live`, `sample` or `off`. Defaults to `live` with a token and to `off` without one.                                                                                                                                                                                                   |
 | `TREG_URL`                         | `apps/worker`                                  | Address of treg. Defaults to `https://treg.to`.                                                                                                                                                                                                                                        |
@@ -279,6 +284,7 @@ A signal watches for one thing and starts actions when it happens: a company vie
 | `packages/workflows`        | Temporal client, workflows and activities. See [Background work](docs/background-work.md) |
 | `packages/shared`           | Runtime helpers shared by services                                                        |
 | `packages/ui`               | Design system: theme and components                                                       |
+| `deploy`                    | Images, Compose file, scripts and backups for one server. See [Hosting](docs/hosting.md)  |
 | `design`                    | Elyx design files, configured in `elyx.json`                                              |
 
 ## Checks

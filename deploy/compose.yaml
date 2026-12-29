@@ -1,0 +1,262 @@
+name: swiftwing
+
+x-service: &service
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: local
+    options:
+      max-size: 20m
+      max-file: '5'
+
+x-app: &app
+  <<: *service
+  init: true
+  read_only: true
+  cap_drop:
+    - ALL
+  tmpfs:
+    - /tmp
+  healthcheck:
+    test:
+      - CMD
+      - node
+      - --eval
+      - 'fetch(process.env.READY_URL).then(({ ok }) => process.exit(ok ? 0 : 1), () => process.exit(1))'
+    start_period: 110s
+    start_interval: 2s
+    interval: 15s
+    timeout: 10s
+    retries: 3
+
+x-background: &background
+  APP_URL: https://${DOMAIN:?Set DOMAIN in deploy/.env}
+  AUTOMATION_ALLOW_PRIVATE_WEBHOOKS:
+  AUTOMATION_SIGNING_KEY:
+  CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?Set CLERK_SECRET_KEY in deploy/.env}
+  CONNECTION_KEY: ${CONNECTION_KEY:?Set CONNECTION_KEY in deploy/.env}
+  CONNECTION_KEY_PREVIOUS:
+  DATABASE_URL: &database-url postgres://swiftwing:${SWIFTWING_DATABASE_PASSWORD:?Set SWIFTWING_DATABASE_PASSWORD in deploy/.env}@postgres:5432/swiftwing
+  EMAIL_FROM: ${EMAIL_FROM:?Set EMAIL_FROM in deploy/.env}
+  GOOGLE_ADS_CLIENT_ID:
+  GOOGLE_ADS_CLIENT_SECRET:
+  HUBSPOT_CLIENT_ID:
+  HUBSPOT_CLIENT_SECRET:
+  LINKEDIN_API_VERSION:
+  LINKEDIN_CLIENT_ID:
+  LINKEDIN_CLIENT_SECRET:
+  META_APP_ID:
+  META_APP_SECRET:
+  META_LOGIN_CONFIG_ID:
+  SLACK_CLIENT_ID:
+  SLACK_CLIENT_SECRET:
+  SMTP_URL: ${SMTP_URL:?Set SMTP_URL in deploy/.env}
+  STORE_PACE_SECONDS:
+  STRIPE_PLANS:
+  STRIPE_SECRET_KEY:
+  TEMPORAL_ADDRESS: temporal:7233
+  TEMPORAL_NAMESPACE: default
+
+services:
+  caddy:
+    <<: *service
+    image: caddy:2.11.9
+    command: [caddy, run, --config, /etc/caddy/caddyfile, --adapter, caddyfile]
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in deploy/.env}
+      OWNER_EMAIL: ${OWNER_EMAIL:?Set OWNER_EMAIL in deploy/.env}
+    healthcheck:
+      test: [CMD, wget, --quiet, --spider, http://127.0.0.1:2019/config/]
+      start_period: 30s
+      start_interval: 1s
+      interval: 30s
+    networks:
+      - public
+    ports:
+      - 80:80
+      - 443:443
+      - 443:443/udp
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy:/data
+
+  web:
+    <<: *app
+    image: ${IMAGE_PREFIX:-swiftwing}/web:${SWIFTWING_VERSION:?Start Swiftwing with deploy/deploy.sh}
+    build:
+      context: ..
+      dockerfile: deploy/images/app.dockerfile
+      target: web
+      args:
+        VITE_CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:?Set CLERK_PUBLISHABLE_KEY in deploy/.env}
+    environment:
+      API_URL: http://api:3001
+      APP_URL: https://${DOMAIN:?Set DOMAIN in deploy/.env}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?Set CLERK_SECRET_KEY in deploy/.env}
+      HOST: 0.0.0.0
+      PORT: 3000
+      PRIVACY_URL:
+      READY_URL: http://127.0.0.1:3000/ready
+      TERMS_URL:
+    networks:
+      - public
+      - private
+
+  api:
+    <<: *app
+    image: ${IMAGE_PREFIX:-swiftwing}/api:${SWIFTWING_VERSION:?Start Swiftwing with deploy/deploy.sh}
+    build:
+      context: ..
+      dockerfile: deploy/images/app.dockerfile
+      target: api
+    environment:
+      <<: *background
+      CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:?Set CLERK_PUBLISHABLE_KEY in deploy/.env}
+      DEFAULT_MONTHLY_ALLOWANCE_MICROS: ${DEFAULT_MONTHLY_ALLOWANCE_MICROS:?Set DEFAULT_MONTHLY_ALLOWANCE_MICROS in deploy/.env}
+      HOST: 0.0.0.0
+      PORT: 3001
+      READY_URL: http://127.0.0.1:3001/ready
+      STRIPE_AUTOMATIC_TAX:
+      STRIPE_PORTAL_CONFIGURATION:
+      STRIPE_WEBHOOK_SECRET:
+    networks:
+      - private
+      - data
+
+  worker:
+    <<: *app
+    image: ${IMAGE_PREFIX:-swiftwing}/worker:${SWIFTWING_VERSION:?Start Swiftwing with deploy/deploy.sh}
+    build:
+      context: ..
+      dockerfile: deploy/images/app.dockerfile
+      target: worker
+    environment:
+      <<: *background
+      HEALTH_PORT: 3002
+      READY_URL: http://127.0.0.1:3002/ready
+      TREG_MODE:
+      TREG_ORG_ID:
+      TREG_TOKEN:
+      TREG_URL:
+    networks:
+      - private
+      - data
+    stop_grace_period: 45s
+
+  migrate:
+    image: ${IMAGE_PREFIX:-swiftwing}/api:${SWIFTWING_VERSION:?Start Swiftwing with deploy/deploy.sh}
+    command: [node, node_modules/@swift-wing/database/dist/main.js]
+    environment:
+      DATABASE_URL: *database-url
+    networks:
+      - data
+    profiles:
+      - tools
+
+  postgres:
+    <<: *service
+    image: postgres:18.7
+    command: [postgres, -c, max_connections=200]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_USER: postgres
+      SWIFTWING_DATABASE_PASSWORD: ${SWIFTWING_DATABASE_PASSWORD:?Set SWIFTWING_DATABASE_PASSWORD in deploy/.env}
+      TEMPORAL_DATABASE_PASSWORD: ${TEMPORAL_DATABASE_PASSWORD:?Set TEMPORAL_DATABASE_PASSWORD in deploy/.env}
+    healthcheck:
+      test: [CMD, pg_isready, --username, postgres, --dbname, swiftwing, --host, 127.0.0.1]
+      start_period: 60s
+      start_interval: 1s
+      interval: 10s
+    networks:
+      - data
+    shm_size: 256m
+    stop_grace_period: 1m
+    volumes:
+      - ./postgres:/docker-entrypoint-initdb.d:ro
+      - postgres:/var/lib/postgresql
+
+  temporal:
+    <<: *service
+    image: temporalio/server:1.32.4
+    environment:
+      BIND_ON_IP: 0.0.0.0
+      DB: postgres12
+      DB_PORT: 5432
+      DYNAMIC_CONFIG_FILE_PATH: /etc/swiftwing/dynamic-config.yaml
+      NUM_HISTORY_SHARDS: 512
+      POSTGRES_PWD: ${TEMPORAL_DATABASE_PASSWORD:?Set TEMPORAL_DATABASE_PASSWORD in deploy/.env}
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: temporal
+    healthcheck:
+      test: [CMD, wget, --quiet, --spider, http://127.0.0.1:7243/api/v1/system-info]
+      start_period: 90s
+      start_interval: 2s
+      interval: 10s
+    networks:
+      - data
+    stop_grace_period: 30s
+    volumes:
+      - ./temporal:/etc/swiftwing:ro
+
+  temporal-tools:
+    image: temporalio/admin-tools:1.32.4
+    command: [temporal, operator, cluster, health]
+    environment:
+      SQL_PASSWORD: ${TEMPORAL_DATABASE_PASSWORD:?Set TEMPORAL_DATABASE_PASSWORD in deploy/.env}
+      TEMPORAL_ADDRESS: temporal:7233
+    networks:
+      - data
+    profiles:
+      - tools
+    volumes:
+      - ./temporal:/scripts:ro
+
+  backup:
+    <<: *service
+    image: ${IMAGE_PREFIX:-swiftwing}/backup:${SWIFTWING_VERSION:?Start Swiftwing with deploy/deploy.sh}
+    build:
+      context: backup
+      dockerfile: ../images/backup.dockerfile
+    init: true
+    cap_drop:
+      - ALL
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?Set AWS_ACCESS_KEY_ID in deploy/.env}
+      AWS_DEFAULT_REGION:
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?Set AWS_SECRET_ACCESS_KEY in deploy/.env}
+      DOMAIN: ${DOMAIN:?Set DOMAIN in deploy/.env}
+      EMAIL_FROM: ${EMAIL_FROM:?Set EMAIL_FROM in deploy/.env}
+      OWNER_EMAIL: ${OWNER_EMAIL:?Set OWNER_EMAIL in deploy/.env}
+      PGHOST: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      PGUSER: postgres
+      RESTIC_CACHE_DIR: /tmp/restic
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?Set RESTIC_PASSWORD in deploy/.env}
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?Set RESTIC_REPOSITORY in deploy/.env}
+      SMTP_URL: ${SMTP_URL:?Set SMTP_URL in deploy/.env}
+    healthcheck:
+      test: [CMD-SHELL, 'test -n "$$(find /tmp/databases.stored -mmin -130)"']
+      start_period: 30s
+      start_interval: 1s
+      interval: 5m
+    networks:
+      - private
+      - data
+    tmpfs:
+      - /var/lib/postgresql
+
+networks:
+  public:
+    enable_ipv6: true
+  private:
+  data:
+    internal: true
+
+volumes:
+  caddy:
+  postgres:
