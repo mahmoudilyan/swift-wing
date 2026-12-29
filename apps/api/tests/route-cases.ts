@@ -349,6 +349,16 @@ export function openMixedCases(owner: Tenant, stranger: Tenant): RouteCase[] {
       stranger: 409,
       body: { requestId: owner.workflowId, name: 'Taken', definition: stranger.definition },
     }),
+    own('PUT /workflows/:workflowId', {
+      stranger: 422,
+      body: {
+        baseVersion: 1,
+        definition: {
+          ...stranger.definition,
+          start: { type: 'signal_happens', sheetId: null, signalId: owner.signalId },
+        },
+      },
+    }),
     ...listMixedSignals(owner, stranger).flatMap((body) => [
       own('POST /signals', { stranger: 422, body: { ...body, requestId } }),
       own('PATCH /signals/:signalId', { stranger: 422, body }),
