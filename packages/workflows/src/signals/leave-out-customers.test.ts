@@ -23,6 +23,8 @@ beforeEach(() => {
   fake.companies.length = 0;
   fake.contacts.clear();
   fake.contactLinks.length = 0;
+  fake.refusedHubspotKeys.length = 0;
+  fake.clearInterruptions();
   fake.changeSignIn('hubspot', { withheldScopes: [] });
 });
 
@@ -42,13 +44,19 @@ function signOut({ connectionId }: { connectionId: string }) {
   );
 }
 
-async function openSignal() {
+async function openPlace() {
   const workspaceId = await createWorkspace();
   const connectionId = await connect(workspaceId);
   const owner = { workspaceId, userId: 'user_1' };
   const sheetId = await importList(database, { workspaceId, fields: ['name'], rows: [] });
   const site = await createSite(database, { ...owner, domain: 'acme.example', consent: 'always' });
   const siteId = site.status === 'created' ? site.siteId : '';
+  return { connectionId, sheetId, siteId, workspaceId };
+}
+
+async function openSignal(place?: Awaited<ReturnType<typeof openPlace>>) {
+  const { connectionId, sheetId, siteId, workspaceId } = place ?? (await openPlace());
+  const owner = { workspaceId, userId: 'user_1' };
   const signalId = randomUUID();
   const rules: Omit<TrackedSignalInput, 'leaveOutCustomers'> = {
     ...{ name: 'Contact form', sheetId, restDays: 0, mostPerDay: 500, creditsPerMonth: null },
@@ -170,6 +178,53 @@ test('waits while HubSpot does not answer, and tries again', async () => {
   addContact('ada@engines.example', 'customer');
   await askHubspot();
   expect(await signal.listReasons()).toEqual(new Map([['ada@engines.example', 'customer']]));
+});
+
+test('one value that HubSpot refuses holds up nobody else, and is asked about later', async () => {
+  const signal = await openSignal();
+  const others = Array.from({ length: 120 }, (_, index) => `${index}@pumps.example`);
+  await signal.receive('bad@valves.example', ...others, 'cy@refused.example');
+  fake.refusedHubspotKeys.push('bad@valves.example', 'refused.example');
+  await askHubspot();
+  const reasons = await signal.listReasons();
+  const waiting = [...reasons].filter(([, reason]) => reason === 'waiting_for_hubspot');
+  expect(new Set(waiting.map(([email]) => email))).toEqual(
+    new Set(['bad@valves.example', 'cy@refused.example']),
+  );
+  expect(others.every((email) => reasons.get(email) === 'acted')).toBe(true);
+
+  fake.requests.length = 0;
+  await askHubspot();
+  expect(fake.requests).toEqual([]);
+
+  fake.refusedHubspotKeys.length = 0;
+  addContact('bad@valves.example', 'customer');
+  clock.aheadMs += 61 * minute;
+  await askHubspot();
+  const later = await signal.listReasons();
+  expect(later.get('bad@valves.example')).toBe('customer');
+  expect(later.get('cy@refused.example')).toBe('acted');
+});
+
+test('while HubSpot refuses everything, turning the choice off lets the hits go on', async () => {
+  const place = await openPlace();
+  const [asking, stopped] = [await openSignal(place), await openSignal(place)];
+  await asking.receive('ada@engines.example');
+  await stopped.receive('bea@pumps.example');
+  fake.interrupt({ platform: 'hubspot', path: contactsPath, times: 9, answer: { status: 403 } });
+  await askHubspot();
+  await askHubspot();
+  expect(fake.requests).toHaveLength(2);
+  expect(await stopped.listReasons()).toEqual(
+    new Map([['bea@pumps.example', 'waiting_for_hubspot']]),
+  );
+
+  await stopped.stopAsking();
+  await askHubspot();
+  expect(await stopped.listReasons()).toEqual(new Map([['bea@pumps.example', 'acted']]));
+  expect(await asking.listReasons()).toEqual(
+    new Map([['ada@engines.example', 'waiting_for_hubspot']]),
+  );
 });
 
 test('one account that does not answer keeps nobody else waiting', async () => {

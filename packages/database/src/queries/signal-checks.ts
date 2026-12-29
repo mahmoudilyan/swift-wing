@@ -1,6 +1,6 @@
 import { toCredits } from '@swift-wing/shared';
 import type { SignalCheck } from '@swift-wing/shared';
-import { and, count, desc, eq, gte, isNotNull, max, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNotNull, max, min, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
   calendlySubscriptions,
@@ -26,6 +26,7 @@ type StopReader = Awaited<ReturnType<typeof createStopReader>>;
 
 const dayMs = 24 * 60 * 60_000;
 const failuresShownForMs = 30 * dayMs;
+const silentAfterMs = 60 * 60_000;
 
 async function listFailures(database: Reader, { workspaceId, at }: Moment) {
   const isFailed = and(
@@ -104,16 +105,25 @@ async function readCalendly(database: Reader, workspaceId: string) {
   return found;
 }
 
-async function readCustomerCheck(database: Reader, workspaceId: string) {
+async function readCustomerCheck(database: Reader, { workspaceId, at }: Moment) {
   const [reader, rows] = await Promise.all([
     findHubspotReader(database, { workspaceId }),
     database
-      .select({ signalId: signalHits.signalId, total: count() })
+      .select({
+        signalId: signalHits.signalId,
+        total: count(),
+        since: min(signalHits.waitingSince),
+      })
       .from(signalHits)
       .where(and(eq(signalHits.workspaceId, workspaceId), isNotNull(signalHits.waitingSince)))
       .groupBy(signalHits.signalId),
   ]);
-  return { reader, waiting: new Map(rows.map(({ signalId, total }) => [signalId, total])) };
+  const silentSince = new Date(at.getTime() - silentAfterMs);
+  const waiting = rows.map(({ signalId, since, total }) => {
+    const isSilent = since !== null && since <= silentSince;
+    return [signalId, { total, isSilent }] as const;
+  });
+  return { reader, waiting: new Map(waiting) };
 }
 
 async function readCheckFacts(database: Reader, moment: Moment) {
@@ -123,7 +133,7 @@ async function readCheckFacts(database: Reader, moment: Moment) {
     listSilentSites(database, moment),
     listCheckTimes(database, moment.workspaceId),
     readCalendly(database, moment.workspaceId),
-    readCustomerCheck(database, moment.workspaceId),
+    readCustomerCheck(database, moment),
   ]);
   const silentIds = new Set(silent.map(({ id }) => id));
   return { failures, websites, checkTimes, calendly, customers, silentIds };
@@ -182,14 +192,18 @@ function describeAccount({ kind }: Signal, { calendly }: CheckFacts): SignalChec
 
 function describeCustomers(signal: Signal, { customers }: CheckFacts): SignalCheck | undefined {
   const { reader, waiting } = customers;
-  if (!signal.leaveOutCustomers || reader.obstacle === null) {
+  const { isSilent, total } = waiting.get(signal.id) ?? { isSilent: false, total: 0 };
+  if (!signal.leaveOutCustomers) {
     return undefined;
+  }
+  if (reader.obstacle === null) {
+    return isSilent ? { state: 'hubspot_silent', waiting: total } : undefined;
   }
   return {
     state: 'hubspot_not_ready',
     obstacle: reader.obstacle,
     since: readTime(reader.signedOutAt),
-    waiting: waiting.get(signal.id) ?? 0,
+    waiting: total,
   };
 }
 

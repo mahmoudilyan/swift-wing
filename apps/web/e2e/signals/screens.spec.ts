@@ -115,6 +115,21 @@ const screens: Screen[] = [
       },
     },
   },
+  {
+    name: 'signals HubSpot gives no answer about',
+    address: '/signals/tracked',
+    shows: "HubSpot doesn't say who is a customer",
+    answers: {
+      'GET /signals/tracked': {
+        body: createTrackedList([
+          createTracked({
+            leaveOutCustomers: true,
+            check: { state: 'hubspot_silent', waiting: 4 },
+          }),
+        ]),
+      },
+    },
+  },
   { name: 'choosing a signal', address: '/signals/new', shows: 'New signal' },
   {
     name: 'choosing before anything is set up',

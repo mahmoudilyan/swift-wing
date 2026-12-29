@@ -71,6 +71,7 @@ function choose(record: FakeContactRecord, names: readonly string[]) {
 export function createFakeHubspotRecords(contacts: ReadonlyMap<string, FakeContactRecord>) {
   const companies: FakeCompany[] = [];
   const links: FakeContactLink[] = [];
+  const refusedKeys: string[] = [];
 
   const readCompanyId = (company: FakeCompany) => String(900_000 + companies.indexOf(company));
 
@@ -95,6 +96,7 @@ export function createFakeHubspotRecords(contacts: ReadonlyMap<string, FakeConta
   function readContacts(request: FakeRequest): FakeAnswer {
     const batch = readJsonBody(request, batchSchema);
     if (batch?.idProperty === undefined) return refused;
+    if (batch.inputs.some(({ id }) => refusedKeys.includes(id))) return refused;
     const found = batch.inputs.map(({ id }) => ({ id, contact: findContact(id) }));
     return answerBatch(
       found.flatMap(({ contact }) =>
@@ -142,6 +144,7 @@ export function createFakeHubspotRecords(contacts: ReadonlyMap<string, FakeConta
     const wanted = search.filterGroups.flatMap(({ filters }) =>
       filters.flatMap(({ values }) => values),
     );
+    if (wanted.some((domain) => refusedKeys.includes(domain))) return refused;
     const found = companies.filter(({ domain }) => wanted.includes(domain));
     const start = Number(search.after ?? 0);
     const end = start + search.limit;
@@ -182,7 +185,7 @@ export function createFakeHubspotRecords(contacts: ReadonlyMap<string, FakeConta
     },
   ];
 
-  return { companies, links, routes };
+  return { companies, links, refusedKeys, routes };
 }
 
 export type FakeHubspotRecords = ReturnType<typeof createFakeHubspotRecords>;

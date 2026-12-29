@@ -91,13 +91,32 @@ function describeWaitingCount(count: number) {
     : `${formatNumber(count)} companies and people wait, and go on by themselves after that.`;
 }
 
+function describeSilence(signals: readonly TrackedSignal[]) {
+  const total = signals.reduce(
+    (sum, { check }) => sum + (check.state === 'hubspot_silent' ? check.waiting : 0),
+    0,
+  );
+  if (total === 0) {
+    return undefined;
+  }
+  const isOne = total === 1;
+  const who = isOne
+    ? '1 company or person has waited for over an hour.'
+    : `${formatNumber(total)} companies and people wait, some for over an hour.`;
+  return {
+    title: "HubSpot doesn't say who is a customer",
+    text: `${who} Swiftwing keeps asking. If this goes on, an admin can disconnect HubSpot and connect it again. Or turn off "Customers in HubSpot" in the signal, and ${isOne ? 'it goes' : 'they go'} on without an answer.`,
+    wayOut: { words: 'See HubSpot', to: '/settings/integrations/hubspot' },
+  };
+}
+
 export function describeWaitingSignals(signals: readonly TrackedSignal[]) {
   const checks = signals.flatMap(({ check }) =>
     check.state === 'hubspot_not_ready' ? [check] : [],
   );
   const [first] = checks;
   if (first === undefined) {
-    return undefined;
+    return describeSilence(signals);
   }
   const { obstacle } = first;
   const waiting = checks.reduce((total, check) => total + check.waiting, 0);

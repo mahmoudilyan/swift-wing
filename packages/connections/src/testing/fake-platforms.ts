@@ -271,6 +271,7 @@ export async function startFakePlatforms({
     contacts,
     companies: records.companies,
     contactLinks: records.links,
+    refusedHubspotKeys: records.refusedKeys,
     changeContactRules: (change: Partial<FakeContactRules>) => {
       Object.assign(contactRules, change);
     },

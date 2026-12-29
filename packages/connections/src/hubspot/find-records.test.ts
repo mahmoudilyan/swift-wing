@@ -152,6 +152,22 @@ test('never takes a missing answer for a stranger', async () => {
   }
 });
 
+test('tells a value that is refused for good from an answer that is late', async () => {
+  const body = {
+    ...{ status: 'COMPLETE', results: [], numErrors: 1 },
+    errors: [{ status: 'error', category: 'VALIDATION_ERROR', context: {} }],
+  };
+  for (const answer of [
+    { status: 400, body: { category: 'VALIDATION_ERROR' } },
+    { status: 207, body },
+  ]) {
+    session.fake.interrupt({ platform: 'hubspot', path: contactsPath, answer });
+    await expect(find({ emails: ['ada@engines.example'] })).rejects.toMatchObject({
+      ...{ kind: 'refused', platformCode: 'VALIDATION_ERROR' },
+    });
+  }
+});
+
 test('waits a second after too many searches, and longer after other limits', async () => {
   const body = { status: 'error', category: 'RATE_LIMITS', policyName: 'SECONDLY' };
   const answer = { status: 429, body };

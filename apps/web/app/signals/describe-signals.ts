@@ -165,7 +165,11 @@ function describeStop(check: Stopped): StatusWords {
 }
 
 type AccountCheck = Check<
-  'account_missing' | 'account_signed_out' | 'account_refused' | 'hubspot_not_ready'
+  | 'account_missing'
+  | 'account_signed_out'
+  | 'account_refused'
+  | 'hubspot_not_ready'
+  | 'hubspot_silent'
 >;
 
 function describeAccount(check: Stopped | AccountCheck, moments: Moments): StatusWords {
@@ -181,6 +185,8 @@ function describeAccount(check: Stopped | AccountCheck, moments: Moments): Statu
       return { status: 'failed', words: 'Calendly sends no messages' };
     case 'hubspot_not_ready':
       return { status: 'failed', words: describeObstacle(check.obstacle) };
+    case 'hubspot_silent':
+      return { status: 'failed', words: "Waits, HubSpot doesn't answer" };
     default:
       return describeStop(check);
   }

@@ -15,6 +15,7 @@ const betweenSearchesMs = 250;
 const companiesPerPage = 200;
 const customerStage = 'customer';
 const missingCategory = 'OBJECT_NOT_FOUND';
+const refusedCategory = 'VALIDATION_ERROR';
 const contactsPath = '/crm/objects/2026-09/contacts';
 const companiesPath = '/crm/objects/2026-09/companies';
 
@@ -81,7 +82,7 @@ function assertAnswered(operation: string, errors: readonly HubspotError[]) {
   const unanswered = errors.find(({ category }) => category !== missingCategory);
   if (unanswered !== undefined) {
     throw new PlatformError({
-      kind: 'temporary',
+      kind: unanswered.category === refusedCategory ? 'refused' : 'temporary',
       platform: 'hubspot',
       operation,
       platformCode: unanswered.category ?? 'incomplete_answer',

@@ -61,11 +61,15 @@ export const calendlyMessages = pgTable(
       .on(t.happenedAt)
       .where(sql`${t.handledAt} is null`),
     index().on(t.handledAt),
+    index('calendly_messages_moved')
+      .on(t.connectionId, t.movedFrom)
+      .where(sql`${t.movedFrom} is not null`),
     check(
       'calendly_messages_wiped',
       sql`case when ${t.handledAt} is null
         then num_nulls(${t.email}, ${t.meetingType}, ${t.startsAt}) = 0
-        else num_nonnulls(${t.email}, ${t.personName}, ${t.meetingType}, ${t.startsAt}) = 0
+        else num_nonnulls(${t.email}, ${t.personName}, ${t.meetingType}) = 0
+          and (${t.startsAt} is null or ${t.movedFrom} is not null)
       end`,
     ),
   ],

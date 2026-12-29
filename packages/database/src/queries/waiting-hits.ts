@@ -1,5 +1,5 @@
-import { findCompanyDomain } from '@swift-wing/shared';
-import { and, asc, eq, isNotNull, min, not, sql } from 'drizzle-orm';
+import { findCompanyDomain, readEmail } from '@swift-wing/shared';
+import { and, asc, eq, isNotNull, isNull, lte, min, not, or, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { leads, signalHits, trackedSignals } from '../schema/index.ts';
 import { decideAgain, lockSignal, lockSignalsInOrder } from './signal-hits.ts';
@@ -8,15 +8,17 @@ import type { NewHit } from './signal-hits.ts';
 export type WaitingHit = {
   hitId: string;
   signalId: string;
-  isAsking: boolean;
   email: string | null;
   domain: string | null;
 };
-export type HitAnswer = Pick<WaitingHit, 'hitId' | 'signalId'> & { isCustomer: boolean | null };
+export type HitAnswer = Pick<WaitingHit, 'hitId' | 'signalId'> & {
+  isCustomer: boolean | null;
+  askAgainAt?: Date;
+};
 export type AnsweredHits = { started: number; errors: unknown[] };
 
 const isWaiting = isNotNull(signalHits.waitingSince);
-const isAsking = sql<boolean>`(${trackedSignals.leaveOutCustomers} and ${trackedSignals.enabledSince} is not null)`;
+const asksHubspot = sql`(${trackedSignals.leaveOutCustomers} and ${trackedSignals.enabledSince} is not null)`;
 
 export async function listWaitingWorkspaces(database: Pick<Database, 'select'>): Promise<string[]> {
   const found = await database
@@ -31,16 +33,17 @@ export async function listWaitingWorkspaces(database: Pick<Database, 'select'>):
 export async function listWaitingHits(
   database: Pick<Database, 'select'>,
   {
+    at,
+    isAsking,
     limit,
-    skipsAsking = false,
     workspaceId,
-  }: { workspaceId: string; limit: number; skipsAsking?: boolean },
+  }: { workspaceId: string; at: Date; isAsking: boolean; limit: number },
 ): Promise<WaitingHit[]> {
+  const isDue = or(isNull(signalHits.askAgainAt), lte(signalHits.askAgainAt, at));
   const found = await database
     .select({
       hitId: signalHits.id,
       signalId: signalHits.signalId,
-      isAsking,
       email: sql<string | null>`coalesce(${signalHits.personEmail}, ${leads.workEmail})`,
       domain: signalHits.companyDomain,
     })
@@ -51,12 +54,16 @@ export async function listWaitingHits(
       and(
         eq(signalHits.workspaceId, workspaceId),
         isWaiting,
-        skipsAsking ? not(isAsking) : undefined,
+        isAsking ? and(asksHubspot, isDue) : not(asksHubspot),
       ),
     )
     .orderBy(asc(signalHits.waitingSince), asc(signalHits.id))
     .limit(limit);
-  return found.map(({ domain, ...hit }) => ({ ...hit, domain: findCompanyDomain(domain ?? '') }));
+  return found.map(({ domain, email, ...hit }) => ({
+    ...hit,
+    email: readEmail(email ?? '') ?? null,
+    domain: findCompanyDomain(domain ?? ''),
+  }));
 }
 
 async function lockWaitingHit(
@@ -99,16 +106,20 @@ function toNewHit(
 async function answerHit(
   transaction: Transaction,
   { workspaceId, at }: { workspaceId: string; at: Date },
-  { hitId, isCustomer, signalId }: HitAnswer,
+  { askAgainAt, hitId, isCustomer, signalId }: HitAnswer,
 ) {
   const signal = await lockSignal(transaction, { workspaceId, signalId });
   const waiting = await lockWaitingHit(transaction, { hitId, signalId, workspaceId });
   if (waiting === undefined) {
     return false;
   }
+  const isThisHit = eq(signalHits.id, hitId);
+  if (signal !== undefined && askAgainAt !== undefined) {
+    await transaction.update(signalHits).set({ askAgainAt }).where(isThisHit);
+    return false;
+  }
   const hit = toNewHit(waiting, { isCustomer, at });
   const settled = signal && (await decideAgain(transaction, signal, hit));
-  const isThisHit = eq(signalHits.id, hitId);
   if (settled === undefined) {
     await transaction.delete(signalHits).where(isThisHit);
     return false;

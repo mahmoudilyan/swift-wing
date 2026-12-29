@@ -50,6 +50,7 @@ const troubles: readonly TrackedSignal['check']['state'][] = [
   'account_signed_out',
   'account_refused',
   'hubspot_not_ready',
+  'hubspot_silent',
 ];
 
 export function matchesTrackedFilter(signal: TrackedSignal, filter: TrackedFilter) {

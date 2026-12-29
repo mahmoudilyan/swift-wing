@@ -141,6 +141,13 @@
       "when": 1798542123980,
       "tag": "0019_colorful_ender_wiggin",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798545271093,
+      "tag": "0020_fix-waiting-and-moves",
+      "breakpoints": true
     }
   ]
 }

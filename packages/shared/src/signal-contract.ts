@@ -103,6 +103,7 @@ export const signalCheckSchema = z.discriminatedUnion('state', [
     since: moment.nullable(),
     waiting: count,
   }),
+  z.object({ state: z.literal('hubspot_silent'), waiting: count }),
   z.object({ state: z.literal('limit_reached'), credits: count }),
   z.object({ state: z.literal('no_credits') }),
   z.object({

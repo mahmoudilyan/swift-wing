@@ -108,6 +108,7 @@ export const signalHits = pgTable(
     source: signalSource().notNull(),
     holdReason: signalHoldReason(),
     waitingSince: instant(),
+    askAgainAt: instant(),
     creditMicros: micros().notNull().default(0),
     sheetId: uuid(),
     rowId: uuid(),
@@ -152,8 +153,9 @@ export const signalHits = pgTable(
     ),
     check(
       'signal_hits_waiting_reason',
-      sql`(${t.waitingSince} is not null) = (coalesce(${t.holdReason}::text, '') = 'waiting_for_hubspot')`,
+      sql`(${t.waitingSince} is not null) = (coalesce(${t.holdReason}::text, '') = 'waiting_for_hubspot' and ${t.wrongAt} is null)`,
     ),
+    check('signal_hits_ask_again', sql`${t.askAgainAt} is null or ${t.waitingSince} is not null`),
     check('signal_hits_held', sql`${t.holdReason} is null or ${t.eventId} is null`),
     check(
       'signal_hits_credits',

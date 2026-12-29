@@ -47,3 +47,16 @@ test('sums up what waits for HubSpot, and what to do', () => {
     '2 signals leave out customers and do nothing without HubSpot. 1,203 companies and people wait, and go on by themselves after that.',
   );
 });
+
+test('says what to do when HubSpot is connected and does not answer', () => {
+  const silent = (waiting: number) =>
+    createTracked({ check: { state: 'hubspot_silent', waiting } });
+  expect(describeWaitingSignals([createTracked(), silent(1), silent(3)])).toEqual({
+    title: "HubSpot doesn't say who is a customer",
+    text: '4 companies and people wait, some for over an hour. Swiftwing keeps asking. If this goes on, an admin can disconnect HubSpot and connect it again. Or turn off "Customers in HubSpot" in the signal, and they go on without an answer.',
+    wayOut: { words: 'See HubSpot', to: '/settings/integrations/hubspot' },
+  });
+  expect(describeWaitingSignals([silent(1)])?.text).toMatch(
+    /^1 company or person has waited for over an hour\. .* in the signal, and it goes on without an answer\.$/,
+  );
+});

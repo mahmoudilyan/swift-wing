@@ -160,11 +160,24 @@ function isSameLead({ company, person }: SignalLead) {
     : eq(signalHits.companyDomain, company.domain);
 }
 
-async function findLastActedAt(transaction: Transaction, signalId: string, lead: SignalLead) {
+function isSameChange({ facts }: NewHit) {
+  return facts.kind === 'meeting'
+    ? sql`${signalHits.facts} ->> 'change' = ${facts.change}`
+    : undefined;
+}
+
+async function findLastActedAt(transaction: Transaction, hit: NewHit) {
   const [last] = await transaction
     .select({ at: signalHits.createdAt })
     .from(signalHits)
-    .where(and(eq(signalHits.signalId, signalId), isSameLead(lead), isNull(signalHits.holdReason)))
+    .where(
+      and(
+        eq(signalHits.signalId, hit.signalId),
+        isSameLead(hit),
+        isSameChange(hit),
+        isNull(signalHits.holdReason),
+      ),
+    )
     .orderBy(desc(signalHits.createdAt))
     .limit(1);
   return last?.at ?? null;
@@ -201,7 +214,7 @@ async function findHold(
       isDoNotContact: await isDoNotContact(transaction, request),
       isLeftOut: await isLeftOut(transaction, leaveOut),
       isCustomer: signal.leaveOutCustomers ? (hit.isCustomer ?? null) : false,
-      lastActedAt: await findLastActedAt(transaction, signal.id, hit),
+      lastActedAt: await findLastActedAt(transaction, hit),
       actedToday: await countActedToday(transaction, signal.id, at),
       happenedAt: at,
     },
@@ -267,6 +280,7 @@ async function settleHit(
     eventId: await announce(transaction, hit, { ...hold, sheetId }),
     holdReason,
     waitingSince: holdReason === 'waiting_for_hubspot' ? at : null,
+    askAgainAt: null,
     creditMicros: holdReason === null ? await paySignal(transaction, signal, at) : 0,
     sheetId: rowId === null ? null : sheetId,
     rowId,

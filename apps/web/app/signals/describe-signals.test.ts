@@ -76,6 +76,7 @@ test('every state of the last check has its words', () => {
     ...hubspotObstacles.map((obstacle): SignalCheck => ({
       ...{ state: 'hubspot_not_ready', obstacle, since: null, waiting: 2 },
     })),
+    { state: 'hubspot_silent', waiting: 2 },
     { state: 'failing', count: 4, action: 'post_to_slack', code: 'signed_out', detail: null },
     { state: 'waiting_for_script' },
     { state: 'silent', lastVisitAt: writeMoment(1200) },
@@ -105,6 +106,7 @@ test('every state of the last check has its words', () => {
     "failed: Waits, HubSpot isn't connected",
     'failed: Waits, HubSpot signed out',
     'failed: Waits for a new HubSpot sign-in',
+    "failed: Waits, HubSpot doesn't answer",
     'failed: Not posted, Slack signed out, 4 times',
     'queued: Waits for the website script',
     'failed: No visit since yesterday, 16:00',
