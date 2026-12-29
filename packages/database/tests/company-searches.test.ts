@@ -26,7 +26,7 @@ const company = {
   hasEmail: true,
   hasPhone: false,
 };
-const counts = { matchCount: 3618, unknownCountryCount: 12_800, isExact: true };
+const counts = { matchCount: 2345, unknownCountryCount: 6700, isExact: true };
 
 function describeQuery(change: Partial<CompanyQuery> = {}): CompanyQuery {
   return {

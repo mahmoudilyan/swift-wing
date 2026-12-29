@@ -46,22 +46,22 @@ const oud = {
 const match: CompanyMatch = {
   status: 'done',
   id: '0193b4c0-0000-7000-8000-000000000001',
-  matchCount: 3618,
-  unknownCountryCount: 12_800,
+  matchCount: 2345,
+  unknownCountryCount: 6700,
   isExact: true,
   companies: [rose, oud],
 };
 
 test('shows the numbers with and without a country', () => {
   const total = countMatch(query, match);
-  expect(describeMatchCount(total)).toBe('16,418 stores match');
+  expect(describeMatchCount(total)).toBe('9,045 stores match');
   expect(describeParts(query, match)).toBe(
-    '3,618 in the Gulf, 12,800 with no country at the source.',
+    '2,345 in the Gulf, 6,700 with no country at the source.',
   );
   const known = { ...query, includeUnknownCountry: false };
-  expect(describeNumber(countMatch(known, match))).toBe('3,618');
+  expect(describeNumber(countMatch(known, match))).toBe('2,345');
   expect(describeParts(known, match)).toBe(
-    '3,618 in the Gulf. 12,800 with no country at the source left out.',
+    '2,345 in the Gulf. 6,700 with no country at the source left out.',
   );
   expect(describeParts({ ...query, countries: [] }, match)).toBeUndefined();
 });
@@ -77,7 +77,7 @@ test('says who is left out before anybody pays', () => {
 
 test('names the choice about countries before anything is counted', () => {
   expect(nameUnknownChoice(null)).toBe('Add companies with no country at the source');
-  expect(nameUnknownChoice(match)).toBe('Add 12,800 with no country at the source');
+  expect(nameUnknownChoice(match)).toBe('Add 6,700 with no country at the source');
 });
 
 test('says up to, and why, when only the check of a website can tell', () => {
@@ -87,7 +87,7 @@ test('says up to, and why, when only the check of a website can tell', () => {
     without: ['tabby', 'tamara'],
     contact: 'email',
   };
-  expect(describeMatchCount(countMatch(narrow, match))).toBe('Up to 16,418 stores match');
+  expect(describeMatchCount(countMatch(narrow, match))).toBe('Up to 9,045 stores match');
   expect(explainUpTo(narrow, match)).toBe(
     'Whether a website shows an email address and has no Tabby or Tamara is only known once it is checked, so you may get fewer.',
   );
@@ -134,7 +134,7 @@ test('asks for no more companies than match, fit and can be paid', () => {
     findAmountProblem(amount, { total, creditsLeft });
   expect(check(500)).toBeUndefined();
   expect(check(null)).toBe('Enter how many companies to add.');
-  expect(check(16_419)).toBe('Only 16,418 stores match.');
+  expect(check(9046)).toBe('Only 9,045 stores match.');
   expect(check(51, 101)).toBe('You have 101 credits left, enough for 50 companies.');
   expect(hasTooFewCredits(null, 1)).toBe(true);
   expect(findAmountProblem(50_001, { total: { ...total, count: 90_000 }, creditsLeft: null })).toBe(

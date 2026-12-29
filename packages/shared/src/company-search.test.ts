@@ -53,9 +53,9 @@ test('leaves out only what a home page would show', () => {
 });
 
 test('counts companies without a country only when they are asked for', () => {
-  const counts = { matchCount: 3618, unknownCountryCount: 12_800 };
-  expect(countCompanies({ includeUnknownCountry: true }, counts)).toBe(16_418);
-  expect(countCompanies({ includeUnknownCountry: false }, counts)).toBe(3618);
+  const counts = { matchCount: 2345, unknownCountryCount: 6700 };
+  expect(countCompanies({ includeUnknownCountry: true }, counts)).toBe(9045);
+  expect(countCompanies({ includeUnknownCountry: false }, counts)).toBe(2345);
   const anywhere = { ...query, countries: [], includeUnknownCountry: false };
   expect(companyQuerySchema.parse(anywhere).includeUnknownCountry).toBe(true);
 });

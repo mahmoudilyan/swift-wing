@@ -73,7 +73,7 @@ async function finishSearch(workflowId: string) {
   const { searchId = '' } = (await findOpenPreview(database, { queryHash, attempt })) ?? {};
   await saveCompanyCount(database, {
     ...{ queryHash, attempt, searchId, costMicros: 48_000 },
-    ...{ matchCount: 3618, unknownCountryCount: 12_800, isExact: true, companies: [rose] },
+    ...{ matchCount: 2345, unknownCountryCount: 6700, isExact: true, companies: [rose] },
   });
 }
 
@@ -88,14 +88,14 @@ test('counts the stores once for everybody and shows both numbers', async () => 
 
   expect(first).toMatchObject({
     status: 'done',
-    matchCount: 3618,
-    unknownCountryCount: 12_800,
+    matchCount: 2345,
+    unknownCountryCount: 6700,
     companies: [rose],
   });
   const other = await openWorkspace();
   const second = await other.read(companyPreviewSchema, 'POST', '/companies/search', search());
   expect(second).toEqual({ ...first, id: second.id });
-  expect(await send(search({ contact: 'email' }))).toMatchObject({ matchCount: 3618 });
+  expect(await send(search({ contact: 'email' }))).toMatchObject({ matchCount: 2345 });
   expect(signals).toHaveLength(1);
   const path = `/companies/search/${first.id}`;
   expect(await workspace.read(companyPreviewSchema, 'GET', path)).toEqual(first);

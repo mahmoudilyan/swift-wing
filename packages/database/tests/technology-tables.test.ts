@@ -57,8 +57,8 @@ test('a preview is done only with all of its numbers', async () => {
   const done = {
     query,
     status: 'done' as const,
-    matchCount: 3618,
-    unknownCountryCount: 12_800,
+    matchCount: 2345,
+    unknownCountryCount: 6700,
     isExact: true,
     sample: [],
     finishedAt: new Date(),
