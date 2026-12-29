@@ -20,6 +20,7 @@ export type PageRequest = {
   findAddresses?: FindAddresses;
   maximumBytes?: number;
   mostRedirects?: number;
+  enter?: (host: string, addresses: readonly string[]) => Promise<boolean>;
 };
 
 export type Page = {
@@ -33,7 +34,11 @@ export type Page = {
 };
 
 export type PageAnswer =
-  Page | { kind: 'no_domain' } | { kind: 'refused_address' } | { kind: 'no_answer' };
+  | Page
+  | { kind: 'no_domain' }
+  | { kind: 'refused_address' }
+  | { kind: 'no_answer' }
+  | { kind: 'kept_out' };
 
 type Failure = Exclude<PageAnswer, Page>;
 type Target = { url: URL; host: string };
@@ -146,10 +151,14 @@ async function openTarget(target: Target, request: PageRequest): Promise<Opened 
   if ('kind' in addresses) {
     return addresses;
   }
+  const found = addresses.map(({ address }) => address);
+  if (request.enter !== undefined && !(await request.enter(target.host, found))) {
+    return { kind: 'kept_out' };
+  }
   try {
     const response = await send(target, addresses, request);
     response.on('error', () => undefined);
-    return { response, addresses: addresses.map(({ address }) => address) };
+    return { response, addresses: found };
   } catch {
     return { kind: 'no_answer' };
   }

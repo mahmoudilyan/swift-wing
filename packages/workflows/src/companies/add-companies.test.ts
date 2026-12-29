@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
+  cancelListBuild,
+  createSitePace,
   findCredits,
   findListBuild,
   readListBuild,
@@ -25,6 +27,7 @@ import {
   openDatabase,
   readHistory,
 } from '../../tests/open-lists.ts';
+import { shareSiteChecks } from '../websites/share-site-checks.ts';
 import { listBuild } from '../workflows.ts';
 
 const database = await openDatabase();
@@ -305,4 +308,118 @@ test('adds nothing twice when a worker that hung comes back after another one fi
   expect(domains).toHaveLength(120);
   expect(new Set(domains).size).toBe(120);
   expect(credits).toMatchObject({ spentMicros: 240_000, reservedMicros: 0 });
+});
+
+const pauseMs = 1500;
+
+function openSlowSource({ isShared = false } = {}) {
+  const source = openSource();
+  const pace = createSitePace(database, { storeMs: 1 });
+  const sampleCheck = createSampleSiteCheck(() => new Date());
+  const visited: string[] = [];
+  const visits = { good: 0, refused: 0, isRefusing: false };
+  const readPlatform = (domain: string) =>
+    storesByDomain.get(domain)?.technologies.includes('salla') ? 'salla' : 'zid';
+  const visit: CheckSite = async (domain) => {
+    const network = readPlatform(domain);
+    const turn = await pace.claim(network);
+    const wait = { state: 'waiting' as const, network, wasRefused: false };
+    if (!turn.isMine) {
+      const { isPaused, waitMs } = turn;
+      return { ...wait, isPaused, waitMs, hasAnsweredOthers: false };
+    }
+    if (network === 'salla' && (visits.isRefusing || (visits.good > 0 && visits.good % 40 === 0))) {
+      visits.refused += 1;
+      visits.good += 1;
+      const paused = await pace.notePause(network, pauseMs);
+      return { ...wait, ...paused, wasRefused: true, isPaused: true };
+    }
+    visits.good += network === 'salla' ? 1 : 0;
+    visited.push(domain.replace(/^www\./, ''));
+    await pace.noteAnswer(network);
+    return { ...(await sampleCheck(domain)), network };
+  };
+  source.checkSite.mockImplementation(
+    isShared ? shareSiteChecks({ checkSite: visit, database, now: () => new Date() }) : visit,
+  );
+  return { ...source, visited, visits };
+}
+
+test('waits when the platform asks to slow down, and neither guesses nor charges', async () => {
+  const source = openSlowSource();
+  const started = await start({ companyCount: 150, query: { technologies: ['salla'] } });
+
+  await run(source, started);
+
+  const { build, checked, credits, domains, progress } = await readState(started);
+  expect(build?.status).toBe('finished');
+  expect(source.visits.refused).toBeGreaterThan(1);
+  expect(domains).toHaveLength(150);
+  const unconfirmed = domains.filter((domain) => storesByDomain.get(domain)?.state === 'blocked');
+  expect(checked.filter((value) => value === 'Not confirmed')).toHaveLength(unconfirmed.length);
+  expect(progress?.companies).toMatchObject({ uncheckedCount: 0, waiting: null });
+  expect(credits).toMatchObject({ spentMicros: 300_000, reservedMicros: 0 });
+});
+
+test('visits a store once for all workspaces', async () => {
+  const first = openSlowSource({ isShared: true });
+  await run(first, await start({ companyCount: 30, query: { technologies: ['zid'] } }));
+  const second = openSlowSource({ isShared: true });
+  const started = await start({ companyCount: 40, query: { technologies: ['zid'] } });
+  await run(second, started);
+
+  expect((await readState(started)).domains).toHaveLength(40);
+  const visited = [...first.visited, ...second.visited];
+  expect(second.visited.length).toBeGreaterThan(0);
+  expect(new Set(visited).size).toBe(visited.length);
+});
+
+test('says what it waits for, survives a restart and stops at once', async () => {
+  const source = openSlowSource();
+  source.visits.isRefusing = true;
+  const started = await start({ companyCount: 20, query: { technologies: ['salla'] } });
+  const list = { workspaceId: started.workspaceId, sheetId: started.listId };
+  const readWaiting = async () => (await findListBuild(database, list))?.companies?.waiting;
+  const openWorkers = () =>
+    createListWorkers(environment, {
+      ...{ database, dataSource: source.dataSource, checkSite: source.checkSite },
+      maxCachedWorkflows: 0,
+      signalWithStart: () => Promise.resolve(true),
+    });
+
+  const first = await openWorkers();
+  const handle = await first.runUntil(async () => {
+    const opened = await environment.client.workflow.start(listBuild, {
+      args: [started.buildId],
+      ...{ taskQueue: 'people-search', workflowId: started.workflowId },
+    });
+    await vi.waitFor(
+      async () => {
+        expect(await readWaiting()).toMatchObject({ platform: 'Salla' });
+      },
+      { timeout: 10_000 },
+    );
+    return opened;
+  });
+  const pages = source.treg.calls.length;
+
+  source.visits.isRefusing = false;
+  const second = await openWorkers();
+  await second.runUntil(async () => {
+    await vi.waitFor(
+      async () => {
+        const { build } = await readState(started);
+        expect(build?.addedCount).toBeGreaterThan(0);
+      },
+      { timeout: 10_000 },
+    );
+    source.visits.isRefusing = true;
+    await cancelListBuild(database, list);
+    await handle.result();
+  });
+
+  const { build, credits, domains } = await readState(started);
+  expect(source.treg.calls.length).toBe(pages);
+  expect(['cancelled', 'finished']).toContain(build?.status);
+  expect(credits).toMatchObject({ spentMicros: domains.length * 2000, reservedMicros: 0 });
 });

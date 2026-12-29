@@ -3,6 +3,7 @@ import {
   defineSignal,
   proxyActivities,
   setHandler,
+  sleep,
   workflowInfo,
 } from '@temporalio/workflow';
 import type { ListBuildActivities } from './list-build-activities.ts';
@@ -23,11 +24,15 @@ export async function listBuild(buildId: string): Promise<void> {
   setHandler(defineSignal('look'), () => undefined);
   let isDone = false;
   while (!isDone) {
+    let waitMs = 0;
     try {
-      isDone = (await addPeoplePage(buildId)).isDone;
+      ({ isDone, waitMs = 0 } = await addPeoplePage(buildId));
     } catch {
       await stopBuild(buildId);
       isDone = true;
+    }
+    if (!isDone && waitMs > 0) {
+      await sleep(waitMs);
     }
     if (!isDone && workflowInfo().continueAsNewSuggested) {
       await continueAsNew<typeof listBuild>(buildId);

@@ -9,9 +9,9 @@ import {
 import type { CompanyBranch, CountryScope, SourceCompany } from '@swift-wing/enrichment';
 import type { TregClient } from '@swift-wing/enrichment/treg';
 import { companyKeys } from '@swift-wing/shared';
-import type { CheckSite, CompanyQuery, FoundCompany } from '@swift-wing/shared';
-import { createLimit } from '../create-limit.ts';
+import type { CheckSite, CompanyQuery, FoundCompany, SiteCheck } from '@swift-wing/shared';
 import { readSearchOutcome } from '../read-search-outcome.ts';
+import { checkInPace } from '../websites/check-in-pace.ts';
 import { createUnread } from './check-companies.ts';
 import { canBeCompany, judgeCompany } from './judge-company.ts';
 
@@ -26,6 +26,7 @@ type Example = { source: SourceCompany; branch: CompanyBranch };
 
 const longestDelayMs = 60_000;
 const checksAtOnce = 20;
+const checkingMs = 8000;
 const mostExamples = 40;
 
 function removeRepeated(examples: readonly Example[]) {
@@ -47,11 +48,11 @@ function takeTurns<Item>(lists: readonly (readonly Item[])[]) {
 }
 
 export function createCompanySearchActivities({ checkSite, database, now, treg }: SearchContext) {
-  async function checkExample(
+  function describeExample(
     { source, branch }: Example,
     query: CompanyQuery,
-  ): Promise<FoundCompany[]> {
-    const check = await checkSite(source.domain).catch(() => createUnread(now()));
+    check: SiteCheck,
+  ): FoundCompany[] {
     const verdict = judgeCompany(source, check, {
       query: { ...query, without: [], contact: 'any' },
       searched: branch.technologies,
@@ -70,6 +71,25 @@ export function createCompanySearchActivities({ checkSite, database, now, treg }
         hasEmail: email !== null,
         hasPhone: phone !== null,
       },
+    ];
+  }
+
+  async function checkExamples(examples: readonly Example[], query: CompanyQuery) {
+    const checked = new Map<string, FoundCompany[]>();
+    const safeCheck: CheckSite = (domain) => checkSite(domain).catch(() => createUnread(now()));
+    const left = await checkInPace(
+      examples.map((example) => ({ example, domain: example.source.domain, network: null })),
+      {
+        ...{ atOnce: checksAtOnce, checkSite: safeCheck, endsAt: Date.now() + checkingMs },
+        onAnswer: ({ domain, example }, check) => {
+          checked.set(domain, describeExample(example, query, check));
+        },
+      },
+    );
+    const unread = createUnread(now());
+    return [
+      ...examples.flatMap(({ source }) => checked.get(source.domain) ?? []),
+      ...left.flatMap(({ website }) => describeExample(website.example, query, unread)),
     ];
   }
 
@@ -111,21 +131,18 @@ export function createCompanySearchActivities({ checkSite, database, now, treg }
       const sum = (pages: typeof knownPages, key: 'costMicros' | 'total') =>
         pages.reduce((total, page) => total + page[key], 0);
       const matchCount = sum(knownPages, 'total');
-      const limit = createLimit(checksAtOnce);
       const examples = removeRepeated(takeTurns(paidPages.map((page) => page.examples))).slice(
         0,
         mostExamples,
       );
-      const checked = await Promise.all(
-        examples.map((example) => limit(() => checkExample(example, query))),
-      );
+      const companies = await checkExamples(examples, query);
       await saveCompanyCount(database, {
         ...reference,
         searchId,
         matchCount,
         unknownCountryCount: Math.max(0, sum(allPages, 'total') - matchCount),
         isExact: isExactCount(branches),
-        companies: checked.flat(),
+        companies,
         costMicros: sum(paidPages, 'costMicros'),
       });
     },

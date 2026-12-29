@@ -1,33 +1,9 @@
-import { lookup } from 'node:dns/promises';
-import { createSiteCheck, readUserAgent } from '@swift-wing/connections';
-import { purgeSignals, purgeSiteChecks } from '@swift-wing/database';
-import { createSampleSiteCheck } from '@swift-wing/enrichment/fake-treg';
-import type { CheckSite } from '@swift-wing/shared';
-import type { FindHost } from '../signals/check-in-turn.ts';
+import { purgeSignals, purgeSiteChecks, purgeSiteNetworks } from '@swift-wing/database';
 import { createCheckWebsites } from '../signals/check-websites.ts';
 import { createRecordVisits } from '../signals/record-visits.ts';
-import type { AreaContext, CreateAreaActivities, Job } from './area-activities.ts';
-
-export type SignalTools = { checkSite?: CheckSite; findHost?: FindHost };
+import type { AreaActivities, AreaContext, Job } from './area-activities.ts';
 
 const dayMs = 24 * 60 * 60 * 1000;
-
-async function findAddress(domain: string) {
-  try {
-    return (await lookup(domain)).address;
-  } catch {
-    return domain;
-  }
-}
-
-function openWebsites({ dataSource, environment, now }: AreaContext): Required<SignalTools> {
-  return dataSource.mode === 'sample'
-    ? { checkSite: createSampleSiteCheck(now), findHost: (domain) => Promise.resolve(domain) }
-    : {
-        checkSite: createSiteCheck({ now, userAgent: readUserAgent(environment['APP_URL']) }),
-        findHost: findAddress,
-      };
-}
 
 function createPurge({ database, now }: AreaContext): Record<string, Job> {
   const daysAgo = (days: number) => new Date(now().getTime() - days * dayMs);
@@ -37,16 +13,17 @@ function createPurge({ database, now }: AreaContext): Record<string, Job> {
     },
     async purgeSiteChecks() {
       await purgeSiteChecks(database, { checksBefore: daysAgo(30), changesBefore: daysAgo(90) });
+      await purgeSiteNetworks(database, { before: daysAgo(30) });
     },
   };
 }
 
-export function createSignalsArea(tools: SignalTools = {}): CreateAreaActivities {
-  return (context) => ({
+export function createSignalsActivities(context: AreaContext): AreaActivities {
+  return {
     maintenance: {
       recordVisits: createRecordVisits(context),
-      checkWebsites: createCheckWebsites({ ...context, ...openWebsites(context), ...tools }),
+      checkWebsites: createCheckWebsites(context),
     },
     purge: createPurge(context),
-  });
+  };
 }

@@ -34,6 +34,7 @@ export async function openListApi({ longestWaitMs = 1000 } = {}) {
   const options: ListRouteOptions & { longestWaitMs: number } = {
     database,
     longestWaitMs,
+    storeSeconds: 2,
     requireWorkspace: ({ headers }) => Promise.resolve(String(headers['x-workspace'])),
     signalWithStart: async (_workflow, { workflowId }) => {
       signals.push(workflowId);

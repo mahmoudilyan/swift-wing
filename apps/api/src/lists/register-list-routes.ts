@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   addLeadsToDoNotContact,
+  cancelListBuild,
   createEmptyList,
   createLeadList,
   deleteList,
@@ -19,6 +20,7 @@ import {
   addPeopleSchema,
   createEmptyListSchema,
   createListSchema,
+  defaultStoreSeconds,
   doNotContactRequestSchema,
   listQuerySchema,
   microsPerCredit,
@@ -41,7 +43,8 @@ import { arrangeLists, describeList } from './arrange-lists.ts';
 import { requireCompanySource, requirePeopleSource } from './data-sources.ts';
 import { describeRefusal, readListId, requireList } from './refusals.ts';
 
-export type ListRouteOptions = WorkspaceRouteOptions & Pick<BackgroundWork, 'signalWithStart'>;
+export type ListRouteOptions = WorkspaceRouteOptions &
+  Pick<BackgroundWork, 'signalWithStart'> & { storeSeconds?: number | undefined };
 
 const parametersSchema = z.object({ listId: z.unknown() });
 const intoSchema = z.object({ into: z.unknown().optional() });
@@ -124,7 +127,7 @@ function createListActions({ database, signalWithStart }: ListRouteOptions) {
 
 function registerReadingRoutes(
   server: FastifyInstance,
-  { database, requireWorkspace }: ListRouteOptions,
+  { database, requireWorkspace, storeSeconds = defaultStoreSeconds }: ListRouteOptions,
 ) {
   server.get('/lists', async (request): Promise<ListPage> => {
     const query = listQuerySchema.parse(request.query);
@@ -168,6 +171,7 @@ function registerReadingRoutes(
       ...facts,
       creditsLeft:
         leftMicros === null ? null : Math.max(0, Math.floor(leftMicros / microsPerCredit)),
+      storeSeconds,
       into: destination,
     };
   });
@@ -199,6 +203,14 @@ export function registerListRoutes(server: FastifyInstance, options: ListRouteOp
     const id = await actions.addCompanies(await requireWorkspace(request), { listId }, companies);
     reply.code(201);
     return { id };
+  });
+
+  server.post('/lists/:listId/stop-adding', async (request, reply) => {
+    const sheetId = readListId(parametersSchema.parse(request.params).listId);
+    const workspaceId = await requireWorkspace(request);
+    const isStopped = await cancelListBuild(database, { workspaceId, sheetId });
+    requireList(isStopped ? { id: sheetId } : undefined);
+    return reply.code(204).send();
   });
 
   server.get('/lists/:listId/uses', async (request): Promise<ListUses> => {

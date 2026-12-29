@@ -305,3 +305,23 @@ test('remembers who may not be contacted', async () => {
   const stranger = await openWorkspace();
   expect(await stranger.send('POST', '/do-not-contact', { listId, leadIds })).toEqual(missing);
 });
+
+test('stops filling a list at once and gives the reserved credits back', async () => {
+  const workspace = await openWorkspace(1_000_000);
+  const sheetId = await create(workspace, describeSearch());
+  const list = { workspaceId: workspace.workspaceId, sheetId };
+  expect(await findListBuild(database, list)).toMatchObject({ status: 'running' });
+
+  const other = await openWorkspace();
+  expect(await other.send('POST', `/lists/${sheetId}/stop-adding`)).toMatchObject(missing);
+  expect(await findListBuild(database, list)).toMatchObject({ status: 'running' });
+
+  for (let round = 0; round < 2; round += 1) {
+    expect(await workspace.send('POST', `/lists/${sheetId}/stop-adding`)).toMatchObject({
+      status: 204,
+    });
+    expect(await findListBuild(database, list)).toMatchObject({ status: 'cancelled' });
+    const { creditsLeft } = await workspace.read(listBuilderSchema, 'GET', '/lists/builder');
+    expect(creditsLeft).toBe(1000);
+  }
+});

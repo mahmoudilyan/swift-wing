@@ -18,7 +18,7 @@ const databaseTests = [
   'apps/api/src/workspaces/**/*.test.ts',
   'apps/api/src/tenant-separation.test.ts',
   'packages/workflows/src/runs/**/*.test.ts',
-  'apps/worker/src/{hide-activity-values,main}.test.ts',
+  'apps/worker/src/{create-check-site,hide-activity-values,main}.test.ts',
   'packages/workflows/src/{lead-index,list-build,people-search}.test.ts',
   'packages/workflows/src/areas/{lists,sites}-activities.test.ts',
   'packages/workflows/src/companies/{add-companies,company-search}.test.ts',

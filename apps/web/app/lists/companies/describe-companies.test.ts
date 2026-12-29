@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import {
   chooseExamples,
   countMatch,
+  describeCheckTime,
   describeMatchCount,
   describeNobody,
   describeNumber,
@@ -123,4 +124,18 @@ test('asks for no more companies than match, fit and can be paid', () => {
   expect(findAmountProblem(50_001, { total: { ...total, count: 90_000 }, creditsLeft: null })).toBe(
     'Add at most 50,000 companies at a time.',
   );
+});
+
+test('says before anything is paid how long the checks take', () => {
+  const words = (amount: number | null, storeSeconds = 2, technologies = query.technologies) =>
+    describeCheckTime({ ...query, technologies }, { amount, storeSeconds })?.split(', or')[0];
+
+  expect(words(10)).toBe('Takes about a minute');
+  expect(words(500)).toBe('Takes about 21 minutes');
+  expect(words(500, 10)).toBe('Takes about 2 hours');
+  expect(words(500, 2, ['shopify'])).toBe('Takes about 21 minutes');
+  expect(words(5000, 2, ['woocommerce'])).toBe('Takes about 10 minutes');
+  expect(words(50_000, 10)).toBe('Takes about 7 days');
+  expect(words(null)).toBeUndefined();
+  expect(describeCheckTime(null, { amount: 5, storeSeconds: 2 })).toBeUndefined();
 });

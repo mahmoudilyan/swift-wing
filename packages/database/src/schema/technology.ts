@@ -1,5 +1,5 @@
 import { websiteStates } from '@swift-wing/shared';
-import type { CompanyQuery, FoundCompany } from '@swift-wing/shared';
+import type { CompanyQuery, FoundCompany, TechnologySlug } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -86,6 +86,8 @@ export const siteChecks = pgTable(
       .default(sql`'{}'::text[]`),
     whatsapp: text(),
     instagram: text(),
+    technologies: text().array().$type<TechnologySlug[]>(),
+    missingTechnologies: text().array().$type<TechnologySlug[]>(),
     round: uuid(),
     checkedAt: instant(),
     firstSucceededAt: instant(),
@@ -100,6 +102,21 @@ export const siteChecks = pgTable(
     check('site_checks_domain', sql`char_length(${t.domain}) between 1 and 253`),
     check('site_checks_state', sql`(${t.state} is null) = (${t.checkedAt} is null)`),
     check('site_checks_success', sql`(${t.firstSucceededAt} is null) = (${t.succeededAt} is null)`),
+  ],
+);
+
+export const siteNetworks = pgTable(
+  'site_networks',
+  {
+    network: text().primaryKey(),
+    nextVisitAt: instant().notNull(),
+    pausedUntil: instant(),
+    pauseCount: integer().notNull().default(0),
+    goodCount: integer().notNull().default(0),
+  },
+  (t) => [
+    index().on(t.nextVisitAt),
+    check('site_networks_counts', sql`${t.pauseCount} >= 0 and ${t.goodCount} >= 0`),
   ],
 );
 

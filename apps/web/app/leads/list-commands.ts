@@ -32,6 +32,7 @@ export const listCommandSchema = z.discriminatedUnion('intent', [
   newEnrichmentColumnSchema.extend({ intent: z.literal('add-column') }),
   estimateRequestSchema.extend({ intent: z.literal('estimate'), columnId }),
   newRunSchema.extend({ intent: z.literal('start-run'), columnId }),
+  z.object({ intent: z.literal('stop-adding') }),
 ]);
 
 export type ListCommand = z.input<typeof listCommandSchema>;
@@ -48,6 +49,7 @@ const answerSchemas = {
   'add-column': createdColumnSchema,
   estimate: runEstimateSchema,
   'start-run': startedRunSchema,
+  'stop-adding': nothing,
 } as const satisfies Record<ListCommand['intent'], z.ZodType>;
 
 export type ListIntent = keyof typeof answerSchemas;

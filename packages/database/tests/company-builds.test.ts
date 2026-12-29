@@ -3,12 +3,14 @@ import { expect, test } from 'vitest';
 import {
   addLeadsToDoNotContact,
   addToDoNotContact,
+  cancelListBuild,
   countReadablePages,
   deleteList,
   findListBuild,
   leaveOutCompanies,
   readListBuild,
-  saveCompanyPage,
+  saveCheckedCompanies,
+  saveFoundCompanies,
   startListBuild,
   stopListBuild,
 } from '../src/index.ts';
@@ -19,7 +21,10 @@ import {
   describeCompanies,
   describeCompany,
   describeCompanyBuild,
+  describeSource,
+  describeUsable,
   saveCompanies,
+  saveFound,
   startCompanyBuild,
 } from './company-build.ts';
 import { createLeadList, createWorkspace, listRowsByField } from './lead-list.ts';
@@ -77,17 +82,21 @@ test('fills a list with stores, and charges two credits for each one it added', 
 test('tells what it left out, page by page', async () => {
   const workspaceId = await createWorkspace(database);
   const { buildId, listId } = await startCompanyBuild(database, { workspaceId, companyCount: 50 });
-  const counts = {
-    checkedCount: 10,
-    goneCount: 3,
-    outsideCount: 2,
-    knownCount: 1,
-    unfitCount: 4,
-  };
   const unread = describeCompany(3, { checkedOn: null, countryCode: null, email: null });
+  const kinds = ['gone', 'gone', 'outside', 'unfit', 'changed', 'unchecked'] as const;
+  const lost = kinds.map((kind, index) => ({
+    ...{ kind, network: null },
+    domain: `lost-${String(index)}.example`,
+  }));
+  const counts = { outsideCount: 2, knownCount: 1 };
 
-  await saveCompanies(database, buildId, [...describeCompanies(1, 2), unread], { counts });
-  await saveCompanies(database, buildId, describeCompanies(1, 2), { counts, isLast: true });
+  const domains = [1, 2, 3].map((number) => `shop-${String(number)}.example`);
+  await saveFound(database, buildId, [...domains, ...lost.map(({ domain }) => domain)], counts);
+  await saveCheckedCompanies(database, {
+    ...{ buildId, at: new Date(), left: [], waiting: null },
+    results: [...lost, ...describeUsable([unread, ...describeCompanies(1, 2)])],
+  });
+  await saveCompanies(database, buildId, describeCompanies(1, 2), { ...counts, isLast: true });
 
   const build = await findListBuild(database, { workspaceId, sheetId: listId });
   expect(Date.parse(build?.finishedAt ?? '')).not.toBeNaN();
@@ -97,12 +106,15 @@ test('tells what it left out, page by page', async () => {
     requestedCount: 50,
     finishedAt: build?.finishedAt,
     companies: {
-      checkedCount: 20,
-      goneCount: 6,
-      outsideCount: 4,
+      checkedCount: 10,
+      goneCount: 2,
+      outsideCount: 5,
       knownCount: 4,
-      unfitCount: 8,
+      unfitCount: 1,
       unconfirmedCount: 1,
+      changedCount: 1,
+      uncheckedCount: 1,
+      waiting: null,
     },
   });
   expect((await listRowsByField(database, listId))[2]).toEqual({
@@ -115,28 +127,31 @@ test('tells what it left out, page by page', async () => {
   });
 });
 
-test('saves a page once, however many at a time it is sent', async () => {
+test('saves a page and its checks once, however many at a time they are sent', async () => {
   const workspaceId = await createWorkspace(database);
   const { buildId, listId } = await startCompanyBuild(database, { workspaceId });
+  const companies = describeCompanies(1, 10);
   const page = {
-    buildId,
-    branch: 0,
-    page: 1,
-    branchCount: 1,
-    companies: describeCompanies(1, 10),
-    counts: { checkedCount: 10, goneCount: 0, outsideCount: 0, knownCount: 0, unfitCount: 0 },
-    cursor: 'next',
-    costMicros: 24_000,
-    isLast: false,
+    ...{ buildId, branch: 0, page: 1, isLast: false },
+    companies: companies.map(({ domain }) => describeSource(domain)),
+    ...{ outsideCount: 1, knownCount: 0, cursor: 'next', costMicros: 24_000 },
+  };
+  const checked = {
+    ...{ buildId, at: new Date(), left: [], waiting: null },
+    results: describeUsable(companies),
   };
 
-  await Promise.all([1, 2, 3, 4].map(() => saveCompanyPage(database, page)));
+  await Promise.all([1, 2, 3, 4].map(() => saveFoundCompanies(database, page)));
+  await Promise.all([1, 2, 3, 4].map(() => saveCheckedCompanies(database, checked)));
 
   expect(await listDomains(listId)).toHaveLength(10);
   expect(await readBuildMoney(database, workspaceId, buildId)).toMatchObject({
     build: [20_000, 180_000],
     month: [20_000, 180_000],
   });
+  expect(
+    (await findListBuild(database, { workspaceId, sheetId: listId }))?.companies,
+  ).toMatchObject({ checkedCount: 10, knownCount: 0, outsideCount: 1 });
 });
 
 test('keeps stores on one platform apart, and one store with two addresses together', async () => {
@@ -308,12 +323,120 @@ test('gives the credits back when the list is deleted while a page is saved', as
 
 test('stops reading when too little of what it reads can be used', async () => {
   const workspaceId = await createWorkspace(database);
-  const { buildId } = await startCompanyBuild(database, { workspaceId, companyCount: 1 });
-  const mostPages = countReadablePages(1);
-  expect(mostPages).toBe(11);
-  for (let page = 1; page < mostPages; page += 1) {
+  const { buildId, listId } = await startCompanyBuild(database, {
+    ...{ workspaceId, companyCount: 5000 },
+  });
+  for (let page = 1; page < 10; page += 1) {
     expect(await saveCompanies(database, buildId, [])).toBe('running');
   }
   expect(await saveCompanies(database, buildId, [])).toBe('finished');
-  expect(countReadablePages(50_000)).toBe(2510);
+  expect(await listDomains(listId)).toEqual([]);
+});
+
+test.each([
+  [{ requestedCount: 1, addedCount: 0, knownCount: 0 }, 10],
+  [{ requestedCount: 1, addedCount: 0, knownCount: 100 }, 11],
+  [{ requestedCount: 1000, addedCount: 20, knownCount: 0 }, 11],
+  [{ requestedCount: 1000, addedCount: 900, knownCount: 0 }, 55],
+  [{ requestedCount: 1000, addedCount: 0, knownCount: 12_000 }, 60],
+])('reads as many pages as %j is worth', (build, pages) => {
+  expect(countReadablePages(build)).toBe(pages);
+});
+
+const minuteMs = 60_000;
+
+test('waits with the stores that are left, and ends after a day of refusals', async () => {
+  const workspaceId = await createWorkspace(database);
+  const { buildId, listId } = await startCompanyBuild(database, { workspaceId });
+  const startedAt = new Date();
+  const later = (minutes: number) => new Date(startedAt.getTime() + minutes * minuteMs);
+  const companies = describeCompanies(1, 3);
+  await saveFound(
+    database,
+    buildId,
+    companies.map(({ domain }) => domain),
+    { isLast: true },
+  );
+  const left = [2, 3].map((number) => ({
+    ...{ domain: `shop-${String(number)}.example`, network: 'salla' },
+    refusals: number === 2 ? 1 : 0,
+  }));
+  const save = (minutes: number, results = describeUsable([])) =>
+    saveCheckedCompanies(database, {
+      ...{ buildId, results, left, at: later(minutes) },
+      waiting: { network: 'salla', until: later(minutes + 60) },
+    });
+
+  expect(await save(0, describeUsable(companies.slice(0, 1)))).toBe('running');
+  const waiting = await findListBuild(database, { workspaceId, sheetId: listId });
+  expect(waiting?.companies?.waiting).toEqual({
+    platform: 'Salla',
+    until: later(60).toISOString(),
+  });
+  const { pending } = (await readListBuild(database, buildId)) ?? {};
+  expect(pending?.map(({ company, refusals }) => [company.domain, refusals])).toEqual([
+    ['shop-3.example', 0],
+    ['shop-2.example', 1],
+  ]);
+
+  expect(await save(23 * 60)).toBe('running');
+  expect(await save(24 * 60)).toBe('finished');
+
+  const ended = await findListBuild(database, { workspaceId, sheetId: listId });
+  expect(ended?.companies).toMatchObject({ uncheckedCount: 2, checkedCount: 1, waiting: null });
+  expect(await readBuildMoney(database, workspaceId, buildId)).toEqual({
+    ...{ status: 'finished', addedCount: 1 },
+    ...{ build: [2000, 0], month: [2000, 0] },
+  });
+});
+
+test('counts the day of refusals anew once the platform answers again', async () => {
+  const workspaceId = await createWorkspace(database);
+  const { buildId } = await startCompanyBuild(database, { workspaceId });
+  const companies = describeCompanies(1, 3);
+  await saveFound(
+    database,
+    buildId,
+    companies.map(({ domain }) => domain),
+    { isLast: true },
+  );
+  const at = (hours: number) => new Date(Date.now() + hours * 60 * minuteMs);
+  const save = (hours: number, results = describeUsable([])) =>
+    saveCheckedCompanies(database, {
+      ...{ buildId, results, left: [], at: at(hours) },
+      waiting: { network: 'salla', until: at(hours + 1) },
+    });
+
+  expect(await save(0)).toBe('running');
+  expect(await save(20, describeUsable(companies.slice(0, 1)))).toBe('running');
+  expect(await save(30)).toBe('running');
+  expect(await save(44)).toBe('finished');
+});
+
+test('stops at once while it waits, and gives the credits back', async () => {
+  const workspaceId = await createWorkspace(database);
+  const { buildId, listId } = await startCompanyBuild(database, { workspaceId });
+  await saveFound(database, buildId, ['shop-1.example']);
+  await saveCheckedCompanies(database, {
+    ...{ buildId, at: new Date(), results: [], left: [] },
+    waiting: { network: 'salla', until: new Date(Date.now() + 60 * minuteMs) },
+  });
+  const list = { workspaceId, sheetId: listId };
+
+  expect(
+    await cancelListBuild(database, { ...list, workspaceId: await createWorkspace(database) }),
+  ).toBe(false);
+  expect(await cancelListBuild(database, list)).toBe(true);
+
+  expect(await readBuildMoney(database, workspaceId, buildId)).toEqual({
+    ...{ status: 'cancelled', addedCount: 0 },
+    ...{ build: [0, 0], month: [0, 0] },
+  });
+  expect(
+    await saveCheckedCompanies(database, {
+      ...{ buildId, at: new Date(), left: [], waiting: null },
+      results: describeUsable(describeCompanies(1, 1)),
+    }),
+  ).toBe('cancelled');
+  expect(await listDomains(listId)).toEqual([]);
 });

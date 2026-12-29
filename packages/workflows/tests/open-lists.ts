@@ -13,6 +13,7 @@ import { emptyLeadView } from '@swift-wing/shared';
 import type { LeadField, RuleGroup } from '@swift-wing/shared';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { bundleWorkflowCode, Worker } from '@temporalio/worker';
+import type { WorkerOptions } from '@temporalio/worker';
 import { afterAll } from 'vitest';
 import { areas } from '../src/areas/areas.ts';
 import { collectActivities } from '../src/areas/collect-activities.ts';
@@ -101,8 +102,10 @@ export async function createListWorkers(
     dataSource,
     checkSite = () => Promise.reject(new Error('No website may be read')),
     signalWithStart = createSignaler({ client, log: console.error }),
+    ...workerOptions
   }: Pick<AreaContext, 'database' | 'dataSource'> &
-    Partial<Pick<AreaContext, 'checkSite' | 'signalWithStart'>>,
+    Partial<Pick<AreaContext, 'checkSite' | 'signalWithStart'>> &
+    Pick<WorkerOptions, 'maxCachedWorkflows'>,
 ) {
   const activities = collectActivities(areas, {
     checkSite,
@@ -122,6 +125,7 @@ export async function createListWorkers(
         taskQueue,
         workflowBundle: bundle,
         activities: activities[taskQueue],
+        ...workerOptions,
       }),
     ),
   );

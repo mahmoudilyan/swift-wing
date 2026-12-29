@@ -2,7 +2,12 @@ import { CreateForm } from '../builder/create-part.tsx';
 import { PhoneCreateBar } from '../builder/phone-create.tsx';
 import type { NewListRequest } from '../builder/use-new-list.ts';
 import { formatCount, formatNumber } from '../../format-count.ts';
-import { creditsForEach, describeMatchCount, hasTooFewCredits } from './describe-companies.ts';
+import {
+  creditsForEach,
+  describeCheckTime,
+  describeMatchCount,
+  hasTooFewCredits,
+} from './describe-companies.ts';
 import type { CompanyBuilder } from './use-company-builder.ts';
 
 export type CompanyCreateProps = { builder: CompanyBuilder; request: NewListRequest };
@@ -19,7 +24,7 @@ function describeCost({ amount, facts, isReady }: CompanyBuilder) {
 }
 
 export function CompanyCreate({ builder, request }: CompanyCreateProps) {
-  const { amount, change, facts, isReady, name, shownProblems } = builder;
+  const { amount, change, facts, isReady, name, query, shownProblems } = builder;
   return (
     <CreateForm
       amount={{
@@ -43,6 +48,9 @@ export function CompanyCreate({ builder, request }: CompanyCreateProps) {
       }}
       request={request}
       sizeProblem={undefined}
+      time={
+        isReady ? describeCheckTime(query, { amount, storeSeconds: facts.storeSeconds }) : undefined
+      }
     />
   );
 }

@@ -43,6 +43,9 @@ function selectBuild(database: Pick<Database, 'select'>, buildId: string) {
       branch: listBuilds.branch,
       page: listBuilds.page,
       pagesRead: listBuilds.pagesRead,
+      knownCount: listBuilds.knownCount,
+      pending: listBuilds.pending,
+      refusedSince: listBuilds.refusedSince,
       createdAt: listBuilds.createdAt,
     })
     .from(listBuilds)
@@ -152,30 +155,27 @@ export type PeoplePageResult = {
   isLast: boolean;
 };
 
+export function readNextPage({ branch, page, pagesRead }: Build, isLast: boolean) {
+  return {
+    branch: isLast ? branch + 1 : branch,
+    page: isLast ? 1 : page + 1,
+    pagesRead: pagesRead + 1,
+  };
+}
+
 export async function chargeLeads(
   transaction: Transaction,
   build: Build,
-  {
-    total,
-    isLast,
-    ...found
-  }: { total: number; isLast: boolean } & PgUpdateSetSource<typeof listBuilds>,
+  { total, ...changes }: { total: number } & PgUpdateSetSource<typeof listBuilds>,
 ) {
   const micros = total * build.priceMicros;
   const next = {
-    branch: isLast ? build.branch + 1 : build.branch,
-    page: isLast ? 1 : build.page + 1,
-    pagesRead: build.pagesRead + 1,
+    addedCount: build.addedCount + total,
     reservedMicros: build.reservedMicros - micros,
   };
   await transaction
     .update(listBuilds)
-    .set({
-      ...found,
-      ...next,
-      addedCount: build.addedCount + total,
-      spentMicros: sql`${listBuilds.spentMicros} + ${micros}`,
-    })
+    .set({ ...changes, ...next, spentMicros: sql`${listBuilds.spentMicros} + ${micros}` })
     .where(eq(listBuilds.id, build.id));
   await settleSearchCredits(transaction, {
     workspaceId: build.workspaceId,
@@ -200,11 +200,12 @@ async function savePage(
   if (chosen.length > 0) {
     await addPeople(transaction, build, { columns, chosen, country });
   }
-  const next = await chargeLeads(transaction, build, { total: chosen.length, isLast });
+  const next = readNextPage(build, isLast);
+  const charged = await chargeLeads(transaction, build, { total: chosen.length, ...next });
   if (!isFull && next.branch < branchCount && next.pagesRead < mostPages) {
     return 'running';
   }
-  await closeBuild(transaction, next, 'finished');
+  await closeBuild(transaction, charged, 'finished');
   return 'finished';
 }
 

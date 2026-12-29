@@ -130,6 +130,16 @@ export async function releaseSiteChecks(
   }
 }
 
+export async function postponeSiteCheck(
+  database: Pick<Database, 'update'>,
+  { domain, round, until }: { domain: string; round: string; until: Date },
+): Promise<void> {
+  await database
+    .update(siteChecks)
+    .set({ claimedUntil: null, round: null, nextCheckAt: until })
+    .where(and(eq(siteChecks.round, round), eq(siteChecks.domain, domain)));
+}
+
 async function lockCheck(transaction: Transaction, { domain, round }: DomainCheck) {
   const [found] = await transaction
     .select()
@@ -230,6 +240,7 @@ export function saveSiteCheck(database: Database, checked: DomainCheck): Promise
         checkedAt: at,
         nextCheckAt: new Date(at.getTime() + checkEveryMs),
         claimedUntil: null,
+        ...(check === null ? { technologies: null } : {}),
         ...(isLive
           ? {
               countryHint: check.countryHint,

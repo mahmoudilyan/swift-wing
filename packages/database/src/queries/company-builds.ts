@@ -1,3 +1,5 @@
+import { listCompanyBranches } from '@swift-wing/enrichment';
+import type { SourceCompany } from '@swift-wing/enrichment';
 import {
   companyKeys,
   countries,
@@ -9,12 +11,13 @@ import type { CheckedCompany, CompanyTextColumn, LeadField } from '@swift-wing/s
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { leads, listBuilds } from '../schema/index.ts';
+import type { PendingCompany } from '../schema/list-build.ts';
 import { appendRows, countRows } from './append-rows.ts';
 import { closeBuild } from './build-status.ts';
 import { findDoNotContact } from './do-not-contact.ts';
 import { recordEvents } from './events.ts';
 import { indexRows, lockWorkspaceLeads } from './leads.ts';
-import { chargeLeads, lockBuild } from './list-builds.ts';
+import { chargeLeads, lockBuild, readNextPage } from './list-builds.ts';
 import type { Build, BuildStatus } from './list-builds.ts';
 import { findTextColumn, listColumns } from './list-columns.ts';
 import type { ListColumn } from './list-columns.ts';
@@ -22,7 +25,9 @@ import { refreshSheetStats } from './list-stats.ts';
 
 const pageSize = 100;
 const readForEachAsked = 5;
+const readForEachAdded = 5;
 const alwaysReadPages = 10;
+const longestRefusalMs = 24 * 60 * 60 * 1000;
 const countryNames = new Map(countries.map(({ code, name }) => [code, name]));
 
 type LeaveOutRequest = Pick<
@@ -31,24 +36,35 @@ type LeaveOutRequest = Pick<
 >;
 type Candidate = Pick<CheckedCompany, 'domain'> & Partial<Pick<CheckedCompany, 'email'>>;
 
-export type LeftOutCounts = {
-  checkedCount: number;
-  goneCount: number;
-  outsideCount: number;
-  knownCount: number;
-  unfitCount: number;
-};
-
-export type CompanyPageResult = {
+export type FoundCompanies = {
   buildId: string;
   branch: number;
   page: number;
-  branchCount: number;
-  companies: readonly CheckedCompany[];
-  counts: LeftOutCounts;
+  companies: readonly SourceCompany[];
+  outsideCount: number;
+  knownCount: number;
   cursor: string | null;
   costMicros: number;
   isLast: boolean;
+};
+
+const leftOutColumns = {
+  gone: listBuilds.goneCount,
+  outside: listBuilds.outsideCount,
+  unfit: listBuilds.unfitCount,
+  changed: listBuilds.changedCount,
+  unchecked: listBuilds.uncheckedCount,
+} as const;
+type LeftOutKind = keyof typeof leftOutColumns;
+export type CompanyResult = { domain: string; network: string | null } & (
+  { kind: LeftOutKind } | { kind: 'usable'; company: CheckedCompany }
+);
+export type CheckedCompanies = {
+  buildId: string;
+  at: Date;
+  results: readonly CompanyResult[];
+  left: readonly { domain: string; network: string | null; refusals: number }[];
+  waiting: { network: string; until: Date } | null;
 };
 
 function readKey({ domain }: Candidate) {
@@ -149,70 +165,167 @@ async function addRows(
   await refreshSheetStats(transaction, { sheetId });
 }
 
-export function countReadablePages(requestedCount: number) {
-  return alwaysReadPages + Math.ceil((requestedCount * readForEachAsked) / pageSize);
+export function countReadablePages({
+  addedCount,
+  knownCount,
+  requestedCount,
+}: Pick<Build, 'addedCount' | 'knownCount' | 'requestedCount'>) {
+  const wanted = requestedCount * readForEachAsked;
+  const worthwhile = addedCount * readForEachAdded + knownCount;
+  return alwaysReadPages + Math.ceil(Math.min(wanted, worthwhile) / pageSize);
 }
 
-async function chooseCompanies(
-  transaction: Transaction,
-  build: Build,
-  companies: readonly CheckedCompany[],
+export function hasMorePages(
+  build: Pick<
+    Build,
+    'addedCount' | 'branch' | 'knownCount' | 'pagesRead' | 'query' | 'requestedCount'
+  >,
 ) {
-  const { requestedCount, addedCount, sheetId } = build;
-  const candidates = await leaveOutCompanies(transaction, build, companies);
-  const listRoom = maximumListLeads - (await countRows(transaction, sheetId));
-  const room = Math.max(0, Math.min(requestedCount - addedCount, listRoom));
-  return {
-    chosen: candidates.slice(0, room),
-    knownCount: companies.length - candidates.length,
-    isFull: candidates.length >= room,
-  };
+  const branchCount = build.query === null ? 0 : listCompanyBranches(build.query).length;
+  return build.branch < branchCount && build.pagesRead < countReadablePages(build);
 }
 
-async function savePage(
+async function countRoom(transaction: Transaction, build: Build) {
+  const listRoom = maximumListLeads - (await countRows(transaction, build.sheetId));
+  return Math.max(0, Math.min(build.requestedCount - build.addedCount, listRoom));
+}
+
+async function closeWhenDone(
   transaction: Transaction,
   build: Build,
-  { companies, counts, cursor, costMicros, isLast, branchCount }: CompanyPageResult,
+  isFull: boolean,
 ): Promise<BuildStatus> {
-  if (build.isListDeleted) {
-    await closeBuild(transaction, build, 'cancelled');
-    return 'cancelled';
-  }
-  await lockWorkspaceLeads(transaction, build.workspaceId);
-  const { chosen, isFull, knownCount } = await chooseCompanies(transaction, build, companies);
-  await addRows(transaction, build, chosen);
-  const plus = (column: (typeof listBuilds)[keyof LeftOutCounts], added: number) =>
-    sql`${column} + ${added}`;
-  const next = await chargeLeads(transaction, build, {
-    total: chosen.length,
-    isLast,
-    cursor: isLast ? null : cursor,
-    costMicros: sql`${listBuilds.costMicros} + ${costMicros}`,
-    checkedCount: plus(listBuilds.checkedCount, counts.checkedCount),
-    goneCount: plus(listBuilds.goneCount, counts.goneCount),
-    outsideCount: plus(listBuilds.outsideCount, counts.outsideCount),
-    knownCount: plus(listBuilds.knownCount, counts.knownCount + knownCount),
-    unfitCount: plus(listBuilds.unfitCount, counts.unfitCount),
-    unconfirmedCount: sql`${listBuilds.unconfirmedCount} + ${
-      chosen.filter(({ checkedOn }) => checkedOn === null).length
-    }`,
-  });
-  const mostPages = countReadablePages(build.requestedCount);
-  if (!isFull && next.branch < branchCount && next.pagesRead < mostPages) {
+  if (!isFull && (build.pending.length > 0 || hasMorePages(build))) {
     return 'running';
   }
-  await closeBuild(transaction, next, 'finished');
+  await closeBuild(transaction, build, 'finished');
   return 'finished';
 }
 
-export function saveCompanyPage(
+async function withRunningBuild(
   database: Database,
-  found: CompanyPageResult,
+  buildId: string,
+  save: (transaction: Transaction, build: Build) => Promise<BuildStatus>,
 ): Promise<BuildStatus | undefined> {
-  return database.transaction(async (transaction): Promise<BuildStatus | undefined> => {
-    const build = await lockBuild(transaction, found.buildId);
-    const isExpected =
-      build?.status === 'running' && build.branch === found.branch && build.page === found.page;
-    return isExpected ? savePage(transaction, build, found) : build?.status;
+  return database.transaction(async (transaction) => {
+    const build = await lockBuild(transaction, buildId);
+    if (build?.status !== 'running') {
+      return build?.status;
+    }
+    if (build.isListDeleted) {
+      await closeBuild(transaction, build, 'cancelled');
+      return 'cancelled';
+    }
+    return save(transaction, build);
+  });
+}
+
+export function saveFoundCompanies(
+  database: Database,
+  found: FoundCompanies,
+): Promise<BuildStatus | undefined> {
+  return withRunningBuild(database, found.buildId, async (transaction, build) => {
+    if (build.branch !== found.branch || build.page !== found.page) {
+      return build.status;
+    }
+    const seen = new Set(build.pending.map(({ company }) => readKey(company)));
+    const fresh = found.companies.filter((company) => !seen.has(readKey(company)));
+    const branches = build.query === null ? [] : listCompanyBranches(build.query);
+    const searched = [...(branches[build.branch]?.technologies ?? [])];
+    const pending: PendingCompany[] = [
+      ...build.pending,
+      ...fresh.map((company) => ({ company, searched, network: null, refusals: 0 })),
+    ];
+    const knownCount = build.knownCount + found.knownCount;
+    const next = { ...readNextPage(build, found.isLast), pending, knownCount };
+    await transaction
+      .update(listBuilds)
+      .set({
+        ...next,
+        cursor: found.isLast ? null : found.cursor,
+        costMicros: sql`${listBuilds.costMicros} + ${found.costMicros}`,
+        outsideCount: sql`${listBuilds.outsideCount} + ${found.outsideCount}`,
+      })
+      .where(eq(listBuilds.id, build.id));
+    return closeWhenDone(transaction, { ...build, ...next }, false);
+  });
+}
+
+function keepWaiting(
+  pending: readonly PendingCompany[],
+  settled: ReadonlySet<string>,
+  left: CheckedCompanies['left'],
+) {
+  const changes = new Map(left.map(({ domain, ...change }) => [domain, change]));
+  const open = pending
+    .filter(({ company }) => !settled.has(company.domain))
+    .map((item) => ({ item, next: { ...item, ...changes.get(item.company.domain) } }));
+  const wasRefused = ({ item, next }: (typeof open)[number]) => next.refusals > item.refusals;
+  return [...open.filter((one) => !wasRefused(one)), ...open.filter(wasRefused)].map(
+    ({ next }) => next,
+  );
+}
+
+function readRefusedSince(build: Build, { at, results, waiting }: CheckedCompanies) {
+  if (waiting === null) {
+    return null;
+  }
+  const hasAnswered = results.some(({ network }) => network === waiting.network);
+  return hasAnswered ? at : (build.refusedSince ?? at);
+}
+
+function countKinds(results: readonly CompanyResult[], uncheckedCount: number) {
+  const plus = (kind: LeftOutKind, more = 0) =>
+    sql`${leftOutColumns[kind]} + ${results.filter((result) => result.kind === kind).length + more}`;
+  return {
+    checkedCount: sql`${listBuilds.checkedCount} + ${results.filter(({ kind }) => kind !== 'unchecked').length}`,
+    goneCount: plus('gone'),
+    outsideCount: plus('outside'),
+    unfitCount: plus('unfit'),
+    changedCount: plus('changed'),
+    uncheckedCount: plus('unchecked', uncheckedCount),
+  };
+}
+
+export function saveCheckedCompanies(
+  database: Database,
+  checked: CheckedCompanies,
+): Promise<BuildStatus | undefined> {
+  return withRunningBuild(database, checked.buildId, async (transaction, build) => {
+    const { at, left, waiting } = checked;
+    const places = new Map(build.pending.map(({ company }, place) => [company.domain, place]));
+    const readPlace = ({ domain }: CompanyResult) => places.get(domain) ?? -1;
+    const results = checked.results
+      .filter((result) => readPlace(result) !== -1)
+      .toSorted((first, second) => readPlace(first) - readPlace(second));
+    const usable = results.flatMap((result) => (result.kind === 'usable' ? [result.company] : []));
+    await lockWorkspaceLeads(transaction, build.workspaceId);
+    const candidates = await leaveOutCompanies(transaction, build, usable);
+    const room = await countRoom(transaction, build);
+    const chosen = candidates.slice(0, room);
+    await addRows(transaction, build, chosen);
+
+    const settled = new Set(results.map(({ domain }) => domain));
+    const open = keepWaiting(build.pending, settled, left);
+    const refusedSince = readRefusedSince(build, { ...checked, results });
+    const isGivenUp =
+      refusedSince !== null && at.getTime() - refusedSince.getTime() >= longestRefusalMs;
+    const isOver = isGivenUp || candidates.length >= room;
+    const pending = isOver ? [] : open;
+    const isWaiting = waiting !== null && pending.length > 0;
+    const knownCount = build.knownCount + usable.length - candidates.length;
+    const charged = await chargeLeads(transaction, build, {
+      total: chosen.length,
+      ...countKinds(results, isGivenUp ? open.length : 0),
+      pending,
+      refusedSince: isWaiting ? refusedSince : null,
+      waitingFor: isWaiting ? waiting.network : null,
+      waitingUntil: isWaiting ? waiting.until : null,
+      knownCount,
+      unconfirmedCount: sql`${listBuilds.unconfirmedCount} + ${
+        chosen.filter(({ checkedOn }) => checkedOn === null).length
+      }`,
+    });
+    return closeWhenDone(transaction, { ...charged, pending, knownCount }, isOver);
   });
 }

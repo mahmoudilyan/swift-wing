@@ -13,6 +13,27 @@ export type SiteCheck = {
   whatsapp: string | null;
   instagram: string | null;
   checkedAt: Date;
+  network?: string;
 };
 
-export type CheckSite = (domain: string) => Promise<SiteCheck>;
+export type SiteWait = {
+  state: 'waiting';
+  network: string;
+  waitMs: number;
+  isPaused: boolean;
+  wasRefused: boolean;
+  hasAnsweredOthers: boolean;
+};
+
+export type SiteAnswer = SiteCheck | SiteWait;
+export type CheckSite = (domain: string) => Promise<SiteAnswer>;
+
+export type PaceTurn = { isMine: true } | { isMine: false; waitMs: number; isPaused: boolean };
+export type SitePace = {
+  claim: (network: string) => Promise<PaceTurn>;
+  noteAnswer: (network: string) => Promise<void>;
+  notePause: (
+    network: string,
+    retryAfterMs: number | null,
+  ) => Promise<{ waitMs: number; hasAnsweredOthers: boolean }>;
+};

@@ -7,7 +7,7 @@ import {
 } from '@swift-wing/connections';
 import { readCompanyName } from '@swift-wing/enrichment';
 import type { SourceCompany } from '@swift-wing/enrichment';
-import { findTechnologyName } from '@swift-wing/shared';
+import { findTechnology, findTechnologyName } from '@swift-wing/shared';
 import type {
   CheckedCompany,
   CompanyContact,
@@ -17,7 +17,7 @@ import type {
 } from '@swift-wing/shared';
 
 export type Verdict =
-  { kind: 'gone' | 'outside' | 'unfit' } | { kind: 'usable'; company: CheckedCompany };
+  { kind: 'changed' | 'gone' | 'outside' | 'unfit' } | { kind: 'usable'; company: CheckedCompany };
 
 type Contacts = Pick<CheckedCompany, 'email' | 'phone'>;
 
@@ -79,6 +79,22 @@ function isGone(check: SiteCheck, { technologies, match }: CompanyQuery) {
   return match === 'all' ? !technologies.every(isUsed) : !technologies.some(isUsed);
 }
 
+const isStorePlatform = (slug: TechnologySlug) => findTechnology(slug)?.category === 'store';
+
+function hasMovedAway(
+  { state, technologies: seen }: SiteCheck,
+  { technologies }: Pick<CompanyQuery, 'technologies'>,
+  searched: readonly TechnologySlug[],
+) {
+  const platforms = seen.filter(isStorePlatform);
+  return (
+    state === 'blocked' &&
+    searched.some(isStorePlatform) &&
+    platforms.length > 0 &&
+    !platforms.some((slug) => technologies.includes(slug))
+  );
+}
+
 function lacksEvery({ missingTechnologies = [] }: SiteCheck, slugs: readonly TechnologySlug[]) {
   return slugs.every((slug) => missingTechnologies.includes(slug));
 }
@@ -95,6 +111,9 @@ export function judgeCompany(
 ): Verdict {
   if (isGone(check, query)) {
     return { kind: 'gone' };
+  }
+  if (hasMovedAway(check, query, searched)) {
+    return { kind: 'changed' };
   }
   const country = findCountry(source, check);
   if (isOutside(country, query)) {

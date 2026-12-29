@@ -2,6 +2,7 @@ import {
   companyPriceMicros,
   countCompanies,
   countries,
+  estimateCheckSeconds,
   isCountedBeforeChecks,
   maximumCompaniesAdded,
   maximumListLeads,
@@ -134,6 +135,31 @@ export function describeNobody(query: CompanyQuery, { unknownCountryCount }: Com
   return query.match === 'all'
     ? 'Ask for any of these tools instead of all of them, or choose more countries.'
     : 'Choose more countries or tools, or websites that were seen longer ago.';
+}
+
+const minute = 60;
+const hour = 60 * minute;
+const day = 24 * hour;
+
+function describeSeconds(seconds: number) {
+  if (seconds < 1.5 * minute) {
+    return 'a minute';
+  }
+  const [size, noun] =
+    seconds < 1.5 * hour ? [minute, 'minute'] : seconds < 2 * day ? [hour, 'hour'] : [day, 'day'];
+  return formatCount(Math.round(seconds / size), noun);
+}
+
+export function describeCheckTime(
+  query: CompanyQuery | null,
+  { amount, storeSeconds }: { amount: number | null; storeSeconds: number },
+) {
+  if (query === null || amount === null || amount === 0) {
+    return undefined;
+  }
+  const { technologies } = query;
+  const seconds = estimateCheckSeconds({ companyCount: amount, storeSeconds, technologies });
+  return `Takes about ${describeSeconds(seconds)}, or longer while other lists are built. Each website is checked first.`;
 }
 
 type Wish = { total: CompanyCount; creditsLeft: number | null };

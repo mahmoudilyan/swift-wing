@@ -49,6 +49,7 @@ export * from './signal-contract.ts';
 export * from './signal-rules.ts';
 export * from './signal-workflow.ts';
 export * from './site-check.ts';
+export * from './store-pace.ts';
 export * from './site-contract.ts';
 export * from './site-script.ts';
 export * from './technology-catalog.ts';

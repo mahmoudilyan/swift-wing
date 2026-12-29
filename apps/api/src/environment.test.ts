@@ -12,6 +12,7 @@ test('uses local defaults', () => {
     ...required,
     HOST: '127.0.0.1',
     PORT: 3001,
+    STORE_PACE_SECONDS: 2,
     TEMPORAL_ADDRESS: '127.0.0.1:7233',
     TEMPORAL_NAMESPACE: 'default',
   });
