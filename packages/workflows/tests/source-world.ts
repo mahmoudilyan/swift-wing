@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import {
+  answerWaitingHits,
   createTrackedSignal,
   deleteTrackedSignal,
   indexWorkspaceChanges,
+  listWaitingHits,
+  listWaitingWorkspaces,
   readSignalFeed,
 } from '@swift-wing/database';
 import { createFakeTreg } from '@swift-wing/enrichment/fake-treg';
 import type { ScriptedAnswer } from '@swift-wing/enrichment/fake-treg';
 import { createTregClient } from '@swift-wing/enrichment/treg';
+import { hubspotCompaniesScope } from '@swift-wing/shared';
 import type { LeadField, SignalSettings } from '@swift-wing/shared';
 import { onTestFinished } from 'vitest';
 import { z } from 'zod';
@@ -18,11 +22,17 @@ import { createWorkspace, importList } from './open-lists.ts';
 import type { openDatabase } from './open-lists.ts';
 
 export type Database = Awaited<ReturnType<typeof openDatabase>>;
+export type Rules = {
+  mostPerDay?: number;
+  restDays?: number;
+  creditsPerMonth?: number;
+  leaveOutCustomers?: boolean;
+};
 type Watch = {
   fields: readonly LeadField[];
   rows: readonly (readonly string[])[];
   describe: (sheetId: string) => SignalSettings;
-  rules?: { mostPerDay?: number; restDays?: number; creditsPerMonth?: number };
+  rules?: Rules;
 };
 
 export const hourMs = 60 * 60_000;
@@ -38,6 +48,15 @@ async function readQuestion(request: Request) {
   const { pathname, searchParams } = new URL(request.url);
   const body = request.method === 'GET' ? Object.fromEntries(searchParams) : await request.json();
   return { endpoint: pathname.split('/').at(-1) ?? '', body: questionSchema.parse(body) };
+}
+
+async function connectHubspot(database: Database, workspaceId: string) {
+  await database.$client.query(
+    `insert into connections (workspace_id, platform, external_account_id, external_account_name,
+       external_user_id, scopes, access_token, connected_by)
+     values ($1, 'hubspot', 'acme', 'Acme', 'user', $2, 'ciphertext', 'user_1')`,
+    [workspaceId, [hubspotCompaniesScope]],
+  );
 }
 
 export function openSourceWorker(database: Database, change: Partial<AreaContext> = {}) {
@@ -77,16 +96,28 @@ export function openSourceWorker(database: Database, change: Partial<AreaContext
       clock.at = new Date(startedAt + ms);
       await maintenance?.[job]?.();
     },
+    saveThatNobodyIsCustomer: async () => {
+      for (const workspaceId of await listWaitingWorkspaces(database)) {
+        const waiting = await listWaitingHits(database, {
+          ...{ workspaceId, at: clock.at, isAsking: true, limit: 1000 },
+        });
+        const answers = waiting.map((hit) => ({ ...hit, isCustomer: false }));
+        await answerWaitingHits(database, { workspaceId, at: clock.at, answers });
+      }
+    },
     track: async ({ describe, fields, rows, rules }: Watch) => {
       const workspaceId = await createWorkspace(database);
+      if (rules?.leaveOutCustomers === true) {
+        await connectHubspot(database, workspaceId);
+      }
       const sheetId = await importList(database, { workspaceId, fields, rows });
       await indexWorkspaceChanges(database, { workspaceId });
       const created = await createTrackedSignal(database, {
         ...{ workspaceId, userId: 'user_1', findProblems: () => [] },
         signal: {
           ...{ requestId: randomUUID(), name: 'Signal', sheetId, creditsPerMonth: 100 },
-          ...{ restDays: 0, mostPerDay: 50, leaveOutSheetIds: [], leaveOutCustomers: false },
-          ...rules,
+          ...{ restDays: 0, mostPerDay: 50, leaveOutSheetIds: [] },
+          ...{ leaveOutCustomers: false, ...rules },
           settings: describe(sheetId),
           actions: [{ type: 'find_email' }],
         },

@@ -325,6 +325,26 @@ test('lists the signals that may be checked now', async () => {
   expect(left).not.toContain(broke);
 });
 
+test('checks no signal whose hits that wait for HubSpot need all it has left', async () => {
+  const rich = await openPlace(null);
+  const poor = await openPlace(1999);
+  const asking = { leaveOutCustomers: true, creditsPerMonth: 2 };
+  const full = await watch(rich, asking);
+  const half = await watch(rich, asking);
+  const broke = await watch(poor, asking);
+  await find({ workspaceId: rich.workspaceId, signalId: full });
+  await find({ workspaceId: rich.workspaceId, signalId: full });
+  await find({ workspaceId: rich.workspaceId, signalId: half });
+  await find({ workspaceId: poor.workspaceId, signalId: broke });
+  for (const at of [start, nextMonth]) {
+    const checkable = await listCheckableSignals(database, { kind: 'job_posted', at });
+    const found = checkable.map(({ signalId }) => signalId);
+    expect(found).toContain(half);
+    expect(found).not.toContain(full);
+    expect(found).not.toContain(broke);
+  }
+});
+
 test('a free signal may be checked without credits', async () => {
   const { workspaceId, sheetId } = await openPlace(0);
   const siteId = await createSite(database, workspaceId);

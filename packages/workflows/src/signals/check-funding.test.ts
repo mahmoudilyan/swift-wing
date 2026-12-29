@@ -51,7 +51,7 @@ test('a round in the news that the second source confirms is one signal for each
     ...{ source: 'news', held: null },
     facts: {
       ...{ kind: 'funding_raised', round: 'Series B', amount: 25_000_000 },
-      ...{ investors: ['Mubadala'], link: 'https://press.example/round' },
+      ...{ investors: ['Mubadala'], link: 'https://press.example/sarwa-raises' },
       announcedOn: worker.dateAfter(published).toISOString().slice(0, 10),
     },
   };
@@ -177,6 +177,24 @@ test('does not pay for a round that no signal could take', async () => {
   const listHits = await worker.watch({ companies: [{ domain }] });
   expect(await listHits()).toEqual([]);
   await worker.confirmAfter(2 * dayMs);
+  expect(worker.questions(roundSearch)).toHaveLength(1);
+});
+
+test.each([
+  ['fills its month', 'waits.example', { creditsPerMonth: 10 }],
+  ['makes its company rest', 'rests.example', { restDays: 30 }],
+])('does not pay for a round while one that waits for HubSpot %s', async (_, domain, rules) => {
+  const worker = openFundingWorker(database);
+  const listHits = await worker.watch({
+    ...{ companies: [{ domain }], leaveOutCustomers: true, ...rules },
+  });
+  worker.answerNews(worker.news(hourMs, headline));
+  worker.answerRounds(domain, { happenedAfter: hourMs });
+  await worker.checkAfter(2 * hourMs);
+  expect(await listHits()).toMatchObject([{ held: 'waiting_for_hubspot' }]);
+
+  worker.answerNews(worker.news(7 * dayMs, 'Sarwa raises $90 million in Series C'));
+  await worker.checkAfter(8 * dayMs);
   expect(worker.questions(roundSearch)).toHaveLength(1);
 });
 

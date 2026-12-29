@@ -130,7 +130,7 @@ test('one post that cannot be saved does not hold back the others', async () => 
   const worker = openHiringWorker(database);
   const listHits = await worker.watch({ domains: ['noor.example'] });
   worker.answerJobs([
-    worker.job(3 * hourMs, { first_ingested: '+200000-01-01T00:00:00.000Z' }),
+    worker.job(3 * hourMs, { first_ingested: '9999-12-31T23:59:59-14:00' }),
     worker.job(3 * hourMs, { job_title: 'Buyer &#xD800;' }),
   ]);
   await worker.checkAfter(dayMs);
@@ -184,6 +184,31 @@ test('stops as soon as the day is full, also when only repeated posts are left',
   expect(worker.logged).toEqual([]);
 });
 
+test('buys no more posts while those that wait for HubSpot fill the day', async () => {
+  const worker = openHiringWorker(database);
+  const listHits = await worker.watch({
+    ...{ domains: ['noor.example'], mostPerDay: 2, leaveOutCustomers: true },
+  });
+  const listJobs = (ms: number) =>
+    ['Buyer A', 'Buyer B', 'Buyer C'].map((job_title) => worker.job(ms, { job_title }));
+  worker.answerJobs(listJobs(3 * hourMs), 'next');
+  await worker.checkAfter(dayMs);
+  const readHolds = async () => (await listHits()).map(({ held }) => held).toSorted();
+  const waiting = 'waiting_for_hubspot';
+  expect(await readHolds()).toEqual([waiting, waiting, waiting]);
+
+  worker.answerJobs(listJobs(8 * dayMs), 'next');
+  await worker.checkAfter(2 * dayMs + minuteMs);
+  await worker.checkAfter(3 * dayMs + 2 * minuteMs);
+  expect(worker.questions()).toHaveLength(1);
+  expect(worker.logged).toEqual([]);
+
+  await worker.saveThatNobodyIsCustomer();
+  expect(await readHolds()).toEqual(['daily_limit', null, null]);
+  await worker.checkAfter(4 * dayMs + 3 * minuteMs);
+  expect(worker.questions()).toHaveLength(2);
+});
+
 test('asks nothing about the next companies once the day is full', async () => {
   const worker = openHiringWorker(database);
   const domains = Array.from({ length: 130 }, (_, index) => `full${String(100 + index)}.example`);
@@ -206,7 +231,7 @@ test('drops a company that began to rest, and never asks about no company', asyn
     ['noor.example', 'oud.example'],
     ['oud.example'],
   ]);
-  expect(questions[1]?.['ingested_after']).toBe(worker.job(3 * hourMs).first_ingested);
+  expect(questions[1]?.['ingested_after']).toBe(worker.dateAfter(3 * hourMs).toISOString());
   expect(questions[1]).not.toHaveProperty('cursor');
 });
 
@@ -285,6 +310,9 @@ test('reads only the last week after a long stop', async () => {
 
 test('checks nothing without a data source', () => {
   const { maintenance } = createSignalsActivities(createAreaContext());
-  const paid = ['checkJobPosts', 'checkCareersPages', 'checkFundingNews', 'confirmFunding'];
-  expect(Object.keys(maintenance ?? {}).filter((job) => paid.includes(job))).toEqual([]);
+  const jobs = Object.keys(maintenance ?? {});
+  expect(jobs).toContain('checkWebsites');
+  for (const job of ['checkJobPosts', 'checkCareersPages', 'checkFundingNews', 'confirmFunding']) {
+    expect(jobs).not.toContain(job);
+  }
 });

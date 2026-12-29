@@ -1,11 +1,12 @@
 import { monthAfter, signalPriceMicros, toMicros } from '@swift-wing/shared';
 import type { SignalHoldReason, SignalKind, SignalSettings } from '@swift-wing/shared';
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { sheets, signalHits, trackedSignals, workspaces } from '../schema/index.ts';
 import { fitsAllowance, listCredits, lockCredits, spendSignalCredits } from './credits.ts';
 import type { Credits } from './credits.ts';
+import { isOneOf } from './id-lists.ts';
 import { monthStart, usageMonth } from './usage.ts';
 
 type Reader = Pick<Database, 'select'>;
@@ -47,18 +48,35 @@ async function sumSignalPrices(
   return new Map(rows.map(({ signalId, micros }) => [signalId, micros]));
 }
 
+export async function countWaiting(
+  database: Reader,
+  signalIds: readonly string[],
+): Promise<Map<string, number>> {
+  const rows = await database
+    .select({ signalId: signalHits.signalId, waiting: count() })
+    .from(signalHits)
+    .where(and(isOneOf(signalHits.signalId, signalIds), isNotNull(signalHits.waitingSince)))
+    .groupBy(signalHits.signalId);
+  return new Map(rows.map(({ signalId, waiting }) => [signalId, waiting]));
+}
+
 function findStop(
   { creditsPerMonth, kind }: Pick<Signal, 'creditsPerMonth' | 'kind'>,
-  { credits, spentMicros }: { credits: Credits | undefined; spentMicros: number },
+  {
+    credits,
+    spentMicros,
+    waiting = 0,
+  }: { credits: Credits | undefined; spentMicros: number; waiting?: number | undefined },
 ): Extract<SignalHoldReason, 'monthly_limit' | 'no_credits'> | null {
   const priceMicros = signalPriceMicros[kind];
   if (priceMicros === 0) {
     return null;
   }
-  if (spentMicros + priceMicros > toMicros(creditsPerMonth ?? 0)) {
+  const neededMicros = priceMicros * (waiting + 1);
+  if (spentMicros + neededMicros > toMicros(creditsPerMonth ?? 0)) {
     return 'monthly_limit';
   }
-  return credits !== undefined && fitsAllowance(credits, priceMicros) ? null : 'no_credits';
+  return credits !== undefined && fitsAllowance(credits, neededMicros) ? null : 'no_credits';
 }
 
 export async function lockSignalCredits(
@@ -133,12 +151,19 @@ export async function countAffordable(
 
 export async function createStopReader(
   database: Reader,
-  { signals, at }: { signals: readonly Signal[]; at: Date },
+  {
+    signals,
+    at,
+    waiting,
+  }: { signals: readonly Signal[]; at: Date; waiting?: ReadonlyMap<string, number> },
 ) {
   const { credits, spent } = await readMoney(database, { signals, at });
   return (signal: Signal) => {
     const spentMicros = spent.get(signal.id) ?? 0;
-    const reason = findStop(signal, { credits: credits.get(signal.workspaceId), spentMicros });
+    const reason = findStop(signal, {
+      ...{ credits: credits.get(signal.workspaceId), spentMicros },
+      waiting: waiting?.get(signal.id),
+    });
     return { reason, spentMicros };
   };
 }
@@ -164,7 +189,11 @@ export async function listCheckableSignals(
     )
     .orderBy(asc(trackedSignals.id));
   const signals = found.map(({ signal }) => signal);
-  const readStop = await createStopReader(database, { signals, at });
+  const waiting = await countWaiting(
+    database,
+    signals.map(({ id }) => id),
+  );
+  const readStop = await createStopReader(database, { signals, at, waiting });
   return signals.flatMap((signal) => {
     const { enabledSince, id: signalId, settings, sheetId, workspaceId } = signal;
     return enabledSince === null || readStop(signal).reason !== null

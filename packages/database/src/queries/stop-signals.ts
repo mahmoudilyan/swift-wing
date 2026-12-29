@@ -1,21 +1,33 @@
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import { trackedSignals } from '../schema/index.ts';
 import { switchWorkflow } from './automations.ts';
+import { isOneOf } from './id-lists.ts';
 
 export async function stopSignals(
   transaction: Transaction,
   { workspaceId, which }: { workspaceId: string; which: SQL },
 ): Promise<void> {
-  const stopped = await transaction
-    .update(trackedSignals)
-    .set({ enabledSince: null, disabledAt: sql`clock_timestamp()` })
+  const running = await transaction
+    .select({ id: trackedSignals.id })
+    .from(trackedSignals)
     .where(
       and(
         which,
         eq(trackedSignals.workspaceId, workspaceId),
         isNotNull(trackedSignals.enabledSince),
+      ),
+    )
+    .orderBy(asc(trackedSignals.id))
+    .for('no key update');
+  const stopped = await transaction
+    .update(trackedSignals)
+    .set({ enabledSince: null, disabledAt: sql`clock_timestamp()` })
+    .where(
+      isOneOf(
+        trackedSignals.id,
+        running.map(({ id }) => id),
       ),
     )
     .returning({ workflowId: trackedSignals.workflowId });

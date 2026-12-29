@@ -1,5 +1,5 @@
 import { maximumWatchedCompanies } from '@swift-wing/shared';
-import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
@@ -11,7 +11,7 @@ import {
   workspaces,
 } from '../schema/index.ts';
 import { countActedToday, listLeftOutDomains } from './signal-hits.ts';
-import { countAffordable } from './signal-money.ts';
+import { countAffordable, countWaiting } from './signal-money.ts';
 import { canBeChecked } from './technology-checks.ts';
 
 type Reader = Pick<Database, '$count' | 'execute' | 'select' | 'selectDistinct'>;
@@ -71,8 +71,13 @@ async function listResting(
       and(
         eq(signalHits.signalId, signal.id),
         inArray(signalHits.companyDomain, [...domains]),
-        isNull(signalHits.holdReason),
-        gte(signalHits.createdAt, new Date(at.getTime() - signal.restDays * dayMs)),
+        or(
+          isNotNull(signalHits.waitingSince),
+          and(
+            isNull(signalHits.holdReason),
+            gte(signalHits.createdAt, new Date(at.getTime() - signal.restDays * dayMs)),
+          ),
+        ),
       ),
     );
   return found.map(({ domain }) => domain);
@@ -92,14 +97,15 @@ export async function readSignalRoom(
     return { companies: [], room: 0 };
   }
   const { leaveOutSheetIds: sheetIds, mostPerDay, workspaceId } = signal;
-  const [resting, leftOut, actedToday, affordable] = await Promise.all([
+  const [resting, leftOut, actedToday, affordable, waiting] = await Promise.all([
     listResting(database, signal, { domains, at }),
     listLeftOutDomains(database, { workspaceId, sheetIds, domains }),
     countActedToday(database, signalId, at),
     countAffordable(database, { signal, at }),
+    countWaiting(database, [signalId]),
   ]);
   return {
     companies: domains.filter((domain) => !resting.includes(domain) && !leftOut.has(domain)),
-    room: Math.max(0, Math.min(mostPerDay - actedToday, affordable)),
+    room: Math.max(0, Math.min(mostPerDay - actedToday, affordable) - (waiting.get(signalId) ?? 0)),
   };
 }

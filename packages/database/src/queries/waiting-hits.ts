@@ -1,7 +1,7 @@
 import { findCompanyDomain, readEmail } from '@swift-wing/shared';
 import { and, asc, eq, isNotNull, isNull, lte, min, not, or, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
-import { leads, signalHits, trackedSignals } from '../schema/index.ts';
+import { leads, signalHits, trackedSignals, workspaces } from '../schema/index.ts';
 import { decideAgain, lockSignal, lockSignalsInOrder } from './signal-hits.ts';
 import type { NewHit } from './signal-hits.ts';
 
@@ -18,13 +18,17 @@ export type HitAnswer = Pick<WaitingHit, 'hitId' | 'signalId'> & {
 export type AnsweredHits = { started: number; errors: unknown[] };
 
 const isWaiting = isNotNull(signalHits.waitingSince);
-const asksHubspot = sql`(${trackedSignals.leaveOutCustomers} and ${trackedSignals.enabledSince} is not null)`;
+const asksHubspot = sql`(
+  ${trackedSignals.leaveOutCustomers} and ${trackedSignals.enabledSince} is not null
+  and ${signalHits.happenedAt} >= date_trunc('milliseconds', ${trackedSignals.enabledSince})
+)`;
 
 export async function listWaitingWorkspaces(database: Pick<Database, 'select'>): Promise<string[]> {
   const found = await database
     .select({ workspaceId: signalHits.workspaceId })
     .from(signalHits)
-    .where(isWaiting)
+    .innerJoin(workspaces, eq(workspaces.id, signalHits.workspaceId))
+    .where(and(isWaiting, isNull(workspaces.deletedAt)))
     .groupBy(signalHits.workspaceId)
     .orderBy(asc(min(signalHits.waitingSince)), asc(signalHits.workspaceId));
   return found.map(({ workspaceId }) => workspaceId);
@@ -114,12 +118,16 @@ async function answerHit(
     return false;
   }
   const isThisHit = eq(signalHits.id, hitId);
-  if (signal !== undefined && askAgainAt !== undefined) {
+  if (signal?.enabledSince == null || waiting.happenedAt < signal.enabledSince) {
+    await transaction.delete(signalHits).where(isThisHit);
+    return false;
+  }
+  if (askAgainAt !== undefined) {
     await transaction.update(signalHits).set({ askAgainAt }).where(isThisHit);
     return false;
   }
   const hit = toNewHit(waiting, { isCustomer, at });
-  const settled = signal && (await decideAgain(transaction, signal, hit));
+  const settled = await decideAgain(transaction, signal, hit);
   if (settled === undefined) {
     await transaction.delete(signalHits).where(isThisHit);
     return false;

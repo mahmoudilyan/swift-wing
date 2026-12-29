@@ -36,7 +36,8 @@ What only the owner can do. [hosting.md](hosting.md) explains the technical step
 
 - [ ] Decide what the treg account may spend in a month, and set a limit and a warning at treg if it offers them.
 - [ ] Set `DEFAULT_MONTHLY_ALLOWANCE_MICROS`, the free credits of a new workspace. Everybody who signs up can spend that much of your money each month.
-- [ ] Add up what 100 free workspaces cost you in the worst case, and be fine with it.
+- [ ] Decide on `SIGNAL_DAILY_LIMIT_MICROS`, the most that the checks of all signals together may spend in a day. It is $5 unless you change it. You pay for these checks, they never use credits of a workspace, and the free credits do not limit them.
+- [ ] Add up what 100 free workspaces cost you in the worst case, add 31 times the daily limit of the signals, which is $155 at $5 a day, and be fine with it.
 
 ## Email
 
@@ -48,6 +49,9 @@ What only the owner can do. [hosting.md](hosting.md) explains the technical step
 
 - [ ] Publish terms and a privacy policy, and set `TERMS_URL` and `PRIVACY_URL`. The sign-up page mentions them only when both are set.
 - [ ] Name in the privacy policy who gets personal data: Hetzner, the backup storage, Clerk, Stripe, treg and its data sources, and the mail provider. Sign their data processing agreements.
+- [ ] Name the platforms a customer can connect there too:
+  - HubSpot, Slack, LinkedIn, Meta, Google Ads and the webhooks of a customer receive leads. HubSpot is also asked about leads by work email and website address.
+  - Calendly sends us the name, the email and the meeting of people who book, also of those who never heard of Swiftwing. The message keeps these details until it is handled, and the rest of it goes after 60 days. A signal made from it keeps the name, the email and the meeting for 365 days, and the lead stays in the list of the customer.
 - [ ] Prepare a data processing agreement for your customers, and an address for requests to see or delete data. Backups keep deleted data for up to 30 more days.
 - [ ] Ask a lawyer about the Personal Data Protection Law of Saudi Arabia before you sell there:
   - May data about people in Saudi Arabia be stored in Germany or Finland, and on which conditions?

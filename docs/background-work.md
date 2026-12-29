@@ -134,15 +134,18 @@ Calendly sends a message to `POST /webhooks/calendly/<subscription>` on the web 
 
 ### Customers in HubSpot
 
-`recordHit` runs in a transaction and holds locks, so it never calls HubSpot. A signal that leaves out customers is saved as held back with the reason `waiting_for_hubspot`, and starts nothing yet. It costs nothing while it waits, and neither the rest of a company nor the limit for a day counts it.
+`recordHit` runs in a transaction and holds locks, so it never calls HubSpot. A signal that leaves out customers is saved as held back with the reason `waiting_for_hubspot`, and starts nothing yet. It costs nothing while it waits, and `recordHit` counts it neither for the rest of a company nor for a limit, because the answer decides about these.
+
+A check that costs us money does count it. `readSignalRoom` takes the waiting signals from the room of the day and the month, and lets their companies rest. `listCheckableSignals` leaves out a signal whose waiting ones need all the credits it has left. Otherwise a signal would never be full while HubSpot is away, and buy the same amount again every day. What such a full signal does not ask about is not read later, as on any full day.
 
 - `leaveOutCustomers` reads the waiting signals without a lock, 100 for each workspace in a round, the longest waiting first. It asks HubSpot, and then decides each one in its own transaction. A customer is held back with the reason `customer`. Everybody else goes through the remaining rules, is paid for and starts its actions.
 - When HubSpot does not answer, or asks to slow down, the signals stay where they are, and the next round asks again. One account that does not answer does not hold up the others.
 - When HubSpot refuses a question, the job asks again in halves until it knows which signal is refused. That one is asked about again after an hour, by `ask_again_at`, and holds up nobody else.
 - When a signal has waited for more than an hour although HubSpot is connected, the page of tracked signals says so, with how many wait and what to do.
 - A signal that is marked as wrong while it waits stops waiting. It adds nobody, starts nothing and costs nothing.
+- What waits in a deleted workspace stays as it is, and goes on after the workspace was restored.
 - While HubSpot is disconnected, signed out or may not read companies, nothing is asked and nothing is started. The page of tracked signals says how many wait and what to do. They go on by themselves after that.
-- Switching a signal off drops what waits for it. When its choice is turned off, the waiting ones go on without a question, also while HubSpot refuses everything. Whatever still waits after 365 days is deleted like every other signal.
+- Switching a signal off drops what waits for it, also when it is on again a moment later. So does a change of what it looks for, because `recordHit` would refuse the same moment as too early. When its choice is turned off, the waiting ones go on without a question, also while HubSpot refuses everything. Whatever still waits after 365 days is deleted like every other signal.
 - The people are read by email, 100 at once, together with their companies. Companies are searched by domain. HubSpot allows five searches a second for each account, so there are about 100 domains in a search and a pause of 250 ms between two. A public mail provider never stands for a company.
 
 ### What a signal costs
@@ -151,7 +154,7 @@ A job post costs 1 credit and a funding round 10. All other signals cost nothing
 
 - `recordHit` charges in the transaction that saves the signal, and writes the price beside it. Checking costs nothing. A signal that is found again, or held back, costs nothing.
 - Each paid signal has a limit of credits a month, 100 unless changed. The months are those of the credits, in UTC. Without room under this limit, or without credits in the workspace, the signal is held back as `monthly_limit` or `no_credits`.
-- `listCheckableSignals` answers which signals of a kind may be checked now: switched on, room under the limit, credits left or no limit on them, and the list not deleted. Ask it before every check. It locks and reserves nothing, so `recordHit` decides again. A signal goes on by itself when the month changes, the limit is raised or credits are added.
+- `listCheckableSignals` answers which signals of a kind may be checked now: switched on, room under the limit, credits left or no limit on them, and the list not deleted. Signals that wait for HubSpot count as if they were paid. Ask it before every check. It locks and reserves nothing, so `recordHit` decides again. A signal goes on by itself when the month changes, the limit is raised or credits are added.
 - The price stays paid when somebody marks the signal as wrong, and when the signal is deleted.
 - `credit_months` counts what was spent on company lists and on signals apart from people from search. Migration 0016 moved what lists of companies had cost before out of the people. Lists that were already gone could not be moved and still count as people.
 
@@ -195,6 +198,7 @@ What we pay a data source for a check is our cost and never uses credits of a cu
 `checkJobPosts` asks the job source once a day for each signal. `findNewJobPosts` in `job-source-activities.ts` answers which new posts these companies have in this period, whoever the provider is. Today it is Hirebase, through treg.
 
 - A period ends two hours ago, because a new post needs up to 90 minutes until it can be found. The next period starts where the last one ended.
+- The source gives the times of its posts without a time zone. We take them as UTC, as we ask for them in UTC. That is an assumption, because the answers name no zone.
 - One question names 1 to 100 companies. A question without companies matches every post there is, so `describeJobSearch` refuses it with an error before anything is sent.
 - Titles and words are asked in quotes, so the provider never loosens them. If it says that it did anyway, nothing of the answer counts. Our own check of the company, the date and the words decides, and only whole words count.
 - "Title or text" takes two questions, because the search in the text leaves out the title. A post that both find makes one signal.
@@ -236,6 +240,7 @@ Some posts are never read. This is on purpose, and these are the cases:
 - It does not ask when no signal could take the round, because every signal that watches the company was switched on after the news, wants a larger amount, is at a limit, or lets the company rest. It looks again the next day, until the news is 30 days old.
 - `confirmRound` accepts a round only for the same website address, with a date in the last 90 days that fits the news: at most 30 days before the first article and 14 days after it. When both amounts are known, they may differ by at most 10%. A round without a date counts only when the source found it on the day of the news or later and the amount is the same. It gets the date of the news.
 - One round makes one signal for each tracked signal, also when two stories tell of it. The key is the company and the ID of the round at the source. The time of the signal is that of the first article about the round, so news from before the signal was switched on never counts. An earlier story of the last 30 days belongs to the round too, unless it names another amount or led to another round.
+- The article people can open is the first one of the second source that names the company in its address. Without one it is the article we found in the news.
 - Amounts in the Gulf currencies and the Jordanian dinar are converted at their fixed rates. An amount in any other currency is treated as not known in the headline. The amount people see always comes from the second source, in US dollars. A signal "from an amount up" leaves out rounds without a known amount.
 - A search in the news costs us $0.00014 when it finds anything, and nothing otherwise. A question to the second source costs $0.04, also when it knows nothing. Both count against `SIGNAL_DAILY_LIMIT_MICROS`, and at the limit both go on the next day. The customer pays only the 10 credits of a signal that arrives.
 - In the sample mode, each sample company raises money about every 200 days.

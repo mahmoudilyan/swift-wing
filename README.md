@@ -298,7 +298,7 @@ Under Settings, Website script, a workspace gets a line of code for its own webs
 
 ## Signals
 
-A signal watches for one thing and starts actions when it happens: a company views a page, somebody sends a form, a company in a list publishes a job post, raises money, or starts or stops using a tool. The actions are the steps of a workflow, so what they need is under [What works without other services](#what-works-without-other-services).
+A signal watches for one thing and starts actions when it happens: a company views a page, somebody sends a form, a company in a list publishes a job post, raises money, or starts or stops using a tool, or somebody books or cancels a meeting. The actions are the steps of a workflow, so what they need is under [What works without other services](#what-works-without-other-services).
 
 | Signal                       | Needs                                                                                      |
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
@@ -306,6 +306,7 @@ A signal watches for one thing and starts actions when it happens: a company vie
 | Starts or stops using a tool | A list with company domains. The worker reads each website once every 7 days, without treg |
 | Hires for a role             | A list with company domains, and `TREG_TOKEN` or the sample mode                           |
 | Raises money                 | A list with company domains, and `TREG_TOKEN` or the sample mode                           |
+| Books or cancels a meeting   | A connected Calendly account, and `APP_URL` as a public address with HTTPS                 |
 
 - A visit names a company only after somebody gave a work email, in a form or by signing in. All other visits are counted without a name. Swiftwing never guesses a company from an internet address.
 - A finished visit becomes a signal about 5 minutes after its last page.

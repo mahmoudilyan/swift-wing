@@ -30,7 +30,10 @@ const seriesC = {
     financing_type_normalized: 'series_c',
     amount: '$40 million',
     amount_normalized: 40_000_000,
-    source_urls: ['https://www.zawya.example/sarwa'],
+    source_urls: [
+      'https://times.example/banking/adfw-day-one',
+      'https://www.zawya.example/2026/sarwa-lands-40m',
+    ],
   },
   relationships: {
     company: { data: toCompany('sarwa') },
@@ -127,8 +130,12 @@ test('reads the rounds of the company with that address, with who invested', asy
     ...{ ...seriesC, id: 'round-x' },
     relationships: { ...relationships, company: { data: toCompany('other') } },
   };
+  const conference = {
+    ...{ ...seriesC, id: 'round-a' },
+    attributes: { ...attributes, source_urls: ['https://sarwa.times.example/adfw-day-one'] },
+  };
   treg.script(events, [
-    answerWith({ data: [seriesC, old, others, { id: 'x' }], included }, 40_000),
+    answerWith({ data: [seriesC, old, others, conference, { id: 'x' }], included }, 40_000),
   ]);
 
   const outcome = await client.findFundingEvents({
@@ -141,7 +148,7 @@ test('reads the rounds of the company with that address, with who invested', asy
       ...{ id: 'round-c', round: 'Series C', amount: 40_000_000, happenedOn: '2026-12-07' },
       foundAt: new Date('2026-12-07T04:00:00Z'),
       investors: ['Mubadala', '500 Global'],
-      link: 'https://www.zawya.example/sarwa',
+      link: 'https://www.zawya.example/2026/sarwa-lands-40m',
     },
     {
       ...{ id: 'round-b', round: '', amount: null, happenedOn: '2021-08-23' },
@@ -149,6 +156,7 @@ test('reads the rounds of the company with that address, with who invested', asy
       investors: [],
       link: null,
     },
+    expect.objectContaining({ id: 'round-a', link: null }),
   ]);
   const url = new URL(requests[0]?.url ?? '');
   expect(url.pathname).toBe(`/call/${events}`);

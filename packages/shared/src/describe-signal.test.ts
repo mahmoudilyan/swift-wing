@@ -44,6 +44,7 @@ test.each<[SignalFacts, string]>([
   [{ kind: 'technology_changed', technology: 'salla', change: 'started' }, 'Started using Salla'],
   [{ kind: 'technology_changed', technology: 'gone', change: 'stopped' }, 'Stopped using gone'],
   [job, 'Posted a job, Plant Manager in Riyadh'],
+  [{ ...job, place: 'Remote' }, 'Posted a job, Plant Manager, remote'],
   [{ ...job, place: '', title: 'مدير مصنع' }, 'Posted a job, \u2068مدير مصنع\u2069'],
   [round, 'Raised $40 million, Series B'],
   [{ ...round, amount: 1_250_000 }, 'Raised $1.3 million, Series B'],

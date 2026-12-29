@@ -2,15 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { CareersAnswer, SignalSettings } from '@swift-wing/shared';
 import type { AreaContext } from '../src/index.ts';
 import { answerWith, openSourceWorker } from './source-world.ts';
-import type { Database } from './source-world.ts';
+import type { Database, Rules } from './source-world.ts';
 
 type Hiring = Extract<SignalSettings, { kind: 'job_posted' }>;
-type Watch = {
+type Watch = Rules & {
   domains: readonly string[];
   words?: string[];
   lookIn?: Hiring['lookIn'];
-  mostPerDay?: number;
-  restDays?: number;
 };
 
 export const jobSearch = 'hirebase.jobs.new';
@@ -28,14 +26,15 @@ export function openHiringWorker(database: Database, change: Partial<AreaContext
     ...change,
   });
   const { asked, dateAfter, logged, runAfter, signals, track, treg } = worker;
+  const { saveThatNobodyIsCustomer } = worker;
 
   return {
-    ...{ asked, careers, logged, signals, treg, visited },
+    ...{ asked, careers, dateAfter, logged, signals, treg, visited, saveThatNobodyIsCustomer },
     questions: (endpoint = jobSearch) => worker.listQuestions(endpoint),
     checkAfter: (ms: number) => runAfter('checkJobPosts', ms),
     lookAfter: (ms: number) => runAfter('checkCareersPages', ms),
     job(ms: number, facts: Record<string, unknown> = {}) {
-      const savedAt = dateAfter(ms).toISOString();
+      const savedAt = dateAfter(ms).toISOString().replace('Z', '000');
       return {
         ...{ _id: randomUUID(), job_title: 'Senior Buyer', company_link: 'noor.example' },
         ...{ application_link: 'https://jobs.example/1', location_raw: 'Riyadh' },

@@ -2,6 +2,7 @@ export type JobText = { title: string; text: string };
 export type JobRule = { words: readonly string[]; lookIn: 'title' | 'post' };
 export type JobName = { domain: string; title: string; publishedOn: string };
 
+export const remotePlace = 'Remote';
 const dayMs = 24 * 60 * 60 * 1000;
 const daysBeforeFirstMonday = 3;
 const longestTitleKey = 200;
