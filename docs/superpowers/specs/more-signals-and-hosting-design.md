@@ -1,6 +1,6 @@
 # More signals, two integrations and hosting
 
-Status: plan, waiting for a yes. Nothing of it is built. It continues [company-lists-and-signals-design.md](company-lists-and-signals-design.md). Words are explained in [glossary.md](../../glossary.md).
+Status: approved on 2026-12-29 and being built. It continues [company-lists-and-signals-design.md](company-lists-and-signals-design.md). Words are explained in [glossary.md](../../glossary.md).
 
 ## Intent
 
@@ -36,6 +36,7 @@ Not included, and not shown in the app: G2, news, job changes, signals that come
 - [ ] The marketer chooses a list and either any round or an amount in US dollars. A round without a known amount counts only for "any round".
 - [ ] News is searched once a week for each company, in English and, for companies in Arab countries, in Arabic.
 - [ ] News alone never makes a signal. A second source has to confirm the round for the same website address, with a date in the last 90 days.
+- [ ] Only news published after the signal was switched on counts. The second source is asked once for each story, and once more after 3 days if it did not know the round yet.
 - [ ] A round makes one signal for each workspace signal, however many articles report it.
 - [ ] The signal shows the round, the amount or "Amount not known", the date, the investors that are known, and a link to the article.
 
@@ -43,6 +44,7 @@ Not included, and not shown in the app: G2, news, job changes, signals that come
 
 - [ ] An admin connects Calendly under Settings, Integrations. The page names what Swiftwing can read, and that it changes nothing there.
 - [ ] A booked meeting makes one signal with the lead and, for a work email, the company. A free mail address never becomes a company.
+- [ ] A meeting booked with a free mail address still makes a signal, with the person and without a company.
 - [ ] A cancelled meeting makes its own signal only where the marketer chose it.
 - [ ] A message without a valid signature, or older than 5 minutes, stores nothing.
 - [ ] When Calendly switched the messages off, Swiftwing switches them on again within an hour and reads the meetings that were missed.
@@ -70,7 +72,7 @@ Not included, and not shown in the app: G2, news, job changes, signals that come
 ## Story 7: three things that are wrong today
 
 - [ ] A run that was paused by a problem on our side goes on by itself once the problem is gone, as the page already says.
-- [ ] Only admins can disconnect Slack, HubSpot and ad accounts. The API refuses it for members too.
+- [ ] Only admins can disconnect Slack, HubSpot and ad accounts or put another account in their place. The API refuses it for members too. Every member can still connect one.
 - [ ] Credits spent on company lists are no longer called "New people from search".
 
 ## For every story
@@ -86,16 +88,30 @@ Not included, and not shown in the app: G2, news, job changes, signals that come
 
 **Sources.** `packages/enrichment` gets one function for job posts, one for news and one for rounds. Each hides which provider answers, so a provider can be replaced without changing a signal.
 
-| Signal        | First source, through treg   | Price for us                       | We get, at $0.0100 to $0.0196 a credit |
-| ------------- | ---------------------------- | ---------------------------------- | -------------------------------------- |
-| Job post      | Hirebase, by website address | $0.00175 a new post, empty is free | $0.010 to $0.020                       |
-| Careers page  | Firecrawl                    | from $0.001 a page                 | nothing, unless a post is found        |
-| News search   | Google News                  | $0.00014 an answer                 | nothing                                |
-| Funding round | Aviato, after matching news  | $0.01 a company                    | $0.10 to $0.20                         |
+| Signal        | First source, through treg        | Price for us                             | We get, at $0.0100 to $0.0196 a credit |
+| ------------- | --------------------------------- | ---------------------------------------- | -------------------------------------- |
+| Job post      | Hirebase, by website address      | $0.00175 a new post, empty is free       | $0.010 to $0.020                       |
+| Careers page  | Firecrawl                         | from $0.001 a page                       | nothing, unless a post is found        |
+| News search   | Google News                       | $0.00014 an answer                       | nothing                                |
+| Funding round | PredictLeads, after matching news | $0.04 a question, also without an answer | $0.10 to $0.20                         |
 
 Watching 1,000 companies for funding costs us about $0.61 a month, twice that with Arabic. Careers pages are the expensive part: 1,000 pages a week are at least $4.30 a month. A signal therefore watches at most 1,000 companies.
 
-**Test before building.** How well these sources know companies in the Gulf is not known. About 200 companies are checked first, for at most $2. If Hirebase finds fewer posts than BlitzAPI or JobsPipe, that one comes first instead.
+**What the test showed.** On 2026-12-29 we asked for 240 companies in the Gulf, 236 of which have a working website address.
+
+| Known by website address | Hirebase | JobsPipe | One of the two |
+| ------------------------ | -------- | -------- | -------------- |
+| All 236                  | 52%      | 49%      | 60%            |
+| 39 large                 | 77%      | 67%      | 82%            |
+| 120 startups             | 49%      | 55%      | 62%            |
+| 38 medium                | 50%      | 34%      | 50%            |
+| 39 shops                 | 38%      | 28%      | 41%            |
+
+- Hirebase comes first: it takes website addresses directly, up to 100 at once. JobsPipe adds 8 points but needs a name search first, so it waits.
+- 20 of 20 posts belonged to the right company. An empty list of addresses matches all 9.6 million posts, so an empty list is never sent.
+- Three of the startups raised money in the last 90 days: Tamara, Sarwa and Ziina. News found all three. Aviato, which the first plan used as second source, had none of them. PredictLeads and Fundable each had Sarwa and Ziina on the day of the news, and missed Tamara's loan.
+- News alone is noisy for names that are also words, such as Rain or Nana. That is why the second source stays necessary.
+- PredictLeads is the second source: $0.04 for each question, also when it finds nothing, so it is asked only after a matching headline.
 
 **HubSpot's app.** HubSpot no longer allows new apps of the old kind. The README explains the new kind. Forum posts say it is limited to 25 customers until HubSpot lists it. This is not confirmed.
 
