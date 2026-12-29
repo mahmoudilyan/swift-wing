@@ -6,7 +6,9 @@ import {
   claimSiteChecks,
   createLeadList as createLiveList,
   deliverNextChange,
+  findKnownSiteCheck,
   indexWorkspaceChanges,
+  keepSiteCheck,
   purgeSiteChecks,
   releaseSiteChecks,
   saveSiteCheck,
@@ -147,6 +149,26 @@ test('learns nothing about a missing tool from a page that broke off', async () 
   await checkAll(after(14 * checkEveryMs), { 'noor.example': broken });
   await checkAll(after(15 * checkEveryMs), { 'noor.example': ['zid'] });
   expect(await listHits(signalId)).toHaveLength(1);
+});
+
+test('does not take the tools of an earlier check for those of a page that broke off', async () => {
+  const domain = 'noor.example';
+  await openWatch([domain]);
+  await keepSiteCheck(database, {
+    domain,
+    check: {
+      ...{ state: 'live', technologies: ['zid'], checkedAt: start, countryHint: null },
+      ...{ emails: [], phones: [], whatsapp: null, instagram: null },
+    },
+  });
+  expect(await findKnownSiteCheck(database, { domain, at: after(dayMs) })).toMatchObject({
+    technologies: ['zid'],
+  });
+
+  await checkAll(after(checkEveryMs), { [domain]: { part: ['salla'] } });
+
+  const at = after(checkEveryMs + dayMs);
+  expect(await findKnownSiteCheck(database, { domain, at })).toBeUndefined();
 });
 
 test.each<Answer>(['blocked', 'gone', 'fails'])(

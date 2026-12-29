@@ -17,7 +17,7 @@ import {
 } from '@swift-wing/enrichment/fake-treg';
 import { gulfCountries } from '@swift-wing/shared';
 import type { CheckSite, CompanyQuery } from '@swift-wing/shared';
-import { TestWorkflowEnvironment } from '@temporalio/testing';
+import { MockActivityEnvironment, TestWorkflowEnvironment } from '@temporalio/testing';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import {
   createListWorkers,
@@ -27,6 +27,7 @@ import {
   openDatabase,
   readHistory,
 } from '../../tests/open-lists.ts';
+import { createListBuildActivities } from '../list-build-activities.ts';
 import { shareSiteChecks } from '../websites/share-site-checks.ts';
 import { listBuild } from '../workflows.ts';
 
@@ -457,4 +458,27 @@ test('says what it waits for, survives a restart and stops at once', async () =>
   expect(source.treg.calls.length).toBe(pages);
   expect(['cancelled', 'finished']).toContain(build?.status);
   expect(credits).toMatchObject({ spentMicros: domains.length * 2000, reservedMicros: 0 });
+});
+
+test('sleeps between two stores when the server owner chose a very slow pace', async () => {
+  const source = openSource();
+  const waitMs = 5 * 60_000;
+  source.checkSite.mockResolvedValue({
+    ...{ state: 'waiting', network: 'salla', waitMs },
+    ...{ isPaused: false, wasRefused: false, hasAnsweredOthers: false },
+  });
+  const { buildId } = await start({ companyCount: 20, query: { technologies: ['salla'] } });
+  const activities = createListBuildActivities({
+    ...{ database, treg: source.dataSource.treg, checkSite: source.checkSite },
+    now: () => new Date(),
+    signalWithStart: () => Promise.resolve(true),
+  });
+
+  const answer = await new MockActivityEnvironment().run(
+    (id: string) => activities.addPeoplePage(id),
+    buildId,
+  );
+
+  expect(answer.isDone).toBe(false);
+  expect(answer.waitMs).toBeCloseTo(waitMs, -4);
 });

@@ -37,6 +37,9 @@ function describeLeftOut({
   ].join(' ');
 }
 
+const endedEarlyText =
+  'The search ended early, because too little of what it read could be added. Ask for more companies to search further.';
+
 function describeAdded({ addedCount, requestedCount }: Build) {
   const added =
     addedCount < requestedCount
@@ -55,7 +58,11 @@ export function describeBuildResult(build: ListHead['build'], now: number): Buil
   const leftOut = describeLeftOut(build.companies);
   switch (build.status) {
     case 'finished':
-      return { title: describeAdded(build), text: leftOut, tone: 'plain' };
+      return {
+        title: describeAdded(build),
+        text: `${leftOut} ${build.companies.endedEarly ? endedEarlyText : ''}`.trim(),
+        tone: 'plain',
+      };
     case 'failed':
       return {
         title: `The search stopped after ${formatNumber(build.addedCount)} of ${formatNumber(build.requestedCount)} companies`,

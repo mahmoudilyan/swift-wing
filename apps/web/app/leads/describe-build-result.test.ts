@@ -12,6 +12,7 @@ const nothing = {
   unconfirmedCount: 0,
   changedCount: 0,
   uncheckedCount: 0,
+  endedEarly: false,
   waiting: null,
 };
 const build = {
@@ -34,6 +35,13 @@ test('says what was added and what was left out', () => {
     text: 'Left out at no cost: 1 that is gone, 4 you already have or asked to leave out and 1,200 without what you asked for.',
     tone: 'plain',
   });
+});
+
+test('says how to go on when a search gave up before the end', () => {
+  const companies = { ...nothing, endedEarly: true, knownCount: 1500 };
+  expect(describeBuildResult({ ...build, addedCount: 0, companies }, now)?.text).toBe(
+    'Left out at no cost: 1,500 you already have or asked to leave out. The search ended early, because too little of what it read could be added. Ask for more companies to search further.',
+  );
 });
 
 test('says that a search which stopped is paid only for what it added', () => {

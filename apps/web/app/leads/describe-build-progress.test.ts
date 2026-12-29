@@ -12,6 +12,7 @@ const counts = {
   unconfirmedCount: 0,
   changedCount: 0,
   uncheckedCount: 0,
+  endedEarly: false,
 };
 const waiting = { platform: 'Salla', until: '2026-12-15T12:32:00.000Z' };
 const build = {

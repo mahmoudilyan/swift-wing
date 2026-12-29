@@ -259,7 +259,7 @@ export function saveSiteCheck(database: Database, checked: DomainCheck): Promise
         checkedAt: at,
         nextCheckAt: new Date(at.getTime() + checkEveryMs),
         claimedUntil: null,
-        ...(check === null ? { technologies: null } : {}),
+        ...(check === null || check.isCut === true ? { technologies: null } : {}),
         ...(isLive
           ? {
               countryHint: check.countryHint,

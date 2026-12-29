@@ -14,6 +14,7 @@ import { leads, listBuilds } from '../schema/index.ts';
 import type { PendingCompany } from '../schema/list-build.ts';
 import { appendRows, countRows } from './append-rows.ts';
 import { closeBuild } from './build-status.ts';
+import { hasMorePages } from './company-pages.ts';
 import { findDoNotContact } from './do-not-contact.ts';
 import { recordEvents } from './events.ts';
 import { indexRows, lockWorkspaceLeads } from './leads.ts';
@@ -24,10 +25,6 @@ import type { ListColumn } from './list-columns.ts';
 import { refreshSheetStats } from './list-stats.ts';
 import { listUnindexedCompanies } from './unindexed-companies.ts';
 
-const pageSize = 100;
-const readForEachAsked = 5;
-const readForEachAdded = 5;
-const alwaysReadPages = 10;
 const longestRefusalMs = 24 * 60 * 60 * 1000;
 const countryNames = new Map(countries.map(({ code, name }) => [code, name]));
 
@@ -171,26 +168,6 @@ async function addRows(
   await indexRows(transaction, { workspaceId, rowIds });
   await recordEvents(transaction, [{ kind: 'lead_joined_list', workspaceId, sheetId, rowIds }]);
   await refreshSheetStats(transaction, { sheetId });
-}
-
-export function countReadablePages({
-  addedCount,
-  knownCount,
-  requestedCount,
-}: Pick<Build, 'addedCount' | 'knownCount' | 'requestedCount'>) {
-  const wanted = requestedCount * readForEachAsked;
-  const worthwhile = addedCount * readForEachAdded + knownCount;
-  return alwaysReadPages + Math.ceil(Math.min(wanted, worthwhile) / pageSize);
-}
-
-export function hasMorePages(
-  build: Pick<
-    Build,
-    'addedCount' | 'branch' | 'knownCount' | 'pagesRead' | 'query' | 'requestedCount'
-  >,
-) {
-  const branchCount = build.query === null ? 0 : listCompanyBranches(build.query).length;
-  return build.branch < branchCount && build.pagesRead < countReadablePages(build);
 }
 
 async function countRoom(transaction: Transaction, build: Build) {

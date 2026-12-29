@@ -277,9 +277,8 @@ export {
 } from './queries/stripe-events.ts';
 export type { StripeEvent } from './queries/stripe-events.ts';
 export { createSheet, purgeSheet } from './queries/sheets.ts';
+export { countReadablePages, hasMorePages } from './queries/company-pages.ts';
 export {
-  countReadablePages,
-  hasMorePages,
   leaveOutCompanies,
   saveCheckedCompanies,
   saveFoundCompanies,

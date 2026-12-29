@@ -28,7 +28,7 @@ test('nobody is explained by what was seen', () => {
     describeOften({ ...seenNothing, seen: { visits: 2, companies: 0, checked: 0 } }, 'page_viewed')
       .text,
   ).toBe(
-    '2 visits, and no company is known for any of them. A visit gets its company from a form somebody sends, or from a link you sent them.',
+    '2 visits, and no company is known for any of them. A visit gets its company from a form somebody sends, or from the email your website names them with.',
   );
   expect(describeOften(checked, 'technology_changed').text).toBe(
     '84 companies checked, and none of them fits every rule.',

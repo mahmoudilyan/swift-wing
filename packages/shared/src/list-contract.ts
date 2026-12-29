@@ -96,6 +96,7 @@ export const listBuildSchema = z.object({
       unconfirmedCount: count,
       changedCount: count.default(0),
       uncheckedCount: count.default(0),
+      endedEarly: z.boolean().default(false),
       waiting: z
         .object({ platform: z.string().nullable(), until: z.iso.datetime() })
         .nullable()

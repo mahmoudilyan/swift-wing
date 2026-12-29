@@ -356,6 +356,7 @@ test('says how a search for companies ended', async ({ page, open }) => {
     unconfirmedCount: 2,
     changedCount: 0,
     uncheckedCount: 0,
+    endedEarly: false,
     waiting: null,
   };
   const running = { ...describeBuild(60), addedCount: 20, companies: counts };

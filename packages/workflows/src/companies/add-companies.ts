@@ -111,8 +111,11 @@ function describeWaiting(left: readonly CompanyLeft[]) {
     : {
         network: first.network,
         shownMs: first.waitMs,
-        waitMs: Math.min(...waits.map(({ waitMs }) => waitMs)),
       };
+}
+
+function readSoonestMs(left: readonly CompanyLeft[]) {
+  return left.length === 0 ? 0 : Math.min(...left.map(({ wait }) => wait?.waitMs ?? 0));
 }
 
 export async function addCompanies(
@@ -138,7 +141,8 @@ export async function addCompanies(
     { build, query },
   );
   const next = { ...build, addedCount: build.addedCount + usableCount, pending: left };
-  const waiting = needsMore(next) ? null : describeWaiting(left);
+  const readsMore = needsMore(next);
+  const waiting = readsMore ? null : describeWaiting(left);
   const at = now();
   const status = await saveCheckedCompanies(database, {
     ...{ buildId, at, results },
@@ -150,5 +154,5 @@ export async function addCompanies(
         ? null
         : { network: waiting.network, until: new Date(at.getTime() + waiting.shownMs) },
   });
-  return { status, waitMs: waiting?.waitMs ?? 0 };
+  return { status, waitMs: readsMore ? 0 : readSoonestMs(left) };
 }

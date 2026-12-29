@@ -3,6 +3,7 @@ import type { ListBuild } from '@swift-wing/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { listBuilds, sheets } from '../schema/index.ts';
+import { endsEarly } from './company-pages.ts';
 import { settleSearchCredits } from './credits.ts';
 import { lockList } from './lock-list.ts';
 import { lockUsage } from './usage.ts';
@@ -83,6 +84,9 @@ export async function findListBuild(
       uncheckedCount: listBuilds.uncheckedCount,
       waitingFor: listBuilds.waitingFor,
       waitingUntil: listBuilds.waitingUntil,
+      branch: listBuilds.branch,
+      pagesRead: listBuilds.pagesRead,
+      query: listBuilds.query,
     })
     .from(listBuilds)
     .innerJoin(sheets, eq(sheets.id, listBuilds.sheetId))
@@ -93,7 +97,11 @@ export async function findListBuild(
     return null;
   }
   const { status, kind, addedCount, requestedCount, finishedAt, waitingFor, ...rest } = found;
-  const { waitingUntil, ...companies } = rest;
+  const { branch, pagesRead, query, waitingUntil, ...companies } = rest;
+  const { knownCount } = companies;
+  const endedEarly =
+    status === 'finished' &&
+    endsEarly({ addedCount, branch, knownCount, pagesRead, query, requestedCount });
   const waiting =
     waitingUntil === null
       ? null
@@ -106,7 +114,7 @@ export async function findListBuild(
     addedCount,
     requestedCount,
     finishedAt: finishedAt?.toISOString() ?? null,
-    companies: kind === 'companies' ? { ...companies, waiting } : null,
+    companies: kind === 'companies' ? { ...companies, endedEarly, waiting } : null,
   };
 }
 

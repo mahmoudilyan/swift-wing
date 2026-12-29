@@ -114,6 +114,7 @@ test('tells what it left out, page by page', async () => {
       unconfirmedCount: 1,
       changedCount: 1,
       uncheckedCount: 1,
+      endedEarly: false,
       waiting: null,
     },
   });
@@ -357,6 +358,8 @@ test('stops reading when too little of what it reads can be used', async () => {
   }
   expect(await saveCompanies(database, buildId, [])).toBe('finished');
   expect(await listDomains(listId)).toEqual([]);
+  const ended = await findListBuild(database, { workspaceId, sheetId: listId });
+  expect(ended?.companies?.endedEarly).toBe(true);
 });
 
 test.each([
@@ -409,7 +412,10 @@ test('waits with the stores that are left, and ends after a day of refusals', as
   expect(await save(24 * 60)).toBe('finished');
 
   const ended = await findListBuild(database, { workspaceId, sheetId: listId });
-  expect(ended?.companies).toMatchObject({ uncheckedCount: 2, checkedCount: 1, waiting: null });
+  expect(ended?.companies).toMatchObject({
+    ...{ uncheckedCount: 2, checkedCount: 1 },
+    ...{ endedEarly: false, waiting: null },
+  });
   expect(await readBuildMoney(database, workspaceId, buildId)).toEqual({
     ...{ status: 'finished', addedCount: 1 },
     ...{ build: [2000, 0], month: [2000, 0] },

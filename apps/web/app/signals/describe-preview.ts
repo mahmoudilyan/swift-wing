@@ -19,7 +19,7 @@ function describeSeen({ seen }: SignalPreview, kind: SignalKind): string {
     return 'No visit has come in yet. It counts from the first one.';
   }
   return seen.companies === 0
-    ? `${formatCount(seen.visits, 'visit')}, and no company is known for any of them. A visit gets its company from a form somebody sends, or from a link you sent them.`
+    ? `${formatCount(seen.visits, 'visit')}, and no company is known for any of them. A visit gets its company from a form somebody sends, or from the email your website names them with.`
     : `${formatCount(seen.visits, 'visit')}, ${countCompanies(seen.companies)} named, and none of them fits every rule.`;
 }
 
