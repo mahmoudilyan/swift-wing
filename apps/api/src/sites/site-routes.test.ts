@@ -99,6 +99,19 @@ test('checks the installation, once for a double click, and remembers the result
   expect(world.fetches).toBe(2);
 });
 
+test('opens a website once, however many people check it at the same moment', async () => {
+  const { id, send } = await openSite();
+  world.page = { kind: 'no_answer' };
+  world.fetches = 0;
+
+  const answers = await Promise.all(
+    Array.from({ length: 8 }, () => send('POST', `/sites/${id}/check`)),
+  );
+
+  expect(answers.map(({ statusCode }) => statusCode)).toEqual(Array(8).fill(200));
+  expect(world.fetches).toBe(3);
+});
+
 test('websites of another workspace do not exist', async () => {
   const { id, read } = await openSite();
   const { send } = openWorkspace();

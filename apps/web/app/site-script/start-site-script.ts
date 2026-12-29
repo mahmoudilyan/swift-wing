@@ -105,7 +105,7 @@ function openScript({ collectUrl, consent, publicKey, quietPaths, readsForms }: 
       ...{ id: page, kind: 'page', at: new Date().toISOString() },
       path: readPath(location.search.match(campaignParts) ?? []),
       title: document.title.slice(0, 300),
-      referrer: document.referrer.replace(/[?#].*/, '').slice(0, longestText),
+      referrer: document.referrer.split('/', 3).join('/').slice(0, longestText),
     });
   }
 

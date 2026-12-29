@@ -228,9 +228,10 @@ The step's panel shows the signing secret of the workspace. Check the signature 
 
 Under Settings, Website script, a workspace gets a line of code for its own website. The web app serves the script at `/signals.js` and takes visits in at `/collect`, so both have to be reachable from the internet at `APP_URL`, over HTTPS. The API can stay private. Without `APP_URL`, the code names the address the page was opened at.
 
-- The proxy in front of the web app has to pass on `X-Forwarded-For`. It is only compared with the office addresses a workspace leaves out, and never stored or logged.
+- The proxy in front of the web app has to pass on `X-Forwarded-For`. It is compared with the office addresses a workspace leaves out, and counted in memory for a minute so that one address cannot use up the limits. It is never stored or logged.
 - `/collect` takes up to 16 KB for each message and always answers 204, also when it keeps nothing.
-- A website can send 1,200 messages a minute, a visitor 60, and 100,000 events are kept each month.
+- A website can send 1,200 events a minute, a visitor 60, one internet address 300, and 100,000 events are kept each month.
+- Parts of a page address that hold an email address or a long random code are replaced by `…`. Of the page a visitor came from, only the website is kept.
 - The worker deletes visits without an email after 30 days, all others after 90 days, and the visits of a removed website at its next daily cleanup.
 - Reading the work email from sent forms is off until an admin turns it on. Browsers that send Global Privacy Control or Do Not Track are never watched.
 

@@ -43,7 +43,10 @@ export async function purgeVisits(
     lt(siteVisitors.lastSeenAt, visitsBefore),
     and(isNull(siteVisitors.companyDomain), lt(siteVisitors.lastSeenAt, unnamedBefore)),
   );
-  const isOldEvent = lt(siteEvents.receivedAt, visitsBefore);
+  const isOldEvent = or(
+    lt(siteEvents.receivedAt, visitsBefore),
+    and(isNull(siteEvents.companyDomain), lt(siteEvents.receivedAt, unnamedBefore)),
+  );
   const removedEvents = await repeat(() =>
     database
       .delete(siteEvents)

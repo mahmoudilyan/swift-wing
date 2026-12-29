@@ -201,7 +201,7 @@ async function placeLead(
   if (listed !== undefined || neverAdded.includes(reason)) {
     return { reason, rowId: listed?.rowId ?? null };
   }
-  const rowId = await addSignalLead(transaction, signal, hit);
+  const rowId = await addSignalLead(transaction, signal, { lead: hit, isHeld: reason !== null });
   return { reason: reason ?? (rowId === undefined ? 'list_full' : null), rowId: rowId ?? null };
 }
 

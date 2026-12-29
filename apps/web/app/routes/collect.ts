@@ -5,7 +5,7 @@ import type { Route } from './+types/collect';
 
 const longestHeader = 2000;
 const forwarded = ['origin', 'user-agent'];
-const addressHeaders = ['x-forwarded-for', 'x-real-ip'];
+const addressHeaders = ['x-real-ip', 'x-forwarded-for'];
 
 function answer() {
   return new Response(null, {
@@ -18,7 +18,10 @@ function pickHeaders({ headers }: Request) {
   const read = (name: string) => (headers.get(name) ?? '').slice(0, longestHeader);
   const picked = new Headers({
     'content-type': 'text/plain',
-    [visitorAddressesHeader]: addressHeaders.map(read).filter(Boolean).join(','),
+    [visitorAddressesHeader]: addressHeaders
+      .map((name) => (headers.get(name) ?? '').slice(-longestHeader))
+      .filter(Boolean)
+      .join(','),
   });
   for (const name of forwarded.filter((name) => headers.has(name))) {
     picked.set(name, read(name));

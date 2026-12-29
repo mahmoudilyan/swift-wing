@@ -28,6 +28,8 @@ export type SiteOptions = {
   requireWorkspace: RequireWorkspace;
 };
 
+type SitePlace = { siteId: string; workspaceId: string };
+
 const siteParameter = z.object({ siteId: z.uuid() });
 const noSite = 'This website does not exist.';
 const sameCheckMs = 5000;
@@ -99,8 +101,7 @@ export function registerSiteRoutes(
     return reply.code(204).send();
   });
 
-  server.post('/sites/:siteId/check', async (request): Promise<InstallCheck> => {
-    const place = await readSite(request);
+  async function checkSite(place: SitePlace): Promise<InstallCheck> {
     const [found] = await listSites(database, { ...place, at: now() });
     const site = requireFound(found, noSite);
     const { check } = site;
@@ -111,5 +112,19 @@ export function registerSiteRoutes(
     const installCheck = await checkInstallation(site, options);
     await saveInstallCheck(database, { ...place, installCheck });
     return installCheck;
+  }
+
+  const running = new Map<string, Promise<InstallCheck>>();
+
+  server.post('/sites/:siteId/check', async (request): Promise<InstallCheck> => {
+    const place = await readSite(request);
+    const key = `${place.workspaceId} ${place.siteId}`;
+    const check = running.get(key) ?? checkSite(place);
+    running.set(key, check);
+    try {
+      return await check;
+    } finally {
+      running.delete(key);
+    }
   });
 }

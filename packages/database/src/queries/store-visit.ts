@@ -2,6 +2,7 @@ import type { CollectedEvent } from '@swift-wing/shared';
 import {
   cleanPagePath,
   findCompanyOfEmail,
+  hidePersonalParts,
   maximumEventsPerMonth,
   readPageKey,
 } from '@swift-wing/shared';
@@ -72,8 +73,12 @@ function startsVisit(occurredAt: Date, recent: readonly Recent[]) {
   );
 }
 
+function cleanText(text: string) {
+  return text.replaceAll(/[\s\p{Cc}\p{Bidi_Control}]+/gu, ' ').trim();
+}
+
 function readText(text: string | undefined) {
-  const trimmed = text?.trim() ?? '';
+  const trimmed = cleanText(text ?? '');
   return trimmed === '' ? null : trimmed;
 }
 
@@ -97,7 +102,8 @@ type Reading = { place: VisitorPlace; at: Date; person: Person; recent: Recent[]
 type PageEvent = Extract<CollectedEvent, { kind: 'page' }>;
 
 function readPage({ at, person, place, recent }: Reading, event: PageEvent) {
-  const { id, kind, path, referrer, title } = event;
+  const { id, kind, referrer, title } = event;
+  const path = hidePersonalParts(event.path);
   const page = {
     ...{ kind, pageKey: readPageKey(path), email: null },
     occurredAt: readClientTime(event.at, at),
@@ -106,7 +112,14 @@ function readPage({ at, person, place, recent }: Reading, event: PageEvent) {
     return undefined;
   }
   return {
-    ...{ ...place, ...page, id, title, path: cleanPagePath(path), receivedAt: at },
+    ...{
+      ...place,
+      ...page,
+      id,
+      title: cleanText(title),
+      path: cleanPagePath(path),
+      receivedAt: at,
+    },
     referrer: cleanReferrer(referrer),
     startsVisit: startsVisit(page.occurredAt, recent),
     companyDomain: person.companyDomain,
@@ -114,22 +127,24 @@ function readPage({ at, person, place, recent }: Reading, event: PageEvent) {
 }
 
 function cleanReferrer(referrer: string) {
-  return referrer.split(/[?#]/, 1).join('');
+  const url = URL.parse(referrer);
+  return url !== null && ['http:', 'https:'].includes(url.protocol) ? url.origin : '';
 }
 
 function readNaming({ at, person, place, recent }: Reading, event: NamingEvent) {
   const { email, id, kind } = event;
   const isForm = kind === 'form';
+  const path = isForm ? hidePersonalParts(event.path) : null;
   const naming = {
     ...{ kind, email, occurredAt: at },
-    pageKey: isForm ? readPageKey(event.path) : null,
+    pageKey: path === null ? null : readPageKey(path),
   };
   if (isForm ? isRepeated(naming, recent) : namePerson(person, event).email === person.email) {
     return undefined;
   }
   return {
     ...{ ...place, ...naming, id, receivedAt: at },
-    path: isForm ? cleanPagePath(event.path) : null,
+    path: path === null ? null : cleanPagePath(path),
     personName: isForm ? readText(event.name) : null,
     companyName: isForm ? readText(event.company) : null,
     companyDomain: findCompanyOfEmail(email) ?? person.companyDomain,

@@ -1,10 +1,10 @@
 import type { SiteConsent } from '@swift-wing/shared';
-import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { collectCounters, siteOtherHosts, sites, workspaces } from '../schema/index.ts';
 
 const minuteMs = 60_000;
-const messagesPerMinute = { site: 1200, visitor: 60, other_host: 60 };
+const eventsPerMinute = { site: 1200, visitor: 60, other_host: 60 };
 const mostOtherHosts = 20;
 
 export type CollectingSite = {
@@ -39,17 +39,17 @@ export async function findCollectingSite(
   return site;
 }
 
-type MessageCount = { siteId: string; subject: string; at: Date };
+type MessageCount = { siteId: string; subject: string; at: Date; events: number };
 
 async function countUpTo(
   database: Database,
-  kind: keyof typeof messagesPerMinute,
-  { at, siteId, subject }: MessageCount,
+  kind: keyof typeof eventsPerMinute,
+  { at, events, siteId, subject }: MessageCount,
 ) {
   const windowStart = new Date(Math.floor(at.getTime() / minuteMs) * minuteMs);
   const counted = await database
     .insert(collectCounters)
-    .values({ siteId, kind, subject, windowStart, count: 1 })
+    .values({ siteId, kind, subject, windowStart, count: events })
     .onConflictDoUpdate({
       target: [
         collectCounters.siteId,
@@ -57,8 +57,8 @@ async function countUpTo(
         collectCounters.subject,
         collectCounters.windowStart,
       ],
-      set: { count: sql`${collectCounters.count} + 1` },
-      setWhere: lt(collectCounters.count, messagesPerMinute[kind]),
+      set: { count: sql`${collectCounters.count} + ${events}` },
+      setWhere: lte(collectCounters.count, eventsPerMinute[kind] - events),
     })
     .returning({ count: collectCounters.count });
   return counted.length > 0;
@@ -66,11 +66,16 @@ async function countUpTo(
 
 export async function countMessage(
   database: Database,
-  { at, siteId, visitorId }: { siteId: string; visitorId: string; at: Date },
+  {
+    at,
+    events,
+    siteId,
+    visitorId,
+  }: { siteId: string; visitorId: string; at: Date; events: number },
 ): Promise<boolean> {
   return (
-    (await countUpTo(database, 'site', { siteId, subject: '', at })) &&
-    (await countUpTo(database, 'visitor', { siteId, subject: visitorId, at }))
+    (await countUpTo(database, 'site', { siteId, subject: '', at, events })) &&
+    (await countUpTo(database, 'visitor', { siteId, subject: visitorId, at, events }))
   );
 }
 
@@ -78,7 +83,7 @@ export async function countOtherHost(
   database: Database,
   { at, host, siteId }: { siteId: string; host: string; at: Date },
 ): Promise<void> {
-  if (!(await countUpTo(database, 'other_host', { siteId, subject: '', at }))) {
+  if (!(await countUpTo(database, 'other_host', { siteId, subject: '', at, events: 1 }))) {
     return;
   }
   const { rowCount } = await database

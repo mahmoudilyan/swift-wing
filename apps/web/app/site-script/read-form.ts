@@ -1,5 +1,5 @@
 const secretFields =
-  '[type=password]:not([autocomplete=new-password]),[autocomplete^=cc-],[name*=card]';
+  '[type=password]:not([autocomplete=new-password]),[autocomplete*="cc-"i],[name*=card i]';
 const readableFields = 'input:not([type]),[type=text],[type=email]';
 const longestValue = 200;
 

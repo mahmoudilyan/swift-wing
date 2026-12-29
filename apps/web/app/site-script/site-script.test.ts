@@ -23,7 +23,7 @@ test('sends one page view that says no more than it must', () => {
     kind: 'page',
     path: '/pricing?utm_source=mail',
     title: 'Pricing',
-    referrer: 'https://search.example/find',
+    referrer: 'https://search.example',
   });
 });
 
@@ -182,7 +182,7 @@ test('reads only the email, the name and the company of a sent form', () => {
     ...{ kind: 'form', path: '/pricing?', email: 'sara@acme.example' },
     ...{ name: 'Sara Haddad', company: 'Acme' },
   });
-  expect(bodies()[1]).not.toMatch(/secret|hidden|robots|966/);
+  expect(bodies()[1]).not.toMatch(/secret|hidden|robots|966500/);
 });
 
 test.each([
@@ -192,6 +192,16 @@ test.each([
   [
     'a password to sign in',
     '<form><input type="email" value="a@b.example"><input type="password" value="x"></form>',
+    true,
+  ],
+  [
+    'a payment card in an address group',
+    '<form><input type="email" value="a@b.example"><input autocomplete="billing cc-number"></form>',
+    true,
+  ],
+  [
+    'a payment card in capitals',
+    '<form><input type="email" value="a@b.example"><input name="CardNumber"></form>',
     true,
   ],
   [

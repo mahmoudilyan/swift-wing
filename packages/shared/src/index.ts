@@ -8,7 +8,13 @@ export * from './billing-contract.ts';
 export { formatPrice } from './format-price.ts';
 export { lastDayOf, monthAfter, monthOf } from './next-month.ts';
 export * from './settings-contract.ts';
-export { cleanPagePath, isPageBelow, isPrivatePage, readPageKey } from './page-path.ts';
+export {
+  cleanPagePath,
+  hidePersonalParts,
+  isPageBelow,
+  isPrivatePage,
+  readPageKey,
+} from './page-path.ts';
 export { parseEnvironment } from './parse-environment.ts';
 export { withoutEndSlashes } from './without-end-slashes.ts';
 export * from './sheet-contract.ts';

@@ -80,6 +80,7 @@ export {
   splitPersonName,
 } from './match-keys.ts';
 export type { MatchWays } from './match-keys.ts';
+export { isPublicAddress } from './webhook/is-public-address.ts';
 export { createSigningSecret, signWebhook } from './webhook/sign-webhook.ts';
 export { postWebhook } from './webhook/post-webhook.ts';
 export type { WebhookRequest, WebhookResult } from './webhook/post-webhook.ts';

@@ -9,7 +9,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 const at = new Date();
 
 async function purge(days: number) {
-  const { purge: jobs = {} } = createSitesActivities({
+  const { maintenance = {}, purge: jobs = {} } = createSitesActivities({
     checkSite: () => Promise.reject(new Error('No website may be read')),
     database,
     dataSource: { mode: 'off' },
@@ -18,7 +18,7 @@ async function purge(days: number) {
     now: () => new Date(at.getTime() + days * dayMs),
     signalWithStart: () => Promise.resolve(true),
   });
-  for (const job of Object.values(jobs)) {
+  for (const job of Object.values({ ...maintenance, ...jobs })) {
     await job();
   }
 }
@@ -38,7 +38,7 @@ test('forgets unnamed visits after 30 days, named ones after 90, and a deleted s
   const { siteId } = created;
   const visit = async (email?: string) => {
     const visitorId = randomUUID();
-    await countMessage(database, { siteId, visitorId, at });
+    await countMessage(database, { siteId, visitorId, at, events: 1 });
     await storeVisit(database, {
       ...{ workspaceId, siteId, visitorId, at },
       events: [
@@ -52,6 +52,9 @@ test('forgets unnamed visits after 30 days, named ones after 90, and a deleted s
   };
   await visit();
   await visit('sara@acme.example');
+
+  await purge(1 / 24);
+  expect(await count('collect_counters')).toBe(1);
 
   await purge(29);
   expect(await count('site_visitors')).toBe(2);

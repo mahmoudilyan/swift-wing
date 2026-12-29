@@ -19,6 +19,22 @@ function readPath(address: string) {
     .normalize('NFC');
 }
 
+const emailPart = /[^@]+(?:@|%40)[^@]+\.[^@]+/i;
+const idPart = /[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}/i;
+
+function isOfOnePerson(part: string) {
+  const isToken = (part.match(/[a-z\d]{20,}/gi) ?? []).some(
+    (run) => /\d/.test(run) && /[a-z]/i.test(run),
+  );
+  return isToken || idPart.test(part) || emailPart.test(part);
+}
+
+export function hidePersonalParts(address: string) {
+  const [path = ''] = address.split(/[?#]/, 1);
+  const shown = path.split('/').map((part) => (isOfOnePerson(part) ? '…' : part));
+  return `${shown.join('/')}${address.slice(path.length)}`;
+}
+
 export function cleanPagePath(address: string) {
   const path = readPath(address);
   const [, ...query] = address.split('#', 1).join('').split('?');

@@ -94,7 +94,7 @@ test('stores a page view once, however often it is repeated', async () => {
       id: event.id,
       path: '/en/Pricing/?utm_source=mail',
       pageKey: '/pricing',
-      referrer: 'https://search.example/find',
+      referrer: 'https://search.example',
       startsVisit: true,
       companyDomain: null,
       occurredAt: start,
@@ -334,20 +334,43 @@ test('stops storing at the limit of the month', async () => {
   expect(await send([view('/f', nextMonth)], nextMonth)).toBe('stored');
 });
 
-test('takes 60 messages a minute from a visitor and 1,200 from a site', async () => {
+test('takes 60 events a minute from a visitor and 1,200 from a site', async () => {
   const { siteId, visitorId } = await openSite();
   const count = (visitor = visitorId, at = start) =>
-    countMessage(database, { siteId, visitorId: visitor, at });
+    countMessage(database, { siteId, visitorId: visitor, at, events: 1 });
 
   const answers = await Promise.all(Array.from({ length: 70 }, () => count()));
   expect(answers.filter(Boolean)).toHaveLength(60);
   expect(await count(randomUUID())).toBe(true);
   expect(await count(visitorId, after(minuteMs))).toBe(true);
+
+  const full = { siteId, visitorId: randomUUID(), at: start, events: 20 };
+  const packed = await Promise.all(Array.from({ length: 7 }, () => countMessage(database, full)));
+  expect(packed.filter(Boolean)).toHaveLength(3);
   await database
     .update(collectCounters)
-    .set({ count: 1200 })
+    .set({ count: 1199 })
     .where(and(eq(collectCounters.siteId, siteId), eq(collectCounters.kind, 'site')));
+  expect(await countMessage(database, { ...full, visitorId: randomUUID() })).toBe(false);
+  expect(await count(randomUUID())).toBe(true);
   expect(await count(randomUUID())).toBe(false);
+});
+
+test('keeps nothing of an address or a form that belongs to one person alone', async () => {
+  const { send, readEvents, readVisitor } = await openSite();
+  const referrer = 'https://shop.example/reset-password/9f86d081884c7d659a2feaa0c55ad015';
+  await send([
+    { ...view('/reset/9f86d081884c7d659a2feaa0c55ad015'), referrer, title: 'Reset \u202Eetis\n' },
+    form('sara@noor.example', { name: 'Sara\u202E\nAli', company: '\u2066\t' }),
+  ]);
+
+  const events = await readEvents();
+  const page = events.find(({ kind }) => kind === 'page');
+  expect(page).toMatchObject({
+    ...{ path: '/reset/…', pageKey: '/reset/…', title: 'Reset etis' },
+    referrer: 'https://shop.example',
+  });
+  expect(await readVisitor()).toMatchObject({ personName: 'Sara Ali', companyName: null });
 });
 
 test('counts other hosts, but not endlessly many', async () => {
@@ -386,13 +409,16 @@ test('forgets unnamed visitors after 30 days and visits after 90', async () => {
   const { send, siteId, readEvents } = await openSite();
   const named = randomUUID();
   await send([view('/unnamed', after(-31 * dayMs))], after(-31 * dayMs));
+  const regular = randomUUID();
+  await send([view('/regular-old', after(-31 * dayMs))], after(-31 * dayMs), regular);
+  await send([view('/regular', after(-dayMs))], after(-dayMs), regular);
   await send([view('/old', after(-91 * dayMs))], after(-91 * dayMs), named);
   await send(
     [view('/named', after(-89 * dayMs)), identify('sara@noor.example')],
     after(-89 * dayMs),
     named,
   );
-  await countMessage(database, { siteId, visitorId: named, at: after(-dayMs) });
+  await countMessage(database, { siteId, visitorId: named, at: after(-dayMs), events: 1 });
   await countOtherHost(database, { siteId, host: 'copy.example', at: after(-91 * dayMs) });
 
   await purgeVisits(database, {
@@ -405,13 +431,14 @@ test('forgets unnamed visitors after 30 days and visits after 90', async () => {
   });
 
   const kept = (await readEvents()).map(({ kind, path }) => path ?? kind);
-  expect(kept.toSorted()).toEqual(['/named', 'identify']);
+  expect(kept.toSorted()).toEqual(['/named', '/regular', 'identify']);
   const counters = await database
     .select()
     .from(collectCounters)
     .where(eq(collectCounters.siteId, siteId));
   expect(counters.map(({ kind, windowStart }) => [kind, windowStart.toISOString()])).toEqual([
     ['month', '2026-11-01T00:00:00.000Z'],
+    ['month', '2026-12-01T00:00:00.000Z'],
   ]);
   expect(await database.$count(siteOtherHosts, eq(siteOtherHosts.siteId, siteId))).toBe(0);
 });

@@ -157,6 +157,24 @@ test('keeps the daily limit when several workers record at once', async () => {
   expect(await world.recordAt(after(dayMs + 600_000))).toMatchObject({ started: 1 });
 });
 
+test('a held lead starts no workflow of its list either', async () => {
+  const world = await openSignalWorld(database);
+  await world.trackForms({ mostPerDay: 1 });
+  const { workspaceId, sheetId } = world;
+  const { workflowId } = await createAutomation(database, {
+    workspaceId,
+    definition: define({ type: 'lead_joins_list', sheetId }, [make.wait()]),
+  });
+  for (let index = 0; index < 5; index += 1) {
+    await world.visit(randomUUID(), [sendForm(`sara@noor${String(index)}.example`)]);
+  }
+
+  await world.recordAt(inMinutes(10));
+
+  expect(await world.listLeads()).toHaveLength(5);
+  expect(await world.countStarted(workflowId)).toBe(1);
+});
+
 test.each([
   ['switched off', { enabledSince: null }],
   ['deleted', { enabledSince: null, deletedAt: start }],

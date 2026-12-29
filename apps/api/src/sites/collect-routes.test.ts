@@ -165,6 +165,30 @@ test('leaves the office alone and keeps no address', async () => {
   expect(world.log).toEqual([]);
 });
 
+test('one address cannot use up what a website may send', async () => {
+  const flood = async (nameAddress: (index: number) => string) => {
+    const { id, publicKey } = await openSite();
+    for (let index = 0; index < 20; index += 1) {
+      const pages = Array.from({ length: 20 }, (_, page) => view(`/page-${String(page)}`));
+      const headers = { 'x-visitor-addresses': nameAddress(index) };
+      await collect(write(publicKey, ...pages), headers);
+    }
+    return { id, publicKey, stored: (await listEvents(id)).length };
+  };
+
+  const one = await flood((index) => `198.51.100.${String(index)}, 81.2.69.7, 10.0.0.1`);
+  expect(one.stored).toBe(300);
+  expect((await flood((index) => `2a02:db8:7:1::${String(index + 1)}`)).stored).toBe(300);
+  expect((await flood((index) => `81.2.70.${String(index)}`)).stored).toBe(400);
+  expect((await flood(() => '10.0.0.1')).stored).toBe(400);
+
+  await collect(write(one.publicKey, view('/other')), { 'x-visitor-addresses': '81.2.69.8' });
+  expect(await listEvents(one.id)).toHaveLength(301);
+  world.at = new Date(world.at.getTime() + 60_000);
+  await collect(write(one.publicKey, view('/later')), { 'x-visitor-addresses': '81.2.69.7' });
+  expect(await listEvents(one.id)).toHaveLength(302);
+});
+
 test('says nothing about a broken database and logs no visitor', async () => {
   const { publicKey } = await openSite();
   await database.$client.query('alter table site_events rename to site_events_away');

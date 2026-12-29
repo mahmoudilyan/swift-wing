@@ -110,7 +110,7 @@ export async function findSignalLead(
 export async function addSignalLead(
   transaction: Transaction,
   { workspaceId, sheetId }: Place,
-  lead: SignalLead,
+  { lead, isHeld }: { lead: SignalLead; isHeld: boolean },
 ): Promise<string | undefined> {
   if ((await countRows(transaction, sheetId)) >= maximumListLeads) {
     return undefined;
@@ -123,7 +123,7 @@ export async function addSignalLead(
     columns,
     rows: [cells.map((field) => (field === undefined ? '' : (values[field] ?? '')))],
   });
-  if (rowId !== undefined) {
+  if (rowId !== undefined && !isHeld) {
     await recordEvents(transaction, [
       { kind: 'lead_joined_list', workspaceId, sheetId, rowIds: [rowId] },
     ]);

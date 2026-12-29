@@ -6,7 +6,7 @@ function readFamily(address: string) {
   return isIP(address) === 6 ? 'ipv6' : 'ipv4';
 }
 
-function readAddresses(header: string) {
+export function readAddresses(header: string) {
   return header
     .split(',')
     .map((text) =>

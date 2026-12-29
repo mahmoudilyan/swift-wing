@@ -10,6 +10,7 @@ import type { SiteScriptSettings } from '@swift-wing/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
+import { createAddressLimit } from './limit-addresses.ts';
 import { receiveVisit } from './receive-visit.ts';
 
 type CollectOptions = { database: Database; now: () => Date };
@@ -22,6 +23,7 @@ function readHeader({ headers }: FastifyRequest, name: string) {
 }
 
 export function registerCollectRoutes(server: FastifyInstance, { database, now }: CollectOptions) {
+  const takeFromAddress = createAddressLimit();
   server.register((collecting, _options, done) => {
     collecting.removeAllContentTypeParsers();
     collecting.addContentTypeParser('*', { parseAs: 'string' }, (_request, body, parsed) => {
@@ -43,6 +45,7 @@ export function registerCollectRoutes(server: FastifyInstance, { database, now }
           userAgent: request.headers['user-agent'],
           visitorAddresses: readHeader(request, visitorAddressesHeader) ?? '',
           at: now(),
+          takeFromAddress,
         });
         await reply.code(204).send();
       },

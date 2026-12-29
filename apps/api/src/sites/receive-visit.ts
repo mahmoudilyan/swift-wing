@@ -4,6 +4,7 @@ import { collectedMessageSchema, isPageBelow, isPrivatePage, readDomain } from '
 import type { CollectedEvent } from '@swift-wing/shared';
 import { isbot } from 'isbot';
 import { isOfficeAddress } from './is-office-address.ts';
+import type { createAddressLimit } from './limit-addresses.ts';
 
 export type ReceivedVisit = {
   text: string;
@@ -11,6 +12,7 @@ export type ReceivedVisit = {
   userAgent: string | undefined;
   visitorAddresses: string;
   at: Date;
+  takeFromAddress: ReturnType<typeof createAddressLimit>;
 };
 
 function readMessage(text: string) {
@@ -48,9 +50,19 @@ function isPerson(userAgent: string | undefined) {
   return userAgent !== undefined && userAgent !== '' && !isbot(userAgent);
 }
 
+function listWanted(
+  { events }: { events: readonly CollectedEvent[] },
+  site: CollectingSite,
+  visitorAddresses: string,
+) {
+  return isOfficeAddress(visitorAddresses, site.officeAddresses)
+    ? []
+    : events.filter((event) => isWanted(event, site));
+}
+
 export async function receiveVisit(
   database: Database,
-  { at, origin, text, userAgent, visitorAddresses }: ReceivedVisit,
+  { at, origin, takeFromAddress, text, userAgent, visitorAddresses }: ReceivedVisit,
 ): Promise<void> {
   const host = readHost(origin);
   const message = host === undefined || !isPerson(userAgent) ? undefined : readMessage(text);
@@ -66,12 +78,13 @@ export async function receiveVisit(
     await countOtherHost(database, { siteId, host, at });
     return;
   }
-  const events = message.events.filter((event) => isWanted(event, site));
-  if (events.length === 0 || isOfficeAddress(visitorAddresses, site.officeAddresses)) {
+  const events = listWanted(message, site, visitorAddresses);
+  if (events.length === 0) {
     return;
   }
   const visitorId = message.visitor;
-  if (await countMessage(database, { siteId, visitorId, at })) {
+  const count = { siteId, visitorId, at, events: message.events.length };
+  if (takeFromAddress({ ...count, visitorAddresses }) && (await countMessage(database, count))) {
     await storeVisit(database, { siteId, workspaceId, visitorId, events, at });
   }
 }
