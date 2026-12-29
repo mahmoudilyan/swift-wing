@@ -142,7 +142,12 @@ test('a job post costs 1 credit, a funding round 10, and the rest nothing', () =
 });
 
 test('offers only the kinds that can be made today', () => {
-  expect(offeredSignalKinds).toEqual(['page_viewed', 'form_sent', 'technology_changed']);
+  expect(offeredSignalKinds).toEqual([
+    'page_viewed',
+    'form_sent',
+    'job_posted',
+    'technology_changed',
+  ]);
   expect(signalKinds).toEqual(expect.arrayContaining([...offeredSignalKinds]));
 });
 

@@ -183,6 +183,7 @@ test('offers what a signal can watch, where companies go and what can be started
   expect(empty.kinds).toEqual([
     { kind: 'page_viewed', needs: 'website', inUse: 0 },
     { kind: 'form_sent', needs: 'website', inUse: 0 },
+    { kind: 'job_posted', needs: 'list', inUse: 0 },
     { kind: 'technology_changed', needs: 'list', inUse: 0 },
   ]);
 
@@ -210,11 +211,12 @@ test('offers what a signal can watch, where companies go and what can be started
     { needs: null, inUse: 0 },
     { needs: null, inUse: 1 },
     { needs: null, inUse: 0 },
+    { needs: null, inUse: 0 },
   ]);
   expect(options.sites).toMatchObject([{ domain: 'acme.example', lastVisitAt: null }]);
   expect(options.lists).toMatchObject([
     { name: 'Leads', live: false, companyCount: 0 },
-    { name: 'Stores', live: false, companyCount: 1 },
+    { name: 'Stores', live: false, companyCount: 1, withoutWebsite: 0 },
   ]);
   expect(options.workflows).toEqual([{ id: workflowId, name: 'Any signal', enabled: false }]);
 });

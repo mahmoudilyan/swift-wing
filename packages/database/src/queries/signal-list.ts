@@ -9,7 +9,7 @@ import { byName } from './by-name.ts';
 import { createCheckReader } from './signal-checks.ts';
 import { createStopReader } from './signal-money.ts';
 import { countMonthlyHits, isOwnSignal, readSignalNames } from './signal-names.ts';
-import { selectListedDomains } from './technology-checks.ts';
+import { selectCompaniesWithoutWebsite, selectListedDomains } from './technology-checks.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct' | 'selectDistinctOn'>;
 type Moment = { workspaceId: string; at: Date };
@@ -85,7 +85,8 @@ function countInUse(database: Reader, workspaceId: string) {
 async function listPlaces(database: Reader, workspaceId: string) {
   const own = and(eq(sheets.workspaceId, workspaceId), isNull(sheets.deletedAt));
   const listed = sql`${selectListedDomains(own)} as listed`;
-  const [lists, companies] = await Promise.all([
+  const unnamed = sql`${selectCompaniesWithoutWebsite(own)} as listed`;
+  const [lists, companies, withoutWebsite] = await Promise.all([
     database
       .select({
         id: sheets.id,
@@ -101,9 +102,18 @@ async function listPlaces(database: Reader, workspaceId: string) {
       .select({ sheetId: sql<string>`listed.sheet_id`, total: count() })
       .from(listed)
       .groupBy(sql`listed.sheet_id`),
+    database
+      .select({ sheetId: sql<string>`listed.sheet_id`, total: count() })
+      .from(unnamed)
+      .groupBy(sql`listed.sheet_id`),
   ]);
   const totals = new Map(companies.map(({ sheetId, total }) => [sheetId, total]));
-  return lists.map((list) => ({ ...list, companyCount: totals.get(list.id) ?? 0 }));
+  const others = new Map(withoutWebsite.map(({ sheetId, total }) => [sheetId, total]));
+  return lists.map((list) => ({
+    ...list,
+    companyCount: totals.get(list.id) ?? 0,
+    withoutWebsite: others.get(list.id) ?? 0,
+  }));
 }
 
 function listStartable(database: Reader, workspaceId: string) {

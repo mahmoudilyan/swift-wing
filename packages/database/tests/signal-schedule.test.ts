@@ -6,6 +6,7 @@ import {
   finishSignalCheck,
   listTrackedSignals,
   releaseSignalChecks,
+  saveSignalCheckProgress,
 } from '../src/index.ts';
 import { signalSchedules, trackedSignals } from '../src/schema/index.ts';
 import { createLeadList, createWorkspace } from './lead-list.ts';
@@ -45,6 +46,7 @@ test('a new signal is due at once, for the time since it was switched on', async
     {
       ...{ signalId, workspaceId, sheetId },
       settings: { kind: 'job_posted', sheetId, words: ['Buyer'], lookIn: 'title' },
+      ...{ enabledSince: start, dueAt: inMinutes(5), progress: null },
       from: start,
       to: inMinutes(5),
     },
@@ -129,6 +131,34 @@ test('starts anew from the moment a signal was changed or switched on again', as
     .where(eq(trackedSignals.id, signalId));
 
   expect(await claim(after(dayMs))).toMatchObject([{ from: inMinutes(60) }]);
+});
+
+test('goes on where a check was cut off, until it is finished or the signal changed', async () => {
+  const { signalId } = await watch();
+  const progress = (since: Date) => ({
+    ...{ since: since.toISOString(), from: start.toISOString(), to: inMinutes(1).toISOString() },
+    ...{ passed: 'noor.example', postsRead: 3, batch: null },
+  });
+  const save = async (at: Date, since: Date, claimId = randomUUID()) => {
+    await claim(at, 10, claimId);
+    const until = new Date(at.getTime() + 60_000);
+    const options = { signalId, progress: progress(since), until };
+    expect(await saveSignalCheckProgress(database, { claimId, ...options })).toBe(true);
+    expect(await saveSignalCheckProgress(database, { claimId: randomUUID(), ...options })).toBe(
+      false,
+    );
+    await releaseSignalChecks(database, { claimId, signalIds: [signalId] });
+  };
+  await save(inMinutes(1), start);
+  expect(await claim(inMinutes(5))).toMatchObject([{ progress: progress(start) }]);
+
+  await save(inMinutes(10), after(-dayMs));
+  const claimId = randomUUID();
+  expect(await claim(inMinutes(12), 10, claimId)).toMatchObject([{ progress: null }]);
+  const finished = { readUntil: inMinutes(12), at: inMinutes(12), nextCheckAt: inMinutes(20) };
+  await finishSignalCheck(database, { claimId, signalId, ...finished });
+  const [schedule] = await database.select().from(signalSchedules);
+  expect(schedule).toMatchObject({ progress: null, claimId: null });
 });
 
 test('leaves out what is off or has no credits, and forgets what was deleted', async () => {

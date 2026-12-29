@@ -1,7 +1,24 @@
 import { sql } from 'drizzle-orm';
-import { check, date, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { check, date, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { id, instant, micros, now } from './columns.ts';
 import { trackedSignals } from './tracked-signal.ts';
+
+export type JobCheckProgress = {
+  since: string;
+  from: string;
+  to: string;
+  passed: string;
+  postsRead: number;
+  batch: {
+    companies: string[];
+    last: string;
+    question: 'title' | 'text';
+    from: string;
+    readTo: string;
+    cursor: string | null;
+    limit: number;
+  } | null;
+};
 
 export const signalSchedules = pgTable(
   'signal_schedules',
@@ -12,6 +29,7 @@ export const signalSchedules = pgTable(
     nextCheckAt: instant().notNull(),
     readUntil: instant(),
     checkedAt: instant(),
+    progress: jsonb().$type<JobCheckProgress>(),
     claimId: uuid(),
     claimedUntil: instant(),
   },

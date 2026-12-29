@@ -31,7 +31,7 @@ export type DomainCheck = {
 
 const unlikeDomain = '[^a-z0-9.-]|^[.]|[.]$|[.][.]';
 const longLabel = '[^.]{64}';
-const canBeChecked = sql`length(domain) between 3 and 253 and strpos(domain, '.') > 0
+export const canBeChecked = sql`length(domain) between 3 and 253 and strpos(domain, '.') > 0
   and domain !~ ${unlikeDomain} and (length(domain) < 64 or domain !~ ${longLabel})
   and domain <> all(${sql.param([...sharedStoreHosts])}::text[])`;
 
@@ -48,6 +48,25 @@ export function selectListedDomains(isChosen: SQL | undefined) {
       inner join ${leads} on ${leads.rowId} = ${liveListLeads.sourceRowId}
     )
     select sheet_id, domain from listed where ${canBeChecked}
+  )`;
+}
+
+export function selectCompaniesWithoutWebsite(isChosen: SQL | undefined) {
+  return sql`(
+    with chosen as (select ${sheets.id} as sheet_id from ${sheets} where ${isChosen}),
+    listed as (
+      select chosen.sheet_id, ${leads.company} as company, ${leads.companyDomain} as domain
+      from chosen inner join ${leads} on ${leads.sheetId} = chosen.sheet_id
+      union all
+      select chosen.sheet_id, ${leads.company} as company, ${leads.companyDomain} as domain
+      from chosen
+      inner join ${liveListLeads} on ${liveListLeads.sheetId} = chosen.sheet_id
+      inner join ${leads} on ${leads.rowId} = ${liveListLeads.sourceRowId}
+    )
+    select sheet_id, lower(trim(company)) as company from listed
+    where trim(company) <> ''
+    group by sheet_id, lower(trim(company))
+    having not bool_or(coalesce(${canBeChecked}, false))
   )`;
 }
 

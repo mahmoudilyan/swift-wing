@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { formatCredits, toMicros } from './credits.ts';
+import { foldJobWords } from './job-posts.ts';
 import { nameSchema } from './sheet-contract.ts';
 import { technologySchema } from './technology-catalog.ts';
 import { workflowFailureCodeSchema, workflowFailureDetailSchema } from './workflow-failures.ts';
@@ -18,6 +19,7 @@ export type SignalKind = z.output<typeof signalKindSchema>;
 export const offeredSignalKinds: readonly SignalKind[] = [
   'page_viewed',
   'form_sent',
+  'job_posted',
   'technology_changed',
 ];
 
@@ -89,7 +91,7 @@ const jobWords = z
   .trim()
   .min(1)
   .max(longestJobWords)
-  .refine((text) => !text.includes('\0'));
+  .refine((text) => !text.includes('\0') && foldJobWords(text) !== '');
 const webAddress = z.url({ protocol: /^https?$/ });
 
 function dropRepeatedWords(words: readonly string[]) {

@@ -2,11 +2,17 @@ import type { SignalKind } from '@swift-wing/shared';
 import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { signalSchedules } from '../schema/index.ts';
+import type { JobCheckProgress } from '../schema/index.ts';
 import { isOneOf } from './id-lists.ts';
 import { listCheckableSignals } from './signal-money.ts';
 import type { CheckableSignal } from './signal-money.ts';
 
-export type SignalCheckClaim = Omit<CheckableSignal, 'enabledSince'> & { from: Date; to: Date };
+export type SignalCheckClaim = CheckableSignal & {
+  from: Date;
+  to: Date;
+  dueAt: Date;
+  progress: JobCheckProgress | null;
+};
 
 const isUnclaimed = { claimId: null, claimedUntil: null };
 
@@ -48,14 +54,16 @@ export function claimSignalChecks(
       .update(signalSchedules)
       .set({ claimId, claimedUntil: until })
       .where(isOneOf(signalSchedules.signalId, [...schedules.keys()]));
-    return checkable.flatMap(({ enabledSince, ...signal }) => {
+    return checkable.flatMap((signal) => {
       const schedule = schedules.get(signal.signalId);
       if (schedule === undefined) {
         return [];
       }
-      const { readUntil } = schedule;
+      const { enabledSince } = signal;
+      const { nextCheckAt: dueAt, progress, readUntil } = schedule;
+      const isOurs = progress?.since === enabledSince.toISOString();
       const from = readUntil !== null && readUntil > enabledSince ? readUntil : enabledSince;
-      return [{ ...signal, from, to: at }];
+      return [{ ...signal, from, to: at, dueAt, progress: isOurs ? progress : null }];
     });
   });
 }
@@ -74,6 +82,22 @@ export async function releaseSignalChecks(
     .where(and(eq(signalSchedules.claimId, claimId), isOneOf(signalSchedules.signalId, signalIds)));
 }
 
+export async function saveSignalCheckProgress(
+  database: Pick<Database, 'update'>,
+  {
+    claimId,
+    signalId,
+    progress,
+    until,
+  }: { claimId: string; signalId: string; progress: JobCheckProgress; until: Date },
+): Promise<boolean> {
+  const { rowCount } = await database
+    .update(signalSchedules)
+    .set({ progress, claimedUntil: until })
+    .where(and(eq(signalSchedules.claimId, claimId), eq(signalSchedules.signalId, signalId)));
+  return rowCount === 1;
+}
+
 export async function finishSignalCheck(
   database: Pick<Database, 'update'>,
   {
@@ -89,7 +113,7 @@ export async function finishSignalCheck(
     .update(signalSchedules)
     .set({
       ...isUnclaimed,
-      ...{ nextCheckAt, checkedAt: at },
+      ...{ nextCheckAt, checkedAt: at, progress: null },
       readUntil: sql`greatest(${signalSchedules.readUntil}, ${until})`,
     })
     .where(and(eq(signalSchedules.claimId, claimId), eq(signalSchedules.signalId, signalId)));
