@@ -1,13 +1,16 @@
-import { decideBranch, fillMapping, lookupOutputFields } from '@swift-wing/shared';
+import { asksHubspot, decideBranch, fillMapping, lookupOutputFields } from '@swift-wing/shared';
 import type {
   LeadFacts,
   LookupOutput,
+  Platform,
   WorkflowStep,
   WorkflowTestOutcome,
 } from '@swift-wing/shared';
 import type { Transaction } from '../create-database.ts';
 import type { workflowTests } from '../schema/index.ts';
 import type { WorkflowLead } from './automation-leads.ts';
+import { prepareQuestion } from './automation-questions.ts';
+import type { HubspotAsk } from './automation-questions.ts';
 import { isDoNotContact } from './do-not-contact.ts';
 import type { ListColumn } from './list-columns.ts';
 import { isLeadInList } from './move-lead.ts';
@@ -18,12 +21,17 @@ export type Rehearsed = {
   branch?: 'yes' | 'no';
   decidedByRuleId?: string | null;
 };
+export type TestAnswer = { stepId: string; isInHubspot: boolean };
+export type TestQuestion = HubspotAsk & { stepId: string };
 type Scene = {
   test: Pick<typeof workflowTests.$inferSelect, 'workspaceId' | 'sheetId' | 'rowId'>;
   lead: WorkflowLead;
   facts: LeadFacts;
+  answer?: TestAnswer | undefined;
+  platformsSetUp: readonly Platform[];
 };
 type ListStep = Extract<WorkflowStep, { type: 'change_list' }>;
+type IfElseStep = Extract<WorkflowStep, { type: 'if_else' }>;
 
 export function withFoundValues(
   facts: LeadFacts,
@@ -69,16 +77,42 @@ async function rehearseSending(
   return { outcome: step.type === 'add_to_audience' ? 'would_join' : 'not_sent' };
 }
 
+function rehearseDecision(step: IfElseStep, facts: LeadFacts): Rehearsed {
+  const { branch, ruleId } = decideBranch(step, facts);
+  return { outcome: 'decided', branch, decidedByRuleId: ruleId };
+}
+
+async function rehearseQuestion(
+  transaction: Transaction,
+  step: IfElseStep,
+  { answer, facts, lead, platformsSetUp, test: { workspaceId } }: Scene,
+): Promise<Rehearsed | TestQuestion> {
+  if (!asksHubspot(step)) {
+    return rehearseDecision(step, facts);
+  }
+  if (answer?.stepId === step.id) {
+    return rehearseDecision(step, { ...facts, isInHubspot: answer.isInHubspot });
+  }
+  const asked = { lead: { ...lead, facts }, platformsSetUp, workspaceId };
+  const prepared = await prepareQuestion(transaction, asked);
+  switch (prepared.kind) {
+    case 'ask':
+      return { ...prepared, stepId: step.id };
+    case 'obstacle':
+      return { outcome: 'hubspot_not_ready' };
+    case 'sample':
+      return rehearseDecision(step, { ...facts, isInHubspot: false });
+  }
+}
+
 export async function rehearse(
   transaction: Transaction,
   step: WorkflowStep,
   scene: Scene,
-): Promise<Rehearsed | undefined> {
+): Promise<Rehearsed | TestQuestion | undefined> {
   switch (step.type) {
-    case 'if_else': {
-      const { branch, ruleId } = decideBranch(step, scene.facts);
-      return { outcome: 'decided', branch, decidedByRuleId: ruleId };
-    }
+    case 'if_else':
+      return rehearseQuestion(transaction, step, scene);
     case 'wait':
       return { outcome: 'not_waited' };
     case 'change_list':

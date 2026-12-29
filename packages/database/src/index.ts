@@ -411,6 +411,8 @@ export { closeDigest, listOverdueDigests } from './queries/automation-digests.ts
 export type { DigestState } from './queries/automation-digests.ts';
 export { claimSend, failStep, saveSend } from './queries/automation-sends.ts';
 export type { ClaimedStep, SendAnswer, SendOptions } from './queries/automation-sends.ts';
+export { saveHubspotAnswer } from './queries/automation-questions.ts';
+export type { HubspotAsk } from './queries/automation-questions.ts';
 export { claimDigest, failDigest, saveDigest } from './queries/automation-digest-posts.ts';
 export type { ClaimedDigest } from './queries/automation-digest-posts.ts';
 export {
@@ -451,6 +453,7 @@ export {
   purgeWorkflows,
   purgeWorkflowTests,
 } from './queries/automation-purge.ts';
+export type { TestAnswer } from './queries/automation-rehearsal.ts';
 export {
   countUnnamedVisits,
   listNamedEvents,

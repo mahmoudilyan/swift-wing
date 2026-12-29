@@ -14,12 +14,13 @@ import {
   purgeWorkflowTests,
   stopWorkflowTest,
 } from '@swift-wing/database';
-import type { RunReference } from '@swift-wing/database';
+import type { RunReference, TestAnswer } from '@swift-wing/database';
 import type {
   AutomationActivities,
   AutomationTestActivities,
 } from '../automations/automation-activity-types.ts';
 import type { AutomationTools } from '../automations/automation-tools.ts';
+import { askHubspot } from '../automations/ask-hubspot.ts';
 import { createDispatchOnce } from '../automations/dispatch-once.ts';
 import { createFailDigest, createPostDigest, createSendStep } from '../automations/send-step.ts';
 import { nudgeAutomations, signalDigest } from '../automations/signal-automations.ts';
@@ -67,25 +68,45 @@ export function createAutomationActivities(tools: AutomationTools): AutomationAc
 }
 
 export function createAutomationTestActivities({
+  access,
   database,
   now,
   signalWithStart,
-}: Pick<AreaContext, 'database' | 'now' | 'signalWithStart'>): AutomationTestActivities {
+}: Pick<
+  AutomationTools,
+  'access' | 'database' | 'now' | 'signalWithStart'
+>): AutomationTestActivities {
   async function signalRuns(runs: readonly RunReference[]) {
     for (const run of runs) {
       await signalRun(signalWithStart, run);
     }
   }
-  return {
-    moveAutomationTest: async (testId) => {
-      const move = await moveWorkflowTest(database, { testId, at: now() });
-      if (move.kind === 'ended') {
+  const { platformsSetUp } = access;
+
+  async function moveTest(testId: string, answer?: TestAnswer): Promise<{ isOver: boolean }> {
+    const move = await moveWorkflowTest(database, {
+      ...{ testId, at: now(), platformsSetUp },
+      ...(answer === undefined ? {} : { answer }),
+    });
+    switch (move.kind) {
+      case 'ended':
         await signalRuns(move.endedRuns);
         return { isOver: true };
+      case 'wait':
+        await signalRuns(move.run === undefined ? [] : [move.run]);
+        return { isOver: false };
+      case 'ask': {
+        const { stepId } = move;
+        const asked = await askHubspot(access, move);
+        return asked.kind === 'answered'
+          ? moveTest(testId, { stepId, isInHubspot: asked.isInHubspot })
+          : { isOver: false };
       }
-      await signalRuns(move.run === undefined ? [] : [move.run]);
-      return { isOver: false };
-    },
+    }
+  }
+
+  return {
+    moveAutomationTest: (testId) => moveTest(testId),
     stopAutomationTest: async (testId) => {
       await signalRuns(await stopWorkflowTest(database, { testId, at: now() }));
     },
@@ -105,11 +126,12 @@ function createPurge({ database, now }: AreaContext): Record<string, Job> {
 
 export function createAutomationsActivities(context: AreaContext): AreaActivities {
   const { signalWithStart } = context;
+  const tools = createAutomationTools(context);
   return {
     activities: {
       automations: {
-        ...createAutomationActivities(createAutomationTools(context)),
-        ...createAutomationTestActivities(context),
+        ...createAutomationActivities(tools),
+        ...createAutomationTestActivities(tools),
       },
     },
     maintenance: {

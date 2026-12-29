@@ -1,5 +1,5 @@
 import { findCompanyDomain } from '@swift-wing/shared';
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, min, not, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { leads, signalHits, trackedSignals } from '../schema/index.ts';
 import { decideAgain, lockSignal, lockSignalsInOrder } from './signal-hits.ts';
@@ -18,20 +18,23 @@ export type AnsweredHits = { started: number; errors: unknown[] };
 const isWaiting = isNotNull(signalHits.waitingSince);
 const isAsking = sql<boolean>`(${trackedSignals.leaveOutCustomers} and ${trackedSignals.enabledSince} is not null)`;
 
-export async function listWaitingWorkspaces(
-  database: Pick<Database, 'selectDistinct'>,
-): Promise<string[]> {
+export async function listWaitingWorkspaces(database: Pick<Database, 'select'>): Promise<string[]> {
   const found = await database
-    .selectDistinct({ workspaceId: signalHits.workspaceId })
+    .select({ workspaceId: signalHits.workspaceId })
     .from(signalHits)
     .where(isWaiting)
-    .orderBy(asc(signalHits.workspaceId));
+    .groupBy(signalHits.workspaceId)
+    .orderBy(asc(min(signalHits.waitingSince)), asc(signalHits.workspaceId));
   return found.map(({ workspaceId }) => workspaceId);
 }
 
 export async function listWaitingHits(
   database: Pick<Database, 'select'>,
-  { workspaceId, limit }: { workspaceId: string; limit: number },
+  {
+    limit,
+    skipsAsking = false,
+    workspaceId,
+  }: { workspaceId: string; limit: number; skipsAsking?: boolean },
 ): Promise<WaitingHit[]> {
   const found = await database
     .select({
@@ -44,7 +47,13 @@ export async function listWaitingHits(
     .from(signalHits)
     .innerJoin(trackedSignals, eq(trackedSignals.id, signalHits.signalId))
     .leftJoin(leads, and(eq(leads.sheetId, signalHits.sheetId), eq(leads.rowId, signalHits.rowId)))
-    .where(and(eq(signalHits.workspaceId, workspaceId), isWaiting))
+    .where(
+      and(
+        eq(signalHits.workspaceId, workspaceId),
+        isWaiting,
+        skipsAsking ? not(isAsking) : undefined,
+      ),
+    )
     .orderBy(asc(signalHits.waitingSince), asc(signalHits.id))
     .limit(limit);
   return found.map(({ domain, ...hit }) => ({ ...hit, domain: findCompanyDomain(domain ?? '') }));

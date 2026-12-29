@@ -100,7 +100,22 @@ test('finds companies by website address, in short searches', async () => {
     people: {},
     companies: { 'engines.example': true, 'pumps.example': true, 'valves.example': false },
   });
+  expect(session.fake.requests).toHaveLength(3);
+});
+
+test('asks for a hundred companies in one search, and for more in no more than five a second', async () => {
+  const name = (length: number) => (index: number) =>
+    `${'n'.repeat(length)}${String(index)}.example`;
+  const makeDomains = (count: number, length: number) =>
+    Array.from({ length: count }, (_, index) => name(length)(index));
+  await find({ domains: makeDomains(100, 9) });
+  expect(session.fake.requests).toHaveLength(1);
+
+  session.fake.requests.length = 0;
+  const startedAt = performance.now();
+  await find({ domains: makeDomains(40, 200) });
   expect(session.fake.requests).toHaveLength(4);
+  expect(performance.now() - startedAt).toBeGreaterThan(3 * 200);
 });
 
 test('reads every page of a search', async () => {

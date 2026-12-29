@@ -1,5 +1,6 @@
 import { findCompanyDomain } from './company-of-email.ts';
 import type { LeadFacts } from './evaluate-rules.ts';
+import { readEmail } from './lead-values.ts';
 import type { AccountState } from './workflow-context.ts';
 import type { WorkflowRule, WorkflowStep } from './workflow-definition.ts';
 
@@ -32,8 +33,8 @@ export function asksHubspot(step: WorkflowStep) {
 }
 
 export function chooseHubspotKeys({ fields }: Pick<LeadFacts, 'fields'>): HubspotKeys {
-  const email = fields.work_email?.trim().toLowerCase() ?? '';
-  return email === ''
+  const email = readEmail(fields.work_email ?? '');
+  return email === undefined
     ? { email: null, domain: findCompanyDomain(fields.company_domain ?? '') }
     : { email, domain: null };
 }

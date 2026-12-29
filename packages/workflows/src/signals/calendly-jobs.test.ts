@@ -44,7 +44,13 @@ async function connect() {
     ...{ workspaceId, userId: 'user_1', findProblems: () => [] },
     signal: {
       ...{ requestId: randomUUID(), name: 'Meetings', sheetId, actions: [] },
-      ...{ restDays: 0, mostPerDay: 50, creditsPerMonth: null, leaveOutSheetIds: [] },
+      ...{
+        restDays: 0,
+        mostPerDay: 50,
+        creditsPerMonth: null,
+        leaveOutSheetIds: [],
+        leaveOutCustomers: false,
+      },
       settings: { kind: 'meeting', change: 'any' },
     },
   });

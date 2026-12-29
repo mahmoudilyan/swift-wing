@@ -10,6 +10,7 @@ test.each([
     null,
   ],
   [{ work_email: ' ', company_domain: 'https://www.Pumps.example/about' }, null, 'pumps.example'],
+  [{ work_email: 'n/a', company_domain: 'pumps.example' }, null, 'pumps.example'],
   [{ company_domain: 'gmail.com' }, null, null],
   [{ company_domain: 'not a website' }, null, null],
   [{}, null, null],

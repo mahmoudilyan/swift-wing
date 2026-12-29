@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import { buildUrl } from '../build-url.ts';
 import type { HubspotDestination, HubspotRecord } from '../destination.ts';
@@ -9,7 +10,8 @@ import { hubspotErrorSchema, searchOperation } from './errors.ts';
 import type { HubspotError } from './errors.ts';
 
 const recordsAtOnce = 100;
-const domainsAtOnce = 10;
+const searchCharacters = 2500;
+const betweenSearchesMs = 250;
 const companiesPerPage = 200;
 const customerStage = 'customer';
 const missingCategory = 'OBJECT_NOT_FOUND';
@@ -52,6 +54,21 @@ function readAll<Item>(value: string | null | undefined, read: (part: string) =>
     .map((part) => part.trim())
     .filter((part) => part !== '')
     .map(read);
+}
+
+function splitIntoSearches(domains: readonly string[]) {
+  const searches: string[][] = [];
+  let characters = searchCharacters;
+  for (const domain of domains) {
+    const added = JSON.stringify(domain).length + 1;
+    characters += added;
+    if (characters > searchCharacters) {
+      searches.push([]);
+      characters = added;
+    }
+    searches.at(-1)?.push(domain);
+  }
+  return searches;
 }
 
 const lower = (text: string) => text.toLowerCase();
@@ -185,6 +202,7 @@ export function createFindRecords({
     const found: CrmRecord[] = [];
     let after: string | undefined;
     do {
+      await sleep(after === undefined ? 0 : betweenSearchesMs);
       const { paging, results } = await read(
         {
           operation: searchOperation,
@@ -206,7 +224,8 @@ export function createFindRecords({
 
   async function findCompanies(read: Read, domains: readonly string[]) {
     const companies = new Map<string, HubspotRecord>();
-    for (const batch of splitIntoBatches(domains, domainsAtOnce)) {
+    for (const [index, batch] of splitIntoSearches(domains).entries()) {
+      await sleep(index === 0 ? 0 : betweenSearchesMs);
       for (const company of await searchCompanies(read, batch)) {
         const record = { isCustomer: isCustomer(company) };
         for (const domain of readAll(company.properties['domain'], lower)) {

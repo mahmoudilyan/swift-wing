@@ -9,6 +9,7 @@ import {
 } from '@swift-wing/database';
 import { createCheckWebsites } from '../signals/check-websites.ts';
 import { createKeepCalendly } from '../signals/keep-calendly.ts';
+import { createLeaveOutCustomers } from '../signals/leave-out-customers.ts';
 import { createReadMissedMeetings } from '../signals/read-missed-meetings.ts';
 import { createRecordHits } from '../signals/record-hits.ts';
 import type { AreaActivities, AreaContext, Job } from './area-activities.ts';
@@ -47,6 +48,7 @@ export function createSignalsActivities(context: AreaContext): AreaActivities {
       }),
       keepCalendly: createKeepCalendly(tools),
       readMissedMeetings: createReadMissedMeetings(tools),
+      leaveOutCustomers: createLeaveOutCustomers(tools),
       checkWebsites: createCheckWebsites(context),
     },
     purge: createPurge(context),
