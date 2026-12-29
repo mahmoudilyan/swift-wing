@@ -10,9 +10,17 @@ import "design/assets/icons/account.svg" as accountIcon
 import "design/components/meter.elyx" as meters
 import "design/assets/icons/workflow.svg" as workflowIcon
 import "design/assets/icons/ads.svg" as adsIcon
+import "design/assets/icons/signals.svg" as signalsIcon
 
 // Navigation on the left of the app: the places in it at the top, then the credits left this month, settings and your account. This base is on Lists.
-@variants(workflowsNav, adsNav, runsNav, settingsNav, newWorkspaceNav)
+@variants(
+  workflowsNav,
+  adsNav,
+  runsNav,
+  settingsNav,
+  newWorkspaceNav,
+  signalsNav
+)
 export sideNav = frame {
   left: 0px,
   top: 0px,
@@ -42,7 +50,7 @@ export sideNav = frame {
     places = frame {
       width: 100%,
       layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
-      children: [lists, workflows, ads, runs],
+      children: [lists, signals, workflows, ads, runs],
 
       lists = frame : navItems.currentNavItem {
         navIcon {
@@ -130,6 +138,16 @@ export sideNav = frame {
       }
     }
   }
+
+  signals = frame : navItems.navItem {
+    navIcon {
+      contents: signalsIcon
+    }
+
+    navLabel {
+      contents: "Signals"
+    }
+  }
 }
 
 // Workflows is the place you are in.
@@ -211,6 +229,21 @@ export newWorkspaceNav = frame : sideNav {
       creditsLabel {
         contents: "10,000 credits left"
       }
+    }
+  }
+}
+
+export signalsNav = frame : sideNav {
+  left: 1680px,
+  top: 0px,
+
+  navTop {
+    places {
+      @with-variant(navItems.currentNavItem)
+      signals {}
+
+      @with-variant(navItems.navItem)
+      lists {}
     }
   }
 }

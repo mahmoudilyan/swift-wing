@@ -2,6 +2,7 @@ import "design/tokens/colors.elyx" as colors
 import "design/components/table-cell.elyx" as cells
 import "design/components/column-header.elyx" as headers
 import "design/components/status-cell.elyx" as statuses
+import "design/components/status-badge.elyx" as badges
 
 export audienceHeader = frame {
   left: 0px,
@@ -92,6 +93,12 @@ export audienceHeader = frame {
 }
 
 // One audience on one ad platform. The same list sent to two platforms takes two rows, since each matches and fails by itself.
+@variants(
+  hoverAudienceRow,
+  focusAudienceRow,
+  runningAudienceRow,
+  failedAudienceRow
+)
 export audienceRow = frame {
   left: 0px,
   top: 80px,
@@ -162,6 +169,51 @@ export audienceRow = frame {
     cellValue {
       fill[0].color: colors.color.ink-soft,
       contents: "5 minutes ago"
+    }
+  }
+}
+
+// The pointer is over it.
+export hoverAudienceRow = frame : audienceRow {
+  left: 0px,
+  top: 136px,
+  fill[0].color: colors.state.hover
+}
+
+// Reached with the keyboard. Enter opens it.
+export focusAudienceRow = frame : audienceRow {
+  left: 0px,
+  top: 192px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}
+
+// People are being sent to the platform.
+export runningAudienceRow = frame : audienceRow {
+  left: 0px,
+  top: 248px,
+
+  syncStatus {
+    @with-variant(badges.runningBadge)
+    cellState {
+      badgeLabel {
+        contents: "Sending 12 people"
+      }
+    }
+  }
+}
+
+// The platform signed Swiftwing out, or refused the people.
+export failedAudienceRow = frame : audienceRow {
+  left: 0px,
+  top: 304px,
+
+  syncStatus {
+    @with-variant(badges.failedBadge)
+    cellState {
+      badgeLabel {
+        contents: "LinkedIn signed out"
+      }
     }
   }
 }

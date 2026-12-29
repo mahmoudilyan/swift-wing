@@ -8,6 +8,8 @@ import "design/assets/icons/queued.svg" as queuedIcon
 import "design/assets/icons/retry.svg" as retryIcon
 import "design/assets/icons/failed.svg" as failedIcon
 import "design/assets/icons/limit.svg" as limitIcon
+import "design/assets/icons/held.svg" as heldIcon
+import "design/assets/icons/pause.svg" as pauseIcon
 
 @variants(
   runningBadge,
@@ -15,7 +17,9 @@ import "design/assets/icons/limit.svg" as limitIcon
   failedBadge,
   queuedBadge,
   retryingBadge,
-  cappedBadge
+  cappedBadge,
+  heldBadge,
+  pausedBadge
 )
 export statusBadge = frame {
   left: 0px,
@@ -142,6 +146,40 @@ export cappedBadge = frame : statusBadge {
   mark {
     markIcon {
       contents: limitIcon
+    }
+  }
+}
+
+// Swiftwing chose not to go on, to keep a rule somebody made. The label says which.
+export heldBadge = frame : statusBadge {
+  left: 0px,
+  top: 280px,
+
+  badgeLabel {
+    fill[0].color: colors.color.ink-soft,
+    contents: "Held back, a customer"
+  }
+
+  mark {
+    markIcon {
+      contents: heldIcon
+    }
+  }
+}
+
+// Somebody paused it. It goes on from the same place.
+export pausedBadge = frame : statusBadge {
+  left: 0px,
+  top: 320px,
+
+  badgeLabel {
+    fill[0].color: colors.color.ink-soft,
+    contents: "Paused"
+  }
+
+  mark {
+    markIcon {
+      contents: pauseIcon
     }
   }
 }

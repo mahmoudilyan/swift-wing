@@ -82,7 +82,7 @@ export runHeader = frame {
 }
 
 // One past run. Pressing it opens its results and what it cost.
-@variants(selectedRunRow)
+@variants(selectedRunRow, hoverRunRow, focusRunRow)
 export runRow = frame {
   left: 0px,
   top: 80px,
@@ -151,4 +151,19 @@ export selectedRunRow = frame : runRow {
   left: 0px,
   top: 136px,
   fill[0].color: colors.state.selected
+}
+
+// The pointer is over it.
+export hoverRunRow = frame : runRow {
+  left: 0px,
+  top: 192px,
+  fill[0].color: colors.state.hover
+}
+
+// Reached with the keyboard. Enter opens it.
+export focusRunRow = frame : runRow {
+  left: 0px,
+  top: 248px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
 }

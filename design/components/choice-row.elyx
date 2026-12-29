@@ -4,7 +4,13 @@ import "design/components/type.elyx" as styles
 import "design/components/checkbox.elyx" as checkboxes
 
 // A checkbox with words beside it and a count on the right. The whole line can be pressed.
-@variants(checkedChoiceRow)
+@variants(
+  checkedChoiceRow,
+  hoverChoiceRow,
+  focusChoiceRow,
+  mixedChoiceRow,
+  disabledChoiceRow
+)
 export choiceRow = frame {
   left: 0px,
   top: 0px,
@@ -37,5 +43,57 @@ export checkedChoiceRow = frame : choiceRow {
   choice {
     @with-variant(checkboxes.checkedCheckbox)
     choiceBox {}
+  }
+}
+
+// The pointer is over it.
+export hoverChoiceRow = frame : choiceRow {
+  left: 360px,
+  top: 0px,
+
+  choice {
+    @with-variant(checkboxes.hoverCheckbox)
+    choiceBox {}
+  }
+}
+
+// Reached with the keyboard.
+export focusChoiceRow = frame : choiceRow {
+  left: 720px,
+  top: 0px,
+
+  choice {
+    @with-variant(checkboxes.focusCheckbox)
+    choiceBox {}
+  }
+}
+
+// Some of what it stands for is picked.
+export mixedChoiceRow = frame : choiceRow {
+  left: 360px,
+  top: 72px,
+
+  choice {
+    @with-variant(checkboxes.mixedCheckbox)
+    choiceBox {}
+  }
+}
+
+// Can't be picked right now. The count says why.
+export disabledChoiceRow = frame : choiceRow {
+  left: 720px,
+  top: 72px,
+
+  choice {
+    choiceLabel {
+      fill[0].color: colors.state.disabled
+    }
+
+    @with-variant(checkboxes.disabledCheckbox)
+    choiceBox {}
+  }
+
+  choiceCount {
+    contents: "Connect HubSpot first"
   }
 }

@@ -3,7 +3,7 @@ import "design/tokens/lengths.elyx" as lengths
 import "design/components/type.elyx" as styles
 
 // One choice in a segmented control. This base isn't chosen.
-@variants(currentSegment)
+@variants(currentSegment, hoverSegment, focusSegment, disabledSegment)
 export segment = frame {
   left: 0px,
   top: 0px,
@@ -70,7 +70,7 @@ export secondChosenControl = frame : segmentedControl {
 }
 
 // A page of settings, in the row of tabs under the title.
-@variants(currentTab)
+@variants(currentTab, hoverTab, focusTab)
 export tab = frame {
   left: 0px,
   top: 130px,
@@ -95,4 +95,54 @@ export currentTab = frame : tab {
     fill[0].color: colors.color.ink,
     font-style: "Medium"
   }
+}
+
+// The pointer is over it.
+export hoverSegment = frame : segment {
+  left: 260px,
+  top: 0px,
+  fill[0].color: colors.state.pressed,
+
+  segmentLabel {
+    fill[0].color: colors.color.ink
+  }
+}
+
+// Reached with the keyboard.
+export focusSegment = frame : segment {
+  left: 380px,
+  top: 0px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}
+
+// Can't be picked right now.
+export disabledSegment = frame : segment {
+  left: 500px,
+  top: 0px,
+
+  segmentLabel {
+    fill[0].color: colors.state.disabled
+  }
+}
+
+// The pointer is over it.
+export hoverTab = frame : tab {
+  left: 240px,
+  top: 130px,
+  border[0].color: colors.color.rule,
+  border[0].sides: .bottom,
+  border[0].width: 2px,
+
+  tabLabel {
+    fill[0].color: colors.color.ink
+  }
+}
+
+// Reached with the keyboard.
+export focusTab = frame : tab {
+  left: 360px,
+  top: 130px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
 }

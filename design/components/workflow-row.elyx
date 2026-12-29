@@ -3,6 +3,7 @@ import "design/components/table-cell.elyx" as cells
 import "design/components/switch.elyx" as switches
 import "design/components/column-header.elyx" as headers
 import "design/components/status-cell.elyx" as statuses
+import "design/components/status-badge.elyx" as badges
 
 export workflowHeader = frame {
   left: 0px,
@@ -75,7 +76,13 @@ export workflowHeader = frame {
 }
 
 // One workflow. The switch turns it on and off without opening it.
-@variants(offWorkflowRow)
+@variants(
+  offWorkflowRow,
+  hoverWorkflowRow,
+  focusWorkflowRow,
+  runningWorkflowRow,
+  failedWorkflowRow
+)
 export workflowRow = frame {
   left: 0px,
   top: 80px,
@@ -145,6 +152,51 @@ export offWorkflowRow = frame : workflowRow {
     cellValue {
       fill[0].color: colors.color.ink-soft,
       contents: "Tidy up after a trade show"
+    }
+  }
+}
+
+// The pointer is over it.
+export hoverWorkflowRow = frame : workflowRow {
+  left: 0px,
+  top: 192px,
+  fill[0].color: colors.state.hover
+}
+
+// Reached with the keyboard. Enter opens it.
+export focusWorkflowRow = frame : workflowRow {
+  left: 0px,
+  top: 248px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}
+
+// Leads are on their way through it.
+export runningWorkflowRow = frame : workflowRow {
+  left: 0px,
+  top: 304px,
+
+  lastRun {
+    @with-variant(badges.runningBadge)
+    cellState {
+      badgeLabel {
+        contents: "Running, 14 leads"
+      }
+    }
+  }
+}
+
+// Some leads didn't get through. Last run says why.
+export failedWorkflowRow = frame : workflowRow {
+  left: 0px,
+  top: 360px,
+
+  lastRun {
+    @with-variant(badges.failedBadge)
+    cellState {
+      badgeLabel {
+        contents: "Failed, Slack signed out"
+      }
     }
   }
 }

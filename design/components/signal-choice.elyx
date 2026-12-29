@@ -1,0 +1,124 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/website.svg" as pageIcon
+
+// A kind of signal that can be tracked, with what it costs. The whole box can be pressed.
+@variants(
+  hoverSignalChoice,
+  pressedSignalChoice,
+  focusSignalChoice,
+  usedSignalChoice,
+  lockedSignalChoice
+)
+export signalChoice = frame {
+  left: 0px,
+  top: 0px,
+  width: 432px,
+  height: 64px,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: lengths.space.m
+    }
+  },
+  fill: colors.color.paper,
+  border: colors.color.rule,
+  corner-radius: lengths.radius.control,
+  padding: [0px, lengths.space.l],
+  children: [kindBody, kindPrice],
+
+  kindBody = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.m}},
+    children: [kindIcon, kindNames],
+
+    kindIcon = asset {
+      width: lengths.size.icon,
+      height: lengths.size.icon,
+      fill: colors.color.ink,
+      contents: pageIcon,
+      sizing: .fit
+    }
+
+    kindNames = frame {
+      layout: {stack: {direction: .column, item-gap: 2px}},
+      children: [kindName, kindNote],
+
+      kindName = text : styles.controlLabel {
+        contents: "Visits a page"
+      }
+
+      kindNote = text : styles.denseNote {
+        contents: "Pricing, a product, or any page you pick"
+      }
+    }
+  }
+
+  kindPrice = text : styles.denseNote {
+    contents: "1 credit a company"
+  }
+}
+
+// The pointer is over it.
+export hoverSignalChoice = frame : signalChoice {
+  left: 472px,
+  top: 0px,
+  border[0].color: colors.color.ink-soft,
+  fill[0].color: colors.state.hover
+}
+
+// Being pressed.
+export pressedSignalChoice = frame : signalChoice {
+  left: 944px,
+  top: 0px,
+  border[0].color: colors.color.ink-soft,
+  fill[0].color: colors.state.pressed
+}
+
+// Reached with the keyboard.
+export focusSignalChoice = frame : signalChoice {
+  left: 0px,
+  top: 104px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}
+
+// Tracked already. Pressing it makes a second one with other rules.
+export usedSignalChoice = frame : signalChoice {
+  left: 472px,
+  top: 104px,
+
+  kindPrice {
+    contents: "2 in use"
+  }
+}
+
+// It needs something first. The note says what, and pressing it goes there.
+export lockedSignalChoice = frame : signalChoice {
+  left: 944px,
+  top: 104px,
+  border[0].color: colors.color.rule-soft,
+
+  kindBody {
+    kindIcon {
+      fill[0].color: colors.state.disabled
+    }
+
+    kindNames {
+      kindName {
+        fill[0].color: colors.state.disabled
+      }
+
+      kindNote {
+        contents: "Needs the script on your website"
+      }
+    }
+  }
+
+  kindPrice {
+    fill[0].color: colors.color.sky-high,
+    contents: "Set it up",
+    font-style: "Medium"
+  }
+}

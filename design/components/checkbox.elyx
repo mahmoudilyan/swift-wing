@@ -9,7 +9,8 @@ import "design/assets/icons/dash.svg" as dashIcon
   focusCheckbox,
   checkedCheckbox,
   mixedCheckbox,
-  disabledCheckbox
+  disabledCheckbox,
+  disabledCheckedCheckbox
 )
 export checkbox = frame {
   left: 0px,
@@ -80,4 +81,16 @@ export disabledCheckbox = frame : checkbox {
   top: 0px,
   border[0].color: colors.color.rule,
   fill[0].color: colors.state.hover
+}
+
+// Ticked, and can't be changed right now.
+export disabledCheckedCheckbox = frame : checkbox {
+  left: 360px,
+  top: 0px,
+  border[0].color: colors.state.disabled,
+  fill[0].color: colors.state.disabled,
+
+  checkMark {
+    display: .visible
+  }
 }

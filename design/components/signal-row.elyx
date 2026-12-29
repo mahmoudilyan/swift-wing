@@ -1,0 +1,356 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/components/table-cell.elyx" as cells
+import "design/components/column-header.elyx" as headers
+import "design/components/loading-row.elyx" as loadings
+
+export signalHeader = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {}},
+  children: [whenHead, companyHead, eventHead, sourceHead, actionHead],
+
+  whenHead = frame : headers.columnHeader {
+    width: 128px,
+
+    columnTitle {
+      columnName {
+        contents: "When"
+      }
+    }
+  }
+
+  companyHead = frame : headers.columnHeader {
+    width: 216px,
+
+    columnTitle {
+      columnName {
+        contents: "Company"
+      }
+    }
+  }
+
+  eventHead = frame : headers.columnHeader {
+    width: 352px,
+
+    columnTitle {
+      columnName {
+        contents: "What happened"
+      }
+    }
+  }
+
+  sourceHead = frame : headers.columnHeader {
+    width: 196px,
+
+    columnTitle {
+      columnName {
+        contents: "How we know"
+      }
+    }
+  }
+
+  actionHead = frame : headers.columnHeader {
+    width: 340px,
+    border[0].sides: .bottom,
+
+    columnTitle {
+      columnName {
+        contents: "What Swiftwing did"
+      }
+    }
+  }
+}
+
+// What came of a signal. This base did everything it was asked to.
+@variants(
+  runningAction,
+  waitingAction,
+  heldAction,
+  failedAction,
+  cappedAction,
+  noAction
+)
+export actionCell = frame {
+  left: 0px,
+  top: 500px,
+  width: 340px,
+  height: lengths.size.row,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: lengths.space.s
+    }
+  },
+  border: {color: colors.color.rule-soft, sides: .bottom},
+  padding: [0px, lengths.space.m],
+  children: [actionState, actionLink],
+
+  actionState = frame : badges.statusBadge {
+    badgeLabel {
+      contents: "Added 2 people, posted to Slack"
+    }
+  }
+
+  actionLink = text : styles.controlLabel {
+    display: .none,
+    contents: "Sign in again",
+    font-size: 13,
+    font-style: "Medium",
+    underline: .single
+  }
+}
+
+// A step of it is going on.
+export runningAction = frame : actionCell {
+  left: 0px,
+  top: 556px,
+
+  @with-variant(badges.runningBadge)
+  actionState {
+    badgeLabel {
+      contents: "Finding people there"
+    }
+  }
+}
+
+// It starts once the visit is over, so one message can tell all of it.
+export waitingAction = frame : actionCell {
+  left: 0px,
+  top: 612px,
+
+  @with-variant(badges.queuedBadge)
+  actionState {
+    badgeLabel {
+      contents: "Still on the site"
+    }
+  }
+}
+
+// A rule kept Swiftwing from acting. The label says which one.
+export heldAction = frame : actionCell {
+  left: 400px,
+  top: 500px,
+
+  @with-variant(badges.heldBadge)
+  actionState {
+    badgeLabel {
+      contents: "Held back, already a customer"
+    }
+  }
+}
+
+// Something broke on the way. The link puts it right.
+export failedAction = frame : actionCell {
+  left: 400px,
+  top: 556px,
+
+  actionLink {
+    display: .visible
+  }
+
+  @with-variant(badges.failedBadge)
+  actionState {
+    badgeLabel {
+      contents: "Not posted, Slack signed out"
+    }
+  }
+}
+
+// Going on would have cost more than the limit.
+export cappedAction = frame : actionCell {
+  left: 400px,
+  top: 612px,
+
+  @with-variant(badges.cappedBadge)
+  actionState {
+    badgeLabel {
+      contents: "Stopped at 300 credits"
+    }
+  }
+}
+
+// The signal is only watched.
+export noAction = frame : actionCell {
+  left: 800px,
+  top: 500px,
+
+  @with-variant(badges.noMatchBadge)
+  actionState {
+    badgeLabel {
+      contents: "Nothing, only watching"
+    }
+  }
+}
+
+// One thing that happened, and what Swiftwing did about it. Pressing it opens the whole story over the last column.
+@variants(
+  newSignalRow,
+  hoverSignalRow,
+  focusSignalRow,
+  selectedSignalRow,
+  wrongSignalRow
+)
+export signalRow = frame {
+  left: 0px,
+  top: 80px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [happenedAt, company, event, source, action],
+
+  happenedAt = frame : cells.leadCell {
+    width: 128px,
+
+    cellValue {
+      fill[0].color: colors.color.ink-soft,
+      contents: "Today, 13:20"
+    }
+  }
+
+  company = frame : cells.nameCell {
+    width: 216px,
+
+    cellValue {
+      contents: "Brightwater Cold"
+    }
+  }
+
+  event = frame : cells.leadCell {
+    width: 352px,
+
+    cellValue {
+      contents: "Viewed pricing, 3 times this week"
+    }
+  }
+
+  source = frame : cells.leadCell {
+    width: 196px,
+
+    cellValue {
+      fill[0].color: colors.color.ink-soft,
+      contents: "Office network"
+    }
+  }
+
+  action = frame : actionCell {}
+}
+
+// It came in since this page was last opened.
+export newSignalRow = frame : signalRow {
+  left: 0px,
+  top: 136px,
+
+  happenedAt {
+    layout.stack.item-gap: lengths.space.s,
+    overrides: [insert(newMark, after = .nil)],
+
+    cellValue {
+      fill[0].color: colors.color.ink,
+      contents: "2 min ago"
+    }
+  }
+
+  newMark = frame {
+    width: 6px,
+    height: 6px,
+    fill: colors.color.sky,
+    corner-radius: 3px
+  }
+}
+
+// The pointer is over it.
+export hoverSignalRow = frame : signalRow {
+  left: 0px,
+  top: 192px,
+  fill[0].color: colors.state.hover
+}
+
+// Reached with the keyboard. Enter opens it.
+export focusSignalRow = frame : signalRow {
+  left: 0px,
+  top: 248px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}
+
+// Its story is open on the right.
+export selectedSignalRow = frame : signalRow {
+  left: 0px,
+  top: 304px,
+  fill[0].color: colors.state.selected
+}
+
+// Somebody said the company was wrong. It stays in the list, and its actions are taken back where they can be.
+export wrongSignalRow = frame : signalRow {
+  left: 0px,
+  top: 360px,
+
+  @with-variant(noAction)
+  action {
+    actionState {
+      badgeLabel {
+        contents: "Marked as wrong, 1 credit back"
+      }
+    }
+  }
+
+  company {
+    cellValue {
+      fill[0].color: colors.color.ink-soft,
+      strikethrough: .single
+    }
+  }
+}
+
+// Holds the place of a row while the page loads.
+export loadingSignalRow = frame {
+  left: 0px,
+  top: 416px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [whenBar, companyBar, eventBar, sourceBar, actionBar],
+
+  whenBar = frame : loadings.loadingCell {
+    width: 128px,
+
+    loadingBar {
+      width: 72px
+    }
+  }
+
+  companyBar = frame : loadings.loadingCell {
+    width: 216px,
+
+    loadingBar {
+      width: 124px
+    }
+  }
+
+  eventBar = frame : loadings.loadingCell {
+    width: 352px,
+
+    loadingBar {
+      width: 212px
+    }
+  }
+
+  sourceBar = frame : loadings.loadingCell {
+    width: 196px,
+
+    loadingBar {
+      width: 92px
+    }
+  }
+
+  actionBar = frame : loadings.loadingCell {
+    width: 340px,
+    border[0].sides: .bottom,
+
+    loadingBar {
+      width: 188px
+    }
+  }
+}

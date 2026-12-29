@@ -3,8 +3,12 @@ import "design/tokens/lengths.elyx" as lengths
 import "design/components/type.elyx" as styles
 import "design/assets/icons/failed.svg" as failedIcon
 import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/running.svg" as busyIcon
+import "design/assets/icons/check.svg" as doneIcon
+import "design/assets/icons/limit.svg" as limitIcon
 
 // A problem that needs someone, across the top of the content it affects. One sentence on what happened, one on what it means, and the way out.
+@variants(limitNotice, busyNotice, doneNotice)
 export notice = frame {
   left: 0px,
   top: 0px,
@@ -50,6 +54,87 @@ export notice = frame {
 
     buttonLabel {
       contents: "Sign in to Meta again"
+    }
+  }
+}
+
+// Something stopped at a limit somebody set. Nothing is broken.
+export limitNotice = frame : notice {
+  left: 0px,
+  top: 92px,
+
+  noticeWords {
+    noticeIcon {
+      fill[0].color: colors.color.ink,
+      contents: limitIcon
+    }
+
+    noticeTitle {
+      contents: "Web visits reached 300 credits"
+    }
+
+    noticeText {
+      contents: "Visits are still counted. Companies get names again on 1 January."
+    }
+  }
+
+  noticeAction {
+    buttonLabel {
+      contents: "Raise the limit"
+    }
+  }
+}
+
+// Something is on its way and needs nobody.
+export busyNotice = frame : notice {
+  left: 0px,
+  top: 184px,
+
+  noticeWords {
+    noticeIcon {
+      fill[0].color: colors.color.ink-soft,
+      contents: busyIcon
+    }
+
+    noticeTitle {
+      contents: "Waiting for the first visit"
+    }
+
+    noticeText {
+      contents: "Open your site in another tab, and it shows up here."
+    }
+  }
+
+  noticeAction {
+    buttonLabel {
+      contents: "Open the site"
+    }
+  }
+}
+
+// What was wrong is put right. It goes away when the page is opened again.
+export doneNotice = frame : notice {
+  left: 0px,
+  top: 276px,
+
+  noticeWords {
+    noticeIcon {
+      fill[0].color: colors.color.ink,
+      contents: doneIcon
+    }
+
+    noticeTitle {
+      contents: "Slack is connected again"
+    }
+
+    noticeText {
+      contents: "The 4 messages that waited have been posted."
+    }
+  }
+
+  noticeAction {
+    buttonLabel {
+      contents: "Close"
     }
   }
 }
