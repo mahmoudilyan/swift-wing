@@ -15,6 +15,7 @@ import {
   saveSend,
 } from '../src/index.ts';
 import {
+  fundingCompanies,
   signalHits,
   siteChecks,
   sites,
@@ -166,6 +167,30 @@ test('says how many websites of the list were checked, and when', async () => {
   await database
     .insert(siteChecks)
     .values({ ...check, domain: 'two-check.example', checkedAt: inMinutes(5) });
+  expect(await readCheck()).toEqual({ state: 'checked', at: inMinutes(5).toISOString() });
+});
+
+test('says how many companies of the list were searched in the news, and when', async () => {
+  const workspaceId = await createWorkspace(database);
+  const { sheetId } = await createLeadList(database, {
+    workspaceId,
+    fields: ['company_domain'],
+    leads: [{ company_domain: 'one-news.example' }, { company_domain: 'two-news.example' }],
+  });
+  await indexWorkspaceChanges(database, { workspaceId });
+  await createSignal(database, {
+    ...{ workspaceId, sheetId, name: 'Raised', createdBy: 'user_1', enabledSince: start },
+    ...{ kind: 'funding_raised', creditsPerMonth: 100 },
+    settings: { kind: 'funding_raised', sheetId, amountFrom: null },
+  });
+  const readCheck = async () => (await readList({ workspaceId })).signals[0]?.check;
+  expect(await readCheck()).toEqual({ state: 'checking', done: 0, total: 2 });
+  await database.insert(fundingCompanies).values([
+    { domain: 'one-news.example', searchedAt: start },
+    { domain: 'two-news.example', searchedAt: null },
+  ]);
+  expect(await readCheck()).toEqual({ state: 'checking', done: 1, total: 2 });
+  await database.update(fundingCompanies).set({ searchedAt: inMinutes(5) });
   expect(await readCheck()).toEqual({ state: 'checked', at: inMinutes(5).toISOString() });
 });
 

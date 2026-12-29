@@ -503,6 +503,23 @@ export {
 export type { CareersClaim } from './queries/careers-pages.ts';
 export { deliverNextCareersPost } from './queries/careers-hits.ts';
 export type { DeliveredPost } from './queries/careers-hits.ts';
+export {
+  claimFundingCompanies,
+  purgeFunding,
+  releaseFundingCompany,
+  saveFundingNews,
+  seedFundingCompanies,
+} from './queries/funding-companies.ts';
+export type { FundingClaim, StoryArticle } from './queries/funding-companies.ts';
+export {
+  claimFundingStories,
+  releaseFundingStory,
+  saveStoryAnswer,
+} from './queries/funding-stories.ts';
+export type { StoryClaim } from './queries/funding-stories.ts';
+export { deliverNextRound } from './queries/funding-hits.ts';
+export type { DeliveredRound } from './queries/funding-hits.ts';
+export { listWatchingSignals } from './queries/watching-signals.ts';
 export { recordVisitHits } from './queries/visit-hits.ts';
 export type { VisitHits } from './queries/visit-hits.ts';
 export {

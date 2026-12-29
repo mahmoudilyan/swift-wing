@@ -5,6 +5,7 @@ export * from './careers-page.ts';
 export * from './connection.ts';
 export * from './data-source.ts';
 export * from './event.ts';
+export * from './funding.ts';
 export * from './lead.ts';
 export * from './list-build.ts';
 export * from './run.ts';

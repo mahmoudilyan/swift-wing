@@ -3,7 +3,7 @@ import type { CareersJob } from '@swift-wing/shared';
 import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { careersPages, careersPosts, trackedSignals } from '../schema/index.ts';
-import { isOneOf } from './id-lists.ts';
+import { seedCompanies, selectWatchedBy } from './seed-companies.ts';
 import { selectWatchedCompanies } from './watched-companies.ts';
 
 export type CareersClaim = Pick<
@@ -19,22 +19,11 @@ const fewestLost = 3;
 const mostNewAtOnce = 3;
 const isUnclaimed = { claimId: null, claimedUntil: null };
 
-function selectWatched(signalIds: readonly string[]) {
-  return sql`${selectWatchedCompanies(isOneOf(trackedSignals.id, signalIds))} as watched`;
-}
-
-export async function seedCareersPages(
+export function seedCareersPages(
   database: Database,
-  { at, signalIds }: { at: Date; signalIds: readonly string[] },
+  request: { at: Date; signalIds: readonly string[] },
 ): Promise<void> {
-  await database.execute(sql`
-    insert into ${careersPages} (domain, next_check_at)
-    select distinct watched.domain, ${at.toISOString()}::timestamptz
-    from ${selectWatched(signalIds)}
-    where not exists (
-      select 1 from ${careersPages} where ${careersPages.domain} = watched.domain
-    )
-    on conflict do nothing`);
+  return seedCompanies(database, careersPages, request);
 }
 
 export function claimCareersPages(
@@ -55,7 +44,7 @@ export function claimCareersPages(
         and(
           lte(careersPages.nextCheckAt, at),
           or(isNull(careersPages.claimedUntil), lte(careersPages.claimedUntil, at)),
-          sql`${careersPages.domain} in (select domain from ${selectWatched(signalIds)})`,
+          sql`${careersPages.domain} in (select domain from ${selectWatchedBy(signalIds)})`,
         ),
       )
       .orderBy(asc(careersPages.nextCheckAt), asc(careersPages.domain))

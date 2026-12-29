@@ -1,21 +1,36 @@
 import { toCredits } from '@swift-wing/shared';
-import type { SignalCheck } from '@swift-wing/shared';
+import type { SignalCheck, SignalKind } from '@swift-wing/shared';
 import { and, count, desc, eq, gte, max, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
-import { signalHits, signalSchedules, siteChecks, trackedSignals } from '../schema/index.ts';
+import {
+  fundingCompanies,
+  signalHits,
+  signalSchedules,
+  siteChecks,
+  trackedSignals,
+} from '../schema/index.ts';
 import type { createStopReader } from './signal-money.ts';
 import type { readSignalNames } from './signal-names.ts';
 import { hitState, listHitSteps, readOutcome } from './signal-outcomes.ts';
 import { listSilentSites } from './silent-sites.ts';
 import { selectWatchedDomains } from './technology-checks.ts';
+import { selectWatchedCompanies } from './watched-companies.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinctOn'>;
 type Moment = { workspaceId: string; at: Date };
 type Signal = typeof trackedSignals.$inferSelect;
 type Names = Awaited<ReturnType<typeof readSignalNames>>;
+type CompanyChecks = {
+  table: typeof fundingCompanies | typeof siteChecks;
+  checkedAt: typeof fundingCompanies.searchedAt | typeof siteChecks.checkedAt;
+  watched: SQL;
+};
+type CompanyCounts = { total: number; done: number; checkedAt: Date | null };
 type StopReader = Awaited<ReturnType<typeof createStopReader>>;
 
 const dayMs = 24 * 60 * 60_000;
+const checkedByCompany: ReadonlySet<SignalKind> = new Set(['funding_raised', 'technology_changed']);
 const failuresShownForMs = 30 * dayMs;
 
 async function listFailures(database: Reader, { workspaceId, at }: Moment) {
@@ -50,20 +65,37 @@ async function listFailures(database: Reader, { workspaceId, at }: Moment) {
   );
 }
 
-async function countWebsites(database: Reader, workspaceId: string) {
-  const own = eq(trackedSignals.workspaceId, workspaceId);
-  const watched = sql`${selectWatchedDomains(own)} as watched`;
+async function countCompanies(
+  database: Reader,
+  { table, checkedAt, watched }: CompanyChecks,
+): Promise<Map<string, CompanyCounts>> {
   const rows = await database
     .select({
       signalId: sql<string>`watched.signal_id`,
       total: count(),
-      done: count(siteChecks.checkedAt),
-      checkedAt: max(siteChecks.checkedAt),
+      done: count(checkedAt),
+      checkedAt: max(checkedAt),
     })
-    .from(watched)
-    .leftJoin(siteChecks, sql`${siteChecks.domain} = watched.domain`)
+    .from(sql`${watched} as watched`)
+    .leftJoin(table, sql`${table.domain} = watched.domain`)
     .groupBy(sql`watched.signal_id`);
   return new Map(rows.map(({ signalId, ...counts }) => [signalId, counts]));
+}
+
+async function countCheckedCompanies(database: Reader, workspaceId: string) {
+  const own = eq(trackedSignals.workspaceId, workspaceId);
+  const isFunding = and(own, eq(trackedSignals.kind, 'funding_raised'));
+  const [websites, news] = await Promise.all([
+    countCompanies(database, {
+      ...{ table: siteChecks, checkedAt: siteChecks.checkedAt },
+      watched: selectWatchedDomains(own),
+    }),
+    countCompanies(database, {
+      ...{ table: fundingCompanies, checkedAt: fundingCompanies.searchedAt },
+      watched: selectWatchedCompanies(isFunding),
+    }),
+  ]);
+  return new Map([...websites, ...news]);
 }
 
 async function listCheckTimes(database: Reader, workspaceId: string) {
@@ -76,13 +108,13 @@ async function listCheckTimes(database: Reader, workspaceId: string) {
 }
 
 async function readCheckFacts(database: Reader, moment: Moment) {
-  const [failures, websites, silent, checkTimes] = await Promise.all([
+  const [failures, companies, silent, checkTimes] = await Promise.all([
     listFailures(database, moment),
-    countWebsites(database, moment.workspaceId),
+    countCheckedCompanies(database, moment.workspaceId),
     listSilentSites(database, moment),
     listCheckTimes(database, moment.workspaceId),
   ]);
-  return { failures, websites, checkTimes, silentIds: new Set(silent.map(({ id }) => id)) };
+  return { failures, companies, checkTimes, silentIds: new Set(silent.map(({ id }) => id)) };
 }
 
 type CheckFacts = Awaited<ReturnType<typeof readCheckFacts>> & {
@@ -118,8 +150,8 @@ function describeSite({ siteId }: Signal, { names, silentIds }: CheckFacts): Sig
   return { state: silentIds.has(site.id) ? 'silent' : 'live', lastVisitAt };
 }
 
-function describeWebsites({ id }: Signal, { websites }: CheckFacts): SignalCheck {
-  const { checkedAt, done, total } = websites.get(id) ?? { checkedAt: null, done: 0, total: 0 };
+function describeCompanies({ id }: Signal, { companies }: CheckFacts): SignalCheck {
+  const { checkedAt, done, total } = companies.get(id) ?? { checkedAt: null, done: 0, total: 0 };
   return checkedAt === null || done < total
     ? { state: 'checking', done, total }
     : { state: 'checked', at: checkedAt.toISOString() };
@@ -129,8 +161,8 @@ function describeRunning(signal: Signal, facts: CheckFacts): SignalCheck {
   if (signal.siteId !== null) {
     return describeSite(signal, facts);
   }
-  return signal.kind === 'technology_changed'
-    ? describeWebsites(signal, facts)
+  return checkedByCompany.has(signal.kind)
+    ? describeCompanies(signal, facts)
     : { state: 'watching', checkedAt: facts.checkTimes.get(signal.id)?.toISOString() ?? null };
 }
 
