@@ -1,5 +1,5 @@
 import type { SignalFacts } from '@swift-wing/shared';
-import { and, asc, eq, getTableColumns, inArray, isNull, lt } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   calendlyMessages,
@@ -21,7 +21,34 @@ export type NewMeeting = {
   startsAt: Date;
   happenedAt: Date;
 };
-export type StoredMeeting = NewMeeting & { id: string; workspaceId: string; createdAt: Date };
+export type StoredMeeting = NewMeeting & {
+  id: string;
+  workspaceId: string;
+  connectionId: string;
+  createdAt: Date;
+};
+
+async function lockOwner(transaction: Transaction, subscriptionId: string) {
+  const subscription = eq(calendlySubscriptions.id, subscriptionId);
+  const [owner] = await transaction
+    .select({ workspaceId: connections.workspaceId, connectionId: connections.id })
+    .from(connections)
+    .where(
+      and(
+        inArray(
+          connections.id,
+          transaction
+            .select({ id: calendlySubscriptions.connectionId })
+            .from(calendlySubscriptions)
+            .where(subscription),
+        ),
+        isLiveConnection,
+      ),
+    )
+    .for('share');
+  const isStillThere = (await transaction.$count(calendlySubscriptions, subscription)) > 0;
+  return isStillThere ? owner : undefined;
+}
 
 export function storeMeetings(
   database: Database,
@@ -32,15 +59,7 @@ export function storeMeetings(
   }: { subscriptionId: string; meetings: readonly NewMeeting[]; at: Date },
 ): Promise<boolean> {
   return database.transaction(async (transaction) => {
-    const [owner] = await transaction
-      .select({
-        workspaceId: calendlySubscriptions.workspaceId,
-        connectionId: calendlySubscriptions.connectionId,
-      })
-      .from(calendlySubscriptions)
-      .innerJoin(connections, eq(connections.id, calendlySubscriptions.connectionId))
-      .where(and(eq(calendlySubscriptions.id, subscriptionId), isLiveConnection))
-      .for('share');
+    const owner = await lockOwner(transaction, subscriptionId);
     if (owner !== undefined && meetings.length > 0) {
       await transaction
         .insert(calendlyMessages)
@@ -70,13 +89,50 @@ export async function takeWaitingMeetings(
   );
 }
 
+async function findMove(transaction: Transaction, connectionId: string, movedFrom: string) {
+  const [move] = await transaction
+    .select({ inviteeId: calendlyMessages.inviteeId, startsAt: calendlyMessages.startsAt })
+    .from(calendlyMessages)
+    .where(
+      and(
+        eq(calendlyMessages.connectionId, connectionId),
+        eq(calendlyMessages.movedFrom, movedFrom),
+      ),
+    );
+  return move;
+}
+
+export async function findLastPlace(
+  transaction: Transaction,
+  {
+    connectionId,
+    inviteeId,
+    startsAt,
+  }: Pick<StoredMeeting, 'connectionId' | 'inviteeId' | 'startsAt'>,
+): Promise<Pick<StoredMeeting, 'inviteeId' | 'startsAt'>> {
+  const passed = new Set<string>();
+  let last = { inviteeId, startsAt };
+  while (!passed.has(last.inviteeId)) {
+    passed.add(last.inviteeId);
+    const move = await findMove(transaction, connectionId, last.inviteeId);
+    last = {
+      inviteeId: move?.inviteeId ?? last.inviteeId,
+      startsAt: move?.startsAt ?? last.startsAt,
+    };
+  }
+  return last;
+}
+
 export async function wipeHandledMeetings(
   transaction: Transaction,
   { messageIds, at }: { messageIds: readonly string[]; at: Date },
 ): Promise<void> {
   await transaction
     .update(calendlyMessages)
-    .set({ handledAt: at, email: null, personName: null, meetingType: null, startsAt: null })
+    .set({
+      ...{ handledAt: at, email: null, personName: null, meetingType: null },
+      startsAt: sql`case when ${calendlyMessages.movedFrom} is not null then ${calendlyMessages.startsAt} end`,
+    })
     .where(inArray(calendlyMessages.id, [...messageIds]));
 }
 

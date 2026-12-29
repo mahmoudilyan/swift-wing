@@ -14,14 +14,17 @@ import {
   switchTrackedSignal,
   wipeConnection,
 } from '../src/index.ts';
+import { checkSubscriptionAgain } from '../src/queries/calendly-subscriptions.ts';
 import {
   calendlyMessages,
   calendlySubscriptions,
+  connections,
   trackedSignals,
   workflows,
 } from '../src/schema/index.ts';
 import { connectCalendly, newMeeting, openCalendly, subscribe } from './calendly-fixture.ts';
 import { createWorkspace } from './lead-list.ts';
+import { waitForLockWaits } from './lock-waits.ts';
 import { openTestDatabase } from './open-test-database.ts';
 import { inMinutes, openSignalWorld, start } from './signal-world.ts';
 
@@ -140,6 +143,28 @@ test('a message is stored once, for the workspace of its subscription', async ()
   expect(new Set(stored.map((message) => message.workspaceId))).toEqual(new Set([own]));
   expect(new Set(stored.map((message) => message.connectionId))).toEqual(new Set([connectionId]));
 });
+
+test.each([false, true])(
+  'a message and a sign-in at the same time wait for each other, with another account: %s',
+  async (isOtherAccount) => {
+    const workspaceId = await createWorkspace(database);
+    const { connectionId, hear, subscriptionId } = await openCalendly(database, workspaceId);
+    const { hearing } = await database.transaction(async (transaction) => {
+      await transaction
+        .update(connections)
+        .set({ externalUserName: 'Ada' })
+        .where(eq(connections.id, connectionId));
+      const work = hear({});
+      await waitForLockWaits(database, 1);
+      await checkSubscriptionAgain(transaction, { connectionId, isOtherAccount });
+      return { hearing: work };
+    });
+    expect(await hearing).toBe(!isOtherAccount);
+    const own = eq(calendlyMessages.connectionId, connectionId);
+    expect(await database.$count(calendlyMessages, own)).toBe(isOtherAccount ? 0 : 1);
+    expect((await findSubscription(database, subscriptionId)) === undefined).toBe(isOtherAccount);
+  },
+);
 
 test('disconnecting switches off the meeting signals, and nothing comes in after it', async () => {
   const world = await openSignalWorld(database);

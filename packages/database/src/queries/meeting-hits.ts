@@ -2,7 +2,7 @@ import { dayMs, findCompanyOfEmail } from '@swift-wing/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { signalHits, trackedSignals } from '../schema/index.ts';
-import { takeWaitingMeetings, wipeHandledMeetings } from './calendly-messages.ts';
+import { findLastPlace, takeWaitingMeetings, wipeHandledMeetings } from './calendly-messages.ts';
 import type { StoredMeeting } from './calendly-messages.ts';
 import { lockSignalsInOrder, recordHit } from './signal-hits.ts';
 import type { RecordedHit } from './signal-hits.ts';
@@ -36,7 +36,8 @@ async function moveMeeting(
   transaction: Transaction,
   meeting: StoredMeeting & { movedFrom: string },
 ) {
-  const { inviteeId, movedFrom, startsAt } = meeting;
+  const { movedFrom } = meeting;
+  const { inviteeId, startsAt } = await findLastPlace(transaction, meeting);
   const start = JSON.stringify({ startsAt: startsAt.toISOString() });
   await transaction
     .update(signalHits)
@@ -60,11 +61,13 @@ async function recordMeeting(
   transaction: Transaction,
   { signals, meeting, at }: { signals: readonly Signal[]; meeting: StoredMeeting; at: Date },
 ) {
-  const { change, email, happenedAt, inviteeId, meetingType, movedFrom, workspaceId } = meeting;
+  const { change, email, happenedAt, meetingType, movedFrom, workspaceId } = meeting;
   if (movedFrom !== null) {
     await moveMeeting(transaction, { ...meeting, movedFrom });
     return [];
   }
+  const { inviteeId, startsAt } =
+    change === 'booked' ? await findLastPlace(transaction, meeting) : meeting;
   const domain = findCompanyOfEmail(email);
   const recorded: RecordedHit[] = [];
   for (const signal of signals.filter((own) => own.workspaceId === workspaceId)) {
@@ -75,7 +78,7 @@ async function recordMeeting(
           dedupeKey: writeKey(inviteeId, change),
           facts: {
             ...{ kind: 'meeting', change, meetingType },
-            startsAt: meeting.startsAt.toISOString(),
+            startsAt: startsAt.toISOString(),
           },
           company: domain === null ? null : { domain, name: '' },
           person: { name: meeting.personName, email },

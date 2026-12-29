@@ -167,15 +167,20 @@ function ActionField({
   );
 }
 
-function describeRest({ kind, restDays }: SignalForm['draft']) {
+const restAlone = 'Somebody without a company counts alone. ';
+const restApart = 'A cancellation counts apart from a booking. ';
+
+function describeRest({ kind, meetingChange, restDays }: SignalForm['draft']) {
   if (restDays === null) {
     return '';
   }
   if (restDays === 0) {
     return 'Every time it happens. ';
   }
-  const alone = kind === 'meeting' ? 'Somebody without a company counts alone. ' : '';
-  return `Once for each company in ${restDays === 1 ? '1 day' : `${String(restDays)} days`}. ${alone}`;
+  const isMeeting = kind === 'meeting';
+  const alone = isMeeting ? restAlone : '';
+  const apart = isMeeting && meetingChange === 'any' ? restApart : '';
+  return `Once for each company in ${restDays === 1 ? '1 day' : `${String(restDays)} days`}. ${alone}${apart}`;
 }
 
 export function ThenPart(props: ThenPartProps) {

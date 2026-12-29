@@ -169,6 +169,61 @@ test('a moved meeting stays one signal and shows its new start', async () => {
   expect(hits[0]?.facts).toMatchObject({ startsAt: inMinutes(9000).toISOString() });
 });
 
+const movesInAnyOrder = [
+  ['two', 'one', 'three'],
+  ['three', 'two', 'one'],
+  ['one', 'three', 'two'],
+  ['three', 'one', 'two'],
+] as const;
+
+test.each(movesInAnyOrder)(
+  'a moved meeting shows its last start, whatever arrives first: %s, %s, %s',
+  async (...order) => {
+    const world = await openMeetings();
+    const { signalId } = await world.trackMeetings('any', { restDays: 0 });
+    const messages = {
+      one: { inviteeId: 'one', startsAt: inMinutes(1440) },
+      two: { inviteeId: 'two', movedFrom: 'one', startsAt: inMinutes(9000) },
+      three: { inviteeId: 'three', movedFrom: 'two', startsAt: inMinutes(99_000) },
+    };
+    for (const name of order) {
+      await world.hear(messages[name]);
+      await world.record();
+    }
+    expect(await world.listHits(signalId)).toMatchObject([
+      { happenedAt: start, facts: { startsAt: inMinutes(99_000).toISOString() } },
+    ]);
+    await world.hear({ inviteeId: 'four', movedFrom: 'three', startsAt: inMinutes(2000) });
+    await world.record();
+    expect(await world.listHits(signalId)).toMatchObject([
+      { facts: { startsAt: inMinutes(2000).toISOString() } },
+    ]);
+  },
+);
+
+test('a cancellation starts something although the booking was acted on', async () => {
+  const world = await openMeetings();
+  const { signalId } = await world.trackMeetings('any');
+  await world.hear(
+    { inviteeId: 'one', happenedAt: inMinutes(1) },
+    { inviteeId: 'one', change: 'cancelled', happenedAt: inMinutes(2) },
+    { inviteeId: 'two', happenedAt: inMinutes(3) },
+    { inviteeId: 'two', change: 'cancelled', happenedAt: inMinutes(4) },
+    { ...free, inviteeId: 'three', happenedAt: inMinutes(5) },
+    { ...free, inviteeId: 'three', change: 'cancelled', happenedAt: inMinutes(6) },
+  );
+  await world.record(inMinutes(7));
+  const hits = await world.listHits(signalId);
+  expect(hits.map(({ dedupeKey, holdReason }) => [dedupeKey, holdReason])).toEqual([
+    ['one booked', null],
+    ['one cancelled', null],
+    ['two booked', 'resting'],
+    ['two cancelled', 'resting'],
+    ['three booked', null],
+    ['three cancelled', null],
+  ]);
+});
+
 test('what happened before the signal was made, or in another workspace, is not counted', async () => {
   const world = await openMeetings();
   const stranger = await openMeetings();
@@ -182,13 +237,18 @@ test('what happened before the signal was made, or in another workspace, is not 
 
 test('keeps nothing about the person once a message is handled', async () => {
   const world = await openMeetings();
-  await world.hear(free);
+  const nobody = { email: null, personName: null, meetingType: null, handledAt: inMinutes(1) };
+  await world.hear(
+    { ...free, happenedAt: inMinutes(1) },
+    { ...free, movedFrom: 'one', startsAt: inMinutes(9000), happenedAt: inMinutes(2) },
+  );
   await world.record();
-  expect(await world.listMessages()).toMatchObject([
-    {
-      ...{ email: null, personName: null, meetingType: null, startsAt: null },
-      handledAt: inMinutes(1),
-    },
+  const messages = await world.listMessages();
+  expect(
+    messages.toSorted((left, right) => left.happenedAt.getTime() - right.happenedAt.getTime()),
+  ).toMatchObject([
+    { ...nobody, startsAt: null },
+    { ...nobody, startsAt: inMinutes(9000) },
   ]);
 });
 
