@@ -32,6 +32,14 @@ export function foldCompany(value: string) {
   return words.join(' ');
 }
 
+export function withoutCompanyForm(value: string) {
+  const words = value.trim().split(/\s+/);
+  while (words.length > 1 && companyForms.has(foldText(words.at(-1) ?? ''))) {
+    words.pop();
+  }
+  return words.join(' ');
+}
+
 function readUrl(value: string) {
   const trimmed = value.trim();
   const address = /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;

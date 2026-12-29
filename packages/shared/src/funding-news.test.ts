@@ -1,0 +1,68 @@
+import { expect, test } from 'vitest';
+import {
+  chooseCompanyNames,
+  chooseNewsCountry,
+  isFundingHeadline,
+  withoutPublisher,
+} from './funding-news.ts';
+
+test.each([
+  ['Tamara', 'Tamara secures USD 400 million in financing from MUFG, Standard Chartered'],
+  ['Ziina', "UAE's Ziina raises $52 million in Series B funding round"],
+  ['Sarwa', 'UAE fintech Sarwa secures $40m in Series C funding round'],
+  ['Sarwa', 'Sarwa, a Dubai-based investment platform, has raised $40m'],
+  ['Sarwa LLC', 'Sarwa closes Series C round led by Mubadala'],
+  ['Sarwa', 'Mubadala leads $40m round in UAE fintech Sarwa'],
+  ['Sarwa', "Inside Sarwa's $40 million Series C"],
+  ['Sarwa', 'Mubadala backs Sarwa with $40m'],
+  ['Al-Noor Foods', 'Al Noor Foods raises €10m'],
+  ['زينة', 'زينة الإماراتية تجمع 52 مليون دولار في جولة تمويل'],
+  ['تمارا', 'تمارا تحصل على تمويل بقيمة 400 مليون دولار'],
+  ['سروة', 'أغلقت سروة جولة استثمارية بقيادة مبادلة'],
+  ['شركة نور', 'إغلاق جولة تمويلية لنور بقيمة ١٠ ملايين ريال'],
+])('news about %s that raised money: %s', (name, title) => {
+  expect(isFundingHeadline(title, chooseCompanyNames('x.y.example', [name]))).toBe(true);
+});
+
+test.each([
+  ['Careem', 'Careem - 2026 Funding Rounds & List of Investors'],
+  ['Rain', 'Heavy rain raises flood risk in western Oregon'],
+  ['talabat', 'talabat raises 2026 outlook again'],
+  ['talabat', 'talabat raises yearly sales guidance to $9 billion'],
+  ['Foodics', 'Foodics invests in Funding Souq to expand restaurant financing'],
+  ['Noon', 'Noon Business Lunch 12/28/26: Markets, weather and Chicago startup funding'],
+  ['Nana', "Nana Patekar's Death, Raises Concerns"],
+  ['Noon', 'After $1 billion in exits, Ofer Ben-Noon returns with record $150 million Seed round'],
+  ['Sarwa', 'Sarwa in talks to raise $40m'],
+  ['Sarwa', 'Sarwa wins $40m contract with the ministry'],
+  ['Sarwa', 'Sarwa secures license in Saudi Arabia'],
+  ['Sarwa', 'Ziina raises $52 million, says a rival of Sarwa'],
+  ['Rain', 'Rain Carbon raises $50 million'],
+  ['Sarwa', 'سروة تطلق خدمة تمويل جديدة'],
+])('no news that %s raised money: %s', (name, title) => {
+  expect(isFundingHeadline(title, chooseCompanyNames('x.y.example', [name]))).toBe(false);
+});
+
+test('leaves out the publisher that Google puts behind a headline', () => {
+  expect(withoutPublisher('Sarwa raises $40m - Zawya', 'Zawya')).toBe('Sarwa raises $40m');
+  expect(withoutPublisher('Sarwa raises $40m', 'Zawya')).toBe('Sarwa raises $40m');
+});
+
+test('looks for a company by its names in the lists, or else by its address', () => {
+  expect(chooseCompanyNames('sarwa.co', ['Sarwa LLC', 'sarwa', 'سروة', 'Other'])).toEqual([
+    'Sarwa',
+    'سروة',
+  ]);
+  expect(chooseCompanyNames('sarwa.co', ['شركة سروة'])).toEqual(['سروة']);
+  expect(chooseCompanyNames('sarwa.com.sa', ['', 'sarwa.com.sa', '"'])).toEqual(['sarwa']);
+  expect(chooseCompanyNames('rose.zid.store', [])).toEqual([]);
+  expect(chooseCompanyNames('sarwa.co', ['Sarwa" OR "Ziina'])).toEqual(['Sarwa OR Ziina']);
+});
+
+test('news in Arabic is for companies in Arab countries', () => {
+  expect(chooseNewsCountry('noor.com', ['Saudi Arabia', 'Germany'])).toBe('SA');
+  expect(chooseNewsCountry('noor.com', ['somewhere', 'Kuwait'])).toBe('KW');
+  expect(chooseNewsCountry('noor.com.eg', [])).toBe('EG');
+  expect(chooseNewsCountry('noor.ae', ['Germany'])).toBeNull();
+  expect(chooseNewsCountry('noor.com', [])).toBeNull();
+});
