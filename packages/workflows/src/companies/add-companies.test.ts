@@ -79,6 +79,11 @@ function openSource() {
 }
 
 type Source = ReturnType<typeof openSource>;
+
+function sumCosts({ treg }: Source) {
+  return treg.calls.reduce((total, { costMicros }) => total + costMicros, 0);
+}
+
 type Changes = {
   workspaceId?: string;
   companyCount?: number;
@@ -158,6 +163,46 @@ test('adds each store once, never one that is gone, and charges only for the add
   for (const text of [domains[0] ?? 'nothing', 'salla', 'dataforseo', '+966']) {
     expect(history).not.toContain(text);
   }
+});
+
+function countPlatform(domains: readonly string[], platform: 'salla' | 'zid') {
+  return domains.filter((domain) =>
+    storesByDomain.get(domain.replace(/^www\./, ''))?.technologies.includes(platform),
+  ).length;
+}
+
+const usualPagesMicros = 2 * 132_000;
+
+test.each([25, 100])(
+  'fills a list of %i from both platforms, and pays for no full pages it cannot use',
+  async (n) => {
+    const source = openSource();
+    const started = await start({ companyCount: n });
+
+    await run(source, started);
+
+    const { domains } = await readState(started);
+    expect(domains).toHaveLength(n);
+    expect(countPlatform(domains, 'salla')).toBeGreaterThan(n / 4);
+    expect(countPlatform(domains, 'zid')).toBeGreaterThan(n / 4);
+    expect(sumCosts(source)).toBeLessThan(usualPagesMicros * 0.7);
+  },
+);
+
+test('reads both platforms to their end, each store once', async () => {
+  const source = openSource();
+  const started = await start({ companyCount: 95, query: { includeUnknownCountry: false } });
+
+  await run(source, started);
+
+  const { build, domains, progress } = await readState(started);
+  expect(build?.status).toBe('finished');
+  expect(build?.sources.map(({ isDone }) => isDone)).toEqual([true, true]);
+  expect(progress?.companies?.endedEarly).toBe(false);
+  expect(new Set(domains).size).toBe(domains.length);
+  const keys = source.treg.calls.map(({ key }) => key);
+  expect(keys).toHaveLength(3);
+  expect(new Set(keys).size).toBe(3);
 });
 
 test('says which stores could not be confirmed', async () => {

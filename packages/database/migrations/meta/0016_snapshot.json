@@ -1,5 +1,5 @@
 {
-  "id": "ef678c2e-5366-444e-9e3b-8c2aa675e714",
+  "id": "d6448273-c0aa-4df3-8da8-710fa24d656b",
   "prevId": "b2b39f49-bd55-4b80-a07f-2f216935ecb3",
   "version": "7",
   "dialect": "postgresql",
@@ -3041,20 +3041,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "company_spent_micros": {
-          "name": "company_spent_micros",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "signal_spent_micros": {
-          "name": "signal_spent_micros",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         }
       },
       "indexes": {},
@@ -3091,7 +3077,7 @@
         },
         "credit_months_money": {
           "name": "credit_months_money",
-          "value": "least(coalesce(\"credit_months\".\"monthly_micros\", 0), \"credit_months\".\"search_spent_micros\", \"credit_months\".\"company_spent_micros\", \"credit_months\".\"signal_spent_micros\") >= 0"
+          "value": "coalesce(\"credit_months\".\"monthly_micros\", 0) >= 0 and \"credit_months\".\"search_spent_micros\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -7177,238 +7163,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.signal_schedules": {
-      "name": "signal_schedules",
-      "schema": "",
-      "columns": {
-        "signal_id": {
-          "name": "signal_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "next_check_at": {
-          "name": "next_check_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "read_until": {
-          "name": "read_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "claim_id": {
-          "name": "claim_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "claimed_until": {
-          "name": "claimed_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "signal_schedules_next_check_at_index": {
-          "name": "signal_schedules_next_check_at_index",
-          "columns": [
-            {
-              "expression": "next_check_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "signal_schedules_signal_id_tracked_signals_id_fk": {
-          "name": "signal_schedules_signal_id_tracked_signals_id_fk",
-          "tableFrom": "signal_schedules",
-          "tableTo": "tracked_signals",
-          "columnsFrom": [
-            "signal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "signal_schedules_claim": {
-          "name": "signal_schedules_claim",
-          "value": "(\"signal_schedules\".\"claim_id\" is null) = (\"signal_schedules\".\"claimed_until\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.signal_source_calls": {
-      "name": "signal_source_calls",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reserved_micros": {
-          "name": "reserved_micros",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cost_micros": {
-          "name": "cost_micros",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "settled_at": {
-          "name": "settled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "signal_source_calls_day_index": {
-          "name": "signal_source_calls_day_index",
-          "columns": [
-            {
-              "expression": "day",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "signal_source_calls_created_at_index": {
-          "name": "signal_source_calls_created_at_index",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "signal_source_calls_day_signal_source_days_day_fk": {
-          "name": "signal_source_calls_day_signal_source_days_day_fk",
-          "tableFrom": "signal_source_calls",
-          "tableTo": "signal_source_days",
-          "columnsFrom": [
-            "day"
-          ],
-          "columnsTo": [
-            "day"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "signal_source_calls_money": {
-          "name": "signal_source_calls_money",
-          "value": "\"signal_source_calls\".\"reserved_micros\" >= 0 and coalesce(\"signal_source_calls\".\"cost_micros\", 0) >= 0"
-        },
-        "signal_source_calls_settled": {
-          "name": "signal_source_calls_settled",
-          "value": "\"signal_source_calls\".\"cost_micros\" is null or \"signal_source_calls\".\"settled_at\" is not null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.signal_source_days": {
-      "name": "signal_source_days",
-      "schema": "",
-      "columns": {
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "spent_micros": {
-          "name": "spent_micros",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "stopped_at": {
-          "name": "stopped_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "signal_source_days_money": {
-          "name": "signal_source_days_money",
-          "value": "\"signal_source_days\".\"spent_micros\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.collect_counters": {
       "name": "collect_counters",
       "schema": "",
@@ -8673,6 +8427,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "refusal_count": {
+          "name": "refusal_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         }
       },
       "indexes": {
@@ -8699,7 +8460,7 @@
       "checkConstraints": {
         "site_networks_counts": {
           "name": "site_networks_counts",
-          "value": "\"site_networks\".\"pause_count\" >= 0 and \"site_networks\".\"good_count\" >= 0"
+          "value": "\"site_networks\".\"pause_count\" >= 0 and \"site_networks\".\"good_count\" >= 0 and \"site_networks\".\"refusal_count\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -9021,13 +8782,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "credit_micros": {
-          "name": "credit_micros",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "sheet_id": {
           "name": "sheet_id",
           "type": "uuid",
@@ -9296,10 +9050,6 @@
           "name": "signal_hits_held",
           "value": "\"signal_hits\".\"hold_reason\" is null or \"signal_hits\".\"event_id\" is null"
         },
-        "signal_hits_credits": {
-          "name": "signal_hits_credits",
-          "value": "\"signal_hits\".\"credit_micros\" >= 0 and (\"signal_hits\".\"hold_reason\" is null or \"signal_hits\".\"credit_micros\" = 0)"
-        },
         "signal_hits_wrong": {
           "name": "signal_hits_wrong",
           "value": "(\"signal_hits\".\"wrong_at\" is null) = (\"signal_hits\".\"wrong_by\" is null)"
@@ -9421,12 +9171,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 50
-        },
-        "credits_per_month": {
-          "name": "credits_per_month",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "leave_out_sheet_ids": {
           "name": "leave_out_sheet_ids",
@@ -9590,7 +9334,7 @@
             }
           ],
           "isUnique": false,
-          "where": "\"tracked_signals\".\"site_id\" is null and \"tracked_signals\".\"enabled_since\" is not null and \"tracked_signals\".\"deleted_at\" is null",
+          "where": "\"tracked_signals\".\"kind\" = 'technology_changed' and \"tracked_signals\".\"enabled_since\" is not null and \"tracked_signals\".\"deleted_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -9683,15 +9427,11 @@
         },
         "tracked_signals_settings": {
           "name": "tracked_signals_settings",
-          "value": "(\"tracked_signals\".\"kind\" in ('page_viewed', 'form_sent')) = (\"tracked_signals\".\"site_id\" is not null) and \"tracked_signals\".\"settings\" ->> 'kind' is not distinct from \"tracked_signals\".\"kind\"::text"
+          "value": "(\"tracked_signals\".\"kind\" = 'technology_changed') = (\"tracked_signals\".\"site_id\" is null) and \"tracked_signals\".\"settings\" ->> 'kind' is not distinct from \"tracked_signals\".\"kind\"::text"
         },
         "tracked_signals_limits": {
           "name": "tracked_signals_limits",
           "value": "\"tracked_signals\".\"rest_days\" between 0 and 90 and \"tracked_signals\".\"most_per_day\" between 1 and 1000"
-        },
-        "tracked_signals_credits": {
-          "name": "tracked_signals_credits",
-          "value": "(\"tracked_signals\".\"kind\"::text in ('job_posted', 'funding_raised')) = (\"tracked_signals\".\"credits_per_month\" is not null) and coalesce(\"tracked_signals\".\"credits_per_month\", 1) between 1 and 100000"
         },
         "tracked_signals_deleted": {
           "name": "tracked_signals_deleted",
@@ -10656,9 +10396,7 @@
         "do_not_contact",
         "own_company",
         "left_out",
-        "list_full",
-        "monthly_limit",
-        "no_credits"
+        "list_full"
       ]
     },
     "public.signal_kind": {
@@ -10667,10 +10405,7 @@
       "values": [
         "page_viewed",
         "form_sent",
-        "technology_changed",
-        "job_posted",
-        "funding_raised",
-        "meeting"
+        "technology_changed"
       ]
     },
     "public.signal_source": {
@@ -10680,10 +10415,7 @@
         "script",
         "form",
         "link",
-        "website_check",
-        "job_post",
-        "news",
-        "calendly"
+        "website_check"
       ]
     },
     "public.charge_basis": {

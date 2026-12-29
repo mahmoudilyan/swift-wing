@@ -69,8 +69,10 @@ With live lookups, two daily jobs compare the spending that treg reports with th
 - The credits for the whole order are reserved first. Each saved page settles what it added, and the end releases the rest. A page is saved once, so a retry or a restart of the worker charges nothing twice.
 - A country is written only when the source, a phone number, the domain or the website says so. Otherwise it stays empty.
 - `companySearch` counts for the New list page. All workspaces share an answer for 24 hours, because it holds only public facts about websites. A workspace can start 60 new searches a day.
+- Each chosen tool is a search of its own, and `list_builds.sources` holds how far each one was read. They are read in turn, so a list of Salla and Zid stores holds both. The size of a page is set when the build starts and never changes, because the source refuses to go on with another one.
 - Found companies wait in `list_builds.pending` until their website was checked, so a restarted worker goes on where it stopped and pays for no page of results twice.
 - `createSitePace` gives out turns from Postgres. All websites on one platform, or else on one address, share a turn every `STORE_PACE_SECONDS`, over all workers, lists and the weekly checks of signals. An answer that asks to slow down pauses the platform for as long as it says, or for 3 minutes and then twice as long each time, up to an hour. Twenty good answers in a row reset that.
+- A store that guards itself with a challenge (`403` and `cf-mitigated`) counts as blocked and does not hold up its neighbours. Three such answers in a row, or one right after a pause, count as a refusal of the whole platform.
 - A company whose platform asked to slow down is tried again. It is never added without a check because of that. After three refusals of its own, or a day in which the platform only refuses, it is reported as not checked.
 - `shareSiteChecks` uses a check again for 7 days, and one of a blocked website for a day. A page that broke off is read again.
 - `checkSite` in `packages/connections` reads websites. It refuses private addresses, respects `robots.txt` and names itself as `SwiftwingBot` with `APP_URL`. In sample mode it makes up its answers and no request leaves the machine.
@@ -156,7 +158,7 @@ A job post costs 1 credit and a funding round 10. All other signals cost nothing
 - Each paid signal has a limit of credits a month, 100 unless changed. The months are those of the credits, in UTC. Without room under this limit, or without credits in the workspace, the signal is held back as `monthly_limit` or `no_credits`.
 - `listCheckableSignals` answers which signals of a kind may be checked now: switched on, room under the limit, credits left or no limit on them, and the list not deleted. Signals that wait for HubSpot count as if they were paid. Ask it before every check. It locks and reserves nothing, so `recordHit` decides again. A signal goes on by itself when the month changes, the limit is raised or credits are added.
 - The price stays paid when somebody marks the signal as wrong, and when the signal is deleted.
-- `credit_months` counts what was spent on company lists and on signals apart from people from search. Migration 0016 moved what lists of companies had cost before out of the people. Lists that were already gone could not be moved and still count as people.
+- `credit_months` counts what was spent on company lists and on signals apart from people from search. Migration 0018 moved what lists of companies had cost before out of the people. Lists that were already gone could not be moved and still count as people.
 
 Everything that charges locks in one order, so that two workers never wait for each other:
 

@@ -1,12 +1,11 @@
 import type { CheckSite, SiteCheck, TechnologySlug, WebsiteState } from '@swift-wing/shared';
-import { readRetryAfter } from './asks-to-slow-down.ts';
 import { detectByAddress, detectTechnologies } from './detect-technologies.ts';
 import type { Page } from './fetch-page.ts';
 import { findCountryHint } from './find-country-hint.ts';
 import { isChallenge, isParked } from './judge-page.ts';
 import { openTurns } from './open-turns.ts';
 import { readContacts } from './read-contacts.ts';
-import { createVisitor } from './visit-page.ts';
+import { createVisitor, noteVisits } from './visit-page.ts';
 import type { SiteOptions, Visit } from './visit-page.ts';
 
 export type SiteCheckOptions = SiteOptions;
@@ -79,11 +78,7 @@ export function createSiteCheck({
     const turns = openTurns(pace, timeoutMs);
     try {
       const answer = await createVisitor(options, turns).open(domain);
-      if (answer.kind === 'slow_down') {
-        await turns.notePause(readRetryAfter(answer.page, now()));
-      } else if (answer.kind === 'page' || answer.kind === 'forbidden') {
-        await turns.noteAnswer();
-      }
+      await noteVisits([answer], turns, now());
       const network = turns.readNetwork();
       return (
         turns.readWait() ?? {

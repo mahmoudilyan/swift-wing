@@ -59,6 +59,13 @@ export type PendingCompany = {
   refusals: number;
 };
 
+export type CompanySource = {
+  page: number;
+  pageSize: number;
+  cursor: string | null;
+  isDone: boolean;
+};
+
 export const buildStatus = pgEnum('build_status', ['running', 'finished', 'failed', 'cancelled']);
 
 export const buildKind = pgEnum('build_kind', ['people', 'companies']);
@@ -74,7 +81,7 @@ export const listBuilds = pgTable(
     kind: buildKind().notNull().default('people'),
     rules: jsonb().$type<RuleGroup>(),
     query: jsonb().$type<CompanyQuery>(),
-    cursor: text(),
+    sources: jsonb().$type<CompanySource[]>().notNull().default([]),
     leaveOutKnown: boolean().notNull(),
     leaveOutDoNotContact: boolean().notNull(),
     requestedCount: integer().notNull(),
@@ -117,7 +124,7 @@ export const listBuilds = pgTable(
     ),
     check(
       'list_builds_source',
-      sql`case ${t.kind} when 'people' then ${t.rules} is not null and ${t.query} is null and ${t.cursor} is null else ${t.query} is not null and ${t.rules} is null end`,
+      sql`case ${t.kind} when 'people' then ${t.rules} is not null and ${t.query} is null and ${t.sources} = '[]'::jsonb else ${t.query} is not null and ${t.rules} is null and ${t.sources} <> '[]'::jsonb end`,
     ),
     check(
       'list_builds_left_out',

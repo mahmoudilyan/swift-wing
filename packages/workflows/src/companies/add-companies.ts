@@ -1,4 +1,5 @@
 import {
+  findNextSource,
   hasMorePages,
   leaveOutCompanies,
   readListBuild,
@@ -7,11 +8,7 @@ import {
   stopListBuild,
 } from '@swift-wing/database';
 import type { Build, BuildStatus } from '@swift-wing/database';
-import {
-  companyPageSize,
-  describeCompanyFilters,
-  listCompanyBranches,
-} from '@swift-wing/enrichment';
+import { describeCompanyFilters, listCompanyBranches } from '@swift-wing/enrichment';
 import type { CompanyBranch } from '@swift-wing/enrichment';
 import type { CompanyQuery } from '@swift-wing/shared';
 import { activityInfo, ApplicationFailure } from '@temporalio/activity';
@@ -22,7 +19,11 @@ import type { CompanyLeft } from './check-companies.ts';
 import { canBeCompany, findSourceCountry, isOutside } from './judge-company.ts';
 
 type Step = { status: BuildStatus | undefined; waitMs: number };
-type Search = { query: CompanyQuery; branch: CompanyBranch };
+type Search = {
+  query: CompanyQuery;
+  tools: CompanyBranch;
+  source: NonNullable<ReturnType<typeof findNextSource>>;
+};
 
 const longestDelayMs = 5 * 60_000;
 const mostRepeats = 10;
@@ -40,15 +41,16 @@ function isUnpaidError(outcome: PageOutcome) {
 }
 
 async function askForPage({ treg }: BuildContext, build: Build, search: Search) {
-  const { id, workspaceId, branch, page, cursor, createdAt } = build;
+  const { id, workspaceId, createdAt } = build;
+  const { branch, page, pageSize, cursor } = search.source;
   const scope = search.query.includeUnknownCountry ? 'with_unknown' : 'known';
   const ask = (repeat: number) =>
     treg.searchCompanies({
       workspaceId,
-      filters: describeCompanyFilters(search.query, search.branch, { scope, at: createdAt }),
+      filters: describeCompanyFilters(search.query, search.tools, { scope, at: createdAt }),
       cursor,
-      seenBefore: (page - 1) * companyPageSize,
-      limit: companyPageSize,
+      seenBefore: (page - 1) * pageSize,
+      limit: pageSize,
       purpose: 'build',
       idempotencyKey: `${id}-${String(branch)}-${String(page)}${repeat === 0 ? '' : `-${String(repeat)}`}`,
     });
@@ -70,17 +72,18 @@ async function findPage(context: BuildContext, build: Build, search: Search) {
 }
 
 async function readMore(context: BuildContext, build: Build, query: CompanyQuery) {
-  const branch = listCompanyBranches(query)[build.branch];
-  if (branch === undefined) {
+  const source = findNextSource(build.sources);
+  const tools = listCompanyBranches(query)[source?.branch ?? -1];
+  if (source === undefined || tools === undefined) {
     return;
   }
-  const { found, costMicros } = await findPage(context, build, { query, branch });
+  const { found, costMicros } = await findPage(context, build, { query, source, tools });
   const { cursor, isLast } = found;
   const reachable = found.companies.filter(canBeCompany);
   const inside = reachable.filter((source) => !isOutside(findSourceCountry(source), query));
   const companies = await leaveOutCompanies(context.database, build, inside);
   await saveFoundCompanies(context.database, {
-    ...{ buildId: build.id, branch: build.branch, page: build.page },
+    ...{ buildId: build.id, branch: source.branch, page: source.page },
     ...{ companies, cursor, costMicros, isLast },
     outsideCount: reachable.length - inside.length,
     knownCount: inside.length - companies.length,

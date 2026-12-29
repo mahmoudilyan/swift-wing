@@ -29,7 +29,7 @@ export function useTakenParameters(names: readonly string[]): Record<string, str
           }
           return rest;
         },
-        { preventScrollReset: true, replace: true },
+        { defaultShouldRevalidate: false, preventScrollReset: true, replace: true },
       );
     }
   }, [hasFound, names, setParameters]);

@@ -452,7 +452,9 @@ test('deleting asks first and tells what stays', async () => {
   expect(dialog.textContent).toContain('Companies it found stay in your list.');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete signal' }));
   expect(await screen.findByRole('heading', { name: 'What you track' })).toBeDefined();
-  expect(sent).toContainEqual({ intent: 'delete', signalId: writeId(201) });
+  expect(sent.filter(({ intent }) => intent !== 'preview')).toEqual([
+    { intent: 'delete', signalId: writeId(201) },
+  ]);
 });
 
 test('leaving with changes asks first', async () => {

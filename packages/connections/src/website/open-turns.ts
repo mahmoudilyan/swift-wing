@@ -7,6 +7,7 @@ export type Turns = Required<Pick<PageRequest, 'enter' | 'signal'>> & {
   close: () => void;
   noteAnswer: () => Promise<void>;
   notePause: (retryAfterMs: number | null) => Promise<void>;
+  noteRefusal: () => Promise<void>;
   readAddresses: () => readonly string[];
   readNetwork: () => string | undefined;
   readWait: () => SiteWait | undefined;
@@ -56,6 +57,13 @@ export function openTurns(pace: SitePace | undefined, timeoutMs: number): Turns 
     }
   }
 
+  async function notePause(retryAfterMs: number | null) {
+    if (pace !== undefined && network !== undefined) {
+      const paused = await pace.notePause(network, retryAfterMs);
+      wait = { state: 'waiting', network, isPaused: true, wasRefused: true, ...paused };
+    }
+  }
+
   return {
     signal: deadline.signal,
     readAddresses: () => addresses,
@@ -82,10 +90,14 @@ export function openTurns(pace: SitePace | undefined, timeoutMs: number): Turns 
         await pace?.noteAnswer(network);
       }
     },
-    async notePause(retryAfterMs: number | null) {
-      if (pace !== undefined && network !== undefined) {
-        const paused = await pace.notePause(network, retryAfterMs);
-        wait = { state: 'waiting', network, isPaused: true, wasRefused: true, ...paused };
+    notePause,
+    async noteRefusal() {
+      if (pace === undefined || network === undefined) {
+        return;
+      }
+      const { isWholeNetwork } = await pace.noteRefusal(network);
+      if (isWholeNetwork) {
+        await notePause(null);
       }
     },
   };

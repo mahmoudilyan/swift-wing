@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { maximumCollectedEvents, maximumEventsPerMonth, maximumSites } from '@swift-wing/shared';
 import type { ChangeSite, CreateSite, InstallCheck, Site } from '@swift-wing/shared';
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
@@ -27,7 +27,7 @@ export type CreatedSite =
   { status: 'created'; siteId: string } | { status: 'exists' } | { status: 'too_many' };
 
 function createPublicKey() {
-  const letters = [...randomBytes(keyLength)].map((byte) => keyLetters[byte % keyLetters.length]);
+  const letters = Array.from({ length: keyLength }, () => keyLetters[randomInt(keyLetters.length)]);
   return `sw_${letters.join('')}`;
 }
 

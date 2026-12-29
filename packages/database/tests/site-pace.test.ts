@@ -91,6 +91,21 @@ test('forgets the refusals after twenty good answers in a row', async () => {
   expect(roundMinutes((await slow.notePause('good', null)).waitMs)).toBe(3);
 });
 
+test('takes a refusal for one of the whole platform only when no store answers', async () => {
+  await slow.claim('guarded');
+  const refuse = async () => (await slow.noteRefusal('guarded')).isWholeNetwork;
+
+  expect([await refuse(), await refuse()]).toEqual([false, false]);
+  await slow.noteAnswer('guarded');
+  expect([await refuse(), await refuse(), await refuse()]).toEqual([false, false, true]);
+
+  await slow.notePause('guarded', null);
+  await letPass('guarded');
+  expect(await refuse()).toBe(true);
+  await slow.noteAnswer('guarded');
+  expect(await refuse()).toBe(false);
+});
+
 test('forgets networks nobody visits any more', async () => {
   await slow.claim('old');
   await purgeSiteNetworks(database, { before: new Date(Date.now() - minuteMs) });

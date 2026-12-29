@@ -176,7 +176,7 @@ test.each([
   expect(await check(shop)).toMatchObject({ state: 'blocked', technologies: [] });
 });
 
-function openPace(turns: PaceTurn[] = []) {
+function openPace(turns: PaceTurn[] = [], isWholeNetwork = false) {
   const calls: string[] = [];
   const pace: SitePace = {
     claim: (network) => {
@@ -190,6 +190,10 @@ function openPace(turns: PaceTurn[] = []) {
     notePause: (network, retryAfterMs) => {
       calls.push(`pause ${network} ${String(retryAfterMs)}`);
       return Promise.resolve({ waitMs: 180_000, hasAnsweredOthers: true });
+    },
+    noteRefusal: (network) => {
+      calls.push(`refused ${network}`);
+      return Promise.resolve({ isWholeNetwork });
     },
   };
   const options = { userAgent: 'test', now: () => checkedAt, allowsPrivate: true, findAddresses };
@@ -210,7 +214,7 @@ const challenge = { 'cf-mitigated': 'challenge' };
 test.each<[Shop, number | null]>([
   [{ status: 429, headers: challenge }, null],
   [{ status: 429 }, null],
-  [{ status: 403, headers: challenge }, null],
+  [{ status: 403, headers: { ...challenge, 'retry-after': '90' } }, 90_000],
   [{ status: 503, headers: { 'retry-after': '120' } }, 120_000],
   [{ status: 503, headers: { 'retry-after': 'Mon, 28 Dec 2026 10:05:00 GMT' } }, 300_000],
   [{ robotsStatus: 429, robotsHeaders: { 'retry-after': '60' }, page: sallaPage }, 60_000],
@@ -235,6 +239,22 @@ test.each([{ status: 403 }, { status: 503 }, { status: 500 }])(
     expect(calls).toEqual(['claim 127.0.0.1', 'good 127.0.0.1']);
   },
 );
+
+test('takes a store that guards itself for blocked, without a pause for its neighbours', async () => {
+  openShops(['shop.example', { status: 403, headers: challenge }]);
+  const { calls, check } = openPace();
+
+  expect(await check('shop.example')).toMatchObject({ state: 'blocked', network: '127.0.0.1' });
+  expect(calls).toEqual(['claim 127.0.0.1', 'refused 127.0.0.1']);
+});
+
+test('waits when one store after the other guards itself', async () => {
+  openShops(['shop.example', { status: 403, headers: challenge }]);
+  const { calls, check } = openPace([], true);
+
+  expect(await check('shop.example')).toMatchObject({ state: 'waiting', wasRefused: true });
+  expect(calls).toEqual(['claim 127.0.0.1', 'refused 127.0.0.1', 'pause 127.0.0.1 null']);
+});
 
 test('asks a store nothing while it is not its turn', async () => {
   openShops(['shop.example', { page: sallaPage }]);

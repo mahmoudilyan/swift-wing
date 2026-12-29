@@ -1,11 +1,10 @@
 import type { CareersAnswer, CareersPlace, ReadCareers } from '@swift-wing/shared';
-import { readRetryAfter } from './asks-to-slow-down.ts';
 import type { Page } from './fetch-page.ts';
 import { findCareersPages, findJobList, findJobs, isOwnSite } from './find-jobs.ts';
 import { isJobBoard } from './job-boards.ts';
 import { isChallenge, isParked } from './judge-page.ts';
 import { openTurns } from './open-turns.ts';
-import { createVisitor } from './visit-page.ts';
+import { createVisitor, noteVisits } from './visit-page.ts';
 import type { SiteOptions, Visit } from './visit-page.ts';
 
 type Visitor = ReturnType<typeof createVisitor> & { mayGoOn: () => boolean };
@@ -88,12 +87,7 @@ export function createCareersReader({
     };
     try {
       const answer = await read(visitor, place);
-      const refusal = answers.find(({ kind }) => kind === 'slow_down');
-      if (refusal?.kind === 'slow_down') {
-        await turns.notePause(readRetryAfter(refusal.page, now()));
-      } else if (answers.some(({ kind }) => kind === 'page' || kind === 'forbidden')) {
-        await turns.noteAnswer();
-      }
+      await noteVisits(answers, turns, now());
       const wait = turns.readWait();
       return wait === undefined ? answer : { state: 'waiting', waitMs: wait.waitMs };
     } finally {

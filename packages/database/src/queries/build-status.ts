@@ -79,9 +79,7 @@ export async function findListBuild(
       uncheckedCount: listBuilds.uncheckedCount,
       waitingFor: listBuilds.waitingFor,
       waitingUntil: listBuilds.waitingUntil,
-      branch: listBuilds.branch,
-      pagesRead: listBuilds.pagesRead,
-      query: listBuilds.query,
+      sources: listBuilds.sources,
     })
     .from(listBuilds)
     .innerJoin(sheets, eq(sheets.id, listBuilds.sheetId))
@@ -92,11 +90,10 @@ export async function findListBuild(
     return null;
   }
   const { status, kind, addedCount, requestedCount, finishedAt, waitingFor, ...rest } = found;
-  const { branch, pagesRead, query, waitingUntil, ...companies } = rest;
+  const { sources, waitingUntil, ...companies } = rest;
   const { knownCount } = companies;
   const endedEarly =
-    status === 'finished' &&
-    endsEarly({ addedCount, branch, knownCount, pagesRead, query, requestedCount });
+    status === 'finished' && endsEarly({ addedCount, knownCount, requestedCount, sources });
   const waiting =
     waitingUntil === null
       ? null

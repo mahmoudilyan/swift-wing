@@ -113,10 +113,14 @@ export const siteNetworks = pgTable(
     pausedUntil: instant(),
     pauseCount: integer().notNull().default(0),
     goodCount: integer().notNull().default(0),
+    refusalCount: integer().notNull().default(0),
   },
   (t) => [
     index().on(t.nextVisitAt),
-    check('site_networks_counts', sql`${t.pauseCount} >= 0 and ${t.goodCount} >= 0`),
+    check(
+      'site_networks_counts',
+      sql`${t.pauseCount} >= 0 and ${t.goodCount} >= 0 and ${t.refusalCount} >= 0`,
+    ),
   ],
 );
 

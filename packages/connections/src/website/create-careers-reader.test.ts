@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import type { SitePace } from '@swift-wing/shared';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import type { FindAddresses } from '../safe-address.ts';
 import { createCareersReader } from './create-careers-reader.ts';
@@ -194,6 +195,7 @@ test('waits when a website asks to slow down', async () => {
     ...options,
     pace: {
       claim: () => Promise.resolve({ isMine: true }),
+      noteRefusal: () => Promise.resolve({ isWholeNetwork: false }),
       noteAnswer: () => Promise.resolve(),
       notePause: (network, retryAfterMs) => {
         calls.push(`${network} ${String(retryAfterMs)}`);
@@ -278,4 +280,26 @@ test('reads a hostile page in time', () => {
   const startedAt = Date.now();
   findJobs(html, 'https://noor.example/careers');
   expect(Date.now() - startedAt).toBeLessThan(3000);
+});
+
+test('takes a website that guards itself for a refusal, not for an answer', async () => {
+  publish('/', '', { status: 403, headers: { 'cf-mitigated': 'challenge' } });
+  const notes: string[] = [];
+  const pace: SitePace = {
+    claim: () => Promise.resolve({ isMine: true }),
+    noteAnswer: () => Promise.resolve(void notes.push('answer')),
+    notePause: () => {
+      notes.push('pause');
+      return Promise.resolve({ waitMs: 180_000, hasAnsweredOthers: true });
+    },
+    noteRefusal: () => {
+      notes.push('refusal');
+      return Promise.resolve({ isWholeNetwork: true });
+    },
+  };
+  expect(await createCareersReader({ ...options, pace })({ domain: host, url: null })).toEqual({
+    state: 'waiting',
+    waitMs: 180_000,
+  });
+  expect(notes).toEqual(['refusal', 'pause']);
 });

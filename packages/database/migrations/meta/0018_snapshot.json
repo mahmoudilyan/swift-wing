@@ -1,6 +1,6 @@
 {
-  "id": "a31469a1-f1e5-4962-a32f-52d6eefcc06c",
-  "prevId": "9853ed7c-ed65-4cd3-966e-3d0d7e137821",
+  "id": "9b661f7d-d3e7-4afd-98ef-bccfa915d383",
+  "prevId": "a1aba54e-0d48-4048-9948-12ff75bf57c1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6038,11 +6038,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "cursor": {
-          "name": "cursor",
-          "type": "text",
+        "sources": {
+          "name": "sources",
+          "type": "jsonb",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "leave_out_known": {
           "name": "leave_out_known",
@@ -6307,7 +6308,7 @@
         },
         "list_builds_source": {
           "name": "list_builds_source",
-          "value": "case \"list_builds\".\"kind\" when 'people' then \"list_builds\".\"rules\" is not null and \"list_builds\".\"query\" is null and \"list_builds\".\"cursor\" is null else \"list_builds\".\"query\" is not null and \"list_builds\".\"rules\" is null end"
+          "value": "case \"list_builds\".\"kind\" when 'people' then \"list_builds\".\"rules\" is not null and \"list_builds\".\"query\" is null and \"list_builds\".\"sources\" = '[]'::jsonb else \"list_builds\".\"query\" is not null and \"list_builds\".\"rules\" is null and \"list_builds\".\"sources\" <> '[]'::jsonb end"
         },
         "list_builds_left_out": {
           "name": "list_builds_left_out",
@@ -9675,6 +9676,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "refusal_count": {
+          "name": "refusal_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         }
       },
       "indexes": {
@@ -9701,7 +9709,7 @@
       "checkConstraints": {
         "site_networks_counts": {
           "name": "site_networks_counts",
-          "value": "\"site_networks\".\"pause_count\" >= 0 and \"site_networks\".\"good_count\" >= 0"
+          "value": "\"site_networks\".\"pause_count\" >= 0 and \"site_networks\".\"good_count\" >= 0 and \"site_networks\".\"refusal_count\" >= 0"
         }
       },
       "isRLSEnabled": false

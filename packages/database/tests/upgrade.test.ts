@@ -21,7 +21,8 @@ const journal = journalSchema.parse(
 );
 
 const beforeSignals = 10;
-const beforeSignalCredits = 16;
+const beforeCompanySources = 17;
+const beforeSignalCredits = 18;
 
 async function createReleasedServer(count = releasedCount) {
   const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
@@ -246,6 +247,57 @@ test('keeps builds, workflows and events, and learns to know the companies in ol
   expect(keys).toEqual([{ kind: 'company_domain', key: 'noor.example' }]);
 });
 
+test('goes on with company lists where they stopped, and starts no page again', async () => {
+  const { client, connectionString } = await createReleasedServer(beforeCompanySources);
+  const any = '{"match":"any","technologies":["salla","zid"]}';
+  const all = '{"match":"all","technologies":["salla","tabby"]}';
+  await client.query(
+    `
+    with workspace as (
+      insert into workspaces (name) values ('Mine') returning id
+    ), sheet as (
+      insert into sheets (workspace_id, name) select workspace.id, build from workspace,
+        (values ('first'), ('second'), ('both'), ('read')) as list (build) returning id, name
+    )
+    insert into list_builds (request_id, sheet_id, kind, query, leave_out_known,
+      leave_out_do_not_contact, requested_count, price_micros, usage_month, reserved_micros,
+      branch, page, pages_read, cursor)
+    select gen_random_uuid(), sheet.id, 'companies', query::jsonb, true, true, 10, 2000,
+      '2026-12-01', 20000, branch, page, pages_read, cursor
+    from sheet join (values
+      ('first', $1, 0, 1, 0, null), ('second', $1, 1, 3, 6, 'next'),
+      ('both', $2, 0, 2, 1, 'next'), ('read', $1, 2, 1, 7, null)
+    ) as build (name, query, branch, page, pages_read, cursor) using (name)
+  `,
+    [any, all],
+  );
+
+  await migrateDatabase(connectionString);
+
+  const { rows } = await client.query(
+    `select name, sources from list_builds join sheets on sheets.id = sheet_id order by name`,
+  );
+  const source = { page: 1, pageSize: 100, cursor: null, isDone: false };
+  expect(rows).toEqual([
+    { name: 'both', sources: [{ ...source, page: 2, cursor: 'next' }] },
+    { name: 'first', sources: [source, source] },
+    {
+      name: 'read',
+      sources: [
+        { ...source, page: 8, isDone: true },
+        { ...source, isDone: true },
+      ],
+    },
+    {
+      name: 'second',
+      sources: [
+        { ...source, page: 5, isDone: true },
+        { ...source, page: 3, cursor: 'next' },
+      ],
+    },
+  ]);
+});
+
 test('takes the credits of company lists out of what people from search cost', async () => {
   const { client, connectionString } = await createReleasedServer(beforeSignalCredits);
   await client.query(`
@@ -259,10 +311,10 @@ test('takes the credits of company lists out of what people from search cost', a
     ), sheet as (
       insert into sheets (workspace_id, name) select id, 'Leads' from workspace returning id, workspace_id
     ), build as (
-      insert into list_builds (request_id, sheet_id, kind, query, leave_out_known,
+      insert into list_builds (request_id, sheet_id, kind, query, sources, leave_out_known,
         leave_out_do_not_contact, requested_count, added_count, price_micros, usage_month,
         reserved_micros, spent_micros, status)
-      select gen_random_uuid(), sheet.id, 'companies', '{}', true, true, 10, added, 2000,
+      select gen_random_uuid(), sheet.id, 'companies', '{}', '[{}]', true, true, 10, added, 2000,
         month::date, 0, added * 2000, 'finished'
       from sheet join workspace on workspace.id = workspace_id
       join (values ('2026-11-01', 1), ('2026-12-01', 1), ('2026-12-01', 2)) as given (month, added)

@@ -1,6 +1,6 @@
 import type { SitePace } from '@swift-wing/shared';
 import type { FindAddresses } from '../safe-address.ts';
-import { asksToSlowDown } from './asks-to-slow-down.ts';
+import { asksToSlowDown, guardsItself, readRetryAfter } from './asks-to-slow-down.ts';
 import { fetchUnlessRefused } from './fetch-page.ts';
 import type { Page, PageAnswer } from './fetch-page.ts';
 import type { Turns } from './open-turns.ts';
@@ -79,4 +79,15 @@ export function createVisitor(options: VisitOptions, turns: Turns) {
   }
 
   return { open, visit };
+}
+
+export async function noteVisits(answers: readonly Visit[], turns: Turns, now: Date) {
+  const slowDown = answers.find((answer) => answer.kind === 'slow_down');
+  if (slowDown !== undefined) {
+    await turns.notePause(readRetryAfter(slowDown.page, now));
+  } else if (answers.some((answer) => answer.kind === 'page' && guardsItself(answer))) {
+    await turns.noteRefusal();
+  } else if (answers.some(({ kind }) => kind === 'page' || kind === 'forbidden')) {
+    await turns.noteAnswer();
+  }
 }

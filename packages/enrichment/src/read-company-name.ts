@@ -1,7 +1,7 @@
 import { foldText } from '@swift-wing/shared';
 
 const longestName = 120;
-const separator = /\s+[|\-–—•·:]+\s+|\s*\|\s*/u;
+const separator = / [|\-–—•·:]+ | ?\| ?/u;
 const genericTitles = new Set(
   [
     '403 forbidden',

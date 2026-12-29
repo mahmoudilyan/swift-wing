@@ -18,7 +18,7 @@ import { hasMorePages } from './company-pages.ts';
 import { findDoNotContact } from './do-not-contact.ts';
 import { recordEvents } from './events.ts';
 import { indexRows, lockWorkspaceLeads } from './leads.ts';
-import { chargeLeads, lockBuild, readNextPage } from './list-builds.ts';
+import { chargeLeads, lockBuild } from './list-builds.ts';
 import type { Build, BuildStatus } from './list-builds.ts';
 import { findTextColumn, listColumns } from './list-columns.ts';
 import type { ListColumn } from './list-columns.ts';
@@ -210,24 +210,27 @@ export function saveFoundCompanies(
   found: FoundCompanies,
 ): Promise<BuildStatus | undefined> {
   return withRunningBuild(database, found.buildId, async (transaction, build) => {
-    if (build.branch !== found.branch || build.page !== found.page) {
+    const source = build.sources[found.branch];
+    if (source?.isDone !== false || source.page !== found.page) {
       return build.status;
     }
     const seen = new Set(build.pending.map(({ company }) => readKey(company)));
     const fresh = found.companies.filter((company) => !seen.has(readKey(company)));
     const branches = build.query === null ? [] : listCompanyBranches(build.query);
-    const searched = [...(branches[build.branch]?.technologies ?? [])];
+    const searched = [...(branches[found.branch]?.technologies ?? [])];
     const pending: PendingCompany[] = [
       ...build.pending,
       ...fresh.map((company) => ({ company, searched, network: null, refusals: 0 })),
     ];
     const knownCount = build.knownCount + found.knownCount;
-    const next = { ...readNextPage(build, found.isLast), pending, knownCount };
+    const { cursor, isLast } = found;
+    const read = { ...source, page: source.page + 1, cursor, isDone: isLast };
+    const sources = build.sources.with(found.branch, read);
+    const next = { sources, pagesRead: build.pagesRead + 1, pending, knownCount };
     await transaction
       .update(listBuilds)
       .set({
         ...next,
-        cursor: found.isLast ? null : found.cursor,
         costMicros: sql`${listBuilds.costMicros} + ${found.costMicros}`,
         outsideCount: sql`${listBuilds.outsideCount} + ${found.outsideCount}`,
       })
