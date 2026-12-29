@@ -1,4 +1,10 @@
-import { mostInvestors, nameRound, readDomain } from '@swift-wing/shared';
+import {
+  chooseCompanyNames,
+  foldText,
+  mostInvestors,
+  nameRound,
+  readDomain,
+} from '@swift-wing/shared';
 import type { FundingEvent } from '@swift-wing/shared';
 import { z } from 'zod';
 import { cleanText } from './clean-text.ts';
@@ -44,6 +50,15 @@ function readCompanies(included: readonly unknown[]): ReadonlyMap<string, Compan
   );
 }
 
+function findArticle(addresses: readonly unknown[], names: readonly string[]) {
+  const links = addresses.flatMap((address) => webAddress.safeParse(address).data ?? []);
+  const isAbout = (link: string) => {
+    const words = ` ${foldText(new URL(link).pathname)} `;
+    return names.some((name) => words.includes(` ${foldText(name)} `));
+  };
+  return links.find(isAbout) ?? null;
+}
+
 function readEvent(
   item: unknown,
   { companies, companyDomain }: { companies: ReadonlyMap<string, Company>; companyDomain: string },
@@ -60,9 +75,7 @@ function readEvent(
   const investors = relationships.investors.data
     .map(({ id }) => cleanText(companies.get(id)?.company_name))
     .filter((name) => name !== '');
-  const [link = null] = attributes.source_urls.flatMap(
-    (address) => webAddress.safeParse(address).data ?? [],
-  );
+  const names = chooseCompanyNames(companyDomain, [owner?.company_name ?? '']);
   return [
     {
       id: event.id,
@@ -71,7 +84,7 @@ function readEvent(
       happenedOn: attributes.effective_date,
       foundAt: attributes.found_at,
       investors: [...new Set(investors)].slice(0, mostInvestors),
-      link,
+      link: findArticle(attributes.source_urls, names),
     },
   ];
 }

@@ -198,7 +198,7 @@ What we pay a data source for a check is our cost and never uses credits of a cu
 `checkJobPosts` asks the job source once a day for each signal. `findNewJobPosts` in `job-source-activities.ts` answers which new posts these companies have in this period, whoever the provider is. Today it is Hirebase, through treg.
 
 - A period ends two hours ago, because a new post needs up to 90 minutes until it can be found. The next period starts where the last one ended.
-- The source gives the times of its posts without a time zone. We take them as UTC, as we ask for them in UTC. Its documentation does not say so.
+- The source gives the times of its posts without a time zone. We take them as UTC, as we ask for them in UTC. That is an assumption, because the answers name no zone.
 - One question names 1 to 100 companies. A question without companies matches every post there is, so `describeJobSearch` refuses it with an error before anything is sent.
 - Titles and words are asked in quotes, so the provider never loosens them. If it says that it did anyway, nothing of the answer counts. Our own check of the company, the date and the words decides, and only whole words count.
 - "Title or text" takes two questions, because the search in the text leaves out the title. A post that both find makes one signal.
@@ -240,6 +240,7 @@ Some posts are never read. This is on purpose, and these are the cases:
 - It does not ask when no signal could take the round, because every signal that watches the company was switched on after the news, wants a larger amount, is at a limit, or lets the company rest. It looks again the next day, until the news is 30 days old.
 - `confirmRound` accepts a round only for the same website address, with a date in the last 90 days that fits the news: at most 30 days before the first article and 14 days after it. When both amounts are known, they may differ by at most 10%. A round without a date counts only when the source found it on the day of the news or later and the amount is the same. It gets the date of the news.
 - One round makes one signal for each tracked signal, also when two stories tell of it. The key is the company and the ID of the round at the source. The time of the signal is that of the first article about the round, so news from before the signal was switched on never counts. An earlier story of the last 30 days belongs to the round too, unless it names another amount or led to another round.
+- The article people can open is the first one of the second source that names the company in its address. Without one it is the article we found in the news.
 - Amounts in the Gulf currencies and the Jordanian dinar are converted at their fixed rates. An amount in any other currency is treated as not known in the headline. The amount people see always comes from the second source, in US dollars. A signal "from an amount up" leaves out rounds without a known amount.
 - A search in the news costs us $0.00014 when it finds anything, and nothing otherwise. A question to the second source costs $0.04, also when it knows nothing. Both count against `SIGNAL_DAILY_LIMIT_MICROS`, and at the limit both go on the next day. The customer pays only the 10 credits of a signal that arrives.
 - In the sample mode, each sample company raises money about every 200 days.

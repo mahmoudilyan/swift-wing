@@ -56,7 +56,10 @@ export function openFundingWorker(database: Database, change: Partial<AreaContex
             happenedAfter === null ? null : dateAfter(happenedAfter).toISOString().slice(0, 10),
           found_at: dateAfter(foundAfter).toISOString(),
           ...{ categories: [type], financing_type_normalized: type, amount_normalized: amount },
-          source_urls: ['https://press.example/round'],
+          source_urls: [
+            'https://press.example/a-conference',
+            `https://press.example/${domain.replace('.example', '-raises')}`,
+          ],
         },
         relationships: {
           company: { data: { id: 'asked', type: 'company' } },

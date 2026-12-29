@@ -51,7 +51,7 @@ test('a round in the news that the second source confirms is one signal for each
     ...{ source: 'news', held: null },
     facts: {
       ...{ kind: 'funding_raised', round: 'Series B', amount: 25_000_000 },
-      ...{ investors: ['Mubadala'], link: 'https://press.example/round' },
+      ...{ investors: ['Mubadala'], link: 'https://press.example/sarwa-raises' },
       announcedOn: worker.dateAfter(published).toISOString().slice(0, 10),
     },
   };
