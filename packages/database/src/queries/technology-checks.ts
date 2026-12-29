@@ -29,8 +29,10 @@ export type DomainCheck = {
   check: Pick<SiteCheck, 'countryHint' | 'isCut' | 'state' | 'technologies'> | null;
 };
 
-const domainPattern = '^[a-z0-9-]{1,63}(\\.[a-z0-9-]{1,63})+$';
-const canBeChecked = sql`domain ~ ${domainPattern} and length(domain) <= 253
+const unlikeDomain = '[^a-z0-9.-]|^[.]|[.]$|[.][.]';
+const longLabel = '[^.]{64}';
+const canBeChecked = sql`length(domain) between 3 and 253 and strpos(domain, '.') > 0
+  and domain !~ ${unlikeDomain} and (length(domain) < 64 or domain !~ ${longLabel})
   and domain <> all(${sql.param([...sharedStoreHosts])}::text[])`;
 
 export function selectListedDomains(isChosen: SQL | undefined) {
