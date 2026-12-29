@@ -47,7 +47,7 @@ export async function countMonthlyHits(
   { workspaceId, at }: { workspaceId: string; at: Date },
 ) {
   const companies = (isHeld: boolean) =>
-    sql`count(distinct ${signalHits.companyDomain}) filter (where (${signalHits.holdReason} is not null) = ${isHeld})`.mapWith(
+    sql`count(distinct coalesce(${signalHits.companyDomain}, ${signalHits.personEmail})) filter (where (${signalHits.holdReason} is not null) = ${isHeld})`.mapWith(
       Number,
     );
   const rows = await database

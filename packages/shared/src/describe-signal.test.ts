@@ -51,6 +51,7 @@ test.each<[SignalFacts, string]>([
   [{ ...round, round: '' }, 'Raised $40 million'],
   [meeting, 'Booked a meeting, Intro call'],
   [{ ...meeting, change: 'cancelled' }, 'Cancelled a meeting, Intro call'],
+  [{ ...meeting, meetingType: '' }, 'Booked a meeting'],
 ])('says what happened in %j', (facts, words) => {
   expect(describeHit(facts)).toBe(words);
 });

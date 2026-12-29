@@ -100,6 +100,10 @@ export function formatDollars(amount: number) {
   return `$${shortAmount.format(amount)}`;
 }
 
+function describeMeeting({ change, meetingType }: Facts<'meeting'>) {
+  return [meetingWords[change], keepDirection(meetingType)].filter(Boolean).join(', ');
+}
+
 function describeRound({ amount, round }: Facts<'funding_raised'>) {
   const raised = amount === null ? 'Raised money' : `Raised ${formatDollars(amount)}`;
   return round === '' ? raised : `${raised}, ${keepDirection(round)}`;
@@ -118,7 +122,7 @@ export function describeHit(facts: SignalFacts) {
     case 'funding_raised':
       return describeRound(facts);
     case 'meeting':
-      return `${meetingWords[facts.change]}, ${keepDirection(facts.meetingType)}`;
+      return describeMeeting(facts);
   }
 }
 

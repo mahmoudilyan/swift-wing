@@ -30,7 +30,7 @@ export const connectionsSchema = z.object({
 
 const uuid = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const returnAddress = new RegExp(
-  `^/(?:ads(?:/${uuid}(?:/settings)?|/new(?:\\?list=${uuid})?)?|settings/(?:integrations|connected-accounts)|signals/(?:new/(?:page|form|tool)|${uuid})|workflows/${uuid})$`,
+  `^/(?:ads(?:/${uuid}(?:/settings)?|/new(?:\\?list=${uuid})?)?|settings/(?:integrations|connected-accounts)|signals/(?:new/(?:page|form|tool|meeting)|${uuid})|workflows/${uuid})$`,
 );
 export const returnToSchema = z.string().regex(returnAddress);
 export const startSignInSchema = z.object({ returnTo: returnToSchema });
@@ -78,3 +78,6 @@ export type SignInAccounts = z.output<typeof signInAccountsSchema>;
 
 export const chooseAccountSchema = z.object({ accountId: z.string().min(1).max(200) });
 export const chosenAccountSchema = z.object({ connectionId: z.uuid(), platform: platformSchema });
+
+export const calendlySignatureHeader = 'calendly-webhook-signature';
+export const maximumCalendlyBytes = 256 * 1024;

@@ -17,6 +17,15 @@ export type {
   SlackDestination,
   SlackPostResult,
 } from './destination.ts';
+export type {
+  CalendlyAccount,
+  CalendlyMeeting,
+  CalendlyReads,
+} from './calendly/calendly-account.ts';
+export { createCalendly } from './calendly/create-calendly.ts';
+export { readCalendlyMessage } from './calendly/read-meetings.ts';
+export type { CalendlyMessage } from './calendly/read-meetings.ts';
+export { isCalendlySignature } from './calendly/verify-signature.ts';
 export type { ConnectedPlace, OAuthClient, SignedInPerson, Tokens } from './oauth-client.ts';
 export { PlatformError, isSignedOut } from './platform-error.ts';
 export type {
@@ -28,6 +37,7 @@ export type {
 export type { PlatformDependencies, PlatformReport } from './http.ts';
 export { listPlatformsSetUp, readConnectionSettings } from './platform-settings.ts';
 export type {
+  CalendlySettings,
   ConnectionSettings,
   GoogleAdsSettings,
   HubspotSettings,

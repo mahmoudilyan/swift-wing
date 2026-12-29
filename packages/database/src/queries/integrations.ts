@@ -49,8 +49,19 @@ export async function listIntegrationUses(
       where target.workspace_id = ${workspaceId}
         and target.removed_at is null
         and audience.deleted_at is null
+    ), meeting_uses as (
+      select 'calendly' as integration, 'signal' as kind, id, name, null as address
+      from tracked_signals
+      where workspace_id = ${workspaceId}
+        and kind = 'meeting'
+        and enabled_since is not null
+        and deleted_at is null
     )
-    select distinct * from (select * from steps union all select * from audience_uses) every_use
+    select distinct * from (
+      select * from steps
+      union all select * from audience_uses
+      union all select * from meeting_uses
+    ) every_use
     order by kind, name, id, address
   `);
   const found = usesSchema.parse(rows);
@@ -132,6 +143,11 @@ export async function listIntegrationActivity(
     join audience_syncs sync on sync.target_id = target.id
     where target.workspace_id = ${workspaceId} and sync.started_at >= ${from}
     group by target.platform
+    union all
+    select 'calendly', count(*)::int, 0, max(created_at)
+    from calendly_messages
+    where workspace_id = ${workspaceId} and created_at >= ${from}
+    having count(*) > 0
     order by 1
   `);
   return activitySchema.parse(rows);

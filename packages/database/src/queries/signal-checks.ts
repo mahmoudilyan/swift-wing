@@ -2,7 +2,15 @@ import { toCredits } from '@swift-wing/shared';
 import type { SignalCheck } from '@swift-wing/shared';
 import { and, count, desc, eq, gte, max, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
-import { signalHits, signalSchedules, siteChecks, trackedSignals } from '../schema/index.ts';
+import {
+  calendlySubscriptions,
+  connections,
+  signalHits,
+  signalSchedules,
+  siteChecks,
+  trackedSignals,
+} from '../schema/index.ts';
+import { isLiveConnection } from './live-connection.ts';
 import type { createStopReader } from './signal-money.ts';
 import type { readSignalNames } from './signal-names.ts';
 import { hitState, listHitSteps, readOutcome } from './signal-outcomes.ts';
@@ -75,14 +83,36 @@ async function listCheckTimes(database: Reader, workspaceId: string) {
   return new Map(rows.map(({ signalId, checkedAt }) => [signalId, checkedAt]));
 }
 
+async function readCalendly(database: Reader, workspaceId: string) {
+  const [found] = await database
+    .select({
+      signedOutAt: connections.signedOutAt,
+      refusedAt: calendlySubscriptions.refusedAt,
+      externalId: calendlySubscriptions.externalId,
+      heardUntil: calendlySubscriptions.heardUntil,
+    })
+    .from(connections)
+    .leftJoin(calendlySubscriptions, eq(calendlySubscriptions.connectionId, connections.id))
+    .where(
+      and(
+        eq(connections.workspaceId, workspaceId),
+        eq(connections.platform, 'calendly'),
+        isLiveConnection,
+      ),
+    );
+  return found;
+}
+
 async function readCheckFacts(database: Reader, moment: Moment) {
-  const [failures, websites, silent, checkTimes] = await Promise.all([
+  const [failures, websites, silent, checkTimes, calendly] = await Promise.all([
     listFailures(database, moment),
     countWebsites(database, moment.workspaceId),
     listSilentSites(database, moment),
     listCheckTimes(database, moment.workspaceId),
+    readCalendly(database, moment.workspaceId),
   ]);
-  return { failures, websites, checkTimes, silentIds: new Set(silent.map(({ id }) => id)) };
+  const silentIds = new Set(silent.map(({ id }) => id));
+  return { failures, websites, checkTimes, calendly, silentIds };
 }
 
 type CheckFacts = Awaited<ReturnType<typeof readCheckFacts>> & {
@@ -125,13 +155,36 @@ function describeWebsites({ id }: Signal, { websites }: CheckFacts): SignalCheck
     : { state: 'checked', at: checkedAt.toISOString() };
 }
 
+function describeAccount({ kind }: Signal, { calendly }: CheckFacts): SignalCheck | undefined {
+  if (kind !== 'meeting' || calendly === undefined) {
+    return undefined;
+  }
+  const { refusedAt, signedOutAt } = calendly;
+  if (signedOutAt !== null) {
+    return { state: 'account_signed_out', since: signedOutAt.toISOString() };
+  }
+  return refusedAt === null ? undefined : { state: 'account_refused' };
+}
+
+function describeMeetings({ calendly }: CheckFacts): SignalCheck {
+  const isHeard = calendly?.externalId != null;
+  return { state: 'watching', checkedAt: isHeard ? readTime(calendly.heardUntil) : null };
+}
+
+function readTime(at: Date | null | undefined) {
+  return at?.toISOString() ?? null;
+}
+
 function describeRunning(signal: Signal, facts: CheckFacts): SignalCheck {
   if (signal.siteId !== null) {
     return describeSite(signal, facts);
   }
+  if (signal.kind === 'meeting') {
+    return describeMeetings(facts);
+  }
   return signal.kind === 'technology_changed'
     ? describeWebsites(signal, facts)
-    : { state: 'watching', checkedAt: facts.checkTimes.get(signal.id)?.toISOString() ?? null };
+    : { state: 'watching', checkedAt: readTime(facts.checkTimes.get(signal.id)) };
 }
 
 function describeCheck(signal: Signal, facts: CheckFacts): SignalCheck {
@@ -140,14 +193,20 @@ function describeCheck(signal: Signal, facts: CheckFacts): SignalCheck {
   if (siteId !== null && !sites.some(({ id }) => id === siteId)) {
     return { state: 'site_deleted' };
   }
+  if (signal.kind === 'meeting' && facts.calendly === undefined) {
+    return { state: 'account_missing' };
+  }
   if (!lists.some(({ id }) => id === sheetId)) {
     return { state: 'list_deleted' };
   }
   if (enabledSince === null) {
-    return { state: 'off', since: disabledAt?.toISOString() ?? null };
+    return { state: 'off', since: readTime(disabledAt) };
   }
   return (
-    describeStop(signal, facts) ?? describeFailing(signal, facts) ?? describeRunning(signal, facts)
+    describeStop(signal, facts) ??
+    describeAccount(signal, facts) ??
+    describeFailing(signal, facts) ??
+    describeRunning(signal, facts)
   );
 }
 

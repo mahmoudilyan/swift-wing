@@ -1,7 +1,7 @@
 import type { LeadField, LookupOutput } from './lead-fields.ts';
 
 export const adPlatforms = ['linkedin', 'meta', 'google_ads'] as const;
-export const platforms = [...adPlatforms, 'hubspot', 'slack'] as const;
+export const platforms = [...adPlatforms, 'hubspot', 'slack', 'calendly'] as const;
 export type AdPlatform = (typeof adPlatforms)[number];
 export type Platform = (typeof platforms)[number];
 
@@ -11,7 +11,13 @@ export const platformLabels: Record<Platform, string> = {
   google_ads: 'Google Ads',
   hubspot: 'HubSpot',
   slack: 'Slack',
+  calendly: 'Calendly',
 };
+
+export function isAdPlatform(platform: Platform): platform is AdPlatform {
+  const names: readonly Platform[] = adPlatforms;
+  return names.includes(platform);
+}
 
 export const accountStates = ['not_set_up', 'not_connected', 'signed_out', 'connected'] as const;
 export type AccountState = (typeof accountStates)[number];

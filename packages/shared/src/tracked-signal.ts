@@ -19,6 +19,7 @@ export const offeredSignalKinds: readonly SignalKind[] = [
   'page_viewed',
   'form_sent',
   'technology_changed',
+  'meeting',
 ];
 
 export const signalPriceMicros: Record<SignalKind, number> = {
@@ -303,7 +304,7 @@ export type SignalOutcome = z.output<typeof signalOutcomeSchema>;
 export const signalHitSchema = z.object({
   id: z.uuid(),
   happenedAt: z.iso.datetime(),
-  company: z.object({ name: z.string(), domain: z.string() }),
+  company: z.object({ name: z.string(), domain: z.string() }).nullable(),
   person: z.object({ name: z.string().nullable(), email: z.string().nullable() }).nullable(),
   signal: z.object({ id: z.uuid(), name: z.string(), kind: signalKindSchema }),
   facts: signalFactsSchema,

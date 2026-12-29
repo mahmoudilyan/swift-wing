@@ -1,6 +1,8 @@
+import { adPlatforms, platforms } from '@swift-wing/shared';
 import type { AdPlatformName, PlatformName } from '../platform-error.ts';
 import { createFakeAudiences } from './fake-audiences.ts';
 import type { FakeAccount, FakeResult } from './fake-audiences.ts';
+import { createFakeCalendly } from './fake-calendly.ts';
 import { createFakeGoogleAds } from './fake-google-ads.ts';
 import { buildPlatformUrl, startFakeServer } from './fake-http.ts';
 import type { Interruption } from './fake-http.ts';
@@ -15,6 +17,7 @@ import type { FakeChannel, FakeMessage } from './fake-slack.ts';
 
 export { approveSignIn } from './approve-sign-in.ts';
 export { connectAccount } from './connect-account.ts';
+export type { FakeBooking, FakeSubscription } from './fake-calendly.ts';
 export type { FakeAccount, FakeAudience, FakeResult } from './fake-audiences.ts';
 export type { FakeAnswer, FakeRequest, Interruption } from './fake-http.ts';
 export type { FakeContact, FakeContactProperty, FakeContactRules } from './fake-hubspot.ts';
@@ -23,8 +26,6 @@ export type { FakeChannel, FakeMessage } from './fake-slack.ts';
 
 export type FakePlatforms = Awaited<ReturnType<typeof startFakePlatforms>>;
 
-const platformNames = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'] as const;
-const adPlatformNames = ['linkedin', 'meta', 'google_ads'] as const;
 const daySeconds = 24 * 60 * 60;
 
 const defaultTokenRules: Record<PlatformName, FakeTokenRules> = {
@@ -58,6 +59,12 @@ const defaultTokenRules: Record<PlatformName, FakeTokenRules> = {
     hasRefreshToken: false,
     isRefreshTokenSingleUse: true,
   },
+  calendly: {
+    accessTokenSeconds: 7200,
+    refreshTokenSeconds: undefined,
+    hasRefreshToken: true,
+    isRefreshTokenSingleUse: true,
+  },
 };
 
 const places: Record<PlatformName, { id: string; name: string }> = {
@@ -66,6 +73,7 @@ const places: Record<PlatformName, { id: string; name: string }> = {
   google_ads: { id: '0', name: '' },
   hubspot: { id: '47220915', name: 'kestrel-robotics.com' },
   slack: { id: 'T0KESTREL', name: 'Kestrel Robotics' },
+  calendly: { id: '7301', name: 'Ines Falk' },
 };
 
 function createDefaultAccounts(): Record<AdPlatformName, readonly FakeAccount[]> {
@@ -106,6 +114,7 @@ function mapPlatforms<Value>(
     google_ads: create('google_ads'),
     hubspot: create('hubspot'),
     slack: create('slack'),
+    calendly: create('calendly'),
   };
 }
 
@@ -135,6 +144,10 @@ function createEnvironment(serverUrl: string) {
     SLACK_CLIENT_ID: 'fake-slack-id',
     SLACK_CLIENT_SECRET: 'fake-slack-secret',
     SLACK_URL: urls.slack,
+    CALENDLY_CLIENT_ID: 'fake-calendly-id',
+    CALENDLY_CLIENT_SECRET: 'fake-calendly-secret',
+    CALENDLY_LOGIN_URL: urls.calendly,
+    CALENDLY_API_URL: urls.calendly,
   };
 }
 
@@ -178,6 +191,7 @@ export async function startFakePlatforms({
     ],
   };
   const messages: FakeMessage[] = [];
+  const calendly = createFakeCalendly({ signIns: signIns.calendly, now });
 
   function contextOf(platform: AdPlatformName) {
     return {
@@ -196,6 +210,7 @@ export async function startFakePlatforms({
       google_ads: createFakeGoogleAds(contextOf('google_ads')),
       hubspot: createFakeHubspot({ signIns: signIns.hubspot, rules: contactRules, contacts }),
       slack: createFakeSlack({ signIns: signIns.slack, channels, messages }),
+      calendly: calendly.routes,
     },
   });
 
@@ -210,12 +225,12 @@ export async function startFakePlatforms({
     stop: server.stop,
 
     changeSignIn: (platform: PlatformName, change: Partial<FakeSignIn>) => {
-      for (const name of platformNames.filter((known) => known === platform)) {
+      for (const name of platforms.filter((known) => known === platform)) {
         Object.assign(signInRules[name], change);
       }
     },
     changeTokens: (platform: PlatformName, change: Partial<FakeTokenRules>) => {
-      for (const name of platformNames.filter((known) => known === platform)) {
+      for (const name of platforms.filter((known) => known === platform)) {
         Object.assign(tokenRules[name], change);
       }
     },
@@ -227,7 +242,7 @@ export async function startFakePlatforms({
     },
     countSignedIn: (platform: PlatformName) =>
       signIns[platform].grants.filter(({ isRevoked }) => !isRevoked).length,
-    listSecrets: () => platformNames.flatMap((platform) => signIns[platform].secrets),
+    listSecrets: () => platforms.flatMap((platform) => signIns[platform].secrets),
 
     setAccounts: (platform: AdPlatformName, list: readonly FakeAccount[]) => {
       accounts[platform].list = list;
@@ -237,7 +252,7 @@ export async function startFakePlatforms({
       audiences[platform].setResult(audienceId, result);
     },
     setMatchRate: (rate: number | undefined) => {
-      for (const platform of adPlatformNames) audiences[platform].setMatchRate(rate);
+      for (const platform of adPlatforms) audiences[platform].setMatchRate(rate);
     },
     setInUse: (platform: AdPlatformName, audienceId: string, isInUse: boolean) => {
       audiences[platform].setInUse(audienceId, isInUse);
@@ -246,6 +261,7 @@ export async function startFakePlatforms({
       audiences[platform].delete(audienceId);
     },
 
+    calendly: calendly.controls,
     contacts,
     changeContactRules: (change: Partial<FakeContactRules>) => {
       Object.assign(contactRules, change);

@@ -49,9 +49,8 @@ export {
   readConnection,
   saveConnection,
   saveConnectionTokens,
-  startClosing,
-  wipeConnection,
 } from './queries/connections.ts';
+export { startClosing, wipeConnection } from './queries/connection-closing.ts';
 export type {
   Account,
   ConnectionRecord,
@@ -488,6 +487,23 @@ export {
 export type { ReservedCall, SourceCall } from './queries/source-budget.ts';
 export { listCheckableSignals } from './queries/signal-money.ts';
 export type { CheckableSignal } from './queries/signal-money.ts';
+export {
+  findSubscription,
+  listDueSubscriptions,
+  listMissedSubscriptions,
+  readSubscription,
+  replaceSubscription,
+  saveSubscription,
+} from './queries/calendly-subscriptions.ts';
+export type {
+  CalendlySubscription,
+  DueSubscription,
+  SubscriptionChange,
+} from './queries/calendly-subscriptions.ts';
+export { purgeMeetingMessages, storeMeetings } from './queries/calendly-messages.ts';
+export type { NewMeeting } from './queries/calendly-messages.ts';
+export { recordMeetingHits } from './queries/meeting-hits.ts';
+export type { MeetingHits } from './queries/meeting-hits.ts';
 export { recordVisitHits } from './queries/visit-hits.ts';
 export type { VisitHits } from './queries/visit-hits.ts';
 export {

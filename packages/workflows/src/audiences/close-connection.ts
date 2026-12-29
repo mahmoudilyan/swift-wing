@@ -2,6 +2,7 @@ import { PlatformError, revokeGrant } from '@swift-wing/connections';
 import { readConnection, wipeConnection } from '@swift-wing/database';
 import type { ConnectionRecord } from '@swift-wing/database';
 import { ApplicationFailure } from '@temporalio/activity';
+import { mayAnswerLater, stopCalendly } from '../signals/stop-calendly.ts';
 import type { AudienceActivities } from './audience-activity-types.ts';
 import type { AudienceTools } from './audience-tools.ts';
 
@@ -14,6 +15,15 @@ export async function revokeRecord(
     return;
   }
   const { accessTokenExpiresAt, id, platform, scopes, signInEndsAt } = connection;
+  const stored = {
+    ...{ accessToken, refreshToken, scopes },
+    accessTokenExpiresAt: accessTokenExpiresAt ?? undefined,
+    signInEndsAt: signInEndsAt ?? undefined,
+  };
+  const tokens =
+    platform === 'calendly'
+      ? await stopCalendly({ access, database, log }, connection, stored)
+      : stored;
   const outcome = await revokeGrant(
     { access, database },
     {
@@ -21,20 +31,10 @@ export async function revokeRecord(
       recordId: id,
       personId: connection.externalUserId,
       placeId: connection.externalAccountId,
-      tokens: {
-        accessToken,
-        refreshToken,
-        scopes,
-        accessTokenExpiresAt: accessTokenExpiresAt ?? undefined,
-        signInEndsAt: signInEndsAt ?? undefined,
-      },
+      tokens,
     },
   );
   log('info', 'A connection was closed', { connectionId: id, outcome });
-}
-
-function mayAnswerLater(error: PlatformError) {
-  return error.kind === 'temporary' || error.kind === 'rate_limited';
 }
 
 export function createCloseActivities(

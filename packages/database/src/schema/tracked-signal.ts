@@ -99,7 +99,7 @@ export const signalHits = pgTable(
     happenedAt: instant().notNull(),
     countedUntil: instant(),
     companyName: text().notNull().default(''),
-    companyDomain: text().notNull(),
+    companyDomain: text(),
     personName: text(),
     personEmail: text(),
     facts: jsonb().$type<SignalFacts>().notNull(),
@@ -132,9 +132,18 @@ export const signalHits = pgTable(
     index().on(t.workspaceId, t.sheetId),
     index().on(t.sheetId, t.rowId),
     index().on(t.signalId, t.companyDomain, t.happenedAt),
+    index('signal_hits_of_person')
+      .on(t.signalId, t.personEmail, t.createdAt)
+      .where(sql`${t.companyDomain} is null`),
     index().on(t.signalId, t.createdAt),
     index().on(t.createdAt),
-    check('signal_hits_company', sql`${t.companyDomain} <> ''`),
+    check(
+      'signal_hits_company',
+      sql`case when ${t.companyDomain} is null
+        then ${t.source}::text = 'calendly' and ${t.personEmail} is not null
+        else ${t.companyDomain} <> ''
+      end`,
+    ),
     check('signal_hits_held', sql`${t.holdReason} is null or ${t.eventId} is null`),
     check(
       'signal_hits_credits',

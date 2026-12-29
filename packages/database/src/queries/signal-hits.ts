@@ -1,6 +1,7 @@
 import { decideHold, isOwnDomain, signalWatches } from '@swift-wing/shared';
 import type { SignalFacts, SignalHoldReason, SignalSource } from '@swift-wing/shared';
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   leads,
@@ -102,23 +103,15 @@ async function isOwnCompany(transaction: Transaction, workspaceId: string, domai
   );
 }
 
-export async function listLeftOutDomains(
+type ChosenLists = { workspaceId: string; sheetIds: readonly string[] };
+const emailDomain = sql<string | null>`lower(split_part(${leads.workEmail}, '@', 2))`;
+
+async function listLeftOut(
   database: Pick<Database, 'selectDistinct'>,
-  {
-    workspaceId,
-    sheetIds,
-    domains,
-  }: { workspaceId: string; sheetIds: readonly string[]; domains: readonly string[] },
-): Promise<Set<string>> {
-  if (sheetIds.length === 0 || domains.length === 0) {
-    return new Set();
-  }
-  const emailDomain = sql<string | null>`lower(split_part(${leads.workEmail}, '@', 2))`;
+  { workspaceId, sheetIds, which }: ChosenLists & { which: SQL | undefined },
+) {
   const chosen = and(isOneOf(sheets.id, sheetIds), isNull(sheets.deletedAt));
-  const isWanted = and(
-    eq(leads.workspaceId, workspaceId),
-    or(inArray(leads.companyDomain, [...domains]), inArray(emailDomain, [...domains])),
-  );
+  const isWanted = and(eq(leads.workspaceId, workspaceId), which);
   const columns = { domain: leads.companyDomain, emailDomain };
   const direct = await database
     .selectDistinct(columns)
@@ -132,22 +125,44 @@ export async function listLeftOutDomains(
     .innerJoin(liveListLeads, eq(liveListLeads.personId, leads.personId))
     .innerJoin(sheets, and(eq(sheets.id, liveListLeads.sheetId), chosen))
     .where(isWanted);
-  return new Set(
-    [...direct, ...live].flatMap((lead) => [lead.domain ?? '', lead.emailDomain ?? '']),
-  );
+  return [...direct, ...live];
 }
 
-async function findLastActedAt(transaction: Transaction, signalId: string, companyDomain: string) {
+export async function listLeftOutDomains(
+  database: Pick<Database, 'selectDistinct'>,
+  { domains, ...lists }: ChosenLists & { domains: readonly string[] },
+): Promise<Set<string>> {
+  if (lists.sheetIds.length === 0 || domains.length === 0) {
+    return new Set();
+  }
+  const which = or(inArray(leads.companyDomain, [...domains]), inArray(emailDomain, [...domains]));
+  const found = await listLeftOut(database, { ...lists, which });
+  return new Set(found.flatMap((lead) => [lead.domain ?? '', lead.emailDomain ?? '']));
+}
+
+async function isLeftOut(
+  transaction: Transaction,
+  { company, person, ...lists }: ChosenLists & SignalLead,
+) {
+  if (company !== null) {
+    const domains = [company.domain];
+    return (await listLeftOutDomains(transaction, { ...lists, domains })).has(company.domain);
+  }
+  const which = eq(sql`lower(${leads.workEmail})`, (person?.email ?? '').toLowerCase());
+  return (await listLeftOut(transaction, { ...lists, which })).length > 0;
+}
+
+function isSameLead({ company, person }: SignalLead) {
+  return company === null
+    ? and(isNull(signalHits.companyDomain), eq(signalHits.personEmail, person?.email ?? ''))
+    : eq(signalHits.companyDomain, company.domain);
+}
+
+async function findLastActedAt(transaction: Transaction, signalId: string, lead: SignalLead) {
   const [last] = await transaction
     .select({ at: signalHits.createdAt })
     .from(signalHits)
-    .where(
-      and(
-        eq(signalHits.signalId, signalId),
-        eq(signalHits.companyDomain, companyDomain),
-        isNull(signalHits.holdReason),
-      ),
-    )
+    .where(and(eq(signalHits.signalId, signalId), isSameLead(lead), isNull(signalHits.holdReason)))
     .orderBy(desc(signalHits.createdAt))
     .limit(1);
   return last?.at ?? null;
@@ -174,16 +189,16 @@ async function findHold(
   signal: Signal,
   { hit, listed }: { hit: NewHit; listed: ListedLead | undefined },
 ) {
-  const { at, company, workspaceId } = hit;
-  const { domain } = company;
+  const { at, company, person, workspaceId } = hit;
   const request = { workspaceId, leadKeys: [...listSignalKeys(hit), ...(listed?.keys ?? [])] };
-  const leaveOut = { workspaceId, sheetIds: signal.leaveOutSheetIds, domains: [domain] };
+  const leaveOut = { workspaceId, sheetIds: signal.leaveOutSheetIds, company, person };
   const reason = decideHold(
     {
-      isOwnCompany: await isOwnCompany(transaction, workspaceId, domain),
+      isOwnCompany:
+        company !== null && (await isOwnCompany(transaction, workspaceId, company.domain)),
       isDoNotContact: await isDoNotContact(transaction, request),
-      isLeftOut: (await listLeftOutDomains(transaction, leaveOut)).has(domain),
-      lastActedAt: await findLastActedAt(transaction, signal.id, domain),
+      isLeftOut: await isLeftOut(transaction, leaveOut),
+      lastActedAt: await findLastActedAt(transaction, signal.id, hit),
       actedToday: await countActedToday(transaction, signal.id, at),
       happenedAt: at,
     },
@@ -225,6 +240,12 @@ async function announce(
   return eventId;
 }
 
+function describeCompany(company: SignalLead['company'], listed: ListedLead | undefined) {
+  return company === null
+    ? { companyName: '', companyDomain: null }
+    : { companyName: company.name || (listed?.company ?? ''), companyDomain: company.domain };
+}
+
 function describePerson(person: SignalLead['person']) {
   return { personName: person?.name ?? null, personEmail: person?.email ?? null };
 }
@@ -244,8 +265,7 @@ async function saveHit(
       ...happened,
       ...describePerson(person),
       countedUntil: countedUntil ?? null,
-      companyName: company.name || (listed?.company ?? ''),
-      companyDomain: company.domain,
+      ...describeCompany(company, listed),
       eventId,
       holdReason: reason,
       creditMicros: reason === null ? await paySignal(transaction, signal, at) : 0,

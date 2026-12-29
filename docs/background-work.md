@@ -83,7 +83,7 @@ The queue `audiences` runs four workflows: `audienceSync` sends the changes of a
 - The people to send are chosen in Postgres. Sample data, people without a matching detail and people who asked not to be contacted are left out, and the last ones are removed even while the audience is paused.
 - Call platforms only through `withAccessToken` from `packages/connections`. It opens the stored token and refreshes it once, however many callers need it. A token never reaches the Temporal history or a log.
 - `saveConnection` decides under its lock whether an account replaces another one. The API lets only admins do that, so a member who finishes a sign-in late cannot swap the account either.
-- Jobs that run every minute pick up lost signals, changed lists, daily checks and sign-ins that ended. Daily jobs delete old records and encrypt secrets again after a change of the key.
+- Jobs that run every minute pick up lost signals, changed lists, daily checks and sign-ins that ended. Daily jobs delete old records and encrypt secrets again after a change of the key, also the signing keys for Calendly.
 
 ## Workflows that people build
 
@@ -102,15 +102,30 @@ Postgres decides everything. Temporal only decides when to look again, so a lost
 
 ## Signals
 
-A signal watches for one thing, such as a company that views the pricing page, and starts a workflow when it happens. The area `signals` runs two jobs every minute, and cleans up once a day.
+A signal watches for one thing, such as a company that views the pricing page, and starts a workflow when it happens. The area `signals` runs five jobs every minute, and cleans up once a day.
 
 - `recordVisits` turns finished visits into signals. A visit is finished after 5 quiet minutes, or after 30 minutes at most. Storing a visit never waits for this job.
 - `checkWebsites` reads the home pages of the companies in watched lists, each at most once every 7 days, 5 at a time and in the shared pace of the platform. The first check of a website only sets the starting point. A tool counts as gone after two checks without it, at least 2 days apart, and a page that could not be read, broke off or asked to slow down never counts.
 - When more than 30% of the checked websites that used a tool seem to lose it in one round, and at least 3 of them, the job assumes that the check is wrong. It starts nothing and logs an error.
+- `recordMeetings`, `keepCalendly` and `readMissedMeetings` look after [meetings in Calendly](#meetings-in-calendly).
 - `recordHit` is the only way to save that a signal happened. It locks the signal, then the list, and saves the lead, the signal and the event together. Running a job again, or in two workers at once, changes nothing.
 - A company that is held back is saved with the reason, and starts nothing.
 - What happened after a signal is always read from its workflow, never copied. Marking a signal as wrong cancels the steps that have not run yet. Lookups that already ran stay paid.
 - Signals that happened are deleted after 365 days, website checks nobody watches after 30, and changes of tools after 90.
+
+### Meetings in Calendly
+
+Calendly sends a message to `POST /webhooks/calendly/<subscription>` on the web app when somebody books or cancels a meeting. The web app passes the untouched body on to the API. The API checks it, saves it and answers. It never does the work itself.
+
+- `calendly_subscriptions` has one row for each connected account: the ID that is part of the address, the signing key of this account, encrypted like the tokens, and until when we are sure to have heard everything. The connection of this row decides which workspace a message belongs to. Nothing in the message does.
+- A message needs a signature over the raw body that is at most 5 minutes old, or it stores nothing. A larger body than 256 KB is refused. An address that is not used any more answers `410`, and Calendly then forgets it.
+- `calendly_messages` keeps each booking and each cancellation once, however often Calendly repeats it. It holds the email, the name, the kind of meeting and when it starts, never the answers to the booking form, a phone number or a place. These details are deleted as soon as `recordMeetings` has read them. What is left only recognizes repeats, and goes after 60 days with `purgeMeetingMessages`.
+- `recordMeetings` turns waiting messages into signals through `recordHit`. A meeting that is moved arrives as a cancellation and a booking. The cancellation counts as nothing, and the booking changes the start time of the earlier signal.
+- An email at a public provider, such as Gmail, never becomes a company. Only a signal of the kind `meeting` may have no company, and it then rests, repeats and is left out by the email of the person. Steps that need a company, such as finding a phone, are skipped for it as they are for any lead without one.
+- `keepCalendly` makes the subscription after an account was connected, and looks at each one every 30 minutes. Calendly switches a subscription off after 24 hours of failures. The job then makes a new one, with a new address and a new key, and marks since when meetings may be missing. It tries again after 5 minutes when Calendly does not answer.
+- `readMissedMeetings` reads those meetings from Calendly, 20 for each account in a minute and at most 30 days back, and saves them like messages. Meetings that were already heard change nothing.
+- Everybody hears of their own meetings. When an owner or an admin of the organization at Calendly connects it, Swiftwing hears of the meetings of the whole organization.
+- `connectionClose` removes the subscription at Calendly before it deletes the tokens. Disconnecting switches off the signals that need Calendly at once.
 
 ### What a signal costs
 

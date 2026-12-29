@@ -93,6 +93,7 @@ Only Clerk, Postgres and Temporal are required. Swiftwing hides or explains what
 | A mail server (SMTP)       | Emails about failures, credits and first website visits | No email is sent. Problems are shown only on the pages they concern.                                          |
 | LinkedIn, Meta, Google Ads | Ad audiences                                            | The platform is shown as not set up on this server.                                                           |
 | HubSpot, Slack             | Workflow steps that send leads there                    | The step is shown as not set up on this server. Webhooks work without any platform, with a signing key.       |
+| Calendly                   | Signals about booked and cancelled meetings             | The integration and the signal are shown as not set up on this server.                                        |
 
 ## Run it in production
 
@@ -197,9 +198,9 @@ A check is kept for 7 days and shared by all workspaces, because it holds only w
 
 ## Connected accounts
 
-Settings, Integrations shows the website script, connected accounts and webhooks in one place, each with its state and what uses it. There, people can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values. Every member can connect an account and sign in to it again. Only an admin can disconnect it or put another account in its place, because that stops the audiences and workflows of the whole team.
+Settings, Integrations shows the website script, connected accounts and webhooks in one place, each with its state and what uses it. There, people can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, HubSpot and Slack for workflows, and Calendly for signals about meetings. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values. Every member can connect an account and sign in to it again. Only an admin can disconnect it or put another account in its place, because that stops the audiences, workflows and signals of the whole team.
 
-Create an app at each platform you want to offer and allow the redirect address `<APP_URL>/connect/<platform>/callback`, where `<platform>` is `linkedin`, `meta`, `google_ads`, `hubspot` or `slack`. Until a platform approved your app, only its test users can connect:
+Create an app at each platform you want to offer and allow the redirect address `<APP_URL>/connect/<platform>/callback`, where `<platform>` is `linkedin`, `meta`, `google_ads`, `hubspot`, `slack` or `calendly`. Until a platform approved your app, only its test users can connect:
 
 | Platform   | Settings                                           | What the platform has to approve                                                                                                                                                                        |
 | ---------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -208,8 +209,11 @@ Create an app at each platform you want to offer and allow the redirect address 
 | Google Ads | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` | The scopes `datamanager` and `adwords`, and access to the Google Ads API. Turn on the Data Manager API as well.                                                                                         |
 | HubSpot    | `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`       | A public app with the scopes `oauth`, `crm.objects.contacts.read`, `crm.objects.contacts.write` and `crm.schemas.contacts.read`. HubSpot limits installs until it was reviewed.                         |
 | Slack      | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`           | A public app with the bot scopes `chat:write`, `chat:write.public`, `channels:read` and `groups:read`. Slack shows a warning until it was reviewed.                                                     |
+| Calendly   | `CALENDLY_CLIENT_ID`, `CALENDLY_CLIENT_SECRET`     | An OAuth app of the kind Web with the scopes `users:read`, `scheduled_events:read` and `webhooks:write`.                                                                                                |
 
 Two settings are optional: `LINKEDIN_API_VERSION` is the version of the LinkedIn API and defaults to `202611`. `META_LOGIN_CONFIG_ID` is the ID of a configuration of Facebook Login for Business, which replaces the usual Facebook sign-in.
+
+Calendly sends its messages to `<APP_URL>/webhooks/calendly/<ID>`, so `APP_URL` has to be a public address with HTTPS. Calendly refuses `localhost`. The signing key that Calendly shows for the app is not needed, because Swiftwing makes one for each connected account.
 
 `CONNECTION_KEY` encrypts the tokens of connected accounts in the database. Create it once and keep it safe. Without it everybody has to connect again:
 

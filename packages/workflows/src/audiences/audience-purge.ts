@@ -25,6 +25,7 @@ const sealedAs: Record<SecretKind, string> = {
   sign_in_verifier: 'code_verifier',
   member_details: 'details',
   member_sent: 'details',
+  calendly_signing: 'signing_key',
 };
 
 function createPurgeAudienceRecords({ access, database }: AudienceTools): Job {

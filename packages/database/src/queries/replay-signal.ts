@@ -17,7 +17,7 @@ import type {
   SignalSettings,
 } from '@swift-wing/shared';
 import type { SiteEvent } from './finished-visits.ts';
-import type { SignalLead } from './signal-leads.ts';
+import type { CompanyLead } from './signal-leads.ts';
 
 type SettingsOf<Kind extends SignalSettings['kind']> = Extract<SignalSettings, { kind: Kind }>;
 type ShutOut = NonNullable<SignalPreview['shutOut']>;
@@ -38,10 +38,10 @@ export type SignalPast = {
   changes: readonly ToolChange[];
   leftOut: ReadonlySet<string>;
   isOwnCompany: (domain: string) => boolean;
-  isDoNotContact: (lead: SignalLead) => boolean;
+  isDoNotContact: (lead: CompanyLead) => boolean;
 };
 
-type Occurrence = { happenedAt: Date; facts: SignalFacts; lead: SignalLead };
+type Occurrence = { happenedAt: Date; facts: SignalFacts; lead: CompanyLead };
 type Replayed = Occurrence & Happening & { hold: SignalHoldReason | null };
 export type ReplayedCompany = { domain: string; wentIn: Replayed[]; heldBack: Replayed[] };
 

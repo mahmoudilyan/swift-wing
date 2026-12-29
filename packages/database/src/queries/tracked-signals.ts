@@ -4,18 +4,27 @@ import { createSignalDefinition, listStepActions } from '@swift-wing/shared';
 import type {
   CreateTrackedSignal,
   SignalAction,
+  SignalKind,
   SignalSettings,
   TrackedSignalInput,
   WorkflowProblem,
 } from '@swift-wing/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
-import { sheets, sites, trackedSignals, workflows, workspaces } from '../schema/index.ts';
+import {
+  connections,
+  sheets,
+  sites,
+  trackedSignals,
+  workflows,
+  workspaces,
+} from '../schema/index.ts';
 import { createWorkflow, renameWorkflow, saveDefinition, switchWorkflow } from './automations.ts';
 import type { FindProblems } from './automations.ts';
 import { lockWorkflow } from './automation-versions.ts';
 import type { WorkflowReference } from './automation-versions.ts';
 import { isOneOf } from './id-lists.ts';
+import { isLiveConnection } from './live-connection.ts';
 import { lockRequest } from './lock-list.ts';
 import { isOwnSignal } from './signal-names.ts';
 
@@ -24,7 +33,12 @@ const maximumSignals = 100;
 export type SignalReference = { workspaceId: string; signalId: string };
 type Owner = { workspaceId: string; userId: string; findProblems: FindProblems };
 type Refusal =
-  'site_missing' | 'list_missing' | 'live_list' | 'left_out_list_missing' | 'workflow_missing';
+  | 'site_missing'
+  | 'calendly_missing'
+  | 'list_missing'
+  | 'live_list'
+  | 'left_out_list_missing'
+  | 'workflow_missing';
 type Refused = { status: Refusal } | { status: 'problems'; problems: WorkflowProblem[] };
 export type CreatedSignal =
   { status: 'created'; id: string } | { status: 'other_workspace' | 'too_many' } | Refused;
@@ -80,6 +94,29 @@ async function requireSite(transaction: Transaction, workspaceId: string, siteId
     .for('share');
   if (found.length === 0) {
     refuse('site_missing');
+  }
+}
+
+async function requireAccount(
+  transaction: Transaction,
+  { workspaceId, kind }: { workspaceId: string; kind: SignalKind },
+) {
+  if (kind !== 'meeting') {
+    return;
+  }
+  const found = await transaction
+    .select({ id: connections.id })
+    .from(connections)
+    .where(
+      and(
+        eq(connections.workspaceId, workspaceId),
+        eq(connections.platform, 'calendly'),
+        isLiveConnection,
+      ),
+    )
+    .for('share');
+  if (found.length === 0) {
+    refuse('calendly_missing');
   }
 }
 
@@ -218,6 +255,7 @@ async function insertSignal(
   const { workspaceId } = owner;
   const { creditsPerMonth, leaveOutSheetIds, mostPerDay, restDays } = input;
   await requireSite(transaction, workspaceId, readSiteId(settings));
+  await requireAccount(transaction, { workspaceId, kind: settings.kind });
   await requireList(transaction, { workspaceId, ...describeList({ settings, sheetId }) });
   const leftOut = await chooseLeftOut(transaction, { workspaceId, sheetIds: leaveOutSheetIds }, []);
   await requireChosenWorkflow(transaction, { workspaceId, actions, ownId: null });
@@ -353,6 +391,7 @@ export function changeTrackedSignal(
   return answerRefusal(
     database.transaction(async (transaction): Promise<ChangedSignal> => {
       await requireSite(transaction, workspaceId, readSiteId(change.settings));
+      await requireAccount(transaction, { workspaceId, kind: change.settings.kind });
       const before = await lockOwnSignal(transaction, { workspaceId, signalId });
       if (before === undefined) {
         return { status: 'not_found' };
@@ -368,11 +407,12 @@ export function changeTrackedSignal(
 
 async function requirePlaces(transaction: Transaction, { workspaceId, signalId }: SignalReference) {
   const [signal] = await transaction
-    .select({ siteId: trackedSignals.siteId })
+    .select({ kind: trackedSignals.kind, siteId: trackedSignals.siteId })
     .from(trackedSignals)
     .where(and(eq(trackedSignals.id, signalId), isOwnSignal(workspaceId)));
   if (signal !== undefined) {
     await requireSite(transaction, workspaceId, signal.siteId);
+    await requireAccount(transaction, { workspaceId, kind: signal.kind });
   }
 }
 

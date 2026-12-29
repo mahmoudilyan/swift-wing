@@ -21,9 +21,13 @@ export function createClock(start: string) {
 
 type RequiredPlatforms = { [Name in keyof Platforms]-?: NonNullable<Platforms[Name]> };
 
-function requirePlatforms({ linkedin, meta, google_ads, hubspot, slack }: Platforms) {
-  if (!linkedin || !meta || !google_ads || !hubspot || !slack) throw new Error('Not all set up');
-  const platforms: RequiredPlatforms = { linkedin, meta, google_ads, hubspot, slack };
+function requirePlatforms({ calendly, linkedin, meta, google_ads, hubspot, slack }: Platforms) {
+  if (!linkedin || !meta || !google_ads || !hubspot || !slack || !calendly) {
+    throw new Error('Not all set up');
+  }
+  const platforms: RequiredPlatforms = {
+    ...{ linkedin, meta, google_ads, hubspot, slack, calendly },
+  };
   return platforms;
 }
 

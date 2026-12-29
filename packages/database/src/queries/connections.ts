@@ -1,13 +1,15 @@
-import { platformLabels } from '@swift-wing/shared';
-import type { AccountState, Platform } from '@swift-wing/shared';
+import { isAdPlatform, platformLabels } from '@swift-wing/shared';
+import type { AccountState, AdPlatform, Platform } from '@swift-wing/shared';
 import {
   and,
+  count,
   countDistinct,
   desc,
   eq,
   exists,
   gt,
   inArray,
+  isNotNull,
   isNull,
   lte,
   ne,
@@ -20,6 +22,7 @@ import {
   audienceTargets,
   connections,
   connectionSignIns,
+  trackedSignals,
   workflowUses,
   workflowVersions,
   workflows,
@@ -27,7 +30,10 @@ import {
 } from '../schema/index.ts';
 import type { connectionStatus, workflowResource } from '../schema/index.ts';
 import { connectTargets } from './audience-targets.ts';
+import { checkSubscriptionAgain } from './calendly-subscriptions.ts';
+import { isLiveConnection } from './live-connection.ts';
 import { recordNotice } from './notices.ts';
+import { isOwnSignal } from './signal-names.ts';
 import { takeId } from './take-id.ts';
 
 export type ConnectionStatus = (typeof connectionStatus.enumValues)[number];
@@ -53,9 +59,6 @@ export type TokenFacts = {
   signInEndsAt: Date | undefined;
 };
 
-const liveStatuses = ['connected', 'signed_out'] as const;
-const isLive = inArray(connections.status, [...liveStatuses]);
-
 export async function findAccounts(
   database: Reader,
   { workspaceId, platformsSetUp }: PlatformsSetUp & { workspaceId: string },
@@ -70,7 +73,7 @@ export async function findAccounts(
       signInEndsAt: connections.signInEndsAt,
     })
     .from(connections)
-    .where(and(eq(connections.workspaceId, workspaceId), isLive));
+    .where(and(eq(connections.workspaceId, workspaceId), isLiveConnection));
 
   function describe(platform: Platform): Account {
     const live = found.find((connection) => connection.platform === platform);
@@ -97,6 +100,7 @@ export async function findAccounts(
     google_ads: describe('google_ads'),
     hubspot: describe('hubspot'),
     slack: describe('slack'),
+    calendly: describe('calendly'),
   };
 }
 
@@ -120,7 +124,11 @@ export async function findLiveConnection(
     })
     .from(connections)
     .where(
-      and(eq(connections.workspaceId, workspaceId), eq(connections.platform, platform), isLive),
+      and(
+        eq(connections.workspaceId, workspaceId),
+        eq(connections.platform, platform),
+        isLiveConnection,
+      ),
     );
   return found;
 }
@@ -255,16 +263,40 @@ export async function countAudiencesOn(
   return found?.total ?? 0;
 }
 
+async function countMeetingSignals(database: Reader, workspaceId: string): Promise<number> {
+  const [found] = await database
+    .select({ total: count() })
+    .from(trackedSignals)
+    .where(
+      and(
+        isOwnSignal(workspaceId),
+        eq(trackedSignals.kind, 'meeting'),
+        isNotNull(trackedSignals.enabledSince),
+      ),
+    );
+  return found?.total ?? 0;
+}
+
+const lossWords: Record<Exclude<Platform, AdPlatform> | 'ads', string> = {
+  ads: 'Your audiences stop updating until you sign in again.',
+  hubspot: 'Your workflows stop at this step until you sign in again.',
+  slack: 'Your workflows stop at this step until you sign in again.',
+  calendly: 'Your meeting signals may miss meetings until you sign in again.',
+};
+
 async function describeLoss(
   database: Reader,
   { workspaceId, platform }: { workspaceId: string; platform: Platform },
 ) {
-  if (platform === 'hubspot' || platform === 'slack') {
-    const total = await countWorkflowsUsing(database, { workspaceId, resource: platform });
-    return total === 0 ? undefined : 'Your workflows stop at this step until you sign in again.';
+  if (isAdPlatform(platform)) {
+    const total = await countAudiencesOn(database, { workspaceId, platform });
+    return total === 0 ? undefined : lossWords.ads;
   }
-  const total = await countAudiencesOn(database, { workspaceId, platform });
-  return total === 0 ? undefined : 'Your audiences stop updating until you sign in again.';
+  const total =
+    platform === 'calendly'
+      ? await countMeetingSignals(database, workspaceId)
+      : await countWorkflowsUsing(database, { workspaceId, resource: platform });
+  return total === 0 ? undefined : lossWords[platform];
 }
 
 export function markSignedOut(
@@ -371,7 +403,11 @@ async function lockLiveConnection(
     .select({ id: connections.id, accountId: connections.externalAccountId })
     .from(connections)
     .where(
-      and(eq(connections.workspaceId, workspaceId), eq(connections.platform, platform), isLive),
+      and(
+        eq(connections.workspaceId, workspaceId),
+        eq(connections.platform, platform),
+        isLiveConnection,
+      ),
     )
     .for('no key update');
   return live;
@@ -426,6 +462,10 @@ export async function saveConnection(
           .update(connections)
           .set({ ...values, ...sealed, tokenVersion: sql`${connections.tokenVersion} + 1` })
           .where(eq(connections.id, connectionId));
+        await checkSubscriptionAgain(transaction, {
+          connectionId,
+          isOtherAccount: live.accountId !== account.id,
+        });
       }
       if (!(await finishSignIn(transaction, { signInId, connectionId }))) {
         throw new SignInUsed();
@@ -443,36 +483,6 @@ export async function saveConnection(
     }
     throw error;
   }
-}
-
-export async function startClosing(
-  database: Pick<Database, 'select' | 'update'>,
-  { workspaceId, connectionId, at }: { workspaceId: string; connectionId: string; at: Date },
-): Promise<'closing' | 'closed' | 'not_found'> {
-  const isOwn = and(eq(connections.id, connectionId), eq(connections.workspaceId, workspaceId));
-  await database
-    .update(connections)
-    .set({ status: 'closing', closedAt: at, refreshClaimedUntil: null })
-    .where(and(isOwn, isLive));
-  const [found] = await database
-    .select({ status: connections.status })
-    .from(connections)
-    .where(isOwn);
-  if (found === undefined) {
-    return 'not_found';
-  }
-  return found.status === 'closed' ? 'closed' : 'closing';
-}
-
-export async function wipeConnection(
-  database: Pick<Database, 'update'>,
-  connectionId: string,
-): Promise<boolean> {
-  const { rowCount } = await database
-    .update(connections)
-    .set({ status: 'closed', accessToken: null, refreshToken: null })
-    .where(and(eq(connections.id, connectionId), eq(connections.status, 'closing')));
-  return rowCount === 1;
 }
 
 export async function isGrantShared(
@@ -502,7 +512,7 @@ export async function isGrantShared(
       .where(
         and(
           eq(connections.platform, platform),
-          isLive,
+          isLiveConnection,
           sharesConnection,
           ne(connections.id, exceptId),
         ),

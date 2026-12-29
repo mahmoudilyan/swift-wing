@@ -93,6 +93,9 @@ export const signalCheckSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('off'), since: moment.nullable() }),
   z.object({ state: z.literal('site_deleted') }),
   z.object({ state: z.literal('list_deleted') }),
+  z.object({ state: z.literal('account_missing') }),
+  z.object({ state: z.literal('account_signed_out'), since: moment }),
+  z.object({ state: z.literal('account_refused') }),
   z.object({ state: z.literal('limit_reached'), credits: count }),
   z.object({ state: z.literal('no_credits') }),
   z.object({
@@ -156,7 +159,7 @@ export const signalOptionsSchema = workflowOptionsSchema
     kinds: z.array(
       z.object({
         kind: signalKindSchema,
-        needs: z.enum(['website', 'list']).nullable(),
+        needs: z.enum(['website', 'list', 'calendly', 'server']).nullable(),
         inUse: count,
       }),
     ),

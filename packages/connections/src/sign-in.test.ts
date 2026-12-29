@@ -12,7 +12,7 @@ import { approveSignIn } from './testing/approve-sign-in.ts';
 import { startFakeSession } from './testing/start-fake-session.ts';
 import type { FakeSession } from './testing/start-fake-session.ts';
 
-const names = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'] as const;
+const names = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack', 'calendly'] as const;
 const redirectUrl = 'http://localhost:5173/connect/any/callback';
 
 let session: FakeSession;
@@ -53,11 +53,11 @@ test.each(names)('%s: sends a new random state and keeps its hash', (platform) =
   expect(first.stateHash).toBe(hashState(first.state));
 });
 
-test('only Google gets a PKCE challenge, and the exchange its verifier', async () => {
+test('only Google and Calendly get a PKCE challenge, and the exchange its verifier', async () => {
   for (const platform of names) {
     const { url, codeVerifier } = start(platform);
     const query = new URL(url).searchParams;
-    if (platform !== 'google_ads') {
+    if (platform !== 'google_ads' && platform !== 'calendly') {
       expect(codeVerifier).toBeUndefined();
       expect(query.has('code_challenge')).toBe(false);
       continue;
@@ -69,12 +69,14 @@ test('only Google gets a PKCE challenge, and the exchange its verifier', async (
         .digest('base64url'),
     );
   }
-  const { url } = start('google_ads');
-  const { code = '' } = await approveSignIn(url);
-  const { oauth } = session.google_ads;
-  await expect(
-    finishSignIn({ oauth, code, redirectUrl, codeVerifier: 'another' }),
-  ).rejects.toMatchObject({ kind: 'refused', platformCode: 'invalid_grant' });
+  for (const platform of ['google_ads', 'calendly'] as const) {
+    const { url } = start(platform);
+    const { code = '' } = await approveSignIn(url);
+    const { oauth } = session.platforms[platform];
+    await expect(
+      finishSignIn({ oauth, code, redirectUrl, codeVerifier: 'another' }),
+    ).rejects.toMatchObject({ kind: 'refused', platformCode: 'invalid_grant' });
+  }
 });
 
 test.each(names)('%s: signs in and reads the person', async (platform) => {
@@ -164,6 +166,17 @@ describe('lifetimes', () => {
     expect(refreshed.accessToken).not.toBe(tokens.accessToken);
   });
 
+  test('Calendly gives two hours and refresh tokens for one use', async () => {
+    const { tokens } = await session.signIn('calendly');
+    expect(countFromNow(tokens.accessTokenExpiresAt)).toBe(2 * 60 * 60_000);
+    expect(tokens.signInEndsAt).toBeUndefined();
+    const { oauth } = session.calendly;
+    const refreshToken = tokens.refreshToken ?? '';
+    const refreshed = await oauth.refresh({ refreshToken });
+    expect(refreshed.refreshToken).not.toBe(refreshToken);
+    await expect(oauth.refresh({ refreshToken })).rejects.toMatchObject({ kind: 'signed_out' });
+  });
+
   test('Slack has no end, or 12 hours and refresh tokens for one use', async () => {
     const { tokens } = await session.signIn('slack');
     expect(tokens).toMatchObject({ refreshToken: undefined, accessTokenExpiresAt: undefined });
@@ -197,7 +210,7 @@ test('Meta with a login configuration sends no scope and keeps the endless token
 });
 
 describe('revoking', () => {
-  test.each(['meta', 'google_ads', 'hubspot', 'slack'] as const)(
+  test.each(['meta', 'google_ads', 'hubspot', 'slack', 'calendly'] as const)(
     '%s: gives the grant back, also when it is already gone',
     async (platform) => {
       const { oauth } = session.platforms[platform];
