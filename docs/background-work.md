@@ -122,12 +122,14 @@ Calendly sends a message to `POST /webhooks/calendly/<subscription>` on the web 
 
 - `calendly_subscriptions` has one row for each connected account: the ID that is part of the address, the signing key of this account, encrypted like the tokens, and until when we are sure to have heard everything. The connection of this row decides which workspace a message belongs to. Nothing in the message does.
 - A message needs a signature over the raw body that is at most 5 minutes old, or it stores nothing. A larger body than 256 KB is refused. An address that is not used any more answers `410`, and Calendly then forgets it.
-- `calendly_messages` keeps each booking and each cancellation once, however often Calendly repeats it. It holds the email, the name, the kind of meeting and when it starts, never the answers to the booking form, a phone number or a place. These details are deleted as soon as `recordMeetings` has read them. What is left only recognizes repeats, and goes after 60 days with `purgeMeetingMessages`.
-- `recordMeetings` turns waiting messages into signals through `recordHit`. A meeting that is moved arrives as a cancellation and a booking. The cancellation counts as nothing, and the booking changes the start time of the earlier signal.
+- `calendly_messages` keeps each booking and each cancellation once, however often Calendly repeats it. It holds the email, the name, the kind of meeting and when it starts, never the answers to the booking form, a phone number or a place. These details are deleted as soon as `recordMeetings` has read them. Only a move keeps its new start time. What is left recognizes repeats and moves, and goes after 60 days with `purgeMeetingMessages`.
+- `recordMeetings` turns waiting messages into signals through `recordHit`. A meeting that is moved arrives as a cancellation and a booking. The cancellation counts as nothing, and the booking changes the start time of the earlier signal. Messages can arrive in any order, so a booking always follows its moves up to the last one.
+- A booking and a cancellation rest apart from each other. A cancellation starts something although its booking was acted on a day before.
 - An email at a public provider, such as Gmail, never becomes a company. Only a signal of the kind `meeting` may have no company, and it then rests, repeats and is left out by the email of the person. Steps that need a company, such as finding a phone, are skipped for it as they are for any lead without one.
 - `keepCalendly` makes the subscription after an account was connected, and looks at each one every 30 minutes. Calendly switches a subscription off after 24 hours of failures. The job then makes a new one, with a new address and a new key, and marks since when meetings may be missing. It tries again after 5 minutes when Calendly does not answer.
 - `readMissedMeetings` reads those meetings from Calendly, 20 for each account in a minute and at most 30 days back, and saves them like messages. Meetings that were already heard change nothing.
 - When an owner or an admin of the organization at Calendly connects it, Swiftwing hears of the meetings of the whole organization. When anybody else does, it hears of their own meetings only.
+- Whatever locks both an account and its subscription or messages locks the row in `connections` first.
 - `connectionClose` removes the subscription at Calendly before it deletes the tokens. Disconnecting switches off the signals that need Calendly at once.
 
 ### Customers in HubSpot
@@ -136,8 +138,11 @@ Calendly sends a message to `POST /webhooks/calendly/<subscription>` on the web 
 
 - `leaveOutCustomers` reads the waiting signals without a lock, 100 for each workspace in a round, the longest waiting first. It asks HubSpot, and then decides each one in its own transaction. A customer is held back with the reason `customer`. Everybody else goes through the remaining rules, is paid for and starts its actions.
 - When HubSpot does not answer, or asks to slow down, the signals stay where they are, and the next round asks again. One account that does not answer does not hold up the others.
+- When HubSpot refuses a question, the job asks again in halves until it knows which signal is refused. That one is asked about again after an hour, by `ask_again_at`, and holds up nobody else.
+- When a signal has waited for more than an hour although HubSpot is connected, the page of tracked signals says so, with how many wait and what to do.
+- A signal that is marked as wrong while it waits stops waiting. It adds nobody, starts nothing and costs nothing.
 - While HubSpot is disconnected, signed out or may not read companies, nothing is asked and nothing is started. The page of tracked signals says how many wait and what to do. They go on by themselves after that.
-- Switching a signal off drops what waits for it. When its choice is turned off, the waiting ones go on without a question. Whatever still waits after 365 days is deleted like every other signal.
+- Switching a signal off drops what waits for it. When its choice is turned off, the waiting ones go on without a question, also while HubSpot refuses everything. Whatever still waits after 365 days is deleted like every other signal.
 - The people are read by email, 100 at once, together with their companies. Companies are searched by domain. HubSpot allows five searches a second for each account, so there are about 100 domains in a search and a pause of 250 ms between two. A public mail provider never stands for a company.
 
 ### What a signal costs
