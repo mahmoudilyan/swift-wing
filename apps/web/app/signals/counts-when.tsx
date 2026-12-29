@@ -8,9 +8,11 @@ import { AmountField, Chip, SelectField, StatusBadge, TextField } from '@swift-w
 import { useId } from 'react';
 import { FieldError, FormNote, FormPart, Statement } from '../ads/form-part.tsx';
 import { TextLink } from '../components/text-action.tsx';
+import { describeConnect } from '../connect/connect-names.ts';
 import { describeAge } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
 import { formatNumber } from '../format-count.ts';
+import { integrationsAddress } from '../integrations/describe-integrations.ts';
 import { RuleField } from './rule-field.tsx';
 import type { SignalDraft, WatchedChange } from './signal-draft.ts';
 import classes from './signal-form.module.css';
@@ -260,7 +262,10 @@ const meetingOptions: readonly { value: SignalDraft['meetingChange']; label: str
   { value: 'any', label: 'Booked or cancelled' },
 ];
 
-function MeetingField({ form: { change, draft } }: { form: SignalForm }) {
+function MeetingField({ form: { change, draft, options } }: { form: SignalForm }) {
+  const isLost = options.kinds.some(
+    ({ kind, needs }) => kind === 'meeting' && needs === 'calendly',
+  );
   return (
     <RuleField joiner="Where" name="Meeting is">
       <SelectField
@@ -275,6 +280,12 @@ function MeetingField({ form: { change, draft } }: { form: SignalForm }) {
           });
         }}
       />
+      {isLost && (
+        <span className={classes['pair']}>
+          <StatusBadge status="failed">Calendly is not connected</StatusBadge>
+          <TextLink to={integrationsAddress}>{describeConnect('calendly')}</TextLink>
+        </span>
+      )}
       <FormNote>A meeting that only moves to another time does not count again.</FormNote>
     </RuleField>
   );

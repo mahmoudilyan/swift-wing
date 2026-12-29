@@ -124,7 +124,7 @@ Calendly sends a message to `POST /webhooks/calendly/<subscription>` on the web 
 - An email at a public provider, such as Gmail, never becomes a company. Only a signal of the kind `meeting` may have no company, and it then rests, repeats and is left out by the email of the person. Steps that need a company, such as finding a phone, are skipped for it as they are for any lead without one.
 - `keepCalendly` makes the subscription after an account was connected, and looks at each one every 30 minutes. Calendly switches a subscription off after 24 hours of failures. The job then makes a new one, with a new address and a new key, and marks since when meetings may be missing. It tries again after 5 minutes when Calendly does not answer.
 - `readMissedMeetings` reads those meetings from Calendly, 20 for each account in a minute and at most 30 days back, and saves them like messages. Meetings that were already heard change nothing.
-- Everybody hears of their own meetings. When an owner or an admin of the organization at Calendly connects it, Swiftwing hears of the meetings of the whole organization.
+- When an owner or an admin of the organization at Calendly connects it, Swiftwing hears of the meetings of the whole organization. When anybody else does, it hears of their own meetings only.
 - `connectionClose` removes the subscription at Calendly before it deletes the tokens. Disconnecting switches off the signals that need Calendly at once.
 
 ### What a signal costs

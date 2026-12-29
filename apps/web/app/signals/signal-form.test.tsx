@@ -14,6 +14,7 @@ import {
   fundingTracked,
   hiringTracked,
   listId,
+  meetingTracked,
   shutOutPreview,
   siteId,
   writeId,
@@ -173,6 +174,19 @@ test('a signal about meetings asks which ones count and where people go', async 
       signal: { sheetId: listId, settings: { kind: 'meeting', change: 'any' }, actions: [] },
     });
   });
+});
+
+test('a meeting signal that lost its account says where to connect it again', async () => {
+  const address = `/signals/${meetingTracked.id}`;
+  const lostWords = 'Calendly is not connected';
+  await show(address, { options: freshOptions, signal: meetingTracked });
+  expect(screen.getByText(lostWords)).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Connect Calendly' }).getAttribute('href')).toBe(
+    '/settings/integrations',
+  );
+  cleanup();
+  await show(address, { signal: meetingTracked });
+  expect(screen.queryByText(lostWords)).toBeNull();
 });
 
 test('each kind says what a list is for when there is none', async () => {
