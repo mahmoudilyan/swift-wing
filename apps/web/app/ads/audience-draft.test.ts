@@ -21,6 +21,7 @@ function account(
     state,
     connection: null,
     needsSignIn: false,
+    meetingsOf: null,
     audienceCount: 0,
     workflowCount: 0,
     stoppedAt: null,

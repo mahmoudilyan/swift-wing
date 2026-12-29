@@ -1,12 +1,19 @@
 import type { Platform, PlatformConnection } from '@swift-wing/shared';
+import { calendlyReach } from '../connect/describe-accounts.ts';
 import { describePowers } from '../connect/describe-choice.ts';
 
 export type Powers = { can: readonly string[]; cannot: string };
 
+const meetingWords = {
+  organization: 'This covers the meetings of everybody in your Calendly organization',
+  user: 'This covers only the meetings of the person who connected it',
+} as const;
+
 export function listPowers({
+  meetingsOf,
   needsSignIn,
   platform,
-}: Pick<PlatformConnection, 'needsSignIn' | 'platform'>): Powers {
+}: Pick<PlatformConnection, 'meetingsOf' | 'needsSignIn' | 'platform'>): Powers {
   switch (platform) {
     case 'hubspot':
       return {
@@ -24,7 +31,10 @@ export function listPowers({
       };
     case 'calendly':
       return {
-        can: ['See who books or cancels a meeting, and when it starts'],
+        can: [
+          'See who books or cancels a meeting, and when it starts',
+          meetingsOf === null ? calendlyReach : meetingWords[meetingsOf],
+        ],
         cannot: 'It changes nothing in Calendly',
       };
     default:

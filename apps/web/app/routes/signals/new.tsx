@@ -8,6 +8,7 @@ import { LeaveDialog } from '../../ads/leave-dialog.tsx';
 import { loadFromApi } from '../../call-api.server.ts';
 import { ConnectButton } from '../../connect/connect-button.tsx';
 import { ConnectMessages } from '../../connect/connect-messages.tsx';
+import { calendlyReach } from '../../connect/describe-accounts.ts';
 import { describeConnect } from '../../connect/connect-names.ts';
 import type { PageHandle } from '../../shell/read-page-frame.ts';
 import { findKind, signalKindPlaces } from '../../signals/describe-signals.ts';
@@ -74,7 +75,7 @@ function describeMissing({ kind, needs }: MissingPartProps) {
     case 'calendly':
       return {
         title: 'Connect Calendly first',
-        text: 'Swiftwing sees who books or cancels a meeting, and when it starts. It changes nothing in Calendly.',
+        text: `Swiftwing sees who books or cancels a meeting, and when it starts. It changes nothing in Calendly. ${calendlyReach}.`,
       };
     case 'server':
       return {

@@ -4,6 +4,7 @@ import {
   findAccounts,
   findLastDisconnect,
   mayReadCompanies,
+  readSubscription,
 } from '@swift-wing/database';
 import type { Account, Database } from '@swift-wing/database';
 import { isAdPlatform, platforms } from '@swift-wing/shared';
@@ -37,6 +38,13 @@ function needsSignIn({ platform, scopes, state }: Account) {
   return platform === 'hubspot' && state === 'connected' && !mayReadCompanies(scopes);
 }
 
+async function readMeetingsOf(database: Database, { connectionId, platform }: Account) {
+  if (platform !== 'calendly' || connectionId === null) {
+    return null;
+  }
+  return (await readSubscription(database, connectionId))?.reads ?? null;
+}
+
 async function describeConnection(
   database: Database,
   workspaceId: string,
@@ -60,6 +68,7 @@ async function describeConnection(
             signInEndsAt: signInEndsAt?.toISOString() ?? null,
           },
     needsSignIn: needsSignIn(account),
+    meetingsOf: await readMeetingsOf(database, account),
     ...uses,
     stoppedAt: stoppedAt?.toISOString() ?? null,
   };

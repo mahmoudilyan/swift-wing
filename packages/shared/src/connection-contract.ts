@@ -19,6 +19,7 @@ export const platformConnectionSchema = z.object({
     })
     .nullable(),
   needsSignIn: z.boolean(),
+  meetingsOf: z.enum(['organization', 'user']).nullable(),
   audienceCount: count,
   workflowCount: count,
   stoppedAt: time.nullable(),

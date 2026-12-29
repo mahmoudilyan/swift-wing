@@ -17,6 +17,7 @@ const account: PlatformConnection = {
     signInEndsAt: null,
   },
   needsSignIn: false,
+  meetingsOf: null,
   audienceCount: 1,
   workflowCount: 0,
   stoppedAt: null,

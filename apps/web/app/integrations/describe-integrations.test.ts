@@ -8,6 +8,7 @@ import {
   usedIntegrations,
   writeId,
 } from '../../tests/integration-example.ts';
+import { calendlyReach } from '../connect/describe-accounts.ts';
 import { describeDisconnect, describeStopping } from './describe-disconnect.ts';
 import { describeReturn, findWorstNotice } from './describe-integration-notice.ts';
 import { listIntegrationGroups, searchIntegrations } from './describe-integrations.ts';
@@ -26,7 +27,10 @@ function listNotes(loaded: LoadedIntegrations) {
 test('a new workspace reads what each integration would do', () => {
   expect(listNotes(freshIntegrations)).toEqual({
     'Website script': ['Tells you which companies visit, and who sends a form', undefined],
-    Calendly: ['Somebody books or cancels a meeting', undefined],
+    Calendly: [
+      `Reads who books or cancels a meeting, and when it starts. Changes nothing there. ${calendlyReach}.`,
+      undefined,
+    ],
     HubSpot: ['Creates and updates contacts', undefined],
     Slack: ['Posts messages to a channel', undefined],
     LinkedIn: ['Matches by work email, or by name and company', undefined],

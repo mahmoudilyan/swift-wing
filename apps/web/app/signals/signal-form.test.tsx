@@ -19,6 +19,7 @@ import {
   siteId,
   writeId,
 } from '../../tests/signal-example.ts';
+import { calendlyReach } from '../connect/describe-accounts.ts';
 import ChooseSignal from '../routes/signals/choose.tsx';
 import EditSignalPage from '../routes/signals/edit.tsx';
 import NewSignalPage from '../routes/signals/new.tsx';
@@ -134,6 +135,7 @@ test('a meeting asks for Calendly first, and comes back to the form', async () =
   expect(screen.getByRole('heading', { name: 'Connect Calendly first' })).toBeDefined();
   const form = screen.getByRole('button', { name: 'Connect Calendly' }).closest('form');
   expect(form?.getAttribute('action')).toBe('/connect/calendly/start');
+  expect(screen.getByText(new RegExp(calendlyReach))).toBeDefined();
   expect(form?.querySelector('[name="returnTo"]')).toHaveProperty('value', '/signals/new/meeting');
   cleanup();
   const kinds = [{ kind: 'meeting' as const, needs: 'server' as const, inUse: 0 }];
@@ -162,8 +164,12 @@ test('a signal about meetings asks which ones count and where people go', async 
   expect(screen.getByText(/^Once for each company in 7 days/).textContent).toContain(
     'Somebody without a company counts alone.',
   );
+  expect(screen.queryByText(/A cancellation counts apart/)).toBeNull();
   fireEvent.click(screen.getByRole('combobox', { name: 'What happened to the meeting' }));
   fireEvent.click(await screen.findByText('Booked or cancelled'));
+  expect(screen.getByText(/^Once for each company in 7 days/).textContent).toContain(
+    'A cancellation counts apart from a booking.',
+  );
   expect(screen.getByLabelText('Signal name')).toHaveProperty(
     'value',
     'Books or cancels a meeting',

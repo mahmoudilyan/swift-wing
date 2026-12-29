@@ -31,6 +31,12 @@ const noWebhooks = { ...freshIntegrations, webhook: { setUp: false, addressCount
 
 for (const { loaded, name, place, shows } of [
   { name: 'nothing connected', loaded: freshIntegrations, place: '', shows: 'Ad platforms' },
+  {
+    name: 'whose meetings Calendly covers before it is connected',
+    loaded: freshIntegrations,
+    place: '',
+    shows: 'the meetings of everybody in your organization',
+  },
   { name: 'some in use', loaded: usedIntegrations, place: '', shows: 'Slack signed you out' },
   { name: 'webhooks not set up', loaded: noWebhooks, place: '', shows: 'Anything else' },
   { name: 'HubSpot', loaded: usedIntegrations, place: '/hubspot', shows: 'What Swiftwing can do' },

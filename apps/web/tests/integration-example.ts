@@ -18,6 +18,7 @@ export function createAccount(change: Partial<PlatformConnection> = {}): Platfor
       signInEndsAt: null,
     },
     needsSignIn: false,
+    meetingsOf: null,
     audienceCount: 0,
     workflowCount: 0,
     stoppedAt: null,
@@ -85,6 +86,7 @@ export const usedIntegrations: LoadedIntegrations = {
     createSignedOut({ platform: 'slack' }),
     createAccount({
       platform: 'calendly',
+      meetingsOf: 'organization',
       connection: {
         id: writeId(5),
         accountName: 'Ines Falk',

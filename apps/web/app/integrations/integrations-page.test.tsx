@@ -8,6 +8,7 @@ import {
   usedIntegrations,
   writeId,
 } from '../../tests/integration-example.ts';
+import { calendlyReach } from '../connect/describe-accounts.ts';
 import Integration from '../routes/settings/integration.tsx';
 import IntegrationsPage from '../routes/settings/integrations.tsx';
 import type { LoadedIntegrations } from './describe-integrations.ts';
@@ -166,12 +167,33 @@ test('Calendly names what can be read, that nothing changes there, and what stop
   );
   expect(panel.getByText('Bookings and cancellations')).toBeDefined();
   expect(panel.getByText('See who books or cancels a meeting, and when it starts')).toBeDefined();
+  expect(
+    panel.getByText('This covers the meetings of everybody in your Calendly organization'),
+  ).toBeDefined();
   expect(panel.getByText('It changes nothing in Calendly')).toBeDefined();
   expect(panel.queryByRole('button', { name: 'Change account' })).toBeNull();
   expect(panel.getByText('The one above is switched off when you disconnect it.')).toBeDefined();
   fireEvent.click(panel.getByRole('button', { name: 'Disconnect' }));
   const dialog = await screen.findByRole('dialog', { name: 'Disconnect Calendly?' });
   expect(dialog.textContent).toContain('1 signal is switched off, and stays off');
+});
+
+test.each([
+  ['user' as const, 'This covers only the meetings of the person who connected it'],
+  [null, calendlyReach],
+])('whose meetings Calendly tells about: %s', async (meetingsOf, words) => {
+  const accounts = usedIntegrations.accounts.map((account) =>
+    account.platform === 'calendly' ? { ...account, meetingsOf } : account,
+  );
+  await show({ ...usedIntegrations, accounts }, '/settings/integrations/calendly');
+  expect(within(findPanel()).getByText(words)).toBeDefined();
+});
+
+test('Calendly says whose meetings it covers before somebody connects it', async () => {
+  await show(freshIntegrations, '/settings/integrations');
+  expect(screen.getByText(new RegExp(calendlyReach)).textContent).toContain(
+    'Changes nothing there.',
+  );
 });
 
 test('a member who signed in to another account reads who can change it', async () => {

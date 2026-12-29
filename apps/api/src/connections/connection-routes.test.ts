@@ -215,6 +215,25 @@ test('a HubSpot that may not read companies stays connected and asks for another
   });
 });
 
+test('Calendly says whose meetings it tells about', async () => {
+  const { send } = await openWorkspace();
+  await signIn(send, 'calendly');
+  const connected = await readPlatform(send, 'calendly');
+  expect(connected).toMatchObject({ meetingsOf: null });
+  for (const reads of ['organization', 'user']) {
+    await query(
+      `insert into calendly_subscriptions
+         (workspace_id, connection_id, signing_key, external_id, reads, heard_until, next_check_at)
+       select workspace_id, id, 'sealed', 'one', $2::calendly_reads, now(), now()
+       from connections where id = $1
+       on conflict (connection_id) do update set reads = excluded.reads`,
+      [connected?.connection?.id, reads],
+    );
+    expect(await readPlatform(send, 'calendly')).toMatchObject({ meetingsOf: reads });
+  }
+  expect(await readPlatform(send, 'hubspot')).toMatchObject({ meetingsOf: null });
+});
+
 test('a platform that fails is named, and nothing is connected', async () => {
   const { send } = await openWorkspace();
   const callback = await approve(send, 'linkedin');
