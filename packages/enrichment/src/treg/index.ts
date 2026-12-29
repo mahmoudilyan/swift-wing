@@ -2,13 +2,17 @@ export { createTregClient } from './create-treg-client.ts';
 export type {
   CompanySearchRequest,
   CountRequest,
+  JobPostRequest,
   LookUpRequest,
   RecoverCallRequest,
   SearchRequest,
   TregClient,
   VerifyEmailRequest,
+  WebPageRequest,
 } from './create-treg-client.ts';
 export { companySearchId } from './company-search.ts';
+export { jobCountId, jobSearchId } from './job-posts.ts';
+export { pageReaderId } from './web-page.ts';
 export type { CompanyPage, SourceCompany } from '../company-query.ts';
 export { hashLookupInput, tokenFingerprint } from './hash-lookup-input.ts';
 export type {

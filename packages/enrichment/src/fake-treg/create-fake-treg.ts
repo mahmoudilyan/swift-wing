@@ -1,11 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { companySearchId } from '../treg/company-search.ts';
+import { jobSearchId } from '../treg/job-posts.ts';
 import { answer, refuse, refuseParameters } from './answers.ts';
 import type { ProviderAnswer, ScriptedAnswer } from './answers.ts';
-import { acceptsRequest, isSampleEndpointId, readSamplePrice } from './endpoints.ts';
+import {
+  acceptsRequest,
+  isSampleEndpointId,
+  isSignalSourceId,
+  readSamplePrice,
+} from './endpoints.ts';
 import type { Parameters, SampleEndpointId } from './endpoints.ts';
 import { answerCompanySearch, readCompanySearchPrice } from './handle-company-search.ts';
+import { answerJobs, readJobSearchPrice } from './handle-jobs.ts';
 import { answerCompany, answerEmailCheck, answerPerson } from './handle-lookup.ts';
 import { answerSearch } from './handle-search.ts';
 import { createIdempotencyStore } from './idempotency.ts';
@@ -84,6 +91,9 @@ function answerNormally(
   isAlwaysMissed: boolean,
   now: Date,
 ): ProviderAnswer | null {
+  if (isSignalSourceId(endpointId)) {
+    return answerJobs(endpointId, parameters);
+  }
   switch (endpointId) {
     case companySearchId:
       return answerCompanySearch(parameters, now);
@@ -99,6 +109,13 @@ function answerNormally(
     default:
       return answerPerson(endpointId, parameters, isAlwaysMissed);
   }
+}
+
+function readHighestPrice(endpointId: SampleEndpointId, parameters: Parameters) {
+  if (endpointId === companySearchId) {
+    return readCompanySearchPrice(parameters);
+  }
+  return endpointId === jobSearchId ? readJobSearchPrice(parameters) : readSamplePrice(endpointId);
 }
 
 export function createFakeTreg({
@@ -229,10 +246,7 @@ export function createFakeTreg({
       return refuseParameters();
     }
     const maximum = headers.get('X-Treg-Route-Max-Cost');
-    const price =
-      endpointId === companySearchId
-        ? readCompanySearchPrice(parameters)
-        : readSamplePrice(endpointId);
+    const price = readHighestPrice(endpointId, parameters);
     if (maximum !== null && price > Math.round(Number(maximum) * 1e6)) {
       return refuse({ status: 402, code: 'route_max_cost' });
     }

@@ -1,11 +1,16 @@
 import { isLookupEndpointId, readListPriceMicros } from '../provider-catalog.ts';
 import type { LookupEndpointId } from '../provider-catalog.ts';
+import { webPagePriceMicros } from '../job-query.ts';
 import { companySearchId } from '../treg/company-search.ts';
+import { jobCountId, jobSearchId } from '../treg/job-posts.ts';
+import { pageReaderId } from '../treg/web-page.ts';
 
 export type EmailCheckId =
   'millionphones.people.email.verify' | 'millionverifier.people.email.verify';
 export type SearchId = 'dropleads.people.search' | 'dropleads.people.search.count';
-export type SampleEndpointId = LookupEndpointId | EmailCheckId | SearchId | typeof companySearchId;
+export type SignalSourceId = typeof jobSearchId | typeof jobCountId | typeof pageReaderId;
+export type SampleEndpointId =
+  LookupEndpointId | EmailCheckId | SearchId | SignalSourceId | typeof companySearchId;
 export type Parameters = Readonly<Record<string, unknown>>;
 
 type Endpoint = {
@@ -57,13 +62,28 @@ const endpoints: Readonly<Record<SampleEndpointId, Endpoint>> = {
     accepts: [['search_terms', 'mode', 'filters', 'order_by', 'limit']],
     optional: ['offset_token'],
   },
+  [jobSearchId]: {
+    method: 'POST',
+    accepts: [
+      ['company_domains', 'ingested_after', 'ingested_before', 'sort_by', 'sort_order', 'limit'],
+    ],
+    optional: ['job_titles', 'keywords', 'cursor'],
+  },
+  [jobCountId]: { method: 'POST', accepts: [['company_domains', 'limit']] },
+  [pageReaderId]: { method: 'POST', accepts: [['url', 'formats', 'onlyMainContent']] },
 };
 
 const otherPrices: Readonly<Partial<Record<string, number>>> = {
   'millionphones.people.email.verify': 750,
   'millionverifier.people.email.verify': 1780,
   [companySearchId]: 12_000,
+  [jobSearchId]: 1750,
+  [pageReaderId]: webPagePriceMicros,
 };
+
+export function isSignalSourceId(value: string): value is SignalSourceId {
+  return value === jobSearchId || value === jobCountId || value === pageReaderId;
+}
 
 export function isSampleEndpointId(value: string): value is SampleEndpointId {
   return Object.hasOwn(endpoints, value);
