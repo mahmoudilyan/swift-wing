@@ -7,6 +7,7 @@ import { createFakeGoogleAds } from './fake-google-ads.ts';
 import { buildPlatformUrl, startFakeServer } from './fake-http.ts';
 import type { Interruption } from './fake-http.ts';
 import { createFakeHubspot } from './fake-hubspot.ts';
+import { createFakeHubspotRecords } from './fake-hubspot-records.ts';
 import type { FakeContact, FakeContactRules } from './fake-hubspot.ts';
 import { createFakeLinkedin } from './fake-linkedin.ts';
 import { createFakeMeta } from './fake-meta.ts';
@@ -21,6 +22,7 @@ export type { FakeBooking, FakeSubscription } from './fake-calendly.ts';
 export type { FakeAccount, FakeAudience, FakeResult } from './fake-audiences.ts';
 export type { FakeAnswer, FakeRequest, Interruption } from './fake-http.ts';
 export type { FakeContact, FakeContactProperty, FakeContactRules } from './fake-hubspot.ts';
+export type { FakeCompany, FakeContactLink } from './fake-hubspot-records.ts';
 export type { FakeSignIn, FakeTokenRules } from './fake-sign-ins.ts';
 export type { FakeChannel, FakeMessage } from './fake-slack.ts';
 
@@ -184,6 +186,7 @@ export async function startFakePlatforms({
   };
   const contactRules = createDefaultContactRules();
   const contacts = new Map<string, FakeContact>();
+  const records = createFakeHubspotRecords(contacts);
   const channels: { list: readonly FakeChannel[] } = {
     list: [
       { id: 'C0SALES', name: 'sales', isPrivate: false },
@@ -208,7 +211,10 @@ export async function startFakePlatforms({
       linkedin: createFakeLinkedin(contextOf('linkedin')),
       meta: createFakeMeta(contextOf('meta')),
       google_ads: createFakeGoogleAds(contextOf('google_ads')),
-      hubspot: createFakeHubspot({ signIns: signIns.hubspot, rules: contactRules, contacts }),
+      hubspot: createFakeHubspot({
+        ...{ signIns: signIns.hubspot, contacts, records },
+        rules: contactRules,
+      }),
       slack: createFakeSlack({ signIns: signIns.slack, channels, messages }),
       calendly: calendly.routes,
     },
@@ -263,6 +269,8 @@ export async function startFakePlatforms({
 
     calendly: calendly.controls,
     contacts,
+    companies: records.companies,
+    contactLinks: records.links,
     changeContactRules: (change: Partial<FakeContactRules>) => {
       Object.assign(contactRules, change);
     },

@@ -8,6 +8,7 @@ import type { HubspotSettings } from '../platform-settings.ts';
 import { assertBatchSize } from '../sending-limits.ts';
 import { hubspotErrorSchema, readHubspotProblem, readRefusal } from './errors.ts';
 import type { HubspotError } from './errors.ts';
+import { createFindRecords } from './find-records.ts';
 import { createHubspotOAuth } from './oauth.ts';
 
 export const hubspotBatchSize = 100;
@@ -150,5 +151,6 @@ export function createHubspot(
       assertBatchSize(contacts, hubspotBatchSize);
       return contacts.length === 0 ? [] : sendContacts(accessToken, contacts);
     },
+    findRecords: createFindRecords({ settings, send }),
   };
 }

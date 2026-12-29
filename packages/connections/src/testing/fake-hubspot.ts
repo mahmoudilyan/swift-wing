@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { readForm, readJsonBody } from './fake-http.ts';
 import type { FakeAnswer, FakeRequest, FakeRoute } from './fake-http.ts';
+import type { FakeHubspotRecords } from './fake-hubspot-records.ts';
 import type { FakeGrant, FakeSignIns } from './fake-sign-ins.ts';
 
 export type FakeContactProperty = {
@@ -53,10 +54,12 @@ export function createFakeHubspot({
   signIns,
   rules,
   contacts,
+  records,
 }: {
   signIns: FakeSignIns;
   rules: FakeContactRules;
   contacts: Map<string, FakeContact>;
+  records: FakeHubspotRecords;
 }): readonly FakeRoute[] {
   function answerIfSignedIn(scope: string, answer: FakeRoute['answer']): FakeRoute['answer'] {
     return (request, ...parts) => {
@@ -192,5 +195,9 @@ export function createFakeHubspot({
       path: /^\/crm\/objects\/2026-09\/contacts\/batch\/upsert$/,
       answer: answerIfSignedIn('crm.objects.contacts.write', upsertContacts),
     },
+    ...records.routes.map(({ answer, scope, ...route }) => ({
+      ...route,
+      answer: answerIfSignedIn(scope, answer),
+    })),
   ];
 }

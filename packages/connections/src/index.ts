@@ -14,6 +14,9 @@ export type {
   HubspotContact,
   HubspotContactResult,
   HubspotDestination,
+  HubspotQuestion,
+  HubspotRecord,
+  HubspotRecords,
   SlackDestination,
   SlackPostResult,
 } from './destination.ts';

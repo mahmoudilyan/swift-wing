@@ -1,3 +1,4 @@
+import { hubspotCompaniesScope } from '@swift-wing/shared';
 import { z } from 'zod';
 import { buildUrl } from '../build-url.ts';
 import { signInTimeoutMs } from '../http.ts';
@@ -14,6 +15,7 @@ const scopes = [
   'crm.objects.contacts.write',
   'crm.schemas.contacts.read',
 ];
+const optionalScopes = [hubspotCompaniesScope];
 
 const oauthPath = '/oauth/2026-09/token';
 
@@ -31,6 +33,7 @@ const inspectionSchema = z.union([
     hub_id: z.number(),
     hub_domain: z.string().optional(),
     user_id: z.number(),
+    scopes: z.array(z.string()).optional(),
   }),
 ]);
 
@@ -57,12 +60,14 @@ export function createHubspotOAuth({
       timeoutMs: signInTimeoutMs,
       schema: tokenSchema,
     });
+    const accessToken = data.access_token;
+    const granted = data.scopes ?? (await inspectToken(operation, accessToken)).scopes;
     return toTokens({
-      accessToken: data.access_token,
+      accessToken,
       refreshToken: data.refresh_token,
       expiresInSeconds: data.expires_in,
       signInEndsInSeconds: undefined,
-      scopes: data.scopes ?? scopes,
+      scopes: granted ?? scopes,
       now: dependencies.now(),
     });
   }
@@ -92,6 +97,7 @@ export function createHubspotOAuth({
         client_id: settings.clientId,
         redirect_uri: redirectUrl,
         scope: scopes.join(' '),
+        optional_scope: optionalScopes.join(' '),
         state,
       }),
     exchangeCode: ({ code, redirectUrl }) =>
