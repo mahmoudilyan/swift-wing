@@ -31,7 +31,7 @@ function selectBuild(database: Pick<Database, 'select'>, buildId: string) {
       kind: listBuilds.kind,
       rules: listBuilds.rules,
       query: listBuilds.query,
-      cursor: listBuilds.cursor,
+      sources: listBuilds.sources,
       leaveOutKnown: listBuilds.leaveOutKnown,
       leaveOutDoNotContact: listBuilds.leaveOutDoNotContact,
       requestedCount: listBuilds.requestedCount,
@@ -155,7 +155,7 @@ export type PeoplePageResult = {
   isLast: boolean;
 };
 
-export function readNextPage({ branch, page, pagesRead }: Build, isLast: boolean) {
+function readNextPage({ branch, page, pagesRead }: Build, isLast: boolean) {
   return {
     branch: isLast ? branch + 1 : branch,
     page: isLast ? 1 : page + 1,

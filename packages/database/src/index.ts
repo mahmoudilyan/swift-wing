@@ -193,7 +193,7 @@ export {
   stopListBuild,
 } from './queries/list-builds.ts';
 export type { Build, BuildStatus, PeoplePageResult } from './queries/list-builds.ts';
-export type { PendingCompany } from './schema/list-build.ts';
+export type { CompanySource, PendingCompany } from './schema/list-build.ts';
 export { recoverLookup, releaseLookup, reserveLookup, settleLookup } from './queries/lookups.ts';
 export type {
   LookupAnswer,
@@ -277,7 +277,7 @@ export {
 } from './queries/stripe-events.ts';
 export type { StripeEvent } from './queries/stripe-events.ts';
 export { createSheet, purgeSheet } from './queries/sheets.ts';
-export { countReadablePages, hasMorePages } from './queries/company-pages.ts';
+export { findNextSource, hasMorePages, readSearchBudgetMicros } from './queries/company-pages.ts';
 export {
   leaveOutCompanies,
   saveCheckedCompanies,
