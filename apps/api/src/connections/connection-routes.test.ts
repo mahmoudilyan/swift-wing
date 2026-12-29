@@ -4,6 +4,7 @@ import {
   completedSignInSchema,
   connectionsSchema,
   signInAccountsSchema,
+  platforms,
   startedSignInSchema,
 } from '@swift-wing/shared';
 import type { Platform } from '@swift-wing/shared';
@@ -87,28 +88,36 @@ test.each([
   expect(record).toEqual({ status: 'finished', access_token: null, refresh_token: null });
 });
 
-test.each(['hubspot', 'slack'] as const)('connects %s without a choice', async (platform) => {
+test.each(['hubspot', 'slack', 'calendly'] as const)(
+  'connects %s without a choice',
+  async (platform) => {
+    const { send } = await openWorkspace();
+
+    expect(await signIn(send, platform)).toMatchObject({ outcome: 'connected' });
+
+    expect(await readPlatform(send, platform)).toMatchObject({ state: 'connected' });
+  },
+);
+
+test('only Google and Calendly get a challenge, and their exchange the verifier', async () => {
   const { send } = await openWorkspace();
-
-  expect(await signIn(send, platform)).toMatchObject({ outcome: 'connected' });
-
-  expect(await readPlatform(send, platform)).toMatchObject({ state: 'connected' });
-});
-
-test('only Google gets a challenge, and its exchange the verifier', async () => {
-  const { send } = await openWorkspace();
-  for (const platform of ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'] as const) {
+  for (const platform of platforms) {
     const { url } = await start(send, platform);
     const { searchParams } = new URL(url);
-    expect(searchParams.has('code_challenge')).toBe(platform === 'google_ads');
+    expect(searchParams.has('code_challenge')).toBe(
+      platform === 'google_ads' || platform === 'calendly',
+    );
     expect(searchParams.get('redirect_uri')).toBe(
       `http://localhost:5173/connect/${platform}/callback`,
     );
   }
-  const [stored] = await query<{ code_verifier: string }>(
-    "select code_verifier from connection_sign_ins where platform = 'google_ads' and code_verifier is not null",
-  );
-  expect(stored?.code_verifier).toMatch(/^v1\./);
+  for (const platform of ['google_ads', 'calendly']) {
+    const [stored] = await query<{ code_verifier: string }>(
+      'select code_verifier from connection_sign_ins where platform = $1 and code_verifier is not null',
+      [platform],
+    );
+    expect(stored?.code_verifier).toMatch(/^v1\./);
+  }
 });
 
 test('a state works once', async () => {
@@ -341,24 +350,21 @@ test('disconnecting works at once, is safe to repeat and stays within the worksp
   );
 });
 
-test.each(['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'] as const)(
-  'only an admin disconnects %s',
-  async (platform) => {
-    const { connect, send, sendAsMember } = await openWorkspace();
-    const url = `/connections/${await connect(platform)}/disconnect`;
+test.each(platforms)('only an admin disconnects %s', async (platform) => {
+  const { connect, send, sendAsMember } = await openWorkspace();
+  const url = `/connections/${await connect(platform)}/disconnect`;
 
-    const refused = await sendAsMember('POST', url);
+  const refused = await sendAsMember('POST', url);
 
-    expect([refused.status, refused.body]).toEqual([
-      403,
-      { error: 'Only an admin of this workspace can do this.', code: 'admin_only' },
-    ]);
-    expect(signals).toEqual([]);
-    expect(await readPlatform(sendAsMember, platform)).toMatchObject({ state: 'connected' });
-    expect((await send('POST', url)).status).toBe(204);
-    expect(await readPlatform(send, platform)).toMatchObject({ state: 'not_connected' });
-  },
-);
+  expect([refused.status, refused.body]).toEqual([
+    403,
+    { error: 'Only an admin of this workspace can do this.', code: 'admin_only' },
+  ]);
+  expect(signals).toEqual([]);
+  expect(await readPlatform(sendAsMember, platform)).toMatchObject({ state: 'connected' });
+  expect((await send('POST', url)).status).toBe(204);
+  expect(await readPlatform(send, platform)).toMatchObject({ state: 'not_connected' });
+});
 
 test('a member connects an account and signs in to it again', async () => {
   const { sendAsMember } = await openWorkspace();
@@ -420,7 +426,7 @@ test('a member cannot replace an account that was connected while they chose', a
   });
 });
 
-test.each(['hubspot', 'slack'] as const)(
+test.each(['hubspot', 'slack', 'calendly'] as const)(
   'a member cannot replace the %s account, and nothing of their sign-in is kept',
   async (platform) => {
     const { connect, send, sendAsMember, workspaceId } = await openWorkspace();

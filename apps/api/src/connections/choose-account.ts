@@ -9,6 +9,7 @@ import {
   readConnection,
 } from '@swift-wing/database';
 import type { SignIn, SignInOwner } from '@swift-wing/database';
+import { isAdPlatform } from '@swift-wing/shared';
 import type { AdPlatform, SignInAccounts } from '@swift-wing/shared';
 import { HttpError } from '../http-error.ts';
 import type { ConnectionOptions } from './connection-options.ts';
@@ -28,8 +29,7 @@ function openSignIn({ access }: ConnectionOptions, signIn: SignIn): OpenSignIn {
     expiresAt <= access.now() ||
     accessToken === undefined ||
     externalUserId === null ||
-    platform === 'hubspot' ||
-    platform === 'slack'
+    !isAdPlatform(platform)
   ) {
     throw hasExpired(platform);
   }

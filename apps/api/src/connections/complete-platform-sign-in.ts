@@ -9,6 +9,7 @@ import {
 import type { SignedInPerson, Tokens } from '@swift-wing/connections';
 import { claimSignIn, endSignIn, findLiveConnection, offerAccounts } from '@swift-wing/database';
 import type { SignIn, SignInOwner } from '@swift-wing/database';
+import { isAdPlatform } from '@swift-wing/shared';
 import type { CompletedSignIn, CompleteSignIn } from '@swift-wing/shared';
 import type { ConnectionOptions } from './connection-options.ts';
 import {
@@ -67,7 +68,7 @@ async function findPlace(
   { platform, workspaceId }: SignIn,
   { tokens, person }: Finished,
 ): Promise<FoundPlace> {
-  if (platform === 'hubspot' || platform === 'slack') {
+  if (!isAdPlatform(platform)) {
     const { accessToken } = tokens;
     return { place: await requirePlatform(access, platform).readPlace({ accessToken }) };
   }

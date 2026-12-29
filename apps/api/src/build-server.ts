@@ -41,6 +41,7 @@ import { registerDeletionRoutes } from './settings/register-deletion-routes.ts';
 import { registerSettingsRoutes } from './settings/register-settings-routes.ts';
 import type { FetchPage } from './sites/check-installation.ts';
 import { registerCollectRoutes } from './sites/register-collect-routes.ts';
+import { registerCalendlyWebhook } from './signals/register-calendly-webhook.ts';
 import { registerSignalRoutes } from './signals/register-signal-routes.ts';
 import { registerSiteRoutes } from './sites/register-site-routes.ts';
 import { registerWorkspaceRoutes } from './workspaces/register-workspace-routes.ts';
@@ -134,6 +135,7 @@ export function buildServer({
   server.setErrorHandler(answerError);
   server.get('/health', () => ({ status: 'ok' }));
   registerStripeWebhook(server, billing);
+  registerCalendlyWebhook(server, areaOptions);
   registerCollectRoutes(server, areaOptions);
   server.register(async (authenticated) => {
     await authenticated.register(clerkPlugin, { ...clerk, hookName: 'onRequest' });

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { signEvent, startFakeStripe } from '@swift-wing/billing/testing';
-import { readConnectionSettings } from '@swift-wing/connections';
+import { createConnectionAccess, readConnectionSettings } from '@swift-wing/connections';
 import { approveSignIn, startFakePlatforms } from '@swift-wing/connections/testing';
 import {
   beginRun,
@@ -8,6 +8,7 @@ import {
   createDatabase,
   migrateDatabase,
   recordVisitHits,
+  replaceSubscription,
   saveAttemptOutcome,
   saveCellResult,
   saveCompanyCount,
@@ -16,6 +17,7 @@ import {
   takeRows,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
+import { connectionsSchema } from '@swift-wing/shared';
 import type { CompanyQuery, Platform } from '@swift-wing/shared';
 import { afterAll, vi } from 'vitest';
 import { z } from 'zod';
@@ -64,14 +66,15 @@ export async function openTenants() {
   const stripe = await startFakeStripe({ now, plans: planExamples });
   const { temporal, stop: stopTemporal } = await startRefusingTemporal();
   const routes: string[] = [];
+  const connections = readConnectionSettings({
+    APP_URL: 'http://localhost:5173',
+    CONNECTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+    ...platforms.environment,
+  });
   const server = buildServer({
     billing: fakeBilling(stripe),
     clerk,
-    connections: readConnectionSettings({
-      APP_URL: 'http://localhost:5173',
-      CONNECTION_KEY: Buffer.alloc(32, 7).toString('base64'),
-      ...platforms.environment,
-    }),
+    connections,
     database,
     directory: {
       deleteOrganization: () => Promise.resolve(),
@@ -156,6 +159,20 @@ export async function openTenants() {
     const accountId = found.accounts.find(({ unusable }) => unusable === null)?.id;
     const connected = z.object({ connectionId: z.uuid() });
     return read(connected, person, 'POST', `${path}/account`, { accountId });
+  }
+
+  async function listenToCalendly(person: Person, workspaceId: string) {
+    await signIn(person, 'calendly');
+    const connected = await read(connectionsSchema, person, 'GET', '/connections');
+    const calendly = connected.platforms.find(({ platform }) => platform === 'calendly');
+    const access = createConnectionAccess({
+      ...{ database, settings: connections, log: () => undefined, now },
+    });
+    return replaceSubscription(database, {
+      ...{ workspaceId, connectionId: calendly?.connection?.id ?? '', replacesId: null, at: now() },
+      seal: (recordId) =>
+        access.vault?.seal('key', { workspaceId, recordId, column: 'signing_key' }) ?? '',
+    });
   }
 
   async function buyPlan(person: Person) {
@@ -328,6 +345,7 @@ export async function openTenants() {
       signalId,
       siteId,
       stepId: step.id,
+      subscriptionId: await listenToCalendly(person, workspaceId),
       testId,
       workflowId,
       workspaceId,

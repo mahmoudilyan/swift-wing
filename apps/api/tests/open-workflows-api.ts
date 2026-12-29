@@ -150,7 +150,7 @@ export async function openWorkflowsApi() {
       create,
       createList,
       send,
-      connect: (platform: 'hubspot' | 'slack') =>
+      connect: (platform: 'calendly' | 'hubspot' | 'slack') =>
         connectAccount({ database, access, workspaceId, platform }),
     };
   }

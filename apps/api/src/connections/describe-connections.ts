@@ -5,20 +5,23 @@ import {
   findLastDisconnect,
 } from '@swift-wing/database';
 import type { Account, Database } from '@swift-wing/database';
-import { platforms } from '@swift-wing/shared';
+import { isAdPlatform, platforms } from '@swift-wing/shared';
 import type { Platform, PlatformConnection } from '@swift-wing/shared';
 
 type Owner = { workspaceId: string; platform: Platform };
 
 async function countUses(database: Database, { workspaceId, platform }: Owner) {
-  return platform === 'hubspot' || platform === 'slack'
+  if (platform === 'calendly') {
+    return { audienceCount: 0, workflowCount: 0 };
+  }
+  return isAdPlatform(platform)
     ? {
-        audienceCount: 0,
-        workflowCount: await countWorkflowsUsing(database, { workspaceId, resource: platform }),
-      }
-    : {
         audienceCount: await countAudiencesOn(database, { workspaceId, platform }),
         workflowCount: 0,
+      }
+    : {
+        audienceCount: 0,
+        workflowCount: await countWorkflowsUsing(database, { workspaceId, resource: platform }),
       };
 }
 

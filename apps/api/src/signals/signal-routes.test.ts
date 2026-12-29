@@ -3,6 +3,7 @@ import {
   deliverNextEvent,
   findWorkflow,
   recordVisitHits,
+  startClosing,
   storeVisit,
   switchTrackedSignal,
 } from '@swift-wing/database';
@@ -93,10 +94,9 @@ test('says plainly why a signal cannot be made', async () => {
 test.each([
   { kind: 'job_posted', words: ['Head of sales'], lookIn: 'title' },
   { kind: 'funding_raised', amountFrom: null },
-  { kind: 'meeting', change: 'booked' },
 ])('$kind is refused until it is offered', async (rules) => {
   const { create, describe, listId, readTracked, send } = await openWorkspace();
-  const settings = rules.kind === 'meeting' ? rules : { ...rules, sheetId: listId };
+  const settings = { ...rules, sheetId: listId };
   const { id } = createdSignalSchema.parse((await create()).body);
   const signal = describe({ settings });
   const refused = { status: 422, body: { code: 'not_offered' } };
@@ -104,6 +104,38 @@ test.each([
   expect(await send('PATCH', `/signals/${id}`, signal)).toMatchObject(refused);
   expect(await send('POST', '/signals/preview', signal)).toMatchObject(refused);
   expect((await readTracked()).signals).toHaveLength(1);
+});
+
+test('meetings can be tracked once Calendly is connected, and end with it', async () => {
+  const { connect, create, describe, readTracked, send, workspaceId } = await openWorkspace();
+  const settings = { kind: 'meeting', change: 'booked' };
+  const needsOf = async () => {
+    const { kinds } = signalOptionsSchema.parse((await send('GET', '/signals/options')).body);
+    return kinds.find(({ kind }) => kind === 'meeting')?.needs;
+  };
+  expect(await needsOf()).toBe('calendly');
+  expect(await create({ settings })).toMatchObject({
+    status: 422,
+    body: { code: 'calendly_missing', error: 'Calendly is not connected. Connect it first.' },
+  });
+
+  const connectionId = await connect('calendly');
+  expect(await needsOf()).toBeNull();
+  const { id } = createdSignalSchema.parse((await create({ settings })).body);
+  expect((await readTracked()).signals).toMatchObject([
+    { id, settings, watches: 'Calendly, booked meetings', check: { state: 'watching' } },
+  ]);
+  const any = describe({ settings: { kind: 'meeting', change: 'any' } });
+  expect((await send('PATCH', `/signals/${id}`, any)).status).toBe(204);
+  expect((await send('POST', '/signals/preview', any)).status).toBe(200);
+
+  await startClosing(database, { workspaceId, connectionId, at: new Date() });
+  expect((await readTracked()).signals).toMatchObject([
+    { id, enabled: false, check: { state: 'account_missing' } },
+  ]);
+  expect(await send('POST', `/signals/${id}/switch`, { enabled: true })).toMatchObject({
+    ...{ status: 422, body: { code: 'calendly_missing' } },
+  });
 });
 
 test('a repeated request makes one signal', async () => {
