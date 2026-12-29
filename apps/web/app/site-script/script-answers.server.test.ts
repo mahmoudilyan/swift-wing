@@ -32,6 +32,7 @@ test('answers the script with the settings of the site', async () => {
     'cross-origin-resource-policy': 'cross-origin',
   });
   const text = await answer.text();
+  expect(text).not.toContain('</script');
   const run = `(function(siteScriptOptions){run(siteScriptOptions)})(`;
   expect(text.startsWith(run)).toBe(true);
   expect(JSON.parse(text.slice(run.length, -3))).toEqual({

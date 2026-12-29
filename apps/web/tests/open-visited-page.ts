@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { collectedMessageSchema } from '@swift-wing/shared';
 import type { CollectedEvent } from '@swift-wing/shared';
 import { z } from 'zod';
+import { writeScript } from '../app/site-script/create-script-answers.server.ts';
 import type { SiteScriptOptions } from '../app/site-script/start-site-script.ts';
 import { buildSiteScript } from '../server/build-site-script.ts';
 
@@ -78,9 +79,7 @@ export function openVisitedPage({
     },
   });
   const run = (change: Partial<SiteScriptOptions> = {}) =>
-    window.eval(
-      `(function(siteScriptOptions){${code}})(${JSON.stringify({ ...siteOptions, ...options, ...change })})`,
-    );
+    window.eval(writeScript(code, { ...siteOptions, ...options, ...change }));
   run();
   const bodies = () =>
     requests.map(({ init }) => (typeof init.body === 'string' ? init.body : 'not a text'));

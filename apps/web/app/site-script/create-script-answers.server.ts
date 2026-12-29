@@ -21,6 +21,14 @@ function sayMissing() {
   return new Response('// This website is not known here.\n', { status: 404, headers: kept });
 }
 
+export function writeScript(code: string, options: object) {
+  const text = JSON.stringify(options).replaceAll(
+    /[<\u2028\u2029]/g,
+    (letter) => `\\u${letter.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+  return `(function(siteScriptOptions){${code}})(${text});\n`;
+}
+
 export function createScriptAnswers({ code, loadSettings, now }: ScriptAnswers) {
   const known = new Map<string, Known>();
 
@@ -69,12 +77,11 @@ export function createScriptAnswers({ code, loadSettings, now }: ScriptAnswers) 
     if (settings === null) {
       return sayMissing();
     }
-    const options = JSON.stringify({
+    const body = writeScript(code, {
       ...settings,
       publicKey,
       collectUrl: new URL(collectPath, appUrl).href,
     });
-    const body = `(function(siteScriptOptions){${code}})(${options});\n`;
     const etag = `"${createHash('sha256').update(body).digest('base64url').slice(0, 22)}"`;
     const headers = { ...kept, etag };
     return request.headers.get('if-none-match')?.includes(etag) === true

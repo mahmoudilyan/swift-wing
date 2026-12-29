@@ -19,14 +19,19 @@ function readPath(address: string) {
     .normalize('NFC');
 }
 
-const emailPart = /[^@]+(?:@|%40)[^@]+\.[^@]+/i;
 const idPart = /[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}/i;
+
+function holdsEmail(part: string) {
+  const text = part.replaceAll('%40', '@');
+  const at = text.lastIndexOf('@');
+  return at > 0 && text.includes('.', at + 2);
+}
 
 function isOfOnePerson(part: string) {
   const isToken = (part.match(/[a-z\d]{20,}/gi) ?? []).some(
     (run) => /\d/.test(run) && /[a-z]/i.test(run),
   );
-  return isToken || idPart.test(part) || emailPart.test(part);
+  return isToken || idPart.test(part) || holdsEmail(part);
 }
 
 export function hidePersonalParts(address: string) {
