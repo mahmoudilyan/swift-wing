@@ -3,6 +3,7 @@ import type { SourceCompany } from '@swift-wing/enrichment';
 import type { CheckedCompany } from '@swift-wing/shared';
 import type { Database } from '../src/create-database.ts';
 import {
+  findNextSource,
   readListBuild,
   saveCheckedCompanies,
   saveFoundCompanies,
@@ -88,8 +89,9 @@ export async function saveFound(
   if (build === undefined) {
     throw new Error('The build does not exist');
   }
+  const next = findNextSource(build.sources) ?? { branch: 0, page: 0 };
   return saveFoundCompanies(database, {
-    ...{ buildId, branch: build.branch, page: build.page },
+    ...{ buildId, branch: next.branch, page: next.page },
     companies: domains.map(describeSource),
     ...{ outsideCount: 0, knownCount: 0 },
     ...{ cursor: 'next', costMicros: 132_000, isLast: false },

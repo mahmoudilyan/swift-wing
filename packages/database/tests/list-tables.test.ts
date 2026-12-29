@@ -59,25 +59,29 @@ const query: CompanyQuery = {
   contact: 'any',
 };
 
+const sources = [{ page: 1, pageSize: 100, cursor: null, isDone: false }];
+
 test('a list is built from people or from companies, never from both or from nothing', async () => {
   const add = async (change: Partial<typeof listBuilds.$inferInsert>) => {
     const { sheetId } = await createSheetFixture(database);
     return database.insert(listBuilds).values({ ...newBuild(sheetId), ...change });
   };
-  const companies = { kind: 'companies' as const, query, rules: null };
+  const companies = { kind: 'companies' as const, query, rules: null, sources };
 
-  await expect(add({ ...companies, cursor: 'next' })).resolves.toBeDefined();
+  await expect(add(companies)).resolves.toBeDefined();
   await expect(add({})).resolves.toBeDefined();
   await expectRefusal(add({ rules: null }), 'list_builds_source');
   await expectRefusal(add({ query }), 'list_builds_source');
   await expectRefusal(add({ ...companies, rules }), 'list_builds_source');
-  await expectRefusal(add({ kind: 'companies', rules: null }), 'list_builds_source');
+  await expectRefusal(add({ ...companies, query: null }), 'list_builds_source');
+  await expectRefusal(add({ ...companies, sources: [] }), 'list_builds_source');
+  await expectRefusal(add({ sources }), 'list_builds_source');
 });
 
 test('limits what a build adds, charges and leaves out', async () => {
   const add = async (change: Partial<typeof listBuilds.$inferInsert>) => {
     const { sheetId } = await createSheetFixture(database);
-    const build = { ...newBuild(sheetId), kind: 'companies' as const, query, rules: null };
+    const build = { ...newBuild(sheetId), kind: 'companies' as const, query, rules: null, sources };
     return database.insert(listBuilds).values({ ...build, priceMicros: 2000, ...change });
   };
 

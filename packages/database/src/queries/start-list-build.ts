@@ -8,6 +8,7 @@ import type { CompanyQuery, LeadField, ListSource, RuleGroup } from '@swift-wing
 import { and, eq } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { listBuilds, sheets } from '../schema/index.ts';
+import { createSources } from './company-pages.ts';
 import { findCredits, reserveSearchCredits } from './credits.ts';
 import type { LeaveOut } from './known-people.ts';
 import { ensureFieldColumns, ensureTextColumns } from './list-columns.ts';
@@ -51,7 +52,7 @@ type Plan = {
   texts: readonly string[];
   values: Pick<
     typeof listBuilds.$inferInsert,
-    'kind' | 'priceMicros' | 'query' | 'requestedCount' | 'rules'
+    'kind' | 'priceMicros' | 'query' | 'requestedCount' | 'rules' | 'sources'
   >;
 };
 
@@ -63,7 +64,10 @@ function planBuild(request: NewListBuild): Plan {
       rules: null,
       fields: companyFields,
       texts: companyTextColumns,
-      values: { kind: 'companies', query, requestedCount, priceMicros: companyPriceMicros },
+      values: {
+        ...{ kind: 'companies', query, requestedCount, priceMicros: companyPriceMicros },
+        sources: createSources(query, requestedCount),
+      },
     };
   }
   const { rules, peopleCount: requestedCount } = request;

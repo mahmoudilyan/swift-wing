@@ -1,14 +1,16 @@
+import { readCompanyPagePrice } from '@swift-wing/enrichment';
 import { and, eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
   addLeadsToDoNotContact,
   addToDoNotContact,
   cancelListBuild,
-  countReadablePages,
   deleteList,
   findListBuild,
+  findNextSource,
   leaveOutCompanies,
   readListBuild,
+  readSearchBudgetMicros,
   saveCheckedCompanies,
   saveFoundCompanies,
   startListBuild,
@@ -46,7 +48,9 @@ test('fills a list with stores, and charges two credits for each one it added', 
   });
 
   expect(await saveCompanies(database, buildId, describeCompanies(1, 3))).toBe('running');
-  expect(await readListBuild(database, buildId)).toMatchObject({ cursor: 'next', page: 2 });
+  expect(await readListBuild(database, buildId)).toMatchObject({
+    sources: [{ cursor: 'next', page: 2, isDone: false }],
+  });
   expect(await saveCompanies(database, buildId, describeCompanies(3, 9))).toBe('finished');
 
   expect(await readBuildMoney(database, workspaceId, buildId)).toEqual({
@@ -363,13 +367,57 @@ test('stops reading when too little of what it reads can be used', async () => {
 });
 
 test.each([
-  [{ requestedCount: 1, addedCount: 0, knownCount: 0 }, 10],
-  [{ requestedCount: 1, addedCount: 0, knownCount: 100 }, 11],
-  [{ requestedCount: 1000, addedCount: 20, knownCount: 0 }, 11],
-  [{ requestedCount: 1000, addedCount: 900, knownCount: 0 }, 55],
-  [{ requestedCount: 1000, addedCount: 0, knownCount: 12_000 }, 60],
-])('reads as many pages as %j is worth', (build, pages) => {
-  expect(countReadablePages(build)).toBe(pages);
+  [{ requestedCount: 1, addedCount: 0, knownCount: 0 }, 1_320_000],
+  [{ requestedCount: 1, addedCount: 0, knownCount: 100 }, 1_326_600],
+  [{ requestedCount: 1000, addedCount: 20, knownCount: 0 }, 1_452_000],
+  [{ requestedCount: 1000, addedCount: 900, knownCount: 0 }, 7_260_000],
+  [{ requestedCount: 1000, addedCount: 0, knownCount: 12_000 }, 7_920_000],
+])('spends as much on a search as %j is worth', (build, micros) => {
+  expect(readSearchBudgetMicros(build)).toBe(micros);
+});
+
+test.each([1, 25, 100])(
+  'an order of %i that finds nothing costs no more than 10 full pages',
+  async (n) => {
+    const workspaceId = await createWorkspace(database);
+    const { buildId } = await startCompanyBuild(database, { workspaceId, companyCount: n });
+    let costMicros = 0;
+    let status: Awaited<ReturnType<typeof saveFound>> = 'running';
+    while (status === 'running') {
+      const { sources = [] } = (await readListBuild(database, buildId)) ?? {};
+      costMicros += readCompanyPagePrice(findNextSource(sources)?.pageSize ?? 0);
+      status = await saveFound(database, buildId, []);
+    }
+
+    expect(status).toBe('finished');
+    expect(costMicros).toBeGreaterThanOrEqual(1_320_000);
+    expect(costMicros).toBeLessThan(1_320_000 + 132_000);
+  },
+);
+
+test('reads the chosen tools in turn, and goes on with one when the other has no more', async () => {
+  const workspaceId = await createWorkspace(database);
+  const { query } = describeCompanyBuild({ workspaceId });
+  const { buildId } = await startCompanyBuild(database, {
+    ...{ workspaceId, companyCount: 1000 },
+    query: { ...query, technologies: ['salla', 'zid'] },
+  });
+  const readNext = async () => {
+    const { sources = [] } = (await readListBuild(database, buildId)) ?? {};
+    const { branch, page, cursor } = findNextSource(sources) ?? {};
+    return [branch, page, cursor];
+  };
+
+  expect(await readNext()).toEqual([0, 1, null]);
+  await saveFound(database, buildId, [], { cursor: 'salla-2' });
+  expect(await readNext()).toEqual([1, 1, null]);
+  await saveFound(database, buildId, [], { cursor: 'zid-2' });
+  expect(await readNext()).toEqual([0, 2, 'salla-2']);
+  await saveFound(database, buildId, [], { isLast: true });
+  expect(await readNext()).toEqual([1, 2, 'zid-2']);
+  await saveFound(database, buildId, [], { cursor: 'zid-3' });
+  expect(await readNext()).toEqual([1, 3, 'zid-3']);
+  expect(await saveFound(database, buildId, [], { isLast: true })).toBe('finished');
 });
 
 const minuteMs = 60_000;

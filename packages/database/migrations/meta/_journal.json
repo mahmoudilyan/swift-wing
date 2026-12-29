@@ -120,6 +120,13 @@
       "when": 1798523170449,
       "tag": "0016_guarded-stores",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798527400457,
+      "tag": "0017_company-sources",
+      "breakpoints": true
     }
   ]
 }

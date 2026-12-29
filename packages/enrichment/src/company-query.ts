@@ -31,14 +31,22 @@ export type CompanyPage = {
   isLast: boolean;
 };
 
-export const companyPageSize = 100;
 export const companyExampleCount = 10;
 const callPriceMicros = 12_000;
 const foundDomainPriceMicros = 1200;
+const smallestPage = 5;
+const largestPage = 100;
+const readForEachWanted = 1.25;
 const dayMs = 24 * 60 * 60 * 1000;
 
 export function readCompanyPagePrice(limit: number) {
   return callPriceMicros + limit * foundDomainPriceMicros;
+}
+
+export function readCompanyPageSize(requestedCount: number, branchCount: number) {
+  const wanted = (requestedCount * readForEachWanted) / branchCount;
+  const pageCount = Math.ceil(wanted / largestPage);
+  return Math.max(smallestPage, Math.ceil(wanted / pageCount));
 }
 
 function createBranch(slugs: readonly TechnologySlug[]): CompanyBranch {

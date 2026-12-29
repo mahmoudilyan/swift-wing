@@ -7,6 +7,7 @@ import {
   listCompanyBranches,
   readCompanyName,
   readCompanyPagePrice,
+  readCompanyPageSize,
 } from '../src/index.ts';
 import { companySearchId } from '../src/treg/index.ts';
 import type { CompanyPage, TregClient } from '../src/treg/index.ts';
@@ -66,6 +67,19 @@ test('sends one task with the exact price of a full page', async () => {
   ]);
   expect(others).not.toContain('SA');
   expect(readCompanyPagePrice(100)).toBe(132_000);
+});
+
+test.each([
+  [1, 1, 5],
+  [25, 1, 32],
+  [25, 2, 16],
+  [80, 1, 100],
+  [100, 1, 63],
+  [100, 2, 63],
+  [1000, 2, 90],
+  [50_000, 2, 100],
+])('to add %i companies from %i searches it reads pages of %i', (requested, searches, size) => {
+  expect(readCompanyPageSize(requested, searches)).toBe(size);
 });
 
 test('asks only for the countries chosen, or for no country at all', () => {
