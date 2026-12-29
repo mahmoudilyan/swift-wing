@@ -11,6 +11,7 @@ import { TextLink } from '../components/text-action.tsx';
 import { describeAge } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
 import { describeWatchedList } from './describe-signals.ts';
+import { FundingFields } from './funding-fields.tsx';
 import { JobFields } from './job-fields.tsx';
 import { RuleField } from './rule-field.tsx';
 import type { WatchedChange } from './signal-draft.ts';
@@ -284,7 +285,12 @@ function KindFields({ form, moments }: FieldsProps) {
         </>
       );
     case 'funding_raised':
-      return <WatchedListField form={form} />;
+      return (
+        <>
+          <WatchedListField form={form} />
+          <FundingFields form={form} />
+        </>
+      );
     case 'meeting':
       return null;
   }

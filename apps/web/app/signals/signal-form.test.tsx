@@ -102,11 +102,12 @@ test('only the kinds that work are offered, each with its price', async () => {
     screen
       .getAllByRole('link')
       .map(({ textContent }) => textContent)
-      .slice(-4),
+      .slice(-5),
   ).toEqual([
     'Visits a pagePricing, a product, or any page you pick1 in use',
     'Sends a formNames the person, by the email they typeNo credits',
     'Hires for a roleFrom job posts, by title or by words1 credit a job post',
+    'Raises moneyAny round, or from an amount up10 credits a round',
     'Starts or stops using a toolSuch as a rival, or one you work withNo credits',
   ]);
   expect(document.body.textContent).not.toMatch(/linkedin|news|promoted|calendly/i);
@@ -266,6 +267,33 @@ test('a hiring signal asks for words and where to look, and says who is watched'
           ...{ kind: 'job_posted', sheetId: listId, lookIn: 'title' },
           words: ['Head of Sales', 'مدير مبيعات'],
         },
+        creditsPerMonth: 100,
+      },
+    },
+  ]);
+});
+
+test('a signal about rounds asks for the amount only when it matters', async () => {
+  const sent = answerWith({ create: { value: { id: writeId(212) } } });
+  await show('/signals/new/funding', { options: createOptions({ lists: oneList }) });
+  expect(screen.queryByLabelText('Amount from US dollars')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Which rounds', { selector: 'input' }));
+  fireEvent.click(await screen.findByText('From an amount up'));
+  press('Start tracking');
+  expect(await screen.findByText('Enter an amount in US dollars.')).toBeDefined();
+  expect(sent).toEqual([]);
+
+  type('Amount from US dollars', '10000000');
+  expect(screen.getByLabelText('Signal name')).toHaveProperty(
+    'value',
+    'Raises $10 million or more',
+  );
+  press('Start tracking');
+  expect(await screen.findByRole('heading', { name: 'What you track' })).toBeDefined();
+  expect(sent).toMatchObject([
+    {
+      signal: {
+        settings: { kind: 'funding_raised', sheetId: listId, amountFrom: 10_000_000 },
         creditsPerMonth: 100,
       },
     },

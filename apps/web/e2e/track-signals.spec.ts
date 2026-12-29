@@ -87,3 +87,39 @@ test('a signal about hiring is made with its words and its limit', async ({ page
   await expect(main.getByRole('button', { name: 'Remove مدير مبيعات' })).toBeVisible();
   await expect(main.getByRole('textbox', { name: 'Credits a month' })).toHaveValue('25');
 });
+
+test('a signal about rounds is made for any round, then for large ones', async ({ page }, {
+  testId,
+}) => {
+  test.slow();
+  const list = `Rounds ${testId}`;
+  const signal = `New rounds ${testId}`;
+  const main = page.getByRole('main');
+  await importLeads(page, {
+    name: list,
+    content: 'Name,Company,Website\nSara Ali,Noor Store,noor.example\n',
+  });
+
+  await page.goto('/signals/new');
+  await main.getByRole('link', { name: /^Raises money/ }).click();
+  await expect(page).toHaveURL('/signals/new/funding');
+  await main.getByRole('combobox', { name: 'List to watch' }).click();
+  await page.getByRole('option', { name: list }).click();
+  await main.getByRole('textbox', { name: 'Signal name' }).fill(signal);
+  await main.getByRole('button', { name: 'Start tracking' }).click();
+  await expect(page).toHaveURL('/signals/tracked');
+  await expect(page.getByRole('switch', { name: `${signal} in use` })).toBeChecked();
+
+  await main.getByRole('link', { name: signal, exact: true }).click();
+  await main.getByRole('combobox', { name: 'Which rounds' }).click();
+  await page.getByRole('option', { name: 'From an amount up' }).click();
+  const amount = main.getByRole('textbox', { name: 'Amount from US dollars' });
+  await main.getByRole('button', { name: 'Save' }).click();
+  await expect(main.getByText('Enter an amount in US dollars.')).toBeVisible();
+  await amount.fill('10000000');
+  expect(await findWcagViolations(page)).toEqual([]);
+  await main.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL('/signals/tracked');
+  await main.getByRole('link', { name: signal, exact: true }).click();
+  await expect(amount).toHaveValue('10,000,000');
+});

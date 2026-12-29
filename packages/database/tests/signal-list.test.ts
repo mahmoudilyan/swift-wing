@@ -209,6 +209,7 @@ test('offers what a signal can watch, where companies go and what can be started
     { kind: 'page_viewed', needs: 'website', inUse: 0 },
     { kind: 'form_sent', needs: 'website', inUse: 0 },
     { kind: 'job_posted', needs: 'list', inUse: 0 },
+    { kind: 'funding_raised', needs: 'list', inUse: 0 },
     { kind: 'technology_changed', needs: 'list', inUse: 0 },
   ]);
 
@@ -235,6 +236,7 @@ test('offers what a signal can watch, where companies go and what can be started
   expect(options.kinds).toMatchObject([
     { needs: null, inUse: 0 },
     { needs: null, inUse: 1 },
+    { needs: null, inUse: 0 },
     { needs: null, inUse: 0 },
     { needs: null, inUse: 0 },
   ]);

@@ -124,7 +124,7 @@ test('each kind says what one signal costs', () => {
 });
 
 test('only a kind that is offered has a page to make one', () => {
-  expect(['page', 'form', 'job', 'tool'].map(findKind)).toEqual([...offeredSignalKinds]);
+  expect(['page', 'form', 'job', 'funding', 'tool'].map(findKind)).toEqual([...offeredSignalKinds]);
   const hidden = signalKinds.filter((kind) => !offeredSignalKinds.includes(kind));
   expect(hidden.map((kind) => findKind(signalKindPlaces[kind].slug))).toEqual(
     hidden.map(() => undefined),

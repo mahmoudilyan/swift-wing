@@ -1,6 +1,11 @@
 import { offeredSignalKinds } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
-import { exampleTracked, noCounts, stoppedTracked } from '../../tests/signal-example.ts';
+import {
+  createTracked,
+  exampleTracked,
+  noCounts,
+  stoppedTracked,
+} from '../../tests/signal-example.ts';
 import {
   describeNothing,
   firstView,
@@ -42,7 +47,9 @@ test('finding nothing says which choice leaves nothing', () => {
 
 test('a kind that is not offered is in the menu only once somebody tracks it', () => {
   expect(listKindChoices(exampleTracked, [])).toEqual(offeredSignalKinds);
-  expect(listKindChoices(stoppedTracked, [])).toEqual([...offeredSignalKinds, 'funding_raised']);
+  expect(listKindChoices(stoppedTracked, [])).toEqual(offeredSignalKinds);
+  const meeting = createTracked({ kind: 'meeting', settings: { kind: 'meeting', change: 'any' } });
+  expect(listKindChoices([meeting], [])).toEqual([...offeredSignalKinds, 'meeting']);
   expect(listKindChoices([], ['meeting'])).toContain('meeting');
 });
 

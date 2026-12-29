@@ -5,6 +5,7 @@ import {
   customersId,
   emptyFeed,
   freshOptions,
+  fundingTracked,
   hiringTracked,
   shutOutPreview,
   stoppedTracked,
@@ -119,6 +120,17 @@ const screens: Screen[] = [
         }),
       },
     },
+  },
+  {
+    name: 'a signal about rounds',
+    address: '/signals/new/funding',
+    shows: 'It starts with the next round',
+  },
+  {
+    name: 'changing a signal about large rounds',
+    address: `/signals/${fundingTracked.id}`,
+    shows: 'US dollars',
+    answers: { 'GET /signals/tracked': { body: createTrackedList(stoppedTracked) } },
   },
   { name: 'changing a signal', address: `/signals/${signalId}`, shows: '8 companies in 30 days' },
 ];

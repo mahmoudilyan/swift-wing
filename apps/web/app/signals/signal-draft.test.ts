@@ -52,7 +52,10 @@ test('each kind suggests its own name', () => {
   );
   const round = { ...start, kind: 'funding_raised' } as const;
   expect(suggestName(round)).toBe('Raises money');
-  expect(suggestName({ ...round, amountFrom: 5_000_000 })).toBe('Raises $5 million or more');
+  const fromAmount = { ...round, roundSize: 'from' } as const;
+  expect(suggestName(fromAmount)).toBe('Raises money');
+  expect(suggestName({ ...fromAmount, amountFrom: 5_000_000 })).toBe('Raises $5 million or more');
+  expect(suggestName({ ...round, amountFrom: 5_000_000 })).toBe('Raises money');
   const meeting = { ...start, kind: 'meeting' } as const;
   expect(suggestName(meeting)).toBe('Books a meeting');
   expect(suggestName({ ...meeting, meetingChange: 'any' })).toBe('Books or cancels a meeting');
@@ -121,6 +124,26 @@ test('only a paid signal needs a limit, of at least one signal', () => {
   expect(limited(hiringTracked, null)).toBe('Enter 1 to 100,000 credits.');
   expect(limited(fundingTracked, 9)).toBe('Enter 10 to 100,000 credits.');
   expect(limited(fundingTracked, 100_001)).toBe('Enter 10 to 100,000 credits.');
+});
+
+test('a round from an amount up needs the amount, and any round needs none', () => {
+  const draft = { ...startSignalDraft('funding_raised', options), listId };
+  const check = (change: Partial<typeof draft>) => checkDraft({ ...draft, ...change });
+  expect(check({}).input?.settings).toEqual({
+    kind: 'funding_raised',
+    sheetId: listId,
+    amountFrom: null,
+  });
+  expect(check({ amountFrom: 5 }).input?.settings).toMatchObject({ amountFrom: null });
+  expect(check({ roundSize: 'from', amountFrom: 5 }).input?.settings).toMatchObject({
+    amountFrom: 5,
+  });
+  for (const amountFrom of [null, 0]) {
+    expect(check({ roundSize: 'from', amountFrom })).toEqual({
+      input: undefined,
+      errors: { amountFrom: 'Enter an amount in US dollars.' },
+    });
+  }
 });
 
 test('a list that fills itself can be watched for jobs, but takes no meetings', () => {

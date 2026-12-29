@@ -20,6 +20,7 @@ export const offeredSignalKinds: readonly SignalKind[] = [
   'page_viewed',
   'form_sent',
   'job_posted',
+  'funding_raised',
   'technology_changed',
 ];
 

@@ -146,6 +146,7 @@ test('offers only the kinds that can be made today', () => {
     'page_viewed',
     'form_sent',
     'job_posted',
+    'funding_raised',
     'technology_changed',
   ]);
   expect(signalKinds).toEqual(expect.arrayContaining([...offeredSignalKinds]));

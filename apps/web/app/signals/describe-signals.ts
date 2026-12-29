@@ -273,7 +273,7 @@ export const signalKindPlaces: Record<
     slug: 'funding',
     icon: 'credits',
     title: signalKindLabels.funding_raised,
-    note: 'Rounds that a second source confirms',
+    note: 'Any round, or from an amount up',
     unit: 'round',
     listUse: 'Swiftwing looks for new rounds of the companies in a list.',
     fromNow: 'It counts from now. Each company is checked once a week.',
