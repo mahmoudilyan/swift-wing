@@ -71,7 +71,8 @@ async function listHits(signalId: string) {
   return rows;
 }
 
-type Answer = TechnologySlug[] | Exclude<SiteCheck['state'], 'live'> | 'fails';
+type Part = { part: TechnologySlug[] };
+type Answer = Part | TechnologySlug[] | Exclude<SiteCheck['state'], 'live'> | 'fails';
 
 async function checkAll(at: Date, answers: Record<string, Answer>) {
   await seedSiteChecks(database, { at });
@@ -83,7 +84,9 @@ async function checkAll(at: Date, answers: Record<string, Answer>) {
     const found =
       typeof answer === 'string'
         ? { state: answer === 'fails' ? ('blocked' as const) : answer, technologies: [] }
-        : { state: 'live' as const, technologies: answer };
+        : 'part' in answer
+          ? { state: 'live' as const, technologies: answer.part, isCut: true }
+          : { state: 'live' as const, technologies: answer };
     await saveSiteCheck(database, {
       ...{ domain, round, at },
       check: answer === 'fails' ? null : { ...found, countryHint: null },
@@ -125,6 +128,25 @@ test('makes one hit when a page starts to use Zid after a check without it', asy
   ]);
   await deliverEvents(database);
   expect(await listEnrollments(database, workflowId)).toHaveLength(1);
+});
+
+test('learns nothing about a missing tool from a page that broke off', async () => {
+  const { signalId } = await openWatch(['noor.example']);
+  const weeks: Answer[] = [{ part: ['salla'] }, ['salla', 'zid']];
+  const broken = { part: ['salla' as const] };
+  for (const [week, answer] of [...weeks, broken, broken, broken, ['zid' as const]].entries()) {
+    await checkAll(after(week * checkEveryMs), { 'noor.example': answer });
+  }
+  expect(await listHits(signalId)).toEqual([]);
+
+  for (const week of [6, 7]) {
+    await checkAll(after(week * checkEveryMs), { 'noor.example': [] });
+  }
+  expect(await listHits(signalId)).toMatchObject([{ change: 'stopped' }]);
+
+  await checkAll(after(14 * checkEveryMs), { 'noor.example': broken });
+  await checkAll(after(15 * checkEveryMs), { 'noor.example': ['zid'] });
+  expect(await listHits(signalId)).toHaveLength(1);
 });
 
 test.each<Answer>(['blocked', 'gone', 'fails'])(

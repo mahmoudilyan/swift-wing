@@ -17,7 +17,7 @@ export function shareSiteChecks({
       return known;
     }
     const answer = await checkSite(domain);
-    if (answer.state !== 'waiting') {
+    if (answer.state !== 'waiting' && answer.isCut !== true) {
       await keepSiteCheck(database, { domain, check: answer });
     }
     return answer;

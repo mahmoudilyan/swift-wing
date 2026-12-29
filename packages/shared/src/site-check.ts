@@ -13,6 +13,7 @@ export type SiteCheck = {
   whatsapp: string | null;
   instagram: string | null;
   checkedAt: Date;
+  isCut?: boolean;
   network?: string;
 };
 

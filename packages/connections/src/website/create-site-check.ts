@@ -99,6 +99,7 @@ export function createSiteCheck({
     }
     const countryHint = findCountryHint(page.text);
     return close('live', technologies, {
+      ...(page.isCut ? { isCut: true } : {}),
       missingTechnologies,
       countryHint,
       ...readContacts(page.text, countryHint),

@@ -142,6 +142,13 @@ test('calls a store gone when its domain, its page or its owner is gone', async 
   });
 });
 
+test('says when a page broke off, for what it shows is not everything', async () => {
+  const large = `<link href="https://cdn.salla.network/a.css">${'x'.repeat(1024 * 1024)}tabby_installment`;
+  expect(await check({ page: large })).toMatchObject({
+    ...{ state: 'live', technologies: ['salla'], isCut: true },
+  });
+});
+
 test('looks at the address with www when the short one does not exist', async () => {
   const hosts: string[] = [];
   const check = createSiteCheck({
