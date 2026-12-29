@@ -1,10 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
+import type { Transaction } from '../src/create-database.ts';
 import {
   findSubscription,
   listDueSubscriptions,
   listMissedSubscriptions,
   listSecrets,
+  lockSignalsInOrder,
   purgeMeetingMessages,
   readSubscription,
   replaceSubscription,
@@ -165,6 +168,28 @@ test.each([false, true])(
     expect((await findSubscription(database, subscriptionId)) === undefined).toBe(isOtherAccount);
   },
 );
+
+test('disconnecting never waits crosswise with a job that saves signals', async () => {
+  const world = await openSignalWorld(database);
+  const { workspaceId } = world;
+  const { connectionId } = await openCalendly(database, workspaceId);
+  const [low = '', high = ''] = [randomUUID(), randomUUID()].toSorted();
+  for (const id of [high, low]) {
+    await world.track({ kind: 'meeting', change: 'any' }, { id });
+  }
+  const lock = (transaction: Transaction, id: string) =>
+    lockSignalsInOrder(transaction, { signalIds: [id], at: start });
+
+  const { closed } = await database.transaction(async (transaction) => {
+    await lock(transaction, low);
+    const closing = startClosing(database, { workspaceId, connectionId, at: start });
+    closing.catch(() => undefined);
+    await waitForLockWaits(database, 1);
+    expect(await lock(transaction, high)).toHaveLength(1);
+    return { closed: closing };
+  });
+  expect(await closed).toBe('closing');
+});
 
 test('disconnecting switches off the meeting signals, and nothing comes in after it', async () => {
   const world = await openSignalWorld(database);
