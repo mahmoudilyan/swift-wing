@@ -14,7 +14,7 @@ Not included: naming a company from an internet address, signals about hiring, f
 
 A marketer opens New list, chooses Companies, picks tools and countries, sees what they get, and pays for what was added.
 
-- [ ] The address `/lists/new?technologies=salla,zid&countries=gulf` opens the page with these choices made. The empty lists page and the New list page lead there with one press.
+- [ ] The address `/lists/new?technologies=salla,zid&countries=gulf` opens the page with these choices made. One press leads there, from the lists page while it is empty and from New list.
 - [ ] Typing `سلة` finds Salla.
 - [ ] Before anything is paid, the page shows how many companies have a known country in the selection, how many have none at the source, up to 10 examples, the price, and how long it takes.
 - [ ] Pressing Create list twice in a row makes one list.
@@ -48,7 +48,7 @@ A marketer chooses what to watch, sees how often it would have happened, and cho
 - [ ] A visitor who sent a form with a work email and opened the page the set number of times makes one signal, one lead and one started workflow, however often and by however many workers the visit is read.
 - [ ] The same company within the rest time makes a signal that is held back, and starts nothing. The same goes for the daily limit, people who asked not to be contacted, the own company and lists that are left out. A lead that was held back does not start the workflows of its list either.
 - [ ] A visit never changes a value of an existing lead. A free mail address never becomes a company.
-- [ ] The first check of a website makes no signal. A tool that appears later makes one signal "started". A tool counts as stopped after two checks without it, at least 2 days apart. A page that did not load, broke off, or asked to slow down makes none.
+- [ ] The first check of a website makes no signal. A tool that appears later makes one signal "started". A tool counts as stopped once two checks miss it and at least 2 days lie between them. A page that did not load, broke off, or asked to slow down makes none.
 - [ ] The preview on the page uses the same rules as the job that records signals.
 - [ ] Making, changing, switching off and deleting a signal changes its workflow in the same transaction. Removing a website switches off its signals and their workflows.
 - [ ] The feed never names a person when only the company is known.
