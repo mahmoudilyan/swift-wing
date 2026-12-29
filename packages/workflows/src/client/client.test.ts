@@ -5,6 +5,7 @@ import { Worker } from '@temporalio/worker';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { connectLazily } from './connect-lazily.ts';
 import { createSignaler } from './create-signaler.ts';
+import { createTemporalPing } from './create-temporal-ping.ts';
 import { createWorkerCheck } from './create-worker-check.ts';
 import { ensureSchedules } from './ensure-schedules.ts';
 import type { Log } from './log.ts';
@@ -124,4 +125,16 @@ test('creates the two schedules once, and leaves a changed one alone', async () 
     action: { workflowId: 'swift-wing-maintenance', args: ['maintenance'] },
   });
   await close();
+});
+
+test('says whether Temporal answers for the namespace', async () => {
+  const known = connect();
+  const missing = connectLazily({ address: environment.address, namespace: 'missing' });
+  const away = connect('127.0.0.1:1');
+
+  await expect(createTemporalPing(known.client)()).resolves.toBeUndefined();
+  await expect(createTemporalPing(missing.client)()).rejects.toThrow();
+  await expect(createTemporalPing(away.client)()).rejects.toThrow();
+
+  await Promise.all([known, missing, away].map(({ close }) => close()));
 });

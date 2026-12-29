@@ -8,6 +8,10 @@ export const connectionSchema = z.object({
   TEMPORAL_NAMESPACE: z.string().min(1).default('default'),
 });
 
+const healthSchema = z.object({
+  HEALTH_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
+});
+
 export function readSettings(environment: NodeJS.ProcessEnv) {
   const { DATABASE_URL, TEMPORAL_ADDRESS, TEMPORAL_NAMESPACE } = parseEnvironment(
     connectionSchema,
@@ -16,6 +20,7 @@ export function readSettings(environment: NodeJS.ProcessEnv) {
   return {
     databaseUrl: DATABASE_URL,
     temporal: { address: TEMPORAL_ADDRESS, namespace: TEMPORAL_NAMESPACE },
+    healthPort: parseEnvironment(healthSchema, environment).HEALTH_PORT,
     dataSource: parseEnvironment(dataSourceEnvironmentSchema, environment),
   };
 }

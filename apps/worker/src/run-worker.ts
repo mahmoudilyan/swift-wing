@@ -1,22 +1,27 @@
 import {
   claimDataSource,
   createDatabase,
+  describeFailure,
   hideRowValues,
+  pingDatabase,
   reportDataSourceProblem,
 } from '@swift-wing/database';
 import type { Database } from '@swift-wing/database';
 import { dataKindRefusals } from '@swift-wing/enrichment';
 import type { DataSourceMode } from '@swift-wing/enrichment';
+import { createReadiness } from '@swift-wing/shared';
 import { collectActivities } from '@swift-wing/workflows';
 import type { CreateAreaActivities, DataSource } from '@swift-wing/workflows';
-import { createSignaler, ensureSchedules } from '@swift-wing/workflows/client';
+import { createSignaler, createTemporalPing, ensureSchedules } from '@swift-wing/workflows/client';
 import type { Log } from '@swift-wing/workflows/client';
 import { Client } from '@temporalio/client';
 import { NativeConnection } from '@temporalio/worker';
+import type { Worker } from '@temporalio/worker';
 import { createCheckSite } from './create-check-site.ts';
 import { createDataSource } from './create-data-source.ts';
 import { createWorkers, runWorkers } from './create-workers.ts';
 import type { readSettings } from './environment.ts';
+import { startHealthServer } from './start-health-server.ts';
 import { watchAccount } from './watch-account.ts';
 import type { ReportProblem } from './watch-account.ts';
 
@@ -55,6 +60,42 @@ function watchDataSource(dataSource: DataSource, reportProblem: ReportProblem): 
     : { ...dataSource, treg: watchAccount(dataSource.treg, reportProblem) };
 }
 
+function areTakingWork(workers: readonly Worker[]) {
+  const stopped = workers.filter((worker) => worker.getState() !== 'RUNNING');
+  return stopped.length === 0
+    ? Promise.resolve()
+    : Promise.reject(new Error(`${stopped.length} of ${workers.length} queues take no work`));
+}
+
+async function answerHealthChecks({
+  client,
+  database,
+  log,
+  port,
+  workers,
+}: {
+  client: Client;
+  database: Database;
+  log: Log;
+  port: number | undefined;
+  workers: readonly Worker[];
+}) {
+  if (port === undefined) {
+    return undefined;
+  }
+  const isReady = createReadiness({
+    checks: {
+      postgres: () => pingDatabase(database),
+      temporal: createTemporalPing(client),
+      queues: () => areTakingWork(workers),
+    },
+    report: (check, error) => {
+      log('error', 'This worker is not ready', { check, reason: describeFailure(error) });
+    },
+  });
+  return startHealthServer({ isReady, port });
+}
+
 async function runOnTemporal(
   database: Database,
   { areas, environment, log, settings }: RunWorkerOptions,
@@ -82,7 +123,13 @@ async function runOnTemporal(
       mode,
       taskQueues: workers.map(({ options }) => options.taskQueue),
     });
-    await runWorkers(workers);
+    const port = settings.healthPort;
+    const health = await answerHealthChecks({ client, database, log, port, workers });
+    try {
+      await runWorkers(workers);
+    } finally {
+      health?.close();
+    }
   } finally {
     await connection.close();
   }

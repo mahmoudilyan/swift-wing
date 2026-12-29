@@ -8,13 +8,19 @@ test('starts with lookups off and a local Temporal', () => {
     databaseUrl: DATABASE_URL,
     temporal: { address: '127.0.0.1:7233', namespace: 'default' },
     dataSource: { mode: 'off' },
+    healthPort: undefined,
   });
+});
+
+test('answers health checks only when it is given a port', () => {
+  expect(readSettings({ DATABASE_URL, HEALTH_PORT: '3002' }).healthPort).toBe(3002);
 });
 
 test.each([
   [{}, 'DATABASE_URL'],
   [{ DATABASE_URL: 'mysql://localhost/swiftwing' }, 'DATABASE_URL'],
   [{ DATABASE_URL, TEMPORAL_ADDRESS: '' }, 'TEMPORAL_ADDRESS'],
+  [{ DATABASE_URL, HEALTH_PORT: '0' }, 'HEALTH_PORT'],
   [{ DATABASE_URL, TREG_MODE: 'live' }, 'TREG_TOKEN is required when TREG_MODE is live.'],
   [
     { DATABASE_URL, TREG_MODE: 'sample', NODE_ENV: 'production' },

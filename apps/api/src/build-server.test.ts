@@ -35,6 +35,17 @@ test('reports that it is healthy without a session', async () => {
   expect(response.json()).toEqual({ status: 'ok' });
 });
 
+test('stays alive but is not ready while Postgres and Temporal are away, without saying why', async () => {
+  const ready = await server.inject({ method: 'GET', url: '/ready' });
+  const alive = await server.inject({ method: 'GET', url: '/health' });
+
+  expect(ready.statusCode).toBe(503);
+  expect(ready.json()).toEqual({ status: 'unavailable' });
+  expect(alive.statusCode).toBe(200);
+  expect(logLines.join('')).toContain('"check":"postgres"');
+  expect(logLines.join('')).toContain('"check":"temporal"');
+});
+
 test('identifies the user of a valid session', async () => {
   const response = await getCurrentUser(createToken());
 

@@ -44,13 +44,16 @@ test('limits what the web server keeps in memory', () => {
 });
 
 test('only the addresses for other websites and services have no session', () => {
-  expect(['/collect', '/signals.js', '/webhooks/stripe'].every(isOutsideSessions)).toBe(true);
+  const outside = ['/collect', '/signals.js', '/webhooks/stripe', '/health', '/ready'];
+  expect(outside.every(isOutsideSessions)).toBe(true);
   const others = [
     '/',
     '/collect/',
     '/collect.data',
     '/Collect',
     '/collections',
+    '/health/',
+    '/ready.data',
     '/signals',
     '/settings',
   ];
