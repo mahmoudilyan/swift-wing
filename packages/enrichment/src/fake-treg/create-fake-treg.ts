@@ -29,6 +29,7 @@ export type FakeTreg = {
   handle: (request: Request) => Promise<Response>;
   calls: readonly FakeTregCall[];
   script: (endpointId: string, answers: readonly ScriptedAnswer[]) => void;
+  interrupt: (answer: ScriptedAnswer | null) => void;
 };
 
 type Call = {
@@ -112,6 +113,7 @@ export function createFakeTreg({
   const store = createIdempotencyStore(now);
   const findSpecialBehaviour = createSpecialDomains();
   let searchTimes: number[] = [];
+  let interruption: ScriptedAnswer | null = null;
 
   function countCall({ endpointId, key, workspaceId }: Call, costMicros: number) {
     calls.push({ endpointId, key, workspaceId, costMicros });
@@ -151,7 +153,7 @@ export function createFakeTreg({
   }
 
   function chooseBehaviour({ endpointId, fingerprint, key, parameters }: Call) {
-    const scripted = scripts.get(endpointId)?.shift();
+    const scripted = interruption ?? scripts.get(endpointId)?.shift();
     if (scripted !== undefined) {
       return scripted;
     }
@@ -280,6 +282,9 @@ export function createFakeTreg({
 
   return {
     calls,
+    interrupt: (answer) => {
+      interruption = answer;
+    },
     script: (endpointId, answers) => {
       if (!isSampleEndpointId(endpointId)) {
         throw new Error(`${endpointId} is not an endpoint of the sample source.`);

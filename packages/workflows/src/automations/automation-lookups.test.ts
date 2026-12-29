@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest';
 import { define, make } from '../../tests/automation-steps.ts';
 import { openAutomations } from '../../tests/open-automations.ts';
 import { createEnrichmentRunActivities } from '../runs/enrichment-run-activities.ts';
-import { createRunSignals } from '../runs/maintain-runs.ts';
+import { createPausedRunRetries, createRunSignals } from '../runs/maintain-runs.ts';
 import { runAutomationTest } from './signal-automations.ts';
 
 const automations = await openAutomations();
@@ -134,6 +134,30 @@ it('waits while credits are spent, and repeats no lookup after they are raised',
     },
     { others: { enrichment: openLookups(fake) } },
   );
+  expect(await listRuns(automation)).toHaveLength(1);
+  expect(findPaidTwice(fake)).toEqual([]);
+  expect((await automation.listEnrollments()).every(({ status }) => status === 'finished')).toBe(
+    true,
+  );
+});
+
+it('goes on by itself after a problem on our side', async () => {
+  const fake = createFakeTreg();
+  fake.interrupt({ kind: 'refusal', status: 402, code: 'insufficient_balance' });
+  const automation = await open([make.find()], 10);
+  await automations.withWorker(
+    async () => {
+      await dispatchTogether(10, automation);
+      await dispatchUntil(async () => (await listRuns(automation))[0]?.status === 'paused');
+      expect((await automation.read()).state).toMatchObject({ kind: 'our_problem' });
+
+      fake.interrupt(null);
+      await createPausedRunRetries(context)();
+      await dispatchUntil(() => isOver(automation));
+    },
+    { others: { enrichment: openLookups(fake) } },
+  );
+  expect((await automation.read()).state).not.toMatchObject({ kind: 'our_problem' });
   expect(await listRuns(automation)).toHaveLength(1);
   expect(findPaidTwice(fake)).toEqual([]);
   expect((await automation.listEnrollments()).every(({ status }) => status === 'finished')).toBe(

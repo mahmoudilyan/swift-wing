@@ -90,6 +90,7 @@ export const runs = pgTable(
     spentMicros: micros().notNull().default(0),
     createdAt: now(),
     finishedAt: instant(),
+    retriedAt: instant(),
   },
   (t) => [
     unique().on(t.sheetId, t.id),

@@ -46,6 +46,17 @@ Postgres holds everything that matters: which leads are left, which lookups were
 - A lookup is sent at most three times within 24 hours. Without an answer it is closed at its full price and counts as spent. At the end of the run one more request tries to get the answer back.
 - A lookup that was sent goes back to the queue only when treg said that this request was refused and no earlier request is unanswered.
 
+A run that was paused because of a problem on our side goes on by itself. The job `retryPausedRuns` looks every minute, and these rules keep a long outage cheap and quiet:
+
+- The next try waits 2 minutes, then twice as long each time, up to 30 minutes. The wait is one row in `data_source`, so all workers share it and a restart does not shorten it. The worker that locks the row gets the turn, the others do nothing.
+- The first try resumes up to 50 runs. Every later one resumes a single run, and the runs take turns.
+- A resumed run sends one lead at a time until it gets an answer. That lead is a lookup the customer ordered anyway, and a refused request is free, so there is no paid test call. When it is refused, the run pauses again.
+- The first answer ends the wait. The run goes on at full speed, and the other runs follow, up to 50 each minute.
+- Only the reasons `service_unavailable`, `provider_unavailable` and `provider_price` are tried again. A run that a person stopped, or that waits for its limit or for credits, is left alone.
+- The email about the pause is sent once per run, however often it is tried.
+
+The lookups of a workflow are such runs too, so its status bar keeps the same promise. `pnpm resume-paused` forgets the wait and resumes every run at once.
+
 With live lookups, two daily jobs compare the spending that treg reports with the saved costs, and the prices in the catalog with the prices at treg. They log an error for each difference and change nothing.
 
 ## Lists of companies

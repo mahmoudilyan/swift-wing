@@ -72,9 +72,11 @@ The worker then makes up people, stores, emails and phone numbers, calls no prov
 
 Without `TREG_TOKEN` and `TREG_MODE`, lookups are off and everything else works.
 
-### Resume runs after a problem with the data provider
+### Runs that pause because of a problem with the data provider
 
-A run pauses by itself when the treg account is out of money or no provider answers. Nothing more is spent until you fix the cause and resume the runs. Build the packages once with `pnpm codegen`, then:
+A run pauses by itself when the treg account is out of money or no provider answers. The worker tries again with growing pauses and one lead at a time, which costs nothing while the problem lasts. After the first answer all runs go on by themselves, at most half an hour after you fixed the cause. [Background work](docs/background-work.md#enrichment-runs) explains how.
+
+To let every such run go on at once, build the packages once with `pnpm codegen`, then:
 
 ```sh
 pnpm resume-paused

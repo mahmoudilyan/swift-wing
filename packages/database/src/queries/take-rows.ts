@@ -15,6 +15,7 @@ import { lockCredits } from './credits.ts';
 import type { Credits } from './credits.ts';
 import { listUsableSteps, readRun } from './run-engine.ts';
 import type { RunReference } from './run-reference.ts';
+import { isWaitingForAnswer } from './run-retries.ts';
 import { lockRun } from './run-status.ts';
 import { usageMonth } from './usage.ts';
 
@@ -278,18 +279,25 @@ async function explainNoRows(
   return { kind: 'blocked', reason, revision };
 }
 
-export function takeRows(database: Database, request: TakeRowsRequest): Promise<TakenRows> {
-  const { at, runId, workspaceId } = request;
+async function limitToOneTry(transaction: Transaction, request: TakeRowsRequest) {
+  return (await isWaitingForAnswer(transaction, request.runId))
+    ? { ...request, limit: Math.max(0, 1 - request.openRowIds.length) }
+    : request;
+}
+
+export function takeRows(database: Database, wanted: TakeRowsRequest): Promise<TakenRows> {
+  const { at, runId, workspaceId } = wanted;
   return database.transaction(async (transaction): Promise<TakenRows> => {
-    if ((await readRun(transaction, request))?.status !== 'running') {
+    if ((await readRun(transaction, wanted))?.status !== 'running') {
       return { kind: 'not_running' };
     }
     const credits = await lockCredits(transaction, { workspaceId, month: usageMonth(at) });
     await lockRun(transaction, runId);
-    const state = await readRun(transaction, request);
+    const state = await readRun(transaction, wanted);
     if (state?.status !== 'running') {
       return { kind: 'not_running' };
     }
+    const request = await limitToOneTry(transaction, wanted);
     const steps = await listUsableSteps(transaction, runId);
     const firstPriceMicros = steps.at(0)?.priceMicros;
     const run = await readRunMoney(transaction, runId);
