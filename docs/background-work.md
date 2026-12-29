@@ -167,24 +167,27 @@ What we pay a data source for a check is our cost and never uses credits of a cu
 - "Title or text" takes two questions, because the search in the text leaves out the title. A post that both find makes one signal.
 - The key of a signal is the company, the title and the week, starting on Monday. So a job in several places or on several boards counts once.
 - A page is as large as the room that is left, plus one post, and at most 100. Its highest price is reserved first.
-- After each page the place is saved. A check that failed goes on there after 10 minutes, for the same period. At our own limit of the day it goes on the next day.
+- After each page the place is saved. A check that failed for free goes on there after 10 minutes, for the same period. At our own limit of the day it goes on the next day.
+- A page we paid for but could not read is asked again after 10 minutes with half as many posts, at most three times in all. Its size counts as posts that were read.
 
 Some posts are never read. This is on purpose, and these are the cases:
 
-- The signal has no more room today or this month. The first post without room is saved as held back, with its reason, and the rest of the period is dropped. Reading it later would cost money for posts that are old by then, and fill the room of the next day too. Companies that come later in the list miss their turn on such a day.
-- 1,000 posts were read for one signal in one period, for example because one company published the same title in hundreds of places. The log then says "A signal matches too many job posts".
+- The signal has no more room today or this month. Nothing more is asked, and the rest of the period is dropped. The first post without room is saved as held back, with its reason, when it was on the last page. Reading it later would cost money for posts that are old by then, and fill the room of the next day too. Companies that come later in the list miss their turn on such a day.
+- A page could not be read three times in a row. The rest of the period is left out for the companies of that question, and the log says "The job posts of some companies could not be read".
+- One post could not be saved, also at the second attempt. The log says "A job post could not be saved".
+- 1,000 posts were paid for one signal in one period, for example because one company published the same title in hundreds of places. The log then says "A signal matches too many job posts".
 - A company rests or is left out. The source is not asked about it, so its posts are not listed as held back.
 - The signal could not be checked for more than a day, because it was at its limit, without credits, or the worker was off. Then only the last 7 days are read.
 
 `checkCareersPages` helps with companies the source does not know.
 
 - The source says for free whether it has posts of a company. Swiftwing asks once, and again after 30 days. A company it knows is never looked up on its own website.
-- For the others, `createCareersReader` in `packages/connections` finds the careers page from the home page once a week. It follows `robots.txt` for each address and uses the address safety and the pace of the website checks. An address outside the company's own domain is read only on a known job board.
+- For the others, `createCareersReader` in `packages/connections` finds the careers page from the home page once a week. It follows `robots.txt` for each address, also for one it is sent to, and uses the address safety and the pace of the website checks. An address outside the company's own domain is read only on a known job board. The company's own page comes first. A job board that the home page links to is read when there are no jobs on it. The websites of the vendors themselves, such as `www.bamboohr.com`, are never taken for a job board.
 - Only links that lead to a job count: a job on a known job board, or an address below the careers page. Headings and plain text never do.
-- Firecrawl reads the page only when we found no jobs on it, for at most $0.002. When the page is not there for Firecrawl either, it is asked again after a week.
+- Firecrawl reads the page only when we found no jobs on it, for at most $0.002. When the page is not there for Firecrawl either, or its answer was paid but cannot be read, it is asked again after a week.
 - `careers_pages` and `careers_posts` hold the result once for all workspaces. They hold only what the page shows everybody.
 - The first look only sets the starting point. A title counts once, when it is new since the look before, and only for signals that were on at that look. Its date is the day it was first seen, and the page gives no place.
-- A look is a new starting point when the last good one is more than 30 days old. The same goes when all titles changed at once and at least 3 are gone or more than 3 are new, because then the website was probably rebuilt.
+- A look is a new starting point when the last good one is more than 30 days old. The same goes when no title is left and at least 3 are gone, or when more than 3 are new and an earlier title is gone or the page has another address, because then the website was probably rebuilt. On the same page, any number of titles count after a look without jobs.
 - Only the title is compared, also for a signal that looks in the text. The form says so.
 
 ### Funding
@@ -192,14 +195,14 @@ Some posts are never read. This is on purpose, and these are the cases:
 `checkFundingNews` looks for headlines, and `confirmFunding` asks a second source whether they are true. News alone never makes a signal. `funding-source-activities.ts` asks both sources through treg: Google News through Crawl4AI, and the financing events of PredictLeads.
 
 - `funding_companies`, `funding_stories` and `funding_rounds` hold everything once for all workspaces. Each company is searched once a week, however many signals watch it.
-- The search uses the names the watching workspaces give the company in their lists, at most the two most common ones, or the first part of its website address when there is none. It asks the English news, and also the Arabic news when the company is in an Arab country by its lists or its address.
+- The search uses up to five names from the lists of the watching workspaces, and always the first part of the website address. The usual name of each workspace comes before all others. Of a name such as "Tamara | تمارا" both are used, and legal forms such as LLC or FZ-LLC are left out. It asks the English news, and then the Arabic news when the company is in an Arab country by its lists or its address.
 - The first search looks back 30 days, so that an old round is known as old. A later one looks back 8 days, or longer after a pause, and at most 30.
 - `isFundingHeadline` in `packages/shared` decides whether a headline says that this company raised money. It is strict on purpose. A company that invests in another, a fund, a rumour or a company with a similar name does not count.
 - Articles within 30 days that name about the same amount, or none, are one story. Another amount is another story.
 - `confirmFunding` asks the second source once for a story, and once more after 3 days when it does not know the round yet. It then gives up. A question that failed for free is repeated after an hour.
 - It does not ask when no signal could take the round, because every signal that watches the company was switched on after the news, wants a larger amount, is at a limit, or lets the company rest. It looks again the next day, until the news is 30 days old.
 - `confirmRound` accepts a round only for the same website address, with a date in the last 90 days that fits the news: at most 30 days before the first article and 14 days after it. When both amounts are known, they may differ by at most 10%. A round without a date counts only when the source found it on the day of the news or later and the amount is the same. It gets the date of the news.
-- One round makes one signal for each tracked signal, also when two stories tell of it. The key is the company and the ID of the round at the source. The time of the signal is that of the first article, so news from before the signal was switched on never counts.
+- One round makes one signal for each tracked signal, also when two stories tell of it. The key is the company and the ID of the round at the source. The time of the signal is that of the first article about the round, so news from before the signal was switched on never counts. An earlier story of the last 30 days belongs to the round too, unless it names another amount or led to another round.
 - Amounts in the Gulf currencies and the Jordanian dinar are converted at their fixed rates. An amount in any other currency is treated as not known in the headline. The amount people see always comes from the second source, in US dollars. A signal "from an amount up" leaves out rounds without a known amount.
 - A search in the news costs us $0.00014 when it finds anything, and nothing otherwise. A question to the second source costs $0.04, also when it knows nothing. Both count against `SIGNAL_DAILY_LIMIT_MICROS`, and at the limit both go on the next day. The customer pays only the 10 credits of a signal that arrives.
 - In the sample mode, each sample company raises money about every 200 days.

@@ -191,7 +191,7 @@ Under New list, Companies, people choose tools and countries, for example every 
 - The treg account pays for every company the search returns, also for those that are left out: $0.012 for a page and $0.0012 for each of up to 100 companies on it. A search gives up when too little of what it reads can be added. Counting before a list is made is paid by you too. Answers are shared for 24 hours, and a workspace can start 60 new counts a day.
 - The country is often unknown at the source. The page shows both numbers, and a country is written only when the source, a phone number, the domain or the website says so.
 - The worker visits the stores of one platform one after another, `STORE_PACE_SECONDS` apart, so 1,000 stores on one platform take about 40 minutes. When a platform asks to slow down, the list waits, says so, and goes on by itself. It gives up after 24 hours.
-- The worker follows `robots.txt`, also on careers pages, never opens addresses in private networks, and calls itself `SwiftwingBot/1.0` with your `APP_URL`, so that website owners can reach you. It needs access to the internet on ports 80 and 443.
+- The worker follows `robots.txt`, also on careers pages and after a redirect, never opens addresses in private networks, and calls itself `SwiftwingBot/1.0` with your `APP_URL`, so that website owners can reach you. It needs access to the internet on ports 80 and 443.
 
 A check is kept for 7 days and shared by all workspaces, because it holds only what the website shows everybody.
 
