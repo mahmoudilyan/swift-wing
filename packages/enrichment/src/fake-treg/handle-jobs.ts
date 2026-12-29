@@ -45,7 +45,7 @@ function buildJob(domain: string, day: number) {
       location_raw: company.country,
       locations: [{ city: null, region: null, country: company.country }],
       date_posted: savedAt.toISOString().slice(0, 10),
-      first_ingested: savedAt.toISOString(),
+      first_ingested: savedAt.toISOString().replace('Z', '000'),
       job_board: 'Sample board',
       company_name: company.name,
       company_link: domain,
@@ -62,7 +62,7 @@ function listJobs({ company_domains, ingested_after, ingested_before }: Search) 
   return Array.from({ length: Math.max(days, 0) }, (_, index) => firstDay + index)
     .flatMap((day) => company_domains.flatMap((domain) => buildJob(domain, day)))
     .filter(({ first_ingested }) => {
-      const savedAt = Date.parse(first_ingested);
+      const savedAt = Date.parse(`${first_ingested}Z`);
       return savedAt >= from && savedAt < to;
     })
     .toSorted((left, right) => left.first_ingested.localeCompare(right.first_ingested));

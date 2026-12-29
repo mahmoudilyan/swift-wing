@@ -1,4 +1,4 @@
-import { foldJobWords, readDomain, readHtmlText } from '@swift-wing/shared';
+import { foldJobWords, readDomain, readHtmlText, remotePlace } from '@swift-wing/shared';
 import { z } from 'zod';
 import { mostJobCompanies } from '../job-query.ts';
 import type { JobPost, JobPostPage, JobPostQuery } from '../job-query.ts';
@@ -8,6 +8,12 @@ import type { AnswerReading, CallReader } from './outcomes.ts';
 export const jobSearchId = 'hirebase.jobs.new';
 export const jobCountId = 'hirebase.jobs.search.count';
 
+const remoteMark = 'TELECOMMUTE';
+
+const instantInUtc = z.iso
+  .datetime({ offset: true, local: true })
+  .transform((time) => new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(time) ? time : `${time}Z`))
+  .pipe(z.date().min(new Date(1)));
 const text = z.string().nullish().catch(null);
 const texts = z.array(z.string()).nullish().catch(null);
 const jobSchema = z.object({
@@ -15,7 +21,7 @@ const jobSchema = z.object({
   job_title: z.string(),
   application_link: z.url({ protocol: /^https?$/, normalize: true }),
   company_link: z.string(),
-  first_ingested: z.coerce.date().min(new Date(1)),
+  first_ingested: instantInUtc,
   date_posted: z.iso.date().nullish().catch(null),
   location_raw: text,
   locations: z
@@ -38,14 +44,14 @@ const pageSchema = z.object({
 const countSchema = z.object({ cost: z.number().int().min(0) });
 
 function readPlace({ location_raw, locations }: Job) {
-  const given = cleanText(location_raw);
+  const parts = cleanText(location_raw).split(/\s*;\s*/);
+  const places = parts.filter((part) => part !== '' && part !== remoteMark);
+  if (places.length > 0) {
+    return places.join('; ');
+  }
   const [first] = locations ?? [];
-  return given === ''
-    ? [first?.city, first?.country]
-        .map(cleanText)
-        .filter((part) => part !== '')
-        .join(', ')
-    : given;
+  const known = [first?.city, first?.country].map(cleanText).filter((part) => part !== '');
+  return known.join(', ') || (parts.includes(remoteMark) ? remotePlace : '');
 }
 
 function readText({ benefits, description, skills, technologies }: Job) {

@@ -198,6 +198,7 @@ What we pay a data source for a check is our cost and never uses credits of a cu
 `checkJobPosts` asks the job source once a day for each signal. `findNewJobPosts` in `job-source-activities.ts` answers which new posts these companies have in this period, whoever the provider is. Today it is Hirebase, through treg.
 
 - A period ends two hours ago, because a new post needs up to 90 minutes until it can be found. The next period starts where the last one ended.
+- The source gives the times of its posts without a time zone. We take them as UTC, as we ask for them in UTC. Its documentation does not say so.
 - One question names 1 to 100 companies. A question without companies matches every post there is, so `describeJobSearch` refuses it with an error before anything is sent.
 - Titles and words are asked in quotes, so the provider never loosens them. If it says that it did anyway, nothing of the answer counts. Our own check of the company, the date and the words decides, and only whole words count.
 - "Title or text" takes two questions, because the search in the text leaves out the title. A post that both find makes one signal.

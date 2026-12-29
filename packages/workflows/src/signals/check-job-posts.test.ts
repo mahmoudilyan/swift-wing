@@ -130,7 +130,7 @@ test('one post that cannot be saved does not hold back the others', async () => 
   const worker = openHiringWorker(database);
   const listHits = await worker.watch({ domains: ['noor.example'] });
   worker.answerJobs([
-    worker.job(3 * hourMs, { first_ingested: '+200000-01-01T00:00:00.000Z' }),
+    worker.job(3 * hourMs, { first_ingested: '9999-12-31T23:59:59-14:00' }),
     worker.job(3 * hourMs, { job_title: 'Buyer &#xD800;' }),
   ]);
   await worker.checkAfter(dayMs);
@@ -231,7 +231,7 @@ test('drops a company that began to rest, and never asks about no company', asyn
     ['noor.example', 'oud.example'],
     ['oud.example'],
   ]);
-  expect(questions[1]?.['ingested_after']).toBe(worker.job(3 * hourMs).first_ingested);
+  expect(questions[1]?.['ingested_after']).toBe(worker.dateAfter(3 * hourMs).toISOString());
   expect(questions[1]).not.toHaveProperty('cursor');
 });
 

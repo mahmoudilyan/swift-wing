@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import {
   createSampleCareersReader,
   sampleCompanies,
@@ -29,7 +29,7 @@ const job = {
   location_raw: 'Riyadh, Saudi Arabia',
   locations: [{ city: 'Riyadh', region: null, country: 'Saudi Arabia' }],
   date_posted: '2026-12-26',
-  first_ingested: '2026-12-26T09:00:00Z',
+  first_ingested: '2026-12-26T09:00:00.978000',
   company_name: 'Noor',
   company_link: 'https://www.noor.example/about',
   description: '<p>Lead sales &amp; marketing</p>',
@@ -39,6 +39,10 @@ const job = {
 function answerWith(body: object, costMicros = 0) {
   return { kind: 'provider' as const, status: 200, costMicros, body };
 }
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 test('asks for the posts of the companies in the period, at the highest price of a page', async () => {
   const { client, requests } = openTestClient();
@@ -112,7 +116,7 @@ test('reads the facts of a post and drops what is not a post', async () => {
     link: 'https://jobs.example/1',
     place: 'Riyadh, Saudi Arabia',
     publishedOn: '2026-12-26',
-    savedAt: new Date('2026-12-26T09:00:00Z'),
+    savedAt: new Date('2026-12-26T09:00:00.978Z'),
     companyDomain: 'noor.example',
   };
   expect(readFound(outcome)).toEqual({
@@ -124,6 +128,32 @@ test('reads the facts of a post and drops what is not a post', async () => {
     cursor: 'next',
     paidPosts: 8,
   });
+});
+
+test.each([
+  ['2026-12-26T09:00:00.978000', 'America/New_York'],
+  ['2026-12-26T09:00:00.978000', 'Asia/Riyadh'],
+  ['2026-12-26T09:00:00.978Z', 'America/New_York'],
+  ['2026-12-26T12:00:00.978+03:00', 'America/New_York'],
+])('reads the time %s the same on a computer in %s', async (first_ingested, zone) => {
+  vi.stubEnv('TZ', zone);
+  expect(new Date().getTimezoneOffset()).not.toBe(0);
+  const { client, treg } = openTestClient();
+  treg.script(search, [answerWith({ jobs: [{ ...job, first_ingested }] }, 1750)]);
+  const [post] = readFound(await client.findJobPosts(request)).posts;
+  expect(post?.savedAt).toEqual(new Date('2026-12-26T09:00:00.978Z'));
+});
+
+test.each([
+  ['TELECOMMUTE; Amman, Amman Governorate, Jordan', [], 'Amman, Amman Governorate, Jordan'],
+  ['Riyadh; Jeddah', [], 'Riyadh; Jeddah'],
+  ['TELECOMMUTE', [{ city: 'Amman', country: 'Jordan' }], 'Amman, Jordan'],
+  ['TELECOMMUTE', [], 'Remote'],
+  ['', [], ''],
+])('reads the place "%s"', async (location_raw, locations, place) => {
+  const { client, treg } = openTestClient();
+  treg.script(search, [answerWith({ jobs: [{ ...job, location_raw, locations }] }, 1750)]);
+  expect(readFound(await client.findJobPosts(request)).posts).toMatchObject([{ place }]);
 });
 
 test.each(['title_fallback', 'keyword_fallback'])(

@@ -1,3 +1,4 @@
+import { remotePlace } from './job-posts.ts';
 import { findTechnology } from './technology-catalog.ts';
 import type {
   SignalActionType,
@@ -91,9 +92,15 @@ function describeOtherPages(pages = 1) {
   return pages === 2 ? ' and 1 more page' : ` and ${String(pages - 1)} more pages`;
 }
 
+function describeJobPlace(place: string) {
+  if (place === '') {
+    return '';
+  }
+  return place === remotePlace ? ', remote' : ` in ${keepDirection(place)}`;
+}
+
 function describeJob({ place, title }: Facts<'job_posted'>) {
-  const where = place === '' ? '' : ` in ${keepDirection(place)}`;
-  return `Posted a job, ${keepDirection(title)}${where}`;
+  return `Posted a job, ${keepDirection(title)}${describeJobPlace(place)}`;
 }
 
 export function formatDollars(amount: number) {
