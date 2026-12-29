@@ -47,21 +47,27 @@ type Shown = {
   tracked?: TrackedSignals;
   detail?: SignalHitDetail;
   address?: string;
+  isFeedSlow?: boolean;
 };
 
 async function show({
   address = '/signals',
   detail = createDetail(),
   feed = createFeed(),
+  isFeedSlow = false,
   tracked = createTrackedList(),
   ways = null,
 }: Shown = {}) {
-  const loadFeed = vi.fn(({ request }: { request: Request }) => ({
-    feed,
-    ways,
-    loadedAt: exampleNow,
-    view: readSignalView(new URL(request.url).searchParams),
-  }));
+  const loadFeed = vi.fn(({ request }: { request: Request }) =>
+    isFeedSlow
+      ? new Promise<never>(() => undefined)
+      : {
+          feed,
+          ways,
+          loadedAt: exampleNow,
+          view: readSignalView(new URL(request.url).searchParams),
+        },
+  );
   showPage(
     [
       {
@@ -328,7 +334,12 @@ test('what was just done is said once and can be hidden', async () => {
 });
 
 test('going back to what happened shows its shape while it loads', async () => {
-  await show({ address: '/signals/tracked' });
+  await show({ address: '/signals/tracked', isFeedSlow: true });
   fireEvent.click(screen.getByRole('radio', { name: 'What happened' }));
-  expect(await screen.findByRole('region', { name: 'Signals' })).toBeDefined();
+  expect(await screen.findByText('Loading signals')).toBeDefined();
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'What happened' }).checked).toBe(true);
+  expect(
+    screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search companies' }).disabled,
+  ).toBe(true);
+  expect(screen.queryByText(/in use$/)).toBeNull();
 });
