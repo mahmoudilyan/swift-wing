@@ -6,12 +6,14 @@ import { answer, refuse, refuseParameters } from './answers.ts';
 import type { ProviderAnswer, ScriptedAnswer } from './answers.ts';
 import {
   acceptsRequest,
+  isFundingSourceId,
   isSampleEndpointId,
   isSignalSourceId,
   readSamplePrice,
 } from './endpoints.ts';
 import type { Parameters, SampleEndpointId } from './endpoints.ts';
 import { answerCompanySearch, readCompanySearchPrice } from './handle-company-search.ts';
+import { answerFunding } from './handle-funding.ts';
 import { answerJobs, readJobSearchPrice } from './handle-jobs.ts';
 import { answerCompany, answerEmailCheck, answerPerson } from './handle-lookup.ts';
 import { answerSearch } from './handle-search.ts';
@@ -93,6 +95,9 @@ function answerNormally(
 ): ProviderAnswer | null {
   if (isSignalSourceId(endpointId)) {
     return answerJobs(endpointId, parameters);
+  }
+  if (isFundingSourceId(endpointId)) {
+    return answerFunding(endpointId, parameters, now);
   }
   switch (endpointId) {
     case companySearchId:

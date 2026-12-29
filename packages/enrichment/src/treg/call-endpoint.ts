@@ -14,6 +14,7 @@ export type EndpointCall<Value> = TregParameters & {
   maximumMicros: number;
   timeoutMs: number;
   isBackground: boolean;
+  isFresh?: boolean;
   reader: CallReader<Value>;
 };
 

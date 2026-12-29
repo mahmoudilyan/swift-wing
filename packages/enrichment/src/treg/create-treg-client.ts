@@ -1,7 +1,10 @@
 import { readDomain, readEmail } from '@swift-wing/shared';
+import type { FundingEvent, NewsArticle } from '@swift-wing/shared';
 import { readCompanyPagePrice } from '../company-query.ts';
 import type { CompanyPage } from '../company-query.ts';
 import type { CompanyFilters } from '../company-query.ts';
+import { newsPriceMicros, roundsPriceMicros } from '../funding-query.ts';
+import type { NewsQuery } from '../funding-query.ts';
 import { readJobPagePrice, webPagePriceMicros } from '../job-query.ts';
 import type { JobPostPage, JobPostQuery } from '../job-query.ts';
 import type { PeopleFilters } from '../people-query.ts';
@@ -11,6 +14,8 @@ import type { EnrichmentInputs } from '../usable-inputs.ts';
 import { lookupAdapters } from './adapters/index.ts';
 import { callEndpoint } from './call-endpoint.ts';
 import { companySearchId, createCompanyReader, describeCompanyTask } from './company-search.ts';
+import { createEventsReader, describeEventsQuery, fundingEventsId } from './funding-events.ts';
+import { describeNewsSearch, newsReader, newsSearchId } from './funding-news.ts';
 import {
   describeJobCount,
   describeJobSearch,
@@ -65,6 +70,8 @@ export type CompanySearchRequest = {
 };
 export type JobPostRequest = JobPostQuery & { idempotencyKey: string };
 export type WebPageRequest = { url: string; idempotencyKey: string };
+export type NewsRequest = NewsQuery & { idempotencyKey: string };
+export type FundingEventsRequest = { companyDomain: string; idempotencyKey: string };
 export type CountRequest = { workspaceId: string; filters: PeopleFilters };
 export type RecoverCallRequest = {
   tregCallId: string;
@@ -85,6 +92,8 @@ export type TregClient = {
   findJobPosts: (request: JobPostRequest) => Promise<TregOutcome<JobPostPage>>;
   countJobPosts: (companyDomain: string) => Promise<TregOutcome<number>>;
   readWebPage: (request: WebPageRequest) => Promise<TregOutcome<string>>;
+  searchFundingNews: (request: NewsRequest) => Promise<TregOutcome<NewsArticle[]>>;
+  findFundingEvents: (request: FundingEventsRequest) => Promise<TregOutcome<FundingEvent[]>>;
   recoverCall: (request: RecoverCallRequest) => Promise<TregOutcome<FoundValue>>;
   readSpendByWorkspace: (day: string) => Promise<SpendReport | null>;
   readPrice: (endpointId: string) => Promise<PriceReading>;
@@ -301,7 +310,34 @@ export function createTregClient(settings: TregSettings): TregClient {
         maximumMicros: webPagePriceMicros,
         timeoutMs: searchTimeoutMs,
         isBackground: true,
+        isFresh: true,
         reader: webPageReader,
+      }),
+    searchFundingNews: async ({ idempotencyKey, ...query }) =>
+      callEndpoint(settings, gate, {
+        endpointId: newsSearchId,
+        method: 'POST',
+        parameters: describeNewsSearch(query),
+        workspaceId: signalChecksTag,
+        idempotencyKey,
+        maximumMicros: newsPriceMicros,
+        timeoutMs: otherTimeoutMs,
+        isBackground: true,
+        isFresh: true,
+        reader: newsReader,
+      }),
+    findFundingEvents: async ({ companyDomain, idempotencyKey }) =>
+      callEndpoint(settings, gate, {
+        endpointId: fundingEventsId,
+        method: 'GET',
+        parameters: describeEventsQuery(companyDomain),
+        workspaceId: signalChecksTag,
+        idempotencyKey,
+        maximumMicros: roundsPriceMicros,
+        timeoutMs: otherTimeoutMs,
+        isBackground: true,
+        isFresh: true,
+        reader: createEventsReader(companyDomain),
       }),
     recoverCall: ({ endpointId, inputs, tregCallId }) =>
       recoverAnswer(settings, {

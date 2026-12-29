@@ -1,7 +1,10 @@
 import { isLookupEndpointId, readListPriceMicros } from '../provider-catalog.ts';
 import type { LookupEndpointId } from '../provider-catalog.ts';
+import { newsPriceMicros, roundsPriceMicros } from '../funding-query.ts';
 import { webPagePriceMicros } from '../job-query.ts';
 import { companySearchId } from '../treg/company-search.ts';
+import { fundingEventsId } from '../treg/funding-events.ts';
+import { newsSearchId } from '../treg/funding-news.ts';
 import { jobCountId, jobSearchId } from '../treg/job-posts.ts';
 import { pageReaderId } from '../treg/web-page.ts';
 
@@ -9,8 +12,14 @@ export type EmailCheckId =
   'millionphones.people.email.verify' | 'millionverifier.people.email.verify';
 export type SearchId = 'dropleads.people.search' | 'dropleads.people.search.count';
 export type SignalSourceId = typeof jobSearchId | typeof jobCountId | typeof pageReaderId;
+export type FundingSourceId = typeof newsSearchId | typeof fundingEventsId;
 export type SampleEndpointId =
-  LookupEndpointId | EmailCheckId | SearchId | SignalSourceId | typeof companySearchId;
+  | LookupEndpointId
+  | EmailCheckId
+  | SearchId
+  | SignalSourceId
+  | FundingSourceId
+  | typeof companySearchId;
 export type Parameters = Readonly<Record<string, unknown>>;
 
 type Endpoint = {
@@ -71,6 +80,8 @@ const endpoints: Readonly<Record<SampleEndpointId, Endpoint>> = {
   },
   [jobCountId]: { method: 'POST', accepts: [['company_domains', 'limit']] },
   [pageReaderId]: { method: 'POST', accepts: [['url', 'formats', 'onlyMainContent']] },
+  [newsSearchId]: { method: 'POST', accepts: [['query', 'country', 'lang', 'limit']] },
+  [fundingEventsId]: { method: 'GET', accepts: [['company_id_or_domain', 'limit']] },
 };
 
 const otherPrices: Readonly<Partial<Record<string, number>>> = {
@@ -79,10 +90,16 @@ const otherPrices: Readonly<Partial<Record<string, number>>> = {
   [companySearchId]: 12_000,
   [jobSearchId]: 1750,
   [pageReaderId]: webPagePriceMicros,
+  [newsSearchId]: newsPriceMicros,
+  [fundingEventsId]: roundsPriceMicros,
 };
 
 export function isSignalSourceId(value: string): value is SignalSourceId {
   return value === jobSearchId || value === jobCountId || value === pageReaderId;
+}
+
+export function isFundingSourceId(value: string): value is FundingSourceId {
+  return value === newsSearchId || value === fundingEventsId;
 }
 
 export function isSampleEndpointId(value: string): value is SampleEndpointId {
