@@ -84,9 +84,6 @@ type GroupProps = Pick<SignalOptions, 'kinds'> & {
 
 function ChoiceGroup({ id, kinds, text, title, watches }: GroupProps) {
   const shown = shownSignalKinds.filter((kind) => signalWatches[kind] === watches);
-  if (shown.length === 0) {
-    return null;
-  }
   return (
     <section aria-labelledby={id} className={classes['choiceGroup']}>
       <div>
