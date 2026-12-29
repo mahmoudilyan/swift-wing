@@ -1,0 +1,90 @@
+import "design/components/search-field.elyx" as fields
+import "design/components/empty-state.elyx" as empties
+import "design/assets/icons/webhook.svg" as webhookIcon
+import "design/screens/integrations.elyx" as screens
+
+// The search finds nothing, which is the moment to say what works instead.
+export integrationsNoMatch = frame : screens.integrations {
+  doc: "Integrations when the search finds nothing. A webhook reaches almost any tool, so that comes first. Asking for it sends the name along, so there is nothing to fill in.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    overrides: [insert(noTool, after = screens.integrations.main.pages)],
+
+    pages {
+      border[0].visible: .true
+    }
+
+    ownPart {
+      display: .none
+    }
+
+    adPart {
+      display: .none
+    }
+
+    leadPart {
+      display: .none
+    }
+
+    signalPart {
+      display: .none
+    }
+
+    signedOut {
+      display: .none
+    }
+
+    titleBar {
+      pageActions {
+        @with-variant(fields.filledSearchField)
+        searchTools {
+          placeholder {
+            width: 208px,
+            contents: "pipedrive"
+          }
+        }
+      }
+    }
+  }
+
+  noTool = frame {
+    width: 1232px,
+    height: 792px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: noToolWords,
+
+    noToolWords = frame : empties.emptyState {
+      emptyActions {
+        secondAction {
+          buttonIcon {
+            display: .none
+          }
+
+          buttonLabel {
+            contents: "Ask for pipedrive"
+          }
+        }
+
+        firstAction {
+          buttonIcon {
+            contents: webhookIcon
+          }
+
+          buttonLabel {
+            contents: "Set up a webhook"
+          }
+        }
+      }
+
+      emptyTitle {
+        contents: "No pipedrive here yet"
+      }
+
+      emptyText {
+        contents: "A webhook can send it every lead and signal today. If you ask for it, an email tells you when it is here."
+      }
+    }
+  }
+}

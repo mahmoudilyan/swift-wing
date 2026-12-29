@@ -1,0 +1,198 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/segmented.elyx" as segments
+import "design/components/toolbar-button.elyx" as buttons
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/components/signal-row.elyx" as rows
+import "design/assets/icons/website.svg" as siteIcon
+import "design/blocks/page-bar.elyx" as bars
+import "design/components/search-field.elyx" as fields
+
+// Signals for the moment before its rows arrive.
+export signalsLoading = frame {
+  doc: "Signals while it loads, when that takes longer than half a second. The header and the actions are in place, so nothing jumps when the rows arrive.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.signalsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, viewLine, signalTable],
+
+    titleBar = frame : bars.pageBar {
+      pagePlace {
+        pageCount {
+          display: .none
+        }
+
+        pageTitle {
+          contents: "Signals"
+        }
+      }
+
+      pageActions {
+        secondAction {
+          buttonIcon {
+            contents: siteIcon
+          }
+
+          buttonLabel {
+            contents: "Website script"
+          }
+        }
+
+        mainAction {
+          buttonLabel {
+            contents: "New signal"
+          }
+        }
+      }
+    }
+
+    viewLine = frame : bars.viewBar {
+      viewNote {
+        display: .none
+      }
+
+      viewControls {
+        overrides: [insert(viewChoice, after = .nil)],
+
+        @with-variant(buttons.disabledQuietButton)
+        filterButton {}
+
+        @with-variant(fields.disabledSearchField)
+        search {
+          placeholder {
+            contents: "Search companies"
+          }
+        }
+      }
+
+      viewChoice = frame : segments.segmentedControl {
+        firstSegment {
+          segmentLabel {
+            contents: "What happened"
+          }
+        }
+
+        secondSegment {
+          segmentLabel {
+            contents: "What you track"
+          }
+        }
+      }
+    }
+
+    signalTable = frame {
+      width: 100%,
+      height: 792px,
+      layout: {stack: {direction: .column}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [header, line1, line2, line3, line4, line5, line6, line7, line8],
+
+      header = frame : rows.signalHeader {}
+
+      line1 = frame : rows.loadingSignalRow {}
+
+      line2 = frame : rows.loadingSignalRow {
+        companyBar {
+          loadingBar {
+            width: 88px
+          }
+        }
+
+        eventBar {
+          loadingBar {
+            width: 168px
+          }
+        }
+      }
+
+      line3 = frame : rows.loadingSignalRow {
+        companyBar {
+          loadingBar {
+            width: 108px
+          }
+        }
+
+        actionBar {
+          loadingBar {
+            width: 132px
+          }
+        }
+      }
+
+      line4 = frame : rows.loadingSignalRow {
+        eventBar {
+          loadingBar {
+            width: 236px
+          }
+        }
+
+        sourceBar {
+          loadingBar {
+            width: 112px
+          }
+        }
+      }
+
+      line5 = frame : rows.loadingSignalRow {
+        companyBar {
+          loadingBar {
+            width: 96px
+          }
+        }
+      }
+
+      line6 = frame : rows.loadingSignalRow {
+        eventBar {
+          loadingBar {
+            width: 180px
+          }
+        }
+
+        actionBar {
+          loadingBar {
+            width: 208px
+          }
+        }
+      }
+
+      line7 = frame : rows.loadingSignalRow {
+        companyBar {
+          loadingBar {
+            width: 136px
+          }
+        }
+
+        sourceBar {
+          loadingBar {
+            width: 64px
+          }
+        }
+      }
+
+      line8 = frame : rows.loadingSignalRow {
+        eventBar {
+          loadingBar {
+            width: 152px
+          }
+        }
+
+        actionBar {
+          loadingBar {
+            width: 156px
+          }
+        }
+      }
+    }
+  }
+}

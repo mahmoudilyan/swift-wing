@@ -1,0 +1,46 @@
+import "design/components/notice.elyx" as notices
+import "design/components/platform-row.elyx" as platforms
+import "design/screens/integrations.elyx" as screens
+
+// Somebody signed in to Slack again, and what waited went out.
+export integrationsSlackBack = frame : screens.integrations {
+  doc: "Integrations after signing in to Slack again. The notice turns into the answer to the question everybody has next: what happened to the messages that waited.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    leadPart {
+      settingFields {
+        @with-variant(platforms.connectedPlatformRow)
+        slackRow {
+          platformBody {
+            platformNames {
+              platformNote {
+                contents: "Used by 1 workflow and 1 signal"
+              }
+            }
+          }
+        }
+      }
+    }
+
+    @with-variant(notices.doneNotice)
+    signedOut {
+      noticeAction {
+        buttonLabel {
+          contents: "Hide this"
+        }
+      }
+
+      noticeWords {
+        noticeText {
+          contents: "The 4 messages that waited are posted now."
+        }
+
+        noticeTitle {
+          contents: "Slack is back"
+        }
+      }
+    }
+  }
+}

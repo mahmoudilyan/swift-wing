@@ -1,0 +1,198 @@
+import "design/components/table-cell.elyx" as cells
+import "design/assets/icons/signals.svg" as signalsIcon
+import "design/screens/leads-table.elyx" as leads
+
+// The same list, with what its companies have done lately where the phone was.
+export leadsSignals = frame : leads.leadsTable {
+  doc: "Leads table with the Latest signal column, which every list can show. It costs nothing, because the signals were paid for when they came in. It can be filtered and sorted like any other, so a list can put the companies on your website now at the top. Pressing a value opens the signal.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    sheet {
+      sheetGrid {
+        row22 {
+          @with-variant(cells.notRunCell)
+          phone {}
+        }
+
+        row21 {
+          @with-variant(cells.notRunCell)
+          phone {}
+        }
+
+        row20 {
+          @with-variant(cells.notRunCell)
+          phone {}
+        }
+
+        row19 {
+          @with-variant(cells.notRunCell)
+          phone {}
+        }
+
+        row18 {
+          @with-variant(cells.notRunCell)
+          phone {}
+        }
+
+        row17 {
+          @with-variant(cells.notRunCell)
+          phone {}
+        }
+
+        row16 {
+          @with-variant(cells.enrichedCell)
+          phone {
+            foundValue {
+              contents: "Changed job, yesterday"
+            }
+          }
+        }
+
+        row15 {
+          @with-variant(cells.enrichedCell)
+          phone {
+            foundValue {
+              contents: "Viewed pricing, 22 Dec"
+            }
+          }
+        }
+
+        row14 {
+          @with-variant(cells.enrichedCell)
+          phone {
+            foundValue {
+              contents: "Raised $40 million, yesterday"
+            }
+          }
+        }
+
+        row13 {
+          phone {
+            foundValue {
+              contents: "Hiring for automation, today"
+            }
+          }
+        }
+
+        row12 {
+          phone {
+            foundValue {
+              contents: "Opened your link, yesterday"
+            }
+          }
+        }
+
+        row11 {
+          @with-variant(cells.enrichedCell)
+          phone {
+            foundValue {
+              contents: "Asked for a demo, today"
+            }
+          }
+        }
+
+        row10 {
+          @with-variant(cells.notRunCell)
+          phone {}
+        }
+
+        row9 {
+          @with-variant(cells.selectedEnrichedCell)
+          phone {
+            foundValue {
+              contents: "On the site now",
+              font-style: "Medium"
+            }
+          }
+        }
+
+        row8 {
+          phone {
+            foundValue {
+              contents: "Viewed pricing, 9 min ago"
+            }
+          }
+        }
+
+        row7 {
+          phone {
+            foundValue {
+              contents: "Viewed pricing, yesterday"
+            }
+          }
+        }
+
+        row6 {
+          phone {
+            foundValue {
+              contents: "Viewed pricing, today"
+            }
+          }
+        }
+
+        row5 {
+          phone {
+            foundValue {
+              contents: "Viewed pricing, today"
+            }
+          }
+        }
+
+        row4 {
+          phone {
+            foundValue {
+              contents: "Got promoted, today"
+            }
+          }
+        }
+
+        row3 {
+          @with-variant(cells.notRunCell)
+          phone {}
+        }
+
+        row2 {
+          @with-variant(cells.notRunCell)
+          phone {}
+        }
+
+        row1 {
+          @with-variant(cells.notRunCell)
+          phone {}
+        }
+
+        header {
+          phoneHeader {
+            columnTitle {
+              columnIcon {
+                contents: signalsIcon
+              }
+
+              columnName {
+                contents: "Latest signal"
+              }
+            }
+
+            columnProgress {
+              contents: "41 of 120"
+            }
+          }
+        }
+      }
+    }
+
+    toolbar {
+      actionLine {
+        listActions {
+          addEnrichment {
+            buttonLabel {
+              contents: "Add column"
+            }
+          }
+        }
+      }
+    }
+  }
+}

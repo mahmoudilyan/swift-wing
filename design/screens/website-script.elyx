@@ -1,0 +1,439 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/select-field.elyx" as selects
+import "design/components/choice-row.elyx" as choices
+import "design/components/chip.elyx" as chips
+import "design/components/segmented.elyx" as segments
+import "design/components/amount-field.elyx" as amounts
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/plus.svg" as plusIcon
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/components/meter.elyx" as meters
+import "design/blocks/settings-tabs.elyx" as parts
+import "design/components/code-block.elyx" as codes
+import "design/components/check-row.elyx" as checks
+import "design/blocks/page-bar.elyx" as bars
+
+// The line of code that tells Swiftwing who visits the website, once it works.
+export websiteScript = frame {
+  doc: "Settings, Website script. A site counts as live because visits come in, not because the code was found, so the last visit stands beside its name. What the script sees, who it leaves alone and what it may cost are all on this page, because the person who has to approve it asks all three.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.settingsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [
+      titleBar,
+      pages,
+      sitePart,
+      codePart,
+      seesPart,
+      alonePart,
+      costPart
+    ],
+
+    titleBar = frame : bars.pageBar {
+      pagePlace {
+        pageCount {
+          display: .none
+        }
+
+        pageTitle {
+          contents: "Settings"
+        }
+      }
+
+      pageActions {
+        secondAction {
+          display: .none
+        }
+
+        mainAction {
+          buttonIcon {
+            display: .none
+          }
+
+          buttonLabel {
+            contents: "Save changes"
+          }
+        }
+      }
+    }
+
+    pages = frame : parts.scriptTabs {}
+
+    sitePart = frame : parts.settingPart {
+      settingFields {
+        width: 720px,
+        layout.stack.item-gap: 0,
+        overrides: [
+          insert(mainSite, after = .nil),
+          insert(docsSite, after = mainSite),
+          insert(addSite, after = docsSite)
+        ]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "Your websites"
+        }
+
+        settingNote {
+          contents: "A site is live while visits come in."
+        }
+      }
+
+      mainSite = frame : checks.checkRow {
+        padding-top: 0px,
+
+        checkBody {
+          checkNames {
+            checkName {
+              contents: "kestrelrobotics.com"
+            }
+
+            checkNote {
+              contents: "Live. Last visit 2 minutes ago, 1,204 in 30 days"
+            }
+          }
+        }
+
+        checkAction {
+          buttonLabel {
+            contents: "Check again"
+          }
+
+          display: .visible
+        }
+      }
+
+      docsSite = frame : checks.waitingCheckRow {
+        checkBody {
+          checkNames {
+            checkName {
+              fill[0].color: colors.color.ink,
+              contents: "docs.kestrelrobotics.com"
+            }
+
+            checkNote {
+              contents: "No visit yet. Added on 23 December"
+            }
+          }
+        }
+
+        checkAction {
+          buttonLabel {
+            contents: "Check now"
+          }
+
+          display: .visible
+        }
+      }
+
+      addSite = frame {
+        layout: {stack: {}},
+        padding: [lengths.space.m, 0px, 0px],
+        children: addSiteButton,
+
+        addSiteButton = frame : buttons.toolbarButton {
+          buttonIcon {
+            contents: plusIcon
+          }
+
+          buttonLabel {
+            contents: "Add website"
+          }
+        }
+      }
+    }
+
+    codePart = frame : parts.settingPart {
+      settingFields {
+        width: 720px,
+        layout.stack.item-gap: lengths.space.m,
+        overrides: [
+          insert(codeWays, after = .nil),
+          insert(siteCode, after = codeWays)
+        ]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "Code"
+        }
+
+        settingNote {
+          contents: "The same line works on every site above. It loads after your page and weighs 4 kB."
+        }
+      }
+
+      codeWays = frame : segments.segmentedControl {
+        overrides: [
+          insert(wordpressWay, after = segments.segmentedControl.secondSegment),
+          insert(webflowWay, after = wordpressWay),
+          insert(shopifyWay, after = webflowWay)
+        ],
+
+        firstSegment {
+          segmentLabel {
+            contents: "Any website"
+          }
+        }
+
+        secondSegment {
+          segmentLabel {
+            contents: "Tag Manager"
+          }
+        }
+
+        wordpressWay = frame : segments.segment {
+          segmentLabel {
+            contents: "WordPress"
+          }
+        }
+
+        webflowWay = frame : segments.segment {
+          segmentLabel {
+            contents: "Webflow"
+          }
+        }
+
+        shopifyWay = frame : segments.segment {
+          segmentLabel {
+            contents: "Shopify"
+          }
+        }
+      }
+
+      siteCode = frame : codes.codeBlock {}
+    }
+
+    seesPart = frame : parts.settingPart {
+      settingFields {
+        width: 720px,
+        layout.stack.item-gap: lengths.space.s,
+        overrides: [
+          insert(seesPages, after = .nil),
+          insert(seesForms, after = seesPages),
+          insert(seesLinks, after = seesForms)
+        ]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "What it sees"
+        }
+
+        settingNote {
+          contents: "It names companies. A person gets a name only when they give one."
+        }
+      }
+
+      seesPages = frame : choices.checkedChoiceRow {
+        width: 720px,
+
+        choice {
+          choiceLabel {
+            contents: "Which pages are read, and for how long"
+          }
+        }
+
+        choiceCount {
+          contents: "Names the company"
+        }
+      }
+
+      seesForms = frame : choices.checkedChoiceRow {
+        width: 720px,
+
+        choice {
+          choiceLabel {
+            contents: "The work email in a form somebody sends"
+          }
+        }
+
+        choiceCount {
+          contents: "Names the person"
+        }
+      }
+
+      seesLinks = frame : choices.checkedChoiceRow {
+        width: 720px,
+
+        choice {
+          choiceLabel {
+            contents: "Who opens a link you emailed"
+          }
+        }
+
+        choiceCount {
+          contents: "Names the person"
+        }
+      }
+    }
+
+    alonePart = frame : parts.settingPart {
+      settingFields {
+        width: 720px,
+        layout.stack.item-gap: lengths.space.m,
+        overrides: [
+          insert(consentLine, after = .nil),
+          insert(pageLine, after = consentLine),
+          insert(officeLine, after = pageLine)
+        ]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "Who it leaves alone"
+        }
+
+        settingNote {
+          contents: "Nothing about them is sent, not even a count."
+        }
+      }
+
+      consentLine = frame {
+        width: 720px,
+        layout: {stack: {justify-content: .space-between, align-items: .center}},
+        children: [consentName, consentChoice],
+
+        consentName = text : styles.denseCell {
+          contents: "People who haven't said yes to cookies"
+        }
+
+        consentChoice = frame : selects.selectField {
+          width: 320px,
+
+          selectedValue {
+            contents: "Ask the banner on the site"
+          }
+        }
+      }
+
+      pageLine = frame {
+        width: 720px,
+        layout: {stack: {justify-content: .space-between, align-items: .center}},
+        children: [pageName, pageField],
+
+        pageName = text : styles.denseCell {
+          contents: "Visits to these pages"
+        }
+
+        pageField = frame {
+          width: 320px,
+          height: lengths.size.control,
+          layout: {stack: {align-items: .center, item-gap: lengths.space.xs}},
+          fill: colors.color.paper,
+          border: colors.color.rule,
+          corner-radius: lengths.radius.control,
+          padding: 4px,
+          children: [careers, product],
+
+          careers = frame : chips.chip {
+            chipLabel {
+              contents: "/careers and below"
+            }
+          }
+
+          product = frame : chips.chip {
+            chipLabel {
+              contents: "/app and below"
+            }
+          }
+        }
+      }
+
+      officeLine = frame {
+        width: 720px,
+        layout: {stack: {justify-content: .space-between, align-items: .center}},
+        children: [officeName, officeField],
+
+        officeName = text : styles.denseCell {
+          contents: "Your own office"
+        }
+
+        officeField = frame {
+          width: 320px,
+          height: lengths.size.control,
+          layout: {stack: {align-items: .center, item-gap: lengths.space.xs}},
+          fill: colors.color.paper,
+          border: colors.color.rule,
+          corner-radius: lengths.radius.control,
+          padding: 4px,
+          children: officeAddress,
+
+          officeAddress = frame : chips.chip {
+            chipLabel {
+              contents: "81.2.69.142"
+            }
+          }
+        }
+      }
+    }
+
+    costPart = frame : parts.settingPart {
+      border[0].visible: .false,
+
+      settingFields {
+        width: 720px,
+        overrides: [insert(costLine, after = .nil)]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "Credits a month"
+        }
+
+        settingNote {
+          contents: "1 for each company, once in 30 days. After the limit, visits wait for a name."
+        }
+      }
+
+      costLine = frame {
+        width: 720px,
+        layout: {stack: {justify-content: .space-between, align-items: .center}},
+        children: [costUsed, costLimit],
+
+        costUsed = frame {
+          width: 360px,
+          layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+          children: [costWords, costMeter],
+
+          costWords = text : styles.denseCell {
+            contents: "61 of 300 used"
+          }
+
+          costMeter = frame : meters.meter {
+            width: 360px,
+            height: 8px,
+
+            meterFill {
+              width: 20%,
+              height: 8px
+            }
+          }
+        }
+
+        costLimit = frame : amounts.amountField {
+          width: 320px,
+
+          amount {
+            contents: "300"
+          }
+        }
+      }
+    }
+  }
+}

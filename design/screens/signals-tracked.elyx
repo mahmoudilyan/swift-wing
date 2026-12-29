@@ -1,0 +1,400 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/segmented.elyx" as segments
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/components/tracked-row.elyx" as rows
+import "design/assets/icons/website.svg" as siteIcon
+import "design/blocks/page-bar.elyx" as bars
+
+// Every signal the workspace tracks, in use or not.
+export signalsTracked = frame {
+  doc: "Signals, What you track. Last check says whether a signal is looking at all, because one that is broken looks the same as one where nothing happened. Then says what it sets off, so a signal nobody acts on stands out.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.signalsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, viewLine, trackedTable],
+
+    titleBar = frame : bars.pageBar {
+      pageActions {
+        secondAction {
+          buttonIcon {
+            contents: siteIcon
+          }
+
+          buttonLabel {
+            contents: "Website script"
+          }
+        }
+
+        mainAction {
+          buttonLabel {
+            contents: "New signal"
+          }
+        }
+      }
+
+      pagePlace {
+        pageTitle {
+          contents: "Signals"
+        }
+
+        pageCount {
+          contents: "9 signals, 8 in use"
+        }
+      }
+    }
+
+    viewLine = frame : bars.viewBar {
+      viewControls {
+        overrides: [insert(viewChoice, after = .nil)],
+
+        search {
+          placeholder {
+            contents: "Search signals"
+          }
+        }
+      }
+
+      viewNote {
+        viewNoteText {
+          contents: "712 credits used on signals this month"
+        }
+      }
+
+      viewChoice = frame : segments.secondChosenControl {
+        firstSegment {
+          segmentLabel {
+            contents: "What happened"
+          }
+        }
+
+        secondSegment {
+          segmentLabel {
+            contents: "What you track"
+          }
+        }
+      }
+    }
+
+    trackedTable = frame {
+      width: 100%,
+      height: 792px,
+      layout: {stack: {direction: .column}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [
+        header,
+        pricing,
+        demo,
+        emailLink,
+        champion,
+        hiring,
+        funding,
+        topic,
+        docsSite,
+        rival
+      ],
+
+      header = frame : rows.trackedHeader {}
+
+      pricing = frame : rows.trackedRow {
+        doesThen {
+          cellValue {
+            contents: "Find people, tell Ines"
+          }
+        }
+      }
+
+      demo = frame : rows.trackedRow {
+        signalName {
+          cellValue {
+            contents: "Asks for a demo"
+          }
+        }
+
+        doesThen {
+          cellValue {
+            contents: "Update HubSpot, tell Ines"
+          }
+        }
+
+        lastCheck {
+          cellState {
+            badgeLabel {
+              contents: "Live, 2 minutes ago"
+            }
+          }
+        }
+
+        times {
+          cellValue {
+            contents: "6"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "0"
+          }
+        }
+      }
+
+      emailLink = frame : rows.failedTrackedRow {
+        signalName {
+          cellValue {
+            contents: "Opens a link we emailed"
+          }
+        }
+
+        doesThen {
+          cellValue {
+            contents: "Post to Slack"
+          }
+        }
+
+        lastCheck {
+          cellState {
+            badgeLabel {
+              contents: "4 not posted, Slack is out"
+            }
+          }
+        }
+
+        times {
+          cellValue {
+            contents: "11"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "0"
+          }
+        }
+      }
+
+      champion = frame : rows.checkingTrackedRow {
+        signalName {
+          cellValue {
+            contents: "A champion changes job"
+          }
+        }
+
+        watches {
+          cellValue {
+            contents: "212 customers in HubSpot"
+          }
+        }
+
+        doesThen {
+          cellValue {
+            contents: "Find the new work email"
+          }
+        }
+
+        lastCheck {
+          cellState {
+            badgeLabel {
+              contents: "Checking 64 of 212"
+            }
+          }
+        }
+
+        times {
+          cellValue {
+            contents: "3"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "230"
+          }
+        }
+      }
+
+      hiring = frame : rows.trackedRow {
+        signalName {
+          cellValue {
+            contents: "Hires for automation"
+          }
+        }
+
+        watches {
+          cellValue {
+            contents: "Food producers, DACH"
+          }
+        }
+
+        doesThen {
+          cellValue {
+            contents: "Start Reach new plant leads"
+          }
+        }
+
+        lastCheck {
+          cellState {
+            badgeLabel {
+              contents: "Today, 08:00"
+            }
+          }
+        }
+
+        times {
+          cellValue {
+            contents: "9"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "128"
+          }
+        }
+      }
+
+      funding = frame : rows.trackedRow {
+        doesThen {
+          cellValue {
+            fill[0].color: colors.color.ink-soft,
+            contents: "Nothing, only watch"
+          }
+        }
+
+        signalName {
+          cellValue {
+            contents: "Raises money"
+          }
+        }
+
+        watches {
+          cellValue {
+            contents: "Freight buyers"
+          }
+        }
+
+        lastCheck {
+          cellState {
+            badgeLabel {
+              contents: "Monday, 08:00"
+            }
+          }
+        }
+
+        times {
+          cellValue {
+            contents: "4"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "40"
+          }
+        }
+      }
+
+      topic = frame : rows.cappedTrackedRow {
+        signalName {
+          cellValue {
+            contents: "Asks about palletisers"
+          }
+        }
+
+        watches {
+          cellValue {
+            contents: "Posts on LinkedIn and Reddit"
+          }
+        }
+
+        doesThen {
+          cellValue {
+            contents: "Add to Warm by topic"
+          }
+        }
+
+        lastCheck {
+          cellState {
+            badgeLabel {
+              contents: "Stopped at 100 credits"
+            }
+          }
+        }
+
+        times {
+          cellValue {
+            contents: "27"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "100"
+          }
+        }
+      }
+
+      docsSite = frame : rows.waitingTrackedRow {
+        doesThen {
+          cellValue {
+            contents: "Add to ad audience"
+          }
+        }
+
+        watches {
+          cellValue {
+            contents: "docs.kestrelrobotics.com"
+          }
+        }
+
+        signalName {
+          cellValue {
+            contents: "Reads the docs"
+          }
+        }
+      }
+
+      rival = frame : rows.offTrackedRow {
+        signalName {
+          cellValue {
+            contents: "Starts using a rival"
+          }
+        }
+
+        watches {
+          cellValue {
+            contents: "Operations leaders"
+          }
+        }
+
+        doesThen {
+          cellValue {
+            contents: "Add to list"
+          }
+        }
+
+        times {
+          cellValue {
+            contents: "0"
+          }
+        }
+
+        credits {
+          cellValue {
+            contents: "0"
+          }
+        }
+      }
+    }
+  }
+}

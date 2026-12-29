@@ -1,0 +1,267 @@
+import "design/components/text-field.elyx" as fields
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/segmented.elyx" as segments
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/mail.svg" as mailIcon
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/blocks/settings-tabs.elyx" as parts
+import "design/components/code-block.elyx" as codes
+import "design/components/check-row.elyx" as checks
+import "design/blocks/page-bar.elyx" as bars
+
+// The website script before it is on any site: name the site, add the code, check it.
+export websiteScriptInstall = frame {
+  doc: "Settings, Website script, the first time. Three steps on one page, since most people come back to it a day later with a developer. The third step names everything that is going to be checked, so nobody wonders what Check does.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.settingsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, pages, sitePart, codePart, checkPart],
+
+    titleBar = frame : bars.pageBar {
+      pagePlace {
+        pageCount {
+          display: .none
+        }
+
+        pageTitle {
+          contents: "Settings"
+        }
+      }
+
+      pageActions {
+        display: .none
+      }
+    }
+
+    pages = frame : parts.scriptTabs {}
+
+    sitePart = frame : parts.settingPart {
+      settingFields {
+        width: 720px,
+        overrides: [insert(siteAddress, after = .nil)]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "1. Name your website"
+        }
+
+        settingNote {
+          contents: "Visits from any other address are ignored, even with your code on it."
+        }
+      }
+
+      siteAddress = frame : fields.textField {
+        width: 480px,
+
+        fieldLabel {
+          contents: "Address"
+        }
+
+        fieldBox {
+          fieldValue {
+            contents: "kestrelrobotics.com"
+          }
+        }
+
+        fieldNote {
+          display: .visible,
+          contents: "Counts for www and every other name in front of it too."
+        }
+      }
+    }
+
+    codePart = frame : parts.settingPart {
+      settingFields {
+        width: 720px,
+        layout.stack.item-gap: lengths.space.m,
+        overrides: [
+          insert(codeWays, after = .nil),
+          insert(siteCode, after = codeWays),
+          insert(sendCode, after = siteCode)
+        ]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "2. Add the code"
+        }
+
+        settingNote {
+          contents: "Once, just before the end of every page. It loads after your page and weighs 4 kB."
+        }
+      }
+
+      codeWays = frame : segments.segmentedControl {
+        overrides: [
+          insert(wordpressWay, after = segments.segmentedControl.secondSegment),
+          insert(webflowWay, after = wordpressWay),
+          insert(shopifyWay, after = webflowWay)
+        ],
+
+        firstSegment {
+          segmentLabel {
+            contents: "Any website"
+          }
+        }
+
+        secondSegment {
+          segmentLabel {
+            contents: "Tag Manager"
+          }
+        }
+
+        wordpressWay = frame : segments.segment {
+          segmentLabel {
+            contents: "WordPress"
+          }
+        }
+
+        webflowWay = frame : segments.segment {
+          segmentLabel {
+            contents: "Webflow"
+          }
+        }
+
+        shopifyWay = frame : segments.segment {
+          segmentLabel {
+            contents: "Shopify"
+          }
+        }
+      }
+
+      siteCode = frame : codes.copiedCodeBlock {}
+
+      sendCode = frame : buttons.quietToolbarButton {
+        buttonIcon {
+          contents: mailIcon
+        }
+
+        buttonLabel {
+          contents: "Email it to your developer"
+        }
+      }
+    }
+
+    checkPart = frame : parts.settingPart {
+      border[0].visible: .false,
+
+      settingFields {
+        width: 720px,
+        layout.stack.item-gap: 0,
+        overrides: [
+          insert(siteAnswers, after = .nil),
+          insert(codeFound, after = siteAnswers),
+          insert(mayLoad, after = codeFound),
+          insert(visitIn, after = mayLoad),
+          insert(checkLine, after = visitIn)
+        ]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "3. Check it"
+        }
+
+        settingNote {
+          contents: "Swiftwing opens your site as a visitor would. It takes about 10 seconds."
+        }
+      }
+
+      siteAnswers = frame : checks.waitingCheckRow {
+        checkBody {
+          checkNames {
+            checkName {
+              contents: "The site answers"
+            }
+
+            checkNote {
+              contents: "And doesn't lead to another address"
+            }
+          }
+        }
+      }
+
+      codeFound = frame : checks.waitingCheckRow {
+        checkBody {
+          checkNames {
+            checkName {
+              contents: "The code is on the page"
+            }
+
+            checkNote {
+              contents: "Once, and it is yours"
+            }
+          }
+        }
+      }
+
+      mayLoad = frame : checks.waitingCheckRow {
+        checkBody {
+          checkNames {
+            checkName {
+              contents: "The browser may load it"
+            }
+
+            checkNote {
+              contents: "No cookie banner or security rule in the way"
+            }
+          }
+        }
+      }
+
+      visitIn = frame : checks.waitingCheckRow {
+        checkBody {
+          checkNames {
+            checkName {
+              contents: "A visit comes in"
+            }
+
+            checkNote {
+              contents: "The only proof that counts"
+            }
+          }
+        }
+      }
+
+      checkLine = frame {
+        width: 720px,
+        layout: {stack: {align-items: .center, item-gap: lengths.space.l}},
+        padding: [lengths.space.l, 0px, 0px],
+        children: [checkSite, checkWords],
+
+        checkSite = frame : buttons.primaryToolbarButton {
+          buttonIcon {
+            display: .none
+          }
+
+          menuIcon {
+            display: .none
+          }
+
+          buttonLabel {
+            contents: "Check the site"
+          }
+        }
+
+        checkWords = text : styles.denseNote {
+          contents: "You can leave this page. An email tells you when the first visit comes in."
+        }
+      }
+    }
+  }
+}
