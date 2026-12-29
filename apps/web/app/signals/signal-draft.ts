@@ -114,18 +114,27 @@ function readAction(action: SignalAction): Partial<SignalDraft> {
   }
 }
 
-export function readSignalDraft(signal: TrackedSignal): SignalDraft {
+function keepKnown(id: string | null, items: readonly { id: string }[]) {
+  return items.some((item) => item.id === id) ? id : null;
+}
+
+export function readSignalDraft(
+  signal: TrackedSignal,
+  { lists, sites }: Pick<SignalOptions, 'lists' | 'sites'>,
+): SignalDraft {
   const { actions, kind, leaveOutSheetIds, mostPerDay, name, restDays, settings, sheetId } = signal;
+  const { siteId = null, ...rules } = readSettings(settings);
   return {
     ...emptyDraft,
     kind,
-    listId: sheetId,
+    siteId: keepKnown(siteId, sites),
+    listId: keepKnown(sheetId, lists),
     leaveOutSheetIds,
     restDays,
     mostPerDay,
     name,
     chosen: actions.map(({ type }) => type),
-    ...readSettings(settings),
+    ...rules,
     ...actions.reduce<Partial<SignalDraft>>(
       (parts, action) => ({ ...parts, ...readAction(action) }),
       {},

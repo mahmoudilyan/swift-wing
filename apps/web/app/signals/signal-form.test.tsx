@@ -230,6 +230,22 @@ test('somebody who is no admin is told who can turn on reading forms', async () 
   expect(sent.some(({ intent }) => intent !== 'preview')).toBe(false);
 });
 
+test('a signal whose website is gone asks for another, with the way to add one', async () => {
+  const sent = answerWith({ preview: { error: 'This website was deleted. Choose another.' } });
+  const options = createOptions({ lists: oneList, sites: [] });
+  await show(`/signals/${writeId(201)}`, { options });
+  expect(screen.getByRole('link', { name: 'Set it up' }).getAttribute('href')).toBe(
+    '/settings/website-script',
+  );
+  expect(
+    screen.getByText('Choose a website and a list to see it for the last 30 days.'),
+  ).toBeDefined();
+  type('Page address contains', '/prices');
+  press('Save');
+  expect(await screen.findByText('Choose a website.')).toBeDefined();
+  expect(sent).toEqual([]);
+});
+
 test('a signal about tools keeps companies in the list it watches', async () => {
   answerWith({ preview: { value: createPreview() } });
   await show('/signals/new/tool');
