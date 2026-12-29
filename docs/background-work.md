@@ -56,6 +56,10 @@ With live lookups, two daily jobs compare the spending that treg reports with th
 - The credits for the whole order are reserved first. Each saved page settles what it added, and the end releases the rest. A page is saved once, so a retry or a restart of the worker charges nothing twice.
 - A country is written only when the source, a phone number, the domain or the website says so. Otherwise it stays empty.
 - `companySearch` counts for the New list page. All workspaces share an answer for 24 hours, because it holds only public facts about websites. A workspace can start 60 new searches a day.
+- Found companies wait in `list_builds.pending` until their website was checked, so a restarted worker goes on where it stopped and pays for no page of results twice.
+- `createSitePace` gives out turns from Postgres. All websites on one platform, or else on one address, share a turn every `STORE_PACE_SECONDS`, over all workers, lists and the weekly checks of signals. An answer that asks to slow down pauses the platform for as long as it says, or for 3 minutes and then twice as long each time, up to an hour. Twenty good answers in a row reset that.
+- A company whose platform asked to slow down is tried again. It is never added without a check because of that. After three refusals of its own, or a day in which the platform only refuses, it is reported as not checked.
+- `shareSiteChecks` uses a check again for 7 days, and one of a blocked website for a day. A page that broke off is read again.
 - `checkSite` in `packages/connections` reads websites. It refuses private addresses, respects `robots.txt` and names itself as `SwiftwingBot` with `APP_URL`. In sample mode it makes up its answers and no request leaves the machine.
 
 ## Ad audiences and connected accounts
@@ -87,7 +91,7 @@ Postgres decides everything. Temporal only decides when to look again, so a lost
 A signal watches for one thing, such as a company that views the pricing page, and starts a workflow when it happens. The area `signals` runs two jobs every minute, and cleans up once a day.
 
 - `recordVisits` turns finished visits into signals. A visit is finished after 5 quiet minutes, or after 30 minutes at most. Storing a visit never waits for this job.
-- `checkWebsites` reads the home pages of the companies in watched lists, each at most once every 7 days, 5 at a time and one at a time for each host address. The first check of a website only sets the starting point. A tool counts as gone after two checks without it, at least 2 days apart, and a page that could not be read never counts.
+- `checkWebsites` reads the home pages of the companies in watched lists, each at most once every 7 days, 5 at a time and in the shared pace of the platform. The first check of a website only sets the starting point. A tool counts as gone after two checks without it, at least 2 days apart, and a page that could not be read, broke off or asked to slow down never counts.
 - When more than 30% of the checked websites that used a tool seem to lose it in one round, and at least 3 of them, the job assumes that the check is wrong. It starts nothing and logs an error.
 - `recordHit` is the only way to save that a signal happened. It locks the signal, then the list, and saves the lead, the signal and the event together. Running a job again, or in two workers at once, changes nothing.
 - A company that is held back is saved with the reason, and starts nothing.
