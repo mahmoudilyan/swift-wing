@@ -277,6 +277,32 @@ test('adds stores to an existing list without repeating a store or a column', as
   ]);
 });
 
+test('two builds that find the same stores at once add and charge each store once', async () => {
+  const workspaceId = await createWorkspace(database);
+  const builds = await Promise.all(
+    ['Stores', 'More stores'].map((name) =>
+      startCompanyBuild(database, { workspaceId, destination: { name } }),
+    ),
+  );
+
+  await Promise.all(
+    builds.map(({ buildId }) =>
+      saveCompanies(database, buildId, describeCompanies(1, 20), { isLast: true }),
+    ),
+  );
+
+  const domains = await Promise.all(builds.map(({ listId }) => listDomains(listId)));
+  expect(domains.flat().toSorted()).toEqual(
+    describeCompanies(1, 20)
+      .map(({ domain }) => domain)
+      .toSorted(),
+  );
+  const [build] = builds;
+  expect(await readBuildMoney(database, workspaceId, build?.buildId ?? '')).toMatchObject({
+    month: [40_000, 0],
+  });
+});
+
 test('answers a double press with one build, and refuses what cannot be paid', async () => {
   const workspaceId = await createWorkspace(database, 200_000);
   const request = describeCompanyBuild({ workspaceId });
