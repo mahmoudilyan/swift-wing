@@ -1,8 +1,10 @@
+import { findTechnology } from '@swift-wing/shared';
 import type { ListBuild } from '@swift-wing/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { listBuilds, sheets } from '../schema/index.ts';
 import { settleSearchCredits } from './credits.ts';
+import { lockList } from './lock-list.ts';
 import { lockUsage } from './usage.ts';
 
 export type OpenBuild = {
@@ -19,7 +21,14 @@ export async function closeBuild(
 ) {
   await transaction
     .update(listBuilds)
-    .set({ status, reservedMicros: 0, finishedAt: sql`clock_timestamp()` })
+    .set({
+      status,
+      reservedMicros: 0,
+      finishedAt: sql`clock_timestamp()`,
+      pending: [],
+      waitingFor: null,
+      waitingUntil: null,
+    })
     .where(eq(listBuilds.id, id));
   await settleSearchCredits(transaction, {
     workspaceId,
@@ -70,6 +79,10 @@ export async function findListBuild(
       knownCount: listBuilds.knownCount,
       unfitCount: listBuilds.unfitCount,
       unconfirmedCount: listBuilds.unconfirmedCount,
+      changedCount: listBuilds.changedCount,
+      uncheckedCount: listBuilds.uncheckedCount,
+      waitingFor: listBuilds.waitingFor,
+      waitingUntil: listBuilds.waitingUntil,
     })
     .from(listBuilds)
     .innerJoin(sheets, eq(sheets.id, listBuilds.sheetId))
@@ -79,12 +92,33 @@ export async function findListBuild(
   if (found === undefined) {
     return null;
   }
-  const { status, kind, addedCount, requestedCount, finishedAt, ...companies } = found;
+  const { status, kind, addedCount, requestedCount, finishedAt, waitingFor, ...rest } = found;
+  const { waitingUntil, ...companies } = rest;
+  const waiting =
+    waitingUntil === null
+      ? null
+      : {
+          platform: findTechnology(waitingFor ?? '')?.name ?? null,
+          until: waitingUntil.toISOString(),
+        };
   return {
     status,
     addedCount,
     requestedCount,
     finishedAt: finishedAt?.toISOString() ?? null,
-    companies: kind === 'companies' ? companies : null,
+    companies: kind === 'companies' ? { ...companies, waiting } : null,
   };
+}
+
+export function cancelListBuild(
+  database: Database,
+  list: { workspaceId: string; sheetId: string },
+): Promise<boolean> {
+  return database.transaction(async (transaction) => {
+    if ((await lockList(transaction, list)) === undefined) {
+      return false;
+    }
+    await cancelSheetBuild(transaction, list);
+    return true;
+  });
 }

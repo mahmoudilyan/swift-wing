@@ -1,9 +1,11 @@
 import { createServer } from 'node:http';
 import { afterAll, expect, test } from 'vitest';
+import type { PaceTurn, SitePace } from '@swift-wing/shared';
 import type { FindAddresses } from '../safe-address.ts';
 import { createSiteCheck } from './create-site-check.ts';
 import { detectTechnologies } from './detect-technologies.ts';
 import { findCountryHint } from './find-country-hint.ts';
+import { findNetwork } from './find-network.ts';
 import {
   isPlatformDomain,
   readCompanyEmail,
@@ -21,18 +23,19 @@ type Shop = {
   page?: string;
   robots?: string;
   robotsStatus?: number;
+  robotsHeaders?: Record<string, string>;
 };
 
 const checkedAt = new Date('2026-12-28T10:00:00Z');
 const shops = new Map<string, Shop>();
 const asked: string[] = [];
 const server = createServer(({ headers, url = '' }, response) => {
-  const [host = ''] = (headers.host ?? '').split(':');
+  const [host = ''] = String(headers.host).split(':');
   asked.push(`${host}${url}`);
   const shop = shops.get(host) ?? {};
   if (url === '/robots.txt') {
-    response.writeHead(shop.robotsStatus ?? (shop.robots === undefined ? 404 : 200));
-    response.end(shop.robots);
+    const { robots, robotsHeaders = {}, robotsStatus = robots === undefined ? 404 : 200 } = shop;
+    response.writeHead(robotsStatus, robotsHeaders).end(robots);
     return;
   }
   response.writeHead(shop.status ?? 200, shop.headers ?? {}).end(shop.page);
@@ -88,6 +91,7 @@ test('reads what a store on Salla shows', async () => {
     whatsapp: '+966500000102',
     instagram: 'https://www.instagram.com/rose.shop',
     checkedAt,
+    network: '127.0.0.1',
   });
   expect(asked).toEqual(['shop.example/robots.txt', 'shop.example/']);
 });
@@ -138,6 +142,13 @@ test('calls a store gone when its domain, its page or its owner is gone', async 
   });
 });
 
+test('says when a page broke off, for what it shows is not everything', async () => {
+  const large = `<link href="https://cdn.salla.network/a.css">${'x'.repeat(1024 * 1024)}tabby_installment`;
+  expect(await check({ page: large })).toMatchObject({
+    ...{ state: 'live', technologies: ['salla'], isCut: true },
+  });
+});
+
 test('looks at the address with www when the short one does not exist', async () => {
   const hosts: string[] = [];
   const check = createSiteCheck({
@@ -163,6 +174,97 @@ test.each([
   { robotsStatus: 503, page: sallaPage },
 ])('does not judge a store that lets nobody in: %j', async (shop) => {
   expect(await check(shop)).toMatchObject({ state: 'blocked', technologies: [] });
+});
+
+function openPace(turns: PaceTurn[] = []) {
+  const calls: string[] = [];
+  const pace: SitePace = {
+    claim: (network) => {
+      calls.push(`claim ${network}`);
+      return Promise.resolve(turns.shift() ?? { isMine: true });
+    },
+    noteAnswer: (network) => {
+      calls.push(`good ${network}`);
+      return Promise.resolve();
+    },
+    notePause: (network, retryAfterMs) => {
+      calls.push(`pause ${network} ${String(retryAfterMs)}`);
+      return Promise.resolve({ waitMs: 180_000, hasAnsweredOthers: true });
+    },
+  };
+  const options = { userAgent: 'test', now: () => checkedAt, allowsPrivate: true, findAddresses };
+  const check = createSiteCheck({ ...options, pace, timeoutMs: 3000 });
+  return { calls, check: (host: string) => check(`${host}:${String(port)}`) };
+}
+
+function openShops(...entries: [string, Shop][]) {
+  shops.clear();
+  asked.length = 0;
+  for (const [host, shop] of entries) {
+    shops.set(host, shop);
+  }
+}
+
+const challenge = { 'cf-mitigated': 'challenge' };
+
+test.each<[Shop, number | null]>([
+  [{ status: 429, headers: challenge }, null],
+  [{ status: 429 }, null],
+  [{ status: 403, headers: challenge }, null],
+  [{ status: 503, headers: { 'retry-after': '120' } }, 120_000],
+  [{ status: 503, headers: { 'retry-after': 'Mon, 28 Dec 2026 10:05:00 GMT' } }, 300_000],
+  [{ robotsStatus: 429, robotsHeaders: { 'retry-after': '60' }, page: sallaPage }, 60_000],
+])('waits when a store asks to slow down: %j', async (shop, retryAfterMs) => {
+  openShops(['shop.example', shop]);
+  const { calls, check } = openPace();
+
+  expect(await check('shop.example')).toEqual({
+    ...{ state: 'waiting', network: '127.0.0.1', waitMs: 180_000, isPaused: true },
+    ...{ wasRefused: true, hasAnsweredOthers: true },
+  });
+  expect(calls).toEqual(['claim 127.0.0.1', `pause 127.0.0.1 ${String(retryAfterMs)}`]);
+});
+
+test.each([{ status: 403 }, { status: 503 }, { status: 500 }])(
+  'takes a refusal that asks for no pause for an answer: %j',
+  async (shop) => {
+    openShops(['shop.example', shop]);
+    const { calls, check } = openPace();
+
+    expect(await check('shop.example')).toMatchObject({ state: 'blocked', network: '127.0.0.1' });
+    expect(calls).toEqual(['claim 127.0.0.1', 'good 127.0.0.1']);
+  },
+);
+
+test('asks a store nothing while it is not its turn', async () => {
+  openShops(['shop.example', { page: sallaPage }]);
+  const { check } = openPace([{ isMine: false, waitMs: 700, isPaused: false }]);
+
+  expect(await check('shop.example')).toMatchObject({
+    ...{ state: 'waiting', waitMs: 700, isPaused: false, wasRefused: false },
+  });
+  expect(asked).toEqual([]);
+});
+
+test('waits for the turn of the platform a store sends its visitors to', async () => {
+  const target = `http://shop-a.zid.store:${String(port)}/`;
+  openShops(
+    ['old.example', { status: 301, headers: { location: target } }],
+    ['shop-a.zid.store', { page: 'media.zid.store' }],
+  );
+  const { calls, check } = openPace([
+    { isMine: true },
+    { isMine: false, waitMs: 20, isPaused: false },
+  ]);
+
+  expect(await check('old.example')).toMatchObject({ technologies: ['zid'], network: 'zid' });
+  expect(calls).toEqual(['claim 127.0.0.1', 'claim zid', 'claim zid', 'good zid']);
+});
+
+test('finds the platform of a store by its address', () => {
+  expect(findNetwork('shop.example', ['172.66.3.23', '162.159.143.27'])).toBe('salla');
+  expect(findNetwork('Shop-a.zid.store', ['192.0.2.1'])).toBe('zid');
+  expect(findNetwork('notzid.store', ['192.0.2.9', '192.0.2.1'])).toBe('192.0.2.1');
 });
 
 test('never calls a store gone because the name server is away', async () => {

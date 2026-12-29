@@ -11,7 +11,7 @@ import { expect, test } from 'vitest';
 import { createAreaContext } from '../../tests/area-context.ts';
 import { createWorkspace, importList, listNames, openDatabase } from '../../tests/open-lists.ts';
 import type { AreaContext } from '../areas/area-activities.ts';
-import { createSignalsArea } from '../areas/signals-activities.ts';
+import { createSignalsActivities } from '../areas/signals-activities.ts';
 
 const database = await openDatabase();
 const minuteMs = 60_000;
@@ -21,7 +21,7 @@ const nothing: Omit<SiteCheck, 'checkedAt' | 'state' | 'technologies'> = {
   ...{ emails: [], phones: [] },
 };
 
-type Answers = Record<string, SiteCheck['technologies'] | 'blocked' | 'fails'>;
+type Answers = Record<string, SiteCheck['technologies'] | 'blocked' | 'fails' | 'refuses'>;
 
 function openWorker(change: Partial<AreaContext> = {}) {
   const clock = { at: new Date() };
@@ -35,6 +35,12 @@ function openWorker(change: Partial<AreaContext> = {}) {
     if (answer === 'fails') {
       return Promise.reject(new Error('The page broke'));
     }
+    if (answer === 'refuses') {
+      return Promise.resolve({
+        ...{ state: 'waiting', network: 'salla', waitMs: 3 * minuteMs, isPaused: true },
+        ...{ wasRefused: true, hasAnsweredOthers: false },
+      });
+    }
     const isBlocked = answer === 'blocked';
     return Promise.resolve({
       ...nothing,
@@ -44,6 +50,7 @@ function openWorker(change: Partial<AreaContext> = {}) {
     });
   };
   const context = createAreaContext({
+    checkSite,
     database,
     log: (_level, message) => logged.push(message),
     now: () => clock.at,
@@ -53,8 +60,7 @@ function openWorker(change: Partial<AreaContext> = {}) {
     },
     ...change,
   });
-  const tools = { checkSite, findHost: () => Promise.resolve('one host') };
-  const { maintenance } = createSignalsArea(tools)(context);
+  const { maintenance } = createSignalsActivities(context);
   return {
     ...{ answers, asked, clock, logged, signals },
     recordVisits: () => maintenance?.['recordVisits']?.(),
@@ -158,4 +164,38 @@ test('asks each website once a week and acts on the tool that is new', async () 
   expect(worker.asked).toHaveLength(2 * domains.length);
   expect(worker.signals).toEqual(['automation-dispatcher']);
   expect(await countStarted(worker.clock.at)).toBe(1);
+});
+
+test('takes a request to slow down for no answer, and asks again when the pause is over', async () => {
+  const worker = openWorker();
+  const workspaceId = await createWorkspace(database);
+  const domain = 'busy-store.example';
+  const sheetId = await importList(database, {
+    ...{ workspaceId, fields: ['company', 'company_domain'], rows: [['Busy', domain]] },
+  });
+  await indexWorkspaceChanges(database, { workspaceId });
+  await track(workspaceId, {
+    sheetId,
+    settings: { kind: 'technology_changed', sheetId, technologies: ['salla'], change: 'any' },
+  });
+  const askedFor = () => worker.asked.filter((asked) => asked === domain).length;
+  worker.answers[domain] = ['salla'];
+  await worker.checkWebsites();
+  expect(askedFor()).toBe(1);
+
+  worker.answers[domain] = 'refuses';
+  worker.clock.at = new Date(Date.now() + 8 * dayMs);
+  await worker.checkWebsites();
+  await worker.checkWebsites();
+  expect(askedFor()).toBe(2);
+  worker.clock.at = new Date(worker.clock.at.getTime() + 4 * minuteMs);
+  await worker.checkWebsites();
+  expect(askedFor()).toBe(3);
+
+  worker.answers[domain] = ['salla'];
+  worker.clock.at = new Date(worker.clock.at.getTime() + 4 * minuteMs);
+  await worker.checkWebsites();
+  expect(askedFor()).toBe(4);
+  expect(worker.signals).toEqual([]);
+  expect(await countStarted(worker.clock.at)).toBe(0);
 });

@@ -2,7 +2,7 @@ import { isEmptyLeadView } from '@swift-wing/shared';
 import { Button, EmptyState, IconButton, Notice, VisuallyHidden } from '@swift-wing/ui';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { describeBuildResult } from './describe-build-result.ts';
+import { BuildNotice } from './build-notice.tsx';
 import { describeCount } from './describe-count.ts';
 import { useList } from './list-context.tsx';
 import type { PageMessage } from './list-context.tsx';
@@ -97,37 +97,6 @@ function MessageNotice({ message }: { message: PageMessage }) {
             label="Dismiss"
             onClick={() => {
               say(null);
-            }}
-          />
-        }
-      >
-        {text}
-      </Notice>
-    </div>
-  );
-}
-
-function BuildNotice() {
-  const { state } = useList();
-  const { build } = state.head;
-  const [openedAt] = useState(() => Date.now());
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  const result = describeBuildResult(build, openedAt);
-  if (result === null || build?.finishedAt === dismissed) {
-    return null;
-  }
-  const { text, title, tone } = result;
-  return (
-    <div role="status" className={classes['result']}>
-      <Notice
-        title={title}
-        tone={tone}
-        action={
-          <IconButton
-            icon="cross"
-            label="Dismiss"
-            onClick={() => {
-              setDismissed(build?.finishedAt ?? null);
             }}
           />
         }

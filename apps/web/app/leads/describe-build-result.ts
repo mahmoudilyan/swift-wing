@@ -9,14 +9,17 @@ const shownForMs = 24 * 60 * 60 * 1000;
 const list = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 function describeLeftOut({
+  changedCount,
   goneCount,
   knownCount,
   outsideCount,
+  uncheckedCount,
   unconfirmedCount,
   unfitCount,
 }: Counts) {
   const reasons = [
     { count: goneCount, words: goneCount === 1 ? 'that is gone' : 'that are gone' },
+    { count: changedCount, words: 'now on another platform' },
     { count: outsideCount, words: 'in another country' },
     { count: knownCount, words: 'you already have or asked to leave out' },
     { count: unfitCount, words: 'without what you asked for' },
@@ -28,6 +31,9 @@ function describeLeftOut({
     ...(unconfirmedCount === 0
       ? []
       : [`${formatNumber(unconfirmedCount)} could not be confirmed.`]),
+    ...(uncheckedCount === 0
+      ? []
+      : [`${formatNumber(uncheckedCount)} could not be checked, at no cost.`]),
   ].join(' ');
 }
 
@@ -56,7 +62,13 @@ export function describeBuildResult(build: ListHead['build'], now: number): Buil
         text: `You paid only for the companies that were added. ${leftOut}`.trim(),
         tone: 'failed',
       };
-    default:
+    case 'cancelled':
+      return {
+        title: `The search was stopped after ${formatNumber(build.addedCount)} of ${formatNumber(build.requestedCount)} companies`,
+        text: `You paid only for the companies that were added. ${leftOut}`.trim(),
+        tone: 'plain',
+      };
+    case 'running':
       return null;
   }
 }

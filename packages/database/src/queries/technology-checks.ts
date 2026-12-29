@@ -26,11 +26,13 @@ export type DomainCheck = {
   domain: string;
   round: string;
   at: Date;
-  check: Pick<SiteCheck, 'countryHint' | 'state' | 'technologies'> | null;
+  check: Pick<SiteCheck, 'countryHint' | 'isCut' | 'state' | 'technologies'> | null;
 };
 
-const domainPattern = '^[a-z0-9-]{1,63}(\\.[a-z0-9-]{1,63})+$';
-const canBeChecked = sql`domain ~ ${domainPattern} and length(domain) <= 253
+const unlikeDomain = '[^a-z0-9.-]|^[.]|[.]$|[.][.]';
+const longLabel = '[^.]{64}';
+const canBeChecked = sql`length(domain) between 3 and 253 and strpos(domain, '.') > 0
+  and domain !~ ${unlikeDomain} and (length(domain) < 64 or domain !~ ${longLabel})
   and domain <> all(${sql.param([...sharedStoreHosts])}::text[])`;
 
 export function selectListedDomains(isChosen: SQL | undefined) {
@@ -130,6 +132,16 @@ export async function releaseSiteChecks(
   }
 }
 
+export async function postponeSiteCheck(
+  database: Pick<Database, 'update'>,
+  { domain, round, until }: { domain: string; round: string; until: Date },
+): Promise<void> {
+  await database
+    .update(siteChecks)
+    .set({ claimedUntil: null, round: null, nextCheckAt: until })
+    .where(and(eq(siteChecks.round, round), eq(siteChecks.domain, domain)));
+}
+
 async function lockCheck(transaction: Transaction, { domain, round }: DomainCheck) {
   const [found] = await transaction
     .select()
@@ -164,6 +176,9 @@ async function saveFacts(
   { domain, round, at }: DomainCheck,
   facts: readonly (NextFact & { technology: string })[],
 ) {
+  if (facts.length === 0) {
+    return;
+  }
   await transaction
     .insert(technologyFacts)
     .values(facts.map(({ fact, technology }) => ({ ...fact, domain, technology })))
@@ -197,6 +212,15 @@ async function saveFacts(
   }
 }
 
+function isLongAgo(succeededAt: Date, at: Date) {
+  return at.getTime() - succeededAt.getTime() > baselineLastsMs;
+}
+
+function isWhole({ isCut, state }: Checked['check'], succeededAt: Date | null, at: Date) {
+  const isStale = succeededAt !== null && isLongAgo(succeededAt, at);
+  return state === 'live' && !(isCut === true && isStale);
+}
+
 type Checked = Omit<DomainCheck, 'check'> & { check: NonNullable<DomainCheck['check']> };
 
 async function saveSuccess(
@@ -205,14 +229,18 @@ async function saveSuccess(
   succeededAt: Date | null,
 ) {
   const { at, domain } = place;
-  const isBaseline = succeededAt === null || at.getTime() - succeededAt.getTime() > baselineLastsMs;
+  const isBaseline = succeededAt === null || isLongAgo(succeededAt, at);
+  const isPart = check.isCut === true;
   const known = await transaction
     .select()
     .from(technologyFacts)
     .where(eq(technologyFacts.domain, domain));
   const before = new Map<string, Fact>(known.map((fact) => [fact.technology, fact]));
   const facts = readFacts(before, { at, technologies: check.technologies }, isBaseline);
-  await saveFacts(transaction, { ...place, check }, facts);
+  const certain = facts.filter(
+    ({ technology }) => !isPart || check.technologies.some((slug) => slug === technology),
+  );
+  await saveFacts(transaction, { ...place, check }, certain);
 }
 
 export function saveSiteCheck(database: Database, checked: DomainCheck): Promise<boolean> {
@@ -222,7 +250,8 @@ export function saveSiteCheck(database: Database, checked: DomainCheck): Promise
     if (before === undefined) {
       return false;
     }
-    const isLive = check?.state === 'live';
+    const { succeededAt } = before;
+    const isLive = check !== null && isWhole(check, succeededAt, at);
     await transaction
       .update(siteChecks)
       .set({
@@ -230,6 +259,7 @@ export function saveSiteCheck(database: Database, checked: DomainCheck): Promise
         checkedAt: at,
         nextCheckAt: new Date(at.getTime() + checkEveryMs),
         claimedUntil: null,
+        ...(check === null ? { technologies: null } : {}),
         ...(isLive
           ? {
               countryHint: check.countryHint,
@@ -240,7 +270,7 @@ export function saveSiteCheck(database: Database, checked: DomainCheck): Promise
       })
       .where(eq(siteChecks.domain, domain));
     if (isLive) {
-      await saveSuccess(transaction, { ...checked, check }, before.succeededAt);
+      await saveSuccess(transaction, { ...checked, check }, succeededAt);
     }
     return true;
   });

@@ -65,6 +65,8 @@ function describeListCommand(
       const path = `${list}/columns/${columnId}/runs`;
       return { method: 'POST', path, body: { include, limitMicros, selection } };
     }
+    case 'stop-adding':
+      return { method: 'POST', path: `${list}/stop-adding` };
   }
 }
 

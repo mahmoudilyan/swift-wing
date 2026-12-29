@@ -3,6 +3,7 @@ import { companyQuerySchema, maximumCompaniesAdded } from './company-search.ts';
 import { leadFieldSchema } from './lead-fields.ts';
 import { leadRulesSchema, peopleRulesSchema } from './list-rules.ts';
 import { nameSchema } from './sheet-contract.ts';
+import { defaultStoreSeconds } from './store-pace.ts';
 
 export const maximumListLeads = 50_000;
 export const maximumPeopleAdded = 10_000;
@@ -93,6 +94,12 @@ export const listBuildSchema = z.object({
       knownCount: count,
       unfitCount: count,
       unconfirmedCount: count,
+      changedCount: count.default(0),
+      uncheckedCount: count.default(0),
+      waiting: z
+        .object({ platform: z.string().nullable(), until: z.iso.datetime() })
+        .nullable()
+        .default(null),
     })
     .nullable()
     .default(null),
@@ -225,6 +232,7 @@ export const listBuilderSchema = z.object({
   lists: z.array(listName),
   industries: z.array(z.string()),
   creditsLeft: count.nullable(),
+  storeSeconds: z.number().positive().default(defaultStoreSeconds),
   into: listName.nullable(),
 });
 export type ListBuilder = z.output<typeof listBuilderSchema>;

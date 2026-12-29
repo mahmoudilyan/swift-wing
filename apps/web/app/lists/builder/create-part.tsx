@@ -73,6 +73,7 @@ export type CreateFormProps = {
   name: Pick<AmountPartProps, 'error'> & { value: string; onChange: (name: string) => void };
   request: Omit<NewListRequest, 'addLabel'>;
   sizeProblem: string | undefined;
+  time?: string | undefined;
   hasName: boolean;
 };
 
@@ -84,6 +85,7 @@ export function CreateForm({
   name,
   request,
   sizeProblem,
+  time,
 }: CreateFormProps) {
   return (
     <section aria-label="Create the list" className={classes['root']}>
@@ -109,6 +111,7 @@ export function CreateForm({
         )}
         {amount !== null && <AmountPart {...amount} />}
       </div>
+      {time !== undefined && <Text look="dense-note">{time}</Text>}
       {sizeProblem !== undefined && (
         <p role="alert" className={classes['size']}>
           {sizeProblem}

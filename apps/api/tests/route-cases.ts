@@ -247,6 +247,7 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     ['DELETE /workflows/:workflowId', { owner: 204 }],
     ['DELETE /lists/:listId/columns/:columnId', { owner: 204 }],
     ['POST /lists/:listId/rows/delete', { body: { selection: { kind: 'rows', rowIds: [rowId] } } }],
+    ['POST /lists/:listId/stop-adding', { owner: 204 }],
     ['DELETE /lists/:listId', { owner: 204 }],
     [
       'POST /workspace/delete',

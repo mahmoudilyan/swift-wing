@@ -354,6 +354,9 @@ test('says how a search for companies ended', async ({ page, open }) => {
     knownCount: 0,
     unfitCount: 0,
     unconfirmedCount: 2,
+    changedCount: 0,
+    uncheckedCount: 0,
+    waiting: null,
   };
   const running = { ...describeBuild(60), addedCount: 20, companies: counts };
   const head = (build: typeof running) => makeHead({ build, runBar: null });

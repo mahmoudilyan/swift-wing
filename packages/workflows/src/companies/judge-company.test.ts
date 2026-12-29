@@ -1,5 +1,6 @@
+import type { PendingCompany } from '@swift-wing/database';
 import type { SourceCompany } from '@swift-wing/enrichment';
-import type { CompanyQuery, SiteCheck } from '@swift-wing/shared';
+import type { CompanyQuery, SiteCheck, SiteWait, TechnologySlug } from '@swift-wing/shared';
 import { expect, test, vi } from 'vitest';
 import { checkCompanies } from './check-companies.ts';
 import { judgeCompany } from './judge-company.ts';
@@ -47,12 +48,13 @@ type Example = {
   source?: Partial<SourceCompany>;
   check?: Partial<SiteCheck>;
   query?: Partial<CompanyQuery>;
+  searched?: TechnologySlug[];
 };
 
-function judge({ source, check, query }: Example) {
+function judge({ source, check, query, searched = ['salla'] }: Example) {
   return judgeCompany(describeSource(source), describeCheck(check), {
     query: { ...stores, ...query },
-    searched: ['salla'],
+    searched,
   });
 }
 
@@ -115,6 +117,15 @@ test.each<[string, Example, string]>([
     { query: { without: ['zid'] }, check: { state: 'blocked', technologies: [] } },
     'unfit',
   ],
+  [
+    'that is blocked and now lives on another platform',
+    {
+      query: { technologies: ['zid'] },
+      searched: ['zid'],
+      check: { state: 'blocked', technologies: ['salla'] },
+    },
+    'changed',
+  ],
   ['without an email address', { query: { contact: 'email' } }, 'unfit'],
   ['without a phone number', { query: { contact: 'phone' } }, 'unfit'],
   ['without any contact', { query: { contact: 'email_or_phone' } }, 'unfit'],
@@ -135,6 +146,14 @@ test('says that a store could not be confirmed when its page may not be read', (
   expect(company).toMatchObject({ technologies: ['Salla'], checkedOn: null });
 });
 
+function waitFor(domain: string, change: Partial<PendingCompany> = {}): PendingCompany {
+  return {
+    ...{ company: describeSource({ domain }), searched: ['salla'] },
+    ...{ network: null, refusals: 0 },
+    ...change,
+  };
+}
+
 test('checks twenty websites at a time and stops when enough were found', async () => {
   let open = 0;
   let most = 0;
@@ -147,36 +166,63 @@ test('checks twenty websites at a time and stops when enough were found', async 
   });
   const onProgress = vi.fn();
   const sources = Array.from({ length: 100 }, (_, index) =>
-    describeSource({ domain: `shop-${String(index)}.example` }),
+    waitFor(`shop-${String(index)}.example`),
   );
 
-  const { companies, counts } = await checkCompanies(
-    { checkSite, now: () => checkedAt, onProgress },
-    sources,
-    { query: stores, searched: ['salla'], wantedCount: 25 },
+  const { left, results, usableCount } = await checkCompanies(
+    { checkSite, onProgress },
+    { build: { addedCount: 75, requestedCount: 100, pending: sources }, query: stores },
   );
 
   expect(most).toBe(20);
-  expect(checkSite).toHaveBeenCalledTimes(40);
-  expect(onProgress).toHaveBeenCalledTimes(40);
-  expect(companies).toHaveLength(40);
-  expect(counts).toEqual({ checked: 40, gone: 0, outside: 0, unfit: 0 });
+  expect(checkSite.mock.calls.length).toBeGreaterThanOrEqual(25);
+  expect(checkSite.mock.calls.length).toBeLessThan(50);
+  expect(onProgress).toHaveBeenCalled();
+  expect(results).toHaveLength(usableCount);
+  expect(left).toHaveLength(100 - usableCount);
 });
 
-test('reads no website of the platform itself or of another country', async () => {
-  const checkSite = vi.fn(() => Promise.reject(new Error('The website check broke')));
-
-  const { companies, counts } = await checkCompanies(
-    { checkSite, now: () => checkedAt, onProgress: () => undefined },
-    [
-      describeSource({ domain: 'salla.sa' }),
-      describeSource({ domain: 'rose.eg' }),
-      describeSource({ domain: 'oud.sa' }),
-    ],
-    { query: stores, searched: ['salla'], wantedCount: 10 },
+test('tries a store again that was refused, and gives up on it alone after three times', async () => {
+  const refuse = (network: string, hasAnsweredOthers = false): SiteWait => ({
+    ...{ state: 'waiting', network, waitMs: 60_000, isPaused: true },
+    ...{ wasRefused: true, hasAnsweredOthers },
+  });
+  const pending = [
+    waitFor('rose.example', { network: '192.0.2.1', refusals: 2 }),
+    waitFor('oud.example', { network: 'salla', refusals: 2 }),
+    waitFor('pearl.example', { network: 'zid', refusals: 2 }),
+  ];
+  const { left, results } = await checkCompanies(
+    {
+      checkSite: (domain) =>
+        Promise.resolve(
+          domain === 'rose.example'
+            ? refuse('192.0.2.1')
+            : refuse(domain === 'oud.example' ? 'salla' : 'zid', domain === 'pearl.example'),
+        ),
+      onProgress: () => undefined,
+    },
+    { build: { addedCount: 0, requestedCount: 100, pending }, query: stores },
   );
 
-  expect(checkSite.mock.calls).toEqual([['oud.sa']]);
-  expect(companies).toMatchObject([{ domain: 'oud.sa', checkedOn: null }]);
-  expect(counts).toEqual({ checked: 1, gone: 0, outside: 1, unfit: 0 });
+  expect(results.map(({ domain, kind }) => [domain, kind])).toEqual([
+    ['rose.example', 'unchecked'],
+    ['pearl.example', 'unchecked'],
+  ]);
+  expect(left).toMatchObject([{ company: { domain: 'oud.example' }, refusals: 2 }]);
+});
+
+test('says so when a website check breaks, instead of guessing', async () => {
+  await expect(
+    checkCompanies(
+      {
+        checkSite: () => Promise.reject(new Error('Postgres is away')),
+        onProgress: () => undefined,
+      },
+      {
+        build: { addedCount: 0, requestedCount: 1, pending: [waitFor('oud.sa')] },
+        query: stores,
+      },
+    ),
+  ).rejects.toThrow('Postgres is away');
 });

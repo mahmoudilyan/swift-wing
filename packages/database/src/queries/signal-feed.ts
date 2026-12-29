@@ -64,23 +64,38 @@ function selectHits(database: Pick<Database, 'select'>, { userId }: Pick<Viewer,
 
 export type FoundHit = Awaited<ReturnType<typeof listHits>>[number];
 
-function listHits(
+const newestFirst = [desc(signalHits.happenedAt), desc(signalHits.id)];
+
+function listHits(database: Pick<Database, 'select'>, viewer: Viewer, hitIds: readonly string[]) {
+  return selectHits(database, viewer)
+    .where(and(eq(signalHits.workspaceId, viewer.workspaceId), isOneOf(signalHits.id, hitIds)))
+    .orderBy(...newestFirst);
+}
+
+async function listPage(
   database: Pick<Database, 'select'>,
   viewer: Viewer,
-  { where, limit, offset = 0 }: { where: SQL | undefined; limit: number; offset?: number },
+  { where, limit, offset }: { where: SQL | undefined; limit: number; offset: number },
 ) {
-  return selectHits(database, viewer)
+  const page = await database
+    .select({ id: signalHits.id })
+    .from(signalHits)
     .where(and(eq(signalHits.workspaceId, viewer.workspaceId), where))
-    .orderBy(desc(signalHits.happenedAt), desc(signalHits.id))
+    .orderBy(...newestFirst)
     .limit(limit)
     .offset(offset);
+  return listHits(
+    database,
+    viewer,
+    page.map(({ id }) => id),
+  );
 }
 
 export async function findHit(
   database: Pick<Database, 'select'>,
   { hitId, ...viewer }: Viewer & { hitId: string },
 ) {
-  const [found] = await listHits(database, viewer, { where: eq(signalHits.id, hitId), limit: 1 });
+  const [found] = await listHits(database, viewer, [hitId]);
   return found;
 }
 
@@ -149,7 +164,7 @@ export async function readSignalFeed(
       database.$count(signalHits, and(own, gte(signalHits.happenedAt, since))),
       database.$count(signalHits, and(own, where)),
       countChoices(database, workspaceId, search),
-      listHits(database, viewer, { where, limit, offset }),
+      listPage(database, viewer, { where, limit, offset }),
       countUnnamedVisits(database, { workspaceId, since }),
       listSilentSites(database, { workspaceId, at }),
     ],

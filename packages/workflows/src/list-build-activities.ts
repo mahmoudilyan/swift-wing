@@ -24,6 +24,7 @@ export type BuildContext = {
 };
 
 const longestDelayMs = 5 * 60_000;
+const longestSleepMs = 10 * 60_000;
 const emptyPage = { people: [], isLast: true };
 
 export function createListBuildActivities(context: BuildContext) {
@@ -72,20 +73,25 @@ export function createListBuildActivities(context: BuildContext) {
     if (build.pagesRead === 0) {
       await indexWorkspaceChanges(database, { workspaceId: build.workspaceId, onProgress });
     }
-    return build.kind === 'companies' ? addCompanies(context, build, onProgress) : addPeople(build);
+    return build.kind === 'companies'
+      ? addCompanies(context, build, onProgress)
+      : { status: await addPeople(build), waitMs: 0 };
   }
 
   return {
-    async addPeoplePage(buildId: string): Promise<{ isDone: boolean }> {
+    async addPeoplePage(buildId: string): Promise<{ isDone: boolean; waitMs?: number }> {
       const build = await readListBuild(database, buildId);
       if (build?.status !== 'running') {
         return { isDone: true };
       }
-      const status = build.isListDeleted
-        ? await stopListBuild(database, buildId)
+      const { status, waitMs } = build.isListDeleted
+        ? { status: await stopListBuild(database, buildId), waitMs: 0 }
         : await addNextPage(build);
       await signalLeadIndex(signalWithStart);
-      return { isDone: status !== 'running' };
+      const isDone = status !== 'running';
+      return isDone || waitMs === 0
+        ? { isDone }
+        : { isDone, waitMs: Math.min(waitMs, longestSleepMs) };
     },
     async stopBuild(buildId: string): Promise<void> {
       await stopListBuild(database, buildId);

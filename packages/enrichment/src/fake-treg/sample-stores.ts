@@ -1,5 +1,5 @@
 import { listRuledOutTechnologies } from '@swift-wing/shared';
-import type { CheckSite, TechnologySlug, WebsiteState } from '@swift-wing/shared';
+import type { CheckSite, SitePace, TechnologySlug, WebsiteState } from '@swift-wing/shared';
 
 export type SampleStore = {
   domain: string;
@@ -184,9 +184,27 @@ function repeatStore(store: SampleStore): SampleStore {
 
 const uniqueStores = Array.from({ length: storeCount }, (_, index) => buildStore(index));
 
-export const sampleStores: readonly SampleStore[] = uniqueStores.flatMap((store, index) =>
-  index % 50 === 7 ? [store, repeatStore(store)] : [store],
-);
+const slowStores = uniqueStores.slice(0, 40).map((store, index): SampleStore => {
+  const domain = `slow-${store.domain}`;
+  const country = pick(['MA', 'SA', 'AE', 'MA'], index);
+  return {
+    ...describeContacts(domain, country, index),
+    domain,
+    title: readTitle(index),
+    sourceCountry: country,
+    countryHint: country,
+    links: [],
+    technologies: ['youcan'],
+    state: 'live',
+  };
+});
+
+export const sampleStores: readonly SampleStore[] = [
+  ...uniqueStores.flatMap((store, index) =>
+    index % 50 === 7 ? [store, repeatStore(store)] : [store],
+  ),
+  ...slowStores,
+];
 
 const storesByDomain = new Map(sampleStores.map((store) => [store.domain, store]));
 
@@ -212,12 +230,42 @@ function readStore({ technologies, countryHint, email, phone, links }: SampleSto
   };
 }
 
-export function createSampleSiteCheck(now: () => Date): CheckSite {
-  return (domain) => {
+const answersBeforePause = 5;
+const samplePauseMs = 10_000;
+
+export function createSampleSiteCheck(now: () => Date, pace?: SitePace): CheckSite {
+  let answersLeft = answersBeforePause;
+
+  async function takeTurn(network: string, { claim, noteAnswer, notePause }: SitePace) {
+    const turn = await claim(network);
+    const missed = { state: 'waiting' as const, network, wasRefused: false };
+    if (!turn.isMine) {
+      const { isPaused, waitMs } = turn;
+      return { ...missed, isPaused, waitMs, hasAnsweredOthers: false };
+    }
+    if (answersLeft === 0) {
+      answersLeft = answersBeforePause;
+      const paused = await notePause(network, samplePauseMs);
+      return { ...missed, ...paused, wasRefused: true, isPaused: true };
+    }
+    answersLeft -= 1;
+    await noteAnswer(network);
+    return undefined;
+  }
+
+  return async (domain) => {
     const store = storesByDomain.get(domain);
+    const network = store?.technologies.find((slug) => slug === 'youcan');
+    const wait =
+      network === undefined || pace === undefined ? undefined : await takeTurn(network, pace);
     const { state } = store ?? { state: 'blocked' as const };
     const found = store !== undefined && state === 'live' ? readStore(store) : unread;
-    return Promise.resolve({ ...found, state, checkedAt: now() });
+    return (
+      wait ?? {
+        ...{ ...found, state, checkedAt: now() },
+        ...(network === undefined ? {} : { network }),
+      }
+    );
   };
 }
 

@@ -149,7 +149,7 @@ export {
   isDoNotContact,
   listDoNotContactEmails,
 } from './queries/do-not-contact.ts';
-export { findListBuild } from './queries/build-status.ts';
+export { cancelListBuild, findListBuild } from './queries/build-status.ts';
 export { recordEvents } from './queries/events.ts';
 export type { EventCause, NewEvent } from './queries/events.ts';
 export type { ImportRejection, ImportRow } from './queries/choose-import-rows.ts';
@@ -192,7 +192,8 @@ export {
   savePeoplePage,
   stopListBuild,
 } from './queries/list-builds.ts';
-export type { BuildStatus, PeoplePageResult } from './queries/list-builds.ts';
+export type { Build, BuildStatus, PeoplePageResult } from './queries/list-builds.ts';
+export type { PendingCompany } from './schema/list-build.ts';
 export { recoverLookup, releaseLookup, reserveLookup, settleLookup } from './queries/lookups.ts';
 export type {
   LookupAnswer,
@@ -278,10 +279,15 @@ export type { StripeEvent } from './queries/stripe-events.ts';
 export { createSheet, purgeSheet } from './queries/sheets.ts';
 export {
   countReadablePages,
+  hasMorePages,
   leaveOutCompanies,
-  saveCompanyPage,
+  saveCheckedCompanies,
+  saveFoundCompanies,
 } from './queries/company-builds.ts';
-export type { CompanyPageResult, LeftOutCounts } from './queries/company-builds.ts';
+export type { CheckedCompanies, CompanyResult, FoundCompanies } from './queries/company-builds.ts';
+export { findKnownSiteCheck, keepSiteCheck } from './queries/known-site-checks.ts';
+export { createSitePace, purgeSiteNetworks } from './queries/site-pace.ts';
+export type { SitePaceOptions } from './queries/site-pace.ts';
 export {
   failCompanyPreview,
   findOpenPreview,
@@ -464,6 +470,7 @@ export { recordVisitHits } from './queries/visit-hits.ts';
 export type { VisitHits } from './queries/visit-hits.ts';
 export {
   claimSiteChecks,
+  postponeSiteCheck,
   purgeSiteChecks,
   releaseSiteChecks,
   saveSiteCheck,

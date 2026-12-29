@@ -1,11 +1,17 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import type { ClientBase } from 'pg';
+
+async function skipQueryCompilation(client: ClientBase) {
+  await client.query('set jit = off');
+}
 
 export function createDatabase(
   connectionString: string,
   reportConnectionError: (error: Error) => void,
 ) {
-  const pool = new Pool({ connectionString });
+  const settings = { connectionString, onConnect: skipQueryCompilation };
+  const pool = new Pool(settings);
   pool.on('error', () => undefined);
   pool.on('connect', (client) => {
     client.on('error', reportConnectionError);

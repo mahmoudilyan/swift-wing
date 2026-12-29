@@ -64,7 +64,7 @@ async function runOnTemporal(
   try {
     const client = new Client({ connection, namespace });
     const activities = collectActivities(areas, {
-      checkSite: createCheckSite(settings.dataSource.mode, environment),
+      checkSite: createCheckSite(settings.dataSource.mode, { database, environment }),
       database,
       dataSource: watchDataSource(
         createDataSource(settings.dataSource, { log }),

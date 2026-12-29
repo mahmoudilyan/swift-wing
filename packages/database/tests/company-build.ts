@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import type { SourceCompany } from '@swift-wing/enrichment';
 import type { CheckedCompany } from '@swift-wing/shared';
 import type { Database } from '../src/create-database.ts';
-import { readListBuild, saveCompanyPage, startListBuild } from '../src/index.ts';
-import type { CompanyBuild, CompanyPageResult } from '../src/index.ts';
+import {
+  readListBuild,
+  saveCheckedCompanies,
+  saveFoundCompanies,
+  startListBuild,
+} from '../src/index.ts';
+import type { CompanyBuild, CompanyResult, FoundCompanies } from '../src/index.ts';
 
 export function describeCompany(
   number: number,
@@ -34,7 +40,7 @@ export function describeCompanyBuild(
     requestId: randomUUID(),
     destination: { name: 'Stores' },
     query: {
-      technologies: ['salla', 'zid'],
+      technologies: ['salla'],
       without: [],
       match: 'any',
       countries: ['SA'],
@@ -61,32 +67,48 @@ export async function startCompanyBuild(
   return result;
 }
 
-export async function saveCompanies(
+export function describeSource(domain: string): SourceCompany {
+  return { domain, title: domain, country: null, emails: [], phones: [], links: [] };
+}
+
+export function describeUsable(companies: readonly CheckedCompany[]): CompanyResult[] {
+  return companies.map((company) => ({
+    ...{ kind: 'usable' as const, company },
+    ...{ domain: company.domain, network: 'salla' },
+  }));
+}
+
+export async function saveFound(
   database: Database,
   buildId: string,
-  companies: readonly CheckedCompany[],
-  change: Partial<CompanyPageResult> = {},
+  domains: readonly string[],
+  change: Partial<FoundCompanies> = {},
 ) {
   const build = await readListBuild(database, buildId);
   if (build === undefined) {
     throw new Error('The build does not exist');
   }
-  return saveCompanyPage(database, {
-    buildId,
-    branch: build.branch,
-    page: build.page,
-    branchCount: 1,
-    companies,
-    counts: {
-      checkedCount: companies.length,
-      goneCount: 0,
-      outsideCount: 0,
-      knownCount: 0,
-      unfitCount: 0,
-    },
-    cursor: 'next',
-    costMicros: 132_000,
-    isLast: false,
+  return saveFoundCompanies(database, {
+    ...{ buildId, branch: build.branch, page: build.page },
+    companies: domains.map(describeSource),
+    ...{ outsideCount: 0, knownCount: 0 },
+    ...{ cursor: 'next', costMicros: 132_000, isLast: false },
     ...change,
   });
+}
+
+export async function saveCompanies(
+  database: Database,
+  buildId: string,
+  companies: readonly CheckedCompany[],
+  change: Partial<FoundCompanies> = {},
+) {
+  const domains = companies.map(({ domain }) => domain);
+  const status = await saveFound(database, buildId, domains, change);
+  return status === 'running'
+    ? saveCheckedCompanies(database, {
+        ...{ buildId, at: new Date(), left: [], waiting: null },
+        results: describeUsable(companies),
+      })
+    : status;
 }

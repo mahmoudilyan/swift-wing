@@ -18,6 +18,10 @@ export function describeBuild({ build }: Pick<ListHead, 'build'>) {
     return null;
   }
   const { addedCount, companies, requestedCount } = build;
+  const progress = `${formatNumber(addedCount)} of ${formatNumber(requestedCount)}`;
+  if (companies?.waiting) {
+    return `Waiting for ${companies.waiting.platform ?? 'a website host'}, ${progress}`;
+  }
   const added = companies === null ? 'people' : 'companies';
-  return `Adding ${added}, ${formatNumber(addedCount)} of ${formatNumber(requestedCount)}`;
+  return `Adding ${added}, ${progress}`;
 }

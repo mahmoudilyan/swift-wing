@@ -1,4 +1,11 @@
-import type { CompanyQuery, FoundPerson, RuleGroup, SearchAdvice } from '@swift-wing/shared';
+import type { SourceCompany } from '@swift-wing/enrichment';
+import type {
+  CompanyQuery,
+  FoundPerson,
+  RuleGroup,
+  SearchAdvice,
+  TechnologySlug,
+} from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -45,6 +52,13 @@ export const peopleSearches = pgTable(
   ],
 );
 
+export type PendingCompany = {
+  company: SourceCompany;
+  searched: TechnologySlug[];
+  network: string | null;
+  refusals: number;
+};
+
 export const buildStatus = pgEnum('build_status', ['running', 'finished', 'failed', 'cancelled']);
 
 export const buildKind = pgEnum('build_kind', ['people', 'companies']);
@@ -71,6 +85,12 @@ export const listBuilds = pgTable(
     knownCount: integer().notNull().default(0),
     unfitCount: integer().notNull().default(0),
     unconfirmedCount: integer().notNull().default(0),
+    changedCount: integer().notNull().default(0),
+    uncheckedCount: integer().notNull().default(0),
+    pending: jsonb().$type<PendingCompany[]>().notNull().default([]),
+    waitingFor: text(),
+    waitingUntil: instant(),
+    refusedSince: instant(),
     priceMicros: micros().notNull(),
     usageMonth: date().notNull(),
     reservedMicros: micros().notNull(),
@@ -101,7 +121,7 @@ export const listBuilds = pgTable(
     ),
     check(
       'list_builds_left_out',
-      sql`least(${t.checkedCount}, ${t.goneCount}, ${t.outsideCount}, ${t.knownCount}, ${t.unfitCount}) >= 0 and ${t.unconfirmedCount} between 0 and ${t.addedCount}`,
+      sql`least(${t.checkedCount}, ${t.goneCount}, ${t.outsideCount}, ${t.knownCount}, ${t.unfitCount}, ${t.changedCount}, ${t.uncheckedCount}) >= 0 and ${t.unconfirmedCount} between 0 and ${t.addedCount}`,
     ),
     check(
       'list_builds_money',
@@ -109,5 +129,9 @@ export const listBuilds = pgTable(
     ),
     check('list_builds_month', sql`extract(day from ${t.usageMonth}) = 1`),
     check('list_builds_closed', sql`${t.status} = 'running' or ${t.reservedMicros} = 0`),
+    check(
+      'list_builds_waiting',
+      sql`(${t.waitingFor} is null) = (${t.waitingUntil} is null) and (${t.status} = 'running' or (${t.waitingFor} is null and ${t.pending} = '[]'::jsonb))`,
+    ),
   ],
 );

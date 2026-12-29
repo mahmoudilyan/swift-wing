@@ -56,6 +56,7 @@ type BuildServerOptions = WorkspaceOptions & {
   isWorkerRunning?: () => Promise<boolean>;
   logger?: NonNullable<FastifyServerOptions['logger']>;
   now?: () => Date;
+  storeSeconds?: number | undefined;
   stripeServer?: StripeServer | undefined;
   temporal: TemporalSettings;
   webhooks?: WebhookSettings;
@@ -87,6 +88,7 @@ export function buildServer({
   isWorkerRunning,
   logger = false,
   now = () => new Date(),
+  storeSeconds,
   stripeServer,
   temporal,
   webhooks = readWebhookSettings({}),
@@ -125,6 +127,7 @@ export function buildServer({
     log,
     now,
     requireWorkspace,
+    storeSeconds,
     webhooks,
     ...backgroundWork,
   };

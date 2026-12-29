@@ -10,6 +10,9 @@ const nothing = {
   knownCount: 0,
   unfitCount: 0,
   unconfirmedCount: 0,
+  changedCount: 0,
+  uncheckedCount: 0,
+  waiting: null,
 };
 const build = {
   status: 'finished',
@@ -38,6 +41,17 @@ test('says that a search which stopped is paid only for what it added', () => {
     title: 'The search stopped after 20 of 60 companies',
     text: 'You paid only for the companies that were added.',
     tone: 'failed',
+  });
+});
+
+test('says who stopped a search and what could not be checked', () => {
+  const companies = { ...nothing, changedCount: 2, uncheckedCount: 7 };
+  expect(
+    describeBuildResult({ ...build, status: 'cancelled', addedCount: 20, companies }, now),
+  ).toEqual({
+    title: 'The search was stopped after 20 of 60 companies',
+    text: 'You paid only for the companies that were added. Left out at no cost: 2 now on another platform. 7 could not be checked, at no cost.',
+    tone: 'plain',
   });
 });
 

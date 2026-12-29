@@ -30,6 +30,7 @@ const worker = fork(fileURLToPath(new URL('../../worker/src/main.ts', import.met
     DATABASE_URL: connectionString,
     TEMPORAL_ADDRESS: temporal.address,
     TREG_MODE: 'sample',
+    STORE_PACE_SECONDS: '0.5',
   },
   execArgv: [],
 });
@@ -43,6 +44,7 @@ const server = buildServer({
     return Promise.resolve('Kestrel Robotics');
   },
   monthlyAllowanceMicros: 10_000_000,
+  storeSeconds: 0.5,
   temporal: { address: temporal.address, namespace: 'default' },
 });
 

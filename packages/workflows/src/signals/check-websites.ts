@@ -3,20 +3,21 @@ import {
   claimSiteChecks,
   deliverNextChange,
   hideRowValues,
+  postponeSiteCheck,
   releaseSiteChecks,
   saveSiteCheck,
   seedSiteChecks,
 } from '@swift-wing/database';
-import type { CheckSite, SiteCheck } from '@swift-wing/shared';
+import type { CheckSite, SiteAnswer, SiteCheck } from '@swift-wing/shared';
 import type { AreaContext, Job } from '../areas/area-activities.ts';
+import { createUnread } from '../companies/check-companies.ts';
 import { nudgeAutomations } from '../automations/signal-automations.ts';
-import { checkInTurn } from './check-in-turn.ts';
-import type { FindHost } from './check-in-turn.ts';
+import { checkInPace } from '../websites/check-in-pace.ts';
 
 export type CheckWebsitesOptions = Pick<
   AreaContext,
-  'database' | 'log' | 'now' | 'signalWithStart'
-> & { checkSite: CheckSite; findHost: FindHost };
+  'checkSite' | 'database' | 'log' | 'now' | 'signalWithStart'
+>;
 
 const claimedAtOnce = 20;
 const checkedAtOnce = 5;
@@ -25,33 +26,45 @@ const deliveringMs = 10_000;
 const claimLastsMs = 2 * 60_000;
 
 export function createCheckWebsites(options: CheckWebsitesOptions): Job {
-  const { checkSite, database, findHost, log, now, signalWithStart } = options;
+  const { checkSite, database, log, now, signalWithStart } = options;
 
-  async function readSite(domain: string): Promise<SiteCheck | null> {
-    try {
-      return await checkSite(domain);
-    } catch (error) {
-      log('warn', 'A website could not be checked', { reason: describeCause(error) });
-      return null;
-    }
-  }
-
-  async function checkBatch(round: string, isOver: () => boolean) {
+  async function checkBatch(round: string, endsAt: number) {
     const at = now();
     const domains = await claimSiteChecks(database, {
       ...{ at, round, limit: claimedAtOnce },
       until: new Date(at.getTime() + claimLastsMs),
     });
+    const failed = new Set<string>();
     const checked = new Set<string>();
-    try {
-      await checkInTurn(domains, {
-        ...{ atOnce: checkedAtOnce, findHost, isOver },
-        check: async (domain) => {
-          const check = await readSite(domain);
-          await saveSiteCheck(database, { domain, round, check, at: now() });
-          checked.add(domain);
-        },
+    const readSite: CheckSite = async (domain): Promise<SiteAnswer> => {
+      try {
+        return await checkSite(domain);
+      } catch (error) {
+        log('warn', 'A website could not be checked', { reason: describeCause(error) });
+        failed.add(domain);
+        return createUnread(now());
+      }
+    };
+    const save = async ({ domain }: { domain: string }, check: SiteCheck) => {
+      const isRead = !failed.has(domain);
+      await saveSiteCheck(database, {
+        ...{ domain, round, at: isRead ? check.checkedAt : now() },
+        check: isRead ? check : null,
       });
+      checked.add(domain);
+    };
+    try {
+      const left = await checkInPace(
+        domains.map((domain) => ({ domain, network: null })),
+        { atOnce: checkedAtOnce, checkSite: readSite, endsAt, onAnswer: save },
+      );
+      for (const { wait, website } of left) {
+        if (wait?.isPaused === true) {
+          const until = new Date(now().getTime() + wait.waitMs);
+          await postponeSiteCheck(database, { round, domain: website.domain, until });
+          checked.add(website.domain);
+        }
+      }
     } finally {
       const left = domains.filter((domain) => !checked.has(domain));
       await releaseSiteChecks(database, { round, domains: left });
@@ -65,7 +78,7 @@ export function createCheckWebsites(options: CheckWebsitesOptions): Job {
     const round = randomUUID();
     await seedSiteChecks(database, { at: now() });
     while (!isOver()) {
-      if ((await checkBatch(round, isOver)) < claimedAtOnce) {
+      if ((await checkBatch(round, endsAt)) < claimedAtOnce) {
         return;
       }
     }

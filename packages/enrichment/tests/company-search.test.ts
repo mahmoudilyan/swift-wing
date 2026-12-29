@@ -162,6 +162,8 @@ test.each([
   [answerWith(20_000, [{ total_count: 0, items: null }]), { kind: 'found' }],
   [answerWith(40_102, null), { kind: 'found' }],
   [answerWith(40_501, null), { kind: 'failed_final', reason: 'rejected' }],
+  [answerWith(40_202, null), { kind: 'failed_final', reason: 'answer_unreadable' }],
+  [answerWith(40_209, null), { kind: 'failed_final', reason: 'answer_unreadable' }],
   [answerWith(50_000, [null]), { kind: 'failed_final', reason: 'answer_unreadable' }],
   [answerWith(20_000, null), { kind: 'failed_final', reason: 'answer_unreadable' }],
   [
