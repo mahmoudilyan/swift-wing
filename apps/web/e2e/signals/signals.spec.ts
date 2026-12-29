@@ -84,6 +84,19 @@ test('a page signal is made once, and the page says so', async ({ open, page }) 
   });
 });
 
+test('a meeting signal is made for bookings and cancellations', async ({ open, page }) => {
+  await open(answerSignals(), '/signals/new');
+  await page.getByRole('link', { name: 'Books or cancels a meeting' }).press('Enter');
+  await expect(page.getByRole('combobox', { name: 'Website' })).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'What happened to the meeting' }).click();
+  await page.getByRole('option', { name: 'Booked or cancelled' }).click();
+  await expectAccessible(page);
+  await page.getByRole('main').getByRole('button', { name: 'Start tracking' }).click();
+  await expect(page).toHaveURL('/signals/tracked');
+  const made = await readRequests('POST /signals');
+  expect(made[0]?.body).toMatchObject({ settings: { kind: 'meeting', change: 'any' } });
+});
+
 test('a refused switch goes back and says why', async ({ open, page }) => {
   await open(
     answerSignals({

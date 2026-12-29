@@ -18,7 +18,7 @@ function ReceiverField({ form: { change, draft, errors, options } }: { form: Sig
   return (
     <div data-problem={errors.listId !== undefined || undefined}>
       <SelectField
-        label="Add the company to"
+        label={signalWatches[draft.kind] === 'account' ? 'Add the person to' : 'Add the company to'}
         look="form"
         isSearchable
         placeholder="Choose a list"
@@ -167,13 +167,15 @@ function ActionField({
   );
 }
 
-function describeRest(restDays: number | null) {
+function describeRest({ kind, restDays }: SignalForm['draft']) {
   if (restDays === null) {
     return '';
   }
-  return restDays === 0
-    ? 'Every time it happens. '
-    : `Once for each company in ${restDays === 1 ? '1 day' : `${String(restDays)} days`}. `;
+  if (restDays === 0) {
+    return 'Every time it happens. ';
+  }
+  const alone = kind === 'meeting' ? 'Somebody without a company counts alone. ' : '';
+  return `Once for each company in ${restDays === 1 ? '1 day' : `${String(restDays)} days`}. ${alone}`;
 }
 
 export function ThenPart(props: ThenPartProps) {
@@ -203,9 +205,7 @@ export function ThenPart(props: ThenPartProps) {
           }}
         />
       </div>
-      <FormNote>
-        {describeRest(draft.restDays)}A workflow can wait, choose and do more than these.
-      </FormNote>
+      <FormNote>{describeRest(draft)}A workflow can wait, choose and do more than these.</FormNote>
     </FormPart>
   );
 }

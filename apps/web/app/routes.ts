@@ -13,6 +13,7 @@ export default [
   route('collect', 'routes/collect.ts'),
   route('signals.js', 'routes/site-script.ts'),
   route('webhooks/stripe', 'routes/stripe-webhook.ts'),
+  route('webhooks/calendly/:subscriptionId', 'routes/calendly-webhook.ts'),
   route('workspace-deleted', 'routes/workspace-deleted.tsx'),
   route('workspace-summary', 'routes/workspace-summary.ts'),
   route('lists/:listId/rows', 'routes/leads/rows.ts'),

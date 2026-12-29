@@ -41,6 +41,12 @@ for (const { loaded, name, place, shows } of [
     shows: 'Only an admin of this workspace can disconnect it or change the account.',
   },
   { name: 'Slack signed out', loaded: usedIntegrations, place: '/slack', shows: 'Used by' },
+  {
+    name: 'Calendly',
+    loaded: usedIntegrations,
+    place: '/calendly',
+    shows: 'It changes nothing in Calendly',
+  },
   { name: 'webhooks', loaded: usedIntegrations, place: '/webhooks', shows: 'What arrives' },
   { name: 'a guide', loaded: usedIntegrations, place: '/zapier', shows: 'How to set it up' },
 ]) {

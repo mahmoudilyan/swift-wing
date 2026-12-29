@@ -11,6 +11,7 @@ import { countUses } from './integration-uses.ts';
 const verbs: Partial<Record<PlatformConnection['platform'], string>> = {
   hubspot: "can't send",
   slack: "can't post",
+  calendly: "can't hear of meetings",
 };
 
 function rank({ tone }: AccountNotice) {
@@ -57,5 +58,8 @@ export function describeReturn(
   if (verbs[platform] === undefined || own.length === 0) {
     return undefined;
   }
-  return `${countUses(own)} can use it now. A lead that stopped there can be sent again from its workflow.`;
+  const words = `${countUses(own)} can use it now.`;
+  return platform === 'calendly'
+    ? words
+    : `${words} A lead that stopped there can be sent again from its workflow.`;
 }

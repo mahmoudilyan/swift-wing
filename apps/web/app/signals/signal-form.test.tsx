@@ -102,13 +102,14 @@ test('only the kinds that work are offered, each with its price', async () => {
     screen
       .getAllByRole('link')
       .map(({ textContent }) => textContent)
-      .slice(-3),
+      .slice(-4),
   ).toEqual([
     'Visits a pagePricing, a product, or any page you pick1 in use',
     'Sends a formNames the person, by the email they typeNo credits',
     'Starts or stops using a toolSuch as a rival, or one you work withNo credits',
+    'Books or cancels a meetingIn your Calendly accountNo credits',
   ]);
-  expect(document.body.textContent).not.toMatch(/linkedin|news|hiring|promoted|calendly/i);
+  expect(document.body.textContent).not.toMatch(/linkedin|news|hiring|promoted/i);
 });
 
 test('a kind that misses something goes to where that is made', async () => {
@@ -116,12 +117,62 @@ test('a kind that misses something goes to where that is made', async () => {
   const linkOf = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href');
   expect(linkOf(/^Visits a page/)).toBe('/settings/website-script');
   expect(linkOf(/^Starts or stops/)).toBe('/lists/new');
+  expect(linkOf(/^Books or cancels a meetingNeeds your Calendly account/)).toBe(
+    '/signals/new/meeting',
+  );
   cleanup();
   await show('/signals/new/page', { options: freshOptions });
   expect(screen.getByRole('heading', { name: 'Set up the website script first' })).toBeDefined();
   cleanup();
   await show('/signals/new/tool', { options: freshOptions });
   expect(screen.getByRole('heading', { name: 'Make a list first' })).toBeDefined();
+});
+
+test('a meeting asks for Calendly first, and comes back to the form', async () => {
+  await show('/signals/new/meeting', { options: freshOptions });
+  expect(screen.getByRole('heading', { name: 'Connect Calendly first' })).toBeDefined();
+  const form = screen.getByRole('button', { name: 'Connect Calendly' }).closest('form');
+  expect(form?.getAttribute('action')).toBe('/connect/calendly/start');
+  expect(form?.querySelector('[name="returnTo"]')).toHaveProperty('value', '/signals/new/meeting');
+  cleanup();
+  const kinds = [{ kind: 'meeting' as const, needs: 'server' as const, inUse: 0 }];
+  await show('/signals/new/meeting', { options: createOptions({ kinds }) });
+  expect(
+    screen.getByRole('heading', { name: 'Calendly is not set up on this server' }),
+  ).toBeDefined();
+  expect(screen.queryByRole('button', { name: /Connect/ })).toBeNull();
+  cleanup();
+  await show('/signals/new', { options: createOptions({ kinds }) });
+  expect(screen.getByRole('link', { name: /^Books or cancels/ }).textContent).toContain(
+    'Not set up on this server',
+  );
+});
+
+test('a signal about meetings asks which ones count and where people go', async () => {
+  const sent = answerWith({ create: {} });
+  await show('/signals/new/meeting', { options: createOptions({ lists: oneList }) });
+  expect(screen.queryByLabelText('Website')).toBeNull();
+  expect(screen.queryByLabelText('List to watch')).toBeNull();
+  expect(screen.getByRole('heading', { name: 'It starts with the next meeting' })).toBeDefined();
+  expect(screen.getByRole('combobox', { name: 'Add the person to' })).toHaveProperty(
+    'value',
+    'Warm companies',
+  );
+  expect(screen.getByText(/^Once for each company in 7 days/).textContent).toContain(
+    'Somebody without a company counts alone.',
+  );
+  fireEvent.click(screen.getByRole('combobox', { name: 'What happened to the meeting' }));
+  fireEvent.click(await screen.findByText('Booked or cancelled'));
+  expect(screen.getByLabelText('Signal name')).toHaveProperty(
+    'value',
+    'Books or cancels a meeting',
+  );
+  press('Start tracking');
+  await waitFor(() => {
+    expect(sent.find(({ intent }) => intent === 'create')).toMatchObject({
+      signal: { sheetId: listId, settings: { kind: 'meeting', change: 'any' }, actions: [] },
+    });
+  });
 });
 
 test('each kind says what a list is for when there is none', async () => {

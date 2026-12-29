@@ -1,9 +1,12 @@
 import {
+  createDetail,
   createFeed,
   createTrackedList,
   emptyFeed,
   freshOptions,
   hiringTracked,
+  meetingTracked,
+  personHit,
   shutOutPreview,
   stoppedTracked,
   writeId,
@@ -62,6 +65,15 @@ const screens: Screen[] = [
     answers: { 'GET /signals': { body: emptyFeed } },
   },
   { name: 'the story of a signal', address: `/signals/hits/${hitId}`, shows: 'Osprey Tile' },
+  {
+    name: 'the story of a person without a company',
+    address: `/signals/hits/${personHit.id}`,
+    shows: 'No company, this is a personal email.',
+    answers: {
+      'GET /signals': { body: createFeed({ hits: [personHit] }) },
+      [`GET /signals/hits/${personHit.id}`]: { body: createDetail({ hit: personHit, visits: [] }) },
+    },
+  },
   { name: 'what you track', address: '/signals/tracked', shows: 'Signals' },
   {
     name: 'nothing tracked',
@@ -101,6 +113,23 @@ const screens: Screen[] = [
     shows: 'Read the work email from sent forms',
   },
   { name: 'a tool signal', address: '/signals/new/tool', shows: 'How often would it come in?' },
+  {
+    name: 'a meeting signal',
+    address: '/signals/new/meeting',
+    shows: 'It starts with the next meeting',
+  },
+  {
+    name: 'a meeting signal without Calendly',
+    address: '/signals/new/meeting',
+    shows: 'Connect Calendly first',
+    answers: { 'GET /signals/options': { body: freshOptions } },
+  },
+  {
+    name: 'changing a meeting signal',
+    address: `/signals/${meetingTracked.id}`,
+    shows: 'It starts with the next meeting',
+    answers: { 'GET /signals/tracked': { body: createTrackedList([meetingTracked]) } },
+  },
   { name: 'changing a signal', address: `/signals/${signalId}`, shows: '8 companies in 30 days' },
 ];
 

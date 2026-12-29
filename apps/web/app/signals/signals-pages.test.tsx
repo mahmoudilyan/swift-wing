@@ -20,6 +20,7 @@ import {
   exampleTracked,
   stoppedTracked,
   freshOptions,
+  personHit,
   writeId,
   writeMoment,
 } from '../../tests/signal-example.ts';
@@ -256,6 +257,28 @@ test('who typed a form is named, because they said so themselves', async () => {
   expect(panel.getByText('Andre Broussard')).toBeDefined();
   expect(panel.queryByText(/not the person/)).toBeNull();
   expect(panel.getByText('Held back, do not contact')).toBeDefined();
+});
+
+test('somebody without a company has a story of their own', async () => {
+  const about = { industry: null, country: null, size: null };
+  const detail = createDetail({
+    ...{ hit: personHit, about, visits: [], cameFrom: null, steps: [], creditMicros: 0 },
+  });
+  await show({
+    detail,
+    feed: createFeed({ hits: [personHit] }),
+    address: `/signals/hits/${writeId(8)}`,
+  });
+  expect(readRows('Signals')[0]?.slice(1)).toEqual([
+    ...['Noor Haddad', 'Booked a meeting, Intro call', 'Calendly', 'Nothing, only watching'],
+  ]);
+  const panel = within(await screen.findByRole('complementary'));
+  expect(panel.getByRole('heading', { name: 'Noor Haddad' })).toBeDefined();
+  expect(panel.getByText('noor.haddad@gmail.com')).toBeDefined();
+  expect(panel.getByText('No company, this is a personal email.')).toBeDefined();
+  expect(panel.queryByText('Website')).toBeNull();
+  fireEvent.click(panel.getByRole('button', { name: 'Wrong person' }));
+  expect(await screen.findByRole('dialog', { name: 'Is this the wrong person?' })).toBeDefined();
 });
 
 test('the story of a job post leads to the post', async () => {

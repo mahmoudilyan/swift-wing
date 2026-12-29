@@ -50,6 +50,7 @@ const platformSlugs: Record<Platform, string> = {
   google_ads: 'google-ads',
   hubspot: 'hubspot',
   slack: 'slack',
+  calendly: 'calendly',
 };
 
 export function findPlatform(slug: string | undefined) {
@@ -217,7 +218,7 @@ export function listIntegrationGroups(
     {
       title: 'Signals come in',
       note: 'What happens there can start something here.',
-      rows: [writeScriptRow(loaded, moments)],
+      rows: [writeScriptRow(loaded, moments), ...listAccounts(['calendly'])],
     },
     {
       title: 'Leads and messages go out',

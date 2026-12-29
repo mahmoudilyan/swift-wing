@@ -1,4 +1,4 @@
-import { platformLabels } from '@swift-wing/shared';
+import { isAdPlatform, platformLabels } from '@swift-wing/shared';
 import type { IntegrationUse, PlatformConnection } from '@swift-wing/shared';
 import { Button, Notice, PanelSection, SidePanel, StatusBadge } from '@swift-wing/ui';
 import { ConnectButton } from '../connect/connect-button.tsx';
@@ -26,7 +26,7 @@ type EndPartProps = Pick<AccountPanelProps, 'account' | 'onDisconnect'> & {
 
 function EndPart({ account, isAdmin, onDisconnect, uses }: EndPartProps) {
   const { connection, platform, state } = account;
-  const canChange = platform !== 'hubspot' && platform !== 'slack' && state === 'connected';
+  const canChange = isAdPlatform(platform) && state === 'connected';
   const stopping = describeStopping(platform, uses);
   if (connection === null) {
     return null;

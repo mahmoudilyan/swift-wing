@@ -1,4 +1,4 @@
-export async function readLimitedText({ body, headers }: Request, maximumBytes: number) {
+export async function readLimitedBytes({ body, headers }: Request, maximumBytes: number) {
   if (body === null || Number(headers.get('content-length') ?? 0) > maximumBytes) {
     return undefined;
   }
@@ -11,5 +11,5 @@ export async function readLimitedText({ body, headers }: Request, maximumBytes: 
     }
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 }

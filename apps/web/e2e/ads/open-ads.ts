@@ -6,7 +6,10 @@ import type { PlatformName } from './ads-api.ts';
 
 export { expect };
 
-const platforms: PlatformName[] = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'];
+const platforms: PlatformName[] = [
+  ...(['linkedin', 'meta', 'google_ads'] as const),
+  ...(['hubspot', 'slack', 'calendly'] as const),
+];
 
 export const test = base.extend<{ openScenario: typeof prepareAds }>({
   storageState: signedInState,

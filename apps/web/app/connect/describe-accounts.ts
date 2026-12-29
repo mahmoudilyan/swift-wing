@@ -16,6 +16,7 @@ export const connectNotes: Record<Platform, string> = {
   google_ads: 'Matches by email or phone',
   hubspot: 'Creates and updates contacts',
   slack: 'Posts messages to a channel',
+  calendly: 'Somebody books or cancels a meeting',
 };
 
 export type AccountAction = { words: string; label: string };

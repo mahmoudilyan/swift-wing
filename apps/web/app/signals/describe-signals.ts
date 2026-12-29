@@ -76,7 +76,10 @@ export function findFix({ action, code }: Failure): Fix | null {
   return code === 'not_connected' ? { words: 'Connect', to: '/settings/integrations' } : null;
 }
 
-export function nameCompany({ company }: Pick<SignalHit, 'company'>) {
+export function nameLead({ company, person }: Pick<SignalHit, 'company' | 'person'>) {
+  if (company === null) {
+    return person?.name ?? person?.email ?? '';
+  }
   return company.name === '' ? company.domain : company.name;
 }
 
@@ -85,7 +88,7 @@ export function describeRow(hit: SignalHit, moments: Moments) {
   return {
     at: happenedAt,
     time: describeWhen(happenedAt, moments),
-    company: nameCompany(hit),
+    company: nameLead(hit),
     event: describeHit(facts),
     source: signalSourceLabels[source],
     status: findStatus(outcome),
@@ -157,6 +160,24 @@ function describeStop(check: Stopped): StatusWords {
   }
 }
 
+type AccountCheck = Check<'account_missing' | 'account_signed_out' | 'account_refused'>;
+
+function describeAccount(check: Stopped | AccountCheck, moments: Moments): StatusWords {
+  switch (check.state) {
+    case 'account_missing':
+      return { status: 'failed', words: 'Calendly is not connected' };
+    case 'account_signed_out':
+      return {
+        status: 'failed',
+        words: `Calendly signed out on ${describeShortDay(check.since, moments)}`,
+      };
+    case 'account_refused':
+      return { status: 'failed', words: 'Calendly sends no messages' };
+    default:
+      return describeStop(check);
+  }
+}
+
 export function describeCheck(check: SignalCheck, moments: Moments): StatusWords {
   switch (check.state) {
     case 'off':
@@ -185,7 +206,7 @@ export function describeCheck(check: SignalCheck, moments: Moments): StatusWords
     case 'watching':
       return describeWatching(check, moments);
     default:
-      return describeStop(check);
+      return describeAccount(check, moments);
   }
 }
 

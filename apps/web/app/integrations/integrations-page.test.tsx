@@ -6,6 +6,7 @@ import {
   exampleNow,
   freshIntegrations,
   usedIntegrations,
+  writeId,
 } from '../../tests/integration-example.ts';
 import Integration from '../routes/settings/integration.tsx';
 import IntegrationsPage from '../routes/settings/integrations.tsx';
@@ -65,7 +66,7 @@ test('every group has only what works, with one thing to press', async () => {
   expect(
     screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent),
   ).toEqual(['Signals come in', 'Leads and messages go out', 'Ad platforms', 'Anything else']);
-  expect(screen.getAllByRole('button', { name: /^Connect / })).toHaveLength(5);
+  expect(screen.getAllByRole('button', { name: /^Connect / })).toHaveLength(6);
   expect(screen.getByRole('link', { name: 'Set it up, website script' })).toHaveProperty(
     'pathname',
     '/settings/website-script',
@@ -73,7 +74,7 @@ test('every group has only what works, with one thing to press', async () => {
   expect(screen.getByRole('link', { name: 'Integrations' }).getAttribute('aria-current')).toBe(
     'page',
   );
-  expect(screen.queryByText(/coming soon|salesforce|calendly|teams/i)).toBeNull();
+  expect(screen.queryByText(/coming soon|salesforce|intercom|teams/i)).toBeNull();
 });
 
 test('a platform that is not set up here explains why it cannot be connected', async () => {
@@ -136,6 +137,25 @@ test('a member still connects what is not connected and signs in again', async (
   await show({ ...usedIntegrations, isAdmin: false }, '/settings/integrations/slack');
   expect(within(findPanel()).getByRole('button', { name: 'Sign in again' })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Connect Google Ads' })).toBeDefined();
+});
+
+test('Calendly names what can be read, that nothing changes there, and what stops', async () => {
+  await show(usedIntegrations, '/settings/integrations/calendly');
+  const panel = within(findPanel());
+  expect(panel.getByRole('heading', { name: 'Calendly' })).toBeDefined();
+  expect(panel.getByText('Ines Falk')).toBeDefined();
+  expect(panel.getByRole('link', { name: 'Books a meeting' })).toHaveProperty(
+    'pathname',
+    `/signals/${writeId(16)}`,
+  );
+  expect(panel.getByText('Bookings and cancellations')).toBeDefined();
+  expect(panel.getByText('See who books or cancels a meeting, and when it starts')).toBeDefined();
+  expect(panel.getByText('It changes nothing in Calendly')).toBeDefined();
+  expect(panel.queryByRole('button', { name: 'Change account' })).toBeNull();
+  expect(panel.getByText('The one above is switched off when you disconnect it.')).toBeDefined();
+  fireEvent.click(panel.getByRole('button', { name: 'Disconnect' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Disconnect Calendly?' });
+  expect(dialog.textContent).toContain('1 signal is switched off, and stays off');
 });
 
 test('a member who signed in to another account reads who can change it', async () => {

@@ -2,6 +2,7 @@ import { offeredSignalKinds, signalWatches } from '@swift-wing/shared';
 import type { SignalKind, SignalOptions } from '@swift-wing/shared';
 import { SignalChoice } from '@swift-wing/ui';
 import { Link } from 'react-router';
+import { notSetUp } from '../connect/describe-accounts.ts';
 import { describeAge } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
 import { formatCount, formatNumber } from '../format-count.ts';
@@ -22,21 +23,42 @@ export function describeSites(sites: SignalOptions['sites'], moments: Moments) {
     : `${site.domain} is live, last visit ${lowerFirst(describeAge(site.lastVisitAt, moments))}.`;
 }
 
+type Need = NonNullable<SignalOptions['kinds'][number]['needs']>;
+
+function describeNeed(needs: Need, kind: SignalKind) {
+  switch (needs) {
+    case 'website':
+      return { to: scriptAddress, note: 'Needs the script on your website', end: 'Set it up' };
+    case 'list':
+      return {
+        to: '/lists/new',
+        note:
+          signalWatches[kind] === 'list'
+            ? 'Needs a list with companies'
+            : 'Needs a list for new leads',
+        end: 'Make a list',
+      };
+    case 'calendly':
+      return { to: writeAddress(kind), note: 'Needs your Calendly account', end: 'Connect' };
+    case 'server':
+      return { to: writeAddress(kind), note: notSetUp, end: 'See why' };
+  }
+}
+
+function writeAddress(kind: SignalKind) {
+  return `${newSignalAddress}/${signalKindPlaces[kind].slug}`;
+}
+
 function KindChoice({ kinds, kind }: Pick<SignalOptions, 'kinds'> & { kind: SignalKind }) {
-  const { icon, note, slug, title } = signalKindPlaces[kind];
+  const { icon, note, title } = signalKindPlaces[kind];
   const { inUse = 0, needs = null } = kinds.find((option) => option.kind === kind) ?? {};
   if (needs !== null) {
-    const isWebsite = needs === 'website';
-    const listNote =
-      signalWatches[kind] === 'list' ? 'Needs a list with companies' : 'Needs a list for new leads';
     return (
       <SignalChoice
         component={Link}
-        to={isWebsite ? scriptAddress : '/lists/new'}
+        {...describeNeed(needs, kind)}
         icon={icon}
         name={title}
-        note={isWebsite ? 'Needs the script on your website' : listNote}
-        end={isWebsite ? 'Set it up' : 'Make a list'}
         isLocked
       />
     );
@@ -44,7 +66,7 @@ function KindChoice({ kinds, kind }: Pick<SignalOptions, 'kinds'> & { kind: Sign
   return (
     <SignalChoice
       component={Link}
-      to={`${newSignalAddress}/${slug}`}
+      to={writeAddress(kind)}
       icon={icon}
       name={title}
       note={note}

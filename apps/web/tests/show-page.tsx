@@ -35,6 +35,7 @@ export function answerWith(answers: Partial<Record<string, object>>) {
 }
 
 export function standInForBrowser() {
+  Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener: vi.fn(),

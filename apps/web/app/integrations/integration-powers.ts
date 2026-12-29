@@ -15,6 +15,11 @@ export function listPowers(platform: Platform): Powers {
         can: ['See the names of your channels', 'Post messages to a channel'],
         cannot: "It can't read your messages",
       };
+    case 'calendly':
+      return {
+        can: ['See who books or cancels a meeting, and when it starts'],
+        cannot: 'It changes nothing in Calendly',
+      };
     default:
       return describePowers(platform);
   }
@@ -26,4 +31,5 @@ export const sentNames: Record<Platform, string> = {
   google_ads: 'People added',
   hubspot: 'Contacts sent',
   slack: 'Messages posted',
+  calendly: 'Bookings and cancellations',
 };

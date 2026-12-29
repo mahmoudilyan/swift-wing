@@ -1,7 +1,7 @@
 import { offeredSignalKinds, signalKinds } from '@swift-wing/shared';
 import type { SignalCheck } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
-import { createHit, exampleNow, writeMoment } from '../../tests/signal-example.ts';
+import { createHit, exampleNow, personHit, writeMoment } from '../../tests/signal-example.ts';
 import {
   describeActions,
   describeCheck,
@@ -37,6 +37,15 @@ test('a company without a name is shown by its address', () => {
   expect(row).toMatchObject({ company: 'casaolmo.com', isWrong: true, status: 'none' });
 });
 
+test('somebody without a company is shown by name, or else by email', () => {
+  expect(describeRow(personHit, moments)).toMatchObject({
+    company: 'Noor Haddad',
+    event: 'Booked a meeting, Intro call',
+  });
+  const person = { name: null, email: 'noor.haddad@gmail.com' };
+  expect(describeRow({ ...personHit, person }, moments).company).toBe('noor.haddad@gmail.com');
+});
+
 test('what has not started waits, and what runs says so', () => {
   const statusOf = (action: 'find_email' | null) =>
     describeRow(createHit({ outcome: { state: 'running', action, results: [] } }), moments).status;
@@ -61,6 +70,9 @@ test('every state of the last check has its words', () => {
     { state: 'off', since: '2026-12-12T09:00:00.000Z' },
     { state: 'site_deleted' },
     { state: 'list_deleted' },
+    { state: 'account_missing' },
+    { state: 'account_signed_out', since: '2026-12-23T09:00:00.000Z' },
+    { state: 'account_refused' },
     { state: 'failing', count: 4, action: 'post_to_slack', code: 'signed_out', detail: null },
     { state: 'waiting_for_script' },
     { state: 'silent', lastVisitAt: writeMoment(1200) },
@@ -83,6 +95,9 @@ test('every state of the last check has its words', () => {
     'paused: Off since 12 Dec',
     'failed: The website was deleted',
     'failed: The list was deleted',
+    'failed: Calendly is not connected',
+    'failed: Calendly signed out on 23 Dec',
+    'failed: Calendly sends no messages',
     'failed: Not posted, Slack signed out, 4 times',
     'queued: Waits for the website script',
     'failed: No visit since yesterday, 16:00',
@@ -105,7 +120,7 @@ test('each kind says what one signal costs', () => {
 });
 
 test('only a kind that is offered has a page to make one', () => {
-  expect(['page', 'form', 'tool'].map(findKind)).toEqual([...offeredSignalKinds]);
+  expect(['page', 'form', 'tool', 'meeting'].map(findKind)).toEqual([...offeredSignalKinds]);
   const hidden = signalKinds.filter((kind) => !offeredSignalKinds.includes(kind));
   expect(hidden.map((kind) => findKind(signalKindPlaces[kind].slug))).toEqual(
     hidden.map(() => undefined),
