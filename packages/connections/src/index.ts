@@ -87,6 +87,8 @@ export type { WebhookRequest, WebhookResult } from './webhook/post-webhook.ts';
 export type { FindAddresses } from './safe-address.ts';
 export { fetchPage, readUserAgent } from './website/fetch-page.ts';
 export type { Page, PageAnswer, PageRequest } from './website/fetch-page.ts';
+export { createCareersReader } from './website/create-careers-reader.ts';
+export { findJobs } from './website/find-jobs.ts';
 export { createSiteCheck } from './website/create-site-check.ts';
 export type { SiteCheckOptions } from './website/create-site-check.ts';
 export {
