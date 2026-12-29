@@ -1,0 +1,70 @@
+# Before the first customer
+
+What only the owner can do. [hosting.md](hosting.md) explains the technical steps. Nothing here is legal advice.
+
+## Server and domain
+
+- [ ] Order a server at Hetzner in the name of the company, in Germany or Finland. Start with 4 processors and 8 GB of memory.
+- [ ] Turn on two-step sign-in at Hetzner, GitHub, Clerk, Stripe, treg, the domain and the storage.
+- [ ] Choose the domain and point it at the server.
+- [ ] Order storage for backups at another provider, or at least in another city. If it offers Object Lock or versions, keep deleted files for 30 days, so that somebody who takes over the server cannot delete the backups.
+- [ ] Set up an outside service that asks `https://<domain>/ready` every minute and calls or messages you when it fails.
+
+## Keys
+
+- [ ] Create the passwords and keys for `deploy/.env` yourself. Use new ones, never those from development.
+- [ ] Keep a copy in a password manager, with `RESTIC_PASSWORD` and `CONNECTION_KEY` marked as impossible to replace. Never keep `CONNECTION_KEY` next to the backups.
+- [ ] Give a second person you trust a way to reach them.
+
+## Sign-in with Clerk
+
+- [ ] Create the production instance and add the DNS records it asks for. A development instance is not meant for customers.
+- [ ] Repeat the settings from the [README](../README.md#setup): organizations are required, sign-in with email, password and code, first and last name.
+- [ ] Create your own Google sign-in at Google Cloud. The shared one of Clerk works only in development.
+- [ ] Do not let admins delete their organization.
+- [ ] Sign up, invite a colleague, and sign in with Google once on the real domain. This was never tested, because the tests on a developer's computer use invented keys.
+
+## Payments with Stripe
+
+- [ ] Finish the verification of the company and turn on live payments.
+- [ ] Decide on the plans, their prices and credits, and create them as the [README](../README.md#plans-and-payments) describes, with a restricted key.
+- [ ] Add the webhook for `https://<domain>/webhooks/stripe`.
+- [ ] Ask your tax adviser where you have to register for VAT. Leave `STRIPE_AUTOMATIC_TAX` off until then.
+- [ ] Buy the smallest plan with a real card, and refund it.
+
+## Money for data
+
+- [ ] Decide what the treg account may spend in a month, and set a limit and a warning at treg if it offers them.
+- [ ] Set `DEFAULT_MONTHLY_ALLOWANCE_MICROS`, the free credits of a new workspace. Everybody who signs up can spend that much of your money each month.
+- [ ] Add up what 100 free workspaces cost you in the worst case, and be fine with it.
+
+## Email
+
+- [ ] Open an account at a mail provider that accepts port 587, and add the SPF, DKIM and DMARC records it names to the domain.
+- [ ] Use an address people can answer, for example `hello@<domain>`.
+- [ ] Check that `OWNER_EMAIL` is read every day. Emails about failed backups go there.
+
+## Terms, privacy and law
+
+- [ ] Publish terms and a privacy policy, and set `TERMS_URL` and `PRIVACY_URL`. The sign-up page mentions them only when both are set.
+- [ ] Name in the privacy policy who gets personal data: Hetzner, the backup storage, Clerk, Stripe, treg and its data sources, and the mail provider. Sign their data processing agreements.
+- [ ] Prepare a data processing agreement for your customers, and an address for requests to see or delete data. Backups keep deleted data for up to 30 more days.
+- [ ] Ask a lawyer about the Personal Data Protection Law of Saudi Arabia before you sell there:
+  - May data about people in Saudi Arabia be stored in Germany or Finland, and on which conditions?
+  - Which ground allows collecting work emails and phone numbers of people who never signed up, and do they have to be told?
+  - What has to be true before a customer writes to them, by email, phone or WhatsApp?
+  - Do you have to register, or name a representative or a data protection officer?
+  - How fast must a data leak be reported, and to whom?
+- [ ] Ask the same about the GDPR, because the server is in the EU.
+
+## Connected platforms
+
+- [ ] Create the production app at each platform you want to offer, and ask for the approvals in the [README](../README.md#connected-accounts). Some take weeks. A platform without keys is shown as not set up.
+
+## The last day before
+
+- [ ] Deploy, then check that `/ready` answers 200 and the certificate is valid.
+- [ ] Check that a new backup is in the list each hour. Then set a wrong `AWS_SECRET_ACCESS_KEY` for one hour, and check that the email arrives.
+- [ ] [Practise a restore](hosting.md#practise-it) with a real backup.
+- [ ] Restart the server, and check that everything comes back.
+- [ ] Open the website on a phone without Wi-Fi, also over IPv6.

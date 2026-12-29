@@ -8,6 +8,8 @@ export default [
   index('routes/home.tsx'),
   route('robots.txt', 'routes/robots.ts'),
   route('sitemap.xml', 'routes/sitemap.ts'),
+  route('health', 'routes/health.ts'),
+  route('ready', 'routes/ready.ts'),
   route('sign-in/*', 'routes/sign-in.tsx'),
   route('sign-up/*', 'routes/sign-up.tsx'),
   route('collect', 'routes/collect.ts'),

@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { IncomingMessage } from 'node:http';
+import { connect, createServer as createServerOnTcp } from 'node:net';
+import type { Socket } from 'node:net';
 import { buffer } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -110,6 +112,55 @@ test('refuses a database with another kind of data, without printing the token',
   );
   expect(worker.readOutput()).not.toContain('private-token');
   expect(await readDataSource(database)).toMatchObject({ mode: 'sample' });
+});
+
+async function findFreePort() {
+  const server = createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  server.close();
+  await once(server, 'close');
+  return typeof address === 'object' ? (address?.port ?? 0) : 0;
+}
+
+test('is ready while it takes work, and not once Postgres is away', async () => {
+  const server = createServerOnTcp();
+  const upstream = new URL(connectionString);
+  const sockets = new Set<Socket>();
+  server.on('connection', (socket) => {
+    const target = connect(Number(upstream.port), upstream.hostname);
+    for (const end of [socket, target]) {
+      sockets.add(end.on('error', () => undefined));
+    }
+    socket.pipe(target).pipe(socket);
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const listening = server.address();
+  const proxied = new URL(connectionString);
+  proxied.hostname = '127.0.0.1';
+  proxied.port = String(typeof listening === 'object' ? listening?.port : '');
+  const port = await findFreePort();
+  const worker = startWorker({ DATABASE_URL: proxied.href, HEALTH_PORT: String(port) });
+  const readStatus = async () => (await fetch(`http://127.0.0.1:${String(port)}/ready`)).status;
+  await worker.waitUntilReady();
+  await vi.waitFor(async () => {
+    expect(await readStatus()).toBe(200);
+  }, 10_000);
+
+  server.close();
+  for (const socket of sockets) {
+    socket.destroy();
+  }
+  await vi.waitFor(
+    async () => {
+      expect(await readStatus()).toBe(503);
+    },
+    { timeout: 15_000, interval: 200 },
+  );
+  worker.stop();
+  expect(await worker.exit).toBe(0);
+  expect(worker.readOutput()).toContain('This worker is not ready');
 });
 
 test('without lookups it still does the other work', async () => {

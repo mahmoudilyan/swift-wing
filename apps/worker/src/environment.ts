@@ -16,6 +16,10 @@ const signalChecksSchema = z.object({
     .default(5_000_000),
 });
 
+const healthSchema = z.object({
+  HEALTH_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
+});
+
 export function readSettings(environment: NodeJS.ProcessEnv) {
   const { DATABASE_URL, TEMPORAL_ADDRESS, TEMPORAL_NAMESPACE } = parseEnvironment(
     connectionSchema,
@@ -26,6 +30,7 @@ export function readSettings(environment: NodeJS.ProcessEnv) {
     temporal: { address: TEMPORAL_ADDRESS, namespace: TEMPORAL_NAMESPACE },
     signalDailyLimitMicros: parseEnvironment(signalChecksSchema, environment)
       .SIGNAL_DAILY_LIMIT_MICROS,
+    healthPort: parseEnvironment(healthSchema, environment).HEALTH_PORT,
     dataSource: parseEnvironment(dataSourceEnvironmentSchema, environment),
   };
 }

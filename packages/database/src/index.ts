@@ -3,6 +3,7 @@ export type { Database, Transaction } from './create-database.ts';
 export { describeFailure } from './describe-failure.ts';
 export { hideRowValues } from './hide-row-values.ts';
 export { migrateDatabase } from './migrate-database.ts';
+export { pingDatabase } from './ping-database.ts';
 export {
   editCell,
   listAttempts,

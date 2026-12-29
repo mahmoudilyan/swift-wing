@@ -1,0 +1,13 @@
+{
+	email {$OWNER_EMAIL}
+}
+
+{$DOMAIN} {
+	request_body {
+		max_size 26MiB
+	}
+	reverse_proxy web:3000 {
+		header_up X-Real-IP {remote_host}
+		lb_try_duration 20s
+	}
+}

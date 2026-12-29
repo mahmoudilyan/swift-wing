@@ -1,4 +1,10 @@
-import { collectPath, maximumFileSize, siteScriptPath } from '@swift-wing/shared';
+import {
+  collectPath,
+  healthPath,
+  maximumFileSize,
+  readyPath,
+  siteScriptPath,
+} from '@swift-wing/shared';
 import { data } from 'react-router';
 import type { MiddlewareFunction } from 'react-router';
 import { appOrigin } from './app-origin.server.ts';
@@ -8,10 +14,11 @@ type Limits = { appOrigin: string | null };
 const readingMethods = ['GET', 'HEAD', 'OPTIONS'];
 const largestForm = 5 * 1024 * 1024;
 const largestImport = maximumFileSize + 1024 * 1024;
+const openPaths = [collectPath, healthPath, readyPath, siteScriptPath];
 const importPath = /^\/lists\/(?:[^/]+\/)?import$/;
 
 export function isOutsideSessions(pathname: string) {
-  return pathname.startsWith('/webhooks/') || [collectPath, siteScriptPath].includes(pathname);
+  return pathname.startsWith('/webhooks/') || openPaths.includes(pathname);
 }
 
 function findHost(address: string) {
