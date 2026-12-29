@@ -1,3 +1,4 @@
+import type { HubspotAccount } from './hubspot-records.ts';
 import type { LeadField, LookupOutput } from './lead-fields.ts';
 
 export const adPlatforms = ['linkedin', 'meta', 'google_ads'] as const;
@@ -44,6 +45,6 @@ export type WorkflowContext = {
     platforms: readonly { platform: AdPlatform; state: AccountState }[];
   }[];
   signals?: readonly { id: string; name: string }[];
-  accounts: Record<'hubspot' | 'slack', { state: AccountState }>;
+  accounts: { hubspot: HubspotAccount; slack: { state: AccountState } };
   webhooks: { setUp: boolean; allowsPrivate: boolean };
 };

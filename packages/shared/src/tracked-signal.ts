@@ -49,6 +49,8 @@ export const signalHoldReasons = [
   'list_full',
   'monthly_limit',
   'no_credits',
+  'customer',
+  'waiting_for_hubspot',
 ] as const;
 export const signalHoldReasonSchema = z.enum(signalHoldReasons);
 export type SignalHoldReason = z.output<typeof signalHoldReasonSchema>;
@@ -181,6 +183,7 @@ export const signalRulesFields = {
     .max(maximumLeftOutLists)
     .transform((ids) => [...new Set(ids)])
     .default([]),
+  leaveOutCustomers: z.boolean().default(false),
   actions: signalActionsSchema,
 };
 const signalFields = {

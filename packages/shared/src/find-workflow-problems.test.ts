@@ -46,7 +46,10 @@ const context: WorkflowContext = {
   audiences: [
     { id: audienceId, name: 'Owners', platforms: [{ platform: 'google_ads', state: 'connected' }] },
   ],
-  accounts: { hubspot: { state: 'connected' }, slack: { state: 'connected' } },
+  accounts: {
+    hubspot: { state: 'connected', readsCompanies: true },
+    slack: { state: 'connected' },
+  },
   webhooks: { setUp: true, allowsPrivate: false },
 };
 
@@ -101,6 +104,11 @@ function rule(change: Partial<WorkflowRule> = {}): WorkflowRule {
     ...change,
   };
 }
+
+const inHubspot = {
+  field: { kind: 'hubspot' },
+  value: { kind: 'state', state: 'known' },
+} as const satisfies Partial<WorkflowRule>;
 
 function ifElse(rules: WorkflowRule[], yes: WorkflowStep[] = []): IfElseStep {
   return { id: createId(), type: 'if_else', join: 'and', rules, yes, no: [] };
@@ -290,6 +298,9 @@ test.each([
   [{ operator: 'is_over', value: { kind: 'text', texts: ['a'] } }, 'Choose another value'],
   [{ operator: 'contains', value: { kind: 'state', state: 'empty' } }, 'Choose another value'],
   [{ operator: 'is', value: { kind: 'number', number: 5 } }, 'Choose another value'],
+  [{ value: { kind: 'state', state: 'known' } }, 'Choose another value'],
+  [{ field: { kind: 'hubspot' } }, 'Choose another value'],
+  [{ ...inHubspot, operator: 'contains' }, 'Choose another value'],
 ] satisfies [Partial<WorkflowRule>, string][])('checks the rule %j', (change, message) => {
   expect(problemsOf(ifElse([rule(change)]))).toEqual([`save: ${message}`]);
 });
@@ -364,7 +375,10 @@ test('checks the Slack message and its columns', () => {
 });
 
 test('lets a workflow be saved, but not used, without its accounts', () => {
-  const accounts = { hubspot: { state: 'not_connected' }, slack: { state: 'signed_out' } } as const;
+  const accounts = {
+    hubspot: { state: 'not_connected', readsCompanies: false },
+    slack: { state: 'signed_out' },
+  } as const;
 
   expect(problemsOf(hubspot(), { accounts })).toEqual(["use: HubSpot isn't connected"]);
   expect(problemsOf(slack('Hi'), { accounts })).toEqual(["use: Slack isn't connected"]);
@@ -373,6 +387,25 @@ test('lets a workflow be saved, but not used, without its accounts', () => {
       webhooks: { setUp: false, allowsPrivate: false },
     }),
   ).toEqual(["use: Webhooks aren't set up on this server"]);
+});
+
+test('asks an admin to sign in once more before a workflow may look in HubSpot', () => {
+  const step = ifElse([rule(inHubspot)]);
+  const { slack } = context.accounts;
+  const problemsWith = (hubspot: WorkflowContext['accounts']['hubspot']) =>
+    problemsOf(step, { accounts: { hubspot, slack } });
+
+  expect(problemsOf(step)).toEqual([]);
+  expect(problemsWith({ state: 'connected', readsCompanies: false })).toEqual([
+    'use: An admin has to sign in to HubSpot once more',
+  ]);
+  expect(problemsWith({ state: 'signed_out', readsCompanies: true })).toEqual([
+    "use: HubSpot isn't connected",
+  ]);
+  expect(problemsOf(step, { isSample: true })).toEqual([
+    "use: Sample data can't be looked up in HubSpot",
+  ]);
+  expect(problemsOf(hubspot())).toEqual([]);
 });
 
 test.each([

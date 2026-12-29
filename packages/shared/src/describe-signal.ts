@@ -168,6 +168,8 @@ const holdWords: Record<SignalHoldReason, string> = {
   list_full: 'Held back, the list is full',
   monthly_limit: 'Held back, credit limit of the month reached',
   no_credits: 'Held back, no credits left',
+  customer: 'Held back, already a customer',
+  waiting_for_hubspot: 'Waiting for an answer from HubSpot',
 };
 
 function describeResults(results: readonly SignalResult[]) {

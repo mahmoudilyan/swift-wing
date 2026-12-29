@@ -26,6 +26,7 @@ export type NewHit = SignalLead & {
   dedupeKey: string;
   happenedAt: Date;
   countedUntil?: Date;
+  isCustomer?: boolean;
   facts: SignalFacts;
   source: SignalSource;
   at: Date;
@@ -40,12 +41,13 @@ export type RecordedHit =
       holdReason: SignalHoldReason | null;
     };
 
-type Signal = NonNullable<Awaited<ReturnType<typeof lockSignal>>>;
+export type LockedSignal = NonNullable<Awaited<ReturnType<typeof lockSignal>>>;
+type Signal = LockedSignal;
 type Hold = { reason: SignalHoldReason | null; rowId: string | null };
 
 const isTracking = and(isNotNull(trackedSignals.enabledSince), isNull(trackedSignals.deletedAt));
 
-async function lockSignal(
+export async function lockSignal(
   transaction: Transaction,
   { workspaceId, signalId }: Pick<NewHit, 'signalId' | 'workspaceId'>,
 ) {
@@ -198,6 +200,7 @@ async function findHold(
         company !== null && (await isOwnCompany(transaction, workspaceId, company.domain)),
       isDoNotContact: await isDoNotContact(transaction, request),
       isLeftOut: await isLeftOut(transaction, leaveOut),
+      isCustomer: signal.leaveOutCustomers ? (hit.isCustomer ?? null) : false,
       lastActedAt: await findLastActedAt(transaction, signal.id, hit),
       actedToday: await countActedToday(transaction, signal.id, at),
       happenedAt: at,
@@ -211,6 +214,8 @@ const neverAdded: readonly (SignalHoldReason | null)[] = [
   'own_company',
   'do_not_contact',
   'left_out',
+  'customer',
+  'waiting_for_hubspot',
 ];
 
 async function placeLead(
@@ -250,34 +255,73 @@ function describePerson(person: SignalLead['person']) {
   return { personName: person?.name ?? null, personEmail: person?.email ?? null };
 }
 
+async function settleHit(
+  transaction: Transaction,
+  signal: Signal,
+  { hit, hold }: { hit: NewHit; hold: Hold },
+) {
+  const { at } = hit;
+  const { reason: holdReason, rowId } = hold;
+  const { sheetId } = signal;
+  return {
+    eventId: await announce(transaction, hit, { ...hold, sheetId }),
+    holdReason,
+    waitingSince: holdReason === 'waiting_for_hubspot' ? at : null,
+    creditMicros: holdReason === null ? await paySignal(transaction, signal, at) : 0,
+    sheetId: rowId === null ? null : sheetId,
+    rowId,
+    createdAt: at,
+  };
+}
+
 async function saveHit(
   transaction: Transaction,
   signal: Signal,
   { hit, listed, hold }: { hit: NewHit; listed: ListedLead | undefined; hold: Hold },
 ): Promise<RecordedHit> {
-  const { at, company, countedUntil, person, ...happened } = hit;
-  const { reason, rowId } = hold;
-  const { sheetId } = signal;
-  const eventId = await announce(transaction, hit, { ...hold, sheetId });
+  const { company, countedUntil, dedupeKey, facts, happenedAt, person, source } = hit;
+  const { signalId, workspaceId } = hit;
+  const settled = await settleHit(transaction, signal, { hit, hold });
   const [saved] = await transaction
     .insert(signalHits)
     .values({
-      ...happened,
+      ...{ dedupeKey, facts, happenedAt, signalId, source, workspaceId },
       ...describePerson(person),
       countedUntil: countedUntil ?? null,
       ...describeCompany(company, listed),
-      eventId,
-      holdReason: reason,
-      creditMicros: reason === null ? await paySignal(transaction, signal, at) : 0,
-      sheetId: rowId === null ? null : sheetId,
-      rowId,
-      createdAt: at,
+      ...settled,
     })
     .returning({ id: signalHits.id });
   if (saved === undefined) {
     throw new Error('The signal was not saved');
   }
-  return { status: 'recorded', hitId: saved.id, eventId, holdReason: reason };
+  const { eventId, holdReason } = settled;
+  return { status: 'recorded', hitId: saved.id, eventId, holdReason };
+}
+
+async function findPlace(transaction: Transaction, signal: Signal, hit: NewHit) {
+  const { sheetId } = signal;
+  if ((await lockList(transaction, { workspaceId: hit.workspaceId, sheetId })) === undefined) {
+    return { status: 'list_deleted' } as const;
+  }
+  const isWatchedList = signalWatches[signal.kind] === 'list';
+  const listed = await findSignalLead(transaction, { sheetId, lead: hit, anyone: isWatchedList });
+  return isWatchedList && listed === undefined
+    ? ({ status: 'not_in_list' } as const)
+    : ({ status: 'found', listed } as const);
+}
+
+export async function decideAgain(
+  transaction: Transaction,
+  signal: LockedSignal,
+  hit: NewHit,
+): Promise<Awaited<ReturnType<typeof settleHit>> | undefined> {
+  const place = await findPlace(transaction, signal, hit);
+  if (place.status !== 'found') {
+    return undefined;
+  }
+  const hold = await placeLead(transaction, signal, { hit, listed: place.listed });
+  return settleHit(transaction, signal, { hit, hold });
 }
 
 export async function recordHit(transaction: Transaction, hit: NewHit): Promise<RecordedHit> {
@@ -291,15 +335,11 @@ export async function recordHit(transaction: Transaction, hit: NewHit): Promise<
   if (await isRepeated(transaction, hit)) {
     return { status: 'repeated' };
   }
-  const { sheetId } = signal;
-  if ((await lockList(transaction, { workspaceId: hit.workspaceId, sheetId })) === undefined) {
-    return { status: 'list_deleted' };
+  const place = await findPlace(transaction, signal, hit);
+  if (place.status !== 'found') {
+    return place;
   }
-  const isWatchedList = signalWatches[signal.kind] === 'list';
-  const listed = await findSignalLead(transaction, { sheetId, lead: hit, anyone: isWatchedList });
-  if (isWatchedList && listed === undefined) {
-    return { status: 'not_in_list' };
-  }
+  const { listed } = place;
   const hold = await placeLead(transaction, signal, { hit, listed });
   return saveHit(transaction, signal, { hit, listed, hold });
 }

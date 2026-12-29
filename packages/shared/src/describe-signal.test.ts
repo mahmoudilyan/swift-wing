@@ -96,6 +96,8 @@ test.each<[SignalOutcome, string]>([
   [{ state: 'held', reason: 'list_full' }, 'Held back, the list is full'],
   [{ state: 'held', reason: 'monthly_limit' }, 'Held back, credit limit of the month reached'],
   [{ state: 'held', reason: 'no_credits' }, 'Held back, no credits left'],
+  [{ state: 'held', reason: 'customer' }, 'Held back, already a customer'],
+  [{ state: 'held', reason: 'waiting_for_hubspot' }, 'Waiting for an answer from HubSpot'],
   [{ state: 'watching' }, 'Nothing, only watching'],
   [{ state: 'wrong' }, 'Marked as wrong'],
 ])('says what came of %j', (outcome, words) => {

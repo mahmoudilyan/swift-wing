@@ -35,7 +35,12 @@ const accepts = (change: object) =>
 
 test('reads a signal and fills in the usual limits', () => {
   const signal = trackedSignalInputSchema.parse(input);
-  expect(signal).toMatchObject({ restDays: 7, mostPerDay: 50, leaveOutSheetIds: [] });
+  expect(signal).toMatchObject({
+    restDays: 7,
+    mostPerDay: 50,
+    leaveOutSheetIds: [],
+    leaveOutCustomers: false,
+  });
   expect(signal.settings).toMatchObject({ pathContains: '/pricing' });
   expect(signal.actions.map(({ type }) => type)).toEqual(['find_email', 'post_to_slack']);
 });

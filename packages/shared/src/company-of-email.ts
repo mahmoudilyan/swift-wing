@@ -17,8 +17,11 @@ function isFreeMailDomain(domain: string) {
   return mailDomains.has(domain) || (mailNames.has(name) && countryEnding.test(ending.join('.')));
 }
 
-export function findCompanyOfEmail(value: string) {
-  const email = readEmail(value);
-  const domain = email === undefined ? undefined : readDomain(email.split('@').at(-1) ?? '');
+export function findCompanyDomain(value: string) {
+  const domain = readDomain(value);
   return domain === undefined || isFreeMailDomain(domain) ? null : domain;
+}
+
+export function findCompanyOfEmail(value: string) {
+  return findCompanyDomain(readEmail(value)?.split('@').at(-1) ?? '');
 }

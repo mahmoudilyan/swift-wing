@@ -23,6 +23,7 @@ import { createWorkflow, renameWorkflow, saveDefinition, switchWorkflow } from '
 import type { FindProblems } from './automations.ts';
 import { lockWorkflow } from './automation-versions.ts';
 import type { WorkflowReference } from './automation-versions.ts';
+import { findHubspotReader } from './hubspot-account.ts';
 import { isOneOf } from './id-lists.ts';
 import { isLiveConnection } from './live-connection.ts';
 import { lockRequest } from './lock-list.ts';
@@ -35,6 +36,7 @@ type Owner = { workspaceId: string; userId: string; findProblems: FindProblems }
 type Refusal =
   | 'site_missing'
   | 'calendly_missing'
+  | 'hubspot_not_ready'
   | 'list_missing'
   | 'live_list'
   | 'left_out_list_missing'
@@ -117,6 +119,18 @@ async function requireAccount(
     .for('share');
   if (found.length === 0) {
     refuse('calendly_missing');
+  }
+}
+
+async function requireCustomerCheck(
+  transaction: Transaction,
+  { workspaceId, isNew }: { workspaceId: string; isNew: boolean },
+) {
+  const { obstacle } = isNew
+    ? await findHubspotReader(transaction, { workspaceId })
+    : { obstacle: null };
+  if (obstacle === 'not_connected' || obstacle === 'needs_sign_in') {
+    refuse('hubspot_not_ready');
   }
 }
 
@@ -253,9 +267,10 @@ async function insertSignal(
   { requestId: id, name, settings, sheetId, actions, ...input }: CreateTrackedSignal,
 ) {
   const { workspaceId } = owner;
-  const { creditsPerMonth, leaveOutSheetIds, mostPerDay, restDays } = input;
+  const { creditsPerMonth, leaveOutCustomers, leaveOutSheetIds, mostPerDay, restDays } = input;
   await requireSite(transaction, workspaceId, readSiteId(settings));
   await requireAccount(transaction, { workspaceId, kind: settings.kind });
+  await requireCustomerCheck(transaction, { workspaceId, isNew: leaveOutCustomers });
   await requireList(transaction, { workspaceId, ...describeList({ settings, sheetId }) });
   const leftOut = await chooseLeftOut(transaction, { workspaceId, sheetIds: leaveOutSheetIds }, []);
   await requireChosenWorkflow(transaction, { workspaceId, actions, ownId: null });
@@ -263,7 +278,7 @@ async function insertSignal(
   const own = { signalId: id, name, actions, isOn: true };
   await transaction.insert(trackedSignals).values({
     ...{ id, workspaceId, name, settings, sheetId, actions, mostPerDay, restDays },
-    ...{ creditsPerMonth, kind: settings.kind },
+    ...{ creditsPerMonth, kind: settings.kind, leaveOutCustomers },
     siteId: readSiteId(settings),
     leaveOutSheetIds: leftOut,
     workflowId: hasSteps ? await createOwnWorkflow(transaction, owner, own) : null,
@@ -354,7 +369,11 @@ async function saveChange(
 ) {
   const { workspaceId } = owner;
   const { creditsPerMonth, mostPerDay, name, restDays, settings, sheetId } = change;
-  const { leaveOutSheetIds: sheetIds } = change;
+  const { leaveOutCustomers, leaveOutSheetIds: sheetIds } = change;
+  await requireCustomerCheck(transaction, {
+    workspaceId,
+    isNew: leaveOutCustomers && !before.leaveOutCustomers,
+  });
   await requireList(transaction, { workspaceId, ...describeList(change) });
   const leaveOutSheetIds = await chooseLeftOut(
     transaction,
@@ -372,7 +391,7 @@ async function saveChange(
     .update(trackedSignals)
     .set({
       ...{ actions, creditsPerMonth, leaveOutSheetIds, mostPerDay, name },
-      ...{ restDays, settings, sheetId },
+      ...{ leaveOutCustomers, restDays, settings, sheetId },
       siteId: readSiteId(settings),
       workflowId: isDetached
         ? before.workflowId

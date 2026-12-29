@@ -55,6 +55,7 @@ export async function listTrackedSignals(
       watches: describeWatch(settings, names),
       listName: listNames.get(sheetId) ?? null,
       leaveOutSheetIds: signal.leaveOutSheetIds.filter((leftOutId) => listNames.has(leftOutId)),
+      leaveOutCustomers: signal.leaveOutCustomers,
       enabled: signal.enabledSince !== null,
       isDetached: signal.detachedAt !== null,
       workflow:

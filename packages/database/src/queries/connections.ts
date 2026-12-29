@@ -16,6 +16,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   audiences,
@@ -46,6 +47,7 @@ export type Account = {
   name: string | null;
   signedOutAt: Date | null;
   signInEndsAt: Date | null;
+  scopes: readonly string[];
 };
 
 type Reader = Pick<Database, 'select'>;
@@ -71,6 +73,7 @@ export async function findAccounts(
       name: connections.externalAccountName,
       signedOutAt: connections.signedOutAt,
       signInEndsAt: connections.signInEndsAt,
+      scopes: connections.scopes,
     })
     .from(connections)
     .where(and(eq(connections.workspaceId, workspaceId), isLiveConnection));
@@ -83,6 +86,7 @@ export async function findAccounts(
       name: null,
       signedOutAt: null,
       signInEndsAt: null,
+      scopes: [],
     };
     if (!platformsSetUp.includes(platform)) {
       return { ...nothing, state: 'not_set_up' };
@@ -263,17 +267,14 @@ export async function countAudiencesOn(
   return found?.total ?? 0;
 }
 
-async function countMeetingSignals(database: Reader, workspaceId: string): Promise<number> {
+async function countSignals(
+  database: Reader,
+  { workspaceId, which }: { workspaceId: string; which: SQL },
+): Promise<number> {
   const [found] = await database
     .select({ total: count() })
     .from(trackedSignals)
-    .where(
-      and(
-        isOwnSignal(workspaceId),
-        eq(trackedSignals.kind, 'meeting'),
-        isNotNull(trackedSignals.enabledSince),
-      ),
-    );
+    .where(and(isOwnSignal(workspaceId), which, isNotNull(trackedSignals.enabledSince)));
   return found?.total ?? 0;
 }
 
@@ -283,6 +284,7 @@ const lossWords: Record<Exclude<Platform, AdPlatform> | 'ads', string> = {
   slack: 'Your workflows stop at this step until you sign in again.',
   calendly: 'Your meeting signals may miss meetings until you sign in again.',
 };
+const customerWords = 'Signals that leave out customers wait until you sign in again.';
 
 async function describeLoss(
   database: Reader,
@@ -292,11 +294,19 @@ async function describeLoss(
     const total = await countAudiencesOn(database, { workspaceId, platform });
     return total === 0 ? undefined : lossWords.ads;
   }
-  const total =
-    platform === 'calendly'
-      ? await countMeetingSignals(database, workspaceId)
-      : await countWorkflowsUsing(database, { workspaceId, resource: platform });
-  return total === 0 ? undefined : lossWords[platform];
+  if (platform === 'calendly') {
+    const which = eq(trackedSignals.kind, 'meeting');
+    const total = await countSignals(database, { workspaceId, which });
+    return total === 0 ? undefined : lossWords.calendly;
+  }
+  const using = await countWorkflowsUsing(database, { workspaceId, resource: platform });
+  const which = sql`${trackedSignals.leaveOutCustomers}`;
+  const waiting = platform === 'hubspot' ? await countSignals(database, { workspaceId, which }) : 0;
+  const words = [
+    ...(using === 0 ? [] : [lossWords[platform]]),
+    ...(waiting === 0 ? [] : [customerWords]),
+  ];
+  return words.length === 0 ? undefined : words.join(' ');
 }
 
 export function markSignedOut(

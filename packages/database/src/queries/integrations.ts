@@ -8,10 +8,11 @@ import { sites } from '../schema/index.ts';
 type Reader = Pick<Database, 'execute'>;
 type Owner = { workspaceId: string };
 
-const sendingSteps = sql`'$.** ? (@.type == "send_to_hubspot" || @.type == "post_to_slack" || @.type == "call_webhook")'::jsonpath`;
+const connectedSteps = sql`'$.** ? (@.type == "send_to_hubspot" || @.type == "post_to_slack" || @.type == "call_webhook" || (@.type == "if_else" && exists (@.rules[*] ? (@.field.kind == "hubspot"))))'::jsonpath`;
 
 const nameIntegration = sql`case step ->> 'type'
   when 'send_to_hubspot' then 'hubspot'
+  when 'if_else' then 'hubspot'
   when 'post_to_slack' then 'slack'
   else 'webhook'
 end`;
@@ -38,7 +39,7 @@ export async function listIntegrationUses(
         and signal.workflow_id = workflow.id
         and signal.deleted_at is null
         and signal.detached_at is null
-      cross join lateral jsonb_path_query(version.definition, ${sendingSteps}) step
+      cross join lateral jsonb_path_query(version.definition, ${connectedSteps}) step
       where workflow.workspace_id = ${workspaceId} and workflow.deleted_at is null
     ), audience_uses as (
       select distinct
@@ -56,11 +57,19 @@ export async function listIntegrationUses(
         and kind = 'meeting'
         and enabled_since is not null
         and deleted_at is null
+    ), customer_uses as (
+      select 'hubspot' as integration, 'signal' as kind, id, name, null as address
+      from tracked_signals
+      where workspace_id = ${workspaceId}
+        and leave_out_customers
+        and enabled_since is not null
+        and deleted_at is null
     )
     select distinct * from (
       select * from steps
       union all select * from audience_uses
       union all select * from meeting_uses
+      union all select * from customer_uses
     ) every_use
     order by kind, name, id, address
   `);
@@ -99,7 +108,7 @@ export async function listIntegrationActivity(
         ${nameIntegration} as integration
       from workflows workflow
       join workflow_versions version on version.workflow_id = workflow.id
-      cross join lateral jsonb_path_query(version.definition, ${sendingSteps}) step
+      cross join lateral jsonb_path_query(version.definition, ${connectedSteps}) step
       where workflow.workspace_id = ${workspaceId}
     ), single_sends as (
       select steps.integration, send.answered_at

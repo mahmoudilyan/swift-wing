@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hubspotObstacles } from './hubspot-records.ts';
 import { lookupOutputSchema } from './lead-fields.ts';
 import {
   keepsItsList,
@@ -96,6 +97,12 @@ export const signalCheckSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('account_missing') }),
   z.object({ state: z.literal('account_signed_out'), since: moment }),
   z.object({ state: z.literal('account_refused') }),
+  z.object({
+    state: z.literal('hubspot_not_ready'),
+    obstacle: z.enum(hubspotObstacles),
+    since: moment.nullable(),
+    waiting: count,
+  }),
   z.object({ state: z.literal('limit_reached'), credits: count }),
   z.object({ state: z.literal('no_credits') }),
   z.object({
@@ -126,6 +133,7 @@ export const trackedSignalSchema = z.object({
   mostPerDay: count,
   creditsPerMonth: count.nullable(),
   leaveOutSheetIds: z.array(z.uuid()),
+  leaveOutCustomers: z.boolean(),
   actions: signalActionsSchema,
   enabled: z.boolean(),
   isDetached: z.boolean(),

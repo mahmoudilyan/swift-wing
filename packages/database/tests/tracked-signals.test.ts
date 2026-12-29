@@ -16,8 +16,9 @@ import {
   switchTrackedSignal,
   switchWorkflow,
 } from '../src/index.ts';
-import { sheets, trackedSignals, workflows } from '../src/schema/index.ts';
+import { connections, sheets, trackedSignals, workflows } from '../src/schema/index.ts';
 import { createAutomation, define, make } from './automation-fixture.ts';
+import { connectHubspot } from './hubspot-fixture.ts';
 import { createLeadList, createWorkspace } from './lead-list.ts';
 import { waitForLockWaits } from './lock-waits.ts';
 import { openTestDatabase } from './open-test-database.ts';
@@ -39,7 +40,7 @@ async function openPlace() {
   const describe = (change: Partial<CreateTrackedSignal> = {}): CreateTrackedSignal => ({
     ...{ requestId: randomUUID(), name: 'Pricing', sheetId, restDays: 7, mostPerDay: 50 },
     settings: { kind: 'form_sent', siteId, pathContains: '' },
-    ...{ creditsPerMonth: null, leaveOutSheetIds: [] },
+    ...{ creditsPerMonth: null, leaveOutCustomers: false, leaveOutSheetIds: [] },
     actions: [{ type: 'find_email' }, slack],
     ...change,
   });
@@ -145,6 +146,32 @@ test('refuses what is not there or belongs to somebody else, and saves nothing',
   expect(await database.$count(trackedSignals, eq(trackedSignals.workspaceId, workspaceId))).toBe(
     0,
   );
+});
+
+test('leaves out customers only once HubSpot may be read, and keeps that choice later', async () => {
+  const { create, owner } = await openPlace();
+  const { workspaceId } = owner;
+  const chosen = { leaveOutCustomers: true, actions: [] };
+  expect((await create(chosen)).status).toBe('hubspot_not_ready');
+  const connectionId = await connectHubspot(database, workspaceId, ['oauth']);
+  expect((await create(chosen)).status).toBe('hubspot_not_ready');
+  const plain = await create({ actions: [] });
+  const save = async ({ signalId, signal }: Pick<typeof plain, 'signal' | 'signalId'>) =>
+    (
+      await changeTrackedSignal(database, {
+        ...{ ...owner, signalId },
+        signal: { ...signal, leaveOutCustomers: true, creditsPerMonth: null },
+      })
+    ).status;
+  expect(await save(plain)).toBe('hubspot_not_ready');
+
+  await database.delete(connections).where(eq(connections.id, connectionId));
+  const renewedId = await connectHubspot(database, workspaceId);
+  expect(await save(plain)).toBe('saved');
+  expect((await create(chosen)).status).toBe('created');
+  await database.delete(connections).where(eq(connections.id, renewedId));
+  expect(await save(plain)).toBe('saved');
+  expect((await readSignal(plain.signalId)).signal).toMatchObject({ leaveOutCustomers: true });
 });
 
 test('keeps neither the signal nor its workflow when the workflow has a problem', async () => {
