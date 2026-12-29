@@ -35,5 +35,8 @@ export function watchAccount(client: TregClient, reportProblem: ReportProblem): 
     searchPeople: (request) => watch(client.searchPeople(request)),
     countPeople: (request) => watch(client.countPeople(request)),
     searchCompanies: (request) => watch(client.searchCompanies(request)),
+    findJobPosts: (request) => watch(client.findJobPosts(request)),
+    countJobPosts: (companyDomain) => watch(client.countJobPosts(companyDomain)),
+    readWebPage: (request) => watch(client.readWebPage(request)),
   };
 }

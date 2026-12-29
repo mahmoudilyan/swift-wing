@@ -114,6 +114,7 @@ export async function createListWorkers(
     environment: {},
     log: () => undefined,
     now: () => new Date(),
+    readCareers: () => Promise.reject(new Error('No website may be read')),
     signalDailyLimitMicros: 0,
     signalWithStart,
   });

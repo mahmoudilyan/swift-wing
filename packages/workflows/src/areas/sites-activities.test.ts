@@ -16,6 +16,7 @@ async function purge(days: number) {
     environment: {},
     log: () => undefined,
     now: () => new Date(at.getTime() + days * dayMs),
+    readCareers: () => Promise.reject(new Error('No website may be read')),
     signalDailyLimitMicros: 0,
     signalWithStart: () => Promise.resolve(true),
   });
