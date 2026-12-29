@@ -330,10 +330,13 @@ export type NewConnection = TokenFacts & {
   };
   person: { id: string; name: string | undefined };
   connectedBy: string;
+  mayReplace: boolean;
   seal: (connectionId: string) => SealedTokens;
 };
 
-export type SavedConnection = { connectionId: string; targetIds: string[] };
+export type SavedConnection =
+  | { status: 'saved'; connectionId: string; targetIds: string[] }
+  | { status: 'other_account' | 'sign_in_used' };
 
 async function finishSignIn(
   transaction: Transaction,
@@ -365,21 +368,31 @@ async function lockLiveConnection(
     sql`select pg_advisory_xact_lock(hashtextextended(${`connection ${workspaceId} ${platform}`}, 0))`,
   );
   const [live] = await transaction
-    .select({ id: connections.id })
+    .select({ id: connections.id, accountId: connections.externalAccountId })
     .from(connections)
     .where(
       and(eq(connections.workspaceId, workspaceId), eq(connections.platform, platform), isLive),
     )
     .for('no key update');
-  return live?.id;
+  return live;
 }
 
 class SignInUsed extends Error {}
 
 export async function saveConnection(
   database: Database,
-  { workspaceId, platform, signInId, account, person, connectedBy, seal, ...facts }: NewConnection,
-): Promise<SavedConnection | undefined> {
+  {
+    workspaceId,
+    platform,
+    signInId,
+    account,
+    person,
+    connectedBy,
+    mayReplace,
+    seal,
+    ...facts
+  }: NewConnection,
+): Promise<SavedConnection> {
   const values = {
     status: 'connected' as const,
     externalAccountId: account.id,
@@ -397,11 +410,14 @@ export async function saveConnection(
     connectedBy,
   };
   try {
-    return await database.transaction(async (transaction) => {
-      const liveId = await lockLiveConnection(transaction, { workspaceId, platform });
-      const connectionId = liveId ?? (await takeId(transaction));
+    return await database.transaction(async (transaction): Promise<SavedConnection> => {
+      const live = await lockLiveConnection(transaction, { workspaceId, platform });
+      if (live !== undefined && live.accountId !== account.id && !mayReplace) {
+        return { status: 'other_account' };
+      }
+      const connectionId = live?.id ?? (await takeId(transaction));
       const sealed = seal(connectionId);
-      if (liveId === undefined) {
+      if (live === undefined) {
         await transaction
           .insert(connections)
           .values({ id: connectionId, workspaceId, platform, ...values, ...sealed });
@@ -419,11 +435,11 @@ export async function saveConnection(
         platform,
         externalAccountId: account.id,
       });
-      return { connectionId, targetIds };
+      return { status: 'saved', connectionId, targetIds };
     });
   } catch (error) {
     if (error instanceof SignInUsed) {
-      return undefined;
+      return { status: 'sign_in_used' };
     }
     throw error;
   }

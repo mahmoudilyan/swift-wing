@@ -306,7 +306,7 @@ paused | stopped → ending → ended
 
 When treg refuses or asks to wait without charging, the lookup becomes `waiting`, its send count resets and its reservation is released at once. The exception is a lookup with an earlier send that never got an answer. It may have been charged, so it stays `in_progress` with its reservation, and closes as `unknown` if the token was rejected. `rate_limited_until` lets the page name the provider that rows are waiting for.
 
-**What users see.** treg's balance, token and top-up link belong to Swiftwing. Error bodies from treg are never passed to the API's answers. For `service_unavailable` the page says "Paused because of a problem on our side. Nothing more is being spent." Once the operator has fixed it, `pnpm resume-paused` moves every run paused for that reason back to `starting`, so users need not do anything.
+**What users see.** treg's balance, token and top-up link belong to Swiftwing. Error bodies from treg are never passed to the API's answers. For `service_unavailable` the page says "Paused because of a problem on our side. Nothing more is being spent." The worker tries these runs again with growing pauses, so they go on by themselves and users need not do anything. [Background work](../../background-work.md#enrichment-runs) has the rules. `pnpm resume-paused` moves every such run back to `starting` at once.
 
 ## Access and privacy
 

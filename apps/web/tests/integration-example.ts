@@ -51,6 +51,7 @@ export function createUse(
 const missing = { state: 'not_connected', connection: null } as const;
 
 export const freshIntegrations: LoadedIntegrations = {
+  isAdmin: true,
   accounts: [
     createAccount({ platform: 'linkedin', ...missing }),
     createAccount({ platform: 'meta', ...missing }),
@@ -65,6 +66,7 @@ export const freshIntegrations: LoadedIntegrations = {
 };
 
 export const usedIntegrations: LoadedIntegrations = {
+  isAdmin: true,
   accounts: [
     createAccount({ platform: 'linkedin', audienceCount: 2 }),
     createAccount({ platform: 'meta', state: 'not_set_up', connection: null }),

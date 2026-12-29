@@ -1,6 +1,6 @@
 import { createPriceCheck, createSpendCheck } from '../runs/check-treg-activities.ts';
 import { createEnrichmentRunActivities } from '../runs/enrichment-run-activities.ts';
-import { createRunSignals } from '../runs/maintain-runs.ts';
+import { createPausedRunRetries, createRunSignals } from '../runs/maintain-runs.ts';
 import type { AreaActivities, AreaContext } from './area-activities.ts';
 
 export function createRunsActivities(context: AreaContext): AreaActivities {
@@ -12,7 +12,7 @@ export function createRunsActivities(context: AreaContext): AreaActivities {
   const lookupContext = { database, log, now, source: dataSource };
   return {
     activities: { enrichment: createEnrichmentRunActivities(lookupContext) },
-    maintenance,
+    maintenance: { ...maintenance, retryPausedRuns: createPausedRunRetries(context) },
     ...(dataSource.mode === 'live'
       ? {
           purge: {

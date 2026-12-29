@@ -17,6 +17,7 @@ export const dataSource = pgTable(
     problem: dataSourceProblem(),
     problemAt: instant(),
     seenAt: instant().notNull(),
+    answeredAt: instant(),
   },
   (t) => [
     check('data_source_single', sql`${t.id} = 1`),

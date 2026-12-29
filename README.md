@@ -72,9 +72,11 @@ The worker then makes up people, stores, emails and phone numbers, calls no prov
 
 Without `TREG_TOKEN` and `TREG_MODE`, lookups are off and everything else works.
 
-### Resume runs after a problem with the data provider
+### Runs that pause because of a problem with the data provider
 
-A run pauses by itself when the treg account is out of money or no provider answers. Nothing more is spent until you fix the cause and resume the runs. Build the packages once with `pnpm codegen`, then:
+A run pauses by itself when the treg account is out of money or no provider answers. The worker tries again with growing pauses and one lead at a time, which costs nothing while the problem lasts. After the first answer all runs go on by themselves, at most half an hour after you fixed the cause. [Background work](docs/background-work.md#enrichment-runs) explains how.
+
+To let every such run go on at once, build the packages once with `pnpm codegen`, then:
 
 ```sh
 pnpm resume-paused
@@ -195,7 +197,7 @@ A check is kept for 7 days and shared by all workspaces, because it holds only w
 
 ## Connected accounts
 
-Settings, Integrations shows the website script, connected accounts and webhooks in one place, each with its state and what uses it. There, people can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values.
+Settings, Integrations shows the website script, connected accounts and webhooks in one place, each with its state and what uses it. There, people can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values. Every member can connect an account and sign in to it again. Only an admin can disconnect it or put another account in its place, because that stops the audiences and workflows of the whole team.
 
 Create an app at each platform you want to offer and allow the redirect address `<APP_URL>/connect/<platform>/callback`, where `<platform>` is `linkedin`, `meta`, `google_ads`, `hubspot` or `slack`. Until a platform approved your app, only its test users can connect:
 

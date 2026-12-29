@@ -17,12 +17,14 @@ test('tells what uses the integrations of this workspace only', async () => {
   const { body, status } = await mine.send('GET', '/integrations');
   expect(status).toBe(200);
   expect(integrationsSchema.parse(body)).toEqual({
+    isAdmin: true,
     sites: [],
     uses: [{ integration: 'webhook', kind: 'workflow', id, name: 'Welcome' }],
     activity: [],
     webhook: { setUp: true, addressCount: 1 },
   });
   expect((await stranger.send('GET', '/integrations')).body).toEqual({
+    isAdmin: true,
     sites: [],
     uses: [],
     activity: [],

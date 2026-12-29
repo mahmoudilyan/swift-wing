@@ -16,7 +16,8 @@ import { recordEvents } from './events.ts';
 import type { EventCause, NewEvent } from './events.ts';
 import { recordNotice } from './notices.ts';
 import type { NewNotice } from './notices.ts';
-import type { PauseReason, RunStatusChange } from './run-status.ts';
+import { isServicePause } from './service-pauses.ts';
+import type { RunStatusChange } from './run-status.ts';
 import { usageMonth } from './usage.ts';
 
 type SavedCell = { runId: string; rowId: string; status: string };
@@ -131,17 +132,15 @@ function describeRenewal(month: string) {
   return `1 ${name}`;
 }
 
-function describePause(
-  reason: Exclude<PauseReason, 'workspace_allowance'>,
-  { columnName, done, limitMicros, total }: NoticeFacts,
-): NoticeText {
-  if (reason === 'spending_limit') {
-    const limit = formatCredits(limitMicros ?? 0).replace(/ credits?$/, '');
-    return {
-      subject: `${columnName} paused at your ${limit} credit limit`,
-      text: `${wholeNumber.format(done)} of ${wholeNumber.format(total)} leads are done. Raise the limit to carry on.`,
-    };
-  }
+function describeLimitPause({ columnName, done, limitMicros, total }: NoticeFacts): NoticeText {
+  const limit = formatCredits(limitMicros ?? 0).replace(/ credits?$/, '');
+  return {
+    subject: `${columnName} paused at your ${limit} credit limit`,
+    text: `${wholeNumber.format(done)} of ${wholeNumber.format(total)} leads are done. Raise the limit to carry on.`,
+  };
+}
+
+function describeServicePause({ columnName }: NoticeFacts): NoticeText {
   return {
     subject: `${columnName} paused because of a problem on our side`,
     text: 'Nothing more is being spent. It resumes by itself.',
@@ -159,13 +158,17 @@ async function describeOutOfCredits(transaction: Transaction, workspaceId: strin
 }
 
 function describeChange(transaction: Transaction, change: RunStatusChange, facts: NoticeFacts) {
-  const key = `run:${change.runId}:${String(change.revision + 1)}`;
-  if (change.to !== 'paused') {
+  const { runId, to } = change;
+  const key = `run:${runId}:${String(change.revision + 1)}`;
+  if (to !== 'paused') {
     return { key, ...describeFinish(facts) };
+  }
+  if (isServicePause(change.pauseReason)) {
+    return { key: `run:${runId}:our-side`, ...describeServicePause(facts) };
   }
   return change.pauseReason === 'workspace_allowance'
     ? describeOutOfCredits(transaction, change.workspaceId)
-    : { key, ...describePause(change.pauseReason, facts) };
+    : { key, ...describeLimitPause(facts) };
 }
 
 export async function recordRunNotice(

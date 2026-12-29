@@ -10,7 +10,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
 import { requireParameters } from '../leads/list-request.ts';
-import { requireUser } from '../require-workspace.ts';
+import { isAdmin, requireAdmin, requireUser } from '../require-workspace.ts';
 import { cancelSignIn, chooseAccount, listSignInAccounts, noSignIn } from './choose-account.ts';
 import { completePlatformSignIn } from './complete-platform-sign-in.ts';
 import type { ConnectionOptions } from './connection-options.ts';
@@ -53,7 +53,10 @@ export function registerConnectionRoutes(server: FastifyInstance, options: Conne
     const owner = await readOwner(request);
     const callback = completeSignInSchema.parse(request.body);
     reply.header('cache-control', 'no-store');
-    return completePlatformSignIn(options, owner, callback);
+    return completePlatformSignIn(options, owner, {
+      ...callback,
+      mayReplace: isAdmin(request),
+    });
   });
 
   server.get('/connections/sign-ins/:signInId/accounts', async (request, reply) => {
@@ -64,7 +67,11 @@ export function registerConnectionRoutes(server: FastifyInstance, options: Conne
   server.post('/connections/sign-ins/:signInId/account', async (request, reply) => {
     const signIn = await readSignIn(request);
     const { accountId } = chooseAccountSchema.parse(request.body);
-    const chosen = await chooseAccount(options, { ...signIn, accountId });
+    const chosen = await chooseAccount(options, {
+      ...signIn,
+      accountId,
+      mayReplace: isAdmin(request),
+    });
     reply.code(201);
     return chosen;
   });
@@ -77,6 +84,7 @@ export function registerConnectionRoutes(server: FastifyInstance, options: Conne
   server.post('/connections/:connectionId/disconnect', async (request, reply) => {
     const { connectionId } = requireParameters(connectionParameter, request, noConnection);
     const workspaceId = await requireWorkspace(request);
+    requireAdmin(request);
     const state = await startClosing(database, { workspaceId, connectionId, at: access.now() });
     if (state === 'not_found') {
       throw new HttpError(404, noConnection);

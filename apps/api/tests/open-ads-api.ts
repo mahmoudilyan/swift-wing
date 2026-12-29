@@ -20,6 +20,7 @@ import { registerConnectionRoutes } from '../src/connections/register-connection
 import { createRequireWorkspace } from '../src/require-workspace.ts';
 import { registerWorkspaceRoutes } from '../src/workspaces/register-workspace-routes.ts';
 import { clerk, createToken } from './session-tokens.ts';
+import type { Role } from './session-tokens.ts';
 
 type Method = 'GET' | 'POST';
 type Options = { platforms?: readonly PlatformName[] };
@@ -118,8 +119,8 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
       monthlyAllowanceMicros: null,
     });
 
-    function openPerson(userId: string) {
-      const token = createToken({ organizationId: clerkOrganizationId, userId });
+    function openPerson(userId: string, role?: Role) {
+      const token = createToken({ organizationId: clerkOrganizationId, role, userId });
       return async (method: Method, url: string, payload?: object) => {
         const response = await server.inject({
           method,
@@ -158,6 +159,7 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
       createList,
       openPerson,
       send: openPerson(`user_${randomUUID()}`),
+      sendAsMember: openPerson(`user_${randomUUID()}`, 'member'),
       connect: (platform: PlatformName) =>
         connectAccount({ database, access, workspaceId, platform }),
     };

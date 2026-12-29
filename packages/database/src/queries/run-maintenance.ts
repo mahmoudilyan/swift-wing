@@ -18,15 +18,10 @@ import { fitsAllowance, lockCredits } from './credits.ts';
 import { listUsableSteps, readRun } from './run-engine.ts';
 import type { RunReference } from './run-reference.ts';
 import { changeRunStatus, lockRun } from './run-status.ts';
-import type { PauseReason, RunStatus } from './run-status.ts';
+import type { RunStatus } from './run-status.ts';
 import { usageMonth } from './usage.ts';
 
 const activeStatuses: readonly RunStatus[] = ['starting', 'running', 'stopping', 'ending'];
-const servicePauses: readonly PauseReason[] = [
-  'service_unavailable',
-  'provider_unavailable',
-  'provider_price',
-];
 
 function listOwnedRuns(database: Pick<Database, 'select'>, filter: SQL | undefined) {
   return database
@@ -122,42 +117,6 @@ export async function resumeRunsWithCredits(
   for (const run of waiting) {
     if (await resumeRunWithCredits(database, { ...run, at })) {
       resumed.push(run);
-    }
-  }
-  return resumed;
-}
-
-export async function resumeServicePausedRuns(database: Database): Promise<RunReference[]> {
-  const paused = await listOwnedRuns(
-    database,
-    and(
-      eq(runs.status, 'paused'),
-      inArray(runs.pauseReason, [...servicePauses]),
-      isNull(sheets.deletedAt),
-      isNull(workspaces.deletedAt),
-    ),
-  );
-  const resumed: RunReference[] = [];
-  for (const reference of paused) {
-    const isResumed = await database.transaction(async (transaction) => {
-      await lockRun(transaction, reference.runId);
-      const run = await readRun(transaction, reference);
-      if (run?.status !== 'paused' || !servicePauses.some((name) => name === run.pauseReason)) {
-        return false;
-      }
-      await transaction
-        .update(runs)
-        .set({ skippedEndpointIds: [] })
-        .where(eq(runs.id, reference.runId));
-      return changeRunStatus(transaction, {
-        ...reference,
-        revision: run.revision,
-        from: 'paused',
-        to: 'starting',
-      });
-    });
-    if (isResumed) {
-      resumed.push(reference);
     }
   }
   return resumed;
