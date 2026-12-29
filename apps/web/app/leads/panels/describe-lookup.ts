@@ -51,7 +51,7 @@ function describeNoValue(cell: LeadCell, lookup: LeadLookup | undefined): Status
 
 function describeFound(cell: LeadCell, lookup: LeadLookup | undefined) {
   if (cell.isTyped) {
-    return 'Typed in or imported';
+    return 'Filled in without a lookup';
   }
   if (lookup?.lastFailed === true) {
     return 'The last lookup failed. This is the earlier answer.';

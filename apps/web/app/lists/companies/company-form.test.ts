@@ -65,3 +65,13 @@ test.each([
 ])('suggests a name for %s', (search, name) => {
   expect(suggestName(open(search))).toBe(name);
 });
+
+test('the suggested name says what is left out', () => {
+  const salla = open('technologies=salla&countries=gulf');
+  expect(suggestName({ ...salla, without: ['tabby'] })).toBe(
+    'Stores on Salla without Tabby in the Gulf',
+  );
+  expect(suggestName({ ...salla, countries: [], without: ['tabby', 'tamara'] })).toBe(
+    'Stores on Salla without Tabby or Tamara',
+  );
+});

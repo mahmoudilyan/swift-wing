@@ -75,6 +75,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--sw-space-xl) var(--sw-space-l);
+  border-top: 1px solid var(--sw-color-rule-soft);
 }
 
 .emptyBox {
@@ -149,6 +150,7 @@
 
   .empty {
     justify-content: flex-start;
+    border-top: 0;
   }
 
   .way {

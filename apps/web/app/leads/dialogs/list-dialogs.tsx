@@ -165,8 +165,8 @@ function DoNotContact({ leads, onClose }: LeadsProps) {
       }}
     >
       {count === 1
-        ? 'This person is left out of every workflow and audience in this workspace, also when another list has them.'
-        : `These ${formatNumber(count)} people are left out of every workflow and audience in this workspace, also when another list has them.`}
+        ? 'This lead is left out of every workflow and audience in this workspace, also when another list has it.'
+        : `These ${formatNumber(count)} leads are left out of every workflow and audience in this workspace, also when another list has them.`}
     </ConfirmDialog>
   );
 }

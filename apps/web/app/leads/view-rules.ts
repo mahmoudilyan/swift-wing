@@ -21,7 +21,7 @@ export const statusLabels: Record<LeadFilterStatus, string> = {
   no_match: 'No match',
   failed: 'Failed',
   not_run: 'Not run',
-  typed: 'Typed in',
+  typed: 'Filled in without a lookup',
 };
 
 const importedOperators = ['contains', 'equals', 'is_empty', 'is_not_empty'] as const;

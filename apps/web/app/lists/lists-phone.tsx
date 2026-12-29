@@ -49,6 +49,9 @@ export function PhoneListActions({
           <Menu.Item component={Link} to="/lists/new">
             Search for people
           </Menu.Item>
+          <Menu.Item component={Link} to="/lists/new?source=companies">
+            Search for companies
+          </Menu.Item>
           <Menu.Item component={Link} to={importAddress}>
             Import a CSV
           </Menu.Item>

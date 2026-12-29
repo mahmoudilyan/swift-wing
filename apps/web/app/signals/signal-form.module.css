@@ -147,6 +147,7 @@
 .choiceGroups {
   display: flex;
   flex-direction: column;
+  border-top: 1px solid var(--sw-color-rule-soft);
 }
 
 .choiceGroup {
@@ -188,6 +189,10 @@
 }
 
 @media (max-width: 47.99em) {
+  .choiceGroups {
+    border-top: 0;
+  }
+
   .rule {
     grid-template-columns: minmax(0, 1fr);
   }

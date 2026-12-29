@@ -8,13 +8,12 @@ import {
   technologies,
 } from '@swift-wing/shared';
 import { Button, ChoiceRow, SegmentedControl, SelectField, Text } from '@swift-wing/ui';
-import { formatNumber } from '../../format-count.ts';
 import { ChipField } from './chip-field.tsx';
 import { countryChoices, technologyChoices } from './chip-choices.ts';
 import { includesUnknownCountry, nameTechnologies, regions } from './company-form.ts';
 import type { CompanyForm } from './company-form.ts';
 import classes from './company-fields.module.css';
-import { contactLabels } from './describe-companies.ts';
+import { contactLabels, nameUnknownChoice } from './describe-companies.ts';
 import type { CompanyBuilder } from './use-company-builder.ts';
 
 type FieldsProps = { builder: CompanyBuilder };
@@ -87,11 +86,10 @@ function RegionButtons({ builder: { change, form } }: FieldsProps) {
 }
 
 function UnknownCountries({ builder: { change, form, match } }: FieldsProps) {
-  const count = match === null ? '' : `${formatNumber(match.unknownCountryCount)} `;
   return (
     <>
       <ChoiceRow
-        label={`Add ${count}with no country at the source`}
+        label={nameUnknownChoice(match)}
         checked={includesUnknownCountry(form)}
         onChange={(includesUnknown) => {
           change({ includesUnknown });
@@ -99,7 +97,7 @@ function UnknownCountries({ builder: { change, form, match } }: FieldsProps) {
       />
       <Text look="dense-note" tone="soft">
         Swiftwing reads their country from the website. One from elsewhere is left out at no cost,
-        and one that does not say stays marked as unknown.
+        and one that does not say is added without a country.
       </Text>
     </>
   );
