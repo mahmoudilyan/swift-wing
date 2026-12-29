@@ -306,6 +306,18 @@ test('is not switched on without its website or its list', async () => {
   expect(sheetId).not.toBe(other.sheetId);
 });
 
+test('a deleted website turns off its signals together with their workflows', async () => {
+  const { create, siteId, workspaceId } = await openPlace();
+  const { signalId } = await create();
+  await create({ actions: [] });
+
+  await deleteSite(database, { workspaceId, siteId, at: new Date() });
+  const { signal, workflow } = await readSignal(signalId);
+  expect(signal.enabledSince).toBeNull();
+  expect(signal.disabledAt).toBeInstanceOf(Date);
+  expect(workflow?.enabled).toBe(false);
+});
+
 test('only watches once its workflow is deleted by hand', async () => {
   const { create, workspaceId } = await openPlace();
   const { signalId } = await create();

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { maximumCollectedEvents, maximumEventsPerMonth, maximumSites } from '@swift-wing/shared';
 import type { ChangeSite, CreateSite, InstallCheck, Site } from '@swift-wing/shared';
-import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   collectCounters,
@@ -11,6 +11,7 @@ import {
   trackedSignals,
   workspaces,
 } from '../schema/index.ts';
+import { switchWorkflow } from './automations.ts';
 import { startOfMonth } from './store-visit.ts';
 
 const keyLetters = 'abcdefghijklmnopqrstuvwxyz234567';
@@ -86,10 +87,24 @@ export async function changeSite(
 }
 
 async function stopSignals(transaction: Transaction, { siteId, workspaceId }: SiteReference) {
-  await transaction
+  const stopped = await transaction
     .update(trackedSignals)
-    .set({ enabledSince: null })
-    .where(and(eq(trackedSignals.siteId, siteId), eq(trackedSignals.workspaceId, workspaceId)));
+    .set({ enabledSince: null, disabledAt: sql`clock_timestamp()` })
+    .where(
+      and(
+        eq(trackedSignals.siteId, siteId),
+        eq(trackedSignals.workspaceId, workspaceId),
+        isNotNull(trackedSignals.enabledSince),
+      ),
+    )
+    .returning({ workflowId: trackedSignals.workflowId });
+  const workflowIds = stopped.flatMap(({ workflowId }) => workflowId ?? []).sort();
+  for (const workflowId of workflowIds) {
+    await switchWorkflow(transaction, {
+      ...{ workspaceId, workflowId, enabled: false },
+      findProblems: () => [],
+    });
+  }
 }
 
 export async function deleteSite(
