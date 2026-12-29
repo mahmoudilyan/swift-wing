@@ -21,7 +21,9 @@ export function describeProgress(
     };
   }
   const isDue = Date.parse(waiting.until) <= moments.now.getTime();
-  const goesOn = isDue ? 'in a moment' : `by itself: ${describeMoment(waiting.until, moments)}`;
+  const goesOn = isDue
+    ? 'in a moment'
+    : `by itself. Next try: ${describeMoment(waiting.until, moments)}`;
   return {
     title: `Waiting for ${waiting.platform ?? 'a website host'}`,
     text: `${waiting.platform ?? 'It'} asked us to slow down. ${formatNumber(addedCount)} of ${formatNumber(requestedCount)} companies were added. The search goes on ${goesOn}. Waiting costs nothing.`,

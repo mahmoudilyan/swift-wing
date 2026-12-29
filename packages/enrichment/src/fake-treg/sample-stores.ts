@@ -231,7 +231,7 @@ function readStore({ technologies, countryHint, email, phone, links }: SampleSto
 }
 
 const answersBeforePause = 5;
-const samplePauseMs = 15_000;
+const samplePauseMs = 10_000;
 
 export function createSampleSiteCheck(now: () => Date, pace?: SitePace): CheckSite {
   let answersLeft = answersBeforePause;

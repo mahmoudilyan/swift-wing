@@ -26,7 +26,7 @@ test('says what a search waits for, how far it is and when it goes on', () => {
   expect(describeBuild({ build })).toBe('Waiting for Salla, 20 of 1,200');
   expect(describeProgress(build, moments)).toEqual({
     title: 'Waiting for Salla',
-    text: 'Salla asked us to slow down. 20 of 1,200 companies were added. The search goes on by itself: Today, 15:32. Waiting costs nothing.',
+    text: 'Salla asked us to slow down. 20 of 1,200 companies were added. The search goes on by itself. Next try: Today, 15:32. Waiting costs nothing.',
     tone: 'capped',
   });
 });

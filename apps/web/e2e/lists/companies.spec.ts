@@ -9,6 +9,10 @@ const findMatches = (page: Page) =>
   page.getByRole('region', { name: 'Who matches' }).getByRole('status');
 const findUnknown = (page: Page) =>
   page.getByRole('checkbox', { name: /with no country at the source$/ });
+const findWait = (page: Page) =>
+  page.getByText(
+    /^YouCan asked us to slow down\. \d+ of \d+ companies were added\. The search goes on .+ Waiting costs nothing\.$/,
+  );
 const chips = (page: Page) => page.getByRole('button', { name: /^Remove / });
 
 async function choose(page: Page, field: string, typed: string, option: string) {
@@ -55,6 +59,26 @@ test('makes one list of stores in the Gulf, however often the button is pressed'
     /^Stores on Salla and Zid in the GulfCompanies25.*50$/,
   );
   await expect(page.getByText('9,950 credits left')).toBeVisible();
+});
+
+test('says that it waits for a busy store host, and stops when asked', async ({
+  page,
+  prepare,
+}) => {
+  await prepare.clear();
+  await page.goto('/lists/new?technologies=youcan&countries=gulf');
+  await expect(findMatches(page)).toHaveText(/stores match/, { timeout: 20_000 });
+  await page.getByRole('textbox', { name: 'Companies to add' }).fill('18');
+  await expect(page.getByText(/^Takes about a minute, or longer/)).toBeVisible();
+  await page.getByRole('button', { name: 'Create list' }).click();
+
+  await expect(findWait(page)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/^Waiting for YouCan, \d+ of 18$/)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(page.getByText(/^The search was stopped after \d+ of 18 companies$/)).toBeVisible();
+  await expect(findWait(page)).toHaveCount(0);
+  await expectAccessible(page);
 });
 
 test('starts with one press from the empty page and from a new list', async ({ page, prepare }) => {
@@ -214,5 +238,18 @@ test.describe('on a phone', () => {
     await expect(page).toHaveURL(`/lists/${food}`);
     await expect(page.getByText('5 companies were added')).toBeVisible({ timeout: 30_000 });
     await expectAccessible(page);
+  });
+
+  test('waits for a busy store host and goes on by itself', async ({ page, prepare }) => {
+    await prepare.clear();
+    await page.goto('/lists/new?technologies=youcan&countries=MA');
+    await expect(page.getByText(/stores match$/).last()).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('textbox', { name: 'Companies to add' }).fill('6');
+    await expect(page.getByText(/^Takes about a minute, or longer/)).toBeVisible();
+    await page.getByRole('button', { name: 'Add 6 companies' }).tap();
+    await expect(findWait(page)).toBeVisible({ timeout: 20_000 });
+    await expectAccessible(page);
+    await expect(page.getByText('6 companies were added')).toBeVisible({ timeout: 25_000 });
+    await expect(findWait(page)).toHaveCount(0);
   });
 });
