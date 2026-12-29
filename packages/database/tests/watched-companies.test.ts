@@ -3,7 +3,9 @@ import { maximumWatchedCompanies, signalOptionsSchema } from '@swift-wing/shared
 import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
+  answerWaitingHits,
   indexWorkspaceChanges,
+  listWaitingHits,
   listWatchedCompanies,
   readSignalOptions,
   readSignalRoom,
@@ -139,4 +141,39 @@ test.each([
   expect(await read()).toBe(room);
   await post(watch, 'noor.example');
   expect(await read()).toBe(room - 1);
+});
+
+test('a hit that waits for HubSpot takes room until it is answered, and its company rests', async () => {
+  const domains = ['noor.example', 'oud.example', 'pearl.example'];
+  const watch = await openWatch(
+    domains.map((domain) => ({ company_domain: domain })),
+    { leaveOutCustomers: true, mostPerDay: 5, creditsPerMonth: 3 },
+  );
+  const { signalId, workspaceId } = watch;
+  const read = (at: Date) => readSignalRoom(database, { signalId, domains, at });
+  await post(watch, 'noor.example');
+  await post(watch, 'oud.example');
+  const later = after(40 * dayMs);
+  expect(await read(later)).toEqual({ companies: ['pearl.example'], room: 1 });
+  await post(watch, 'pearl.example');
+  await post(watch, 'pearl.example');
+  expect(await read(later)).toEqual({ companies: [], room: 0 });
+
+  const waiting = await listWaitingHits(database, {
+    ...{ workspaceId, at: later, isAsking: true, limit: 10 },
+  });
+  const answers = waiting.map((hit) => ({ ...hit, isCustomer: hit.domain !== 'oud.example' }));
+  await answerWaitingHits(database, { workspaceId, at: later, answers });
+  expect(await read(later)).toEqual({ companies: ['noor.example', 'pearl.example'], room: 2 });
+});
+
+test('leaves the choice about rest alone while a hit waits', async () => {
+  const watch = await openWatch([{ company_domain: 'noor.example' }], {
+    ...{ leaveOutCustomers: true, restDays: 0, mostPerDay: 2 },
+  });
+  await post(watch, 'noor.example');
+  const { signalId } = watch;
+  expect(
+    await readSignalRoom(database, { signalId, domains: ['noor.example'], at: start }),
+  ).toEqual({ companies: ['noor.example'], room: 1 });
 });

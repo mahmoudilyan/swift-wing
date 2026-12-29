@@ -134,7 +134,9 @@ Calendly sends a message to `POST /webhooks/calendly/<subscription>` on the web 
 
 ### Customers in HubSpot
 
-`recordHit` runs in a transaction and holds locks, so it never calls HubSpot. A signal that leaves out customers is saved as held back with the reason `waiting_for_hubspot`, and starts nothing yet. It costs nothing while it waits, and neither the rest of a company nor the limit for a day counts it.
+`recordHit` runs in a transaction and holds locks, so it never calls HubSpot. A signal that leaves out customers is saved as held back with the reason `waiting_for_hubspot`, and starts nothing yet. It costs nothing while it waits, and `recordHit` counts it neither for the rest of a company nor for a limit, because the answer decides about these.
+
+A check that costs us money does count it. `readSignalRoom` takes the waiting signals from the room of the day and the month, and lets their companies rest. `listCheckableSignals` leaves out a signal whose waiting ones need all the credits it has left. Otherwise a signal would never be full while HubSpot is away, and buy the same amount again every day. What such a full signal does not ask about is not read later, as on any full day.
 
 - `leaveOutCustomers` reads the waiting signals without a lock, 100 for each workspace in a round, the longest waiting first. It asks HubSpot, and then decides each one in its own transaction. A customer is held back with the reason `customer`. Everybody else goes through the remaining rules, is paid for and starts its actions.
 - When HubSpot does not answer, or asks to slow down, the signals stay where they are, and the next round asks again. One account that does not answer does not hold up the others.
@@ -151,7 +153,7 @@ A job post costs 1 credit and a funding round 10. All other signals cost nothing
 
 - `recordHit` charges in the transaction that saves the signal, and writes the price beside it. Checking costs nothing. A signal that is found again, or held back, costs nothing.
 - Each paid signal has a limit of credits a month, 100 unless changed. The months are those of the credits, in UTC. Without room under this limit, or without credits in the workspace, the signal is held back as `monthly_limit` or `no_credits`.
-- `listCheckableSignals` answers which signals of a kind may be checked now: switched on, room under the limit, credits left or no limit on them, and the list not deleted. Ask it before every check. It locks and reserves nothing, so `recordHit` decides again. A signal goes on by itself when the month changes, the limit is raised or credits are added.
+- `listCheckableSignals` answers which signals of a kind may be checked now: switched on, room under the limit, credits left or no limit on them, and the list not deleted. Signals that wait for HubSpot count as if they were paid. Ask it before every check. It locks and reserves nothing, so `recordHit` decides again. A signal goes on by itself when the month changes, the limit is raised or credits are added.
 - The price stays paid when somebody marks the signal as wrong, and when the signal is deleted.
 - `credit_months` counts what was spent on company lists and on signals apart from people from search. Migration 0016 moved what lists of companies had cost before out of the people. Lists that were already gone could not be moved and still count as people.
 

@@ -184,6 +184,31 @@ test('stops as soon as the day is full, also when only repeated posts are left',
   expect(worker.logged).toEqual([]);
 });
 
+test('buys no more posts while those that wait for HubSpot fill the day', async () => {
+  const worker = openHiringWorker(database);
+  const listHits = await worker.watch({
+    ...{ domains: ['noor.example'], mostPerDay: 2, leaveOutCustomers: true },
+  });
+  const listJobs = (ms: number) =>
+    ['Buyer A', 'Buyer B', 'Buyer C'].map((job_title) => worker.job(ms, { job_title }));
+  worker.answerJobs(listJobs(3 * hourMs), 'next');
+  await worker.checkAfter(dayMs);
+  const readHolds = async () => (await listHits()).map(({ held }) => held).toSorted();
+  const waiting = 'waiting_for_hubspot';
+  expect(await readHolds()).toEqual([waiting, waiting, waiting]);
+
+  worker.answerJobs(listJobs(8 * dayMs), 'next');
+  await worker.checkAfter(2 * dayMs + minuteMs);
+  await worker.checkAfter(3 * dayMs + 2 * minuteMs);
+  expect(worker.questions()).toHaveLength(1);
+  expect(worker.logged).toEqual([]);
+
+  await worker.saveThatNobodyIsCustomer();
+  expect(await readHolds()).toEqual(['daily_limit', null, null]);
+  await worker.checkAfter(4 * dayMs + 3 * minuteMs);
+  expect(worker.questions()).toHaveLength(2);
+});
+
 test('asks nothing about the next companies once the day is full', async () => {
   const worker = openHiringWorker(database);
   const domains = Array.from({ length: 130 }, (_, index) => `full${String(100 + index)}.example`);

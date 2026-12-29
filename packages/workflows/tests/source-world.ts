@@ -54,7 +54,7 @@ async function connectHubspot(database: Database, workspaceId: string) {
   await database.$client.query(
     `insert into connections (workspace_id, platform, external_account_id, external_account_name,
        external_user_id, scopes, access_token, connected_by)
-     values ($1, 'hubspot', $1, 'Acme', 'user', $2, 'ciphertext', 'user_1')`,
+     values ($1, 'hubspot', 'acme', 'Acme', 'user', $2, 'ciphertext', 'user_1')`,
     [workspaceId, [hubspotCompaniesScope]],
   );
 }
