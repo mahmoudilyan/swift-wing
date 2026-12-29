@@ -64,6 +64,14 @@ What only the owner can do. [hosting.md](hosting.md) explains the technical step
 ## Connected platforms
 
 - [ ] Create the production app at each platform you want to offer, and ask for the approvals in the [README](../README.md#connected-accounts). Some take weeks. A platform without keys is shown as not set up.
+- [ ] Add `crm.objects.companies.read` to the HubSpot app as an optional scope before you deploy. HubSpot does not say what happens to a sign-in that asks for a scope the app does not list.
+- [ ] List the HubSpot app before the 26th customer connects it. HubSpot allows 25 accounts until then.
+
+These were tested only against stand-ins. Try each once with a real account:
+
+- [ ] Calendly: connect, then book, move and cancel a meeting, and disconnect. Each step has to show in Signals within two minutes, and moving a meeting must not count again.
+- [ ] HubSpot, with a developer test account: leave out customers in a signal, and check that a customer is held back and that somebody HubSpot does not know goes on.
+- [ ] Hiring and funding: track a list of about 20 companies you know for a week, and compare the cost at treg with the prices in the [README](../README.md).
 
 ## The last day before
 
