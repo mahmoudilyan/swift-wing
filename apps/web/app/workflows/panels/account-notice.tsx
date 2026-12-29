@@ -1,5 +1,5 @@
-import { platformLabels } from '@swift-wing/shared';
-import type { AccountState, Platform, WorkflowStep } from '@swift-wing/shared';
+import { asksHubspot, findHubspotObstacle, platformLabels } from '@swift-wing/shared';
+import type { AccountState, HubspotObstacle, Platform, WorkflowStep } from '@swift-wing/shared';
 import { Button, Notice } from '@swift-wing/ui';
 import { useBuilderPage } from '../builder/builder-context.ts';
 import type { Builder } from '../builder/builder-context.ts';
@@ -13,7 +13,7 @@ export function AccountLink({ children }: { children: string }) {
   );
 }
 
-type Account = { name: string; state: AccountState };
+type Account = { name: string; state: AccountState | HubspotObstacle };
 
 const worst: readonly AccountState[] = ['not_set_up', 'signed_out', 'not_connected'];
 
@@ -29,6 +29,11 @@ function nameLookups(step: WorkflowStep, options: Builder['options']): Account[]
     : [];
 }
 
+function findAskedAccount(step: WorkflowStep, { accounts }: Builder['options']) {
+  const state = asksHubspot(step) ? findHubspotObstacle(accounts.hubspot) : null;
+  return state === null ? undefined : { name: platformLabels.hubspot, state };
+}
+
 function findAccount(step: WorkflowStep, options: Builder['options']): Account | undefined {
   const { accounts, ads, audiences, webhooks } = options;
   const ofPlatform = (platform: Platform, state: AccountState) => ({
@@ -40,6 +45,8 @@ function findAccount(step: WorkflowStep, options: Builder['options']): Account |
       return pickWorst([ofPlatform('hubspot', accounts.hubspot.state)]);
     case 'post_to_slack':
       return pickWorst([ofPlatform('slack', accounts.slack.state)]);
+    case 'if_else':
+      return findAskedAccount(step, options);
     case 'call_webhook':
       return webhooks.setUp ? undefined : { name: 'Calling webhooks', state: 'not_set_up' };
     case 'add_to_audience':
@@ -63,6 +70,12 @@ function describeAccount({ name, state }: Account) {
       return {
         title: `${name} signed you out`,
         text: 'Leads stop at this step.',
+        button: `Sign in to ${name} again`,
+      };
+    case 'needs_sign_in':
+      return {
+        title: `An admin has to sign in to ${name} once more`,
+        text: 'Swiftwing may not read your companies there yet.',
         button: `Sign in to ${name} again`,
       };
     case 'not_connected':

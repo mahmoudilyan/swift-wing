@@ -203,7 +203,12 @@ export function makeOptions(change: Partial<WorkflowOptions> = {}): WorkflowOpti
       job_title: makePrice(4, true),
     },
     accounts: {
-      hubspot: { state: 'connected', name: 'Kestrel Robotics', since: null },
+      hubspot: {
+        state: 'connected',
+        name: 'Kestrel Robotics',
+        since: null,
+        readsCompanies: true,
+      },
       slack: { state: 'connected', name: 'Kestrel', since: null },
     },
     ads: { state: 'connected' },

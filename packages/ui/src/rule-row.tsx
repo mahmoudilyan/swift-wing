@@ -98,7 +98,7 @@ export function PanelRule({ field, operator, value }: PanelRuleProps) {
       {field}
       <div className={classes['panelLine']}>
         <div className={classes['panelOperator']}>{operator}</div>
-        <div className={classes['panelValue']}>{value}</div>
+        {value !== null && <div className={classes['panelValue']}>{value}</div>}
       </div>
     </div>
   );

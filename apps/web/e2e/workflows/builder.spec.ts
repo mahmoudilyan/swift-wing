@@ -278,6 +278,69 @@ test('a rule is added, changed and removed', async ({ open, page }) => {
   expect(removed.definition).toEqual(definition);
 });
 
+test('a rule can ask whether HubSpot has the lead already', async ({ open, page }) => {
+  await open(answerWorkflow(), `${workflowAddress}?step=${steps.fork}`);
+  const panel = findPanel(page, 'If / else');
+
+  await choose(page, panel.getByRole('combobox', { name: 'Rule 2, field' }), 'HubSpot');
+  await choose(
+    page,
+    panel.getByRole('combobox', { name: 'Rule 2, compare' }),
+    'has this lead already',
+  );
+  await expect(panel).toContainText('HubSpot is asked by work email');
+  await expectAccessible(page);
+
+  const saved = await saveAndRead(page);
+  expect(findStep(saved.definition, steps.fork)).toMatchObject({
+    rules: [
+      { field: { kind: 'field', field: 'work_email' } },
+      { field: { kind: 'hubspot' }, operator: 'is', value: { kind: 'state', state: 'known' } },
+    ],
+  });
+});
+
+test('a HubSpot rule says when an admin has to sign in once more', async ({ open, page }) => {
+  const options = makeOptions();
+  await open(
+    answerWorkflow(
+      makeWorkflow({
+        definition: {
+          ...definition,
+          steps: [
+            {
+              id: steps.fork,
+              type: 'if_else',
+              join: 'and',
+              rules: [
+                {
+                  id: steps.email,
+                  field: { kind: 'hubspot' },
+                  operator: 'is',
+                  value: { kind: 'state', state: 'known' },
+                },
+              ],
+              yes: [],
+              no: [],
+            },
+          ],
+        },
+      }),
+      makeOptions({
+        accounts: {
+          ...options.accounts,
+          hubspot: { ...options.accounts.hubspot, readsCompanies: false },
+        },
+      }),
+    ),
+    `${workflowAddress}?step=${steps.fork}`,
+  );
+  const panel = findPanel(page, 'If / else');
+  await expect(panel).toContainText('An admin has to sign in to HubSpot once more');
+  await expect(panel.getByRole('link', { name: 'Sign in to HubSpot again' })).toBeVisible();
+  await expectAccessible(page);
+});
+
 test('somebody else saved first, so nothing is lost without a question', async ({ open, page }) => {
   await open(
     {
@@ -350,7 +413,7 @@ test('the question stays on a slow connection', async ({ open, page }) => {
 test('turning on lists what is missing and opens the first of it', async ({ open, page }) => {
   const options = makeOptions({
     accounts: {
-      hubspot: { state: 'not_connected', name: null, since: null },
+      hubspot: { state: 'not_connected', name: null, since: null, readsCompanies: false },
       slack: { state: 'connected', name: 'Kestrel', since: null },
     },
   });
@@ -429,7 +492,7 @@ test('steps that are not set up on the server say so', async ({ open, page }) =>
     answerWorkflow(
       makeWorkflow(),
       makeOptions({
-        accounts: { hubspot: missing, slack: missing },
+        accounts: { hubspot: { ...missing, readsCompanies: false }, slack: missing },
         ads: { state: 'not_set_up' },
         webhooks: { setUp: false, allowsPrivate: false, signingSecret: null },
       }),

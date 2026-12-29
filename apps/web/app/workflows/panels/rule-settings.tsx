@@ -1,3 +1,4 @@
+import { asksHubspot, isAboutHubspot } from '@swift-wing/shared';
 import type { IfElseStep, WorkflowRule } from '@swift-wing/shared';
 import {
   AmountField,
@@ -15,11 +16,13 @@ import {
   changeRuleOperator,
   chooseRuleState,
   listOperators,
+  listRuleFields,
   listStates,
+  readRuleField,
+  writeRuleField,
 } from '../builder/edit-rule.ts';
-import { ruleFields } from '../builder/references.ts';
 import { createRule } from '../builder/step-choices.ts';
-import { ChoiceField, Field, ReferenceField } from './fields.tsx';
+import { ChoiceField, Field, PanelText } from './fields.tsx';
 import classes from './panel.module.css';
 
 const mostRules = 10;
@@ -72,18 +75,23 @@ function RuleValueField({
 
 function Rule({ onRemove, ...rest }: RuleProps) {
   const { onChange, position, rule } = rest;
+  const { startList } = useBuilderPage();
   return (
     <Field name={`rules.${rule.id}`}>
       <PanelRule
         field={
           <div className={classes['ruleField']}>
-            <ReferenceField
+            <ChoiceField
               isLabelHidden
+              isSearchable
               label={`Rule ${position}, field`}
-              fields={ruleFields}
-              reference={rule.field}
-              onChange={(field) => {
-                onChange(changeRuleField(rule, field));
+              options={listRuleFields(rule.field, startList)}
+              value={writeRuleField(rule.field)}
+              onChange={(text) => {
+                const field = readRuleField(text);
+                if (field !== null) {
+                  onChange(changeRuleField(rule, field));
+                }
               }}
             />
             {onRemove !== undefined && (
@@ -102,7 +110,7 @@ function Rule({ onRemove, ...rest }: RuleProps) {
             }}
           />
         }
-        value={<RuleValueField {...rest} />}
+        value={isAboutHubspot(rule) ? null : <RuleValueField {...rest} />}
       />
     </Field>
   );
@@ -160,6 +168,12 @@ export function RuleSettings({ step }: { step: IfElseStep }) {
             />
           </Fragment>
         ))}
+        {asksHubspot(step) && (
+          <PanelText>
+            HubSpot is asked by work email, or by website address when a lead has no email. While
+            HubSpot doesn&apos;t answer, the lead waits here for up to a day.
+          </PanelText>
+        )}
         <div data-field="rules">
           <Button
             icon="plus"

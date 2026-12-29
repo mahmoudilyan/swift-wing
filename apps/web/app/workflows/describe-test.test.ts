@@ -102,6 +102,17 @@ test('says where a lead would stop, although the test itself finished', () => {
     title: 'Test finished',
     text: 'Helen Strand took Yes, then would stop at Send to HubSpot',
   });
+  const waiting = [tested('fork', { outcome: 'hubspot_not_ready' })];
+  expect(summariseTest(definition, { ...result, steps: waiting }, names)).toMatchObject({
+    status: 'failed',
+    text: 'Helen Strand would stop at If / else',
+  });
+  expect(describeTestLines(definition, { steps: waiting }, names)).toMatchObject([
+    {
+      icon: 'failed',
+      words: "Would stop, HubSpot can't be asked. Connect it or sign in again",
+    },
+  ]);
   const steps = [tested('hubspot', { outcome: 'needs_email' })];
   expect(summariseTest(definition, { ...result, steps }, names).text).toBe(
     'Helen Strand would stop at Send to HubSpot',

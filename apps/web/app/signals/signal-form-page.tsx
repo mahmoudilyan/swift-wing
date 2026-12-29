@@ -14,6 +14,7 @@ import type { SignalForm } from './use-signal-form.ts';
 type SignalFormPageProps = {
   form: SignalForm;
   moments: Moments;
+  returnTo: string;
   then: ReactNode;
   words: string;
   busyWords: string;
@@ -65,6 +66,7 @@ export function SignalFormPage({
   end,
   form,
   moments,
+  returnTo,
   note,
   then,
   words,
@@ -89,7 +91,7 @@ export function SignalFormPage({
       <div className={classes['root']}>
         <div className={classes['left']}>
           <CountsWhen form={form} moments={moments} />
-          <LeaveOut form={form} />
+          <LeaveOut form={form} moments={moments} returnTo={returnTo} />
           {then}
         </div>
         <div className={`${classes['right'] ?? ''} ${formClasses['right'] ?? ''}`}>

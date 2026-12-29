@@ -213,6 +213,7 @@ export function createTracked(change: Partial<TrackedSignal> = {}): TrackedSigna
     mostPerDay: 50,
     creditsPerMonth: null,
     leaveOutSheetIds: [customersId],
+    leaveOutCustomers: false,
     actions: [
       { type: 'find_email' },
       { type: 'post_to_slack', channel: { id: 'C1', name: 'sales' } },
@@ -343,7 +344,7 @@ export function createOptions(change: Partial<SignalOptions> = {}): SignalOption
     },
     accounts: {
       slack: { state: 'connected', name: 'Kestrel Robotics', since: null },
-      hubspot: { state: 'not_connected', name: null, since: null },
+      hubspot: { state: 'not_connected', name: null, since: null, readsCompanies: false },
     },
     ads: { state: 'connected' },
     webhooks: { setUp: true, allowsPrivate: false, signingSecret: null },

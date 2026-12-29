@@ -17,6 +17,7 @@ export function createAccount(change: Partial<PlatformConnection> = {}): Platfor
       signedOutAt: null,
       signInEndsAt: null,
     },
+    needsSignIn: false,
     audienceCount: 0,
     workflowCount: 0,
     stoppedAt: null,

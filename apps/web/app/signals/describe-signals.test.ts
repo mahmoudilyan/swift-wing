@@ -1,4 +1,4 @@
-import { offeredSignalKinds, signalKinds } from '@swift-wing/shared';
+import { hubspotObstacles, offeredSignalKinds, signalKinds } from '@swift-wing/shared';
 import type { SignalCheck } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import { createHit, exampleNow, personHit, writeMoment } from '../../tests/signal-example.ts';
@@ -73,6 +73,9 @@ test('every state of the last check has its words', () => {
     { state: 'account_missing' },
     { state: 'account_signed_out', since: '2026-12-23T09:00:00.000Z' },
     { state: 'account_refused' },
+    ...hubspotObstacles.map((obstacle): SignalCheck => ({
+      ...{ state: 'hubspot_not_ready', obstacle, since: null, waiting: 2 },
+    })),
     { state: 'failing', count: 4, action: 'post_to_slack', code: 'signed_out', detail: null },
     { state: 'waiting_for_script' },
     { state: 'silent', lastVisitAt: writeMoment(1200) },
@@ -98,6 +101,10 @@ test('every state of the last check has its words', () => {
     'failed: Calendly is not connected',
     'failed: Calendly signed out on 23 Dec',
     'failed: Calendly sends no messages',
+    "failed: Waits, HubSpot isn't set up",
+    "failed: Waits, HubSpot isn't connected",
+    'failed: Waits, HubSpot signed out',
+    'failed: Waits for a new HubSpot sign-in',
     'failed: Not posted, Slack signed out, 4 times',
     'queued: Waits for the website script',
     'failed: No visit since yesterday, 16:00',

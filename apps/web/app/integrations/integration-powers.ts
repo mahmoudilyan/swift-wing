@@ -1,13 +1,20 @@
-import type { Platform } from '@swift-wing/shared';
+import type { Platform, PlatformConnection } from '@swift-wing/shared';
 import { describePowers } from '../connect/describe-choice.ts';
 
 export type Powers = { can: readonly string[]; cannot: string };
 
-export function listPowers(platform: Platform): Powers {
+export function listPowers({
+  needsSignIn,
+  platform,
+}: Pick<PlatformConnection, 'needsSignIn' | 'platform'>): Powers {
   switch (platform) {
     case 'hubspot':
       return {
-        can: ['Read contacts and their fields', 'Create and update contacts'],
+        can: [
+          'Read contacts and their fields',
+          ...(needsSignIn ? [] : ['Read companies, to know your customers']),
+          'Create and update contacts',
+        ],
         cannot: 'It never deletes anything or sends email',
       };
     case 'slack':

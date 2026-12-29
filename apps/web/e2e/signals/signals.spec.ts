@@ -1,8 +1,8 @@
-import { emptyFeed } from '../../tests/signal-example.ts';
+import { createOptions, emptyFeed } from '../../tests/signal-example.ts';
 import { findOverflow } from '../find-overflow.ts';
 import { changeAnswers, readRequests } from '../leads/example-api.ts';
 import { expect, expectAccessible, phone, test } from '../leads/open-leads.ts';
-import { answerSignals, hitId, now, signalId } from './example-signals.ts';
+import { answerSignals, hitId, now, oneList, signalId } from './example-signals.ts';
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(now);
@@ -82,6 +82,23 @@ test('a page signal is made once, and the page says so', async ({ open, page }) 
     name: 'Pricing page, twice in 7 days',
     actions: [{ type: 'post_to_slack', channel: { id: 'C1', name: 'sales' } }],
   });
+});
+
+test('customers in HubSpot are left out by keyboard', async ({ open, page }) => {
+  const { accounts } = createOptions();
+  const hubspot = { ...accounts.hubspot, state: 'connected', readsCompanies: true } as const;
+  const options = createOptions({ lists: oneList, accounts: { ...accounts, hubspot } });
+  await open(answerSignals({ 'GET /signals/options': { body: options } }), '/signals/new');
+  await page.getByRole('link', { name: 'Visits a page' }).press('Enter');
+  const choice = page.getByRole('checkbox', { name: 'Customers in HubSpot' });
+  await expect(choice).toHaveAccessibleDescription(/lifecycle stage Customer/u);
+  await choice.press('Space');
+  await expect(page.getByText('They are still in this count.')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('main').getByRole('button', { name: 'Start tracking' }).click();
+  await expect(page).toHaveURL('/signals/tracked');
+  const made = await readRequests('POST /signals');
+  expect(made[0]?.body).toMatchObject({ leaveOutCustomers: true });
 });
 
 test('a meeting signal is made for bookings and cancellations', async ({ open, page }) => {

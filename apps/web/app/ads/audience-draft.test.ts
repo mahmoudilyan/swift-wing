@@ -20,6 +20,7 @@ function account(
     platform,
     state,
     connection: null,
+    needsSignIn: false,
     audienceCount: 0,
     workflowCount: 0,
     stoppedAt: null,

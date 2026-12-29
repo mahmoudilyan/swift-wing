@@ -3,6 +3,7 @@ import {
   countWorkflowsUsing,
   findAccounts,
   findLastDisconnect,
+  mayReadCompanies,
 } from '@swift-wing/database';
 import type { Account, Database } from '@swift-wing/database';
 import { isAdPlatform, platforms } from '@swift-wing/shared';
@@ -32,6 +33,10 @@ async function findStop(database: Database, owner: Owner, { signedOutAt, state }
   return (await findLastDisconnect(database, owner))?.closedAt ?? null;
 }
 
+function needsSignIn({ platform, scopes, state }: Account) {
+  return platform === 'hubspot' && state === 'connected' && !mayReadCompanies(scopes);
+}
+
 async function describeConnection(
   database: Database,
   workspaceId: string,
@@ -54,6 +59,7 @@ async function describeConnection(
             signedOutAt: signedOutAt?.toISOString() ?? null,
             signInEndsAt: signInEndsAt?.toISOString() ?? null,
           },
+    needsSignIn: needsSignIn(account),
     ...uses,
     stoppedAt: stoppedAt?.toISOString() ?? null,
   };

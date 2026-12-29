@@ -120,7 +120,7 @@ test('a platform that is gone matters while something sends to it', () => {
   const uses = [createUse('hubspot', 'signal', 'Pricing')];
   expect(findWorstNotice({ ...freshIntegrations, uses }, moments)).toMatchObject({
     title: 'HubSpot is disconnected',
-    text: "1 signal can't send until you do.",
+    text: "1 signal can't use it until you do.",
     action: 'Connect HubSpot',
   });
 });

@@ -273,6 +273,7 @@ test('a page signal counts the last 30 days and is saved once', async () => {
         mostPerDay: 50,
         creditsPerMonth: null,
         leaveOutSheetIds: [],
+        leaveOutCustomers: false,
         actions: [{ type: 'find_email' }],
       },
     },
@@ -410,6 +411,7 @@ const accountOf = (state: 'not_connected' | 'signed_out' | 'not_set_up') => ({
   state,
   name: null,
   since: state === 'signed_out' ? '2026-12-23T09:00:00.000Z' : null,
+  readsCompanies: false,
 });
 
 test('an action that cannot run says why, with the way out beside it', async () => {
@@ -426,12 +428,49 @@ test('an action that cannot run says why, with the way out beside it', async () 
     screen.getByRole<HTMLInputElement>('checkbox', { name }).disabled;
   expect(screen.getByText('Signed out on 23 December')).toBeDefined();
   expect(screen.getByRole('button', { name: 'Sign in again to Slack' })).toBeDefined();
-  expect(screen.getByRole('button', { name: 'Connect HubSpot' })).toBeDefined();
+  expect(screen.getAllByRole('button', { name: 'Connect HubSpot' })).toHaveLength(2);
   expect(screen.getByRole('link', { name: 'New audience' })).toBeDefined();
   expect(screen.getByRole('link', { name: 'New workflow' })).toBeDefined();
   expect(
     ['Find work email', 'Post to Slack', 'Send to HubSpot', 'Call a webhook'].map(isDisabled),
   ).toEqual([false, true, true, true]);
+});
+
+test('customers can be left out once HubSpot may be read', async () => {
+  const { accounts } = createOptions();
+  const showWith = async (hubspot: Partial<typeof accounts.hubspot>, signal = createTracked()) => {
+    cleanup();
+    const sent = answerWith({ preview: { value: createPreview() }, save: {} });
+    const options = createOptions({
+      accounts: { ...accounts, hubspot: { ...accounts.hubspot, ...hubspot } },
+    });
+    await show(`/signals/${signal.id}`, { options, signal });
+    return sent;
+  };
+  const findChoice = () =>
+    screen.getByRole<HTMLInputElement>('checkbox', { name: 'Customers in HubSpot' });
+
+  await showWith({ state: 'connected' });
+  expect(findChoice().disabled).toBe(true);
+  expect(
+    document.getElementById(findChoice().getAttribute('aria-describedby') ?? '')?.textContent,
+  ).toBe(
+    'Swiftwing may not read companies in your HubSpot yet. An admin has to sign in once more. Signals that leave out customers wait until then.',
+  );
+  expect(screen.getByRole('button', { name: 'Sign in once more to HubSpot' })).toBeDefined();
+
+  const sent = await showWith({ state: 'connected', readsCompanies: true });
+  expect(findChoice()).toMatchObject({ checked: false, disabled: false });
+  fireEvent.click(findChoice());
+  expect(await screen.findByText(/They are still in this count/)).toBeDefined();
+  press('Save');
+  expect(await screen.findByRole('heading', { name: 'What you track' })).toBeDefined();
+  expect(sent.find(({ intent }) => intent === 'save')).toMatchObject({
+    signal: { leaveOutCustomers: true },
+  });
+
+  await showWith({ state: 'not_connected' }, createTracked({ leaveOutCustomers: true }));
+  expect(findChoice()).toMatchObject({ checked: true, disabled: false });
 });
 
 test('sample data offers no action that sends it anywhere', async () => {

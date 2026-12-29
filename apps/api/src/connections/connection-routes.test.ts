@@ -197,6 +197,24 @@ test('a permission that was left out is refused and given back', async () => {
   expect(await readPlatform(send, 'meta')).toMatchObject({ state: 'not_connected' });
 });
 
+test('a HubSpot that may not read companies stays connected and asks for another sign-in', async () => {
+  const { send } = await openWorkspace();
+  fake.changeSignIn('hubspot', { withheldScopes: ['crm.objects.companies.read'] });
+
+  expect(await signIn(send, 'hubspot')).toMatchObject({ outcome: 'connected' });
+  expect(await readPlatform(send, 'hubspot')).toMatchObject({
+    state: 'connected',
+    needsSignIn: true,
+  });
+
+  fake.changeSignIn('hubspot', { withheldScopes: [] });
+  expect(await signIn(send, 'hubspot')).toMatchObject({ outcome: 'connected' });
+  expect(await readPlatform(send, 'hubspot')).toMatchObject({
+    state: 'connected',
+    needsSignIn: false,
+  });
+});
+
 test('a platform that fails is named, and nothing is connected', async () => {
   const { send } = await openWorkspace();
   const callback = await approve(send, 'linkedin');

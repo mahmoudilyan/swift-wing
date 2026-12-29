@@ -16,6 +16,7 @@ const account: PlatformConnection = {
     signedOutAt: null,
     signInEndsAt: null,
   },
+  needsSignIn: false,
   audienceCount: 1,
   workflowCount: 0,
   stoppedAt: null,

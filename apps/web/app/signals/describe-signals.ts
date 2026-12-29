@@ -21,6 +21,7 @@ import type {
 import type { BadgeStatus, IconName } from '@swift-wing/ui';
 import { describeAge, describeMoment, describeShortDay } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
+import { describeObstacle } from './describe-customers.ts';
 
 export type StatusWords = { status: BadgeStatus; words: string };
 export type Fix = { words: string; to: string };
@@ -51,6 +52,9 @@ const outcomeStatuses: Record<Exclude<SignalOutcome['state'], 'running'>, BadgeS
 };
 
 function findStatus(outcome: SignalOutcome): BadgeStatus {
+  if (outcome.state === 'held' && outcome.reason === 'waiting_for_hubspot') {
+    return 'queued';
+  }
   if (outcome.state === 'running') {
     return outcome.action === null ? 'queued' : 'running';
   }
@@ -160,7 +164,9 @@ function describeStop(check: Stopped): StatusWords {
   }
 }
 
-type AccountCheck = Check<'account_missing' | 'account_signed_out' | 'account_refused'>;
+type AccountCheck = Check<
+  'account_missing' | 'account_signed_out' | 'account_refused' | 'hubspot_not_ready'
+>;
 
 function describeAccount(check: Stopped | AccountCheck, moments: Moments): StatusWords {
   switch (check.state) {
@@ -173,6 +179,8 @@ function describeAccount(check: Stopped | AccountCheck, moments: Moments): Statu
       };
     case 'account_refused':
       return { status: 'failed', words: 'Calendly sends no messages' };
+    case 'hubspot_not_ready':
+      return { status: 'failed', words: describeObstacle(check.obstacle) };
     default:
       return describeStop(check);
   }

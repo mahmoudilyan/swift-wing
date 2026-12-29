@@ -134,6 +134,7 @@ function NewSignal({ formSites, kind, loadedAt, options, requestId }: LoaderData
       <SignalFormPage
         form={form}
         moments={moments}
+        returnTo={address}
         then={<ThenPart form={form} moments={moments} returnTo={address} />}
         words="Start tracking"
         busyWords="Starting"

@@ -479,7 +479,7 @@ export {
   listWaitingWorkspaces,
 } from './queries/waiting-hits.ts';
 export type { AnsweredHits, HitAnswer, WaitingHit } from './queries/waiting-hits.ts';
-export { findHubspotReader } from './queries/hubspot-account.ts';
+export { findHubspotReader, mayReadCompanies } from './queries/hubspot-account.ts';
 export type { HubspotReader } from './queries/hubspot-account.ts';
 export { lockSignalsInOrder, recordHit } from './queries/signal-hits.ts';
 export type { NewHit, RecordedHit } from './queries/signal-hits.ts';

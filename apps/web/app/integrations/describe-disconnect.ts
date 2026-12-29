@@ -25,6 +25,10 @@ export function describeDisconnect(platform: Platform, uses: readonly Integratio
   if (isAdPlatform(platform)) {
     return describeLostAudiences(uses.length, names);
   }
+  if (platform === 'hubspot') {
+    const verb = uses.length === 1 ? 'needs' : 'need';
+    return `${names} ${verb} HubSpot. Leads stop at its steps, and signals that leave out customers wait, until you connect it again.`;
+  }
   const verb = uses.length === 1 ? 'stops at its' : 'stop at their';
   return `${names} ${verb} ${label} step until you connect it again.`;
 }
@@ -33,7 +37,7 @@ const stoppings: Record<Platform, readonly [one: string, many: string]> = {
   linkedin: ['stops updating', 'stop updating'],
   meta: ['stops updating', 'stop updating'],
   google_ads: ['stops updating', 'stop updating'],
-  hubspot: ['stops sending', 'stop sending'],
+  hubspot: ['stops or waits', 'stop or wait'],
   slack: ['stops sending', 'stop sending'],
   calendly: ['is switched off', 'are switched off'],
 };

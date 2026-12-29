@@ -9,7 +9,7 @@ import type { LoadedIntegrations } from './describe-integrations.ts';
 import { countUses } from './integration-uses.ts';
 
 const verbs: Partial<Record<PlatformConnection['platform'], string>> = {
-  hubspot: "can't send",
+  hubspot: "can't use it",
   slack: "can't post",
   calendly: "can't hear of meetings",
 };

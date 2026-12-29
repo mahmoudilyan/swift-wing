@@ -1,6 +1,8 @@
 import {
   createDetail,
   createFeed,
+  createOptions,
+  createTracked,
   createTrackedList,
   emptyFeed,
   freshOptions,
@@ -93,6 +95,26 @@ const screens: Screen[] = [
     shows: 'Credits a month',
     answers: { 'GET /signals/tracked': { body: createTrackedList(stoppedTracked) } },
   },
+  {
+    name: 'signals that wait for HubSpot',
+    address: '/signals/tracked',
+    shows: 'An admin has to sign in to HubSpot once more',
+    answers: {
+      'GET /signals/tracked': {
+        body: createTrackedList([
+          createTracked({
+            leaveOutCustomers: true,
+            check: {
+              state: 'hubspot_not_ready',
+              obstacle: 'needs_sign_in',
+              since: null,
+              waiting: 4,
+            },
+          }),
+        ]),
+      },
+    },
+  },
   { name: 'choosing a signal', address: '/signals/new', shows: 'New signal' },
   {
     name: 'choosing before anything is set up',
@@ -101,6 +123,26 @@ const screens: Screen[] = [
     answers: { 'GET /signals/options': { body: freshOptions } },
   },
   { name: 'a page signal', address: '/signals/new/page', shows: '8 companies in 30 days' },
+  {
+    name: 'a page signal whose customers cannot be read yet',
+    address: '/signals/new/page',
+    shows: 'An admin has to sign in once more',
+    answers: {
+      'GET /signals/options': {
+        body: createOptions({
+          accounts: {
+            slack: { state: 'connected', name: 'Kestrel Robotics', since: null },
+            hubspot: {
+              state: 'connected',
+              name: 'Kestrel Robotics',
+              since: null,
+              readsCompanies: false,
+            },
+          },
+        }),
+      },
+    },
+  },
   {
     name: 'a page signal nobody fits',
     address: '/signals/new/page',

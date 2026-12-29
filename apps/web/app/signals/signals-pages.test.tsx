@@ -1,4 +1,5 @@
 import type {
+  SignalCheck,
   SignalFeed,
   SignalHitDetail,
   SignalOptions,
@@ -96,6 +97,22 @@ const readRows = (label: string) =>
     .getAllByRole('row')
     .slice(1)
     .map((row) => Array.from(row.querySelectorAll('th, td'), ({ textContent }) => textContent));
+
+test('the page of tracked signals says what waits for HubSpot, and the way out', async () => {
+  const check: SignalCheck = {
+    state: 'hubspot_not_ready',
+    obstacle: 'needs_sign_in',
+    since: null,
+    waiting: 4,
+  };
+  const tracked = createTrackedList([createTracked({ leaveOutCustomers: true, check })]);
+  await show({ address: '/signals/tracked', tracked });
+  expect(screen.getByText('An admin has to sign in to HubSpot once more')).toBeDefined();
+  expect(screen.getByText(/4 companies and people wait, and go on by themselves/)).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Sign in once more' }).getAttribute('href')).toBe(
+    '/settings/integrations/hubspot',
+  );
+});
 
 test('the feed tells when, who, what, how we know and what was done', async () => {
   await show();

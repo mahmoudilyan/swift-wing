@@ -25,6 +25,7 @@ const failures: Partial<Record<WorkflowTestOutcome, string>> = {
   no_credits: 'No credits left',
   no_input_column: 'No column to look up with',
   needs_email: 'HubSpot needs an email',
+  hubspot_not_ready: "HubSpot can't be asked yet",
 };
 
 const notes: Partial<Record<WorkflowTestOutcome, string>> = {
@@ -85,6 +86,7 @@ function describeOutcome(step: WorkflowStep, tested: TestedStep, names: Workflow
     not_found: 'Found nothing',
     already_had: `Already had ${value}, so nothing was looked up`,
     needs_email: 'Would fail, HubSpot needs an email',
+    hubspot_not_ready: "Would stop, HubSpot can't be asked. Connect it or sign in again",
     do_not_contact: 'Would be left out, this lead is on your do not contact list',
     not_waited: describeWaiting(step, names),
     would_join: `Would join ${note}`,

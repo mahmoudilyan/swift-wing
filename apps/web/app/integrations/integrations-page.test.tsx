@@ -97,8 +97,24 @@ test('the details tell what depends on it, how it went and what it may do', asyn
   expect(panel.getByText('1,104')).toBeDefined();
   expect(panel.getByText('4 minutes ago')).toBeDefined();
   expect(panel.getByText('It never deletes anything or sends email')).toBeDefined();
-  expect(panel.getByText('The 2 above stop sending when you disconnect it.')).toBeDefined();
+  expect(panel.getByText('The 2 above stop or wait when you disconnect it.')).toBeDefined();
   expect(screen.getByRole('link', { name: 'HubSpot' }).getAttribute('aria-current')).toBe('true');
+});
+
+test('a connection from before reads no companies, and can be signed in once more', async () => {
+  const accounts = usedIntegrations.accounts.map((account) => ({
+    ...account,
+    needsSignIn: account.platform === 'hubspot',
+  }));
+  await show({ ...usedIntegrations, accounts }, '/settings/integrations/hubspot');
+  const panel = within(findPanel());
+  expect(panel.getByRole('button', { name: 'Sign in once more' })).toBeDefined();
+  expect(panel.getByText(/Sending contacts goes on without it/)).toBeDefined();
+  expect(panel.queryByText('Read companies, to know your customers')).toBeNull();
+  cleanup();
+  await show(usedIntegrations, '/settings/integrations/hubspot');
+  expect(within(findPanel()).getByText('Read companies, to know your customers')).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'Sign in once more' })).toBeNull();
 });
 
 test('disconnecting asks first and names what stops', async () => {
@@ -106,7 +122,7 @@ test('disconnecting asks first and names what stops', async () => {
   fireEvent.click(within(findPanel()).getByRole('button', { name: 'Disconnect' }));
   const dialog = await screen.findByRole('dialog', { name: 'Disconnect HubSpot?' });
   expect(dialog.textContent).toContain(
-    '1 workflow and 1 signal stop at their HubSpot step until you connect it again.',
+    '1 workflow and 1 signal need HubSpot. Leads stop at its steps, and signals that leave out customers wait, until you connect it again.',
   );
   fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
   await waitFor(() => {

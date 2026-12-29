@@ -67,7 +67,7 @@ export function AccountPanel({
 }: AccountPanelProps) {
   const { connection, platform, state } = account;
   const uses = pickUses(loaded.uses, platform);
-  const { can, cannot } = listPowers(platform);
+  const { can, cannot } = listPowers(account);
   return (
     <SidePanel title={platformLabels[platform]} note={connection?.accountName} onClose={onClose}>
       {state === 'signed_out' && (
@@ -80,6 +80,22 @@ export function AccountPanel({
               </ConnectButton>
             }
           />
+        </PanelSection>
+      )}
+      {account.needsSignIn && (
+        <PanelSection>
+          <Notice
+            tone="plain"
+            title="An admin can sign in once more to read companies"
+            action={
+              <ConnectButton platform={platform} returnTo={integrationsAddress}>
+                Sign in once more
+              </ConnectButton>
+            }
+          >
+            Needed to leave out customers, and to ask if a lead is in HubSpot. Sending contacts goes
+            on without it.
+          </Notice>
         </PanelSection>
       )}
       <UsedBy uses={uses} />

@@ -18,6 +18,7 @@ export const platformConnectionSchema = z.object({
       signInEndsAt: time.nullable(),
     })
     .nullable(),
+  needsSignIn: z.boolean(),
   audienceCount: count,
   workflowCount: count,
   stoppedAt: time.nullable(),

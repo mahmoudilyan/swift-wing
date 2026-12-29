@@ -90,6 +90,7 @@ test('a saved signal opens and saves the same, whatever its kind', () => {
       settings: { kind: 'meeting', change: 'cancelled' },
     }),
     createTracked({
+      leaveOutCustomers: true,
       actions: [
         { type: 'call_webhook', url: 'https://hooks.example/in' },
         { type: 'add_to_audience', audienceId: writeId(601) },
@@ -98,10 +99,11 @@ test('a saved signal opens and saves the same, whatever its kind', () => {
     }),
   ]) {
     const { actions, creditsPerMonth, leaveOutSheetIds, mostPerDay } = signal;
-    const { name, restDays, settings, sheetId } = signal;
+    const { leaveOutCustomers, name, restDays, settings, sheetId } = signal;
     expect(checkDraft(readSignalDraft(signal, options)).input).toEqual({
       actions,
       creditsPerMonth,
+      leaveOutCustomers,
       leaveOutSheetIds,
       mostPerDay,
       name,
