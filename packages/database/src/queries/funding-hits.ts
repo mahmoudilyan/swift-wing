@@ -9,7 +9,7 @@ import type { LockedSignal } from './watching-signals.ts';
 type Round = typeof fundingRounds.$inferSelect;
 
 export type DeliveredRound =
-  { status: 'none' } | { status: 'delivered'; roundId: string; started: number; errors: unknown[] };
+  { status: 'none' } | { status: 'delivered'; id: string; started: number; errors: unknown[] };
 
 const giveUpAfterMs = 24 * 60 * 60 * 1000;
 
@@ -56,7 +56,7 @@ async function deliver(transaction: Transaction, round: Round, at: Date): Promis
       .set({ deliveredAt: at })
       .where(eq(fundingRounds.id, round.id));
   }
-  return { status: 'delivered', roundId: round.id, started, errors };
+  return { status: 'delivered', id: round.id, started, errors };
 }
 
 export function deliverNextRound(

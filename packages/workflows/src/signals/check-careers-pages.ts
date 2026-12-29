@@ -17,10 +17,12 @@ import type { CareersAnswer, CareersJob } from '@swift-wing/shared';
 import type { AreaContext, Job } from '../areas/area-activities.ts';
 import { nudgeAutomations } from '../automations/signal-automations.ts';
 import { askTreg, readRetryMs } from './ask-treg-activities.ts';
+import { deliverInTime } from './deliver-in-time.ts';
 import { createJobSource } from './job-source-activities.ts';
 import type { JobSourceContext, SourceKnowledge } from './job-source-activities.ts';
 import { findNextDay } from './read-job-posts.ts';
 import { createSourceBudget } from './source-budget.ts';
+import { takeTurns } from './take-turns.ts';
 
 export type CheckCareersPagesOptions = JobSourceContext &
   Pick<AreaContext, 'readCareers' | 'signalWithStart'>;
@@ -30,7 +32,6 @@ type LookResult = 'done' | 'source_failed';
 const claimedAtOnce = 10;
 const readAtOnce = 5;
 const checkingMs = 30_000;
-const deliveringMs = 10_000;
 const claimLastsMs = 3 * 60_000;
 const lookEveryMs = 7 * dayMs;
 const askSourceEveryMs = 30 * dayMs;
@@ -116,7 +117,7 @@ export function createCheckCareersPages(options: CheckCareersPagesOptions): Job 
     return 'done';
   }
 
-  async function lookSafely(look: Look) {
+  async function lookSafely(look: Look): Promise<LookResult> {
     try {
       return await lookAt(look);
     } catch (error) {
@@ -135,18 +136,11 @@ export function createCheckCareersPages(options: CheckCareersPagesOptions): Job 
       ...{ at, until, claimId, signalIds, limit: claimedAtOnce },
     });
     const waiting = claimed.map((page) => ({ ...page, claimId }));
-    let mayGoOn = claimed.length === claimedAtOnce;
-    const takeTurns = async () => {
-      for (let look = waiting.shift(); look !== undefined; look = waiting.shift()) {
-        if (Date.now() >= endsAt) {
-          await releaseCareersPage(database, { claimId, domain: look.domain, nextCheckAt: at });
-        } else if ((await lookSafely(look)) === 'source_failed') {
-          mayGoOn = false;
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: readAtOnce }, takeTurns));
-    return mayGoOn;
+    const mayGoOn = await takeTurns(waiting, {
+      ...{ atOnce: readAtOnce, endsAt, work: lookSafely },
+      giveBack: ({ domain }) => releaseCareersPage(database, { claimId, domain, nextCheckAt: at }),
+    });
+    return mayGoOn && claimed.length === claimedAtOnce;
   }
 
   async function lookAtAll() {
@@ -164,25 +158,10 @@ export function createCheckCareersPages(options: CheckCareersPagesOptions): Job 
     }
   }
 
-  async function deliverAll() {
-    const endsAt = Date.now() + deliveringMs;
-    const failedIds: string[] = [];
-    let started = 0;
-    while (Date.now() < endsAt) {
-      const post = await deliverNextCareersPost(database, { at: now(), exceptIds: failedIds });
-      if (post.status === 'none') {
-        return started;
-      }
-      started += post.started;
-      for (const error of post.errors) {
-        failedIds.push(post.postId);
-        log('error', 'A job of a careers page could not be turned into a signal', {
-          reason: hideRowValues(error),
-        });
-      }
-    }
-    return started;
-  }
+  const deliverAll = () =>
+    deliverInTime(log, 'A job of a careers page could not be turned into a signal', (exceptIds) =>
+      deliverNextCareersPost(database, { at: now(), exceptIds }),
+    );
 
   return async () => {
     try {

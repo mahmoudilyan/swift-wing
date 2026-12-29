@@ -1,13 +1,16 @@
 import {
   purgeCareersPages,
+  purgeFunding,
   purgeSignals,
   purgeSiteChecks,
   purgeSiteNetworks,
   purgeSourceCalls,
 } from '@swift-wing/database';
 import { createCheckCareersPages } from '../signals/check-careers-pages.ts';
+import { createCheckFundingNews } from '../signals/check-funding-news.ts';
 import { createCheckJobPosts } from '../signals/check-job-posts.ts';
 import { createCheckWebsites } from '../signals/check-websites.ts';
+import { createConfirmFunding } from '../signals/confirm-funding.ts';
 import { createRecordVisits } from '../signals/record-visits.ts';
 import type { AreaActivities, AreaContext, Job } from './area-activities.ts';
 
@@ -27,6 +30,9 @@ function createPurge({ database, now }: AreaContext): Record<string, Job> {
     async purgeCareersPages() {
       await purgeCareersPages(database, { pagesBefore: daysAgo(30), postsBefore: daysAgo(90) });
     },
+    async purgeFunding() {
+      await purgeFunding(database, { companiesBefore: daysAgo(30), newsBefore: daysAgo(120) });
+    },
   };
 }
 
@@ -38,6 +44,8 @@ function createSourceJobs({ dataSource, ...context }: AreaContext): Record<strin
   return {
     checkJobPosts: createCheckJobPosts({ ...context, treg }),
     checkCareersPages: createCheckCareersPages({ ...context, treg }),
+    checkFundingNews: createCheckFundingNews({ ...context, treg }),
+    confirmFunding: createConfirmFunding({ ...context, treg }),
   };
 }
 

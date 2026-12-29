@@ -1,7 +1,7 @@
 import type { TregOutcome } from '@swift-wing/enrichment/treg';
 import type { PaidAnswer } from './source-budget.ts';
 
-function readCost(outcome: TregOutcome<unknown>) {
+export function readCost(outcome: TregOutcome<unknown>) {
   if ('charge' in outcome) {
     return outcome.charge.micros;
   }

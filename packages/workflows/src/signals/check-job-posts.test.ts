@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { createAreaContext } from '../../tests/area-context.ts';
-import { dayMs, hourMs, jobSearch, openHiringWorker } from '../../tests/hiring-world.ts';
+import { jobSearch, openHiringWorker } from '../../tests/hiring-world.ts';
 import { openDatabase } from '../../tests/open-lists.ts';
+import { dayMs, hourMs } from '../../tests/source-world.ts';
 import { createSignalsActivities } from '../areas/signals-activities.ts';
 
 const database = await openDatabase();

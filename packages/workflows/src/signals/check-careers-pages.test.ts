@@ -1,13 +1,7 @@
 import { expect, test } from 'vitest';
-import {
-  answerWith,
-  dayMs,
-  hourMs,
-  jobCount,
-  openHiringWorker,
-  pageReader,
-} from '../../tests/hiring-world.ts';
+import { jobCount, openHiringWorker, pageReader } from '../../tests/hiring-world.ts';
 import { openDatabase } from '../../tests/open-lists.ts';
+import { answerWith, dayMs, hourMs } from '../../tests/source-world.ts';
 
 const database = await openDatabase();
 const minuteMs = 60_000;

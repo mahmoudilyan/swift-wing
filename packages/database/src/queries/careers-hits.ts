@@ -9,7 +9,7 @@ import type { LockedSignal } from './watching-signals.ts';
 type Post = typeof careersPosts.$inferSelect;
 
 export type DeliveredPost =
-  { status: 'none' } | { status: 'delivered'; postId: string; started: number; errors: unknown[] };
+  { status: 'none' } | { status: 'delivered'; id: string; started: number; errors: unknown[] };
 
 const giveUpAfterMs = 24 * 60 * 60 * 1000;
 
@@ -54,7 +54,7 @@ async function deliver(transaction: Transaction, post: Post, at: Date): Promise<
       .set({ deliveredAt: at })
       .where(eq(careersPosts.id, post.id));
   }
-  return { status: 'delivered', postId: post.id, started, errors };
+  return { status: 'delivered', id: post.id, started, errors };
 }
 
 export function deliverNextCareersPost(
