@@ -14,7 +14,7 @@ export function PhoneLists({ lists }: { lists: readonly ListEntry[] }) {
           to={`/lists/${list.id}`}
           title={list.name}
           note={describeLeads(list)}
-          state={<ListActivity activity={list.activity} />}
+          state={<ListActivity activity={list.activity} source={list.source} />}
         />
       ))}
     </PhoneRows>
@@ -48,6 +48,9 @@ export function PhoneListActions({
         <Menu.Dropdown>
           <Menu.Item component={Link} to="/lists/new">
             Search for people
+          </Menu.Item>
+          <Menu.Item component={Link} to="/lists/new?source=companies">
+            Search for companies
           </Menu.Item>
           <Menu.Item component={Link} to={importAddress}>
             Import a CSV

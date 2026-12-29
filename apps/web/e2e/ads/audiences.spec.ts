@@ -215,6 +215,42 @@ test('an audience is deleted after saying what stops', async ({ page, openScenar
   await expect(page.getByText('4 on 3 platforms')).toBeVisible();
 });
 
+test('an audience that is being deleted is not loaded again once its leads are counted', async ({
+  page,
+  openScenario,
+}) => {
+  await page.setViewportSize(wide);
+  const { audienceIds } = await openScenario({ hasAudiences: true });
+  const address = `/ads/${audienceIds['Freight buyers']}/settings`;
+  const { promise: isDeleted, resolve: count } = Promise.withResolvers<undefined>();
+  await page.route(/\/ads\/estimate\.data/, async (route) => {
+    await isDeleted;
+    await route.continue();
+  });
+  const reloads: string[] = [];
+  await page.route(new RegExp(`${address}\\.data`), async (route) => {
+    if (route.request().method() !== 'POST') {
+      reloads.push(route.request().url());
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch({ maxRedirects: 0 });
+    count(undefined);
+    await expect(page.getByText(/^(?:About|Up to) \d+ people$/)).toBeAttached();
+    await route.fulfill({ response });
+  });
+  await page.goto(address);
+  await page.getByRole('button', { name: 'Delete audience' }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete Freight buyers?' })
+    .getByRole('button', { name: 'Delete audience' })
+    .click();
+  await expect(page).toHaveURL('/ads');
+  expect(reloads).toEqual([]);
+  await expect(findRow(page, /Freight/)).toHaveCount(0);
+  await expect(page.getByText('4 on 3 platforms')).toBeVisible();
+});
+
 const problems = [
   { change: 'account_closed', audience: 'Food producers, DACH', title: 'Account is closed' },
   {

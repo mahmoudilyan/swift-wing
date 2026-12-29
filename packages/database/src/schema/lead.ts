@@ -1,4 +1,5 @@
 import { leadKeyKinds } from '@swift-wing/shared';
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
@@ -101,6 +102,9 @@ export const leads = pgTable(
     }),
     index().on(t.workspaceId, t.personId),
     index().on(t.sheetId),
+    index('leads_of_company')
+      .on(t.sheetId, t.companyDomain)
+      .where(sql`${t.companyDomain} is not null`),
     index().on(t.personId),
   ],
 );

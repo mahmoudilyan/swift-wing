@@ -12,6 +12,7 @@ type GridHeaderProps = {
   openColumnId: string | null;
   selectedCount: number;
   matchCount: number;
+  signals: string | null;
   onOpenMenu: (column: ListColumn, trigger: HTMLElement) => void;
   onSelectAll: (isChosen: boolean) => void;
 };
@@ -30,9 +31,11 @@ export function GridHeader({
   openColumnId,
   selectedCount,
   matchCount,
+  signals,
   onOpenMenu,
   onSelectAll,
 }: GridHeaderProps) {
+  const costIndex = columns.length + (signals === null ? 1 : 2);
   const tabIndexOf = (column: number) =>
     cursor.row === headerRow && cursor.column === column ? 0 : -1;
   return (
@@ -62,11 +65,17 @@ export function GridHeader({
             {column.name}
           </ColumnHeader>
         ))}
-        <ColumnHeader
-          align="end"
-          aria-colindex={columns.length + 2}
-          tabIndex={tabIndexOf(columns.length + 1)}
-        >
+        {signals !== null && (
+          <ColumnHeader
+            icon="signals"
+            progress={signals}
+            aria-colindex={columns.length + 2}
+            tabIndex={tabIndexOf(columns.length + 1)}
+          >
+            Latest signal
+          </ColumnHeader>
+        )}
+        <ColumnHeader align="end" aria-colindex={costIndex + 1} tabIndex={tabIndexOf(costIndex)}>
           Credits
         </ColumnHeader>
       </tr>

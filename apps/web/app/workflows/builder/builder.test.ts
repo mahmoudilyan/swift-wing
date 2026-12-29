@@ -11,13 +11,14 @@ import { isSame } from './is-same.ts';
 import { listMessageFields, showMessage, storeMessage } from './message-fields.ts';
 import { readTime } from './read-time.ts';
 import { listReferences, readReference, writeReference } from './references.ts';
-import { createStart, createStep, listStepChoices } from './step-choices.ts';
+import { createStart, createStep, listStartChoices, listStepChoices } from './step-choices.ts';
 
 const price = { priceMicros: 4000, exact: true, setUp: true };
 const options: WorkflowOptions = {
   isSample: false,
   lists: [],
   audiences: [],
+  signals: [],
   find: { work_email: price, phone_number: price, company_domain: price, job_title: price },
   accounts: {
     hubspot: { state: 'not_set_up', name: null, since: null },
@@ -71,6 +72,16 @@ test('starts steps with what most people want', () => {
   });
   expect(createStep('if_else', () => 'id')).toMatchObject({
     rules: [{ operator: 'is_not', value: { kind: 'state', state: 'empty' } }],
+  });
+});
+
+test('a signal starts leads from any list', () => {
+  const [events] = listStartChoices();
+  expect(events?.choices.at(-1)).toMatchObject({ type: 'signal_happens', icon: 'signals' });
+  expect(createStart('signal_happens', { type: 'by_hand', sheetId: 'list' })).toEqual({
+    type: 'signal_happens',
+    sheetId: null,
+    signalId: null,
   });
 });
 

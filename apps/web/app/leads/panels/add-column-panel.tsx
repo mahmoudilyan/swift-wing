@@ -4,7 +4,13 @@ import { useEffect, useId, useState } from 'react';
 import { useNavigate, useRevalidator } from 'react-router';
 import { useList } from '../list-context.tsx';
 import { sendListCommand } from '../store/list-api.ts';
-import { describeOption, findFilledColumn, guessInput } from './describe-options.ts';
+import {
+  describeNameSource,
+  describeOption,
+  findFilledColumn,
+  guessInput,
+  listInputColumns,
+} from './describe-options.ts';
 import classes from './panel.module.css';
 import { useClosing } from './use-closing.ts';
 
@@ -26,11 +32,11 @@ type InputsProps = {
 function InputFields({ options, output, read, isChecked, onChoose }: InputsProps) {
   const filled = findFilledColumn(options, output);
   const inputs = options.options.find((option) => option.output === output)?.inputs ?? [];
-  const columns = options.columns.filter(({ id }) => id !== filled?.id);
   return (
     <PanelSection>
       {inputs.map((input) => {
         const value = read(input);
+        const columns = listInputColumns(options, output, input);
         return (
           <SelectField
             key={input}
@@ -39,6 +45,7 @@ function InputFields({ options, output, read, isChecked, onChoose }: InputsProps
             placeholder="Choose a column"
             options={columns.map(({ id, name }) => ({ value: id, label: name }))}
             value={value}
+            note={input === 'name' ? describeNameSource(columns) : undefined}
             onChange={(columnId) => {
               onChoose(input, columnId);
             }}
@@ -68,8 +75,7 @@ function useNewColumn(options: EnrichmentOptions) {
   const chosen = free.find(({ output }) => output === wanted) ?? free[0];
 
   const read = (input: InputChoice) => {
-    const filled = chosen === undefined ? undefined : findFilledColumn(options, chosen.output)?.id;
-    const columns = options.columns.filter(({ id }) => id !== filled);
+    const columns = chosen === undefined ? [] : listInputColumns(options, chosen.output, input);
     const picked = columns.find(({ id }) => id === choices[input]);
     return picked?.id ?? guessInput(columns, input);
   };

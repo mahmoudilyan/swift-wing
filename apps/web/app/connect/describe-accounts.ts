@@ -33,59 +33,11 @@ export function findSignInEnd({ connection, state }: PlatformConnection, { now }
   return state === 'connected' && isSoon ? endsAt : null;
 }
 
-function isForWorkflows(platform: Platform) {
-  return platform === 'hubspot' || platform === 'slack';
-}
-
-function describeUse({ audienceCount, platform, workflowCount }: PlatformConnection) {
-  const uses = isForWorkflows(platform)
-    ? { count: workflowCount, noun: 'workflow' }
-    : { count: audienceCount, noun: 'audience' };
-  return uses.count === 0 ? 'Not used yet' : `Used by ${formatCount(uses.count, uses.noun)}`;
-}
-
-function describeLoss({ audienceCount, platform, workflowCount }: PlatformConnection) {
-  if (isForWorkflows(platform)) {
-    const verb = workflowCount === 1 ? 'is' : 'are';
-    return workflowCount === 0
-      ? undefined
-      : `${formatCount(workflowCount, 'workflow')} ${verb} failing`;
-  }
-  return audienceCount === 0
-    ? undefined
-    : `${formatCount(audienceCount, 'audience')} stopped updating`;
-}
-
 export function describeSignedOut({ connection }: PlatformConnection, moments: Moments) {
   const signedOutAt = connection?.signedOutAt ?? null;
   return signedOutAt === null
     ? 'Signed out'
     : `Signed out on ${describeLongDay(signedOutAt, moments)}`;
-}
-
-export function describeAccountRow(account: PlatformConnection, moments: Moments) {
-  const { connection, platform, state } = account;
-  switch (state) {
-    case 'not_set_up':
-      return { note: notSetUp, isFailed: false };
-    case 'not_connected':
-      return { note: connectNotes[platform], isFailed: false };
-    case 'signed_out':
-      return {
-        note: [describeSignedOut(account, moments), describeLoss(account)]
-          .filter((part) => part !== undefined)
-          .join('. '),
-        isFailed: true,
-      };
-    case 'connected': {
-      const endsAt = findSignInEnd(account, moments);
-      const use =
-        endsAt === null
-          ? describeUse(account)
-          : `Signs you out on ${describeLongDay(endsAt, moments)}`;
-      return { note: `${connection?.accountName ?? ''}. ${use}`, isFailed: false };
-    }
-  }
 }
 
 export type AccountNotice = {
@@ -151,20 +103,4 @@ export function findAccountNotice(
         text: describeWarning(account, isForOne),
         action: 'Sign in again',
       };
-}
-
-export function describeDisconnect({ audienceCount, platform, workflowCount }: PlatformConnection) {
-  const label = platformLabels[platform];
-  if (isForWorkflows(platform)) {
-    const verb = workflowCount === 1 ? 'stops at its' : 'stop at their';
-    return workflowCount === 0
-      ? `No workflow uses ${label} now.`
-      : `${formatCount(workflowCount, 'workflow')} ${verb} ${label} step until you connect it again.`;
-  }
-  if (audienceCount === 0) {
-    return `No audience uses ${label} now.`;
-  }
-  const verb = audienceCount === 1 ? 'stops' : 'stop';
-  const people = audienceCount === 1 ? 'it' : 'them';
-  return `${formatCount(audienceCount, 'audience')} ${verb} updating. People already in ${people} stay there, and your ads keep running.`;
 }

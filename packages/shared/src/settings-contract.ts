@@ -17,6 +17,7 @@ export const emailChoicesSchema = z.object({
   runPaused: z.boolean(),
   failure: z.boolean(),
   lowCredits: z.boolean(),
+  firstVisit: z.boolean(),
 });
 
 export type EmailChoices = z.output<typeof emailChoicesSchema>;

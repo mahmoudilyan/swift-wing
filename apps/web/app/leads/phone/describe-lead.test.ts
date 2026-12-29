@@ -45,9 +45,22 @@ test('a lead nobody looked up has no line', () => {
 });
 
 test('names what somebody does and where, as far as it is known', () => {
-  const lead = makeLead(0, { values: { 2: 'Osprey Tile', 5: 'Operations Manager' } });
+  const lead = makeLead(0, {
+    values: { 1: 'Ruth Okafor', 2: 'Osprey Tile', 5: 'Operations Manager' },
+  });
 
   expect(describeRole(lead, columns)).toBe('Operations Manager, Osprey Tile');
-  expect(describeRole(makeLead(0, { values: { 2: 'Osprey Tile' } }), columns)).toBe('Osprey Tile');
+  const person = makeLead(0, { values: { 1: 'Ruth Okafor', 2: 'Osprey Tile' } });
+  expect(describeRole(person, columns)).toBe('Osprey Tile');
   expect(describeRole(makeLead(0, { values: {} }), columns)).toBe('');
+});
+
+test('a company without a person shows its domain under its name, never its name twice', () => {
+  const withDomain = [...columns, makeColumn(6, { name: 'Domain', field: 'company_domain' })];
+  const describe = (values: Record<string, string>) =>
+    describeRole(makeLead(0, { values }), withDomain);
+
+  expect(describe({ 2: 'متجر النور', 6: 'noor.example' })).toBe('noor.example');
+  expect(describe({ 2: 'متجر النور' })).toBe('');
+  expect(describe({ 6: 'noor.example' })).toBe('');
 });

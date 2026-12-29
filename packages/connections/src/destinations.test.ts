@@ -200,6 +200,12 @@ describe('Slack', () => {
     expect(session.fake.messages).toEqual([{ channelId: 'C0SALES', text: 'Ada &amp; Co' }]);
   });
 
+  test('never opens the links of a message', async () => {
+    await post('https://stranger.example');
+    const sent: unknown = JSON.parse(session.fake.requests.at(-1)?.body ?? '');
+    expect(sent).toMatchObject({ unfurl_links: false, unfurl_media: false });
+  });
+
   test.each(['channel_not_found', 'is_archived', 'not_in_channel'])(
     '%s means the channel is missing',
     async (error) => {

@@ -37,20 +37,19 @@ function MoreCredits() {
   );
 }
 
-function AmountPart({ builder: { amount, builder, change, shownProblems } }: { builder: Builder }) {
-  const error = shownProblems?.amount;
+type AmountPartProps = {
+  label: string;
+  value: number | null;
+  error: string | undefined;
+  hasTooFewCredits: boolean;
+  onChange: (amount: number | null) => void;
+};
+
+function AmountPart({ hasTooFewCredits: isShort, ...field }: AmountPartProps) {
   return (
     <div className={classes['amount']}>
-      <AmountField
-        label="People to add"
-        max={largestAmount}
-        value={amount}
-        error={error}
-        onChange={(typedAmount) => {
-          change({ kind: 'edit', part: { typedAmount } });
-        }}
-      />
-      {error !== undefined && hasTooFewCredits(amount, builder.creditsLeft) && <MoreCredits />}
+      <AmountField {...field} max={largestAmount} />
+      {field.error !== undefined && isShort && <MoreCredits />}
     </div>
   );
 }
@@ -67,9 +66,27 @@ export function SendProblem({ error, code }: { error: string; code: string | und
   );
 }
 
-export function CreatePart({ builder, request }: CreatePartProps) {
-  const { builder: facts, change, isReady, shownProblems, source, state } = builder;
-  const { credits, note } = describeCost(builder);
+export type CreateFormProps = {
+  amount: AmountPartProps | null;
+  cost: { credits: string; note: string };
+  isReady: boolean;
+  name: Pick<AmountPartProps, 'error'> & { value: string; onChange: (name: string) => void };
+  request: Omit<NewListRequest, 'addLabel'>;
+  sizeProblem: string | undefined;
+  time?: string | undefined;
+  hasName: boolean;
+};
+
+export function CreateForm({
+  amount,
+  cost,
+  hasName,
+  isReady,
+  name,
+  request,
+  sizeProblem,
+  time,
+}: CreateFormProps) {
   return (
     <section aria-label="Create the list" className={classes['root']}>
       {request.problem !== undefined && (
@@ -77,32 +94,33 @@ export function CreatePart({ builder, request }: CreatePartProps) {
           <SendProblem {...request.problem} />
         </div>
       )}
-      <div className={classes['fields']} data-wide={source === 'leads' || undefined}>
-        {facts.into === null && (
+      <div className={classes['fields']} data-wide={amount === null || undefined}>
+        {hasName && (
           <div className={classes['name']}>
             <TextField
               label="List name"
               autoComplete="off"
               maxLength={maximumNameLength}
-              value={state.name}
-              error={shownProblems?.name}
+              value={name.value}
+              error={name.error}
               onChange={(event) => {
-                change({ kind: 'edit', part: { name: event.currentTarget.value } });
+                name.onChange(event.currentTarget.value);
               }}
             />
           </div>
         )}
-        {source === 'people' && <AmountPart builder={builder} />}
+        {amount !== null && <AmountPart {...amount} />}
       </div>
-      {shownProblems?.size !== undefined && (
+      {time !== undefined && <Text look="dense-note">{time}</Text>}
+      {sizeProblem !== undefined && (
         <p role="alert" className={classes['size']}>
-          {shownProblems.size}
+          {sizeProblem}
         </p>
       )}
       <div className={classes['finish']}>
         <div className={classes['cost']}>
-          <Text look="control-label">{credits}</Text>
-          <Text look="dense-note">{note}</Text>
+          <Text look="control-label">{cost.credits}</Text>
+          <Text look="dense-note">{cost.note}</Text>
         </div>
         <Button
           variant="primary"
@@ -114,5 +132,38 @@ export function CreatePart({ builder, request }: CreatePartProps) {
         </Button>
       </div>
     </section>
+  );
+}
+
+export function CreatePart({ builder, request }: CreatePartProps) {
+  const { amount, builder: facts, change, isReady, shownProblems, source, state } = builder;
+  return (
+    <CreateForm
+      amount={
+        source === 'people'
+          ? {
+              label: 'People to add',
+              value: amount,
+              error: shownProblems?.amount,
+              hasTooFewCredits: hasTooFewCredits(amount, facts.creditsLeft),
+              onChange: (typedAmount) => {
+                change({ kind: 'edit', part: { typedAmount } });
+              },
+            }
+          : null
+      }
+      cost={describeCost(builder)}
+      hasName={facts.into === null}
+      isReady={isReady}
+      name={{
+        value: state.name,
+        error: shownProblems?.name,
+        onChange: (name) => {
+          change({ kind: 'edit', part: { name } });
+        },
+      }}
+      request={request}
+      sizeProblem={shownProblems?.size}
+    />
   );
 }

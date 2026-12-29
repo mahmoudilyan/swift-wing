@@ -36,7 +36,7 @@ describe('every route of the API', () => {
   });
 
   it('asks for a session', async () => {
-    const cases = openRouteCases(owner).filter(({ route }) => route !== 'POST /webhooks/stripe');
+    const cases = openRouteCases(owner).filter(({ isPublic }) => !isPublic);
     expect(statuses(await askAll(null, cases))).toEqual(cases.map(({ route }) => `${route} 401`));
   });
 

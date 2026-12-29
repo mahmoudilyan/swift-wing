@@ -8,7 +8,7 @@ import {
 } from './find-step-problems.ts';
 import type { Finding, WorkflowProblem } from './find-step-problems.ts';
 import type { WorkflowContext } from './workflow-context.ts';
-import type { WorkflowDefinition } from './workflow-definition.ts';
+import type { WorkflowDefinition, WorkflowStart } from './workflow-definition.ts';
 import { listSteps } from './workflow-tree.ts';
 import type { PlacedStep } from './workflow-tree.ts';
 
@@ -25,6 +25,15 @@ function isUnreadable(placed: readonly PlacedStep[]) {
   return followsIfElse || new Set(ids).size < ids.length;
 }
 
+function isDeletedSignal(start: WorkflowStart, { signals }: WorkflowContext) {
+  return (
+    start.type === 'signal_happens' &&
+    start.signalId !== null &&
+    signals !== undefined &&
+    !signals.some(({ id }) => id === start.signalId)
+  );
+}
+
 function findStartProblems(definition: WorkflowDefinition, context: WorkflowContext): Finding[] {
   const { start, timeZone } = definition;
   if (start === null) {
@@ -36,6 +45,10 @@ function findStartProblems(definition: WorkflowDefinition, context: WorkflowCont
     ...when(
       start.sheetId !== null && findStartList({ definition, context }) === undefined,
       save('sheetId', 'This list was deleted. Choose another.'),
+    ),
+    ...when(
+      isDeletedSignal(start, context),
+      save('signalId', 'This signal was deleted. Choose another.'),
     ),
     ...when(!isTimeZone(timeZone), save('timeZone', 'Choose a time zone')),
   ];

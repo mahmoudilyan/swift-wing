@@ -12,6 +12,7 @@ import fastify from 'fastify';
 import { afterAll } from 'vitest';
 import type { z } from 'zod';
 import { answerError } from '../src/answer-error.ts';
+import { registerCompanySearchRoutes } from '../src/companies/register-company-search-routes.ts';
 import { registerImportRoutes } from '../src/imports/register-import-routes.ts';
 import { registerListRoutes } from '../src/lists/register-list-routes.ts';
 import type { ListRouteOptions } from '../src/lists/register-list-routes.ts';
@@ -33,6 +34,7 @@ export async function openListApi({ longestWaitMs = 1000 } = {}) {
   const options: ListRouteOptions & { longestWaitMs: number } = {
     database,
     longestWaitMs,
+    storeSeconds: 2,
     requireWorkspace: ({ headers }) => Promise.resolve(String(headers['x-workspace'])),
     signalWithStart: async (_workflow, { workflowId }) => {
       signals.push(workflowId);
@@ -43,6 +45,7 @@ export async function openListApi({ longestWaitMs = 1000 } = {}) {
   registerListRoutes(server, options);
   registerImportRoutes(server, options);
   registerSearchRoutes(server, options);
+  registerCompanySearchRoutes(server, options);
   const address = await server.listen({ host: '127.0.0.1', port: 0 });
   afterAll(async () => {
     await server.close();

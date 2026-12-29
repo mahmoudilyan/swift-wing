@@ -3,7 +3,7 @@ import type { FoundPerson, RuleGroup } from '@swift-wing/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Database } from '../src/create-database.ts';
 import { readListBuild, savePeoplePage, startListBuild } from '../src/index.ts';
-import type { NewListBuild } from '../src/index.ts';
+import type { PeopleBuild } from '../src/index.ts';
 import { listBuilds, workspaceUsage } from '../src/schema/index.ts';
 import { takeFirst } from './take-first.ts';
 
@@ -31,8 +31,8 @@ export function describePeople(first: number, last: number) {
 }
 
 export function describeBuild(
-  request: Partial<NewListBuild> & { workspaceId: string },
-): NewListBuild {
+  request: Partial<PeopleBuild> & { workspaceId: string },
+): PeopleBuild {
   return {
     requestId: randomUUID(),
     destination: { name: 'New people' },

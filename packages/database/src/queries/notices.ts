@@ -40,6 +40,7 @@ const choiceOf = {
   run_paused: 'runPaused',
   failure: 'failure',
   low_credits: 'lowCredits',
+  first_visit: 'firstVisit',
 } as const satisfies Record<NoticeKind, keyof typeof defaultEmailChoices>;
 
 export async function listOpenNotices(

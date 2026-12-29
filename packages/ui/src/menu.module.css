@@ -25,10 +25,6 @@
 }
 
 .item:is(:hover, :focus, [data-hovered]) {
-  background-color: var(--sw-state-hover);
-}
-
-.item:active {
   background-color: var(--sw-state-pressed);
 }
 

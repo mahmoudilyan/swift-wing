@@ -60,6 +60,7 @@ function readEmails(form: FormData): EmailChoices {
     runPaused: form.has('runPaused'),
     failure: form.has('failure'),
     lowCredits: form.has('lowCredits'),
+    firstVisit: form.has('firstVisit'),
   };
 }
 

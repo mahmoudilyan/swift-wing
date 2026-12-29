@@ -14,6 +14,7 @@ import { Link, useNavigate, useNavigation } from 'react-router';
 import { loadFromApi } from '../../call-api.server.ts';
 import { PageBody } from '../../components/page-body.tsx';
 import { PageLinks } from '../../components/page-links.tsx';
+import { TypedSearch } from '../../components/typed-search.tsx';
 import { formatCount, formatNumber } from '../../format-count.ts';
 import { useCreditsAfter } from '../../shell/workspace-summary.tsx';
 import { useClock } from '../../use-clock.ts';
@@ -25,7 +26,6 @@ import { useSwitches } from '../../workflows/list/use-switches.ts';
 import { WorkflowFilter } from '../../workflows/list/workflow-filter.tsx';
 import classes from '../../workflows/list/workflow-list.module.css';
 import { WorkflowRows } from '../../workflows/list/workflow-rows.tsx';
-import { WorkflowSearch } from '../../workflows/list/workflow-search.tsx';
 import { readWorkflowView, writeWorkflowView } from '../../workflows/list/workflow-view.ts';
 import type { WorkflowView } from '../../workflows/list/workflow-view.ts';
 import type { Route } from './+types/list';
@@ -141,7 +141,8 @@ export default function Workflows({ loaderData }: Route.ComponentProps) {
       )}
       <div className={classes['wideOnly']}>
         <ViewBar note={<span role="status">{message?.tone === 'plain' ? message.title : ''}</span>}>
-          <WorkflowSearch
+          <TypedSearch
+            label="Search workflows"
             search={view.search}
             onSearch={(search) => {
               change({ search });

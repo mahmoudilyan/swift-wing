@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { companyQuerySchema, maximumCompaniesAdded } from './company-search.ts';
 import { leadFieldSchema } from './lead-fields.ts';
 import { leadRulesSchema, peopleRulesSchema } from './list-rules.ts';
 import { nameSchema } from './sheet-contract.ts';
+import { defaultStoreSeconds } from './store-pace.ts';
 
 export const maximumListLeads = 50_000;
 export const maximumPeopleAdded = 10_000;
@@ -10,7 +12,7 @@ export const listPageSize = 100;
 export const shownRejections = 100;
 export const leftOutColumn = 'Why it was left out';
 
-export const listSources = ['csv', 'people_search', 'leads'] as const;
+export const listSources = ['csv', 'people_search', 'leads', 'technology'] as const;
 export const listSourceSchema = z.enum(listSources);
 export type ListSource = z.output<typeof listSourceSchema>;
 
@@ -83,6 +85,25 @@ export const listBuildSchema = z.object({
   status: z.enum(['running', 'finished', 'failed', 'cancelled']),
   addedCount: count,
   requestedCount: count,
+  finishedAt: z.iso.datetime().nullable().default(null),
+  companies: z
+    .object({
+      checkedCount: count,
+      goneCount: count,
+      outsideCount: count,
+      knownCount: count,
+      unfitCount: count,
+      unconfirmedCount: count,
+      changedCount: count.default(0),
+      uncheckedCount: count.default(0),
+      endedEarly: z.boolean().default(false),
+      waiting: z
+        .object({ platform: z.string().nullable(), until: z.iso.datetime() })
+        .nullable()
+        .default(null),
+    })
+    .nullable()
+    .default(null),
 });
 export type ListBuild = z.output<typeof listBuildSchema>;
 
@@ -173,8 +194,18 @@ const addedPeople = {
 export const addPeopleSchema = z.object(addedPeople);
 export type AddPeople = z.output<typeof addPeopleSchema>;
 
+const addedCompanies = {
+  requestId: givenId,
+  query: companyQuerySchema,
+  ...leaveOut,
+  companyCount: z.number().int().min(1).max(maximumCompaniesAdded),
+};
+export const addCompaniesSchema = z.object(addedCompanies);
+export type AddCompanies = z.output<typeof addCompaniesSchema>;
+
 export const createListSchema = z.discriminatedUnion('source', [
   z.object({ source: z.literal('people_search'), name: nameSchema, ...addedPeople }),
+  z.object({ source: z.literal('technology'), name: nameSchema, ...addedCompanies }),
   z.object({
     source: z.literal('leads'),
     requestId: givenId,
@@ -196,11 +227,13 @@ export const createdSchema = z.object({ id: z.uuid() });
 const listName = z.object({ id: z.uuid(), name: z.string() });
 export const listBuilderSchema = z.object({
   peopleCount: count,
+  companyCount: count.default(0),
   listCount: count,
   doNotContactCount: count,
   lists: z.array(listName),
   industries: z.array(z.string()),
   creditsLeft: count.nullable(),
+  storeSeconds: z.number().positive().default(defaultStoreSeconds),
   into: listName.nullable(),
 });
 export type ListBuilder = z.output<typeof listBuilderSchema>;
@@ -208,6 +241,8 @@ export type ListBuilder = z.output<typeof listBuilderSchema>;
 export const listUsesSchema = z.object({
   audiences: z.array(z.string()),
   workflows: z.array(z.string()),
+  signals: z.array(z.string()),
+  signalsLeavingOut: z.array(z.string()),
 });
 export type ListUses = z.output<typeof listUsesSchema>;
 

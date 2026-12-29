@@ -71,6 +71,55 @@
       "when": 1798403633259,
       "tag": "0009_name-old-columns",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798483217651,
+      "tag": "0010_signals-and-stores",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798485877218,
+      "tag": "0011_stores",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798485900000,
+      "tag": "0012_sites",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798486146065,
+      "tag": "0013_signals",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798496456933,
+      "tag": "0014_first-visit-email",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798508785675,
+      "tag": "0015_store-pace",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798523170449,
+      "tag": "0016_guarded-stores",
+      "breakpoints": true
     }
   ]
 }

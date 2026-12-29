@@ -175,6 +175,21 @@ test.each([
   },
 );
 
+test('checks that the signal a workflow starts from still exists', () => {
+  const signalId = createId();
+  const findMessages = (id: string | null, signals?: { id: string; name: string }[]) => {
+    const start = { type: 'signal_happens', sheetId: null, signalId: id } as const;
+    const definition = define([wait({ kind: 'duration', amount: 1, unit: 'days' })], start);
+    const known = signals === undefined ? context : { ...context, signals };
+    return findWorkflowProblems(definition, known).map(({ message }) => message);
+  };
+
+  expect(findMessages(null, [])).toEqual([]);
+  expect(findMessages(signalId)).toEqual([]);
+  expect(findMessages(signalId, [{ id: signalId, name: 'Pricing visits' }])).toEqual([]);
+  expect(findMessages(signalId, [])).toEqual(['This signal was deleted. Choose another.']);
+});
+
 test('refuses a time zone that does not exist', () => {
   const step = wait({ kind: 'date', date: '2020-01-01', time: '08:00' });
 

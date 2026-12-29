@@ -1,6 +1,6 @@
 import { findDestination } from '@swift-wing/database';
 import type { ClaimedDigest, ClaimedStep } from '@swift-wing/database';
-import { fillMessage } from '@swift-wing/shared';
+import { describeHit, fillMessage, findLeadName } from '@swift-wing/shared';
 import type { LeadFacts } from '@swift-wing/shared';
 import type { AutomationTools } from './automation-tools.ts';
 import { delivered, readPlatformError, refused } from './delivery.ts';
@@ -19,18 +19,28 @@ function escapeSlack(value: string) {
     .replace(/\s+/g, ' ');
 }
 
-function nameLead({ fields: { company, name } }: LeadFacts) {
-  const parts = [name, company].flatMap((part) => (part ? [escapeSlack(part)] : []));
-  return parts.length === 0 ? 'Unnamed lead' : parts.join(', ');
+function nameLead({ fields }: LeadFacts) {
+  const { company, name } = fields;
+  const parts = name && company ? [name, company] : [findLeadName(fields)];
+  return parts.map((part) => escapeSlack(part)).join(', ') || 'Unnamed lead';
 }
 
-export function writeLeadMessage(step: SlackStep, { facts }: ClaimedStep['lead']) {
-  const text = fillMessage(step.message, facts, escapeSlack);
-  return text === '' ? nameLead(facts) : text;
+function writeMessage({ message }: SlackStep, facts: LeadFacts) {
+  const fields = { ...facts.fields, name: findLeadName(facts.fields) };
+  return fillMessage(message, { ...facts, fields }, escapeSlack);
+}
+
+export function writeLeadMessage(
+  step: SlackStep,
+  { facts }: Pick<ClaimedStep['lead'], 'facts'>,
+  signal: Pick<NonNullable<ClaimedStep['signal']>, 'facts'> | null = null,
+) {
+  const text = writeMessage(step, facts) || nameLead(facts);
+  return signal === null ? text : `${text}\n${escapeSlack(describeHit(signal.facts))}`;
 }
 
 function writeGroupHeading(step: SlackStep, leads: ClaimedDigest['leads']) {
-  const texts = new Set(leads.map(({ facts }) => fillMessage(step.message, facts, escapeSlack)));
+  const texts = new Set(leads.map(({ facts }) => writeMessage(step, facts)));
   const [only = ''] = texts;
   return texts.size === 1
     ? only

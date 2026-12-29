@@ -162,10 +162,19 @@ test.describe('with lists', () => {
     await expectAccessible(page);
 
     await page.getByRole('button', { name: 'New list' }).click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Search for people', 'Import a CSV']);
+    await expect(page.getByRole('menuitem')).toHaveText([
+      'Search for people',
+      'Search for companies',
+      'Import a CSV',
+    ]);
     expect(await page.getByRole('menuitem').first().getAttribute('href')).toBe('/lists/new');
     await page.getByRole('menuitem', { name: 'Import a CSV' }).click();
     await expect(page.getByRole('dialog', { name: 'Import a CSV' })).toBeVisible();
+
+    await page.goto('/lists');
+    await page.getByRole('button', { name: 'New list' }).click();
+    await page.getByRole('menuitem', { name: 'Search for companies' }).click();
+    await expect(page.getByRole('radio', { name: 'Companies' })).toBeChecked();
   });
 });
 

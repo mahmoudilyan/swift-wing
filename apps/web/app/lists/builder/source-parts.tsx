@@ -1,32 +1,49 @@
+import type { ListBuilder } from '@swift-wing/shared';
 import { ChoiceRow, SegmentedControl } from '@swift-wing/ui';
 import { formatCount } from '../../format-count.ts';
+import type { LeadSource } from '../read-source.ts';
 import type { RulesEditorProps } from './rules-editor.tsx';
 import classes from './source-parts.module.css';
 
-export function SourceLine({ builder }: RulesEditorProps) {
-  const { builder: facts, chooseSource, source } = builder;
-  const note =
-    source === 'people'
-      ? "People you don't have yet, 1 credit each"
-      : `${formatCount(facts.peopleCount, 'lead')} in ${formatCount(facts.listCount, 'list')}, at no cost`;
+type SourceLineProps = {
+  facts: ListBuilder;
+  onChoose: (source: LeadSource) => void;
+  source: LeadSource;
+};
+
+const sourceOptions: { value: LeadSource; label: string }[] = [
+  { value: 'people', label: 'New people' },
+  { value: 'companies', label: 'Companies' },
+  { value: 'leads', label: 'Your leads' },
+];
+
+function describeSource(source: LeadSource, { listCount, peopleCount }: ListBuilder) {
+  switch (source) {
+    case 'people':
+      return "People you don't have yet, 1 credit each";
+    case 'companies':
+      return 'Companies by what their website uses, 2 credits each';
+    case 'leads':
+      return `${formatCount(peopleCount, 'lead')} in ${formatCount(listCount, 'list')}, at no cost`;
+  }
+}
+
+export function SourceLine({ facts, onChoose, source }: SourceLineProps) {
   return (
     <div className={classes['source']}>
       {facts.into === null && (
         <div className={classes['switch']}>
           <SegmentedControl
             label="Where the leads come from"
-            options={[
-              { value: 'people', label: 'New people' },
-              { value: 'leads', label: 'Your leads' },
-            ]}
+            options={sourceOptions}
             value={source}
             onChange={(value) => {
-              chooseSource(value === 'leads' ? 'leads' : 'people');
+              onChoose(sourceOptions.find((option) => option.value === value)?.value ?? 'people');
             }}
           />
         </div>
       )}
-      <span className={classes['sourceNote']}>{note}</span>
+      <span className={classes['sourceNote']}>{describeSource(source, facts)}</span>
     </div>
   );
 }

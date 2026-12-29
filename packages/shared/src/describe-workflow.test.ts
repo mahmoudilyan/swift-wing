@@ -22,6 +22,7 @@ const audienceId = '0193b4c0-0000-7000-8000-000000000004';
 const names = {
   lists: [{ id: sheetId, name: 'Clinic owners', columns: [{ id: columnId, name: 'Notes' }] }],
   audiences: [{ id: audienceId, name: 'Owners' }],
+  signals: [{ id, name: 'Pricing visits' }],
   find: {
     work_email: { priceMicros: 9000, exact: false },
     company_domain: { priceMicros: 1000, exact: true },
@@ -87,6 +88,17 @@ test.each([
     'The last day of every month at 08:00',
   ],
   [{ type: 'by_hand', sheetId: null }, 'From any list', 'Started by hand'],
+  [{ type: 'signal_happens', sheetId: null, signalId: null }, 'Any signal', 'Any signal comes in'],
+  [
+    { type: 'signal_happens', sheetId: null, signalId: id },
+    'Pricing visits',
+    'Pricing visits comes in',
+  ],
+  [
+    { type: 'signal_happens', sheetId: null, signalId: sheetId },
+    'A deleted signal',
+    'A deleted signal comes in',
+  ],
 ] satisfies [WorkflowStart, string, string][])(
   'describes the start %j',
   (start, note, startsWhen) => {

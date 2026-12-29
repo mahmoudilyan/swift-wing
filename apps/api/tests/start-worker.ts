@@ -44,6 +44,7 @@ export async function startTemporalWorker(databaseUrl: string) {
   await worker.ready;
   return {
     settings: { address, namespace },
+    runMaintenance: () => temporal.client.schedule.getHandle('swift-wing-maintenance').trigger(),
     stop: async () => {
       await worker.stop();
       await temporal.teardown();

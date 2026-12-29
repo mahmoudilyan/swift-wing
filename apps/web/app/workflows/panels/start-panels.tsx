@@ -12,6 +12,7 @@ import {
   WeekdayField,
 } from './fields.tsx';
 import classes from './panel.module.css';
+import { SignalStartSettings } from './signal-start-settings.tsx';
 
 type StartOf<Type extends WorkflowStart['type']> = Extract<WorkflowStart, { type: Type }>;
 type SettingsProps<Type extends WorkflowStart['type']> = { start: StartOf<Type> };
@@ -56,7 +57,8 @@ function StartList({ canBeAny = false }: { canBeAny?: boolean }) {
   const { definition, edits, problems } = useBuilderPage();
   const { start } = definition;
   return (
-    start !== null && (
+    start !== null &&
+    start.type !== 'signal_happens' && (
       <ListField
         canBeAny={canBeAny}
         sheetId={start.sheetId}
@@ -186,7 +188,7 @@ function ScheduleSettings({ start }: SettingsProps<'schedule'>) {
   );
 }
 
-function StartSettings({ start }: { start: WorkflowStart }) {
+function StartSettings({ start }: { start: Exclude<WorkflowStart, { type: 'signal_happens' }> }) {
   switch (start.type) {
     case 'lead_joins_list':
       return (
@@ -218,12 +220,21 @@ export function StartPanel({ start }: { start: WorkflowStart }) {
     .flatMap(({ choices }) => choices)
     .find(({ type }) => type === start.type);
   return (
-    <SidePanel covers="phone" title={words?.name ?? ''} note={words?.note} onClose={close}>
-      <PanelSection>
-        <Fields>
-          <StartSettings start={start} />
-        </Fields>
-      </PanelSection>
+    <SidePanel
+      covers="phone"
+      title={words?.name ?? ''}
+      note={start.type === 'signal_happens' ? 'Starts once for each company' : words?.note}
+      onClose={close}
+    >
+      {start.type === 'signal_happens' ? (
+        <SignalStartSettings start={start} />
+      ) : (
+        <PanelSection>
+          <Fields>
+            <StartSettings start={start} />
+          </Fields>
+        </PanelSection>
+      )}
       <PanelSection>
         <div className={classes['stepButtons']}>
           <Button

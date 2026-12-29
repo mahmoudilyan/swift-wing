@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createLeadKeyIndex } from './lead-key-index.ts';
-import { leadKeys } from './lead-keys.ts';
+import { companyKeys, leadKeys } from './lead-keys.ts';
 import type { LeadValues } from './lead-keys.ts';
 
 const ada = { name: 'Ada Lovelace', company: 'Acme Inc.' };
@@ -35,7 +35,7 @@ test('returns keys, strongest first', () => {
 });
 
 test('makes no key from blank or broken values', () => {
-  expect(leadKeys({ name: 'n/a', company: 'Acme', company_domain: 'acme.com' })).toEqual([]);
+  expect(leadKeys({ name: 'n/a', company: 'Acme', company_domain: 'acme' })).toEqual([]);
   expect(leadKeys({ name: 'Ada', company: '-', work_email: 'ada@', linkedin_url: null })).toEqual(
     [],
   );
@@ -82,4 +82,40 @@ test('keeps namesakes with different LinkedIn addresses or emails apart', () => 
 test('keeps people without a shared key apart', () => {
   expect(isSame(ada, { name: 'Ada Lovelace', company: 'Other' })).toBe(false);
   expect(isSame({}, {})).toBe(false);
+});
+
+test('a company is known by its domain', () => {
+  const company = { company: 'Acme', company_domain: 'https://www.acme.com/en' };
+  expect(leadKeys(company)).toEqual([{ kind: 'company_domain', key: 'acme.com' }]);
+  expect(isSame(company, { company: 'Acme Trading', company_domain: 'acme.com' })).toBe(true);
+  expect(
+    isSame(
+      { company: 'Shop A', company_domain: 'shop-a.zid.store' },
+      { company: 'Shop A', company_domain: 'shop-b.zid.store' },
+    ),
+  ).toBe(false);
+});
+
+test('stores that share a host stay apart', () => {
+  const read = (domain: string) => companyKeys({ company_domain: domain }).map(({ key }) => key);
+  expect(read('https://salla.sa/Rose-Shop?lang=ar')).toEqual(['salla.sa/rose-shop']);
+  expect(read('salla.sa')).toEqual(['salla.sa']);
+  expect(read('www.shop-a.zid.store/products')).toEqual(['shop-a.zid.store']);
+  expect(read('-')).toEqual([]);
+  expect(
+    isSame({ company_domain: 'salla.sa/shop-a' }, { company_domain: 'https://salla.sa/shop-b' }),
+  ).toBe(false);
+});
+
+test.each([
+  { name: 'Ada Lovelace' },
+  { work_email: 'ada@acme.com' },
+  { linkedin_url: 'linkedin.com/in/ada' },
+  { work_email: 'ada@' },
+])('a company never becomes the person with %j who works there', (person) => {
+  const company = { company: 'Acme', company_domain: 'acme.com' };
+  expect(leadKeys({ ...company, ...person }).map(({ kind }) => kind)).not.toContain(
+    'company_domain',
+  );
+  expect(isSame(company, { ...company, ...person })).toBe(false);
 });

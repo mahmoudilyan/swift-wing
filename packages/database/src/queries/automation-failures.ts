@@ -46,7 +46,7 @@ function listFailedLeads(
       sheetId: workflowEnrollments.sheetId,
       rowId: workflowEnrollments.rowId,
       name: valueOf('name'),
-      company: valueOf('company'),
+      company: sql<string>`coalesce(nullif(${valueOf('company')}, ''), ${valueOf('company_domain')})`,
       code: workflowStepResults.failureCode,
     })
     .from(workflowStepResults)

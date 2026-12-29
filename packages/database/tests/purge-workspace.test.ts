@@ -11,6 +11,9 @@ import {
   audienceAdditions,
   audiencePermissions,
   billingAccounts,
+  collectCounters,
+  companyPreviews,
+  companySearches,
   connections,
   connectionSignIns,
   creditMonths,
@@ -18,6 +21,7 @@ import {
   emailChecks,
   emailChoices,
   events,
+  siteOtherHosts,
   leads,
   liveListLeads,
   notices,
@@ -26,6 +30,9 @@ import {
   peopleSearches,
   personKeys,
   sheets,
+  signalHits,
+  signalViews,
+  siteEvents,
   waterfallVersions,
   workflowTests,
   workspaces,
@@ -33,6 +40,14 @@ import {
 } from '../src/schema/index.ts';
 import { createAudience, newConnection } from './audience-fixture.ts';
 import { openTestDatabase } from './open-test-database.ts';
+import {
+  createSignal,
+  createSite,
+  createVisitor,
+  newHit,
+  newPageSignal,
+  newPageView,
+} from './signal-fixture.ts';
 import { takeFirst } from './take-first.ts';
 import { createEnrollmentFixture, definition } from './workflow-fixture.ts';
 
@@ -130,6 +145,39 @@ async function createActivity({ workspaceId, workflowId, sheetId, rowId }: Fixtu
   });
 }
 
+async function createSignals({ workspaceId, sheetId, rowId, workflowId }: Fixture) {
+  const siteId = await createSite(database, workspaceId);
+  const site = { workspaceId, siteId };
+  const visitorId = await createVisitor(database, site);
+  await database.insert(siteEvents).values(newPageView({ ...site, visitorId }));
+  await database
+    .insert(collectCounters)
+    .values({ siteId, kind: 'month', windowStart: new Date(), count: 1 });
+  await database.insert(siteOtherHosts).values({ siteId, host: 'copy.example' });
+  const signalId = await createSignal(database, {
+    ...newPageSignal({ ...site, sheetId }),
+    workflowId,
+  });
+  await database
+    .insert(signalHits)
+    .values({ ...newHit({ workspaceId, signalId }), sheetId, rowId });
+  await database.insert(signalViews).values({ workspaceId, userId: 'user_1', seenAt: new Date() });
+  const queryHash = randomUUID();
+  await database.insert(companyPreviews).values({
+    queryHash,
+    query: {
+      technologies: ['salla'],
+      without: [],
+      match: 'any',
+      countries: ['SA'],
+      includeUnknownCountry: true,
+      seenWithinDays: 180,
+      contact: 'any',
+    },
+  });
+  await database.insert(companySearches).values({ workspaceId, queryHash, isPaid: true });
+}
+
 async function listFilledTables(workspaceId: string) {
   const { rows } = await database.execute<{ name: string }>(sql`
     select table_name as name from information_schema.columns
@@ -153,6 +201,7 @@ async function fillEverything() {
   await createAccounts(fixture);
   await createMoney(fixture);
   await createActivity(fixture);
+  await createSignals(fixture);
   return fixture;
 }
 
@@ -172,6 +221,8 @@ test('the purge of a deleted workspace removes all of its data, and nothing of o
   await purgeWorkspaceRecord(database, { workspaceId, stripeCustomerId: null });
 
   expect(await listFilledTables(workspaceId)).toEqual([]);
+  expect(await database.$count(collectCounters)).toBe(0);
+  expect(await database.$count(companyPreviews)).toBe(1);
   expect(await listFilledTables(neighbour.workspaceId)).toEqual(neighbourTables);
 });
 
@@ -179,7 +230,7 @@ test('leaves nothing of a workspace once its lists and the workspace are deleted
   const { workspaceId, sheetId } = await fillEverything();
   const neighbour = await createEnrollmentFixture(database);
   const neighbourTables = await listFilledTables(neighbour.workspaceId);
-  expect(await listFilledTables(workspaceId)).toHaveLength(22);
+  expect(await listFilledTables(workspaceId)).toHaveLength(29);
 
   await database.delete(waterfallVersions).where(eq(waterfallVersions.sheetId, sheetId));
   await database.delete(sheets).where(eq(sheets.id, sheetId));

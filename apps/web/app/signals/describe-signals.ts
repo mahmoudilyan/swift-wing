@@ -1,0 +1,233 @@
+import {
+  describeHit,
+  describeOutcome,
+  signalKindLabels,
+  signalSourceLabels,
+} from '@swift-wing/shared';
+import type {
+  SignalAction,
+  SignalActionType,
+  SignalCheck,
+  SignalHit,
+  SignalKind,
+  SignalOutcome,
+  SignalStep,
+  TrackedSignal,
+} from '@swift-wing/shared';
+import type { BadgeStatus, IconName } from '@swift-wing/ui';
+import { describeAge, describeMoment, describeShortDay } from '../describe-time.ts';
+import type { Moments } from '../describe-time.ts';
+
+export type StatusWords = { status: BadgeStatus; words: string };
+export type Fix = { words: string; to: string };
+
+const minuteMs = 60_000;
+const hourMs = 60 * minuteMs;
+
+export function lowerFirst(text: string) {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+export function describeWhen(at: string, moments: Moments) {
+  const age = moments.now.getTime() - Date.parse(at);
+  if (age < minuteMs) {
+    return 'Just now';
+  }
+  return age < hourMs
+    ? `${String(Math.floor(age / minuteMs))} min ago`
+    : describeMoment(at, moments);
+}
+
+const outcomeStatuses: Record<Exclude<SignalOutcome['state'], 'running'>, BadgeStatus> = {
+  done: 'done',
+  failed: 'failed',
+  held: 'held',
+  watching: 'none',
+  wrong: 'none',
+};
+
+function findStatus(outcome: SignalOutcome): BadgeStatus {
+  if (outcome.state === 'running') {
+    return outcome.action === null ? 'queued' : 'running';
+  }
+  return outcomeStatuses[outcome.state];
+}
+
+const accountPlaces: Partial<Record<SignalActionType, string>> = {
+  post_to_slack: '/settings/integrations/slack',
+  send_to_hubspot: '/settings/integrations/hubspot',
+  add_to_audience: '/settings/integrations',
+};
+
+type Failure = Pick<Extract<SignalOutcome, { state: 'failed' }>, 'action' | 'code'>;
+
+export function findFix({ action, code }: Failure): Fix | null {
+  const place = action === null ? undefined : accountPlaces[action];
+  if (place === undefined) {
+    return null;
+  }
+  if (code === 'signed_out') {
+    return { words: 'Sign in again', to: place };
+  }
+  return code === 'not_connected' ? { words: 'Connect', to: '/settings/integrations' } : null;
+}
+
+export function nameCompany({ company }: Pick<SignalHit, 'company'>) {
+  return company.name === '' ? company.domain : company.name;
+}
+
+export function describeRow(hit: SignalHit, moments: Moments) {
+  const { facts, happenedAt, isNew, outcome, source } = hit;
+  return {
+    at: happenedAt,
+    time: describeWhen(happenedAt, moments),
+    company: nameCompany(hit),
+    event: describeHit(facts),
+    source: signalSourceLabels[source],
+    status: findStatus(outcome),
+    words: describeOutcome(outcome),
+    fix: outcome.state === 'failed' ? findFix(outcome) : null,
+    isNew,
+    isWrong: outcome.state === 'wrong',
+  };
+}
+
+const actionWords: Record<SignalActionType, string> = {
+  find_email: 'Find work email',
+  find_phone: 'Find phone',
+  post_to_slack: 'Post to Slack',
+  send_to_hubspot: 'Send to HubSpot',
+  call_webhook: 'Call a webhook',
+  add_to_audience: 'Add to an ad audience',
+  start_workflow: 'Start a workflow',
+};
+
+export function nameAction(type: SignalActionType) {
+  return actionWords[type];
+}
+
+export function describeActions(actions: readonly SignalAction[]) {
+  const [first, ...rest] = actions.map(({ type }) => actionWords[type]);
+  return first === undefined
+    ? 'Nothing, only watch'
+    : [first, ...rest.map((words) => lowerFirst(words))].join(', ');
+}
+
+type Check<State extends SignalCheck['state']> = Extract<SignalCheck, { state: State }>;
+
+function describeFailing({ action, code, count, detail }: Check<'failing'>): StatusWords {
+  const words = describeOutcome({ state: 'failed', action, code, detail, results: [] });
+  return { status: 'failed', words: count < 2 ? words : `${words}, ${String(count)} times` };
+}
+
+function describeOff({ since }: Check<'off'>, moments: Moments): StatusWords {
+  return {
+    status: 'paused',
+    words: since === null ? 'Off' : `Off since ${describeShortDay(since, moments)}`,
+  };
+}
+
+export function describeSince(at: string, moments: Moments) {
+  const words = describeMoment(at, moments);
+  return /^\d/.test(words) ? words : lowerFirst(words);
+}
+
+export function describeCheck(check: SignalCheck, moments: Moments): StatusWords {
+  switch (check.state) {
+    case 'off':
+      return describeOff(check, moments);
+    case 'site_deleted':
+      return { status: 'failed', words: 'The website was deleted' };
+    case 'list_deleted':
+      return { status: 'failed', words: 'The list was deleted' };
+    case 'failing':
+      return describeFailing(check);
+    case 'waiting_for_script':
+      return { status: 'queued', words: 'Waits for the website script' };
+    case 'silent':
+      return {
+        status: 'failed',
+        words: `No visit since ${describeSince(check.lastVisitAt, moments)}`,
+      };
+    case 'live':
+      return {
+        status: 'done',
+        words: `Live, ${lowerFirst(describeAge(check.lastVisitAt, moments))}`,
+      };
+    case 'checking':
+      return {
+        status: 'running',
+        words: `Checking ${check.done.toLocaleString('en-US')} of ${check.total.toLocaleString('en-US')}`,
+      };
+    case 'checked':
+      return { status: 'done', words: describeMoment(check.at, moments) };
+  }
+}
+
+export function describeThen({
+  actions,
+  isDetached,
+}: Pick<TrackedSignal, 'actions' | 'isDetached'>) {
+  return isDetached ? 'Edited as a workflow' : describeActions(actions);
+}
+
+export function describeStep(step: SignalStep): StatusWords {
+  const { action, code, detail, result, state, workflow } = step;
+  if (state === 'failed') {
+    const words = describeOutcome({ state, action, code, detail, results: [] });
+    return { status: 'failed', words };
+  }
+  if (state === 'running') {
+    const words =
+      action === null
+        ? `Going through ${workflow.name}`
+        : describeOutcome({ state, action, results: [] });
+    return { status: 'running', words };
+  }
+  return {
+    status: result === 'no_email' || result === 'no_phone' ? 'none' : 'done',
+    words:
+      result === null
+        ? `Went through ${workflow.name}`
+        : describeOutcome({ state, results: [result] }),
+  };
+}
+
+export type KindSlug = 'page' | 'form' | 'tool';
+
+export const signalKindPlaces: Record<
+  SignalKind,
+  { slug: KindSlug; icon: IconName; title: string; note: string }
+> = {
+  page_viewed: {
+    slug: 'page',
+    icon: 'website',
+    title: signalKindLabels.page_viewed,
+    note: 'Pricing, a product, or any page you pick',
+  },
+  form_sent: {
+    slug: 'form',
+    icon: 'form',
+    title: signalKindLabels.form_sent,
+    note: 'Names the person, by the email they type',
+  },
+  technology_changed: {
+    slug: 'tool',
+    icon: 'tool',
+    title: signalKindLabels.technology_changed,
+    note: 'Such as a rival, or one you work with',
+  },
+};
+
+export function findKind(slug: string | undefined): SignalKind | undefined {
+  const kinds: SignalKind[] = ['page_viewed', 'form_sent', 'technology_changed'];
+  return kinds.find((kind) => signalKindPlaces[kind].slug === slug);
+}
+
+export function describeUsual(minutes: number) {
+  if (minutes < 60) {
+    return `every ${minutes < 2 ? 'minute' : `${String(minutes)} minutes`}`;
+  }
+  const hours = Math.round(minutes / 60);
+  return `every ${hours < 2 ? 'hour' : `${String(hours)} hours`}`;
+}

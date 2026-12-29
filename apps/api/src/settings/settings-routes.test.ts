@@ -1,4 +1,4 @@
-import { settingsSchema } from '@swift-wing/shared';
+import { settingsSchema, sitesSchema } from '@swift-wing/shared';
 import { beforeEach, expect, test } from 'vitest';
 import { startBillingServer } from '../../tests/billing-server.ts';
 
@@ -7,7 +7,13 @@ const admin = { organizationId: 'org_settings' };
 const member = { ...admin, role: 'member', userId: 'user_member' } as const;
 const url = '/workspace/settings';
 const workspace = { name: 'Kestrel Robotics', runLimitMicros: 500_000, leadLimitMicros: 25_000 };
-const emails = { runFinished: false, runPaused: true, failure: true, lowCredits: true };
+const emails = {
+  runFinished: false,
+  runPaused: true,
+  failure: true,
+  lowCredits: true,
+  firstVisit: true,
+};
 
 beforeEach(() => {
   directory.findEmail.mockResolvedValue('ada@example.com');
@@ -70,10 +76,21 @@ test('changes nothing when Clerk fails, and still saves when Stripe fails', asyn
 });
 
 test('a member saves their own emails and nothing else', async () => {
-  const off = { runFinished: true, runPaused: false, failure: false, lowCredits: false };
+  const off = {
+    runFinished: true,
+    runPaused: false,
+    failure: false,
+    lowCredits: false,
+    firstVisit: false,
+  };
   const saved = await ask(member, 'PATCH', url, { emails: off });
   expect(saved.json()).toMatchObject({ emails: off });
   expect((await ask(admin, 'GET', url)).json()).toMatchObject({ emails });
+
+  const readsEmail = async (person: typeof admin | typeof member) =>
+    sitesSchema.parse((await ask(person, 'GET', '/sites')).json()).emailsFirstVisit;
+  expect(await readsEmail(admin)).toBe(true);
+  expect(await readsEmail(member)).toBe(false);
 
   const refused = await ask(member, 'PATCH', url, { workspace, emails });
   expect(refused.statusCode).toBe(403);

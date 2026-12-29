@@ -53,6 +53,7 @@
 
 @media (hover: hover) {
   .label:hover {
+    background-color: var(--sw-state-pressed);
     color: var(--sw-color-ink);
   }
 }
@@ -69,6 +70,7 @@
 }
 
 .input:disabled + .label {
+  background-color: transparent;
   color: var(--sw-state-disabled);
   cursor: not-allowed;
 }

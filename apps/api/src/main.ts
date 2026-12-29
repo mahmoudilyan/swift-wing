@@ -13,6 +13,7 @@ const {
   DEFAULT_MONTHLY_ALLOWANCE_MICROS,
   HOST,
   PORT,
+  STORE_PACE_SECONDS,
   TEMPORAL_ADDRESS,
   TEMPORAL_NAMESPACE,
 } = parseEnvironment(environmentSchema, process.env);
@@ -30,6 +31,7 @@ const server = buildServer({
   findOrganizationName: createOrganizationNames(clerk),
   logger: true,
   monthlyAllowanceMicros,
+  storeSeconds: STORE_PACE_SECONDS,
   temporal: { address: TEMPORAL_ADDRESS, namespace: TEMPORAL_NAMESPACE },
   webhooks: readWebhookSettings(process.env),
 });

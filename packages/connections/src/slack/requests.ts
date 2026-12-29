@@ -64,7 +64,7 @@ export function createSlackRequests({
           method: 'POST',
           url: buildUrl(settings.url, '/api/chat.postMessage'),
           accessToken,
-          json: { channel: channelId, text },
+          json: { channel: channelId, text, unfurl_links: false, unfurl_media: false },
           schema: postedSchema,
         });
         return { outcome: 'posted' };

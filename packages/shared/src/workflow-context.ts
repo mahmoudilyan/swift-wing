@@ -37,6 +37,7 @@ export type WorkflowContext = {
     name: string;
     platforms: readonly { platform: AdPlatform; state: AccountState }[];
   }[];
+  signals?: readonly { id: string; name: string }[];
   accounts: Record<'hubspot' | 'slack', { state: AccountState }>;
   webhooks: { setUp: boolean; allowsPrivate: boolean };
 };

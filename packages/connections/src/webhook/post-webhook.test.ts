@@ -2,9 +2,10 @@ import { createServer } from 'node:http';
 import type { IncomingHttpHeaders, ServerResponse } from 'node:http';
 import { text } from 'node:stream/consumers';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
+import type { FindAddresses } from '../safe-address.ts';
 import { isPublicAddress } from './is-public-address.ts';
 import { postWebhook } from './post-webhook.ts';
-import type { FindAddresses, WebhookRequest } from './post-webhook.ts';
+import type { WebhookRequest } from './post-webhook.ts';
 import { createSigningSecret, signWebhook } from './sign-webhook.ts';
 import { readWebhookSettings } from './webhook-settings.ts';
 
@@ -113,6 +114,15 @@ test('stops reading a long answer and gives up on a silent server', async () => 
     { outcome: 'no_answer', isUnsent: true },
   );
 });
+
+test('gives up on a server that changes the protocol', async () => {
+  answer = (response) => {
+    response.socket?.write(
+      'HTTP/1.1 101 Switching Protocols\r\nupgrade: other\r\nconnection: upgrade\r\n\r\n',
+    );
+  };
+  expect(await post()).toMatchObject({ outcome: 'no_answer', isUnsent: false });
+}, 5000);
 
 test.each([
   '127.0.0.1',

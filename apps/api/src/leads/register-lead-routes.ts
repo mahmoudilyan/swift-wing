@@ -91,9 +91,9 @@ function registerReadRoutes(server: FastifyInstance, options: AreaOptions) {
       readUsage(database, list.workspaceId),
       listLeadsById(database, { ...list, rowIds }),
     ]);
-    const { build, columns, leadCount, runBar } = requireFound(found, noList);
+    const { build, columns, leadCount, runBar, signalLeadCount } = requireFound(found, noList);
     keepFresh(reply);
-    return { leadCount, build, leads, columns, runBar, usage };
+    return { leadCount, signalLeadCount, build, leads, columns, runBar, usage };
   });
 
   server.get('/lists/:listId/rows/:rowId', async (request, reply): Promise<LeadDetail> => {

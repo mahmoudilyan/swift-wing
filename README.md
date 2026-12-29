@@ -50,13 +50,13 @@ The web app runs on <http://localhost:5173>, the API on <http://127.0.0.1:3001/h
 
 The Playwright tests sign in as an existing user. Create it once in the running app: sign up as `swiftwing+clerk_test@example.com`, enter `424242` when asked for a verification code, and create an organization. The tests start their own API and worker with a throwaway Postgres database and a throwaway Temporal server, so they never touch your local tables, and lookups return made-up data. Every group of tests has its own web app and API, on these ports:
 
-| Group     | Tests                                                               | Ports         | Settings to use others                         |
-| --------- | ------------------------------------------------------------------- | ------------- | ---------------------------------------------- |
-| `app`     | The whole app                                                       | 4317 and 4318 | `E2E_WEB_PORT`, `E2E_API_PORT`                 |
-| `billing` | Plans and payments, with a fake Stripe                              | 4327 and 4328 | `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT` |
-| `lists`   | Lists, with made-up leads and a worker with sample data             | 4337 and 4338 | `E2E_LISTS_WEB_PORT`, `E2E_LISTS_API_PORT`     |
-| `leads`   | The states of the leads table and of workflows, with an example API | 4347 and 4348 | `E2E_LEADS_WEB_PORT`, `E2E_LEADS_API_PORT`     |
-| `ads`     | Ad audiences and connected accounts, with fake ad platforms         | 4357 and 4358 | `E2E_ADS_WEB_PORT`, `E2E_ADS_API_PORT`         |
+| Group     | Tests                                                           | Ports         | Settings to use others                         |
+| --------- | --------------------------------------------------------------- | ------------- | ---------------------------------------------- |
+| `app`     | The whole app                                                   | 4317 and 4318 | `E2E_WEB_PORT`, `E2E_API_PORT`                 |
+| `billing` | Plans and payments, with a fake Stripe                          | 4327 and 4328 | `E2E_BILLING_WEB_PORT`, `E2E_BILLING_API_PORT` |
+| `lists`   | Lists, with made-up leads and a worker with sample data         | 4337 and 4338 | `E2E_LISTS_WEB_PORT`, `E2E_LISTS_API_PORT`     |
+| `leads`   | The states of leads, signals and workflows, with an example API | 4347 and 4348 | `E2E_LEADS_WEB_PORT`, `E2E_LEADS_API_PORT`     |
+| `ads`     | Ad audiences and integrations, with fake ad platforms           | 4357 and 4358 | `E2E_ADS_WEB_PORT`, `E2E_ADS_API_PORT`         |
 
 `E2E_GROUPS` runs only some of them, for example `E2E_GROUPS=lists,ads pnpm check:e2e`.
 
@@ -68,7 +68,7 @@ Lookups cost money. To try Swiftwing without an account at a data provider, set 
 TREG_MODE=sample
 ```
 
-The worker then makes up people, emails and phone numbers, calls no provider, and every page of the app says so. A database keeps the kind of data it first received: the worker refuses to start with live lookups on a database that holds sample data, and the other way round. Use a separate database for each. The sample mode is refused when `NODE_ENV` is `production`.
+The worker then makes up people, stores, emails and phone numbers, calls no provider, opens no website, and every page of the app says so. Search for companies that use YouCan to see a list that waits for a busy store platform. A database keeps the kind of data it first received: the worker refuses to start with live lookups on a database that holds sample data, and the other way round. Use a separate database for each. The sample mode is refused when `NODE_ENV` is `production`.
 
 Without `TREG_TOKEN` and `TREG_MODE`, lookups are off and everything else works.
 
@@ -84,13 +84,13 @@ pnpm resume-paused
 
 Only Clerk, Postgres and Temporal are required. Swiftwing hides or explains what is not set up:
 
-| Service                    | Needed for                                                | Without it                                                                                              |
-| -------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| [treg](https://treg.to)    | Finding people, emails, phone numbers and company details | Import, edit, filter and export lists, and build workflows. The sample mode makes up the rest.          |
-| Stripe                     | Selling plans and credits                                 | Nothing about paying is shown. Every workspace gets its monthly allowance.                              |
-| A mail server (SMTP)       | Emails about failures, credits and invoices               | No email is sent. Problems are shown only on the pages they concern.                                    |
-| LinkedIn, Meta, Google Ads | Ad audiences                                              | The platform is shown as not set up on this server.                                                     |
-| HubSpot, Slack             | Workflow steps that send leads there                      | The step is shown as not set up on this server. Webhooks work without any platform, with a signing key. |
+| Service                    | Needed for                                              | Without it                                                                                                    |
+| -------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| [treg](https://treg.to)    | Finding people, companies, emails and phone numbers     | Import, edit, filter and export lists, build workflows, and track signals. The sample mode makes up the rest. |
+| Stripe                     | Selling plans and credits                               | Nothing about paying is shown. Every workspace gets its monthly allowance.                                    |
+| A mail server (SMTP)       | Emails about failures, credits and first website visits | No email is sent. Problems are shown only on the pages they concern.                                          |
+| LinkedIn, Meta, Google Ads | Ad audiences                                            | The platform is shown as not set up on this server.                                                           |
+| HubSpot, Slack             | Workflow steps that send leads there                    | The step is shown as not set up on this server. Webhooks work without any platform, with a signing key.       |
 
 ## Run it in production
 
@@ -115,24 +115,25 @@ Set `DEFAULT_MONTHLY_ALLOWANCE_MICROS`, or everybody who signs up can spend the 
 
 The `.env.example` files list every required setting. These ones have effects worth knowing:
 
-| Setting                            | Where                                          | Purpose                                                                                                                                                                                                          |
-| ---------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                     | `apps/api`, `apps/worker`, `packages/database` | Postgres connection. The API and the worker do not start without it.                                                                                                                                             |
-| `TEMPORAL_ADDRESS`                 | `apps/api`, `apps/worker`                      | Address of Temporal. Defaults to `127.0.0.1:7233`. The API also starts and answers while Temporal is away.                                                                                                       |
-| `TEMPORAL_NAMESPACE`               | `apps/api`, `apps/worker`                      | Temporal namespace. Defaults to `default`. Use the same one for both.                                                                                                                                            |
-| `TREG_TOKEN`                       | `apps/worker`                                  | Token of the [treg](https://treg.to) account that pays for lookups. Only the worker needs it.                                                                                                                    |
-| `TREG_MODE`                        | `apps/worker`                                  | `live`, `sample` or `off`. Defaults to `live` with a token and to `off` without one.                                                                                                                             |
-| `TREG_URL`                         | `apps/worker`                                  | Address of treg. Defaults to `https://treg.to`.                                                                                                                                                                  |
-| `TREG_ORG_ID`                      | `apps/worker`                                  | Optional. The treg organization whose usage totals are read, to compare them with the saved costs.                                                                                                               |
-| `API_URL`                          | `apps/web`                                     | Address of the API. Defaults to `http://127.0.0.1:3001`.                                                                                                                                                         |
-| `APP_URL`                          | `apps/web`, `apps/api`, `apps/worker`          | Public address of the web app, for example `https://swiftwing.example`. Without it, the landing page has no canonical address, sharing image or sitemap. The API and the worker need it for payments and emails. |
-| `TERMS_URL`, `PRIVACY_URL`         | `apps/web`                                     | Addresses of your terms and privacy policy. The sign-up page mentions them only when both are set.                                                                                                               |
-| `DEFAULT_MONTHLY_ALLOWANCE_MICROS` | `apps/api`                                     | Monthly enrichment allowance of a new workspace, in millionths of a dollar. Without it, new workspaces have no spending limit.                                                                                   |
-| `SMTP_URL`, `EMAIL_FROM`           | `apps/api`, `apps/worker`                      | Mail server and sender, for example `smtps://user:password@mail.example:465` and `Swiftwing <hello@swiftwing.example>`. Set both, in both apps. Without them no email is sent.                                   |
-| `CLERK_SECRET_KEY`                 | `apps/worker` too                              | The worker needs it to find the addresses of members, and to remove the organization of a workspace that was deleted 30 days ago.                                                                                |
-| `STRIPE_*`                         | `apps/api`, `apps/worker`                      | See [Plans and payments](#plans-and-payments).                                                                                                                                                                   |
-| `CONNECTION_KEY`, platform keys    | `apps/api`, `apps/worker`                      | See [Connected accounts](#connected-accounts).                                                                                                                                                                   |
-| `AUTOMATION_*`                     | `apps/api`, `apps/worker`                      | See [Webhooks of workflows](#webhooks-of-workflows).                                                                                                                                                             |
+| Setting                            | Where                                          | Purpose                                                                                                                                                                                                                                                                                |
+| ---------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                     | `apps/api`, `apps/worker`, `packages/database` | Postgres connection. The API and the worker do not start without it.                                                                                                                                                                                                                   |
+| `TEMPORAL_ADDRESS`                 | `apps/api`, `apps/worker`                      | Address of Temporal. Defaults to `127.0.0.1:7233`. The API also starts and answers while Temporal is away.                                                                                                                                                                             |
+| `TEMPORAL_NAMESPACE`               | `apps/api`, `apps/worker`                      | Temporal namespace. Defaults to `default`. Use the same one for both.                                                                                                                                                                                                                  |
+| `TREG_TOKEN`                       | `apps/worker`                                  | Token of the [treg](https://treg.to) account that pays for lookups. Only the worker needs it.                                                                                                                                                                                          |
+| `TREG_MODE`                        | `apps/worker`                                  | `live`, `sample` or `off`. Defaults to `live` with a token and to `off` without one.                                                                                                                                                                                                   |
+| `TREG_URL`                         | `apps/worker`                                  | Address of treg. Defaults to `https://treg.to`.                                                                                                                                                                                                                                        |
+| `TREG_ORG_ID`                      | `apps/worker`                                  | Optional. The treg organization whose usage totals are read, to compare them with the saved costs.                                                                                                                                                                                     |
+| `API_URL`                          | `apps/web`                                     | Address of the API. Defaults to `http://127.0.0.1:3001`.                                                                                                                                                                                                                               |
+| `APP_URL`                          | `apps/web`, `apps/api`, `apps/worker`          | Public address of the web app, for example `https://swiftwing.example`. Without it, the landing page has no canonical address, sharing image or sitemap. The API and the worker need it for payments, emails and connected accounts, and the worker names it to the websites it reads. |
+| `TERMS_URL`, `PRIVACY_URL`         | `apps/web`                                     | Addresses of your terms and privacy policy. The sign-up page mentions them only when both are set.                                                                                                                                                                                     |
+| `DEFAULT_MONTHLY_ALLOWANCE_MICROS` | `apps/api`                                     | Monthly enrichment allowance of a new workspace, in millionths of a dollar. Without it, new workspaces have no spending limit.                                                                                                                                                         |
+| `STORE_PACE_SECONDS`               | `apps/api`, `apps/worker`                      | Seconds between two visits to online stores on the same platform, over all workspaces. From 0.5 to 600, defaults to 2. Use the same value for both, because the API tells people how long a list takes. See [Lists of companies](#lists-of-companies).                                 |
+| `SMTP_URL`, `EMAIL_FROM`           | `apps/api`, `apps/worker`                      | Mail server and sender, for example `smtps://user:password@mail.example:465` and `Swiftwing <hello@swiftwing.example>`. Set both, in both apps. Without them no email is sent.                                                                                                         |
+| `CLERK_SECRET_KEY`                 | `apps/worker` too                              | The worker needs it to find the addresses of members, and to remove the organization of a workspace that was deleted 30 days ago.                                                                                                                                                      |
+| `STRIPE_*`                         | `apps/api`, `apps/worker`                      | See [Plans and payments](#plans-and-payments).                                                                                                                                                                                                                                         |
+| `CONNECTION_KEY`, platform keys    | `apps/api`, `apps/worker`                      | See [Connected accounts](#connected-accounts).                                                                                                                                                                                                                                         |
+| `AUTOMATION_*`                     | `apps/api`, `apps/worker`                      | See [Webhooks of workflows](#webhooks-of-workflows).                                                                                                                                                                                                                                   |
 
 ### Behind a proxy
 
@@ -179,9 +180,21 @@ Stripe Tax collects nothing until you [register](https://docs.stripe.com/tax/reg
 
 In Clerk, do not let admins delete their organization. Deleting a workspace in Swiftwing ends its plan and can be undone for 30 days. Deleting the organization in Clerk does neither.
 
+## Lists of companies
+
+Under New list, Companies, people choose tools and countries, for example every store on Salla and Zid in the Gulf. They see the number of matches, examples, the price and the time it takes before they pay. The search runs through treg, so it needs `TREG_TOKEN` or the sample mode.
+
+- The worker opens the website of every company before it is added. A company that is gone, moved to another platform or turns out to be in another country is left out and costs the customer nothing. Each added company costs 2 credits.
+- The treg account pays for every company the search returns, also for those that are left out: $0.012 for a page and $0.0012 for each of up to 100 companies on it. A search gives up when too little of what it reads can be added. Counting before a list is made is paid by you too. Answers are shared for 24 hours, and a workspace can start 60 new counts a day.
+- The country is often unknown at the source. The page shows both numbers, and a country is written only when the source, a phone number, the domain or the website says so.
+- The worker visits the stores of one platform one after another, `STORE_PACE_SECONDS` apart, so 1,000 stores on one platform take about 40 minutes. When a platform asks to slow down, the list waits, says so, and goes on by itself. It gives up after 24 hours.
+- The worker follows `robots.txt`, never opens addresses in private networks, and calls itself `SwiftwingBot/1.0` with your `APP_URL`, so that website owners can reach you. It needs access to the internet on ports 80 and 443.
+
+A check is kept for 7 days and shared by all workspaces, because it holds only what the website shows everybody.
+
 ## Connected accounts
 
-People can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values.
+Settings, Integrations shows the website script, connected accounts and webhooks in one place, each with its state and what uses it. There, people can connect LinkedIn, Meta and Google Ads to send a list to an ad audience, and HubSpot and Slack for workflows. Each platform is optional. It can be connected once its ID and secret, `CONNECTION_KEY` and `APP_URL` are set. Give the API and the worker the same values.
 
 Create an app at each platform you want to offer and allow the redirect address `<APP_URL>/connect/<platform>/callback`, where `<platform>` is `linkedin`, `meta`, `google_ads`, `hubspot` or `slack`. Until a platform approved your app, only its test users can connect:
 
@@ -223,6 +236,33 @@ Each request is a `POST` with JSON and these headers:
 | `Swiftwing-Signature` | `sha256=` and the HMAC-SHA256, in hex, of the timestamp, a dot and the body, with the signing secret as the key. |
 
 The step's panel shows the signing secret of the workspace. Check the signature against the unchanged body, and refuse old timestamps. An answer with status 2xx counts as delivered. After 408, 425, 429, 5xx or no answer within 10 seconds, the request is repeated for up to 24 hours. Redirects are not followed.
+
+## Website script
+
+Under Settings, Website script, a workspace gets a line of code for its own website. The web app serves the script at `/signals.js` and takes visits in at `/collect`, so both have to be reachable from the internet at `APP_URL`, over HTTPS. The API can stay private. Without `APP_URL`, the code names the address the page was opened at.
+
+- The proxy in front of the web app has to pass on `X-Forwarded-For`. Behind a second proxy, such as a content delivery network, set the header to the address of the visitor alone. Otherwise all visitors count as one address. It is compared with the office addresses a workspace leaves out, and counted in memory for a minute so that one address cannot use up the limits. It is never stored or logged.
+- `/collect` takes up to 16 KB for each message and always answers 204, also when it keeps nothing.
+- A website can send 1,200 events a minute, a visitor 60, one internet address 300, and 100,000 events are kept each month.
+- Parts of a page address that hold an email address or a long random code are replaced by `…`. Of the page a visitor came from, only the website is kept.
+- The worker deletes visits without an email after 30 days, all others after 90 days, and the visits of a removed website at its next daily cleanup.
+- Reading the work email from sent forms is off until an admin turns it on. Browsers that send Global Privacy Control or Do Not Track are never watched.
+
+## Signals
+
+A signal watches for one thing and starts actions when it happens: a company views a page, somebody sends a form, or a company in a list starts or stops using a tool. The actions are the steps of a workflow, so what they need is under [What works without other services](#what-works-without-other-services).
+
+| Signal                       | Needs                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| Views a page, sends a form   | The [website script](#website-script) on the website of the workspace                      |
+| Starts or stops using a tool | A list with company domains. The worker reads each website once every 7 days, without treg |
+
+- A visit names a company only after somebody gave a work email, in a form or by signing in. All other visits are counted without a name. Swiftwing never guesses a company from an internet address.
+- A finished visit becomes a signal about 5 minutes after its last page.
+- A company acts at most once in the rest time of the signal, 7 days unless changed, and a signal acts at most 50 times a day unless changed. Everything else is shown as held back, with the reason, and starts nothing.
+- Signals are kept for 365 days, also after the website was removed.
+
+[Background work](docs/background-work.md) explains the rules in detail, and [Company lists and signals](docs/superpowers/specs/company-lists-and-signals-design.md) lists what has to work.
 
 ## Structure
 

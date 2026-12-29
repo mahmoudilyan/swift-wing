@@ -8,6 +8,8 @@
 }
 
 .input[type='search'] {
+  --sw-field-hover: var(--sw-color-paper);
+
   padding-right: calc(var(--sw-space-s) + 1.75rem);
   padding-left: calc(var(--sw-space-m) + 1.5rem);
   appearance: none;

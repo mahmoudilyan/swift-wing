@@ -170,6 +170,7 @@ function makeLead(index: number): Lead {
     },
     cells: { 4: makeCell(email), 5: makeCell(phone) },
     costMicros: credits === null ? null : credits * 1000,
+    latestSignal: null,
   };
 }
 

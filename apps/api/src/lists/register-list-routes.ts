@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   addLeadsToDoNotContact,
+  cancelListBuild,
   createEmptyList,
   createLeadList,
   deleteList,
@@ -15,25 +16,35 @@ import {
 } from '@swift-wing/database';
 import type { NewListBuild } from '@swift-wing/database';
 import {
+  addCompaniesSchema,
   addPeopleSchema,
   createEmptyListSchema,
   createListSchema,
+  defaultStoreSeconds,
   doNotContactRequestSchema,
   listQuerySchema,
   microsPerCredit,
   nameSchema,
 } from '@swift-wing/shared';
-import type { AddPeople, CreateList, ListBuilder, ListPage, ListUses } from '@swift-wing/shared';
+import type {
+  AddCompanies,
+  AddPeople,
+  CreateList,
+  ListBuilder,
+  ListPage,
+  ListUses,
+} from '@swift-wing/shared';
 import { runListBuild, signalLeadIndex, signalRun } from '@swift-wing/workflows/client';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { BackgroundWork } from '../connect-to-temporal.ts';
 import type { WorkspaceRouteOptions } from '../require-workspace.ts';
 import { arrangeLists, describeList } from './arrange-lists.ts';
-import { requirePeopleSource } from './people-source.ts';
+import { requireCompanySource, requirePeopleSource } from './data-sources.ts';
 import { describeRefusal, readListId, requireList } from './refusals.ts';
 
-export type ListRouteOptions = WorkspaceRouteOptions & Pick<BackgroundWork, 'signalWithStart'>;
+export type ListRouteOptions = WorkspaceRouteOptions &
+  Pick<BackgroundWork, 'signalWithStart'> & { storeSeconds?: number | undefined };
 
 const parametersSchema = z.object({ listId: z.unknown() });
 const intoSchema = z.object({ into: z.unknown().optional() });
@@ -41,27 +52,35 @@ const newListSchema = z.union([createListSchema, createEmptyListSchema]);
 const renameSchema = z.object({ name: nameSchema });
 
 function createListActions({ database, signalWithStart }: ListRouteOptions) {
+  async function startBuild(build: NewListBuild) {
+    const result = await startListBuild(database, build);
+    if (result.status !== 'started') {
+      throw describeRefusal(result, 'query' in build ? 'companies' : 'people');
+    }
+    await runListBuild(signalWithStart, result.buildId);
+    return result.listId;
+  }
+
   async function addPeople(
     workspaceId: string,
     destination: NewListBuild['destination'],
     { requestId, rules, leaveOutKnown, leaveOutDoNotContact, peopleCount }: AddPeople,
   ) {
     await requirePeopleSource(database, rules);
-    const result = await startListBuild(database, {
-      workspaceId,
-      requestId,
-      destination,
-      rules,
-      leaveOutKnown,
-      leaveOutDoNotContact,
-      peopleCount,
-      at: new Date(),
-    });
-    if (result.status !== 'started') {
-      throw describeRefusal(result);
-    }
-    await runListBuild(signalWithStart, result.buildId);
-    return result.listId;
+    const leaveOut = { leaveOutKnown, leaveOutDoNotContact };
+    const order = { workspaceId, requestId, destination, at: new Date(), ...leaveOut };
+    return startBuild({ ...order, rules, peopleCount });
+  }
+
+  async function addCompanies(
+    workspaceId: string,
+    destination: NewListBuild['destination'],
+    { requestId, query, leaveOutKnown, leaveOutDoNotContact, companyCount }: AddCompanies,
+  ) {
+    await requireCompanySource(database);
+    const leaveOut = { leaveOutKnown, leaveOutDoNotContact };
+    const order = { workspaceId, requestId, destination, at: new Date(), ...leaveOut };
+    return startBuild({ ...order, query, companyCount });
   }
 
   async function addLeads(
@@ -89,6 +108,7 @@ function createListActions({ database, signalWithStart }: ListRouteOptions) {
   }
 
   return {
+    addCompanies,
     addPeople,
     create(workspaceId: string, list: z.output<typeof newListSchema>) {
       switch (list.source) {
@@ -96,6 +116,8 @@ function createListActions({ database, signalWithStart }: ListRouteOptions) {
           return addPeople(workspaceId, { name: list.name }, list);
         case 'leads':
           return addLeads(workspaceId, list);
+        case 'technology':
+          return addCompanies(workspaceId, { name: list.name }, list);
         case undefined:
           return addNothing(workspaceId, list);
       }
@@ -105,7 +127,7 @@ function createListActions({ database, signalWithStart }: ListRouteOptions) {
 
 function registerReadingRoutes(
   server: FastifyInstance,
-  { database, requireWorkspace }: ListRouteOptions,
+  { database, requireWorkspace, storeSeconds = defaultStoreSeconds }: ListRouteOptions,
 ) {
   server.get('/lists', async (request): Promise<ListPage> => {
     const query = listQuerySchema.parse(request.query);
@@ -149,6 +171,7 @@ function registerReadingRoutes(
       ...facts,
       creditsLeft:
         leftMicros === null ? null : Math.max(0, Math.floor(leftMicros / microsPerCredit)),
+      storeSeconds,
       into: destination,
     };
   });
@@ -172,6 +195,22 @@ export function registerListRoutes(server: FastifyInstance, options: ListRouteOp
     const id = await actions.addPeople(await requireWorkspace(request), { listId }, people);
     reply.code(201);
     return { id };
+  });
+
+  server.post('/lists/:listId/companies', async (request, reply) => {
+    const listId = readListId(parametersSchema.parse(request.params).listId);
+    const companies = addCompaniesSchema.parse(request.body);
+    const id = await actions.addCompanies(await requireWorkspace(request), { listId }, companies);
+    reply.code(201);
+    return { id };
+  });
+
+  server.post('/lists/:listId/stop-adding', async (request, reply) => {
+    const sheetId = readListId(parametersSchema.parse(request.params).listId);
+    const workspaceId = await requireWorkspace(request);
+    const isStopped = await cancelListBuild(database, { workspaceId, sheetId });
+    requireList(isStopped ? { id: sheetId } : undefined);
+    return reply.code(204).send();
   });
 
   server.get('/lists/:listId/uses', async (request): Promise<ListUses> => {

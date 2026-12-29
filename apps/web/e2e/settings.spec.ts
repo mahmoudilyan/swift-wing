@@ -28,7 +28,7 @@ test('without an SMTP server the emails cannot be chosen', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.getByText('Emails are not set up on this server.')).toBeVisible();
   const choices = page.getByRole('group', { name: 'Emails to you' }).getByRole('checkbox');
-  await expect(choices).toHaveCount(4);
+  await expect(choices).toHaveCount(5);
   for (const choice of await choices.all()) {
     await expect(choice).toBeDisabled();
   }

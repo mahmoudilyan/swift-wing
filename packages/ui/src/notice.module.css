@@ -20,6 +20,14 @@
 
 .icon {
   padding-top: 1px;
+  color: var(--sw-color-ink-soft);
+}
+
+.icon:is([data-tone='capped'], [data-tone='done']) {
+  color: var(--sw-color-ink);
+}
+
+.icon[data-tone='failed'] {
   color: var(--sw-status-failed);
 }
 

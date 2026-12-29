@@ -114,7 +114,7 @@ test('starts filling a list with found people, and shows how far it is', async (
   expect(await workspace.send('POST', `/lists/${id}/people`, describeSearch())).toEqual({
     status: 409,
     body: {
-      error: 'People are still being added to this list. Wait until that is done.',
+      error: 'Leads are still being added to this list. Wait until that is done.',
       code: 'already_adding',
     },
   });
@@ -132,7 +132,13 @@ test('adds people to a list of its own, even while the workflows cannot be reach
   }
   expect(
     await findListBuild(database, { workspaceId: workspace.workspaceId, sheetId: id }),
-  ).toEqual({ status: 'running', addedCount: 0, requestedCount: 200 });
+  ).toEqual({
+    status: 'running',
+    addedCount: 0,
+    requestedCount: 200,
+    finishedAt: null,
+    companies: null,
+  });
   const stranger = await openWorkspace();
   expect(await stranger.send('POST', `/lists/${id}/people`, describeSearch())).toEqual(missing);
 });
@@ -226,7 +232,7 @@ test('renames and deletes only lists of the workspace', async () => {
   expect(await stranger.send('GET', `${path}/uses`)).toEqual(missing);
   expect(await workspace.send('GET', `${path}/uses`)).toEqual({
     status: 200,
-    body: { audiences: [], workflows: [] },
+    body: { audiences: [], workflows: [], signals: [], signalsLeavingOut: [] },
   });
   expect(await workspace.send('PATCH', path, { name: ' ' })).toEqual(invalid);
   expect(await workspace.send('PATCH', path, { name: ' Buyers ' })).toEqual({
@@ -298,4 +304,24 @@ test('remembers who may not be contacted', async () => {
   });
   const stranger = await openWorkspace();
   expect(await stranger.send('POST', '/do-not-contact', { listId, leadIds })).toEqual(missing);
+});
+
+test('stops filling a list at once and gives the reserved credits back', async () => {
+  const workspace = await openWorkspace(1_000_000);
+  const sheetId = await create(workspace, describeSearch());
+  const list = { workspaceId: workspace.workspaceId, sheetId };
+  expect(await findListBuild(database, list)).toMatchObject({ status: 'running' });
+
+  const other = await openWorkspace();
+  expect(await other.send('POST', `/lists/${sheetId}/stop-adding`)).toMatchObject(missing);
+  expect(await findListBuild(database, list)).toMatchObject({ status: 'running' });
+
+  for (let round = 0; round < 2; round += 1) {
+    expect(await workspace.send('POST', `/lists/${sheetId}/stop-adding`)).toMatchObject({
+      status: 204,
+    });
+    expect(await findListBuild(database, list)).toMatchObject({ status: 'cancelled' });
+    const { creditsLeft } = await workspace.read(listBuilderSchema, 'GET', '/lists/builder');
+    expect(creditsLeft).toBe(1000);
+  }
 });

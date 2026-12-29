@@ -65,6 +65,10 @@
   .input:hover {
     border-color: var(--sw-color-ink);
   }
+
+  .input:hover:not(:focus, :focus-within) {
+    background-color: var(--sw-field-hover, var(--sw-state-hover));
+  }
 }
 
 .input:is(:focus, :focus-within) {
@@ -78,7 +82,7 @@
 }
 
 .input:is(:disabled, [data-disabled]) {
-  border-color: var(--sw-color-rule);
+  border-color: var(--sw-color-rule-soft);
   background-color: var(--sw-color-wash);
   color: var(--sw-state-disabled);
   cursor: not-allowed;

@@ -7,9 +7,14 @@ const places = [
   { address: '/settings', name: 'Workspace', phoneTitle: 'Workspace settings' },
   { address: '/settings/plan', name: 'Plan and credits', phoneTitle: 'Plan and invoices' },
   {
-    address: '/settings/connected-accounts',
-    name: 'Connected accounts',
-    phoneTitle: 'Connected accounts',
+    address: '/settings/integrations',
+    name: 'Integrations',
+    phoneTitle: 'Integrations',
+  },
+  {
+    address: '/settings/website-script',
+    name: 'Website script',
+    phoneTitle: 'Website script',
   },
 ] as const;
 
@@ -19,9 +24,17 @@ type SettingsPageProps = {
   actions?: ReactNode;
   message?: ReactNode;
   problem?: ReactNode;
+  phoneTools?: ReactNode;
 };
 
-export function SettingsPage({ address, actions, children, message, problem }: SettingsPageProps) {
+export function SettingsPage({
+  address,
+  actions,
+  children,
+  message,
+  phoneTools,
+  problem,
+}: SettingsPageProps) {
   const place = places.find((candidate) => candidate.address === address);
   return (
     <Page>
@@ -44,6 +57,7 @@ export function SettingsPage({ address, actions, children, message, problem }: S
           ))}
         </TabLinks>
       </div>
+      {phoneTools}
       <div className={classes['messages']}>
         <div role="status">{message}</div>
         {problem}

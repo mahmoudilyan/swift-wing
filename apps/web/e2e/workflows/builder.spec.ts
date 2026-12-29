@@ -409,9 +409,9 @@ test('the name changes in place, and the workflow is deleted after a question', 
   await field.press('Enter');
   await expect(field).toBeHidden();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  expect((await readRequests(`PATCH ${workflowAddress}`)).at(-1)?.body).toEqual({
-    name: 'Route new leads',
-  });
+  await expect
+    .poll(async () => (await readRequests(`PATCH ${workflowAddress}`)).at(-1)?.body)
+    .toEqual({ name: 'Route new leads' });
 
   await findButton(page, 'More actions').click();
   await page.getByRole('menuitem', { name: 'Delete workflow' }).click();

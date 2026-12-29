@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { findBodyProblem, isFromThisSite } from './guard-request.server.ts';
+import { findBodyProblem, isFromThisSite, isOutsideSessions } from './guard-request.server.ts';
 
 const address = 'http://swiftwing.example/settings/plan';
 const appOrigin = 'https://app.example';
@@ -41,4 +41,18 @@ test('limits what the web server keeps in memory', () => {
   expect(check('/lists/123/import', megabytes(27))).toBe(413);
   expect(check('/workflows/commands', { 'transfer-encoding': 'chunked' })).toBe(411);
   expect(check('/lists', {})).toBeUndefined();
+});
+
+test('only the addresses for other websites and services have no session', () => {
+  expect(['/collect', '/signals.js', '/webhooks/stripe'].every(isOutsideSessions)).toBe(true);
+  const others = [
+    '/',
+    '/collect/',
+    '/collect.data',
+    '/Collect',
+    '/collections',
+    '/signals',
+    '/settings',
+  ];
+  expect(others.some(isOutsideSessions)).toBe(false);
 });

@@ -1,4 +1,3 @@
-import { setTimeout } from 'node:timers/promises';
 import { previewLeads, readPeopleSearch, savePeopleSearch } from '@swift-wing/database';
 import { leadPreviewRequestSchema, peopleSearchRequestSchema } from '@swift-wing/shared';
 import type { LeadPreview, SearchPreview } from '@swift-wing/shared';
@@ -6,9 +5,10 @@ import { runPeopleSearch } from '@swift-wing/workflows/client';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
-import { requirePeopleSource } from '../lists/people-source.ts';
+import { requirePeopleSource } from '../lists/data-sources.ts';
 import { requireList } from '../lists/refusals.ts';
 import type { ListRouteOptions } from '../lists/register-list-routes.ts';
+import { waitWhileCounting } from '../lists/wait-while-counting.ts';
 
 type SearchRequest = {
   workspaceId: string;
@@ -33,13 +33,9 @@ export function registerSearchRoutes(
   }: ListRouteOptions & { longestWaitMs?: number },
 ) {
   async function waitForPeople(request: SearchRequest): Promise<SearchPreview> {
-    const endsAt = performance.now() + longestWaitMs;
-    let preview = await readPeopleSearch(database, request);
-    while (preview?.status === 'counting' && performance.now() < endsAt) {
-      await setTimeout(250);
-      preview = await readPeopleSearch(database, request);
-    }
-    return requireList(preview);
+    return requireList(
+      await waitWhileCounting(() => readPeopleSearch(database, request), longestWaitMs),
+    );
   }
 
   server.post('/people-searches', async (request) => {

@@ -149,7 +149,7 @@ export {
   isDoNotContact,
   listDoNotContactEmails,
 } from './queries/do-not-contact.ts';
-export { findListBuild } from './queries/build-status.ts';
+export { cancelListBuild, findListBuild } from './queries/build-status.ts';
 export { recordEvents } from './queries/events.ts';
 export type { EventCause, NewEvent } from './queries/events.ts';
 export type { ImportRejection, ImportRow } from './queries/choose-import-rows.ts';
@@ -182,12 +182,18 @@ export {
 export type { ListState, ListSummary } from './queries/lists.ts';
 export { findListUses } from './queries/list-uses.ts';
 export {
+  listIntegrationActivity,
+  listIntegrationSites,
+  listIntegrationUses,
+} from './queries/integrations.ts';
+export {
   listRunningBuilds,
   readListBuild,
   savePeoplePage,
   stopListBuild,
 } from './queries/list-builds.ts';
-export type { BuildStatus, PeoplePageResult } from './queries/list-builds.ts';
+export type { Build, BuildStatus, PeoplePageResult } from './queries/list-builds.ts';
+export type { PendingCompany } from './schema/list-build.ts';
 export { recoverLookup, releaseLookup, reserveLookup, settleLookup } from './queries/lookups.ts';
 export type {
   LookupAnswer,
@@ -271,8 +277,33 @@ export {
 } from './queries/stripe-events.ts';
 export type { StripeEvent } from './queries/stripe-events.ts';
 export { createSheet, purgeSheet } from './queries/sheets.ts';
+export { countReadablePages, hasMorePages } from './queries/company-pages.ts';
+export {
+  leaveOutCompanies,
+  saveCheckedCompanies,
+  saveFoundCompanies,
+} from './queries/company-builds.ts';
+export type { CheckedCompanies, CompanyResult, FoundCompanies } from './queries/company-builds.ts';
+export { findKnownSiteCheck, keepSiteCheck } from './queries/known-site-checks.ts';
+export { createSitePace, purgeSiteNetworks } from './queries/site-pace.ts';
+export type { SitePaceOptions } from './queries/site-pace.ts';
+export {
+  failCompanyPreview,
+  findOpenPreview,
+  purgeCompanySearches,
+  readCompanyPreview,
+  saveCompanyCount,
+  saveCompanySearch,
+  sumSearchCosts,
+} from './queries/company-searches.ts';
+export type { CompanyCount, SavedCompanySearch } from './queries/company-searches.ts';
 export { startListBuild } from './queries/start-list-build.ts';
-export type { NewListBuild, StartBuildResult } from './queries/start-list-build.ts';
+export type {
+  CompanyBuild,
+  NewListBuild,
+  PeopleBuild,
+  StartBuildResult,
+} from './queries/start-list-build.ts';
 export { startRun } from './queries/start-run.ts';
 export type { StartRunInput, StartRunResult } from './queries/start-run.ts';
 export { usageMonth } from './queries/usage.ts';
@@ -413,3 +444,57 @@ export {
   purgeWorkflows,
   purgeWorkflowTests,
 } from './queries/automation-purge.ts';
+export {
+  countUnnamedVisits,
+  listNamedEvents,
+  takeFinishedVisits,
+} from './queries/finished-visits.ts';
+export type { FinishedVisit, SiteEvent } from './queries/finished-visits.ts';
+export { countMessage, countOtherHost, findCollectingSite } from './queries/collecting.ts';
+export type { CollectingSite } from './queries/collecting.ts';
+export { storeVisit } from './queries/store-visit.ts';
+export type { NewVisit, StoredVisit } from './queries/store-visit.ts';
+export { purgeCollectCounters, purgeSites, purgeVisits } from './queries/purge-visits.ts';
+export {
+  changeSite,
+  createSite,
+  deleteSite,
+  listSites,
+  saveInstallCheck,
+} from './queries/sites.ts';
+export type { CreatedSite } from './queries/sites.ts';
+export { recordHit } from './queries/signal-hits.ts';
+export type { NewHit, RecordedHit } from './queries/signal-hits.ts';
+export { recordVisitHits } from './queries/visit-hits.ts';
+export type { VisitHits } from './queries/visit-hits.ts';
+export {
+  claimSiteChecks,
+  postponeSiteCheck,
+  purgeSiteChecks,
+  releaseSiteChecks,
+  saveSiteCheck,
+  seedSiteChecks,
+} from './queries/technology-checks.ts';
+export type { CheckClaim, DomainCheck } from './queries/technology-checks.ts';
+export { deliverNextChange } from './queries/technology-hits.ts';
+export type { DeliveredChange } from './queries/technology-hits.ts';
+export { purgeSignals } from './queries/purge-signals.ts';
+export {
+  changeTrackedSignal,
+  createTrackedSignal,
+  deleteTrackedSignal,
+  switchTrackedSignal,
+} from './queries/tracked-signals.ts';
+export type {
+  ChangedSignal,
+  CreatedSignal,
+  SignalReference,
+  SwitchedSignal,
+} from './queries/tracked-signals.ts';
+export { listLatestSignals, markSignalsSeen, readSignalFeed } from './queries/signal-feed.ts';
+export type { LatestSignal } from './queries/signal-feed.ts';
+export { findSignalHit } from './queries/signal-detail.ts';
+export { markHitWrong } from './queries/wrong-hits.ts';
+export { listTrackedSignals, readSignalOptions } from './queries/signal-list.ts';
+export { previewSignal } from './queries/signal-preview.ts';
+export type { PreviewedSignal } from './queries/signal-preview.ts';

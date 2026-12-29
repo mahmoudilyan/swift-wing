@@ -1,5 +1,6 @@
 import type { Lead, LeadView, ListColumn } from '@swift-wing/shared';
 import { createContext, useContext } from 'react';
+import type { Moments } from '../describe-time.ts';
 import type { RunControls } from '../runs/use-run-controls.ts';
 import type { Selection } from './selection.ts';
 import type { ListStore } from './store/create-list-store.ts';
@@ -21,6 +22,7 @@ export type ListPage = {
   listId: string;
   store: ListStore;
   state: ListState;
+  moments: Moments;
   view: LeadView;
   changeView: ChangeView;
   settleView: SettleView;

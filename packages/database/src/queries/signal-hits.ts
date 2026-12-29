@@ -1,0 +1,277 @@
+import { decideHold, isOwnDomain } from '@swift-wing/shared';
+import type { SignalFacts, SignalHoldReason, SignalSource } from '@swift-wing/shared';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import type { Database, Transaction } from '../create-database.ts';
+import {
+  leads,
+  liveListLeads,
+  sheetRows,
+  sheets,
+  signalHits,
+  sites,
+  trackedSignals,
+} from '../schema/index.ts';
+import { isDoNotContact } from './do-not-contact.ts';
+import { recordEvents } from './events.ts';
+import { isOneOf } from './id-lists.ts';
+import { lockList } from './lock-list.ts';
+import { addSignalLead, findSignalLead, listSignalKeys } from './signal-leads.ts';
+import type { ListedLead, SignalLead } from './signal-leads.ts';
+
+export type NewHit = SignalLead & {
+  workspaceId: string;
+  signalId: string;
+  dedupeKey: string;
+  happenedAt: Date;
+  countedUntil?: Date;
+  facts: SignalFacts;
+  source: SignalSource;
+  at: Date;
+};
+
+export type RecordedHit =
+  | { status: 'signal_off' | 'too_early' | 'repeated' | 'list_deleted' | 'not_in_list' }
+  | {
+      status: 'recorded';
+      hitId: string;
+      eventId: string | null;
+      holdReason: SignalHoldReason | null;
+    };
+
+type Signal = NonNullable<Awaited<ReturnType<typeof lockSignal>>>;
+type Hold = { reason: SignalHoldReason | null; rowId: string | null };
+
+const isTracking = and(isNotNull(trackedSignals.enabledSince), isNull(trackedSignals.deletedAt));
+
+async function lockSignal(
+  transaction: Transaction,
+  { workspaceId, signalId }: Pick<NewHit, 'signalId' | 'workspaceId'>,
+) {
+  const [signal] = await transaction
+    .select()
+    .from(trackedSignals)
+    .where(
+      and(eq(trackedSignals.id, signalId), eq(trackedSignals.workspaceId, workspaceId), isTracking),
+    )
+    .for('no key update');
+  return signal;
+}
+
+export async function lockSignalsInOrder(transaction: Transaction, signalIds: readonly string[]) {
+  const signals = await transaction
+    .select()
+    .from(trackedSignals)
+    .where(and(isOneOf(trackedSignals.id, signalIds), isTracking))
+    .orderBy(asc(trackedSignals.id))
+    .for('no key update');
+  await transaction
+    .select({ id: sheets.id })
+    .from(sheets)
+    .where(
+      isOneOf(
+        sheets.id,
+        signals.map(({ sheetId }) => sheetId),
+      ),
+    )
+    .orderBy(asc(sheets.id))
+    .for('no key update');
+  return signals;
+}
+
+async function isRepeated(transaction: Transaction, { signalId, dedupeKey }: NewHit) {
+  const found = await transaction
+    .select({ id: signalHits.id })
+    .from(signalHits)
+    .where(and(eq(signalHits.signalId, signalId), eq(signalHits.dedupeKey, dedupeKey)));
+  return found.length > 0;
+}
+
+async function isOwnCompany(transaction: Transaction, workspaceId: string, domain: string) {
+  const own = await transaction
+    .select({ domain: sites.domain })
+    .from(sites)
+    .where(and(eq(sites.workspaceId, workspaceId), isNull(sites.deletedAt)));
+  return isOwnDomain(
+    domain,
+    own.map((site) => site.domain),
+  );
+}
+
+export async function listLeftOutDomains(
+  database: Pick<Database, 'selectDistinct'>,
+  {
+    workspaceId,
+    sheetIds,
+    domains,
+  }: { workspaceId: string; sheetIds: readonly string[]; domains: readonly string[] },
+): Promise<Set<string>> {
+  if (sheetIds.length === 0 || domains.length === 0) {
+    return new Set();
+  }
+  const emailDomain = sql<string | null>`lower(split_part(${leads.workEmail}, '@', 2))`;
+  const chosen = and(isOneOf(sheets.id, sheetIds), isNull(sheets.deletedAt));
+  const isWanted = and(
+    eq(leads.workspaceId, workspaceId),
+    or(inArray(leads.companyDomain, [...domains]), inArray(emailDomain, [...domains])),
+  );
+  const columns = { domain: leads.companyDomain, emailDomain };
+  const direct = await database
+    .selectDistinct(columns)
+    .from(leads)
+    .innerJoin(sheets, and(eq(sheets.id, leads.sheetId), chosen))
+    .innerJoin(sheetRows, and(eq(sheetRows.id, leads.rowId), isNull(sheetRows.deletedAt)))
+    .where(isWanted);
+  const live = await database
+    .selectDistinct(columns)
+    .from(leads)
+    .innerJoin(liveListLeads, eq(liveListLeads.personId, leads.personId))
+    .innerJoin(sheets, and(eq(sheets.id, liveListLeads.sheetId), chosen))
+    .where(isWanted);
+  return new Set(
+    [...direct, ...live].flatMap((lead) => [lead.domain ?? '', lead.emailDomain ?? '']),
+  );
+}
+
+async function findLastActedAt(transaction: Transaction, signalId: string, companyDomain: string) {
+  const [last] = await transaction
+    .select({ at: signalHits.createdAt })
+    .from(signalHits)
+    .where(
+      and(
+        eq(signalHits.signalId, signalId),
+        eq(signalHits.companyDomain, companyDomain),
+        isNull(signalHits.holdReason),
+      ),
+    )
+    .orderBy(desc(signalHits.createdAt))
+    .limit(1);
+  return last?.at ?? null;
+}
+
+function countActedToday(transaction: Transaction, signalId: string, at: Date) {
+  const dayStart = new Date(at);
+  dayStart.setUTCHours(0, 0, 0, 0);
+  const dayEnd = new Date(dayStart);
+  dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
+  return transaction.$count(
+    signalHits,
+    and(
+      eq(signalHits.signalId, signalId),
+      isNull(signalHits.holdReason),
+      gte(signalHits.createdAt, dayStart),
+      lt(signalHits.createdAt, dayEnd),
+    ),
+  );
+}
+
+async function findHold(
+  transaction: Transaction,
+  signal: Signal,
+  { hit, listed }: { hit: NewHit; listed: ListedLead | undefined },
+) {
+  const { at, company, workspaceId } = hit;
+  const { domain } = company;
+  const request = { workspaceId, leadKeys: [...listSignalKeys(hit), ...(listed?.keys ?? [])] };
+  const leaveOut = { workspaceId, sheetIds: signal.leaveOutSheetIds, domains: [domain] };
+  return decideHold(
+    {
+      isOwnCompany: await isOwnCompany(transaction, workspaceId, domain),
+      isDoNotContact: await isDoNotContact(transaction, request),
+      isLeftOut: (await listLeftOutDomains(transaction, leaveOut)).has(domain),
+      lastActedAt: await findLastActedAt(transaction, signal.id, domain),
+      actedToday: await countActedToday(transaction, signal.id, at),
+      happenedAt: at,
+    },
+    signal,
+  );
+}
+
+const neverAdded: readonly (SignalHoldReason | null)[] = [
+  'own_company',
+  'do_not_contact',
+  'left_out',
+];
+
+async function placeLead(
+  transaction: Transaction,
+  signal: Signal,
+  { hit, listed }: { hit: NewHit; listed: ListedLead | undefined },
+): Promise<Hold> {
+  const reason = await findHold(transaction, signal, { hit, listed });
+  if (listed !== undefined || neverAdded.includes(reason)) {
+    return { reason, rowId: listed?.rowId ?? null };
+  }
+  const rowId = await addSignalLead(transaction, signal, { lead: hit, isHeld: reason !== null });
+  return { reason: reason ?? (rowId === undefined ? 'list_full' : null), rowId: rowId ?? null };
+}
+
+async function announce(
+  transaction: Transaction,
+  { workspaceId, signalId }: NewHit,
+  { reason, rowId, sheetId }: Hold & { sheetId: string },
+) {
+  if (reason !== null || rowId === null) {
+    return null;
+  }
+  const [eventId = null] = await recordEvents(transaction, [
+    { kind: 'signal_happened', workspaceId, sheetId, rowIds: [rowId], signalId },
+  ]);
+  return eventId;
+}
+
+function describePerson(person: SignalLead['person']) {
+  return { personName: person?.name ?? null, personEmail: person?.email ?? null };
+}
+
+async function saveHit(
+  transaction: Transaction,
+  { sheetId }: Signal,
+  { hit, listed, hold }: { hit: NewHit; listed: ListedLead | undefined; hold: Hold },
+): Promise<RecordedHit> {
+  const { at, company, countedUntil, person, ...happened } = hit;
+  const { reason, rowId } = hold;
+  const eventId = await announce(transaction, hit, { ...hold, sheetId });
+  const [saved] = await transaction
+    .insert(signalHits)
+    .values({
+      ...happened,
+      ...describePerson(person),
+      countedUntil: countedUntil ?? null,
+      companyName: company.name || (listed?.company ?? ''),
+      companyDomain: company.domain,
+      eventId,
+      holdReason: reason,
+      sheetId: rowId === null ? null : sheetId,
+      rowId,
+      createdAt: at,
+    })
+    .returning({ id: signalHits.id });
+  if (saved === undefined) {
+    throw new Error('The signal was not saved');
+  }
+  return { status: 'recorded', hitId: saved.id, eventId, holdReason: reason };
+}
+
+export async function recordHit(transaction: Transaction, hit: NewHit): Promise<RecordedHit> {
+  const signal = await lockSignal(transaction, hit);
+  if (signal?.enabledSince == null) {
+    return { status: 'signal_off' };
+  }
+  if (hit.happenedAt < signal.enabledSince) {
+    return { status: 'too_early' };
+  }
+  if (await isRepeated(transaction, hit)) {
+    return { status: 'repeated' };
+  }
+  const { sheetId } = signal;
+  if ((await lockList(transaction, { workspaceId: hit.workspaceId, sheetId })) === undefined) {
+    return { status: 'list_deleted' };
+  }
+  const isWatchedList = signal.kind === 'technology_changed';
+  const listed = await findSignalLead(transaction, { sheetId, lead: hit, anyone: isWatchedList });
+  if (isWatchedList && listed === undefined) {
+    return { status: 'not_in_list' };
+  }
+  const hold = await placeLead(transaction, signal, { hit, listed });
+  return saveHit(transaction, signal, { hit, listed, hold });
+}

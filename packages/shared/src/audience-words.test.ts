@@ -189,6 +189,7 @@ test('returns only to the pages that connect an account', () => {
     `/ads/new?list=${id}`,
     `/ads/${id}`,
     `/ads/${id}/settings`,
+    '/settings/integrations',
     '/settings/connected-accounts',
     `/workflows/${id}`,
   ];

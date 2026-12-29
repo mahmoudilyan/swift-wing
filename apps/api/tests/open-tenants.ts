@@ -7,15 +7,20 @@ import {
   claimDataSource,
   createDatabase,
   migrateDatabase,
+  recordVisitHits,
   saveAttemptOutcome,
   saveCellResult,
+  saveCompanyCount,
+  saveCompanySearch,
+  storeVisit,
   takeRows,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
-import type { Platform } from '@swift-wing/shared';
+import type { CompanyQuery, Platform } from '@swift-wing/shared';
 import { afterAll, vi } from 'vitest';
 import { z } from 'zod';
 import { buildServer } from '../src/build-server.ts';
+import { describeSignal } from './describe-signal.ts';
 import { fakeBilling, planExamples } from './fake-billing.ts';
 import { createImportForm, titleRules } from './open-list-api.ts';
 import { describeWorkflow, waitADay } from './open-workflows-api.ts';
@@ -31,11 +36,23 @@ const columnsSchema = z.object({
 });
 const leadsSchema = z.object({ leads: z.array(z.object({ id: z.uuid() })) });
 const startedSchema = z.object({ signInId: z.uuid(), url: z.url() });
+const sitesSchema = z.object({ sites: z.array(z.object({ publicKey: z.string() })).length(1) });
 const checkoutSchema = z.object({ url: z.url() });
+const hitsSchema = z.object({ hits: z.array(createdSchema).length(1) });
 const fileColumns = [
   { index: 0, target: { kind: 'field', field: 'name' } },
   { index: 1, target: { kind: 'field', field: 'company' } },
 ];
+
+export const companyQuery: CompanyQuery = {
+  technologies: ['salla', 'zid'],
+  without: [],
+  match: 'any',
+  countries: ['SA'],
+  includeUnknownCountry: true,
+  seenWithinDays: 180,
+  contact: 'any',
+};
 
 export async function openTenants() {
   const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
@@ -62,6 +79,7 @@ export async function openTenants() {
       listMembers: () => Promise.resolve([]),
       renameOrganization: () => Promise.resolve(),
     },
+    fetchPage: () => Promise.resolve({ kind: 'no_answer' }),
     findOrganizationName: (id) => Promise.resolve(`Workspace ${id}`),
     findUserName: () => Promise.resolve('Ada Lovelace'),
     isWorkerRunning: () => Promise.resolve(true),
@@ -116,7 +134,7 @@ export async function openTenants() {
   }
 
   async function startSignIn(person: Person, platform: Platform) {
-    const returnTo = '/settings/connected-accounts';
+    const returnTo = '/settings/integrations';
     const path = `/connections/${platform}/sign-ins`;
     const { signInId, url } = await read(startedSchema, person, 'POST', path, { returnTo });
     const { code = '', state = '' } = await approveSignIn(url);
@@ -160,6 +178,38 @@ export async function openTenants() {
       timeout: 30_000,
     });
     return billing.invoices[0]?.id ?? '';
+  }
+
+  async function searchCompanies(workspaceId: string) {
+    const saved = await saveCompanySearch(database, { workspaceId, query: companyQuery });
+    if (saved.status !== 'saved') {
+      throw new Error(saved.status);
+    }
+    const { attempt, queryHash, searchId } = saved;
+    await saveCompanyCount(database, {
+      ...{ attempt, queryHash, searchId },
+      ...{ matchCount: 1, unknownCountryCount: 0, isExact: true, companies: [], costMicros: 0 },
+    });
+    return searchId;
+  }
+
+  async function trackForms(
+    person: Person,
+    {
+      email,
+      listId,
+      ...site
+    }: { email: string; listId: string; siteId: string; workspaceId: string },
+  ) {
+    const signal = { ...describeSignal({ ...site, listId }), requestId: randomUUID() };
+    const { id: signalId } = await read(createdSchema, person, 'POST', '/signals', signal);
+    await storeVisit(database, {
+      ...{ ...site, visitorId: randomUUID(), at: now() },
+      events: [{ id: randomUUID(), kind: 'form', path: '/contact', email }],
+    });
+    await recordVisitHits(database, { at: new Date(Date.now() + 10 * 60_000), limit: 20 });
+    const { hits } = await read(hitsSchema, person, 'GET', '/signals');
+    return { hitId: hits[0]?.id ?? '', signalId };
   }
 
   async function openTenant(name: string) {
@@ -246,12 +296,20 @@ export async function openTenants() {
       sheetId: listId,
       rowId,
     });
+    const { id: siteId } = await send(createdSchema, '/sites', { domain: `${name}.example` });
+    const { sites } = await read(sitesSchema, person, 'GET', '/sites');
+    const { hitId, signalId } = await trackForms(person, {
+      ...{ listId, siteId, workspaceId },
+      email: `ada@visitor-${name}.example`,
+    });
     return {
       audienceId,
       columnId,
       companyColumnId,
+      companySearchId: await searchCompanies(workspaceId),
       connectionId,
       definition,
+      hitId,
       importId,
       importRequestId,
       listId,
@@ -262,10 +320,13 @@ export async function openTenants() {
       otherRowId,
       paymentId: await buyPlan(person),
       person,
+      publicKey: sites[0]?.publicKey ?? '',
       rowId,
       runId,
       searchId: searches[0]?.id ?? '',
       signInId: await signIn(person, 'meta'),
+      signalId,
+      siteId,
       stepId: step.id,
       testId,
       workflowId,

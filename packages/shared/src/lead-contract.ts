@@ -4,6 +4,7 @@ import { leadSelectionSchema, longestCellValue } from './lead-view.ts';
 import { listBuildSchema, listSourceSchema } from './list-contract.ts';
 import { runBarSchema, runLimitSchema, usageSchema } from './run-contract.ts';
 import { nameSchema } from './sheet-contract.ts';
+import { signalFactsSchema } from './tracked-signal.ts';
 
 export const leadPageSize = 200;
 export const maximumLiveRows = 80;
@@ -30,12 +31,19 @@ export const cellSchema = z.object({
   isTyped: z.boolean(),
 });
 
+export const latestSignalSchema = z.object({
+  hitId: z.uuid(),
+  happenedAt: z.iso.datetime(),
+  facts: signalFactsSchema,
+});
+
 export const leadSchema = z.object({
   id: z.uuid(),
   number: z.number().int(),
   values: z.record(z.string(), z.string()),
   cells: z.record(z.string(), cellSchema),
   costMicros: micros.nullable(),
+  latestSignal: latestSignalSchema.nullable(),
 });
 
 export const columnProgressSchema = z.object({
@@ -59,6 +67,7 @@ export const listColumnSchema = z.object({
 
 const listState = {
   leadCount: count,
+  signalLeadCount: count,
   build: listBuildSchema.nullable(),
   columns: z.array(listColumnSchema),
   runBar: runBarSchema,
@@ -158,6 +167,7 @@ export const newRunSchema = estimateRequestSchema.extend({
 });
 
 export type LeadCell = z.output<typeof cellSchema>;
+export type LatestSignal = z.output<typeof latestSignalSchema>;
 export type Lead = z.output<typeof leadSchema>;
 export type ColumnProgress = z.output<typeof columnProgressSchema>;
 export type ListColumn = z.output<typeof listColumnSchema>;

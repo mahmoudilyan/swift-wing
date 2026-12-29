@@ -139,6 +139,7 @@ const settings: Settings = {
     runPaused: true,
     failure: true,
     lowCredits: true,
+    firstVisit: true,
   },
 };
 
@@ -175,7 +176,7 @@ test('a member can change only the emails', () => {
 
   const isOff = (field: HTMLElement) => field.matches(':disabled');
   expect(screen.getAllByRole('textbox').map(isOff)).toEqual([true, true, true]);
-  expect(screen.getAllByRole('checkbox').map(isOff)).toEqual([false, false, false, false]);
+  expect(screen.getAllByRole('checkbox').map(isOff)).toEqual([false, false, false, false, false]);
   expect(screen.getAllByText('Only an admin of this workspace can change this.')).toHaveLength(2);
   expect(screen.queryByRole('link', { name: 'Delete workspace' })).toBeNull();
 });

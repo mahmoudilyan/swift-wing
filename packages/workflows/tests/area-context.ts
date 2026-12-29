@@ -3,6 +3,7 @@ import type { AreaContext } from '../src/index.ts';
 
 export function createAreaContext(overrides: Partial<AreaContext> = {}): AreaContext {
   return {
+    checkSite: () => Promise.reject(new Error('No website may be read')),
     database: createDatabase('postgres://127.0.0.1:1/unused', console.error).database,
     dataSource: { mode: 'off' },
     environment: {},

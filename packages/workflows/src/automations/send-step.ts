@@ -17,12 +17,12 @@ function createDeliver(tools: AutomationTools) {
   const postToSlack = createPostToSlack(tools);
   const sendToHubspot = createSendToHubspot(tools);
   return (claimed: ClaimedStep): Promise<Delivery> => {
-    const { lead, step, workspaceId } = claimed;
+    const { lead, signal, step, workspaceId } = claimed;
     switch (step.type) {
       case 'call_webhook':
         return callWebhook(claimed, step.url);
       case 'post_to_slack':
-        return postToSlack({ workspaceId, step, text: writeLeadMessage(step, lead) });
+        return postToSlack({ workspaceId, step, text: writeLeadMessage(step, lead, signal) });
       case 'send_to_hubspot':
         return sendToHubspot(claimed, step);
     }

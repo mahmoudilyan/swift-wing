@@ -22,6 +22,7 @@ export const noticeKind = pgEnum('notice_kind', [
   'run_paused',
   'failure',
   'low_credits',
+  'first_visit',
 ]);
 
 export const creditMonths = pgTable(
@@ -136,6 +137,7 @@ export const emailChoices = pgTable(
     runPaused: boolean().notNull().default(true),
     failure: boolean().notNull().default(true),
     lowCredits: boolean().notNull().default(true),
+    firstVisit: boolean().notNull().default(true),
   },
   (t) => [primaryKey({ columns: [t.workspaceId, t.clerkUserId] })],
 );

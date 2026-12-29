@@ -1,6 +1,7 @@
 import { createLeadKeyIndex, maximumListLeads } from '@swift-wing/shared';
 import type { FoundPerson, LeadField } from '@swift-wing/shared';
 import { asc, eq, sql } from 'drizzle-orm';
+import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../create-database.ts';
 import { listBuilds, sheets, workspaces } from '../schema/index.ts';
 import { closeBuild } from './build-status.ts';
@@ -27,7 +28,10 @@ function selectBuild(database: Pick<Database, 'select'>, buildId: string) {
       sheetId: listBuilds.sheetId,
       workspaceId: sheets.workspaceId,
       isListDeleted,
+      kind: listBuilds.kind,
       rules: listBuilds.rules,
+      query: listBuilds.query,
+      cursor: listBuilds.cursor,
       leaveOutKnown: listBuilds.leaveOutKnown,
       leaveOutDoNotContact: listBuilds.leaveOutDoNotContact,
       requestedCount: listBuilds.requestedCount,
@@ -39,6 +43,10 @@ function selectBuild(database: Pick<Database, 'select'>, buildId: string) {
       branch: listBuilds.branch,
       page: listBuilds.page,
       pagesRead: listBuilds.pagesRead,
+      knownCount: listBuilds.knownCount,
+      pending: listBuilds.pending,
+      refusedSince: listBuilds.refusedSince,
+      createdAt: listBuilds.createdAt,
     })
     .from(listBuilds)
     .innerJoin(sheets, eq(sheets.id, listBuilds.sheetId))
@@ -51,9 +59,12 @@ export async function readListBuild(database: Database, buildId: string) {
   return build;
 }
 
-type Build = NonNullable<Awaited<ReturnType<typeof readListBuild>>>;
+export type Build = NonNullable<Awaited<ReturnType<typeof readListBuild>>>;
 
-async function lockBuild(transaction: Transaction, buildId: string): Promise<Build | undefined> {
+export async function lockBuild(
+  transaction: Transaction,
+  buildId: string,
+): Promise<Build | undefined> {
   const [seen] = await selectBuild(transaction, buildId);
   if (seen === undefined) {
     return undefined;
@@ -144,25 +155,27 @@ export type PeoplePageResult = {
   isLast: boolean;
 };
 
-async function chargePeople(
+export function readNextPage({ branch, page, pagesRead }: Build, isLast: boolean) {
+  return {
+    branch: isLast ? branch + 1 : branch,
+    page: isLast ? 1 : page + 1,
+    pagesRead: pagesRead + 1,
+  };
+}
+
+export async function chargeLeads(
   transaction: Transaction,
   build: Build,
-  { total, isLast }: { total: number; isLast: boolean },
+  { total, ...changes }: { total: number } & PgUpdateSetSource<typeof listBuilds>,
 ) {
   const micros = total * build.priceMicros;
   const next = {
-    branch: isLast ? build.branch + 1 : build.branch,
-    page: isLast ? 1 : build.page + 1,
-    pagesRead: build.pagesRead + 1,
+    addedCount: build.addedCount + total,
     reservedMicros: build.reservedMicros - micros,
   };
   await transaction
     .update(listBuilds)
-    .set({
-      ...next,
-      addedCount: build.addedCount + total,
-      spentMicros: sql`${listBuilds.spentMicros} + ${micros}`,
-    })
+    .set({ ...changes, ...next, spentMicros: sql`${listBuilds.spentMicros} + ${micros}` })
     .where(eq(listBuilds.id, build.id));
   await settleSearchCredits(transaction, {
     workspaceId: build.workspaceId,
@@ -187,11 +200,12 @@ async function savePage(
   if (chosen.length > 0) {
     await addPeople(transaction, build, { columns, chosen, country });
   }
-  const next = await chargePeople(transaction, build, { total: chosen.length, isLast });
+  const next = readNextPage(build, isLast);
+  const charged = await chargeLeads(transaction, build, { total: chosen.length, ...next });
   if (!isFull && next.branch < branchCount && next.pagesRead < mostPages) {
     return 'running';
   }
-  await closeBuild(transaction, next, 'finished');
+  await closeBuild(transaction, charged, 'finished');
   return 'finished';
 }
 

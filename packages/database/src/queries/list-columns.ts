@@ -100,3 +100,29 @@ export async function ensureFieldColumns(
   const added = await addColumns(transaction, sheetId, describeFieldColumns(fields, existing));
   return [...existing, ...added];
 }
+
+export async function ensureTextColumns(
+  transaction: Transaction,
+  sheetId: string,
+  names: readonly string[],
+): Promise<void> {
+  const existing = await listColumns(transaction, sheetId);
+  const isMissing = (name: string) => findTextColumn(existing, name) === undefined;
+  await addColumns(
+    transaction,
+    sheetId,
+    names.filter(isMissing).map((name) => ({ name, field: null })),
+  );
+}
+
+export function findTextColumn<Column extends Pick<ListColumn, 'field' | 'kind' | 'name'>>(
+  columns: readonly Column[],
+  name: string,
+) {
+  return columns.find(
+    (column) =>
+      column.field === null &&
+      column.kind === 'text' &&
+      column.name.trim().toLowerCase() === name.toLowerCase(),
+  );
+}

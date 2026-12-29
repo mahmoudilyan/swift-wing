@@ -7,6 +7,7 @@ import {
   answerWorkflow,
   answerWorkflows,
   clinicsId,
+  makeOptions,
   makeWorkflow,
   workflowAddress,
   workflowId,
@@ -60,6 +61,12 @@ for (const [slug, title, step] of [
   ['enrich-every-new-lead', 'Enrich every new lead', 'Find work email'],
   ['hand-verified-leads-to-sales', 'Hand verified leads to sales', 'Send to HubSpot'],
   ['keep-an-ad-audience-up-to-date', 'Keep an ad audience up to date', 'Add to ad audience'],
+  [
+    'reach-companies-that-view-your-pricing',
+    'Reach companies that view your pricing',
+    'Post to Slack',
+  ],
+  ['win-stores-that-start-using-a-tool', 'Win stores that start using a tool', 'Send to HubSpot'],
 ] as const) {
   test(`"${title}" opens with its steps and saves nothing`, async ({ open, page }) => {
     await open(answerWorkflow(), `/workflows/new?from=${slug}`);
@@ -70,6 +77,66 @@ for (const [slug, title, step] of [
     expect(await readRequests('POST /workflows')).toEqual([]);
   });
 }
+
+test('a workflow starts with a signal, and keeps the one that is chosen', async ({
+  open,
+  page,
+}) => {
+  const pricing = {
+    id: 'a0000000-0000-4000-8000-000000000001',
+    name: 'Pricing visits',
+    kind: 'page_viewed' as const,
+    watches: 'kestrel.example, pages with /pricing in the address, twice in 7 days',
+    restDays: 30,
+    enabled: true,
+    month: { wentIn: 38, leftOut: 7 },
+  };
+  const stores = {
+    ...pricing,
+    id: 'a0000000-0000-4000-8000-000000000002',
+    name: 'Starts using Zid',
+    kind: 'technology_changed' as const,
+    watches: 'Clinic owners, north west, checked every week',
+    enabled: false,
+    month: { wentIn: 2, leftOut: 0 },
+  };
+  const options = makeOptions({ signals: [pricing, stores] });
+  await open(
+    {
+      ...{ ...answerWorkflow(), ...answerWorkflows() },
+      'GET /workflow-options': { body: options },
+    },
+    '/workflows/new',
+  );
+
+  await page.getByRole('button', { name: 'A signal comes in' }).click();
+  const panel = findPanel(page, /signal/iu);
+  const signal = panel.getByRole('combobox', { name: 'Signal' });
+  await expect(signal).toHaveValue('Any signal');
+  await expect(panel.getByText('Starts with every signal you track.')).toBeVisible();
+  await expect(panel.getByText('40 companies')).toBeVisible();
+  await expectAccessible(page);
+
+  await choose(page, signal, 'Starts using Zid');
+  await expect(panel.getByText('This signal is off, so nothing starts.')).toBeVisible();
+  await choose(page, signal, 'Pricing visits');
+  await expect(panel.getByText(pricing.watches)).toBeVisible();
+  await expect(panel.getByText('38 companies')).toBeVisible();
+
+  await expect(page.getByText('A deleted signal')).toHaveCount(0);
+
+  await findButton(page, 'Add a step after the start').click();
+  await page.getByRole('button', { name: 'Find phone' }).click();
+  await changeAnswers({ 'POST /workflows': { body: { id: workflowId, version: 1 } } });
+  await findButton(page, 'Save workflow').click();
+  await expect(page).toHaveURL(workflowAddress);
+  const [request] = await readRequests('POST /workflows');
+  expect(createdSchema.parse(request?.body).definition.start).toEqual({
+    type: 'signal_happens',
+    sheetId: null,
+    signalId: pricing.id,
+  });
+});
 
 test('saving with no list goes to the list and says so', async ({ open, page }) => {
   await open(answerWorkflow(), '/workflows/new?from=enrich-every-new-lead');

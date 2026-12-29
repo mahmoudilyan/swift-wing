@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import {
+  createSite,
   lockCredits,
   recordNotice,
   reserveSearchCredits,
   settleSearchCredits,
+  storeVisit,
   usageMonth,
 } from '@swift-wing/database';
 import type { NewNotice } from '@swift-wing/database';
@@ -47,6 +50,48 @@ test('sends every member who wants it one plain email', async () => {
     text: `92 of 104 leads are done. Raise the limit to carry on.
 
 https://app.example.com/lists/1
+
+Swiftwing
+Change these emails: https://app.example.com/settings
+`,
+  });
+});
+
+test('tells everybody once that a new website works', async () => {
+  const workspaceId = await createWorkspace('org_website');
+  const site = await createSite(database, {
+    ...{ workspaceId, userId: 'user_ada', domain: 'acme.example', consent: 'always' },
+  });
+  if (site.status !== 'created') {
+    throw new Error(site.status);
+  }
+  const { siteId } = site;
+  const visit = () =>
+    storeVisit(database, {
+      ...{ workspaceId, siteId, visitorId: randomUUID(), at: clock.at },
+      events: [
+        {
+          ...{ id: randomUUID(), kind: 'page', path: '/', title: 'Acme', referrer: '' },
+          at: clock.at.toISOString(),
+        },
+      ],
+    });
+  const { run } = open(everything);
+  await run('sendNotices');
+  expect(send).not.toHaveBeenCalled();
+
+  await visit();
+  await run('sendNotices');
+  clock.at = new Date(clock.at.getTime() + minuteMs);
+  await visit();
+  await run('sendNotices');
+
+  expect(send.mock.calls.map(([{ to }]) => to)).toEqual(['ada@example.com', 'grace@example.com']);
+  expect(send.mock.calls[0]?.[0]).toMatchObject({
+    subject: 'The first visit to acme.example came in',
+    text: `The code on acme.example works. Swiftwing counts its visits from now on.
+
+https://app.example.com/settings/website-script?site=${siteId}
 
 Swiftwing
 Change these emails: https://app.example.com/settings

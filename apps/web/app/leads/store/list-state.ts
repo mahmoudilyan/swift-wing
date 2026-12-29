@@ -15,7 +15,7 @@ export type ListState = {
   isOutdated: boolean;
 };
 
-export type LoadedList = { head: ListHead; page: LeadPage; view: LeadView };
+export type LoadedList = { head: ListHead; page: LeadPage; view: LeadView; loadedAt: number };
 
 const maximumBlocks = 10;
 

@@ -29,6 +29,7 @@ import { liveRowsOf, listLiveColumns, matchView, valueOf } from './lead-filters.
 import type { SheetReference } from './lead-filters.ts';
 import { findDefaultLimits, mostForOneLead } from './run-estimate.ts';
 import { findSheet } from './sheets.ts';
+import { listSignalNames, listWorkflowSignals } from './signal-names.ts';
 import { usageMonth } from './usage.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
@@ -111,16 +112,18 @@ export async function readWorkflowContext(
   { workspaceId, platformsSetUp, webhooks, at }: ContextRequest,
 ): Promise<WorkflowContext> {
   const accounts = await findAccounts(database, { workspaceId, platformsSetUp });
-  const [source, lists, audienceOptions] = await Promise.all([
+  const [source, lists, audienceOptions, signals] = await Promise.all([
     readDataSource(database),
     listListOptions(database, workspaceId),
     listAudienceOptions(database, workspaceId, accounts),
+    listSignalNames(database, workspaceId),
   ]);
   return {
     now: at,
     isSample: source?.dataKind === 'sample',
     lists,
     audiences: audienceOptions,
+    signals,
     accounts: {
       hubspot: { state: accounts.hubspot.state },
       slack: { state: accounts.slack.state },
@@ -145,7 +148,7 @@ function describeAds(accounts: Record<Platform, Account>) {
   return { state: bestFirst.find((state) => states.includes(state)) ?? 'not_set_up' };
 }
 
-async function listPrices(database: Reader, workspaceId: string) {
+export async function listPrices(database: Reader, workspaceId: string) {
   const [source, { leadMicros }] = await Promise.all([
     readDataSource(database),
     findDefaultLimits(database, workspaceId),
@@ -175,11 +178,12 @@ export async function readWorkflowOptions(
   Omit<WorkflowOptions, 'find'> & { find: Record<string, WorkflowOptions['find'][LookupOutput]> }
 > {
   const { workspaceId, at } = request;
-  const [context, accounts, find, left] = await Promise.all([
+  const [context, accounts, find, left, signals] = await Promise.all([
     readWorkflowContext(database, request),
     findAccounts(database, request),
     listPrices(database, workspaceId),
     findPlanLeft(database, workspaceId, at),
+    listWorkflowSignals(database, request),
   ]);
   return {
     isSample: context.isSample,
@@ -188,6 +192,7 @@ export async function readWorkflowOptions(
       ...audience,
       platforms: [...platforms],
     })),
+    signals,
     find,
     accounts: {
       hubspot: describeAccount(accounts.hubspot),
@@ -199,6 +204,8 @@ export async function readWorkflowOptions(
   };
 }
 
+const nameFields = ['name', 'company', 'company_domain'] as const;
+
 export async function listLeadOptions(
   database: Database,
   { search, ...sheet }: SheetReference & { search: string },
@@ -207,11 +214,12 @@ export async function listLeadOptions(
     return [];
   }
   const columns = await listLiveColumns(database, sheet.sheetId);
-  const named = columns.filter(({ field }) => field === 'name' || field === 'company');
-  const read = (field: 'name' | 'company') =>
-    sql<string>`coalesce(${valueOf(named.find((column) => column.field === field)?.key ?? -1)}, '')`;
+  const named = columns.filter(({ field }) => nameFields.some((name) => name === field));
+  const read = (field: (typeof nameFields)[number]) =>
+    sql<string>`coalesce(btrim(${valueOf(named.find((column) => column.field === field)?.key ?? -1)}), '')`;
+  const company = sql<string>`coalesce(nullif(${read('company')}, ''), ${read('company_domain')})`;
   return database
-    .select({ rowId: sheetRows.id, name: read('name'), company: read('company') })
+    .select({ rowId: sheetRows.id, name: read('name'), company })
     .from(sheetRows)
     .where(and(liveRowsOf(sheet.sheetId), matchView({ filters: [], search }, named)))
     .orderBy(asc(sheetRows.position), asc(sheetRows.id))

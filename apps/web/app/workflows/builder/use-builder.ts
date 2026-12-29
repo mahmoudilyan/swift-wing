@@ -74,7 +74,7 @@ export function useBuilder(input: BuilderInput) {
     isNamed: ownName !== null,
     clock,
     options,
-    names: { lists: options.lists, audiences: options.audiences, find: options.find },
+    names: options,
     reloadOptions: reload,
     refresh,
     draft,

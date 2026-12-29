@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { scrollThrough, scrollTo, waitForFades } from './landing-stops.ts';
+import { scrollThrough, scrollTo } from './landing-stops.ts';
+import { waitForFades } from './wait-for-fades.ts';
 import { findWcagViolations } from './wcag-violations.ts';
 
 const howItWorks = '#solutions';

@@ -8,12 +8,15 @@ import type { Database } from '@swift-wing/database';
 import { compilePeopleQuery, findOnlyCountry } from '@swift-wing/enrichment';
 import type { PeopleFilters } from '@swift-wing/enrichment';
 import type { TregClient } from '@swift-wing/enrichment/treg';
+import type { CheckSite } from '@swift-wing/shared';
 import { heartbeat } from '@temporalio/activity';
 import type { SignalWithStart } from './client/create-signaler.ts';
 import { signalLeadIndex } from './client/list-signals.ts';
+import { addCompanies } from './companies/add-companies.ts';
 import { readSearchOutcome } from './read-search-outcome.ts';
 
-type BuildContext = {
+export type BuildContext = {
+  checkSite: CheckSite;
   database: Database;
   treg: TregClient;
   now: () => Date;
@@ -21,9 +24,11 @@ type BuildContext = {
 };
 
 const longestDelayMs = 5 * 60_000;
+const longestSleepMs = 10 * 60_000;
 const emptyPage = { people: [], isLast: true };
 
-export function createListBuildActivities({ database, treg, now, signalWithStart }: BuildContext) {
+export function createListBuildActivities(context: BuildContext) {
+  const { database, treg, now, signalWithStart } = context;
   type Build = NonNullable<Awaited<ReturnType<typeof readListBuild>>>;
 
   async function findPeople(build: Build, filters: PeopleFilters | undefined) {
@@ -41,19 +46,11 @@ export function createListBuildActivities({ database, treg, now, signalWithStart
     return readSearchOutcome(outcome, { now: now(), longestDelayMs });
   }
 
-  async function addNextPage(build: Build) {
-    const { id: buildId, workspaceId, branch, page, rules } = build;
-    const query = compilePeopleQuery(rules);
-    if (query.kind === 'refused') {
+  async function addPeople(build: Build) {
+    const { id: buildId, branch, page, rules } = build;
+    const query = rules === null ? undefined : compilePeopleQuery(rules);
+    if (query === undefined || query.kind === 'refused') {
       return stopListBuild(database, buildId);
-    }
-    if (build.pagesRead === 0) {
-      await indexWorkspaceChanges(database, {
-        workspaceId,
-        onProgress: () => {
-          heartbeat();
-        },
-      });
     }
     const filters = query.branches[branch];
     const { people, isLast } = await findPeople(build, filters);
@@ -69,17 +66,32 @@ export function createListBuildActivities({ database, treg, now, signalWithStart
     });
   }
 
+  async function addNextPage(build: Build) {
+    const onProgress = () => {
+      heartbeat();
+    };
+    if (build.pagesRead === 0) {
+      await indexWorkspaceChanges(database, { workspaceId: build.workspaceId, onProgress });
+    }
+    return build.kind === 'companies'
+      ? addCompanies(context, build, onProgress)
+      : { status: await addPeople(build), waitMs: 0 };
+  }
+
   return {
-    async addPeoplePage(buildId: string): Promise<{ isDone: boolean }> {
+    async addPeoplePage(buildId: string): Promise<{ isDone: boolean; waitMs?: number }> {
       const build = await readListBuild(database, buildId);
       if (build?.status !== 'running') {
         return { isDone: true };
       }
-      const status = build.isListDeleted
-        ? await stopListBuild(database, buildId)
+      const { status, waitMs } = build.isListDeleted
+        ? { status: await stopListBuild(database, buildId), waitMs: 0 }
         : await addNextPage(build);
       await signalLeadIndex(signalWithStart);
-      return { isDone: status !== 'running' };
+      const isDone = status !== 'running';
+      return isDone || waitMs === 0
+        ? { isDone }
+        : { isDone, waitMs: Math.min(waitMs, longestSleepMs) };
     },
     async stopBuild(buildId: string): Promise<void> {
       await stopListBuild(database, buildId);

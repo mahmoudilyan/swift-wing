@@ -13,7 +13,7 @@ export function headers() {
 }
 
 export function meta() {
-  return [{ title: 'Connected accounts | Swiftwing' }];
+  return [{ title: 'Integrations | Swiftwing' }];
 }
 
 export function loader({ params, url }: Route.LoaderArgs) {
