@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import type { FindAddresses } from '../safe-address.ts';
 import { createCareersReader } from './create-careers-reader.ts';
-import { findCareersPage, findJobs } from './find-jobs.ts';
+import { findCareersPages, findJobList, findJobs } from './find-jobs.ts';
 
 type Answer = { status?: number; headers?: Record<string, string>; body: string };
 
@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 
 const findAddresses: FindAddresses = (host) =>
-  host.endsWith('.example')
+  host.endsWith('.example') || host === 'noor.bamboohr.com'
     ? Promise.resolve([{ address: '127.0.0.1', family: 4 }])
     : Promise.reject(Object.assign(new Error('missing'), { code: 'ENOTFOUND' }));
 const options = {
@@ -96,6 +96,23 @@ test('follows a careers page to its list of jobs once', async () => {
   });
 });
 
+test('reads the own page first, and a job board of the homepage when that has no jobs', async () => {
+  const board = `http://noor.bamboohr.com:${String(port)}/careers`;
+  publish('/', `<a href="/careers">Careers</a><a href="${board}">Roles</a>`);
+  publish('/careers', '<a href="/careers/1">Buyer</a>');
+  pages.set('noor.bamboohr.com/careers', { body: '<a href="/careers/31">Cook</a>' });
+  expect(await read()).toMatchObject({ jobs: [{ title: 'Buyer' }] });
+  expect(asked).not.toContain('noor.bamboohr.com/careers');
+
+  publish('/careers', '<p>Life at Noor</p>');
+  expect(await read()).toMatchObject({ state: 'read', url: board, jobs: [{ title: 'Cook' }] });
+  pages.delete('noor.example/careers');
+  expect(await read()).toMatchObject({ state: 'read', url: board, jobs: [{ title: 'Cook' }] });
+  pages.delete('noor.bamboohr.com/careers');
+  publish('/careers', '<p>Life at Noor</p>');
+  expect(await read()).toEqual({ state: 'read', url: `${origin}/careers`, jobs: [] });
+});
+
 test('says when a page has no jobs, and when there is no careers page', async () => {
   publish('/', '<a href="/careers">Careers</a>');
   publish('/careers', '<div id="root"></div>');
@@ -110,6 +127,44 @@ test('follows the robots file for each address', async () => {
   publish('/careers', '<a href="/careers/1">Buyer</a>');
   expect(await read()).toEqual({ state: 'unreadable' });
   expect(asked).not.toContain('noor.example/careers');
+});
+
+test('follows the robots file of an address it is sent to', async () => {
+  publish('/robots.txt', 'User-agent: *\nDisallow: /private');
+  publish('/', '<a href="/careers">Careers</a>');
+  publish('/careers', '', { status: 302, headers: { location: '/private/jobs' } });
+  publish('/private/jobs', '<a href="/private/jobs/1">Buyer</a>');
+  expect(await read()).toEqual({ state: 'unreadable' });
+  expect(asked).toEqual(['noor.example/robots.txt', 'noor.example/', 'noor.example/careers']);
+});
+
+test('asks for the robots file of another host before it goes there', async () => {
+  const target = `http://www.noor.example:${String(port)}`;
+  publish('/', '', { status: 301, headers: { location: `${target}/` } });
+  pages.set('www.noor.example/robots.txt', { body: 'User-agent: *\nDisallow: /' });
+  pages.set('www.noor.example/', { body: '<a href="/careers">Careers</a>' });
+  expect(await read()).toEqual({ state: 'unreadable' });
+  expect(asked).toEqual([
+    'noor.example/robots.txt',
+    'noor.example/',
+    'www.noor.example/robots.txt',
+  ]);
+});
+
+test('reads a robots file once when two hosts share it', async () => {
+  const target = `http://www.noor.example:${String(port)}`;
+  for (const path of ['/robots.txt', '/']) {
+    publish(path, '', { status: 301, headers: { location: `${target}${path}` } });
+  }
+  pages.set('www.noor.example/robots.txt', { body: 'User-agent: *\nAllow: /' });
+  pages.set('www.noor.example/', { body: '<p>Noor</p>' });
+  expect(await read()).toEqual({ state: 'no_page' });
+  expect(asked).toEqual([
+    'noor.example/robots.txt',
+    'www.noor.example/robots.txt',
+    'noor.example/',
+    'www.noor.example/',
+  ]);
 });
 
 test.each([
@@ -154,22 +209,41 @@ test('waits when a website asks to slow down', async () => {
 test.each([
   [
     '<a href="/ar/%D9%88%D8%B8%D8%A7%D8%A6%D9%81">الوظائف</a>',
-    '/ar/%D9%88%D8%B8%D8%A7%D8%A6%D9%81',
+    ['https://noor.example/ar/%D9%88%D8%B8%D8%A7%D8%A6%D9%81'],
   ],
-  ['<a href="/p/12">التوظيف</a>', '/p/12'],
-  ['<a href="/p/13">انضم إلينا</a>', '/p/13'],
-  ['<a href="/join-us.html">Team</a>', '/join-us.html'],
-  ['<a href="/blog/jobs/careers">x</a><a href="/careers">y</a>', '/careers'],
-  ['<a href="/careers">y</a><a href="https://noor.zohorecruit.com/jobs/Careers">Roles</a>', null],
-  ['<a href="https://www.linkedin.com/company/noor/jobs">Jobs</a>', undefined],
-  ['<a href="mailto:jobs@noor.example">Jobs</a>', undefined],
-  ['<a href="/services/job-costing">Job costing</a>', undefined],
-])('chooses the careers link of %j', (html, path) => {
-  const expected =
-    path === null
-      ? 'https://noor.zohorecruit.com/jobs/Careers'
-      : path && `https://noor.example${path}`;
-  expect(findCareersPage(html, 'https://noor.example/', 'noor.example')).toBe(expected);
+  ['<a href="/p/12">التوظيف</a>', ['https://noor.example/p/12']],
+  ['<a href="/p/13">انضم إلينا</a>', ['https://noor.example/p/13']],
+  ['<a href="/join-us.html">Team</a>', ['https://noor.example/join-us.html']],
+  ['<a href="/blog/jobs/careers">x</a><a href="/careers">y</a>', ['https://noor.example/careers']],
+  [
+    '<a href="https://noor.zohorecruit.com/jobs/Careers">Roles</a><a href="/careers">y</a>',
+    ['https://noor.example/careers', 'https://noor.zohorecruit.com/jobs/Careers'],
+  ],
+  ['<a href="https://www.linkedin.com/company/noor/jobs">Jobs</a>', []],
+  ['<a href="mailto:jobs@noor.example">Jobs</a>', []],
+  ['<a href="/services/job-costing">Job costing</a>', []],
+])('chooses the careers links of %j', (html, links) => {
+  expect(findCareersPages(html, 'https://noor.example/', 'noor.example')).toEqual(links);
+});
+
+test.each([
+  'https://www.bamboohr.com/',
+  'https://help.bamboohr.com/careers',
+  'https://www.workable.com/',
+  'https://help.workable.com/hc',
+  'https://jobs.workable.com/view/5sKd/buyer',
+  'https://apply.workable.com/',
+  'https://www.teamtailor.com/en/',
+  'https://www.zohorecruit.com/',
+  'https://support.recruitee.com/en/',
+  'https://boards.greenhouse.io/',
+  'https://jobs.lever.co/',
+])('never takes the website of a vendor for the job board of a company: %s', (link) => {
+  const html = `<a href="/careers">Careers</a><a href="${link}">Powered by</a>`;
+  const own = 'https://noor.example/careers';
+  expect(findCareersPages(html, 'https://noor.example/', 'noor.example')).toEqual([own]);
+  expect(findJobList(html, own, 'noor.example')).toBeUndefined();
+  expect(findJobs(html, own)).toEqual([]);
 });
 
 test.each([

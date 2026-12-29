@@ -175,14 +175,13 @@ function readOthers(html: string, base: string) {
   return readAnchors(html, base).filter(({ url }) => url.href !== href);
 }
 
-export function findCareersPage(html: string, base: string, domain: string): string | undefined {
+export function findCareersPages(html: string, base: string, domain: string): string[] {
   const anchors = readOthers(html, base);
   const own = anchors.filter(({ url }) => isOwnSite(url, domain));
-  return (
-    findBoardPage(anchors) ??
+  const ownPage =
     chooseShortest(own.filter(({ url }) => isNamed(url, careersNames))) ??
-    chooseShortest(own.filter(isCareersText))
-  );
+    chooseShortest(own.filter(isCareersText));
+  return [ownPage, findBoardPage(anchors)].filter((page) => page !== undefined);
 }
 
 export function findJobList(html: string, base: string, domain: string): string | undefined {

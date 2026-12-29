@@ -119,6 +119,21 @@ test('waits a week when a page is not there for the source either', async () => 
   expect(worker.questions(pageReader)).toHaveLength(2);
 });
 
+test('waits a week after it paid for an answer nobody can read', async () => {
+  const domain = 'garbled.example';
+  const worker = openHiringWorker(database);
+  await worker.watch({ domains: [domain] });
+  worker.careers.set(domain, { state: 'read', url: `https://${domain}/careers`, jobs: [] });
+  const asked = () =>
+    worker.questions(pageReader).filter(({ url }) => String(url).includes(domain));
+  worker.treg.script(pageReader, [answerWith({ data: 'x' }, 1000)]);
+  await worker.lookAfter(minuteMs);
+  await worker.lookAfter(6 * dayMs);
+  expect(asked()).toHaveLength(1);
+  await worker.lookAfter(8 * dayMs);
+  expect(asked()).toHaveLength(2);
+});
+
 test('comes back when a website asks for time or the source gives no answer', async () => {
   const domain = 'slow.example';
   const worker = openHiringWorker(database);

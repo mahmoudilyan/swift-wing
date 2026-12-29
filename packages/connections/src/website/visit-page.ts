@@ -1,7 +1,7 @@
 import type { SitePace } from '@swift-wing/shared';
 import type { FindAddresses } from '../safe-address.ts';
 import { asksToSlowDown } from './asks-to-slow-down.ts';
-import { fetchPage } from './fetch-page.ts';
+import { fetchUnlessRefused } from './fetch-page.ts';
 import type { Page, PageAnswer } from './fetch-page.ts';
 import type { Turns } from './open-turns.ts';
 import { allowsPath } from './read-robots.ts';
@@ -18,15 +18,21 @@ export type SiteOptions = VisitOptions & {
 };
 export type Visit = { kind: 'forbidden' } | { kind: 'slow_down'; page: Page } | PageAnswer;
 
+type Refusal = Exclude<Visit, Page> | undefined;
+
+const robotsPath = '/robots.txt';
 const largestRobotsBytes = 100 * 1024;
 
 export function createVisitor(options: VisitOptions, turns: Turns) {
   const robotsByOrigin = new Map<string, Visit>();
   const { enter, signal } = turns;
 
-  async function ask(url: string, maximumBytes?: number): Promise<Visit> {
+  async function ask(
+    url: string,
+    { maximumBytes, refuse }: { maximumBytes?: number; refuse: (url: string) => Promise<Refusal> },
+  ): Promise<Visit> {
     const limit = maximumBytes === undefined ? {} : { maximumBytes };
-    const answer = await fetchPage({ ...options, ...limit, enter, signal, url });
+    const answer = await fetchUnlessRefused({ ...options, ...limit, enter, signal, url }, refuse);
     return answer.kind === 'page' && asksToSlowDown(answer)
       ? { kind: 'slow_down', page: answer }
       : answer;
@@ -34,18 +40,34 @@ export function createVisitor(options: VisitOptions, turns: Turns) {
 
   async function readRobots(origin: string) {
     const known = robotsByOrigin.get(origin);
-    const robots = known ?? (await ask(`${origin}/robots.txt`, largestRobotsBytes));
+    if (known !== undefined) {
+      return known;
+    }
+    const robots = await ask(`${origin}${robotsPath}`, {
+      maximumBytes: largestRobotsBytes,
+      refuse: () => Promise.resolve(undefined),
+    });
     robotsByOrigin.set(origin, robots);
+    if (robots.kind === 'page') {
+      const answered = new URL(robots.url);
+      if (answered.pathname === robotsPath) {
+        robotsByOrigin.set(answered.origin, robots);
+      }
+    }
     return robots;
   }
 
-  async function visit(url: string): Promise<Visit> {
+  async function findRefusal(url: string): Promise<Refusal> {
     const { origin, pathname, search } = new URL(url);
     const robots = await readRobots(origin);
     if (robots.kind !== 'page') {
       return robots;
     }
-    return allowsPath(robots, `${pathname}${search}`) ? ask(url) : { kind: 'forbidden' };
+    return allowsPath(robots, `${pathname}${search}`) ? undefined : { kind: 'forbidden' };
+  }
+
+  function visit(url: string) {
+    return ask(url, { refuse: findRefusal });
   }
 
   async function open(domain: string): Promise<Visit> {

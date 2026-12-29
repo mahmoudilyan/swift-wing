@@ -16,7 +16,7 @@ import { dayMs } from '@swift-wing/shared';
 import type { CareersAnswer, CareersJob } from '@swift-wing/shared';
 import type { AreaContext, Job } from '../areas/area-activities.ts';
 import { nudgeAutomations } from '../automations/signal-automations.ts';
-import { askTreg, readRetryMs } from './ask-treg-activities.ts';
+import { askTreg, readCost, readRetryMs } from './ask-treg-activities.ts';
 import { deliverInTime } from './deliver-in-time.ts';
 import { createJobSource } from './job-source-activities.ts';
 import type { JobSourceContext, SourceKnowledge } from './job-source-activities.ts';
@@ -35,7 +35,7 @@ const checkingMs = 30_000;
 const claimLastsMs = 3 * 60_000;
 const lookEveryMs = 7 * dayMs;
 const askSourceEveryMs = 30 * dayMs;
-const retryAfterMs = 60 * 60_000;
+const retryAfterMs = dayMs;
 
 export function createCheckCareersPages(options: CheckCareersPagesOptions): Job {
   const { database, log, now, readCareers, signalWithStart, treg } = options;
@@ -75,7 +75,8 @@ export function createCheckCareersPages(options: CheckCareersPagesOptions): Job 
     if (answer.kind === 'found') {
       return findJobs(answer.value, url);
     }
-    return inTime(answer.kind === 'not_found' ? lookEveryMs : readRetryMs(answer, dayMs));
+    const isOver = answer.kind === 'not_found' || readCost(answer) !== 0;
+    return inTime(isOver ? lookEveryMs : readRetryMs(answer, dayMs));
   }
 
   async function save(look: Look, { jobs, url }: Extract<CareersAnswer, { state: 'read' }>) {

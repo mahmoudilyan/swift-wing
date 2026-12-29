@@ -113,20 +113,21 @@ function readTitles(jobs: readonly CareersJob[]) {
 function isStartingPoint(
   known: readonly Post[],
   titles: ReadonlyMap<string, CareersJob>,
-  { at, succeededAt }: { at: Date; succeededAt: Date },
+  { at, isMoved, succeededAt }: { at: Date; isMoved: boolean; succeededAt: Date },
 ) {
   if (at.getTime() - succeededAt.getTime() > startLastsMs) {
     return true;
   }
   const seenLast = known.filter(({ lastSeenAt }) => lastSeenAt >= succeededAt);
   const isAnyLeft = seenLast.some(({ titleKey }) => titles.has(titleKey));
-  return !isAnyLeft && (seenLast.length >= fewestLost || titles.size > mostNewAtOnce);
+  const mayBeOld = isMoved || seenLast.length > 0;
+  return !isAnyLeft && (seenLast.length >= fewestLost || (mayBeOld && titles.size > mostNewAtOnce));
 }
 
 async function savePosts(
   transaction: Transaction,
-  { at, domain, jobs }: Look,
-  succeededAt: Date | null,
+  { at, domain, jobs, url }: Look,
+  { succeededAt, url: lastUrl }: Pick<typeof careersPages.$inferSelect, 'succeededAt' | 'url'>,
 ) {
   const titles = readTitles(jobs);
   if (titles.size === 0) {
@@ -136,7 +137,9 @@ async function savePosts(
     .select()
     .from(careersPosts)
     .where(eq(careersPosts.domain, domain));
-  const isStart = succeededAt === null || isStartingPoint(known, titles, { at, succeededAt });
+  const isMoved = lastUrl !== url;
+  const isStart =
+    succeededAt === null || isStartingPoint(known, titles, { at, isMoved, succeededAt });
   await transaction
     .insert(careersPosts)
     .values(
@@ -155,14 +158,14 @@ export function saveCareersLook(database: Database, look: Look): Promise<boolean
   const { at, nextCheckAt, url } = look;
   return database.transaction(async (transaction) => {
     const [page] = await transaction
-      .select({ succeededAt: careersPages.succeededAt })
+      .select({ succeededAt: careersPages.succeededAt, url: careersPages.url })
       .from(careersPages)
       .where(isMine(look))
       .for('no key update');
     if (page === undefined) {
       return false;
     }
-    await savePosts(transaction, look, page.succeededAt);
+    await savePosts(transaction, look, page);
     await transaction
       .update(careersPages)
       .set({ ...isUnclaimed, url, lookedAt: at, succeededAt: at, nextCheckAt })

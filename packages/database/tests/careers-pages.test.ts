@@ -51,10 +51,10 @@ async function claim(at: Date, signalIds: string[]) {
 const describeJobs = (titles: readonly string[]) =>
   titles.map((title) => ({ title, link: `${url}/${encodeURIComponent(title)}` }));
 
-async function look(at: Date, signalIds: string[], titles: readonly string[]) {
+async function look(at: Date, signalIds: string[], titles: readonly string[], place = url) {
   const { claimId } = await claim(at, signalIds);
   const isSaved = await saveCareersLook(database, {
-    ...{ claimId, domain: 'noor.example', at, url, jobs: describeJobs(titles) },
+    ...{ claimId, domain: 'noor.example', at, url: place, jobs: describeJobs(titles) },
     nextCheckAt: new Date(at.getTime() + weekMs),
   });
   expect(isSaved).toBe(true);
@@ -112,6 +112,25 @@ test('an empty page is a first look too', async () => {
   const next = after(weekMs + 60_000);
   await look(next, [signalId], ['Buyer']);
   expect(await deliverAll(next)).toBe(1);
+});
+
+test('many new titles count on a page that had none', async () => {
+  const signalId = await watch();
+  await look(inMinutes(1), [signalId], []);
+  const next = after(weekMs + 60_000);
+  await look(next, [signalId], ['Buyer', 'Cook', 'Clerk', 'Driver']);
+  expect(await deliverAll(next)).toBe(1);
+  await look(after(2 * weekMs + 120_000), [signalId], ['Buyer', 'Cook', 'Clerk', 'Driver']);
+  expect(await listTitles(signalId)).toHaveLength(1);
+});
+
+test('many titles at another address of the page are a new start', async () => {
+  const signalId = await watch();
+  await look(inMinutes(1), [signalId], []);
+  const next = after(weekMs + 60_000);
+  const jobs = ['Buyer', 'Cook', 'Clerk', 'Driver'];
+  await look(next, [signalId], jobs, 'https://noor.bamboohr.com/careers');
+  expect(await deliverAll(next)).toBe(0);
 });
 
 test('a page with only other titles is a new start', async () => {
