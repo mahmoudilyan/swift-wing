@@ -9,6 +9,7 @@ const minuteMs = 60_000;
 const firstPauseMs = 3 * minuteMs;
 const longestPauseMs = 60 * minuteMs;
 const goodAnswersToForget = 20;
+const refusalsOfNetwork = 3;
 
 const fromNow = (ms: number) => sql`clock_timestamp() + ${`${String(ms)} milliseconds`}::interval`;
 const msUntil = (at: typeof siteNetworks.nextVisitAt | typeof siteNetworks.pausedUntil) =>
@@ -47,9 +48,25 @@ export function createSitePace(database: Database, { storeMs }: SitePaceOptions)
         .update(siteNetworks)
         .set({
           goodCount,
+          refusalCount: 0,
           pauseCount: sql`case when ${goodCount} >= ${goodAnswersToForget} then 0 else ${siteNetworks.pauseCount} end`,
         })
         .where(and(eq(siteNetworks.network, network), isNotPaused));
+    },
+
+    async noteRefusal(network) {
+      const [after] = await database
+        .update(siteNetworks)
+        .set({ refusalCount: sql`${siteNetworks.refusalCount} + 1` })
+        .where(eq(siteNetworks.network, network))
+        .returning({
+          goodCount: siteNetworks.goodCount,
+          pauseCount: siteNetworks.pauseCount,
+          refusalCount: siteNetworks.refusalCount,
+        });
+      const { goodCount = 0, pauseCount = 0, refusalCount = 0 } = after ?? {};
+      const isStillClosed = pauseCount > 0 && goodCount === 0;
+      return { isWholeNetwork: isStillClosed || refusalCount >= refusalsOfNetwork };
     },
 
     notePause(network, retryAfterMs) {
@@ -78,6 +95,7 @@ export function createSitePace(database: Database, { storeMs }: SitePaceOptions)
             pausedUntil: fromNow(waitMs),
             pauseCount: isPausedAlready ? pauseCount : pauseCount + 1,
             goodCount: 0,
+            refusalCount: 0,
           })
           .where(eq(siteNetworks.network, network));
         return { waitMs, hasAnsweredOthers: goodCount > 0 };

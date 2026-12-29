@@ -37,4 +37,5 @@ export type SitePace = {
     network: string,
     retryAfterMs: number | null,
   ) => Promise<{ waitMs: number; hasAnsweredOthers: boolean }>;
+  noteRefusal: (network: string) => Promise<{ isWholeNetwork: boolean }>;
 };

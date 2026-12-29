@@ -6,7 +6,7 @@ import type {
   WebsiteState,
 } from '@swift-wing/shared';
 import type { FindAddresses } from '../safe-address.ts';
-import { asksToSlowDown, readRetryAfter } from './asks-to-slow-down.ts';
+import { asksToSlowDown, guardsItself, readRetryAfter } from './asks-to-slow-down.ts';
 import { detectByAddress, detectTechnologies } from './detect-technologies.ts';
 import { fetchPage } from './fetch-page.ts';
 import type { Page, PageAnswer } from './fetch-page.ts';
@@ -119,15 +119,21 @@ export function createSiteCheck({
       : close('blocked', detectByAddress(addresses));
   }
 
+  async function noteVisit(answer: Visit, turns: Turns) {
+    if (answer.kind === 'slow_down') {
+      await turns.notePause(readRetryAfter(answer.page, now()));
+    } else if (answer.kind === 'page' && guardsItself(answer)) {
+      await turns.noteRefusal();
+    } else if (answer.kind === 'page' || answer.kind === 'forbidden') {
+      await turns.noteAnswer();
+    }
+  }
+
   return async (domain) => {
     const turns = openTurns(pace, timeoutMs);
     try {
       const answer = await open(domain, turns);
-      if (answer.kind === 'slow_down') {
-        await turns.notePause(readRetryAfter(answer.page, now()));
-      } else if (answer.kind === 'page' || answer.kind === 'forbidden') {
-        await turns.noteAnswer();
-      }
+      await noteVisit(answer, turns);
       const network = turns.readNetwork();
       return (
         turns.readWait() ?? {

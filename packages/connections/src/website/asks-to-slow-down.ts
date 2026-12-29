@@ -1,10 +1,17 @@
 import type { Page } from './fetch-page.ts';
 
-const refusals: readonly number[] = [403, 503];
+type Answer = Pick<Page, 'headers' | 'status'>;
 
-export function asksToSlowDown({ headers, status }: Pick<Page, 'headers' | 'status'>) {
-  const isExplained = headers['retry-after'] !== undefined || headers['cf-mitigated'] !== undefined;
-  return status === 429 || (refusals.includes(status) && isExplained);
+export function asksToSlowDown({ headers, status }: Answer) {
+  const hasTime = headers['retry-after'] !== undefined;
+  const isMitigated = headers['cf-mitigated'] !== undefined;
+  return (
+    status === 429 || (status === 403 && hasTime) || (status === 503 && (hasTime || isMitigated))
+  );
+}
+
+export function guardsItself({ headers, status }: Answer) {
+  return status === 403 && headers['cf-mitigated'] !== undefined;
 }
 
 export function readRetryAfter({ headers }: Pick<Page, 'headers'>, now: Date): number | null {
