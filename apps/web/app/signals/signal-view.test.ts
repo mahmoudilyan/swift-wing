@@ -42,10 +42,7 @@ test('finding nothing says which choice leaves nothing', () => {
 
 test('a kind that is not offered is in the menu only once somebody tracks it', () => {
   expect(listKindChoices(exampleTracked, [])).toEqual(offeredSignalKinds);
-  expect(listKindChoices(stoppedTracked, [])).toEqual([
-    ...offeredSignalKinds,
-    ...['job_posted', 'funding_raised'],
-  ]);
+  expect(listKindChoices(stoppedTracked, [])).toEqual([...offeredSignalKinds, 'funding_raised']);
   expect(listKindChoices([], ['meeting'])).toContain('meeting');
 });
 

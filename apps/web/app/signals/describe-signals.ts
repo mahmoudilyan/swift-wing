@@ -1,7 +1,9 @@
 import {
+  canBeWatched,
   describeHit,
   describeOutcome,
   formatCredits,
+  maximumWatchedCompanies,
   offeredSignalKinds,
   signalKindLabels,
   signalPriceMicros,
@@ -9,6 +11,7 @@ import {
   toMicros,
 } from '@swift-wing/shared';
 import type {
+  ListedCompanies,
   SignalAction,
   SignalActionType,
   SignalCheck,
@@ -21,6 +24,7 @@ import type {
 import type { BadgeStatus, IconName } from '@swift-wing/ui';
 import { describeAge, describeMoment, describeShortDay } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
+import { formatNumber } from '../format-count.ts';
 
 export type StatusWords = { status: BadgeStatus; words: string };
 export type Fix = { words: string; to: string };
@@ -260,7 +264,7 @@ export const signalKindPlaces: Record<
     slug: 'job',
     icon: 'hiring',
     title: signalKindLabels.job_posted,
-    note: 'Job posts with the titles or words you choose',
+    note: 'From job posts, by title or by words',
     unit: 'job post',
     listUse: 'Swiftwing looks for job posts from the companies in a list.',
     fromNow: 'It counts from now. Earlier job posts stay as they are.',
@@ -286,6 +290,34 @@ export const signalKindPlaces: Record<
 
 export function findKind(slug: string | undefined): SignalKind | undefined {
   return offeredSignalKinds.find((kind) => signalKindPlaces[kind].slug === slug);
+}
+
+function countHaving(count: number) {
+  return `${formatNumber(count)} ${count === 1 ? 'company has' : 'companies have'}`;
+}
+
+function describeWatched({ watched, overLimit }: ReturnType<typeof canBeWatched>) {
+  if (watched === 0) {
+    return 'No company in this list can be watched.';
+  }
+  if (overLimit > 0) {
+    return `The first ${formatNumber(watched)} companies are watched. ${formatNumber(overLimit)} more are not, because one signal watches at most ${formatNumber(maximumWatchedCompanies)}.`;
+  }
+  return watched === 1
+    ? '1 company is watched.'
+    : `${formatNumber(watched)} companies are watched.`;
+}
+
+export function describeWatchedList(kind: SignalKind, list: ListedCompanies) {
+  if (signalPriceMicros[kind] === 0) {
+    return `${countHaving(list.companyCount)} a website to check`;
+  }
+  const { withoutWebsite } = list;
+  const missing =
+    withoutWebsite === 0
+      ? ''
+      : ` ${countHaving(withoutWebsite)} no website address and ${withoutWebsite === 1 ? 'is' : 'are'} not watched.`;
+  return `${describeWatched(canBeWatched(list))}${missing}`;
 }
 
 export function describePrice(kind: SignalKind) {

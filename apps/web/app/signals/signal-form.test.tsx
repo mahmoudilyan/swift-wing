@@ -102,13 +102,14 @@ test('only the kinds that work are offered, each with its price', async () => {
     screen
       .getAllByRole('link')
       .map(({ textContent }) => textContent)
-      .slice(-3),
+      .slice(-4),
   ).toEqual([
     'Visits a pagePricing, a product, or any page you pick1 in use',
     'Sends a formNames the person, by the email they typeNo credits',
+    'Hires for a roleFrom job posts, by title or by words1 credit a job post',
     'Starts or stops using a toolSuch as a rival, or one you work withNo credits',
   ]);
-  expect(document.body.textContent).not.toMatch(/linkedin|news|hiring|promoted|calendly/i);
+  expect(document.body.textContent).not.toMatch(/linkedin|news|promoted|calendly/i);
 });
 
 test('a kind that misses something goes to where that is made', async () => {
@@ -230,6 +231,45 @@ test('a paid signal shows its price and its limit, and saves the limit', async (
   press('Save');
   expect(await screen.findByRole('heading', { name: 'What you track' })).toBeDefined();
   expect(sent).toMatchObject([{ intent: 'save', signal: { creditsPerMonth: 250 } }]);
+});
+
+test('a hiring signal asks for words and where to look, and says who is watched', async () => {
+  const sent = answerWith({ create: { value: { id: writeId(211) } } });
+  await show('/signals/new/job', { options: createOptions({ lists: oneList }) });
+  expect(
+    screen.getByText(
+      '84 companies are watched. 3 companies have no website address and are not watched.',
+    ),
+  ).toBeDefined();
+  expect(screen.getByRole('heading', { name: 'It starts with the next job post' })).toBeDefined();
+  press('Start tracking');
+  expect(await screen.findByText('Enter 1 to 20 job titles or words.')).toBeDefined();
+  expect(sent).toEqual([]);
+
+  const field = screen.getByLabelText('Job titles or words', { selector: 'input' });
+  field.focus();
+  for (const words of ['Head of Sales', 'مدير مبيعات']) {
+    fireEvent.change(field, { target: { value: words } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+  }
+  expect(screen.getByRole('button', { name: 'Remove Head of Sales' })).toBeDefined();
+  expect(screen.getByLabelText('Signal name')).toHaveProperty(
+    'value',
+    'Hires for Head of Sales or 1 more',
+  );
+  press('Start tracking');
+  expect(await screen.findByRole('heading', { name: 'What you track' })).toBeDefined();
+  expect(sent).toMatchObject([
+    {
+      signal: {
+        settings: {
+          ...{ kind: 'job_posted', sheetId: listId, lookIn: 'title' },
+          words: ['Head of Sales', 'مدير مبيعات'],
+        },
+        creditsPerMonth: 100,
+      },
+    },
+  ]);
 });
 
 test('a round has its own price, and a free signal has neither price nor limit', async () => {

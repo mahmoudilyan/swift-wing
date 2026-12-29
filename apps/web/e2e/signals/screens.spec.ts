@@ -1,6 +1,8 @@
 import {
   createFeed,
+  createOptions,
   createTrackedList,
+  customersId,
   emptyFeed,
   freshOptions,
   hiringTracked,
@@ -101,6 +103,23 @@ const screens: Screen[] = [
     shows: 'Read the work email from sent forms',
   },
   { name: 'a tool signal', address: '/signals/new/tool', shows: 'How often would it come in?' },
+  {
+    name: 'a hiring signal',
+    address: '/signals/new/job',
+    shows: '84 companies are watched. 3 companies have no website address and are not watched.',
+  },
+  {
+    name: 'a hiring signal for a long list',
+    address: '/signals/new/job',
+    shows: '240 more are not, because one signal watches at most 1,000.',
+    answers: {
+      'GET /signals/options': {
+        body: createOptions({
+          lists: createOptions().lists.filter(({ id }) => id === customersId),
+        }),
+      },
+    },
+  },
   { name: 'changing a signal', address: `/signals/${signalId}`, shows: '8 companies in 30 days' },
 ];
 

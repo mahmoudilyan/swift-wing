@@ -65,12 +65,12 @@ export function listKindChoices(
   signals: readonly TrackedSignal[],
   filters: readonly TrackedFilter[],
 ) {
-  return signalKinds.filter(
+  const others = signalKinds.filter(
     (kind) =>
-      offeredSignalKinds.includes(kind) ||
-      filters.includes(kind) ||
-      signals.some((signal) => signal.kind === kind),
+      !offeredSignalKinds.includes(kind) &&
+      (filters.includes(kind) || signals.some((signal) => signal.kind === kind)),
   );
+  return [...offeredSignalKinds, ...others];
 }
 
 function foldText(text: string) {

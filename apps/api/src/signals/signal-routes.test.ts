@@ -91,7 +91,6 @@ test('says plainly why a signal cannot be made', async () => {
 });
 
 test.each([
-  { kind: 'job_posted', words: ['Head of sales'], lookIn: 'title' },
   { kind: 'funding_raised', amountFrom: null },
   { kind: 'meeting', change: 'booked' },
 ])('$kind is refused until it is offered', async (rules) => {
@@ -104,6 +103,27 @@ test.each([
   expect(await send('PATCH', `/signals/${id}`, signal)).toMatchObject(refused);
   expect(await send('POST', '/signals/preview', signal)).toMatchObject(refused);
   expect((await readTracked()).signals).toHaveLength(1);
+});
+
+test('a hiring signal is made with its words, its list and its limit', async () => {
+  const { create, describe, listId, readTracked, send } = await openWorkspace();
+  const settings = {
+    kind: 'job_posted',
+    sheetId: listId,
+    words: ['Head of sales'],
+    lookIn: 'post',
+  };
+  expect((await create({ settings: { ...settings, words: [] } })).status).toBe(400);
+  expect((await create({ settings: { ...settings, words: ['--'] } })).status).toBe(400);
+  expect((await create({ settings })).status).toBe(201);
+  expect((await readTracked()).signals).toMatchObject([
+    {
+      ...{ kind: 'job_posted', settings, creditsPerMonth: 100, creditMicros: 0 },
+      check: { state: 'watching', checkedAt: null },
+    },
+  ]);
+  const preview = await send('POST', '/signals/preview', describe({ settings }));
+  expect(preview).toMatchObject({ status: 200, body: { companyCount: 0 } });
 });
 
 test('a repeated request makes one signal', async () => {
