@@ -78,6 +78,11 @@ function isOtherSum(amounts: readonly number[], amount: number | null) {
   return amounts.length > 0 && amount !== null && !fitsAmount(amounts, amount);
 }
 
+function areOtherSums(left: readonly number[], right: readonly number[]) {
+  const agrees = left.some((amount) => fitsAmount(right, amount));
+  return left.length > 0 && right.length > 0 && !agrees;
+}
+
 function dateRound(story: StoryFacts, event: FundingEvent, at: Date): DatedRound[] {
   const { amounts, firstPublishedAt } = story;
   const { amount, foundAt, happenedOn } = event;
@@ -121,10 +126,9 @@ export function findStory<Story extends StoryFacts>(
       countDays(lastPublishedAt, publishedAt),
     );
     const isSameSum = story.amounts.some((amount) => fitsAmount(amounts, amount));
-    const isOther = story.amounts.length > 0 && amounts.length > 0 && !isSameSum;
     const isFirstSum = story.amounts.length === 0 && amounts.length > 0;
     const fits =
-      !isOther &&
+      !areOtherSums(story.amounts, amounts) &&
       Math.abs(countDays(firstPublishedAt, publishedAt)) <= storyLastsDays &&
       (!isFirstSum || distance <= amountFollowsDays);
     return fits ? [{ story, isSameSum, distance }] : [];
@@ -135,6 +139,20 @@ export function findStory<Story extends StoryFacts>(
       (left, right) =>
         Number(right.isSameSum) - Number(left.isSameSum) || left.distance - right.distance,
     )[0]?.story;
+}
+
+export function findFirstNews(
+  stories: readonly StoryFacts[],
+  { amounts, firstPublishedAt }: StoryFacts,
+  amount: number | null,
+): Date {
+  const known = amount === null ? amounts : [...amounts, amount];
+  const earlier = stories.filter((other) => {
+    const daysBefore = countDays(other.firstPublishedAt, firstPublishedAt);
+    return daysBefore >= 0 && daysBefore <= storyLastsDays && !areOtherSums(other.amounts, known);
+  });
+  const moments = earlier.map((other) => other.firstPublishedAt.getTime());
+  return new Date(Math.min(firstPublishedAt.getTime(), ...moments));
 }
 
 function isSameRound(left: RoundFacts, right: RoundFacts) {

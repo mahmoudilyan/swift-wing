@@ -1,4 +1,4 @@
-import { findSameRound } from '@swift-wing/shared';
+import { findFirstNews, findSameRound } from '@swift-wing/shared';
 import type { DatedRound } from '@swift-wing/shared';
 import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
@@ -117,7 +117,7 @@ async function saveRound(
   transaction: Transaction,
   { at, round, story }: { at: Date; round: DatedRound; story: Story },
 ) {
-  const { domain, firstPublishedAt, link } = story;
+  const { domain, link } = story;
   const saved = await transaction
     .select()
     .from(fundingRounds)
@@ -129,12 +129,17 @@ async function saveRound(
   if (same !== undefined) {
     return same.roundId;
   }
+  const stories = await transaction
+    .select()
+    .from(fundingStories)
+    .where(and(eq(fundingStories.domain, domain), isNull(fundingStories.roundId)));
+  const publishedAt = findFirstNews(stories, story, round.amount);
   const [added] = await transaction
     .insert(fundingRounds)
     .values({
       ...{ domain, sourceId: round.id, round: round.round, amountDollars: round.amount },
       ...{ happenedOn: round.happenedOn, investors: round.investors, link: round.link ?? link },
-      ...{ publishedAt: firstPublishedAt, confirmedAt: at },
+      ...{ publishedAt, confirmedAt: at },
     })
     .returning({ id: fundingRounds.id });
   return added?.id ?? null;

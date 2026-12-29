@@ -54,15 +54,11 @@ export function createCheckFundingNews(context: JobSourceContext): Job {
     }
     const days = countDays(searchedAt, now());
     const country = chooseNewsCountry(domain, countries);
-    const replies = await Promise.all(
-      [null, ...(country === null ? [] : [country])].map((arabicEdition) =>
-        searchNews({ names, days, arabicEdition }),
-      ),
-    );
     const earliest = inTime(-days * dayMs);
     const latest = inTime(hourMs);
     const articles: StoryArticle[] = [];
-    for (const reply of replies) {
+    for (const arabicEdition of country === null ? [null] : [null, country]) {
+      const reply = await searchNews({ names, days, arabicEdition });
       if (reply.status !== 'answered') {
         const isOver = reply.status === 'limit_reached';
         return { retryAt: isOver ? findNextDay(now()) : inTime(reply.retryAfterMs) };

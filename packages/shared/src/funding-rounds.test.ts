@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   confirmRound,
+  findFirstNews,
   findSameRound,
   findStory,
   nameRound,
@@ -74,6 +75,18 @@ test('articles about one round are one story', () => {
   expect(findStory([bare], article('2026-12-10', [40_000_000]))).toBe(bare);
   expect(findStory([bare], article('2026-12-28', [40_000_000]))).toBeUndefined();
   expect(findStory([bare, story], article('2026-12-08', [40_000_000]))).toBe(story);
+});
+
+test.each([
+  ['without an amount, weeks earlier', '2026-11-20', [], '2026-11-20'],
+  ['about the same amount', '2026-12-01', [40_100_000], '2026-12-01'],
+  ['about another amount', '2026-12-01', [15_000_000], '2026-12-07'],
+  ['over 30 days earlier', '2026-11-01', [], '2026-12-07'],
+  ['that came later', '2026-12-20', [], '2026-12-07'],
+])('the first news of a round, beside a story %s', (_, date, amounts, first) => {
+  const other = { firstPublishedAt: day(date), lastPublishedAt: day(date), amounts };
+  expect(findFirstNews([other, story], story, 40_000_000)).toEqual(day(first));
+  expect(findFirstNews([other, story], story, null)).toEqual(day(first));
 });
 
 test('two entries of one round are the same round', () => {

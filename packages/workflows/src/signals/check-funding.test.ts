@@ -77,8 +77,34 @@ test('looks in the Arabic news too for a company in an Arab country', async () =
     { country: 'us', lang: 'en' },
     { country: 'sa', lang: 'ar' },
   ]);
-  expect(readQueries(worker)[1]).toContain('"تمارا"');
+  expect(readQueries(worker)[1]).toContain('("تمارا" OR "tamara")');
   expect(await listHits()).toMatchObject([{ facts: { round: 'Series B' } }]);
+});
+
+test('does not pay for the Arabic news when the English news failed', async () => {
+  const domain = 'half.example';
+  const worker = openFundingWorker(database);
+  await worker.watch({ companies: [{ domain, country: 'Saudi Arabia' }] });
+  worker.treg.script(newsSearch, [{ kind: 'provider', status: 500, body: {}, costMicros: 0 }]);
+  await worker.searchAfter(minuteMs);
+  expect(worker.questions(newsSearch)).toMatchObject([{ lang: 'en' }]);
+  await worker.searchAfter(2 * hourMs);
+  expect(worker.questions(newsSearch).map(({ lang }) => lang)).toEqual(['en', 'en', 'ar']);
+});
+
+test('finds the news of a company that the list calls by its legal name', async () => {
+  const domain = 'ziina.example';
+  const worker = openFundingWorker(database);
+  const listHits = await worker.watch({
+    companies: [{ domain, name: 'Ziina Payment Services (Dubai) FZ-LLC' }],
+  });
+  worker.answerNews(
+    worker.news(hourMs, "UAE's Ziina raises $25 million in Series B funding round"),
+  );
+  worker.answerRounds(domain, { happenedAfter: hourMs });
+  await worker.checkAfter(2 * hourMs);
+  expect(readQueries(worker)[0]).toContain('("Ziina Payment Services" OR "ziina")');
+  expect(await listHits()).toHaveLength(1);
 });
 
 test('news alone is no signal, and the second source is asked once more after three days', async () => {
@@ -120,6 +146,23 @@ test('never asks about news from before the signal was on', async () => {
   worker.answerNews(worker.news(2 * dayMs, 'Sarwa raised $25 million, here is why it matters'));
   await worker.checkAfter(8 * dayMs);
   expect(worker.questions(roundSearch)).toEqual([]);
+  expect(await listHits()).toEqual([]);
+});
+
+test('a late article with the amount does not make an old round new', async () => {
+  const domain = 'late.example';
+  const worker = openFundingWorker(database);
+  const listHits = await worker.watch({ companies: [{ domain }] });
+  const first = -5 * dayMs;
+  worker.answerNews(worker.news(first, 'Sarwa raises Series B funding round led by Mubadala'));
+  await worker.checkAfter(hourMs);
+  expect(worker.questions(roundSearch)).toEqual([]);
+
+  worker.answerNews(worker.news(5 * dayMs, headline));
+  worker.answerRounds(domain, { happenedAfter: first });
+  await worker.checkAfter(8 * dayMs);
+  await worker.confirmAfter(12 * dayMs);
+  expect(worker.questions(roundSearch)).toHaveLength(1);
   expect(await listHits()).toEqual([]);
 });
 

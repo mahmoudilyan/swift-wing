@@ -7,6 +7,11 @@ const companyForms = new Set(
     ' ',
   ),
 );
+const gulfCompanyForms = new Set(
+  'bsc bscc cjsc dmcc est fz fzc fzco fze fzllc jsc ksc kscc llp opc pjsc pllc psc pte pvt qpsc qsc sae sal sao saoc saog spc wll'.split(
+    ' ',
+  ),
+);
 const largestCompanySize = 2_147_483_647;
 const longestEmail = 254;
 const emailSchema = z.email().max(longestEmail);
@@ -32,9 +37,14 @@ export function foldCompany(value: string) {
   return words.join(' ');
 }
 
+function isCompanyForm(word: string) {
+  const form = foldText(word).replaceAll(' ', '');
+  return companyForms.has(form) || gulfCompanyForms.has(form);
+}
+
 export function withoutCompanyForm(value: string) {
   const words = value.trim().split(/\s+/);
-  while (words.length > 1 && companyForms.has(foldText(words.at(-1) ?? ''))) {
+  while (words.length > 1 && isCompanyForm(words.at(-1) ?? '')) {
     words.pop();
   }
   return words.join(' ');

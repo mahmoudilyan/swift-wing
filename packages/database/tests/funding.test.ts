@@ -209,6 +209,26 @@ test('two stories about one round make one signal', async () => {
   expect(await listHits(signalId)).toHaveLength(1);
 });
 
+test('a round whose first news came before the signal was on makes no signal', async () => {
+  const early = await watch(null, { enabledSince: after(-20 * dayMs) });
+  const late = await watch(null, { enabledSince: after(2 * dayMs) });
+  await readNews(
+    after(10 * dayMs),
+    [early, late],
+    [
+      { at: after(dayMs), title: 'Sarwa closes Series B' },
+      { at: after(9 * dayMs), amounts: [25_000_000] },
+    ],
+  );
+  expect(await database.$count(fundingStories)).toBe(2);
+  const { claimId, stories } = await claimStories(after(10 * dayMs), [late]);
+  const place = { claimId, storyId: takeFirst(stories).id, at: after(10 * dayMs) };
+  await saveStoryAnswer(database, { ...place, round: seriesB, nextAskAt: null });
+  expect(await deliverAll(after(10 * dayMs))).toBe(1);
+  expect(await listHits(early)).toMatchObject([{ happenedAt: after(dayMs) }]);
+  expect(await listHits(late)).toEqual([]);
+});
+
 test('one search and one question serve all workspaces, each by its own rules', async () => {
   const any = await watch();
   const small = await watch(10_000_000);
@@ -297,6 +317,16 @@ test('gives each company to one worker with the names the lists use', async () =
   const news = { claimId, domain, at, articles: [], nextCheckAt: after(weekMs) };
   expect(await saveFundingNews(database, news)).toBe(false);
   expect((await claim(after(dayMs), [])).companies).toEqual([]);
+});
+
+test('gives the usual name of each workspace before the other names of anybody', async () => {
+  const name = (company: string) => ({ ...sarwa, company });
+  const wrong = ['Wrong One', 'Wrong One', 'Wrong One', 'Wrong Two', 'Wrong Two'].map(name);
+  const first = await watch(null, { leads: wrong });
+  const second = await watch(null, { leads: [name('Sarwa')] });
+  expect((await claim(start, [first, second])).companies).toMatchObject([
+    { names: ['Wrong One', 'Sarwa', 'Wrong Two'] },
+  ]);
 });
 
 test('says which signals watch a company', async () => {

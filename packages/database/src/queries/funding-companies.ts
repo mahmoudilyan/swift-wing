@@ -3,15 +3,16 @@ import {
   and,
   asc,
   count,
-  countDistinct,
   desc,
   eq,
   inArray,
   isNotNull,
   isNull,
   lte,
+  min,
   or,
   sql,
+  sum,
 } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
@@ -65,8 +66,17 @@ async function createWordReader(
     .from(sheets)
     .innerJoin(trackedSignals, eq(trackedSignals.workspaceId, sheets.workspaceId))
     .where(and(isOneOf(trackedSignals.id, signalIds), isNull(sheets.deletedAt)));
-  const rows = await transaction
-    .select({ domain: leads.companyDomain, word })
+  const uses = count();
+  const used = transaction
+    .select({
+      domain: leads.companyDomain,
+      word: sql<string>`${word}`.as('word'),
+      uses: uses.as('uses'),
+      place:
+        sql<number>`row_number() over (partition by ${leads.workspaceId}, ${leads.companyDomain} order by ${uses} desc, ${word})`.as(
+          'place',
+        ),
+    })
     .from(leads)
     .where(
       and(
@@ -75,10 +85,14 @@ async function createWordReader(
         sql`trim(${word}) <> ''`,
       ),
     )
-    .groupBy(leads.companyDomain, word)
-    .orderBy(desc(countDistinct(leads.workspaceId)), desc(count()), asc(word));
-  return (domain: string) =>
-    rows.flatMap((row) => (row.domain === domain && row.word !== null ? [row.word] : []));
+    .groupBy(leads.workspaceId, leads.companyDomain, word)
+    .as('used');
+  const rows = await transaction
+    .select({ domain: used.domain, word: used.word })
+    .from(used)
+    .groupBy(used.domain, used.word)
+    .orderBy(asc(min(used.place)), desc(count()), desc(sum(used.uses)), asc(used.word));
+  return (domain: string) => rows.flatMap((row) => (row.domain === domain ? [row.word] : []));
 }
 
 export function claimFundingCompanies(

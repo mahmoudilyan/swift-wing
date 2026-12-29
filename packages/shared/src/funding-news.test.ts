@@ -25,6 +25,24 @@ test.each([
 });
 
 test.each([
+  [
+    'sarwa.co',
+    'Sarwa Digital Wealth (Capital) Limited',
+    'UAE fintech Sarwa secures $40m in Series C funding round',
+  ],
+  [
+    'tamara.co',
+    'Tamara | تمارا',
+    'Tamara secures USD 400 million in financing from MUFG, Standard Chartered',
+  ],
+  ['tamara.co', 'Tamara | تمارا', 'تمارا تحصل على تمويل بقيمة 400 مليون دولار'],
+  ['ziina.com', 'Ziina Payment LLC', "UAE's Ziina raises $52 million in Series B funding round"],
+  ['careem.com', 'Careem Networks FZ-LLC', 'Careem raises $200 million in funding'],
+])('finds the news of %s, which the list calls %s: %s', (domain, name, title) => {
+  expect(isFundingHeadline(title, chooseCompanyNames(domain, [name]))).toBe(true);
+});
+
+test.each([
   ['Careem', 'Careem - 2026 Funding Rounds & List of Investors'],
   ['Rain', 'Heavy rain raises flood risk in western Oregon'],
   ['talabat', 'talabat raises 2026 outlook again'],
@@ -48,15 +66,41 @@ test('leaves out the publisher that Google puts behind a headline', () => {
   expect(withoutPublisher('Sarwa raises $40m', 'Zawya')).toBe('Sarwa raises $40m');
 });
 
-test('looks for a company by its names in the lists, or else by its address', () => {
+test('looks for a company by its names in the lists and by its address', () => {
   expect(chooseCompanyNames('sarwa.co', ['Sarwa LLC', 'sarwa', 'سروة', 'Other'])).toEqual([
     'Sarwa',
     'سروة',
+    'Other',
   ]);
-  expect(chooseCompanyNames('sarwa.co', ['شركة سروة'])).toEqual(['سروة']);
+  expect(chooseCompanyNames('sarwa.co', ['شركة سروة'])).toEqual(['سروة', 'sarwa']);
   expect(chooseCompanyNames('sarwa.com.sa', ['', 'sarwa.com.sa', '"'])).toEqual(['sarwa']);
   expect(chooseCompanyNames('rose.zid.store', [])).toEqual([]);
-  expect(chooseCompanyNames('sarwa.co', ['Sarwa" OR "Ziina'])).toEqual(['Sarwa OR Ziina']);
+  expect(chooseCompanyNames('sarwa.co', ['Sarwa" OR "Ziina'])).toEqual(['Sarwa OR Ziina', 'sarwa']);
+});
+
+test('never drops the name of the address, however many names the lists use', () => {
+  const listed = Array.from({ length: 20 }, (_, index) => `Wrong ${String(index)}`);
+  const names = chooseCompanyNames('sarwa.co', listed);
+  expect(names).toHaveLength(6);
+  expect(names.at(-1)).toBe('sarwa');
+});
+
+test.each([
+  ['Sarwa Digital Wealth (Capital) Limited', ['Sarwa Digital Wealth']],
+  ['Tamara | تمارا', ['Tamara', 'تمارا']],
+  ['Tamara/تمارا', ['Tamara', 'تمارا']],
+  ['تمارا Tamara', ['Tamara', 'تمارا']],
+  ['شركة تمارا (Tamara) LLC', ['تمارا', 'Tamara']],
+  ['Noor - Riyadh', ['Noor']],
+  ['Al-Noor Foods', ['Al-Noor Foods']],
+  ['Maersk A/S', ['Maersk']],
+  ['مطعم 2030', ['مطعم 2030']],
+  ['Careem Networks FZ-LLC', ['Careem Networks']],
+  ['Noor Trading W.L.L.', ['Noor Trading']],
+  ['Noor FZCO', ['Noor']],
+  ['Noor Co., Ltd.', ['Noor']],
+])('reads the names in %s', (listed, names) => {
+  expect(chooseCompanyNames('x.y.example', [listed])).toEqual(names);
 });
 
 test('news in Arabic is for companies in Arab countries', () => {

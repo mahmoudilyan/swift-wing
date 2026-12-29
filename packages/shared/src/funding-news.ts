@@ -3,7 +3,7 @@ import { findMoney } from './money-in-text.ts';
 
 export type NewsArticle = { title: string; publisher: string; link: string; publishedAt: Date };
 
-const mostNames = 2;
+const mostListedNames = 5;
 const longestName = 80;
 const money = '¤';
 const hyphen = '‿';
@@ -148,8 +148,30 @@ export function withoutPublisher(title: string, publisher: string) {
 }
 
 function cleanName(name: string) {
-  const words = name.replaceAll(/["“”«»()\p{Cc}\p{Bidi_Control}]+/gu, ' ').replaceAll(/\s+/g, ' ');
-  return withoutCompanyForm(words.trim().replace(/^(?:شركة|مؤسسة|مجموعة) /u, ''));
+  const words = name.replaceAll(/\s+/g, ' ').trim();
+  return withoutCompanyForm(words.replace(/^(?:شركة|مؤسسة|مجموعة) /u, ''));
+}
+
+function isArabic(text: string) {
+  return /\p{Script=Arabic}/u.test(text);
+}
+
+function splitScripts(name: string) {
+  const words = name.split(' ');
+  const others = words.filter((word) => !isArabic(word)).join(' ');
+  return isArabic(name) && /\p{L}/u.test(others)
+    ? [others, words.filter(isArabic).join(' ')]
+    : [name];
+}
+
+function listNames(listed: string) {
+  const names = listed
+    .replaceAll(/["“”«»\p{Cc}\p{Bidi_Control}]+/gu, ' ')
+    .split(/[|｜()]|\s[-–—]\s|(?<=\p{L}{2} ?)\/(?= ?\p{L}{2})/u)
+    .flatMap((part) => splitScripts(cleanName(part)))
+    .filter((name) => name !== '');
+  const [first = ''] = names;
+  return [first, ...names.filter((name) => isArabic(name) !== isArabic(first)).slice(0, 1)];
 }
 
 function nameByAddress(domain: string) {
@@ -162,13 +184,15 @@ function nameByAddress(domain: string) {
 
 export function chooseCompanyNames(domain: string, listed: readonly string[]): string[] {
   const seen = new Set(['', foldText(domain)]);
-  const names = listed.map(cleanName).filter((name) => {
+  const isNew = (name: string) => {
     const folded = foldText(name);
-    const isNew = !seen.has(folded) && name.length <= longestName;
+    const isUnseen = !seen.has(folded) && name.length <= longestName;
     seen.add(folded);
-    return isNew;
-  });
-  return names.length === 0 ? nameByAddress(domain) : names.slice(0, mostNames);
+    return isUnseen;
+  };
+  const names = listed.flatMap(listNames).filter(isNew).slice(0, mostListedNames);
+  const known = new Set(names.map(foldText));
+  return [...names, ...nameByAddress(domain).filter((name) => !known.has(foldText(name)))];
 }
 
 export function chooseNewsCountry(domain: string, listed: readonly string[]): string | null {
