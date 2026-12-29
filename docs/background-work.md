@@ -102,7 +102,7 @@ Postgres decides everything. Temporal only decides when to look again, so a lost
 
 ## Signals
 
-A signal watches for one thing, such as a company that views the pricing page, and starts a workflow when it happens. The area `signals` runs four jobs every minute, and cleans up once a day. `checkJobPosts` and `checkCareersPages` run only with a data source and are explained under [Hiring](#hiring).
+A signal watches for one thing, such as a company that views the pricing page, and starts a workflow when it happens. The area `signals` runs six jobs every minute, and cleans up once a day. Four of them run only with a data source: `checkJobPosts` and `checkCareersPages` are explained under [Hiring](#hiring), `checkFundingNews` and `confirmFunding` under [Funding](#funding).
 
 - `recordVisits` turns finished visits into signals. A visit is finished after 5 quiet minutes, or after 30 minutes at most. Storing a visit never waits for this job.
 - `checkWebsites` reads the home pages of the companies in watched lists, each at most once every 7 days, 5 at a time and in the shared pace of the platform. The first check of a website only sets the starting point. A tool counts as gone after two checks without it, at least 2 days apart, and a page that could not be read, broke off or asked to slow down never counts.
@@ -110,7 +110,7 @@ A signal watches for one thing, such as a company that views the pricing page, a
 - `recordHit` is the only way to save that a signal happened. It locks the signal, then the list, and saves the lead, the signal and the event together. Running a job again, or in two workers at once, changes nothing.
 - A company that is held back is saved with the reason, and starts nothing.
 - What happened after a signal is always read from its workflow, never copied. Marking a signal as wrong cancels the steps that have not run yet. Lookups that already ran stay paid.
-- Signals that happened are deleted after 365 days, website checks nobody watches after 30, and changes of tools after 90. Careers pages nobody watches are deleted 30 days after they were due, and job titles 90 days after they were last seen.
+- Signals that happened are deleted after 365 days, website checks nobody watches after 30, and changes of tools after 90. Careers pages nobody watches are deleted 30 days after they were due, and job titles 90 days after they were last seen. Companies that nobody watches for rounds are deleted 30 days after their next search was due, with their news and rounds. All news and rounds are deleted after 120 days.
 
 ### What a signal costs
 
@@ -186,3 +186,20 @@ Some posts are never read. This is on purpose, and these are the cases:
 - The first look only sets the starting point. A title counts once, when it is new since the look before, and only for signals that were on at that look. Its date is the day it was first seen, and the page gives no place.
 - A look is a new starting point when the last good one is more than 30 days old. The same goes when all titles changed at once and at least 3 are gone or more than 3 are new, because then the website was probably rebuilt.
 - Only the title is compared, also for a signal that looks in the text. The form says so.
+
+### Funding
+
+`checkFundingNews` looks for headlines, and `confirmFunding` asks a second source whether they are true. News alone never makes a signal. `funding-source-activities.ts` asks both sources through treg: Google News through Crawl4AI, and the financing events of PredictLeads.
+
+- `funding_companies`, `funding_stories` and `funding_rounds` hold everything once for all workspaces. Each company is searched once a week, however many signals watch it.
+- The search uses the names the watching workspaces give the company in their lists, at most the two most common ones, or the first part of its website address when there is none. It asks the English news, and also the Arabic news when the company is in an Arab country by its lists or its address.
+- The first search looks back 30 days, so that an old round is known as old. A later one looks back 8 days, or longer after a pause, and at most 30.
+- `isFundingHeadline` in `packages/shared` decides whether a headline says that this company raised money. It is strict on purpose. A company that invests in another, a fund, a rumour or a company with a similar name does not count.
+- Articles within 30 days that name about the same amount, or none, are one story. Another amount is another story.
+- `confirmFunding` asks the second source once for a story, and once more after 3 days when it does not know the round yet. It then gives up. A question that failed for free is repeated after an hour.
+- It does not ask when no signal could take the round, because every signal that watches the company was switched on after the news, wants a larger amount, is at a limit, or lets the company rest. It looks again the next day, until the news is 30 days old.
+- `confirmRound` accepts a round only for the same website address, with a date in the last 90 days that fits the news: at most 30 days before the first article and 14 days after it. When both amounts are known, they may differ by at most 10%. A round without a date counts only when the source found it on the day of the news or later and the amount is the same. It gets the date of the news.
+- One round makes one signal for each tracked signal, also when two stories tell of it. The key is the company and the ID of the round at the source. The time of the signal is that of the first article, so news from before the signal was switched on never counts.
+- Amounts in the Gulf currencies and the Jordanian dinar are converted at their fixed rates. An amount in any other currency is treated as not known in the headline. The amount people see always comes from the second source, in US dollars. A signal "from an amount up" leaves out rounds without a known amount.
+- A search in the news costs us $0.00014 when it finds anything, and nothing otherwise. A question to the second source costs $0.04, also when it knows nothing. Both count against `SIGNAL_DAILY_LIMIT_MICROS`, and at the limit both go on the next day. The customer pays only the 10 credits of a signal that arrives.
+- In the sample mode, each sample company raises money about every 200 days.

@@ -253,21 +253,22 @@ Under Settings, Website script, a workspace gets a line of code for its own webs
 
 ## Signals
 
-A signal watches for one thing and starts actions when it happens: a company views a page, somebody sends a form, a company in a list publishes a job post, or it starts or stops using a tool. The actions are the steps of a workflow, so what they need is under [What works without other services](#what-works-without-other-services).
+A signal watches for one thing and starts actions when it happens: a company views a page, somebody sends a form, a company in a list publishes a job post, raises money, or starts or stops using a tool. The actions are the steps of a workflow, so what they need is under [What works without other services](#what-works-without-other-services).
 
 | Signal                       | Needs                                                                                      |
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
 | Views a page, sends a form   | The [website script](#website-script) on the website of the workspace                      |
 | Starts or stops using a tool | A list with company domains. The worker reads each website once every 7 days, without treg |
 | Hires for a role             | A list with company domains, and `TREG_TOKEN` or the sample mode                           |
+| Raises money                 | A list with company domains, and `TREG_TOKEN` or the sample mode                           |
 
 - A visit names a company only after somebody gave a work email, in a form or by signing in. All other visits are counted without a name. Swiftwing never guesses a company from an internet address.
 - A finished visit becomes a signal about 5 minutes after its last page.
 - A company acts at most once in the rest time of the signal, 7 days unless changed, and a signal acts at most 50 times a day unless changed. Everything else is shown as held back, with the reason, and starts nothing.
 - Signals are kept for 365 days, also after the website was removed.
-- A job post costs 1 credit, paid only when the signal arrives. Each paid signal has a limit of credits a month, 100 unless changed. The other signals cost no credits.
-- A signal for hiring watches at most 1,000 companies of its list, and only those with a website address. The page says how many that are. New posts are looked for once a day.
-- The treg account pays $0.00175 for each job post it returns, also for those that start nothing, and nothing when there are none. For a company the job source does not know, the worker reads its careers page once a week and pays up to $0.002 only when it finds no jobs there itself. `SIGNAL_DAILY_LIMIT_MICROS` limits both.
+- A job post costs 1 credit and a round 10, paid only when the signal arrives. Each paid signal has a limit of credits a month, 100 unless changed. The other signals cost no credits.
+- A signal for hiring or for rounds watches at most 1,000 companies of its list, and only those with a website address. The page says how many that are. New posts are looked for once a day, and rounds in the news once a week. A round counts only when a second source confirms it.
+- The treg account pays $0.00175 for each job post it returns, also for those that start nothing, and nothing when there are none. For a company the job source does not know, the worker reads its careers page once a week and pays up to $0.002 only when it finds no jobs there itself. For rounds it pays $0.00014 for each company with news, once a week, twice for a company in an Arab country, and $0.04 for each story it asks the second source about, at most two times. `SIGNAL_DAILY_LIMIT_MICROS` limits all of these.
 
 [Background work](docs/background-work.md) explains the rules in detail, and [Company lists and signals](docs/superpowers/specs/company-lists-and-signals-design.md) lists what has to work.
 
