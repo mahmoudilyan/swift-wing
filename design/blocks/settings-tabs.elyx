@@ -4,7 +4,7 @@ import "design/components/type.elyx" as styles
 import "design/components/segmented.elyx" as tabs
 
 // The pages of settings, under the title line. This base is on Workspace.
-@variants(planTabs, accountTabs)
+@variants(planTabs, accountTabs, scriptTabs)
 export settingsTabs = frame {
   left: 0px,
   top: 0px,
@@ -14,7 +14,7 @@ export settingsTabs = frame {
   fill: colors.color.paper,
   border: {color: colors.color.rule-soft, sides: .bottom},
   padding: [0px, lengths.space.l],
-  children: [workspaceTab, planTab, accountsTab],
+  children: [workspaceTab, planTab, accountsTab, scriptTab],
 
   workspaceTab = frame : tabs.currentTab {}
 
@@ -26,7 +26,13 @@ export settingsTabs = frame {
 
   accountsTab = frame : tabs.tab {
     tabLabel {
-      contents: "Connected accounts"
+      contents: "Integrations"
+    }
+  }
+
+  scriptTab = frame : tabs.tab {
+    tabLabel {
+      contents: "Website script"
     }
   }
 }
@@ -84,4 +90,15 @@ export settingPart = frame {
     width: 480px,
     layout: {stack: {direction: .column, item-gap: lengths.space.l}}
   }
+}
+
+export scriptTabs = frame : settingsTabs {
+  left: 0px,
+  top: 500px,
+
+  @with-variant(tabs.currentTab)
+  scriptTab {}
+
+  @with-variant(tabs.tab)
+  workspaceTab {}
 }

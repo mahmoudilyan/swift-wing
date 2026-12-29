@@ -5,9 +5,17 @@ import "design/components/checkbox.elyx" as checkboxes
 import "design/components/toolbar-button.elyx" as buttons
 import "design/components/meter.elyx" as meters
 import "design/assets/logos/linkedin.svg" as linkedinLogo
+import "design/components/status-badge.elyx" as badges
 
 // Another product Swiftwing can be connected to, with what it does here and its action on the right.
-@variants(platformChoice)
+@variants(
+  platformChoice,
+  connectedPlatformRow,
+  connectingPlatformRow,
+  signedOutPlatformRow,
+  refusedPlatformRow,
+  lockedPlatformRow
+)
 export platformRow = frame {
   left: 0px,
   top: 0px,
@@ -101,6 +109,161 @@ export matchBar = frame {
     meterFill {
       width: 76%,
       height: 8px
+    }
+  }
+}
+
+// Connected and working. Pressing the line opens what uses it.
+@variants(hoverPlatformRow, focusPlatformRow, selectedPlatformRow)
+export connectedPlatformRow = frame : platformRow {
+  left: 640px,
+  top: 0px,
+  overrides: [insert(platformState, after = platformRow.platformBody)],
+
+  platformAction {
+    display: .none
+  }
+
+  platformBody {
+    platformNames {
+      platformNote {
+        contents: "Kestrel Robotics EMEA. Used by 3 audiences"
+      }
+    }
+  }
+
+  platformState = frame : badges.statusBadge {
+    badgeLabel {
+      fill[0].color: colors.color.ink-soft,
+      contents: "Connected"
+    }
+  }
+}
+
+// The pointer is over a connected one.
+export hoverPlatformRow = frame : connectedPlatformRow {
+  left: 640px,
+  top: 100px,
+  border[1].color: colors.state.hover,
+  border[1].position: .outside,
+  border[1].sides: [.left, .right],
+  border[1].width: 8px,
+  fill[0].color: colors.state.hover
+}
+
+// Reached with the keyboard. Enter opens it.
+export focusPlatformRow = frame : connectedPlatformRow {
+  left: 640px,
+  top: 200px,
+  border[1].color: colors.color.paper,
+  border[1].position: .outside,
+  border[1].width: 4px,
+  fill[0].color: colors.color.paper,
+  shadow[0].drop-shadow.blur-radius: 0px,
+  shadow[0].drop-shadow.color: colors.state.focus,
+  shadow[0].drop-shadow.offset: [0px, 0px],
+  shadow[0].drop-shadow.spread: 6px
+}
+
+// Its details are open on the right.
+export selectedPlatformRow = frame : connectedPlatformRow {
+  left: 640px,
+  top: 300px,
+  border[1].color: colors.state.selected,
+  border[1].position: .outside,
+  border[1].sides: [.left, .right],
+  border[1].width: 8px,
+  fill[0].color: colors.state.selected
+}
+
+// Somebody is signing in to it in another window.
+export connectingPlatformRow = frame : platformRow {
+  left: 1280px,
+  top: 0px,
+
+  @with-variant(buttons.busyToolbarButton)
+  platformAction {
+    buttonLabel {
+      contents: "Waiting"
+    }
+
+    buttonIcon {
+      display: .visible
+    }
+  }
+
+  platformBody {
+    platformNames {
+      platformNote {
+        contents: "Finish signing in, in the other window"
+      }
+    }
+  }
+}
+
+// It worked before, and has signed Swiftwing out since.
+export signedOutPlatformRow = frame : platformRow {
+  left: 1280px,
+  top: 100px,
+
+  platformBody {
+    platformNames {
+      platformNote {
+        fill[0].color: colors.status.failed,
+        contents: "Signed out on 23 December"
+      }
+    }
+  }
+
+  platformAction {
+    buttonLabel {
+      contents: "Sign in again"
+    }
+  }
+}
+
+// Signing in ended without a connection. The note says why.
+export refusedPlatformRow = frame : platformRow {
+  left: 1280px,
+  top: 200px,
+
+  platformBody {
+    platformNames {
+      platformNote {
+        fill[0].color: colors.status.failed,
+        contents: "Not connected. You need to be an admin there"
+      }
+    }
+  }
+
+  platformAction {
+    buttonLabel {
+      contents: "Try again"
+    }
+  }
+}
+
+// Only an owner of the workspace can connect it.
+export lockedPlatformRow = frame : platformRow {
+  left: 1280px,
+  top: 300px,
+
+  @with-variant(buttons.disabledToolbarButton)
+  platformAction {}
+
+  platformBody {
+    platformNames {
+      platformName {
+        fill[0].color: colors.state.disabled
+      }
+
+      platformNote {
+        contents: "Ask an owner to connect it"
+      }
+    }
+
+    platformLogo {
+      fill[0].color: colors.state.disabled
     }
   }
 }

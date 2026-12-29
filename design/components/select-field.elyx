@@ -2,8 +2,17 @@ import "design/tokens/colors.elyx" as colors
 import "design/tokens/lengths.elyx" as lengths
 import "design/components/type.elyx" as styles
 import "design/assets/icons/chevron-down.svg" as chevronIcon
+import "design/assets/icons/chevron-up.svg" as openIcon
 
-@variants(nightSelectField)
+@variants(
+  nightSelectField,
+  hoverSelectField,
+  focusSelectField,
+  openSelectField,
+  emptySelectField,
+  errorSelectField,
+  disabledSelectField
+)
 export selectField = frame {
   left: 0px,
   top: 0px,
@@ -49,5 +58,70 @@ export nightSelectField = frame : selectField {
 
   menuIcon {
     fill[0].color: colors.color.on-night-soft
+  }
+}
+
+// The pointer is over it.
+export hoverSelectField = frame : selectField {
+  left: 260px,
+  top: 0px,
+  border[0].color: colors.color.ink-soft
+}
+
+// Reached with the keyboard.
+export focusSelectField = frame : selectField {
+  left: 520px,
+  top: 0px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}
+
+// Its menu is open under it.
+export openSelectField = frame : selectField {
+  left: 780px,
+  top: 0px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px,
+
+  menuIcon {
+    fill[0].color: colors.color.ink,
+    contents: openIcon
+  }
+}
+
+// Nothing picked yet.
+export emptySelectField = frame : selectField {
+  left: 260px,
+  top: 64px,
+
+  selectedValue {
+    fill[0].color: colors.color.ink-soft,
+    contents: "Choose a list"
+  }
+}
+
+// What was picked is gone, or can't be used.
+export errorSelectField = frame : selectField {
+  left: 520px,
+  top: 64px,
+  border[0].color: colors.status.failed,
+
+  selectedValue {
+    contents: "Deleted list"
+  }
+}
+
+// Can't be changed right now.
+export disabledSelectField = frame : selectField {
+  left: 780px,
+  top: 64px,
+  border[0].color: colors.color.rule-soft,
+
+  selectedValue {
+    fill[0].color: colors.state.disabled
+  }
+
+  menuIcon {
+    fill[0].color: colors.state.disabled
   }
 }

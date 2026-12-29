@@ -1,0 +1,79 @@
+use "design/fonts/dm-mono-regular.ttf"
+
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/assets/icons/check.svg" as copiedIcon
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/copy.svg" as copyIcon
+
+// Code to take somewhere else. Copy takes all of it, and pressing the code selects it.
+@variants(copiedCodeBlock, selectedCodeBlock, waitingCodeBlock)
+export codeBlock = frame {
+  left: 0px,
+  top: 0px,
+  width: 720px,
+  layout: {stack: {justify-content: .space-between, item-gap: lengths.space.l}},
+  fill: colors.color.wash,
+  border: colors.color.rule,
+  corner-radius: lengths.radius.control,
+  padding: [lengths.space.m, lengths.space.m, lengths.space.m, lengths.space.l],
+  children: [codeText, copyCode],
+
+  codeText = text {
+    fill: colors.color.ink,
+    contents: "<script async src=\"https://js.swiftwing.com/signals.js\"\n  data-site=\"kr_7f3c91e2\"></script>",
+    font-size: 13,
+    font-family: "DM Mono",
+    font-style: "Regular",
+    line-height: 1.7
+  }
+
+  copyCode = frame : buttons.toolbarButton {
+    buttonIcon {
+      contents: copyIcon
+    }
+
+    buttonLabel {
+      contents: "Copy"
+    }
+  }
+}
+
+// Just copied. After two seconds the button goes back.
+export copiedCodeBlock = frame : codeBlock {
+  left: 0px,
+  top: 110px,
+
+  copyCode {
+    buttonIcon {
+      contents: copiedIcon
+    }
+
+    buttonLabel {
+      contents: "Copied"
+    }
+  }
+}
+
+// The code was pressed, or the browser wouldn't let the button copy, so all of it is selected.
+export selectedCodeBlock = frame : codeBlock {
+  left: 0px,
+  top: 220px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px,
+  fill[0].color: colors.state.selected
+}
+
+// There is no code yet, because no site has been named.
+export waitingCodeBlock = frame : codeBlock {
+  left: 0px,
+  top: 330px,
+
+  @with-variant(buttons.disabledToolbarButton)
+  copyCode {}
+
+  codeText {
+    fill[0].color: colors.state.disabled,
+    contents: "The code shows up here once there is a site."
+  }
+}

@@ -25,6 +25,7 @@ import "design/assets/icons/mail.svg" as mailIcon
 import "design/assets/icons/company.svg" as companyIcon
 import "design/assets/icons/webhook.svg" as webhookIcon
 import "design/assets/logos/slack.svg" as slackLogo
+import "design/assets/icons/signals.svg" as signalsIcon
 
 // Settings of an If / else step. It uses the same rules as the list builder, on two lines each to fit.
 export branchPanel = frame : panels.sidePanel {
@@ -165,6 +166,12 @@ export branchPanel = frame : panels.sidePanel {
 }
 
 // A step that can be added. The whole line can be pressed, or dragged onto the canvas.
+@variants(
+  hoverStepChoice,
+  pressedStepChoice,
+  focusStepChoice,
+  disabledStepChoice
+)
 export stepChoice = frame {
   left: 800px,
   top: 0px,
@@ -247,7 +254,8 @@ export addStepPanel = frame : panels.sidePanel {
       insert(emailChoice, after = panels.panelSection.sectionTitle),
       insert(phoneChoice, after = emailChoice),
       insert(domainChoice, after = phoneChoice),
-      insert(titleChoice, after = domainChoice)
+      insert(titleChoice, after = domainChoice),
+      insert(peopleChoice, after = titleChoice)
     ],
 
     sectionTitle {
@@ -445,6 +453,22 @@ export addStepPanel = frame : panels.sidePanel {
         choiceNote {
           contents: "Or take out of one"
         }
+      }
+    }
+  }
+
+  peopleChoice = frame : stepChoice {
+    choiceIcon {
+      contents: personIcon
+    }
+
+    choiceNames {
+      choiceName {
+        contents: "Find people at the company"
+      }
+
+      choiceNote {
+        contents: "Up to 10 credits a person"
       }
     }
   }
@@ -716,7 +740,8 @@ export startPanel = frame : panels.sidePanel {
   height: 788px,
   overrides: [
     insert(leadStarts, after = panels.sidePanel.panelHeader),
-    insert(timeStarts, after = leadStarts)
+    insert(signalStarts, after = leadStarts),
+    insert(timeStarts, after = signalStarts)
   ],
 
   panelHeader {
@@ -839,6 +864,86 @@ export startPanel = frame : panels.sidePanel {
           contents: "From a list, on the leads you select"
         }
       }
+    }
+  }
+
+  signalStarts = frame : panels.panelSection {
+    padding-top: lengths.space.m,
+    padding-bottom: lengths.space.xs,
+    layout.stack.item-gap: 0,
+    overrides: [insert(signalStart, after = panels.panelSection.sectionTitle)],
+
+    sectionTitle {
+      contents: "A company or a person does something"
+    }
+
+    signalStart = frame : stepChoice {
+      choiceIcon {
+        contents: signalsIcon
+      }
+
+      choiceNames {
+        choiceName {
+          contents: "A signal comes in"
+        }
+
+        choiceNote {
+          contents: "A visit, a new job, a job post or news"
+        }
+      }
+    }
+  }
+}
+
+// The pointer is over it.
+export hoverStepChoice = frame : stepChoice {
+  left: 800px,
+  top: 64px,
+  corner-radius: 0px,
+  border[0].color: colors.state.hover,
+  border[0].position: .outside,
+  border[0].sides: [.left, .right],
+  border[0].width: 8px,
+  fill[0].color: colors.state.hover
+}
+
+// Being pressed, or dragged onto the canvas.
+export pressedStepChoice = frame : stepChoice {
+  left: 800px,
+  top: 128px,
+  corner-radius: 0px,
+  border[0].color: colors.state.pressed,
+  border[0].position: .outside,
+  border[0].sides: [.left, .right],
+  border[0].width: 8px,
+  fill[0].color: colors.state.pressed
+}
+
+// Reached with the keyboard. Enter adds the step.
+export focusStepChoice = frame : stepChoice {
+  left: 800px,
+  top: 192px,
+  border[0].color: colors.state.focus,
+  border[0].position: .outside,
+  border[0].width: 2px
+}
+
+// Can't be added here. The note says what is missing.
+export disabledStepChoice = frame : stepChoice {
+  left: 800px,
+  top: 256px,
+
+  choiceIcon {
+    fill[0].color: colors.state.disabled
+  }
+
+  choiceNames {
+    choiceName {
+      fill[0].color: colors.state.disabled
+    }
+
+    choiceNote {
+      contents: "Needs a person, so find people first"
     }
   }
 }

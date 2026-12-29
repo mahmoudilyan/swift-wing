@@ -1,0 +1,286 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/switch.elyx" as switches
+import "design/components/status-badge.elyx" as badges
+import "design/components/table-cell.elyx" as cells
+import "design/components/column-header.elyx" as headers
+import "design/components/status-cell.elyx" as statuses
+
+export trackedHeader = frame {
+  left: 0px,
+  top: 0px,
+  layout: {stack: {}},
+  children: [
+    nameHead,
+    watchHead,
+    thenHead,
+    onHead,
+    stateHead,
+    countHead,
+    creditsHead
+  ],
+
+  nameHead = frame : headers.columnHeader {
+    width: 256px,
+
+    columnTitle {
+      columnName {
+        contents: "Signal"
+      }
+    }
+  }
+
+  watchHead = frame : headers.columnHeader {
+    width: 248px,
+
+    columnTitle {
+      columnName {
+        contents: "Watches"
+      }
+    }
+  }
+
+  thenHead = frame : headers.columnHeader {
+    width: 236px,
+
+    columnTitle {
+      columnName {
+        contents: "Then"
+      }
+    }
+  }
+
+  onHead = frame : headers.columnHeader {
+    width: 88px,
+
+    columnTitle {
+      columnName {
+        contents: "In use"
+      }
+    }
+  }
+
+  stateHead = frame : headers.columnHeader {
+    width: 232px,
+
+    columnTitle {
+      columnName {
+        contents: "Last check"
+      }
+    }
+  }
+
+  countHead = frame : headers.columnHeader {
+    width: 96px,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "This month"
+      }
+    }
+  }
+
+  creditsHead = frame : headers.columnHeader {
+    width: 76px,
+    border[0].sides: .bottom,
+    layout.stack.justify-content: .end,
+
+    columnTitle {
+      columnName {
+        contents: "Credits"
+      }
+    }
+  }
+}
+
+// One signal that is tracked: what it watches, what it sets off, and how often it has this month.
+@variants(
+  hoverTrackedRow,
+  focusTrackedRow,
+  offTrackedRow,
+  checkingTrackedRow,
+  waitingTrackedRow,
+  failedTrackedRow,
+  cappedTrackedRow
+)
+export trackedRow = frame {
+  left: 0px,
+  top: 80px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  children: [signalName, watches, doesThen, inUse, lastCheck, times, credits],
+
+  signalName = frame : cells.nameCell {
+    width: 256px,
+
+    cellValue {
+      contents: "Pricing page, twice in a week"
+    }
+  }
+
+  watches = frame : cells.leadCell {
+    width: 248px,
+
+    cellValue {
+      contents: "kestrelrobotics.com"
+    }
+  }
+
+  doesThen = frame : cells.leadCell {
+    width: 236px,
+
+    cellValue {
+      contents: "Find people, post to Slack"
+    }
+  }
+
+  inUse = frame : cells.switchCell {
+    width: 88px
+  }
+
+  lastCheck = frame : statuses.statusCell {
+    width: 232px,
+
+    cellState {
+      badgeLabel {
+        contents: "Live, 2 minutes ago"
+      }
+    }
+  }
+
+  times = frame : cells.leadCell {
+    width: 96px,
+    layout.stack.justify-content: .end,
+
+    cellValue {
+      contents: "38"
+    }
+  }
+
+  credits = frame : cells.costCell {
+    width: 76px,
+
+    cellValue {
+      contents: "214"
+    }
+  }
+}
+
+// The pointer is over it.
+export hoverTrackedRow = frame : trackedRow {
+  left: 0px,
+  top: 136px,
+  fill[0].color: colors.state.hover
+}
+
+// Reached with the keyboard. Enter opens it.
+export focusTrackedRow = frame : trackedRow {
+  left: 0px,
+  top: 192px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}
+
+// Turned off. What happens now is not kept for later.
+export offTrackedRow = frame : trackedRow {
+  left: 0px,
+  top: 248px,
+
+  lastCheck {
+    @with-variant(badges.pausedBadge)
+    cellState {
+      badgeLabel {
+        contents: "Off since 12 Dec"
+      }
+    }
+  }
+
+  inUse {
+    @with-variant(switches.offSwitch)
+    rowSwitch {}
+  }
+
+  signalName {
+    cellValue {
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+}
+
+// It is looking right now.
+export checkingTrackedRow = frame : trackedRow {
+  left: 0px,
+  top: 304px,
+
+  lastCheck {
+    @with-variant(badges.runningBadge)
+    cellState {
+      badgeLabel {
+        contents: "Checking 640 of 2,100"
+      }
+    }
+  }
+}
+
+// It is set up, but what it needs hasn't come in yet.
+export waitingTrackedRow = frame : trackedRow {
+  left: 0px,
+  top: 360px,
+
+  credits {
+    cellValue {
+      contents: "0"
+    }
+  }
+
+  times {
+    cellValue {
+      contents: "0"
+    }
+  }
+
+  lastCheck {
+    @with-variant(badges.queuedBadge)
+    cellState {
+      badgeLabel {
+        contents: "Waits for the website script"
+      }
+    }
+  }
+}
+
+// It can't look. The label says what stands in the way.
+export failedTrackedRow = frame : trackedRow {
+  left: 0px,
+  top: 416px,
+
+  lastCheck {
+    @with-variant(badges.failedBadge)
+    cellState {
+      badgeLabel {
+        contents: "No visit since yesterday"
+      }
+    }
+  }
+}
+
+// It reached the credits it may use in a month.
+export cappedTrackedRow = frame : trackedRow {
+  left: 0px,
+  top: 472px,
+
+  credits {
+    cellValue {
+      contents: "300"
+    }
+  }
+
+  lastCheck {
+    @with-variant(badges.cappedBadge)
+    cellState {
+      badgeLabel {
+        contents: "Stopped at 300 credits"
+      }
+    }
+  }
+}

@@ -1,0 +1,253 @@
+import "design/tokens/colors.elyx" as colors
+import "design/assets/icons/mail.svg" as mailIcon
+import "design/components/workflow-step.elyx" as steps
+import "design/assets/icons/ads.svg" as adsIcon
+import "design/assets/icons/signals.svg" as signalsIcon
+import "design/assets/icons/account.svg" as personIcon
+import "design/assets/logos/hubspot.svg" as hubspotLogo
+import "design/assets/icons/branch.svg" as branchIcon
+
+// A workflow that starts from a signal. The first step counts companies and the ones after it count people, because Find people there turns one into the other. This base has its start open.
+export signalCanvas = frame {
+  left: 0px,
+  top: 0px,
+  width: 892px,
+  height: 788px,
+  fill: colors.color.wash,
+  border: {color: colors.color.rule-soft, sides: .top},
+  overflow: .clip,
+  children: [
+    link1,
+    link2,
+    fork,
+    yesLink,
+    noLink,
+    yesEnd,
+    noEnd,
+    signalStart,
+    findPeople,
+    knownBefore,
+    tellOwner,
+    updateCrm,
+    findEmail,
+    addToAds
+  ],
+
+  signalStart = frame : steps.selectedStep {
+    left: 306px,
+    top: 40px,
+
+    stepBody {
+      stepIcon {
+        contents: signalsIcon
+      }
+
+      stepNames {
+        stepName {
+          contents: "When a signal comes in"
+        }
+
+        stepNote {
+          contents: "Pricing page, twice in a week"
+        }
+      }
+    }
+
+    stepCount {
+      contents: "38"
+    }
+  }
+
+  link1 = frame : steps.stepLink {
+    left: 306px,
+    top: 100px
+  }
+
+  findPeople = frame : steps.workflowStep {
+    left: 306px,
+    top: 144px,
+
+    stepBody {
+      stepIcon {
+        contents: personIcon
+      }
+
+      stepNames {
+        stepName {
+          contents: "Find people there"
+        }
+
+        stepNote {
+          contents: "Operations, up to 2 a company"
+        }
+      }
+    }
+
+    stepCount {
+      contents: "61"
+    }
+  }
+
+  link2 = frame : steps.stepLink {
+    left: 306px,
+    top: 204px
+  }
+
+  knownBefore = frame : steps.workflowStep {
+    left: 306px,
+    top: 248px,
+
+    stepBody {
+      stepIcon {
+        contents: branchIcon
+      }
+
+      stepNames {
+        stepName {
+          contents: "If / else"
+        }
+
+        stepNote {
+          contents: "Is in HubSpot already"
+        }
+      }
+    }
+
+    stepCount {
+      contents: "61"
+    }
+  }
+
+  fork = frame : steps.stepFork {
+    left: 110px,
+    top: 308px,
+
+    yesAnswer {
+      yesPill {
+        yesCount {
+          contents: "17"
+        }
+      }
+    }
+
+    noAnswer {
+      noPill {
+        noCount {
+          contents: "44"
+        }
+      }
+    }
+  }
+
+  tellOwner = frame : steps.workflowStep {
+    left: 110px,
+    top: 404px,
+
+    stepBody {
+      stepIcon {
+        contents: mailIcon
+      }
+
+      stepNames {
+        stepName {
+          contents: "Email the owner"
+        }
+
+        stepNote {
+          contents: "With the pages they read"
+        }
+      }
+    }
+
+    stepCount {
+      contents: "17"
+    }
+  }
+
+  yesLink = frame : steps.stepLink {
+    left: 110px,
+    top: 464px
+  }
+
+  updateCrm = frame : steps.workflowStep {
+    left: 110px,
+    top: 508px,
+
+    stepBody {
+      stepIcon {
+        contents: hubspotLogo
+      }
+
+      stepNames {
+        stepName {
+          contents: "Send to HubSpot"
+        }
+
+        stepNote {
+          contents: "Add the visit to the contact"
+        }
+      }
+    }
+
+    stepCount {
+      contents: "17"
+    }
+  }
+
+  yesEnd = frame : steps.stepLink {
+    left: 110px,
+    top: 568px
+  }
+
+  findEmail = frame : steps.runningStep {
+    left: 502px,
+    top: 404px,
+
+    stepBody {
+      stepNames {
+        stepNote {
+          contents: "Looking up 2 people"
+        }
+      }
+    }
+
+    stepCount {
+      contents: "44"
+    }
+  }
+
+  noLink = frame : steps.stepLink {
+    left: 502px,
+    top: 464px
+  }
+
+  addToAds = frame : steps.workflowStep {
+    left: 502px,
+    top: 508px,
+
+    stepBody {
+      stepIcon {
+        contents: adsIcon
+      }
+
+      stepNames {
+        stepName {
+          contents: "Add to ad audience"
+        }
+
+        stepNote {
+          contents: "Pricing visitors"
+        }
+      }
+    }
+
+    stepCount {
+      contents: "39"
+    }
+  }
+
+  noEnd = frame : steps.stepLink {
+    left: 502px,
+    top: 568px
+  }
+}

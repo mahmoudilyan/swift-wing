@@ -4,7 +4,15 @@ import "design/components/type.elyx" as styles
 import "design/assets/icons/chevron-down.svg" as chevronIcon
 
 // A form field: its name, what is typed in it, and an optional note under it.
-@variants(selectTextField, focusTextField, errorTextField)
+@variants(
+  selectTextField,
+  focusTextField,
+  errorTextField,
+  emptyTextField,
+  hoverTextField,
+  disabledTextField,
+  busyTextField
+)
 export textField = frame {
   left: 0px,
   top: 0px,
@@ -96,5 +104,60 @@ export errorTextField = frame : textField {
     fill[0].color: colors.status.failed,
     display: .visible,
     contents: "Another workspace has this name."
+  }
+}
+
+// Nothing typed yet. The words in it are an example, and go away on the first key.
+export emptyTextField = frame : textField {
+  left: 0px,
+  top: 120px,
+
+  fieldBox {
+    fieldValue {
+      fill[0].color: colors.state.disabled,
+      contents: "Kestrel Robotics"
+    }
+  }
+}
+
+// The pointer is over it.
+export hoverTextField = frame : textField {
+  left: 360px,
+  top: 120px,
+
+  fieldBox {
+    border[0].color: colors.color.ink,
+    fill[0].color: colors.state.hover
+  }
+}
+
+// Can't be changed right now. The note says why.
+export disabledTextField = frame : textField {
+  left: 720px,
+  top: 120px,
+
+  fieldBox {
+    border[0].color: colors.color.rule-soft,
+    fill[0].color: colors.state.hover,
+
+    fieldValue {
+      fill[0].color: colors.state.disabled
+    }
+  }
+
+  fieldNote {
+    display: .visible,
+    contents: "Only an owner can change this."
+  }
+}
+
+// What was typed is being looked at.
+export busyTextField = frame : textField {
+  left: 1080px,
+  top: 120px,
+
+  fieldNote {
+    display: .visible,
+    contents: "Checking the address"
   }
 }

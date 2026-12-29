@@ -1,0 +1,200 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/status-badge.elyx" as badges
+import "design/assets/icons/filter.svg" as filterIcon
+import "design/components/phone-parts.elyx" as phones
+
+// Signals at phone width, newest first.
+export phoneSignals = frame {
+  doc: "Signals on a phone. This is where a message about a visit leads, so the newest comes first and the last line says whether somebody still has to do something. Making a signal stays at the desk.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [topBar, signalRows, places],
+
+  topBar = frame : phones.phoneBar {
+    barAction {
+      barActionIcon {
+        contents: filterIcon
+      }
+    }
+
+    barNames {
+      barTitle {
+        contents: "Signals"
+      }
+    }
+  }
+
+  signalRows = frame {
+    width: 390px,
+    height: 724px,
+    layout: {stack: {direction: .column}},
+    overflow: .scroll,
+    children: [
+      merrow,
+      brightwater,
+      pelican,
+      osprey,
+      lindqvist,
+      sable,
+      quillon,
+      ardmore
+    ],
+
+    merrow = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.queuedBadge)
+        rowState {
+          badgeLabel {
+            contents: "Still on the site"
+          }
+        }
+
+        rowNote {
+          contents: "Reading about the palletiser, just now"
+        }
+
+        rowTitle {
+          contents: "Merrow Textiles"
+        }
+      }
+    }
+
+    brightwater = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.runningBadge)
+        rowState {
+          badgeLabel {
+            contents: "Finding people there"
+          }
+        }
+
+        rowNote {
+          contents: "Viewed pricing 3 times, 9 min ago"
+        }
+
+        rowTitle {
+          contents: "Brightwater Cold"
+        }
+      }
+    }
+
+    pelican = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Pelican Freight"
+        }
+
+        rowNote {
+          contents: "Andre Broussard asked for a demo, 13:20"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "Updated HubSpot, told Ines"
+          }
+        }
+      }
+    }
+
+    osprey = frame : phones.phoneRow {
+      rowWords {
+        rowTitle {
+          contents: "Osprey Tile"
+        }
+
+        rowNote {
+          contents: "Viewed pricing twice, 11:46"
+        }
+
+        rowState {
+          badgeLabel {
+            contents: "Added 1 person, told Ines"
+          }
+        }
+      }
+    }
+
+    lindqvist = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.heldBadge)
+        rowState {
+          badgeLabel {
+            contents: "Held back, already a customer"
+          }
+        }
+
+        rowNote {
+          contents: "Viewed pricing 4 times, 10:05"
+        }
+
+        rowTitle {
+          contents: "Lindqvist Foods"
+        }
+      }
+    }
+
+    sable = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.failedBadge)
+        rowState {
+          badgeLabel {
+            contents: "Not posted, Slack signed out"
+          }
+        }
+
+        rowNote {
+          contents: "Megan Tilley opened your link, yesterday"
+        }
+
+        rowTitle {
+          contents: "Sable Creek Brewing"
+        }
+      }
+    }
+
+    quillon = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.noMatchBadge)
+        rowState {
+          badgeLabel {
+            contents: "Nothing, only watching"
+          }
+        }
+
+        rowNote {
+          contents: "Raised $40 million, yesterday"
+        }
+
+        rowTitle {
+          contents: "Quillon Pharma"
+        }
+      }
+    }
+
+    ardmore = frame : phones.phoneRow {
+      rowWords {
+        @with-variant(badges.cappedBadge)
+        rowState {
+          badgeLabel {
+            contents: "Added 1 person, then reached 20 credits"
+          }
+        }
+
+        rowNote {
+          contents: "Viewed pricing twice, 22 Dec"
+        }
+
+        rowTitle {
+          contents: "Ardmore Paper"
+        }
+      }
+    }
+  }
+
+  places = frame : phones.signalsPhoneTabs {}
+}

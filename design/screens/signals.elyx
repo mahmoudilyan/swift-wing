@@ -1,0 +1,472 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/segmented.elyx" as segments
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/components/signal-row.elyx" as rows
+import "design/assets/icons/website.svg" as siteIcon
+import "design/blocks/page-bar.elyx" as bars
+
+// Everything the tracked signals caught, newest first.
+export signals = frame {
+  doc: "Signals. Each line is one company, what it did, how Swiftwing knows, and what was done about it. That last column is the point of the page: a signal nobody acted on says why. The blue dot marks what came in since the last visit.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.signalsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, viewLine, signalTable],
+
+    titleBar = frame : bars.pageBar {
+      pageActions {
+        secondAction {
+          buttonIcon {
+            contents: siteIcon
+          }
+
+          buttonLabel {
+            contents: "Website script"
+          }
+        }
+
+        mainAction {
+          buttonLabel {
+            contents: "New signal"
+          }
+        }
+      }
+
+      pagePlace {
+        pageCount {
+          contents: "98 this month"
+        }
+
+        pageTitle {
+          contents: "Signals"
+        }
+      }
+    }
+
+    viewLine = frame : bars.viewBar {
+      viewControls {
+        overrides: [insert(viewChoice, after = .nil)],
+
+        search {
+          placeholder {
+            contents: "Search companies"
+          }
+        }
+      }
+
+      viewNote {
+        viewNoteText {
+          contents: "214 more visits had no company to name, and cost nothing"
+        }
+      }
+
+      viewChoice = frame : segments.segmentedControl {
+        firstSegment {
+          segmentLabel {
+            contents: "What happened"
+          }
+        }
+
+        secondSegment {
+          segmentLabel {
+            contents: "What you track"
+          }
+        }
+      }
+    }
+
+    signalTable = frame {
+      width: 100%,
+      height: 792px,
+      layout: {stack: {direction: .column}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [
+        header,
+        merrow,
+        brightwater,
+        pelican,
+        osprey,
+        lindqvist,
+        nordkai,
+        cinderpark,
+        sable,
+        quillon,
+        harrow,
+        corvane,
+        ardmore,
+        casaOlmo
+      ],
+
+      header = frame : rows.signalHeader {}
+
+      merrow = frame : rows.newSignalRow {
+        @with-variant(rows.waitingAction)
+        action {}
+
+        event {
+          cellValue {
+            contents: "Reading about the palletiser"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Merrow Textiles"
+          }
+        }
+
+        happenedAt {
+          cellValue {
+            contents: "Just now"
+          }
+        }
+      }
+
+      brightwater = frame : rows.newSignalRow {
+        @with-variant(rows.runningAction)
+        action {}
+
+        happenedAt {
+          cellValue {
+            contents: "9 min ago"
+          }
+        }
+      }
+
+      pelican = frame : rows.newSignalRow {
+        happenedAt {
+          cellValue {
+            contents: "Today, 13:20"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Pelican Freight"
+          }
+        }
+
+        event {
+          cellValue {
+            contents: "Andre Broussard asked for a demo"
+          }
+        }
+
+        source {
+          cellValue {
+            contents: "Form on your site"
+          }
+        }
+
+        action {
+          actionState {
+            badgeLabel {
+              contents: "Updated HubSpot, told Ines"
+            }
+          }
+        }
+      }
+
+      osprey = frame : rows.signalRow {
+        happenedAt {
+          cellValue {
+            contents: "Today, 11:46"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Osprey Tile"
+          }
+        }
+
+        event {
+          cellValue {
+            contents: "Viewed pricing, twice this week"
+          }
+        }
+
+        action {
+          actionState {
+            badgeLabel {
+              contents: "Added 1 person, told Ines"
+            }
+          }
+        }
+      }
+
+      lindqvist = frame : rows.signalRow {
+        @with-variant(rows.heldAction)
+        action {}
+
+        event {
+          cellValue {
+            contents: "Viewed pricing, 4 times this week"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Lindqvist Foods"
+          }
+        }
+
+        happenedAt {
+          cellValue {
+            contents: "Today, 10:05"
+          }
+        }
+      }
+
+      nordkai = frame : rows.signalRow {
+        happenedAt {
+          cellValue {
+            contents: "Today, 08:00"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Nordkai Werft"
+          }
+        }
+
+        event {
+          cellValue {
+            contents: "Hiring a Head of Automation"
+          }
+        }
+
+        source {
+          cellValue {
+            contents: "Job post"
+          }
+        }
+
+        action {
+          actionState {
+            badgeLabel {
+              contents: "Started Reach new plant leads"
+            }
+          }
+        }
+      }
+
+      cinderpark = frame : rows.signalRow {
+        happenedAt {
+          cellValue {
+            contents: "Today, 08:00"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Cinderpark"
+          }
+        }
+
+        event {
+          cellValue {
+            contents: "Tunde Abara became VP of Operations"
+          }
+        }
+
+        source {
+          cellValue {
+            contents: "LinkedIn profile"
+          }
+        }
+
+        action {
+          actionState {
+            badgeLabel {
+              contents: "Told Ines"
+            }
+          }
+        }
+      }
+
+      sable = frame : rows.signalRow {
+        @with-variant(rows.failedAction)
+        action {}
+
+        source {
+          cellValue {
+            contents: "Link in your email"
+          }
+        }
+
+        event {
+          cellValue {
+            contents: "Megan Tilley opened the link you emailed"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Sable Creek Brewing"
+          }
+        }
+
+        happenedAt {
+          cellValue {
+            contents: "Yesterday, 17:31"
+          }
+        }
+      }
+
+      quillon = frame : rows.signalRow {
+        @with-variant(rows.noAction)
+        action {}
+
+        source {
+          cellValue {
+            contents: "News, 3 articles"
+          }
+        }
+
+        event {
+          cellValue {
+            contents: "Raised $40 million, Series B"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Quillon Pharma"
+          }
+        }
+
+        happenedAt {
+          cellValue {
+            contents: "Yesterday, 15:02"
+          }
+        }
+      }
+
+      harrow = frame : rows.signalRow {
+        @with-variant(rows.heldAction)
+        action {
+          actionState {
+            badgeLabel {
+              contents: "Held back, contacted 6 days ago"
+            }
+          }
+        }
+
+        event {
+          cellValue {
+            contents: "Viewed pricing, twice this week"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Harrow Street Gym"
+          }
+        }
+
+        happenedAt {
+          cellValue {
+            contents: "Yesterday, 14:40"
+          }
+        }
+      }
+
+      corvane = frame : rows.signalRow {
+        action {
+          actionState {
+            badgeLabel {
+              contents: "Found her new work email"
+            }
+          }
+        }
+
+        source {
+          cellValue {
+            contents: "LinkedIn profile"
+          }
+        }
+
+        event {
+          cellValue {
+            contents: "Hannah Vogel moved here from Tessellate Homes"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Corvane Motors"
+          }
+        }
+
+        happenedAt {
+          cellValue {
+            contents: "Yesterday, 08:00"
+          }
+        }
+      }
+
+      ardmore = frame : rows.signalRow {
+        @with-variant(rows.cappedAction)
+        action {
+          actionState {
+            badgeLabel {
+              contents: "Added 1 person, then reached 20 credits"
+            }
+          }
+        }
+
+        event {
+          cellValue {
+            contents: "Viewed pricing, twice this week"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Ardmore Paper"
+          }
+        }
+
+        happenedAt {
+          cellValue {
+            contents: "22 Dec, 16:48"
+          }
+        }
+      }
+
+      casaOlmo = frame : rows.wrongSignalRow {
+        happenedAt {
+          cellValue {
+            contents: "22 Dec, 11:15"
+          }
+        }
+
+        company {
+          cellValue {
+            contents: "Casa Olmo Furniture"
+          }
+        }
+
+        event {
+          cellValue {
+            contents: "Read about the palletiser, 4 times"
+          }
+        }
+      }
+    }
+  }
+}

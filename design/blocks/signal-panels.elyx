@@ -1,0 +1,357 @@
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/select-field.elyx" as selects
+import "design/components/choice-row.elyx" as choices
+import "design/components/status-badge.elyx" as badges
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/side-panel.elyx" as panels
+import "design/components/fact-row.elyx" as facts
+import "design/assets/icons/add-to-list.svg" as listIcon
+
+// The whole story of one signal: what the company did, how sure Swiftwing is, and each thing it did about it.
+export eventPanel = frame : panels.sidePanel {
+  left: 0px,
+  top: 0px,
+  height: 792px,
+  overrides: [
+    insert(visitSection, after = panels.sidePanel.panelHeader),
+    insert(knowSection, after = visitSection),
+    insert(didSection, after = knowSection),
+    insert(nextSection, after = didSection)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelTitle {
+        contents: "Osprey Tile"
+      }
+
+      panelNote {
+        contents: "Tile maker in Atlanta, 240 people"
+      }
+    }
+  }
+
+  visitSection = frame : panels.panelSection {
+    overrides: [
+      insert(visit1, after = panels.panelSection.sectionTitle),
+      insert(visit2, after = visit1),
+      insert(visit3, after = visit2),
+      insert(cameFrom, after = visit3)
+    ],
+
+    sectionTitle {
+      contents: "Viewed pricing, twice this week"
+    }
+
+    visit1 = frame : facts.factRow {
+      factName {
+        contents: "Today, 11:46"
+      }
+
+      factValue {
+        contents: "/pricing, 1 min 40 s"
+      }
+    }
+
+    visit2 = frame : facts.factRow {
+      factName {
+        contents: "Today, 11:42"
+      }
+
+      factValue {
+        contents: "/palletiser, 3 min 5 s"
+      }
+    }
+
+    visit3 = frame : facts.factRow {
+      factName {
+        contents: "Monday, 09:15"
+      }
+
+      factValue {
+        contents: "/pricing, 48 s"
+      }
+    }
+
+    cameFrom = frame : facts.factRow {
+      factName {
+        contents: "Came from"
+      }
+
+      factValue {
+        contents: "Google search"
+      }
+    }
+  }
+
+  knowSection = frame : panels.panelSection {
+    overrides: [
+      insert(networkFact, after = panels.panelSection.sectionTitle),
+      insert(sureFact, after = networkFact),
+      insert(whoNote, after = sureFact)
+    ],
+
+    sectionTitle {
+      contents: "How we know"
+    }
+
+    networkFact = frame : facts.factRow {
+      factName {
+        contents: "Matched by"
+      }
+
+      factValue {
+        contents: "Office network"
+      }
+    }
+
+    sureFact = frame : facts.factRow {
+      factName {
+        contents: "Sources that agree"
+      }
+
+      factValue {
+        contents: "3 of 3"
+      }
+    }
+
+    whoNote = text : styles.denseNote {
+      width: 308px,
+      contents: "This names the company, not the person who visited.",
+      line-height: 1.45
+    }
+  }
+
+  didSection = frame : panels.panelSection {
+    layout.stack.item-gap: lengths.space.m,
+    overrides: [
+      insert(foundPeople, after = panels.panelSection.sectionTitle),
+      insert(foundEmail, after = foundPeople),
+      insert(heldRuth, after = foundEmail),
+      insert(toldInes, after = heldRuth),
+      insert(eventCost, after = toldInes)
+    ],
+
+    sectionTitle {
+      contents: "What Swiftwing did"
+    }
+
+    foundPeople = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Found 2 people in operations"
+      }
+    }
+
+    foundEmail = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Added Ceri Bowen, with a work email"
+      }
+    }
+
+    heldRuth = frame : badges.heldBadge {
+      badgeLabel {
+        contents: "Left out Ruth Okafor, emailed 6 days ago"
+      }
+    }
+
+    toldInes = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Told Ines Falk by email"
+      }
+    }
+
+    eventCost = frame : facts.totalFactRow {
+      factValue {
+        contents: "12 credits"
+      }
+    }
+  }
+
+  nextSection = frame : panels.panelSection {
+    overrides: [insert(nextLine, after = panels.panelSection.sectionTitle)],
+
+    sectionTitle {
+      display: .none
+    }
+
+    nextLine = frame {
+      layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+      children: [openList, wrongCompany],
+
+      openList = frame : buttons.toolbarButton {
+        buttonIcon {
+          contents: listIcon
+        }
+
+        buttonLabel {
+          contents: "Open in list"
+        }
+      }
+
+      wrongCompany = frame : buttons.quietToolbarButton {
+        buttonIcon {
+          display: .none
+        }
+
+        buttonLabel {
+          contents: "Wrong company"
+        }
+      }
+    }
+  }
+}
+
+// Settings of a workflow that starts from a signal: which one, how soon it may start again for the same company, and who never goes in.
+export signalStartPanel = frame : panels.sidePanel {
+  left: 400px,
+  top: 0px,
+  height: 788px,
+  overrides: [
+    insert(signalSection, after = panels.sidePanel.panelHeader),
+    insert(againSection, after = signalSection),
+    insert(leaveSection, after = againSection),
+    insert(monthSection, after = leaveSection)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelNote {
+        contents: "Starts once for each company"
+      }
+
+      panelTitle {
+        contents: "A signal comes in"
+      }
+    }
+  }
+
+  signalSection = frame : panels.panelSection {
+    overrides: [
+      insert(signalChoice, after = panels.panelSection.sectionTitle),
+      insert(signalNote, after = signalChoice)
+    ],
+
+    sectionTitle {
+      contents: "Signal"
+    }
+
+    signalChoice = frame : selects.selectField {
+      width: 308px,
+
+      selectedValue {
+        contents: "Pricing page, twice in a week"
+      }
+    }
+
+    signalNote = text : styles.denseNote {
+      width: 308px,
+      contents: "Visits to kestrelrobotics.com. 200 to 5,000 people.",
+      line-height: 1.45
+    }
+  }
+
+  againSection = frame : panels.panelSection {
+    overrides: [
+      insert(againChoice, after = panels.panelSection.sectionTitle),
+      insert(againNote, after = againChoice)
+    ],
+
+    sectionTitle {
+      contents: "Start again for the same company"
+    }
+
+    againChoice = frame : selects.selectField {
+      width: 308px,
+
+      selectedValue {
+        contents: "After 30 days"
+      }
+    }
+
+    againNote = text : styles.denseNote {
+      width: 308px,
+      contents: "Visits before that are added to the first one.",
+      line-height: 1.45
+    }
+  }
+
+  leaveSection = frame : panels.panelSection {
+    overrides: [
+      insert(leaveCustomers, after = panels.panelSection.sectionTitle),
+      insert(leaveContacted, after = leaveCustomers),
+      insert(leaveDeals, after = leaveContacted)
+    ],
+
+    sectionTitle {
+      contents: "Leave out"
+    }
+
+    leaveCustomers = frame : choices.checkedChoiceRow {
+      choice {
+        choiceLabel {
+          contents: "Customers in HubSpot"
+        }
+      }
+
+      choiceCount {
+        contents: "312"
+      }
+    }
+
+    leaveContacted = frame : choices.checkedChoiceRow {
+      choice {
+        choiceLabel {
+          contents: "Contacted in the last 30 days"
+        }
+      }
+
+      choiceCount {
+        contents: "86"
+      }
+    }
+
+    leaveDeals = frame : choices.choiceRow {
+      choice {
+        choiceLabel {
+          contents: "Companies with an open deal"
+        }
+      }
+
+      choiceCount {
+        contents: "19"
+      }
+    }
+  }
+
+  monthSection = frame : panels.panelSection {
+    overrides: [
+      insert(startedFact, after = panels.panelSection.sectionTitle),
+      insert(heldFact, after = startedFact)
+    ],
+
+    sectionTitle {
+      contents: "This month"
+    }
+
+    startedFact = frame : facts.factRow {
+      factName {
+        contents: "Went in"
+      }
+
+      factValue {
+        contents: "38 companies"
+      }
+    }
+
+    heldFact = frame : facts.factRow {
+      factName {
+        contents: "Left out"
+      }
+
+      factValue {
+        contents: "7 companies"
+      }
+    }
+  }
+}

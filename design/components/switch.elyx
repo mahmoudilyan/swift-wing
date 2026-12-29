@@ -1,9 +1,10 @@
 import "design/tokens/colors.elyx" as colors
 import "design/tokens/lengths.elyx" as lengths
 import "design/components/type.elyx" as styles
+import "design/assets/icons/running.svg" as busyIcon
 
 // Turns something on or off, sized for a table cell. On is filled with ink, as a checked checkbox is, and the word beside it says which. In a table the whole cell can be pressed.
-@variants(offSwitch)
+@variants(offSwitch, hoverSwitch, focusSwitch, disabledSwitch, busySwitch)
 export onSwitch = frame {
   left: 0px,
   top: 0px,
@@ -32,6 +33,7 @@ export onSwitch = frame {
   }
 }
 
+@variants(hoverOffSwitch, focusOffSwitch, disabledOffSwitch)
 export offSwitch = frame : onSwitch {
   left: 0px,
   top: 56px,
@@ -49,5 +51,115 @@ export offSwitch = frame : onSwitch {
       fill[0].color: colors.color.ink-soft,
       left: 3px
     }
+  }
+}
+
+// The pointer is over it.
+export hoverSwitch = frame : onSwitch {
+  left: 120px,
+  top: 0px,
+
+  track {
+    fill[0].color: colors.color.ink-soft
+  }
+}
+
+// Reached with the keyboard.
+export focusSwitch = frame : onSwitch {
+  left: 240px,
+  top: 0px,
+
+  track {
+    shadow[0].drop-shadow.color: colors.state.focus,
+    shadow[0].drop-shadow.offset: [0px, 0px],
+    shadow[0].drop-shadow.blur-radius: 0px,
+    shadow[0].drop-shadow.spread: 2px
+  }
+}
+
+// On, and it can't be turned off right now.
+export disabledSwitch = frame : onSwitch {
+  left: 360px,
+  top: 0px,
+
+  track {
+    fill[0].color: colors.state.disabled
+  }
+
+  switchLabel {
+    fill[0].color: colors.state.disabled
+  }
+}
+
+// Being turned on. It takes a second or two when another product has to agree.
+export busySwitch = frame : onSwitch {
+  left: 480px,
+  top: 0px,
+
+  switchLabel {
+    fill[0].color: colors.color.ink-soft,
+    contents: "Turning on"
+  }
+
+  track {
+    overrides: [insert(busyMark, after = onSwitch.track.knob)],
+    border[0].color: colors.color.ink-soft,
+    fill[0].color: colors.color.paper,
+
+    knob {
+      display: .none
+    }
+  }
+
+  busyMark = asset {
+    left: 10px,
+    top: 3px,
+    width: 12px,
+    height: 12px,
+    fill: colors.color.ink-soft,
+    contents: busyIcon
+  }
+}
+
+// The pointer is over it while it is off.
+export hoverOffSwitch = frame : offSwitch {
+  left: 120px,
+  top: 56px,
+
+  track {
+    border[0].color: colors.color.ink,
+    fill[0].color: colors.state.pressed
+  }
+}
+
+// Reached with the keyboard while it is off.
+export focusOffSwitch = frame : offSwitch {
+  left: 240px,
+  top: 56px,
+
+  track {
+    shadow[0].drop-shadow.color: colors.state.focus,
+    shadow[0].drop-shadow.offset: [0px, 0px],
+    shadow[0].drop-shadow.blur-radius: 0px,
+    shadow[0].drop-shadow.spread: 2px
+  }
+}
+
+// Off, and it can't be turned on until something else is done first.
+export disabledOffSwitch = frame : offSwitch {
+  left: 360px,
+  top: 56px,
+
+  track {
+    border[0].color: colors.color.rule,
+    fill[0].color: colors.state.hover,
+
+    knob {
+      fill[0].color: colors.color.rule
+    }
+  }
+
+  switchLabel {
+    fill[0].color: colors.state.disabled
   }
 }

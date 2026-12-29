@@ -1,0 +1,1204 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+import "design/components/notice.elyx" as notices
+import "design/components/platform-row.elyx" as platforms
+import "design/components/signal-row.elyx" as signals
+import "design/components/tracked-row.elyx" as tracked
+import "design/components/code-block.elyx" as codes
+import "design/components/check-row.elyx" as checks
+import "design/components/action-row.elyx" as actions
+import "design/components/signal-choice.elyx" as kinds
+import "design/components/menu.elyx" as menus
+import "design/screens/leads-table.elyx" as sheets
+
+// Every state of the components that signals, integrations and the website script brought in. The states of the older ones are in their own files.
+export signalStates = frame {
+  doc: "Every state of the components on the signals, integrations and website script pages, in the same form as the sheet beside the leads table. The first section is the one to read: it is what a signal goes through.",
+  left: 0px,
+  top: 0px,
+  width: 1560px,
+  layout: {stack: {direction: .column, item-gap: 64px}},
+  fill: colors.color.paper,
+  padding: 64px,
+  children: [
+    sheetTitle,
+    flowSection,
+    rowSection,
+    trackedSection,
+    kindSection,
+    actionSection,
+    platformSection,
+    checkSection,
+    codeSection,
+    noticeSection,
+    menuSection
+  ],
+
+  sheetTitle = text : styles.itemTitle {
+    contents: "Component states, signals and integrations"
+  }
+
+  flowSection = frame : sheets.stateSection {
+    overrides: [insert(signalFlow, after = sheets.stateSection.about)],
+
+    about {
+      sectionName {
+        contents: "What Swiftwing did"
+      }
+
+      sectionNote {
+        contents: "What a signal goes through, from the moment it comes in. Nothing is lost on the way: what stops goes on from the same place."
+      }
+    }
+
+    signalFlow = frame {
+      width: 1232px,
+      height: 248px,
+      children: [
+        waiting,
+        stub1,
+        rail1,
+        toHeld,
+        toRunning,
+        toNothing,
+        held,
+        running,
+        nothing,
+        stub2,
+        rail2,
+        toDone,
+        toCapped,
+        toFailed,
+        done,
+        capped,
+        failed,
+        toWrong,
+        toRaised,
+        toSignedIn,
+        wrong,
+        raised,
+        signedIn
+      ],
+
+      waiting = frame : sheets.specimen {
+        left: 0px,
+        top: 92px,
+        overrides: [insert(state, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Comes in"
+        }
+
+        state = frame : signals.waitingAction {
+          width: 200px,
+          border[0].sides: .nil
+        }
+      }
+
+      stub1 = frame {
+        left: 206px,
+        top: 132px,
+        width: 18px,
+        height: 1px,
+        fill: colors.color.ink-soft
+      }
+
+      rail1 = frame {
+        left: 224px,
+        top: 40px,
+        width: 1px,
+        height: 185px,
+        fill: colors.color.ink-soft
+      }
+
+      toHeld = frame : sheets.stepArrow {
+        left: 224px,
+        top: 16px,
+        width: 112px,
+
+        arrowLabel {
+          contents: "A rule says no"
+        }
+      }
+
+      toRunning = frame : sheets.stepArrow {
+        left: 224px,
+        top: 108px,
+        width: 112px,
+
+        arrowLabel {
+          contents: "Visit is over"
+        }
+      }
+
+      toNothing = frame : sheets.stepArrow {
+        left: 224px,
+        top: 200px,
+        width: 112px,
+
+        arrowLabel {
+          contents: "Only watched"
+        }
+      }
+
+      held = frame : sheets.specimen {
+        left: 344px,
+        top: 0px,
+        overrides: [insert(state, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Held back"
+        }
+
+        state = frame : signals.heldAction {
+          width: 200px,
+          border[0].sides: .nil,
+
+          actionState {
+            badgeLabel {
+              contents: "Held back, a customer"
+            }
+          }
+        }
+      }
+
+      running = frame : sheets.specimen {
+        left: 344px,
+        top: 92px,
+        overrides: [insert(state, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Running"
+        }
+
+        state = frame : signals.runningAction {
+          width: 200px,
+          border[0].sides: .nil
+        }
+      }
+
+      nothing = frame : sheets.specimen {
+        left: 344px,
+        top: 184px,
+        overrides: [insert(state, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Nothing set to happen"
+        }
+
+        state = frame : signals.noAction {
+          width: 200px,
+          border[0].sides: .nil
+        }
+      }
+
+      stub2 = frame {
+        left: 550px,
+        top: 132px,
+        width: 18px,
+        height: 1px,
+        fill: colors.color.ink-soft
+      }
+
+      rail2 = frame {
+        left: 568px,
+        top: 40px,
+        width: 1px,
+        height: 185px,
+        fill: colors.color.ink-soft
+      }
+
+      toDone = frame : sheets.stepArrow {
+        left: 568px,
+        top: 16px,
+        width: 112px,
+
+        arrowLabel {
+          contents: "All steps done"
+        }
+      }
+
+      toCapped = frame : sheets.stepArrow {
+        left: 568px,
+        top: 108px,
+        width: 112px,
+
+        arrowLabel {
+          contents: "Limit reached"
+        }
+      }
+
+      toFailed = frame : sheets.stepArrow {
+        left: 568px,
+        top: 200px,
+        width: 112px,
+
+        arrowLabel {
+          contents: "A step breaks"
+        }
+      }
+
+      done = frame : sheets.specimen {
+        left: 688px,
+        top: 0px,
+        overrides: [insert(state, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Done"
+        }
+
+        state = frame : signals.actionCell {
+          width: 200px,
+          border[0].sides: .nil,
+
+          actionState {
+            badgeLabel {
+              contents: "Added 2, told Ines"
+            }
+          }
+        }
+      }
+
+      capped = frame : sheets.specimen {
+        left: 688px,
+        top: 92px,
+        overrides: [insert(state, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Stopped at the limit"
+        }
+
+        state = frame : signals.cappedAction {
+          width: 200px,
+          border[0].sides: .nil
+        }
+      }
+
+      failed = frame : sheets.specimen {
+        left: 688px,
+        top: 184px,
+        overrides: [insert(state, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Failed"
+        }
+
+        state = frame : signals.failedAction {
+          width: 200px,
+          border[0].sides: .nil,
+
+          actionState {
+            badgeLabel {
+              contents: "Slack is out"
+            }
+          }
+
+          actionLink {
+            contents: "Sign in"
+          }
+        }
+      }
+
+      toWrong = frame : sheets.stepArrow {
+        left: 896px,
+        top: 16px,
+        width: 128px,
+
+        arrowLabel {
+          contents: "Wrong company"
+        }
+      }
+
+      toRaised = frame : sheets.stepArrow {
+        left: 896px,
+        top: 108px,
+        width: 128px,
+
+        arrowLabel {
+          contents: "Limit is raised"
+        }
+      }
+
+      toSignedIn = frame : sheets.stepArrow {
+        left: 896px,
+        top: 200px,
+        width: 128px,
+
+        arrowLabel {
+          contents: "Signed in again"
+        }
+      }
+
+      wrong = frame : sheets.specimen {
+        left: 1032px,
+        top: 0px,
+        overrides: [insert(state, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Taken back"
+        }
+
+        state = frame : signals.noAction {
+          width: 200px,
+          border[0].sides: .nil,
+
+          actionState {
+            badgeLabel {
+              contents: "Wrong, 1 credit back"
+            }
+          }
+        }
+      }
+
+      raised = frame : sheets.specimen {
+        left: 1032px,
+        top: 92px,
+        overrides: [insert(state, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Goes on"
+        }
+
+        state = frame : signals.runningAction {
+          width: 200px,
+          border[0].sides: .nil,
+
+          actionState {
+            badgeLabel {
+              contents: "Naming the company"
+            }
+          }
+        }
+      }
+
+      signedIn = frame : sheets.specimen {
+        left: 1032px,
+        top: 184px,
+        overrides: [insert(state, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Goes on"
+        }
+
+        state = frame : signals.runningAction {
+          width: 200px,
+          border[0].sides: .nil,
+
+          actionState {
+            badgeLabel {
+              contents: "Posting what waited"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  rowSection = frame : sheets.stateSection {
+    overrides: [insert(rowStates, after = sheets.stateSection.about)],
+
+    about {
+      sectionName {
+        contents: "Signal"
+      }
+
+      sectionNote {
+        contents: "New lasts until the page has been open for a few seconds."
+      }
+    }
+
+    rowStates = frame {
+      width: 1232px,
+      layout: {stack: {direction: .column, item-gap: 24px}},
+      children: [atRest, fresh, hover, focus, selected, wrong, loading],
+
+      atRest = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        row = frame : signals.signalRow {}
+      }
+
+      fresh = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "New"
+        }
+
+        row = frame : signals.newSignalRow {}
+      }
+
+      hover = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Hover"
+        }
+
+        row = frame : signals.hoverSignalRow {}
+      }
+
+      focus = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Focus"
+        }
+
+        row = frame : signals.focusSignalRow {}
+      }
+
+      selected = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Selected, its story is open"
+        }
+
+        row = frame : signals.selectedSignalRow {}
+      }
+
+      wrong = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Wrong company"
+        }
+
+        row = frame : signals.wrongSignalRow {}
+      }
+
+      loading = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Loading"
+        }
+
+        row = frame : signals.loadingSignalRow {}
+      }
+    }
+  }
+
+  trackedSection = frame : sheets.stateSection {
+    overrides: [insert(trackedStates, after = sheets.stateSection.about)],
+
+    about {
+      sectionName {
+        contents: "Tracked signal"
+      }
+
+      sectionNote {
+        contents: "Last check tells a signal that is quiet from one that is broken."
+      }
+    }
+
+    trackedStates = frame {
+      width: 1232px,
+      layout: {stack: {direction: .column, item-gap: 24px}},
+      children: [atRest, hover, focus, checking, waiting, failed, capped, off],
+
+      atRest = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Working"
+        }
+
+        row = frame : tracked.trackedRow {}
+      }
+
+      hover = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Hover"
+        }
+
+        row = frame : tracked.hoverTrackedRow {}
+      }
+
+      focus = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Focus"
+        }
+
+        row = frame : tracked.focusTrackedRow {}
+      }
+
+      checking = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Checking a list"
+        }
+
+        row = frame : tracked.checkingTrackedRow {}
+      }
+
+      waiting = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Waiting for what it needs"
+        }
+
+        row = frame : tracked.waitingTrackedRow {}
+      }
+
+      failed = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Can't look"
+        }
+
+        row = frame : tracked.failedTrackedRow {}
+      }
+
+      capped = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Stopped at its limit"
+        }
+
+        row = frame : tracked.cappedTrackedRow {}
+      }
+
+      off = frame : sheets.specimen {
+        overrides: [insert(row, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Off"
+        }
+
+        row = frame : tracked.offTrackedRow {}
+      }
+    }
+  }
+
+  kindSection = frame : sheets.stateSection {
+    overrides: [insert(kindStates, after = sheets.stateSection.about)],
+
+    about {
+      sectionName {
+        contents: "Kind of signal"
+      }
+
+      sectionNote {
+        contents: "It is never switched off. When something is missing, pressing it goes there."
+      }
+    }
+
+    kindStates = frame {
+      width: 1232px,
+      layout: {stack: {item-gap: 16px, wrap: .true, line-gap: 24px}},
+      children: [atRest, hover, pressed, focus, used, locked],
+
+      atRest = frame : sheets.specimen {
+        overrides: [insert(kind, after = sheets.specimen.stateName)],
+
+        kind = frame : kinds.signalChoice {
+          width: 400px
+        }
+      }
+
+      hover = frame : sheets.specimen {
+        overrides: [insert(kind, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Hover"
+        }
+
+        kind = frame : kinds.hoverSignalChoice {
+          width: 400px
+        }
+      }
+
+      pressed = frame : sheets.specimen {
+        overrides: [insert(kind, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Pressed"
+        }
+
+        kind = frame : kinds.pressedSignalChoice {
+          width: 400px
+        }
+      }
+
+      focus = frame : sheets.specimen {
+        overrides: [insert(kind, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Focus"
+        }
+
+        kind = frame : kinds.focusSignalChoice {
+          width: 400px
+        }
+      }
+
+      used = frame : sheets.specimen {
+        overrides: [insert(kind, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "In use already"
+        }
+
+        kind = frame : kinds.usedSignalChoice {
+          width: 400px
+        }
+      }
+
+      locked = frame : sheets.specimen {
+        overrides: [insert(kind, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Needs something first"
+        }
+
+        kind = frame : kinds.lockedSignalChoice {
+          width: 400px
+        }
+      }
+    }
+  }
+
+  actionSection = frame : sheets.stateSection {
+    overrides: [insert(actionStates, after = sheets.stateSection.about)],
+
+    about {
+      sectionName {
+        contents: "Action"
+      }
+
+      sectionNote {
+        contents: "What a signal sets off. The field shows once it is ticked."
+      }
+    }
+
+    actionStates = frame {
+      width: 1232px,
+      layout: {stack: {item-gap: 32px, wrap: .true, line-gap: 24px}},
+      children: [
+        atRest,
+        hover,
+        focus,
+        checked,
+        unfinished,
+        unconnected,
+        signedOut
+      ],
+
+      atRest = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        line = frame : actions.actionRow {
+          width: 600px
+        }
+      }
+
+      hover = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Hover"
+        }
+
+        line = frame : actions.hoverActionRow {
+          width: 600px
+        }
+      }
+
+      focus = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Focus"
+        }
+
+        line = frame : actions.focusActionRow {
+          width: 600px
+        }
+      }
+
+      checked = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Ticked"
+        }
+
+        line = frame : actions.checkedActionRow {
+          width: 600px
+        }
+      }
+
+      unfinished = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Ticked, but not finished"
+        }
+
+        line = frame : actions.unfinishedActionRow {
+          width: 600px
+        }
+      }
+
+      unconnected = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Not connected"
+        }
+
+        line = frame : actions.unconnectedActionRow {
+          width: 600px
+        }
+      }
+
+      signedOut = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Signed out since"
+        }
+
+        line = frame : actions.signedOutActionRow {
+          width: 600px
+        }
+      }
+    }
+  }
+
+  platformSection = frame : sheets.stateSection {
+    overrides: [insert(platformStates, after = sheets.stateSection.about)],
+
+    about {
+      sectionName {
+        contents: "Integration"
+      }
+
+      sectionNote {
+        contents: "The button is there only while there is something to do."
+      }
+    }
+
+    platformStates = frame {
+      width: 1232px,
+      layout: {stack: {item-gap: 32px, wrap: .true, line-gap: 24px}},
+      children: [
+        atRest,
+        connecting,
+        refused,
+        connected,
+        hover,
+        focus,
+        selected,
+        signedOut,
+        locked
+      ],
+
+      atRest = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Not connected"
+        }
+
+        line = frame : platforms.platformRow {
+          width: 388px
+        }
+      }
+
+      connecting = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Connecting"
+        }
+
+        line = frame : platforms.connectingPlatformRow {
+          width: 388px
+        }
+      }
+
+      refused = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Refused"
+        }
+
+        line = frame : platforms.refusedPlatformRow {
+          width: 388px,
+
+          platformBody {
+            platformNames {
+              platformNote {
+                contents: "You need to be an admin there"
+              }
+            }
+          }
+        }
+      }
+
+      connected = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Connected"
+        }
+
+        line = frame : platforms.connectedPlatformRow {
+          width: 388px
+        }
+      }
+
+      hover = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Hover"
+        }
+
+        line = frame : platforms.hoverPlatformRow {
+          width: 388px
+        }
+      }
+
+      focus = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Focus"
+        }
+
+        line = frame : platforms.focusPlatformRow {
+          width: 388px
+        }
+      }
+
+      selected = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Selected, its details are open"
+        }
+
+        line = frame : platforms.selectedPlatformRow {
+          width: 388px
+        }
+      }
+
+      signedOut = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Signed out since"
+        }
+
+        line = frame : platforms.signedOutPlatformRow {
+          width: 388px
+        }
+      }
+
+      locked = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Not yours to connect"
+        }
+
+        line = frame : platforms.lockedPlatformRow {
+          width: 388px
+        }
+      }
+    }
+  }
+
+  checkSection = frame : sheets.stateSection {
+    overrides: [insert(checkStates, after = sheets.stateSection.about)],
+
+    about {
+      sectionName {
+        contents: "Check"
+      }
+
+      sectionNote {
+        contents: "They run from the top, and the first that fails stops the rest."
+      }
+    }
+
+    checkStates = frame {
+      width: 1232px,
+      layout: {stack: {item-gap: 32px, wrap: .true, line-gap: 24px}},
+      children: [waiting, running, passed, failed, skipped],
+
+      waiting = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Waiting"
+        }
+
+        line = frame : checks.waitingCheckRow {
+          width: 600px
+        }
+      }
+
+      running = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Checking"
+        }
+
+        line = frame : checks.runningCheckRow {
+          width: 600px
+        }
+      }
+
+      passed = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "In order"
+        }
+
+        line = frame : checks.checkRow {
+          width: 600px
+        }
+      }
+
+      failed = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "In the way"
+        }
+
+        line = frame : checks.failedCheckRow {
+          width: 600px
+        }
+      }
+
+      skipped = frame : sheets.specimen {
+        overrides: [insert(line, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Not checked"
+        }
+
+        line = frame : checks.skippedCheckRow {
+          width: 600px
+        }
+      }
+    }
+  }
+
+  codeSection = frame : sheets.stateSection {
+    overrides: [insert(codeStates, after = sheets.stateSection.about)],
+
+    about {
+      sectionName {
+        contents: "Code"
+      }
+
+      sectionNote {
+        contents: "Selecting it is the way out when the browser won't let the button copy."
+      }
+    }
+
+    codeStates = frame {
+      width: 1232px,
+      layout: {stack: {item-gap: 32px, wrap: .true, line-gap: 24px}},
+      children: [atRest, copied, selected, waiting],
+
+      atRest = frame : sheets.specimen {
+        overrides: [insert(code, after = sheets.specimen.stateName)],
+
+        code = frame : codes.codeBlock {
+          width: 600px
+        }
+      }
+
+      copied = frame : sheets.specimen {
+        overrides: [insert(code, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Copied"
+        }
+
+        code = frame : codes.copiedCodeBlock {
+          width: 600px
+        }
+      }
+
+      selected = frame : sheets.specimen {
+        overrides: [insert(code, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Selected"
+        }
+
+        code = frame : codes.selectedCodeBlock {
+          width: 600px
+        }
+      }
+
+      waiting = frame : sheets.specimen {
+        overrides: [insert(code, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "No site yet"
+        }
+
+        code = frame : codes.waitingCodeBlock {
+          width: 600px
+        }
+      }
+    }
+  }
+
+  noticeSection = frame : sheets.stateSection {
+    overrides: [insert(noticeStates, after = sheets.stateSection.about)],
+
+    about {
+      sectionName {
+        contents: "Notice"
+      }
+
+      sectionNote {
+        contents: "Only a problem has a color. One notice at a time, the worst first."
+      }
+    }
+
+    noticeStates = frame {
+      width: 1232px,
+      layout: {stack: {direction: .column, item-gap: 24px}},
+      children: [problem, limit, busy, done],
+
+      problem = frame : sheets.specimen {
+        overrides: [insert(bar, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Something is broken"
+        }
+
+        bar = frame : notices.notice {}
+      }
+
+      limit = frame : sheets.specimen {
+        overrides: [insert(bar, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Stopped at a limit"
+        }
+
+        bar = frame : notices.limitNotice {}
+      }
+
+      busy = frame : sheets.specimen {
+        overrides: [insert(bar, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "On its way"
+        }
+
+        bar = frame : notices.busyNotice {}
+      }
+
+      done = frame : sheets.specimen {
+        overrides: [insert(bar, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Put right"
+        }
+
+        bar = frame : notices.doneNotice {}
+      }
+    }
+  }
+
+  menuSection = frame : sheets.stateSection {
+    overrides: [insert(menuStates, after = sheets.stateSection.about)],
+
+    about {
+      sectionName {
+        contents: "Menu item"
+      }
+
+      sectionNote {
+        contents: "One that picks closes the menu. One that ticks leaves it open."
+      }
+    }
+
+    menuStates = frame {
+      width: 1232px,
+      layout: {stack: {item-gap: 32px, wrap: .true, line-gap: 24px}},
+      children: [atRest, hover, chosen, disabled, tick, ticked],
+
+      atRest = frame : sheets.specimen {
+        overrides: [insert(item, after = sheets.specimen.stateName)],
+
+        item = frame : menus.menuItem {}
+      }
+
+      hover = frame : sheets.specimen {
+        overrides: [insert(item, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Hover, or reached by arrow key"
+        }
+
+        item = frame : menus.hoverMenuItem {}
+      }
+
+      chosen = frame : sheets.specimen {
+        overrides: [insert(item, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "In use"
+        }
+
+        item = frame : menus.chosenMenuItem {}
+      }
+
+      disabled = frame : sheets.specimen {
+        overrides: [insert(item, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Disabled"
+        }
+
+        item = frame : menus.disabledMenuItem {}
+      }
+
+      tick = frame : sheets.specimen {
+        overrides: [insert(item, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "One of several"
+        }
+
+        item = frame : menus.tickMenuItem {}
+      }
+
+      ticked = frame : sheets.specimen {
+        overrides: [insert(item, after = sheets.specimen.stateName)],
+
+        stateName {
+          contents: "Ticked"
+        }
+
+        item = frame : menus.tickedMenuItem {}
+      }
+    }
+  }
+}

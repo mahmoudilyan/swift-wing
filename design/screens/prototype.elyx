@@ -32,7 +32,6 @@ import "design/screens/audience.elyx" as audienceFile
 import "design/screens/ads-sync-failed.elyx" as syncFailedFile
 import "design/screens/settings.elyx" as settingsFile
 import "design/screens/plan.elyx" as planFile
-import "design/screens/connected-accounts.elyx" as accountsFile
 import "design/screens/sign-in.elyx" as signInFile
 import "design/screens/sign-up.elyx" as signUpFile
 import "design/screens/phone-sign-in.elyx" as phoneSignInFile
@@ -46,6 +45,31 @@ import "design/screens/phone-ads.elyx" as phoneAdsFile
 import "design/screens/phone-runs.elyx" as phoneRunsFile
 import "design/screens/phone-more.elyx" as phoneMoreFile
 import "design/screens/buy-credits.elyx" as buyCreditsFile
+import "design/screens/signals.elyx" as signalsFile
+import "design/screens/signal-event.elyx" as signalEventFile
+import "design/screens/signals-stopped.elyx" as signalsStoppedFile
+import "design/screens/signals-capped.elyx" as signalsCappedFile
+import "design/screens/signals-loading.elyx" as signalsLoadingFile
+import "design/screens/signals-tracked.elyx" as signalsTrackedFile
+import "design/screens/signals-no-results.elyx" as signalsNoResultsFile
+import "design/screens/signals-empty.elyx" as signalsEmptyFile
+import "design/screens/choose-signal.elyx" as chooseSignalFile
+import "design/screens/new-signal.elyx" as newSignalFile
+import "design/screens/new-signal-nothing.elyx" as newSignalNothingFile
+import "design/screens/website-script.elyx" as scriptFile
+import "design/screens/website-script-install.elyx" as scriptInstallFile
+import "design/screens/website-script-checking.elyx" as scriptCheckingFile
+import "design/screens/website-script-blocked.elyx" as scriptBlockedFile
+import "design/screens/integrations.elyx" as integrationsFile
+import "design/screens/integration-details.elyx" as integrationDetailsFile
+import "design/screens/connect-integration.elyx" as connectIntegrationFile
+import "design/screens/integrations-no-match.elyx" as integrationsNoMatchFile
+import "design/screens/workflow-from-signal.elyx" as fromSignalFile
+import "design/screens/phone-signals.elyx" as phoneSignalsFile
+import "design/screens/phone-signal.elyx" as phoneSignalFile
+import "design/screens/leads-signals.elyx" as leadsSignalsFile
+import "design/screens/integrations-slack-back.elyx" as slackBackFile
+import "design/screens/integrations-salesforce.elyx" as salesforceFile
 
 file {
   draw-connections: .true
@@ -190,6 +214,12 @@ lists = frame : listsFile.lists {
           connections[0].label: "Workflows",
           connections[0].route: [{x: -532px}]
         }
+
+        signals {
+          connections[0].target: ::signals,
+          connections[0].label: "Signals",
+          connections[0].route: [{x: -512px}]
+        }
       }
     }
   }
@@ -215,25 +245,25 @@ enrichTitle = text : styles.sectionTitle {
 
 workflowTitle = text : styles.sectionTitle {
   left: 1960px,
-  top: 8240px,
+  top: 12280px,
   contents: "Workflows"
 }
 
 adsTitle = text : styles.sectionTitle {
   left: 1960px,
-  top: 11040px,
+  top: 15080px,
   contents: "Ads"
 }
 
 settingsTitle = text : styles.sectionTitle {
   left: 1960px,
-  top: 13840px,
-  contents: "Settings and credits"
+  top: 17880px,
+  contents: "Settings, integrations and credits"
 }
 
 phoneTitle = text : styles.sectionTitle {
   left: 1960px,
-  top: 16640px,
+  top: 21920px,
   contents: "On a phone"
 }
 
@@ -461,12 +491,17 @@ emptyList = frame : emptyListFile.emptyList {
 
 workflows = frame : workflowsFile.workflows {
   left: 1960px,
-  top: 8400px,
+  top: 12440px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
   main {
     workflowTable {
+      pricingVisits {
+        connections[0].target: ::workflowFromSignal,
+        connections[0].label: "Starts from a signal"
+      }
+
       route {
         connections[0].target: ::workflowBuilder,
         connections[0].label: "Open a workflow"
@@ -486,7 +521,7 @@ workflows = frame : workflowsFile.workflows {
 
 workflowBuilder = frame : builderFile.workflowBuilder {
   left: 3760px,
-  top: 8400px,
+  top: 12440px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -520,21 +555,21 @@ workflowBuilder = frame : builderFile.workflowBuilder {
 
 workflowAddStep = frame : addStepFile.workflowAddStep {
   left: 5560px,
-  top: 8400px,
+  top: 12440px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }
 
 workflowTest = frame : testFile.workflowTest {
   left: 7360px,
-  top: 8400px,
+  top: 12440px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }
 
 workflowsEmpty = frame : workflowsEmptyFile.workflowsEmpty {
   left: 1960px,
-  top: 9640px,
+  top: 13680px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -554,7 +589,7 @@ workflowsEmpty = frame : workflowsEmptyFile.workflowsEmpty {
 
 newWorkflow = frame : newWorkflowFile.newWorkflow {
   left: 3760px,
-  top: 9640px,
+  top: 13680px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -572,14 +607,14 @@ newWorkflow = frame : newWorkflowFile.newWorkflow {
 
 workflowFailed = frame : failedFile.workflowFailed {
   left: 5560px,
-  top: 9640px,
+  top: 13680px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }
 
 ads = frame : adsFile.ads {
   left: 1960px,
-  top: 11200px,
+  top: 15240px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -609,7 +644,7 @@ ads = frame : adsFile.ads {
 
 newAudience = frame : newAudienceFile.newAudience {
   left: 3760px,
-  top: 11200px,
+  top: 15240px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -631,14 +666,14 @@ newAudience = frame : newAudienceFile.newAudience {
 
 audience = frame : audienceFile.audience {
   left: 5560px,
-  top: 11200px,
+  top: 15240px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }
 
 adsEmpty = frame : adsEmptyFile.adsEmpty {
   left: 1960px,
-  top: 12440px,
+  top: 16480px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -658,7 +693,7 @@ adsEmpty = frame : adsEmptyFile.adsEmpty {
 
 connectAdAccount = frame : connectFile.connectAdAccount {
   left: 3760px,
-  top: 12440px,
+  top: 16480px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -678,22 +713,27 @@ connectAdAccount = frame : connectFile.connectAdAccount {
 
 adsSyncFailed = frame : syncFailedFile.adsSyncFailed {
   left: 5560px,
-  top: 12440px,
+  top: 16480px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }
 
 settings = frame : settingsFile.settings {
   left: 1960px,
-  top: 14000px,
+  top: 18040px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
   main {
     pages {
+      scriptTab {
+        connections[0].target: ::websiteScript,
+        connections[0].label: "Website script"
+      }
+
       accountsTab {
-        connections[0].target: ::connectedAccounts,
-        connections[0].label: "Connected accounts"
+        connections[0].target: ::integrations,
+        connections[0].label: "Integrations"
       }
 
       planTab {
@@ -706,7 +746,7 @@ settings = frame : settingsFile.settings {
 
 plan = frame : planFile.plan {
   left: 3760px,
-  top: 14000px,
+  top: 18040px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -724,21 +764,62 @@ plan = frame : planFile.plan {
 
 buyCredits = frame : buyCreditsFile.buyCredits {
   left: 5560px,
-  top: 14000px,
+  top: 18040px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }
 
-connectedAccounts = frame : accountsFile.connectedAccounts {
+integrations = frame : integrationsFile.integrations {
   left: 1960px,
-  top: 15240px,
+  top: 19280px,
   border[0].color: colors.color.rule,
-  border[0].position: .outside
+  border[0].position: .outside,
+
+  main {
+    leadPart {
+      settingFields {
+        salesforceRow {
+          connections[0].target: ::connectIntegration,
+          connections[0].label: "Connect"
+        }
+
+        hubspotRow {
+          connections[0].target: ::integrationDetails,
+          connections[0].label: "Open a connected one"
+        }
+      }
+    }
+
+    signalPart {
+      settingFields {
+        scriptRow {
+          connections[0].target: ::websiteScript,
+          connections[0].label: "Website script"
+        }
+      }
+    }
+
+    signedOut {
+      noticeAction {
+        connections[0].target: ::integrationsSlackBack,
+        connections[0].label: "Signed in again"
+      }
+    }
+
+    titleBar {
+      pageActions {
+        searchTools {
+          connections[0].target: ::integrationsNoMatch,
+          connections[0].label: "Nothing found"
+        }
+      }
+    }
+  }
 }
 
 phoneSignIn = frame : phoneSignInFile.phoneSignIn {
   left: 1960px,
-  top: 16800px,
+  top: 22080px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -754,7 +835,7 @@ phoneSignIn = frame : phoneSignInFile.phoneSignIn {
 
 phoneLists = frame : phoneListsFile.phoneLists {
   left: 2620px,
-  top: 16800px,
+  top: 22080px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -775,14 +856,14 @@ phoneLists = frame : phoneListsFile.phoneLists {
 
 phoneNewList = frame : phoneNewListFile.phoneNewList {
   left: 2620px,
-  top: 17940px,
+  top: 23220px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }
 
 phoneLeads = frame : phoneLeadsFile.phoneLeads {
   left: 3280px,
-  top: 16800px,
+  top: 22080px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -796,14 +877,14 @@ phoneLeads = frame : phoneLeadsFile.phoneLeads {
 
 phoneLead = frame : phoneLeadFile.phoneLead {
   left: 3940px,
-  top: 16800px,
+  top: 22080px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }
 
 phoneWorkflows = frame : phoneWorkflowsFile.phoneWorkflows {
   left: 4600px,
-  top: 16800px,
+  top: 22080px,
   border[0].color: colors.color.rule,
   border[0].position: .outside,
 
@@ -817,28 +898,461 @@ phoneWorkflows = frame : phoneWorkflowsFile.phoneWorkflows {
 
 phoneWorkflow = frame : phoneWorkflowFile.phoneWorkflow {
   left: 5260px,
-  top: 16800px,
+  top: 22080px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }
 
 phoneAds = frame : phoneAdsFile.phoneAds {
   left: 5920px,
-  top: 16800px,
+  top: 22080px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }
 
 phoneRuns = frame : phoneRunsFile.phoneRuns {
   left: 6580px,
-  top: 16800px,
+  top: 22080px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }
 
 phoneMore = frame : phoneMoreFile.phoneMore {
   left: 7240px,
-  top: 16800px,
+  top: 22080px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+signalsTitle = text : styles.sectionTitle {
+  left: 1960px,
+  top: 8240px,
+  contents: "Signals"
+}
+
+signalEvent = frame : signalEventFile.signalEvent {
+  left: 3760px,
+  top: 8400px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  story {
+    nextSection {
+      nextLine {
+        wrongCompany {
+          connections[0].target: ::signals,
+          connections[0].label: "Wrong company"
+        }
+
+        openList {
+          connections[0].target: ::leadsSignals,
+          connections[0].label: "Open in list"
+        }
+      }
+    }
+  }
+}
+
+signalsTracked = frame : signalsTrackedFile.signalsTracked {
+  left: 5560px,
+  top: 8400px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+leadsSignals = frame : leadsSignalsFile.leadsSignals {
+  left: 7360px,
+  top: 8400px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    sheet {
+      sheetGrid {
+        row5 {
+          phone {
+            connections[0].target: ::signalEvent,
+            connections[0].label: "Press a signal"
+          }
+        }
+      }
+    }
+  }
+}
+
+newSignalNothing = frame : newSignalNothingFile.newSignalNothing {
+  left: 7360px,
+  top: 9640px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    builder {
+      estimate {
+        estimatePart {
+          ruleAdvice {
+            ruleFix {
+              useTwo {
+                connections[0].target: ::newSignal,
+                connections[0].label: "Use 2 visits"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+workflowFromSignal = frame : fromSignalFile.workflowFromSignal {
+  left: 7360px,
+  top: 13680px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+newSignal = frame : newSignalFile.newSignal {
+  left: 5560px,
+  top: 9640px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    builder {
+      setup {
+        rulesPart {
+          timesRule {
+            connections[0].target: ::newSignalNothing,
+            connections[0].label: "Nothing in 30 days"
+          }
+        }
+
+        thenPart {
+          startWorkflow {
+            connections[0].target: ::workflowFromSignal,
+            connections[0].label: "Start a workflow"
+          }
+        }
+      }
+
+      estimate {
+        createPart {
+          createLine {
+            startTracking {
+              connections[0].target: ::signalsTracked,
+              connections[0].label: "Start tracking"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+chooseSignal = frame : chooseSignalFile.chooseSignal {
+  left: 3760px,
+  top: 9640px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    sitePart {
+      settingFields {
+        pageKind {
+          connections[0].target: ::newSignal,
+          connections[0].label: "Visits a page"
+        }
+      }
+    }
+  }
+}
+
+signals = frame : signalsFile.signals {
+  left: 1960px,
+  top: 8400px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    signalTable {
+      osprey {
+        connections[0].target: ::signalEvent,
+        connections[0].label: "Open a signal"
+      }
+    }
+
+    viewLine {
+      viewControls {
+        filterButton {
+          connections[0].target: ::signalsNoResults,
+          connections[0].label: "Filter"
+        }
+
+        viewChoice {
+          secondSegment {
+            connections[0].target: ::signalsTracked,
+            connections[0].label: "What you track"
+          }
+        }
+      }
+    }
+
+    titleBar {
+      pageActions {
+        mainAction {
+          connections[0].target: ::chooseSignal,
+          connections[0].label: "New signal"
+        }
+      }
+    }
+  }
+}
+
+websiteScriptBlocked = frame : scriptBlockedFile.websiteScriptBlocked {
+  left: 5560px,
+  top: 20520px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    checkPart {
+      settingFields {
+        checkLine {
+          checkSite {
+            connections[0].target: ::websiteScriptChecking,
+            connections[0].label: "Check again"
+          }
+        }
+      }
+    }
+  }
+}
+
+websiteScript = frame : scriptFile.websiteScript {
+  left: 7360px,
+  top: 20520px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    sitePart {
+      settingFields {
+        addSite {
+          addSiteButton {
+            connections[0].target: ::websiteScriptInstall,
+            connections[0].label: "Add website"
+          }
+        }
+      }
+    }
+  }
+}
+
+websiteScriptChecking = frame : scriptCheckingFile.websiteScriptChecking {
+  left: 3760px,
+  top: 20520px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    checkPart {
+      settingFields {
+        mayLoad {
+          connections[0].target: ::websiteScriptBlocked,
+          connections[0].label: "A banner is in the way"
+        }
+
+        visitIn {
+          connections[0].target: ::websiteScript,
+          connections[0].label: "A visit comes in"
+        }
+      }
+    }
+  }
+}
+
+websiteScriptInstall = frame : scriptInstallFile.websiteScriptInstall {
+  left: 1960px,
+  top: 20520px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    checkPart {
+      settingFields {
+        checkLine {
+          checkSite {
+            connections[0].target: ::websiteScriptChecking,
+            connections[0].label: "Check the site"
+          }
+        }
+      }
+    }
+  }
+}
+
+signalsEmpty = frame : signalsEmptyFile.signalsEmpty {
+  left: 1960px,
+  top: 9640px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    content {
+      waysIn {
+        hiringWay {
+          platformAction {
+            connections[0].target: ::chooseSignal,
+            connections[0].label: "Choose a list"
+          }
+        }
+
+        siteWay {
+          platformAction {
+            connections[0].target: ::websiteScriptInstall,
+            connections[0].label: "Set up the script"
+          }
+        }
+      }
+    }
+  }
+}
+
+signalsLoading = frame : signalsLoadingFile.signalsLoading {
+  left: 1960px,
+  top: 10880px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    signalTable {
+      line1 {
+        connections[0].target: ::signals,
+        connections[0].label: "The rows arrive"
+      }
+    }
+  }
+}
+
+signalsNoResults = frame : signalsNoResultsFile.signalsNoResults {
+  left: 3760px,
+  top: 10880px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    signalTable {
+      nothing {
+        nothingWords {
+          emptyActions {
+            secondAction {
+              connections[0].target: ::signals,
+              connections[0].label: "Clear filters"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+signalsStopped = frame : signalsStoppedFile.signalsStopped {
+  left: 5560px,
+  top: 10880px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    wentQuiet {
+      noticeAction {
+        connections[0].target: ::websiteScriptBlocked,
+        connections[0].label: "Check the script"
+      }
+    }
+  }
+}
+
+signalsCapped = frame : signalsCappedFile.signalsCapped {
+  left: 7360px,
+  top: 10880px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  main {
+    capReached {
+      noticeAction {
+        connections[0].target: ::websiteScript,
+        connections[0].label: "Raise the limit"
+      }
+    }
+  }
+}
+
+integrationDetails = frame : integrationDetailsFile.integrationDetails {
+  left: 3760px,
+  top: 19280px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+connectIntegration = frame : connectIntegrationFile.connectIntegration {
+  left: 5560px,
+  top: 19280px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  connectDialog {
+    dialogBox {
+      dialogFooter {
+        footerActions {
+          confirm {
+            connections[0].target: ::integrationsSalesforce,
+            connections[0].label: "Connected"
+          }
+        }
+      }
+    }
+  }
+}
+
+integrationsNoMatch = frame : integrationsNoMatchFile.integrationsNoMatch {
+  left: 7360px,
+  top: 19280px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+phoneSignal = frame : phoneSignalFile.phoneSignal {
+  left: 3940px,
+  top: 23220px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+phoneSignals = frame : phoneSignalsFile.phoneSignals {
+  left: 3280px,
+  top: 23220px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside,
+
+  signalRows {
+    osprey {
+      connections[0].target: ::phoneSignal,
+      connections[0].label: "Open a signal"
+    }
+  }
+}
+
+integrationsSlackBack = frame : slackBackFile.integrationsSlackBack {
+  left: 7360px,
+  top: 18040px,
+  border[0].color: colors.color.rule,
+  border[0].position: .outside
+}
+
+integrationsSalesforce = frame : salesforceFile.integrationsSalesforce {
+  left: 9160px,
+  top: 19280px,
   border[0].color: colors.color.rule,
   border[0].position: .outside
 }

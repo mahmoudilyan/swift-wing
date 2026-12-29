@@ -1,0 +1,88 @@
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/code-block.elyx" as codes
+import "design/components/check-row.elyx" as checks
+import "design/screens/website-script-install.elyx" as installs
+
+// Check was pressed. The rows are filled in from the top, one after another.
+export websiteScriptChecking = frame : installs.websiteScriptInstall {
+  doc: "Website script while it is checked. Each line turns as its answer comes in. The last one waits for a real visit, so it offers to open the site, which makes one.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    checkPart {
+      settingFields {
+        checkLine {
+          @with-variant(buttons.busyPrimaryButton)
+          checkSite {
+            buttonLabel {
+              contents: "Checking"
+            }
+
+            buttonIcon {
+              display: .visible
+            }
+          }
+        }
+
+        visitIn {
+          checkAction {
+            buttonLabel {
+              contents: "Open the site"
+            }
+
+            display: .visible
+          }
+
+          checkBody {
+            checkNames {
+              checkNote {
+                contents: "Open the site in another tab to make one"
+              }
+            }
+          }
+        }
+
+        @with-variant(checks.runningCheckRow)
+        mayLoad {
+          checkBody {
+            checkNames {
+              checkNote {
+                contents: "Opening the page as a new visitor"
+              }
+            }
+          }
+        }
+
+        @with-variant(checks.checkRow)
+        codeFound {
+          checkBody {
+            checkNames {
+              checkNote {
+                contents: "Once, at the end of the page, and it is yours"
+              }
+            }
+          }
+        }
+
+        @with-variant(checks.checkRow)
+        siteAnswers {
+          checkBody {
+            checkNames {
+              checkNote {
+                contents: "In 0.4 seconds, at www.kestrelrobotics.com"
+              }
+            }
+          }
+        }
+      }
+    }
+
+    codePart {
+      settingFields {
+        @with-variant(codes.codeBlock)
+        siteCode {}
+      }
+    }
+  }
+}

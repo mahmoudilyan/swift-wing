@@ -1,0 +1,624 @@
+import "design/components/text-field.elyx" as fields
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/checkbox.elyx" as checkboxes
+import "design/components/choice-row.elyx" as choices
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/mail.svg" as mailIcon
+import "design/assets/icons/plus.svg" as plusIcon
+import "design/assets/icons/workflow.svg" as workflowIcon
+import "design/assets/icons/ads.svg" as adsIcon
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/assets/icons/account.svg" as personIcon
+import "design/components/action-row.elyx" as actions
+import "design/blocks/page-bar.elyx" as bars
+import "design/components/fact-row.elyx" as facts
+import "design/components/rule-row.elyx" as rules
+
+// Second step of a new signal: when it counts, who is left out, and what to do about it.
+export newSignal = frame {
+  doc: "New signal, step 2, for visits to a page. The right side answers what everybody asks: how often would this have come in? It runs the rules over the last 30 days of visits, so a signal that never fires, or never stops, shows before it is started. Slack is signed out, so its line offers the way back instead of hiding.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.signalsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, builder],
+
+    titleBar = frame : bars.innerPageBar {
+      pageActions {
+        secondAction {
+          display: .none
+        }
+
+        mainAction {
+          display: .none
+        }
+
+        quietAction {
+          display: .visible
+        }
+      }
+
+      pagePlace {
+        parentLink {
+          contents: "New signal"
+        }
+
+        pageTitle {
+          contents: "Visits a page"
+        }
+      }
+    }
+
+    builder = frame {
+      width: 100%,
+      height: 840px,
+      layout: {stack: {}},
+      children: [setup, estimate],
+
+      setup = frame {
+        width: 720px,
+        height: 840px,
+        layout: {stack: {direction: .column}},
+        border: {color: colors.color.rule-soft, sides: [.top, .right]},
+        children: [rulesPart, leavePart, thenPart],
+
+        rulesPart = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: lengths.space.m}},
+          padding: [lengths.space.l, lengths.space.l, 20px],
+          children: [rulesTitle, pageRule, timesRule, sizeRule, addRule],
+
+          rulesTitle = text : styles.controlLabel {
+            contents: "It counts when"
+          }
+
+          pageRule = frame : rules.ruleRow {
+            ruleField {
+              selectedValue {
+                contents: "Page"
+              }
+            }
+
+            ruleValue {
+              value1 {
+                chipLabel {
+                  contents: "/pricing"
+                }
+              }
+
+              value2 {
+                chipLabel {
+                  contents: "/demo"
+                }
+
+                display: .visible
+              }
+            }
+          }
+
+          timesRule = frame : rules.ruleRow {
+            ruleValue {
+              value1 {
+                display: .none
+              }
+
+              ruleText {
+                display: .visible,
+                contents: "2 in 7 days"
+              }
+            }
+
+            joiner {
+              joinerWord {
+                contents: "and"
+              }
+            }
+
+            ruleField {
+              selectedValue {
+                contents: "Visits"
+              }
+            }
+
+            ruleOperator {
+              selectedValue {
+                contents: "at least"
+              }
+            }
+          }
+
+          sizeRule = frame : rules.ruleRow {
+            ruleValue {
+              value1 {
+                display: .none
+              }
+
+              ruleText {
+                display: .visible
+              }
+            }
+
+            joiner {
+              joinerWord {
+                contents: "and"
+              }
+            }
+
+            ruleField {
+              selectedValue {
+                contents: "Company size"
+              }
+            }
+
+            ruleOperator {
+              selectedValue {
+                contents: "is"
+              }
+            }
+          }
+
+          addRule = frame : buttons.toolbarButton {
+            buttonIcon {
+              contents: plusIcon
+            }
+
+            buttonLabel {
+              contents: "Add rule"
+            }
+          }
+        }
+
+        leavePart = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+          border: {color: colors.color.rule-soft, sides: .top},
+          padding: [lengths.space.l, lengths.space.l, 20px],
+          children: [leaveTitle, leaveCustomers, leaveContacted, leaveDeals],
+
+          leaveTitle = text : styles.controlLabel {
+            contents: "Leave out"
+          }
+
+          leaveCustomers = frame : choices.checkedChoiceRow {
+            width: 688px,
+
+            choice {
+              choiceLabel {
+                contents: "Customers in HubSpot"
+              }
+            }
+
+            choiceCount {
+              contents: "312 companies"
+            }
+          }
+
+          leaveContacted = frame : choices.checkedChoiceRow {
+            width: 688px,
+
+            choice {
+              choiceLabel {
+                contents: "Contacted in the last 30 days"
+              }
+            }
+
+            choiceCount {
+              contents: "86 companies"
+            }
+          }
+
+          leaveDeals = frame : choices.choiceRow {
+            width: 688px,
+
+            choice {
+              choiceLabel {
+                contents: "Companies with an open deal"
+              }
+            }
+
+            choiceCount {
+              contents: "19 companies"
+            }
+          }
+        }
+
+        thenPart = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+          border: {color: colors.color.rule-soft, sides: .top},
+          padding: lengths.space.l,
+          children: [
+            thenTitle,
+            findPeople,
+            tellSomebody,
+            postSlack,
+            addAds,
+            startWorkflow,
+            thenNote
+          ],
+
+          thenTitle = text : styles.controlLabel {
+            contents: "Then"
+          }
+
+          findPeople = frame : actions.checkedActionRow {
+            actionBody {
+              actionIcon {
+                contents: personIcon
+              }
+
+              actionName {
+                contents: "Find people there"
+              }
+
+              actionNote {
+                contents: "Up to 10 credits a person",
+                display: .visible
+              }
+            }
+
+            actionTarget {
+              selectedValue {
+                contents: "Operations, up to 2"
+              }
+            }
+          }
+
+          tellSomebody = frame : actions.checkedActionRow {
+            actionBody {
+              actionIcon {
+                contents: mailIcon
+              }
+
+              actionName {
+                contents: "Email somebody on your team"
+              }
+            }
+
+            actionTarget {
+              selectedValue {
+                contents: "Ines Falk"
+              }
+            }
+          }
+
+          postSlack = frame : actions.actionRow {
+            overrides: [
+              insert(slackAgain, after = actions.actionRow.actionTarget)
+            ],
+
+            actionBody {
+              actionNote {
+                fill[0].color: colors.status.failed,
+                display: .visible,
+                contents: "Signed out on 23 December"
+              }
+
+              @with-variant(checkboxes.disabledCheckbox)
+              actionBox {}
+            }
+
+            slackAgain = frame : buttons.toolbarButton {
+              buttonIcon {
+                display: .none
+              }
+
+              buttonLabel {
+                contents: "Sign in again"
+              }
+            }
+          }
+
+          addAds = frame : actions.actionRow {
+            actionBody {
+              actionIcon {
+                contents: adsIcon
+              }
+
+              actionName {
+                contents: "Add to an ad audience"
+              }
+            }
+          }
+
+          startWorkflow = frame : actions.actionRow {
+            actionBody {
+              actionIcon {
+                contents: workflowIcon
+              }
+
+              actionName {
+                contents: "Start a workflow"
+              }
+            }
+          }
+
+          thenNote = text : styles.denseNote {
+            width: 688px,
+            contents: "Once for each company in 30 days. A workflow can wait, choose and do more than these.",
+            line-height: 1.45
+          }
+        }
+      }
+
+      estimate = frame {
+        width: 512px,
+        height: 840px,
+        layout: {stack: {direction: .column, justify-content: .space-between}},
+        border: {color: colors.color.rule-soft, sides: .top},
+        children: [estimatePart, createPart],
+
+        estimatePart = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: lengths.space.xl}},
+          padding: lengths.space.l,
+          children: [estimateHead, wouldHave, costNote],
+
+          estimateHead = frame {
+            layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+            children: [estimateNumber, estimateNote],
+
+            estimateNumber = text : styles.itemTitle {
+              contents: "38 companies in 30 days",
+              font-size: 24,
+              line-height: 0
+            }
+
+            estimateNote = text : styles.denseCell {
+              width: 480px,
+              contents: "That is how often it would have come in had it been on. 7 more were left out.",
+              line-height: 1.45,
+              fill[0].color: colors.color.ink-soft
+            }
+          }
+
+          wouldHave = frame {
+            width: 480px,
+            layout: {stack: {direction: .column, item-gap: lengths.space.m}},
+            children: [
+              company1,
+              company2,
+              company3,
+              company4,
+              company5,
+              company6,
+              company7,
+              seeAll
+            ],
+
+            company1 = frame : facts.factRow {
+              width: 480px,
+
+              factName {
+                fill[0].color: colors.color.ink,
+                contents: "Brightwater Cold"
+              }
+
+              factValue {
+                fill[0].color: colors.color.ink-soft,
+                contents: "/pricing, 3 visits"
+              }
+            }
+
+            company2 = frame : facts.factRow {
+              width: 480px,
+
+              factName {
+                fill[0].color: colors.color.ink,
+                contents: "Osprey Tile"
+              }
+
+              factValue {
+                fill[0].color: colors.color.ink-soft,
+                contents: "/pricing, 2 visits"
+              }
+            }
+
+            company3 = frame : facts.factRow {
+              width: 480px,
+
+              factName {
+                fill[0].color: colors.color.ink,
+                contents: "Pelican Freight"
+              }
+
+              factValue {
+                fill[0].color: colors.color.ink-soft,
+                contents: "/pricing and /demo, 5 visits"
+              }
+            }
+
+            company4 = frame : facts.factRow {
+              width: 480px,
+
+              factName {
+                fill[0].color: colors.color.ink,
+                contents: "Ardmore Paper"
+              }
+
+              factValue {
+                fill[0].color: colors.color.ink-soft,
+                contents: "/pricing, 2 visits"
+              }
+            }
+
+            company5 = frame : facts.factRow {
+              width: 480px,
+
+              factName {
+                fill[0].color: colors.color.ink,
+                contents: "Yarrow & Pine"
+              }
+
+              factValue {
+                fill[0].color: colors.color.ink-soft,
+                contents: "/demo, 2 visits"
+              }
+            }
+
+            company6 = frame : facts.factRow {
+              width: 480px,
+
+              factName {
+                fill[0].color: colors.color.ink,
+                contents: "Quillon Pharma"
+              }
+
+              factValue {
+                fill[0].color: colors.color.ink-soft,
+                contents: "/pricing, 4 visits"
+              }
+            }
+
+            company7 = frame : facts.factRow {
+              width: 480px,
+
+              factName {
+                fill[0].color: colors.color.ink,
+                contents: "Corvane Motors"
+              }
+
+              factValue {
+                fill[0].color: colors.color.ink-soft,
+                contents: "/pricing, 2 visits"
+              }
+            }
+
+            seeAll = text : styles.controlLabel {
+              contents: "See all 38",
+              font-size: 13,
+              font-style: "Medium",
+              underline: .single
+            }
+          }
+
+          costNote = frame {
+            width: 480px,
+            layout: {stack: {direction: .column, item-gap: lengths.space.m}},
+            fill: colors.color.wash,
+            corner-radius: lengths.radius.control,
+            padding: lengths.space.l,
+            children: [nameCost, peopleCost, monthCost],
+
+            nameCost = frame : facts.factRow {
+              width: 448px,
+
+              factName {
+                contents: "Naming 38 companies"
+              }
+
+              factValue {
+                contents: "38 credits"
+              }
+            }
+
+            peopleCost = frame : facts.factRow {
+              width: 448px,
+
+              factName {
+                contents: "Finding up to 76 people"
+              }
+
+              factValue {
+                contents: "Up to 760 credits"
+              }
+            }
+
+            monthCost = frame : facts.totalFactRow {
+              width: 448px,
+
+              factName {
+                contents: "A month like the last one"
+              }
+
+              factValue {
+                contents: "Up to 798 credits"
+              }
+            }
+          }
+        }
+
+        createPart = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: lengths.space.l}},
+          border: {color: colors.color.rule, sides: .top},
+          padding: lengths.space.l,
+          children: [nameLine, createLine],
+
+          nameLine = frame {
+            width: 100%,
+            layout: {stack: {item-gap: lengths.space.l}},
+            children: [signalName, signalLimit],
+
+            signalName = frame : fields.textField {
+              width: 296px,
+
+              fieldLabel {
+                contents: "Signal name"
+              }
+
+              fieldBox {
+                fieldValue {
+                  contents: "Pricing page, twice in a week"
+                }
+              }
+            }
+
+            signalLimit = frame : fields.textField {
+              width: 168px,
+
+              fieldLabel {
+                contents: "Credits a month"
+              }
+
+              fieldBox {
+                fieldValue {
+                  contents: "500"
+                }
+              }
+            }
+          }
+
+          createLine = frame {
+            width: 100%,
+            layout: {
+              stack: {justify-content: .space-between, align-items: .center}
+            },
+            children: [createNote, startTracking],
+
+            createNote = text : styles.denseNote {
+              contents: "It counts from now. Past visits stay as they are."
+            }
+
+            startTracking = frame : buttons.primaryToolbarButton {
+              buttonIcon {
+                display: .none
+              }
+
+              menuIcon {
+                display: .none
+              }
+
+              buttonLabel {
+                contents: "Start tracking"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

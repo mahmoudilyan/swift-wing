@@ -1,0 +1,486 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/notice.elyx" as notices
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/blocks/settings-tabs.elyx" as parts
+import "design/components/platform-row.elyx" as platforms
+import "design/assets/logos/slack.svg" as slackLogo
+import "design/assets/icons/website.svg" as siteIcon
+import "design/blocks/page-bar.elyx" as bars
+import "design/components/search-field.elyx" as fields
+import "design/assets/icons/webhook.svg" as webhookIcon
+import "design/assets/logos/calendly.svg" as calendlyLogo
+import "design/assets/logos/hubspot.svg" as hubspotLogo
+import "design/assets/logos/meta.svg" as metaLogo
+import "design/assets/logos/google-ads.svg" as googleLogo
+import "design/assets/logos/salesforce.svg" as salesforceLogo
+import "design/assets/logos/microsoft-teams.svg" as teamsLogo
+import "design/assets/logos/zapier.svg" as zapierLogo
+import "design/assets/logos/n8n.svg" as n8nLogo
+import "design/assets/logos/make.svg" as makeLogo
+import "design/assets/logos/intercom.svg" as intercomLogo
+
+// Every product Swiftwing works with, connected or not.
+export integrations = frame {
+  doc: "Settings, Integrations. It takes the place of Connected accounts: the same accounts, plus the ones you could add, grouped by what they are for. A connected one says what uses it, so it is clear what stops when it goes. Slack has signed Swiftwing out, so it comes first.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.settingsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [
+      titleBar,
+      pages,
+      signedOut,
+      signalPart,
+      leadPart,
+      adPart,
+      ownPart
+    ],
+
+    titleBar = frame : bars.pageBar {
+      pageActions {
+        overrides: [
+          insert(searchTools, after = bars.pageBar.pageActions.mainAction)
+        ],
+
+        mainAction {
+          display: .none
+        }
+
+        secondAction {
+          display: .none
+        }
+      }
+
+      pagePlace {
+        pageCount {
+          display: .none
+        }
+
+        pageTitle {
+          contents: "Settings"
+        }
+      }
+    }
+
+    pages = frame : parts.accountTabs {}
+  }
+
+  searchTools = frame : fields.searchField {
+    width: 280px,
+
+    placeholder {
+      contents: "Search integrations"
+    }
+  }
+
+  signedOut = frame : notices.notice {
+    border[0].sides: .bottom,
+
+    noticeWords {
+      noticeTitle {
+        contents: "Slack signed you out"
+      }
+
+      noticeText {
+        contents: "1 workflow and 1 signal can't post. Messages wait for 7 days."
+      }
+    }
+
+    noticeAction {
+      buttonLabel {
+        contents: "Sign in to Slack again"
+      }
+    }
+  }
+
+  signalPart = frame : parts.settingPart {
+    settingFields {
+      overrides: [
+        insert(scriptRow, after = .nil),
+        insert(calendlyRow, after = scriptRow),
+        insert(intercomRow, after = calendlyRow)
+      ],
+      width: 880px,
+      layout.stack.direction: .row,
+      layout.stack.item-gap: 32px,
+      layout.stack.wrap: .true
+    }
+
+    settingNames {
+      settingNote {
+        contents: "What happens there can start something here."
+      }
+
+      settingTitle {
+        contents: "Signals come in"
+      }
+    }
+
+    scriptRow = frame : platforms.connectedPlatformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: siteIcon
+        }
+
+        platformNames {
+          platformName {
+            contents: "Website script"
+          }
+
+          platformNote {
+            contents: "kestrelrobotics.com, last visit 2 minutes ago"
+          }
+        }
+      }
+
+      platformState {
+        badgeLabel {
+          contents: "Live"
+        }
+      }
+    }
+
+    calendlyRow = frame : platforms.platformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: calendlyLogo
+        }
+
+        platformNames {
+          platformName {
+            contents: "Calendly"
+          }
+
+          platformNote {
+            contents: "Somebody books or cancels a meeting"
+          }
+        }
+      }
+    }
+
+    intercomRow = frame : platforms.platformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: intercomLogo
+        }
+
+        platformNames {
+          platformNote {
+            contents: "Somebody writes to you in the chat"
+          }
+
+          platformName {
+            contents: "Intercom"
+          }
+        }
+      }
+    }
+  }
+
+  leadPart = frame : parts.settingPart {
+    settingFields {
+      overrides: [
+        insert(hubspotRow, after = .nil),
+        insert(slackRow, after = hubspotRow),
+        insert(salesforceRow, after = slackRow),
+        insert(teamsRow, after = salesforceRow)
+      ],
+      width: 880px,
+      layout.stack.direction: .row,
+      layout.stack.item-gap: 32px,
+      layout.stack.wrap: .true
+    }
+
+    settingNames {
+      settingNote {
+        contents: "Where a signal or a workflow can send them."
+      }
+
+      settingTitle {
+        contents: "Leads and messages go out"
+      }
+    }
+
+    slackRow = frame : platforms.signedOutPlatformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: slackLogo
+        }
+
+        platformNames {
+          platformName {
+            contents: "Slack"
+          }
+        }
+      }
+    }
+
+    hubspotRow = frame : platforms.connectedPlatformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: hubspotLogo
+        }
+
+        platformNames {
+          platformNote {
+            contents: "Used by 3 workflows and 2 signals"
+          }
+
+          platformName {
+            contents: "HubSpot"
+          }
+        }
+      }
+    }
+
+    salesforceRow = frame : platforms.platformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: salesforceLogo
+        }
+
+        platformNames {
+          platformName {
+            contents: "Salesforce"
+          }
+
+          platformNote {
+            contents: "Contacts, companies and who owns them"
+          }
+        }
+      }
+    }
+
+    teamsRow = frame : platforms.platformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: teamsLogo
+        }
+
+        platformNames {
+          platformName {
+            contents: "Microsoft Teams"
+          }
+
+          platformNote {
+            contents: "A message to a channel or a person"
+          }
+        }
+      }
+    }
+  }
+
+  adPart = frame : parts.settingPart {
+    settingFields {
+      width: 880px,
+      layout.stack.item-gap: 32px,
+      layout.stack.wrap: .true,
+      layout.stack.direction: .row,
+      overrides: [
+        insert(linkedinRow, after = .nil),
+        insert(metaRow, after = linkedinRow),
+        insert(googleRow, after = metaRow)
+      ]
+    }
+
+    settingNames {
+      settingTitle {
+        contents: "Ad platforms"
+      }
+
+      settingNote {
+        contents: "Swiftwing changes audiences there, never ads or budgets."
+      }
+    }
+
+    linkedinRow = frame : platforms.connectedPlatformRow {
+      width: 424px,
+
+      platformBody {
+        platformNames {
+          platformNote {
+            contents: "Kestrel Robotics EMEA. 3 audiences"
+          }
+        }
+      }
+    }
+
+    metaRow = frame : platforms.connectedPlatformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: metaLogo
+        }
+
+        platformNames {
+          platformName {
+            contents: "Meta"
+          }
+
+          platformNote {
+            contents: "Kestrel Robotics. 2 audiences"
+          }
+        }
+      }
+    }
+
+    googleRow = frame : platforms.connectedPlatformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: googleLogo
+        }
+
+        platformNames {
+          platformName {
+            contents: "Google Ads"
+          }
+
+          platformNote {
+            contents: "Kestrel Robotics. 1 audience"
+          }
+        }
+      }
+    }
+  }
+
+  ownPart = frame : parts.settingPart {
+    border[0].visible: .false,
+
+    settingFields {
+      width: 880px,
+      layout.stack.item-gap: 32px,
+      layout.stack.wrap: .true,
+      layout.stack.direction: .row,
+      overrides: [
+        insert(webhookRow, after = .nil),
+        insert(zapierRow, after = webhookRow),
+        insert(n8nRow, after = zapierRow),
+        insert(makeRow, after = n8nRow)
+      ]
+    }
+
+    settingNames {
+      settingTitle {
+        contents: "Anything else"
+      }
+
+      settingNote {
+        contents: "In and out, for tools that aren't on this page."
+      }
+    }
+
+    webhookRow = frame : platforms.connectedPlatformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: webhookIcon
+        }
+
+        platformNames {
+          platformName {
+            contents: "Webhooks"
+          }
+
+          platformNote {
+            contents: "2 addresses, last called today"
+          }
+        }
+      }
+
+      platformState {
+        badgeLabel {
+          contents: "In use"
+        }
+      }
+    }
+
+    zapierRow = frame : platforms.platformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: zapierLogo
+        }
+
+        platformNames {
+          platformName {
+            contents: "Zapier"
+          }
+
+          platformNote {
+            contents: "Signals and leads, to thousands of tools"
+          }
+        }
+      }
+    }
+
+    n8nRow = frame : platforms.platformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: n8nLogo
+        }
+
+        platformNames {
+          platformName {
+            contents: "n8n"
+          }
+
+          platformNote {
+            contents: "Runs on your own server, as Swiftwing can"
+          }
+        }
+      }
+    }
+
+    makeRow = frame : platforms.platformRow {
+      width: 424px,
+
+      platformBody {
+        platformLogo {
+          contents: makeLogo
+        }
+
+        platformNames {
+          platformName {
+            contents: "Make"
+          }
+
+          platformNote {
+            contents: "Signals and leads, as steps in a scenario"
+          }
+        }
+      }
+    }
+  }
+}

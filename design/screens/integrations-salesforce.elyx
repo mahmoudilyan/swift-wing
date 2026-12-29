@@ -1,0 +1,26 @@
+import "design/components/platform-row.elyx" as platforms
+import "design/screens/integrations.elyx" as screens
+
+// Salesforce has just been connected, and nothing uses it yet.
+export integrationsSalesforce = frame : screens.integrations {
+  doc: "Integrations after connecting Salesforce. Its line says that nothing uses it yet, since connecting alone sends nothing.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    leadPart {
+      settingFields {
+        @with-variant(platforms.connectedPlatformRow)
+        salesforceRow {
+          platformBody {
+            platformNames {
+              platformNote {
+                contents: "Connected just now. Nothing uses it yet"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
