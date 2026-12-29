@@ -249,7 +249,7 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Add 6 companies' }).tap();
     await expect(findWait(page)).toBeVisible({ timeout: 20_000 });
     await expectAccessible(page);
-    await expect(page.getByText('6 companies were added')).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByText(/^6 companies were added/)).toBeVisible({ timeout: 25_000 });
     await expect(findWait(page)).toHaveCount(0);
   });
 });
