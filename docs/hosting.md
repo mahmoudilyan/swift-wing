@@ -131,7 +131,7 @@ Docker does not restart an unhealthy service, because a restart does not bring b
 
 ## Backups
 
-Every full hour the service `backup` reads the three databases, encrypts them on the server, sends them to the storage, and keeps the last 24 hourly and 30 daily ones. You lose at most one hour of data.
+Every full hour the service `backup` reads the three databases, encrypts them on the server, sends them to the storage, and keeps the last 24 hourly and 30 daily ones. You lose at most one hour of data, and one more for each backup that failed right before.
 
 ```sh
 ./deploy/compose.sh exec backup back-up
@@ -140,7 +140,7 @@ Every full hour the service `backup` reads the three databases, encrypts them on
 
 The first command makes a backup now, the second lists them. Times are in UTC.
 
-When a step fails, `OWNER_EMAIL` gets an email that names the step, once for each failed hour. When the storage does not answer, restic tries again for about 15 minutes first.
+When a backup fails, `OWNER_EMAIL` gets an email that names the step, once for each failed hour. This includes a backup that takes longer than 50 minutes, and one that is cut off because its container stops. When the storage does not answer, restic tries again for about 15 minutes first.
 
 `pg_dump` and [restic](https://restic.net) do the work. We chose `pg_dump` because its files also open on another processor or a newer Postgres, and restic because one tool encrypts, sends to S3, stores only what changed, and removes old backups. With age we would have to write the last three ourselves.
 

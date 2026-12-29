@@ -21,7 +21,7 @@ for database in temporal temporal_visibility swiftwing; do
   fi
 done
 
-restic restore "$snapshot" --target "$folder"
+restic restore "$snapshot" --no-lock --target "$folder"
 for database in temporal temporal_visibility swiftwing; do
   pg_restore --exit-on-error --single-transaction --dbname "$database" \
     "$folder/tmp/databases/$database.dump"

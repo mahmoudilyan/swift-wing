@@ -49,6 +49,7 @@ const serviceSchema = z.object({
   image: z.string(),
   networks: z.record(z.string(), z.unknown()),
   ports: z.array(z.object({ protocol: z.string(), published: z.string() })).default([]),
+  stop_grace_period: z.string().default('10s'),
   volumes: z.array(z.object({ source: z.string().optional() })).default([]),
 });
 

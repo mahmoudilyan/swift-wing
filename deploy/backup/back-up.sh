@@ -3,10 +3,14 @@ set -euo pipefail
 
 folder=/tmp/databases
 step='Waiting for another backup to end'
+owns_folder=false
 
 finish() {
   local status=$?
-  rm -rf "$folder"
+  trap '' HUP INT TERM
+  if [ "$owns_folder" = true ]; then
+    rm -rf "$folder"
+  fi
   if [ "$status" -ne 0 ]; then
     echo "The backup failed. Step: $step" >&2
     report-failure "$step" || echo 'The email about the failed backup was not sent' >&2
@@ -27,7 +31,11 @@ prepare_repository() {
 
 exec 9>"${folder}.lock"
 trap finish EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 flock --timeout 600 9
+owns_folder=true
 
 step='Reading the databases'
 rm -rf "$folder"
