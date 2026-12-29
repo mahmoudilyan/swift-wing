@@ -36,8 +36,10 @@ test('a signal about a tool is made, changed, switched off and deleted', async (
   await expect(page).toHaveURL('/signals/tracked');
   const changed = page.getByRole('switch', { name: `${renamed} in use` });
   await expect(changed).toBeChecked();
+  const saved = page.waitForResponse('**/signals/commands');
   await changed.press('Space');
   await expect(changed).not.toBeChecked();
+  expect((await saved).ok()).toBe(true);
   await page.reload();
   await expect(changed).not.toBeChecked();
 
