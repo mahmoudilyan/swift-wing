@@ -4,6 +4,8 @@ import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
   answerWaitingHits,
+  changeTrackedSignal,
+  deleteWorkspace,
   findCredits,
   indexWorkspaceChanges,
   listIntegrationUses,
@@ -15,6 +17,8 @@ import {
   readSignalFeed,
   recordHit,
   recordMeetingHits,
+  restoreWorkspace,
+  switchTrackedSignal,
 } from '../src/index.ts';
 import type { NewHit, WaitingHit } from '../src/index.ts';
 import { connections, notices, signalHits, trackedSignals } from '../src/schema/index.ts';
@@ -351,6 +355,81 @@ test('a signal that is off drops what waits, and one that stopped asking goes on
   });
   expect(await place.listHits(off.signalId)).toEqual([]);
   expect(await readHolds(place, free.signalId)).toEqual([null]);
+});
+
+async function openRound() {
+  const place = await openPlace([{ company: 'Noor', work_email: 'sara@noor.example' }]);
+  const { sheetId, workspaceId } = place;
+  const settings = { kind: 'funding_raised' as const, sheetId, amountFrom: null };
+  const rules = { creditsPerMonth: 100, leaveOutCustomers: true, restDays: 0 };
+  const { signalId } = await place.track(settings, rules);
+  const hit: NewHit = {
+    ...{ workspaceId, signalId, dedupeKey: 'one', at: start, happenedAt: start, source: 'news' },
+    ...{ company: { domain: 'noor.example', name: 'Noor' }, person: null },
+    facts: {
+      ...{ kind: 'funding_raised', round: 'Seed', amount: 1_000_000, investors: [] },
+      ...{ announcedOn: '2026-12-28', link: 'https://news.example/1' },
+    },
+  };
+  await database.transaction((transaction) => recordHit(transaction, hit));
+  const owner = { workspaceId, signalId, findProblems: () => [] };
+  return {
+    ...{ hit, place, signalId },
+    askForMore: () =>
+      changeTrackedSignal(database, {
+        ...{ ...owner, userId: 'user_1' },
+        signal: {
+          ...{ ...rules, name: 'Rounds', sheetId, mostPerDay: 50, leaveOutSheetIds: [] },
+          ...{ actions: [], settings: { ...settings, amountFrom: 50_000_000 } },
+        },
+      }),
+    async switchOffAndOn() {
+      await switchTrackedSignal(database, { ...owner, enabled: false });
+      return switchTrackedSignal(database, { ...owner, enabled: true });
+    },
+  };
+}
+
+test.each([
+  ['its settings changed', 'askForMore', 'saved'],
+  ['it was switched off and on again', 'switchOffAndOn', 'switched'],
+] as const)('drops what waits for a signal once %s', async (_, change, status) => {
+  const round = await openRound();
+  const { hit, place, signalId } = round;
+  await connectHubspot(database, place.workspaceId);
+  const asked = await place.listWaiting();
+  expect(asked).toHaveLength(1);
+  expect(await round[change]()).toMatchObject({ status });
+  expect(await database.transaction((transaction) => recordHit(transaction, hit))).toEqual({
+    status: 'too_early',
+  });
+
+  expect(await place.listWaiting()).toEqual([]);
+  expect(await place.listWaiting(false)).toEqual(asked);
+  const answers = asked.map((waiting) => ({ ...waiting, isCustomer: false }));
+  const { workspaceId } = place;
+  expect(await answerWaitingHits(database, { workspaceId, at: inMinutes(60), answers })).toEqual({
+    started: 0,
+    errors: [],
+  });
+  expect(await place.listHits(signalId)).toEqual([]);
+  const credits = await findCredits(database, { workspaceId, month: '2026-12-01' });
+  expect(credits?.spentMicros).toBe(0);
+});
+
+test('what waits stays as it is while the workspace is deleted, and goes on after that', async () => {
+  const { place, record, signalId, spent } = await openJobPosts();
+  const { workspaceId } = place;
+  await record('one');
+  await deleteWorkspace(database, { workspaceId, at: inMinutes(50) });
+  expect(await listWaitingWorkspaces(database)).not.toContain(workspaceId);
+  expect(await readHolds(place, signalId)).toEqual(['waiting_for_hubspot']);
+
+  expect(await restoreWorkspace(database, workspaceId)).toBe('restored');
+  expect(await listWaitingWorkspaces(database)).toContain(workspaceId);
+  await place.answer();
+  expect(await readHolds(place, signalId)).toEqual([null]);
+  expect(await spent()).toBe(1000);
 });
 
 test('without an answer a hit goes on waiting', async () => {

@@ -143,8 +143,9 @@ A check that costs us money does count it. `readSignalRoom` takes the waiting si
 - When HubSpot refuses a question, the job asks again in halves until it knows which signal is refused. That one is asked about again after an hour, by `ask_again_at`, and holds up nobody else.
 - When a signal has waited for more than an hour although HubSpot is connected, the page of tracked signals says so, with how many wait and what to do.
 - A signal that is marked as wrong while it waits stops waiting. It adds nobody, starts nothing and costs nothing.
+- What waits in a deleted workspace stays as it is, and goes on after the workspace was restored.
 - While HubSpot is disconnected, signed out or may not read companies, nothing is asked and nothing is started. The page of tracked signals says how many wait and what to do. They go on by themselves after that.
-- Switching a signal off drops what waits for it. When its choice is turned off, the waiting ones go on without a question, also while HubSpot refuses everything. Whatever still waits after 365 days is deleted like every other signal.
+- Switching a signal off drops what waits for it, also when it is on again a moment later. So does a change of what it looks for, because `recordHit` would refuse the same moment as too early. When its choice is turned off, the waiting ones go on without a question, also while HubSpot refuses everything. Whatever still waits after 365 days is deleted like every other signal.
 - The people are read by email, 100 at once, together with their companies. Companies are searched by domain. HubSpot allows five searches a second for each account, so there are about 100 domains in a search and a pause of 250 ms between two. A public mail provider never stands for a company.
 
 ### What a signal costs
