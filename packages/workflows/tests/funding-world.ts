@@ -1,14 +1,12 @@
 import { newsPriceMicros, roundsPriceMicros } from '@swift-wing/enrichment';
 import type { AreaContext } from '../src/index.ts';
 import { answerWith, openSourceWorker } from './source-world.ts';
-import type { Database } from './source-world.ts';
+import type { Database, Rules } from './source-world.ts';
 
 type Company = { domain: string; name?: string; country?: string };
-type Watch = {
+type Watch = Rules & {
   companies: readonly Company[];
   amountFrom?: number | null;
-  mostPerDay?: number;
-  restDays?: number;
 };
 type Round = {
   id?: string;
