@@ -248,6 +248,7 @@ services:
       - private
       - data
     stop_grace_period: 3m
+    stop_signal: SIGTERM
     tmpfs:
       - /var/lib/postgresql
 

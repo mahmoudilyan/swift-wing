@@ -282,14 +282,14 @@ test('goes back also when nobody can read what it says', () => {
   expect(version).toBe('current');
 });
 
-test('waits for a running backup before it changes the tables', () => {
+test('waits for a running backup before it touches the databases', () => {
   const wait = 'next compose exec -T backup flock --timeout 600 /tmp/databases.lock true';
   const update = run(['next'], { failures: [wait], version: 'current' });
   const first = run(['next']);
 
   expect(update.status).toBe(0);
   expect(update.calls.indexOf(wait)).toBeGreaterThan(0);
-  expect(update.calls.indexOf('next compose run --rm migrate')).toBeGreaterThan(
+  expect(update.calls.indexOf(start('next', 'postgres'))).toBeGreaterThan(
     update.calls.indexOf(wait),
   );
   expect(first.calls).not.toContain(wait);

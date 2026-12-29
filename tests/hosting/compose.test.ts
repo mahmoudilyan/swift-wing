@@ -140,7 +140,10 @@ test('gives the backup neither the key of the connections nor any key of a custo
 });
 
 test('gives the backup time to end a cut off one and to send the email', () => {
-  expect(findService('backup').stop_grace_period).toBe('3m0s');
+  expect(findService('backup')).toMatchObject({
+    stop_grace_period: '3m0s',
+    stop_signal: 'SIGTERM',
+  });
 });
 
 test('pins every image, and uses one version of Temporal', () => {

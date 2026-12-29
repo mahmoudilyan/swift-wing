@@ -50,6 +50,7 @@ const serviceSchema = z.object({
   networks: z.record(z.string(), z.unknown()),
   ports: z.array(z.object({ protocol: z.string(), published: z.string() })).default([]),
   stop_grace_period: z.string().default('10s'),
+  stop_signal: z.string().optional(),
   volumes: z.array(z.object({ source: z.string().optional() })).default([]),
 });
 

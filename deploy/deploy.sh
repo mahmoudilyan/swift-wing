@@ -131,10 +131,10 @@ remove_old_images() {
 
 previous=$(cat "$version_file" 2>/dev/null || true)
 version=$("$folder/prepare-version.sh" "$@")
-start_foundation
 if [ -n "$previous" ]; then
   wait_for_backup
 fi
+start_foundation
 
 if ! compose run --rm migrate; then
   echo "The migration of version $version failed and changed nothing. Running version: ${previous:-none}"
