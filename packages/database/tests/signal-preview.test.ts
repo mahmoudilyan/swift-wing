@@ -45,7 +45,10 @@ async function preview(
   settings: SignalSettings,
   change: Change = {},
 ) {
-  const rules = { sheetId, restDays: 7, mostPerDay: 50, leaveOutSheetIds: [], actions: [] };
+  const rules = {
+    ...{ sheetId, restDays: 7, mostPerDay: 50 },
+    ...{ leaveOutCustomers: false, leaveOutSheetIds: [], actions: [] },
+  };
   const signal = { ...rules, settings, ...change };
   const result = await previewSignal(database, { workspaceId, at: inDays(10), signal });
   if (result.status !== 'previewed') {
@@ -248,7 +251,7 @@ test('previews no website or list of another workspace', async () => {
       ...{ workspaceId: own.workspaceId, at: inDays(1) },
       signal: {
         ...{ sheetId: own.sheetId, restDays: 7, mostPerDay: 50, leaveOutSheetIds: [] },
-        ...{ settings, actions: [], ...change },
+        ...{ settings, actions: [], leaveOutCustomers: false, ...change },
       },
     });
 

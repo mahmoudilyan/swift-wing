@@ -1,4 +1,6 @@
 import type { AdPlatform } from './ad-platform.ts';
+import type { CalendlyAccount } from './calendly/calendly-account.ts';
+import { createCalendly } from './calendly/create-calendly.ts';
 import type { HubspotDestination, SlackDestination } from './destination.ts';
 import { createGoogleAds } from './google-ads/create-google-ads.ts';
 import type { PlatformDependencies } from './http.ts';
@@ -14,6 +16,7 @@ export type Platforms = {
   google_ads: AdPlatform | undefined;
   hubspot: HubspotDestination | undefined;
   slack: SlackDestination | undefined;
+  calendly: CalendlyAccount | undefined;
 };
 
 export function createPlatforms(
@@ -26,5 +29,6 @@ export function createPlatforms(
     google_ads: settings.google_ads && createGoogleAds(settings.google_ads, dependencies),
     hubspot: settings.hubspot && createHubspot(settings.hubspot, dependencies),
     slack: settings.slack && createSlack(settings.slack, dependencies),
+    calendly: settings.calendly && createCalendly(settings.calendly, dependencies),
   };
 }

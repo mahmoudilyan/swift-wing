@@ -120,7 +120,9 @@ export function createFakeSignIns({
     const usesConfiguration = query.has('config_id');
     const requested = usesConfiguration
       ? ['ads_management']
-      : (query.get('scope') ?? '').split(/[\s,]+/).filter(Boolean);
+      : [query.get('scope') ?? '', query.get('optional_scope') ?? '']
+          .flatMap((names) => names.split(/[\s,]+/))
+          .filter(Boolean);
     return {
       id: randomUUID(),
       person: signIn.person,

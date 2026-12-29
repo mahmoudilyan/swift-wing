@@ -13,6 +13,7 @@ import type { HitStep } from './signal-outcomes.ts';
 
 type Reader = Pick<Database, 'select'>;
 type Visit = SignalHitDetail['visits'][number];
+type VisitedPlace = FoundHit['hit'] & { siteId: string; companyDomain: string };
 
 const mostVisits = 50;
 const beforeFormMs = 30 * 60_000;
@@ -77,7 +78,7 @@ function readHost(referrer: string | null | undefined) {
 
 async function readPageVisits(
   database: Reader,
-  { countedUntil, createdAt, ...place }: FoundHit['hit'] & { siteId: string },
+  { countedUntil, createdAt, ...place }: VisitedPlace,
 ) {
   const { facts } = place;
   if (facts.kind !== 'page_viewed' || countedUntil === null) {
@@ -103,10 +104,7 @@ async function readPageVisits(
   return describeVisits(pages, ({ id }) => counted.has(id));
 }
 
-async function readFormVisit(
-  database: Reader,
-  { dedupeKey, happenedAt, ...place }: FoundHit['hit'] & { siteId: string },
-) {
+async function readFormVisit(database: Reader, { dedupeKey, happenedAt, ...place }: VisitedPlace) {
   const since = new Date(happenedAt.getTime() - beforeFormMs);
   const events = await listEvents(database, place, { since, until: happenedAt });
   const form = events.find(({ id }) => id === dedupeKey);
@@ -123,12 +121,14 @@ async function readVisits(database: Reader, { hit }: FoundHit) {
     .from(trackedSignals)
     .where(eq(trackedSignals.id, hit.signalId));
   const siteId = signal?.siteId ?? null;
-  if (siteId === null) {
+  const { companyDomain, facts } = hit;
+  if (siteId === null || companyDomain === null) {
     return { visits: [], cameFrom: null };
   }
-  return hit.facts.kind === 'form_sent'
-    ? readFormVisit(database, { ...hit, siteId })
-    : readPageVisits(database, { ...hit, siteId });
+  const place = { ...hit, siteId, companyDomain };
+  return facts.kind === 'form_sent'
+    ? readFormVisit(database, place)
+    : readPageVisits(database, place);
 }
 
 const states = { open: 'running', passed: 'done', failed: 'failed' } as const;

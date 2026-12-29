@@ -19,6 +19,7 @@ const permissions: Record<Platform, string> = {
   google_ads: 'manage audiences',
   hubspot: 'save contacts',
   slack: 'post messages',
+  calendly: 'read your meetings',
 };
 
 export function describeSignInProblem(platform: Platform, problem: SignInProblem): string {

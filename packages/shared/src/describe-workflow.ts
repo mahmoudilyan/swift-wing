@@ -1,10 +1,11 @@
 import { formatCreditCount } from './credits.ts';
+import { isAboutHubspot } from './hubspot-records.ts';
 import type { LookupOutput } from './lead-fields.ts';
 import { workflowFieldLabels } from './workflow-definition.ts';
 import type {
-  FieldReference,
   IfElseStep,
   LeafStep,
+  WorkflowRuleField,
   WorkflowRule,
   WorkflowStart,
   WorkflowStep,
@@ -135,7 +136,10 @@ export function describeStartsWhen(
   }
 }
 
-export function describeReference(reference: FieldReference, { lists }: WorkflowNames) {
+export function describeReference(reference: WorkflowRuleField, { lists }: WorkflowNames) {
+  if (reference.kind === 'hubspot') {
+    return 'HubSpot';
+  }
   return reference.kind === 'field'
     ? workflowFieldLabels[reference.field]
     : (lists.flatMap(({ columns = [] }) => columns).find(({ id }) => id === reference.columnId)
@@ -158,7 +162,12 @@ const unmatchedWords: Record<WorkflowRule['operator'], string> = {
   is_over: 'is not over',
   is_under: 'is not under',
 };
-const stateWords = { empty: 'empty', verified: 'verified', not_verified: 'not verified' } as const;
+const stateWords = {
+  empty: 'empty',
+  verified: 'verified',
+  not_verified: 'not verified',
+  known: 'known',
+} as const;
 
 function joinTexts(texts: readonly string[]) {
   return texts.length < 2
@@ -177,13 +186,23 @@ function describeValue({ value }: WorkflowRule) {
   }
 }
 
+function describePresence({ operator }: WorkflowRule, isMatched: boolean) {
+  return (operator === 'is') === isMatched ? 'in HubSpot already' : 'not in HubSpot yet';
+}
+
 export function describeRule(rule: WorkflowRule, names: WorkflowNames, isMatched = true) {
+  if (isAboutHubspot(rule)) {
+    return `Is ${describePresence(rule, isMatched)}`;
+  }
   const words = isMatched ? operatorWords : unmatchedWords;
   return `${describeReference(rule.field, names)} ${words[rule.operator]} ${describeValue(rule)}`;
 }
 
 function describeRuleShortly(rule: WorkflowRule, names: WorkflowNames, isMatched: boolean) {
   const { field, value, operator } = rule;
+  if (isAboutHubspot(rule)) {
+    return describePresence(rule, isMatched);
+  }
   const label = describeReference(field, names);
   const lowered = field.kind === 'field' ? lowerLabel(label) : label;
   if (value.kind !== 'state') {
@@ -222,9 +241,9 @@ export function describeDecision(
     return '';
   }
   const isMatched = branch === 'yes';
-  if (rule.value.kind === 'state' && rule.value.state !== 'empty') {
-    const isVerified =
-      ((rule.operator === 'is') === isMatched) === (rule.value.state === 'verified');
+  const { state = 'empty' } = rule.value.kind === 'state' ? rule.value : {};
+  if (state === 'verified' || state === 'not_verified') {
+    const isVerified = ((rule.operator === 'is') === isMatched) === (state === 'verified');
     return isVerified ? 'Verified' : 'Not verified';
   }
   return capitalise(describeRuleShortly(rule, names, isMatched));

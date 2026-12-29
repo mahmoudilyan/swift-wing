@@ -1,22 +1,31 @@
-import { hideRowValues, recordVisitHits } from '@swift-wing/database';
+import { hideRowValues } from '@swift-wing/database';
+import type { Database } from '@swift-wing/database';
 import type { AreaContext, Job } from '../areas/area-activities.ts';
 import { nudgeAutomations } from '../automations/signal-automations.ts';
 
-const visitsAtOnce = 20;
+type RecordHits = (
+  database: Database,
+  input: { at: Date; limit: number },
+) => Promise<{ taken: number; started: number; errors: unknown[] }>;
+
+const itemsAtOnce = 20;
 const budgetMs = 40_000;
 
-export function createRecordVisits({ database, log, now, signalWithStart }: AreaContext): Job {
+export function createRecordHits(
+  { database, log, now, signalWithStart }: AreaContext,
+  { recordHits, failure }: { recordHits: RecordHits; failure: string },
+): Job {
   async function recordAll() {
     const endsAt = Date.now() + budgetMs;
     let started = 0;
     while (Date.now() < endsAt) {
-      const { errors, ...recorded } = await recordVisitHits(database, {
+      const { errors, ...recorded } = await recordHits(database, {
         at: now(),
-        limit: visitsAtOnce,
+        limit: itemsAtOnce,
       });
       started += recorded.started;
       for (const error of errors) {
-        log('error', 'A visit could not be turned into a signal', { reason: hideRowValues(error) });
+        log('error', failure, { reason: hideRowValues(error) });
       }
       if (recorded.taken === errors.length) {
         return started;

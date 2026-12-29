@@ -61,6 +61,7 @@ for (const [platform, name] of [
   ['google_ads', 'Google Ads'],
   ['hubspot', 'HubSpot'],
   ['slack', 'Slack'],
+  ['calendly', 'Calendly'],
 ] satisfies [PlatformName, string][]) {
   test(`${name} connects from the settings`, async ({ context, page, openScenario }) => {
     await page.setViewportSize(wide);

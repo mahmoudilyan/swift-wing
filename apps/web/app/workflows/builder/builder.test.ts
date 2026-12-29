@@ -5,7 +5,10 @@ import {
   changeRuleOperator,
   chooseRuleState,
   listOperators,
+  listRuleFields,
   listStates,
+  readRuleField,
+  writeRuleField,
 } from './edit-rule.ts';
 import { isSame } from './is-same.ts';
 import { listMessageFields, showMessage, storeMessage } from './message-fields.ts';
@@ -21,7 +24,7 @@ const options: WorkflowOptions = {
   signals: [],
   find: { work_email: price, phone_number: price, company_domain: price, job_title: price },
   accounts: {
-    hubspot: { state: 'not_set_up', name: null, since: null },
+    hubspot: { state: 'not_set_up', name: null, since: null, readsCompanies: false },
     slack: { state: 'not_connected', name: null, since: null },
   },
   ads: { state: 'connected' },
@@ -114,6 +117,23 @@ test('keeps a rule possible when its field or comparison changes', () => {
   expect(listStates({ ...rule, operator: 'contains' })).toEqual([]);
   expect(chooseRuleState(rule, 'empty').value).toEqual({ kind: 'state', state: 'empty' });
   expect(chooseRuleState({ ...rule, field: size }, 'verified').value).toBe(rule.value);
+});
+
+test('a rule about HubSpot needs no value, and gets one again with another field', () => {
+  const asks = changeRuleField({ ...rule, operator: 'contains' }, { kind: 'hubspot' });
+  expect(asks).toMatchObject({
+    ...{ field: { kind: 'hubspot' }, operator: 'is', value: { kind: 'state', state: 'known' } },
+  });
+  expect(listOperators(asks).map(({ label }) => label)).toEqual([
+    ...['has this lead already', "doesn't have this lead yet"],
+  ]);
+  expect(listStates(asks)).toEqual([]);
+  expect(changeRuleOperator(asks, 'is_not')).toEqual({ ...asks, operator: 'is_not' });
+  expect(changeRuleField(asks, rule.field).value).toEqual({ kind: 'text', texts: [] });
+
+  expect(listRuleFields(asks.field, list).at(-1)).toEqual({ value: 'hubspot', label: 'HubSpot' });
+  expect(readRuleField(writeRuleField(asks.field))).toEqual(asks.field);
+  expect(readRuleField(writeRuleField(rule.field))).toEqual(rule.field);
 });
 
 test('offers fields, columns without a field, and a deleted column that is still chosen', () => {

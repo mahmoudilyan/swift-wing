@@ -31,6 +31,7 @@ const answers: Answers = {
 
 const newPages = [
   '/settings/integrations',
+  '/settings/integrations/calendly',
   '/settings/integrations/hubspot',
   '/settings/integrations/slack',
   '/settings/integrations/webhooks',
@@ -42,6 +43,7 @@ const newPages = [
   `/signals/hits/${hitId}`,
   '/signals/new',
   '/signals/new/form',
+  '/signals/new/meeting',
   '/signals/new/page',
   '/signals/new/tool',
 ];

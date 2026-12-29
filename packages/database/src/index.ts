@@ -50,9 +50,8 @@ export {
   readConnection,
   saveConnection,
   saveConnectionTokens,
-  startClosing,
-  wipeConnection,
 } from './queries/connections.ts';
+export { startClosing, wipeConnection } from './queries/connection-closing.ts';
 export type {
   Account,
   ConnectionRecord,
@@ -413,6 +412,8 @@ export { closeDigest, listOverdueDigests } from './queries/automation-digests.ts
 export type { DigestState } from './queries/automation-digests.ts';
 export { claimSend, failStep, saveSend } from './queries/automation-sends.ts';
 export type { ClaimedStep, SendAnswer, SendOptions } from './queries/automation-sends.ts';
+export { saveHubspotAnswer } from './queries/automation-questions.ts';
+export type { HubspotAsk } from './queries/automation-questions.ts';
 export { claimDigest, failDigest, saveDigest } from './queries/automation-digest-posts.ts';
 export type { ClaimedDigest } from './queries/automation-digest-posts.ts';
 export {
@@ -453,6 +454,7 @@ export {
   purgeWorkflows,
   purgeWorkflowTests,
 } from './queries/automation-purge.ts';
+export type { TestAnswer } from './queries/automation-rehearsal.ts';
 export {
   countUnnamedVisits,
   listNamedEvents,
@@ -472,6 +474,14 @@ export {
   saveInstallCheck,
 } from './queries/sites.ts';
 export type { CreatedSite } from './queries/sites.ts';
+export {
+  answerWaitingHits,
+  listWaitingHits,
+  listWaitingWorkspaces,
+} from './queries/waiting-hits.ts';
+export type { AnsweredHits, HitAnswer, WaitingHit } from './queries/waiting-hits.ts';
+export { findHubspotReader, mayReadCompanies } from './queries/hubspot-account.ts';
+export type { HubspotReader } from './queries/hubspot-account.ts';
 export { lockSignalsInOrder, recordHit } from './queries/signal-hits.ts';
 export type { NewHit, RecordedHit } from './queries/signal-hits.ts';
 export {
@@ -489,6 +499,23 @@ export {
 export type { ReservedCall, SourceCall } from './queries/source-budget.ts';
 export { listCheckableSignals } from './queries/signal-money.ts';
 export type { CheckableSignal } from './queries/signal-money.ts';
+export {
+  findSubscription,
+  listDueSubscriptions,
+  listMissedSubscriptions,
+  readSubscription,
+  replaceSubscription,
+  saveSubscription,
+} from './queries/calendly-subscriptions.ts';
+export type {
+  CalendlySubscription,
+  DueSubscription,
+  SubscriptionChange,
+} from './queries/calendly-subscriptions.ts';
+export { purgeMeetingMessages, storeMeetings } from './queries/calendly-messages.ts';
+export type { NewMeeting } from './queries/calendly-messages.ts';
+export { recordMeetingHits } from './queries/meeting-hits.ts';
+export type { MeetingHits } from './queries/meeting-hits.ts';
 export { recordVisitHits } from './queries/visit-hits.ts';
 export type { VisitHits } from './queries/visit-hits.ts';
 export {

@@ -44,6 +44,7 @@ const slugs = new Map<string, PlatformName>([
   ['google-ads', 'google_ads'],
   ['hubspot', 'hubspot'],
   ['slack', 'slack'],
+  ['calendly', 'calendly'],
 ]);
 
 export function buildPlatformUrl(serverUrl: string, platform: PlatformName) {

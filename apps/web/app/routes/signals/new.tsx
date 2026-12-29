@@ -6,7 +6,10 @@ import { flushSync } from 'react-dom';
 import { data, Link, useNavigate } from 'react-router';
 import { LeaveDialog } from '../../ads/leave-dialog.tsx';
 import { loadFromApi } from '../../call-api.server.ts';
+import { ConnectButton } from '../../connect/connect-button.tsx';
 import { ConnectMessages } from '../../connect/connect-messages.tsx';
+import { calendlyReach } from '../../connect/describe-accounts.ts';
+import { describeConnect } from '../../connect/connect-names.ts';
 import type { PageHandle } from '../../shell/read-page-frame.ts';
 import { findKind, signalKindPlaces } from '../../signals/describe-signals.ts';
 import { loadFormSites } from '../../signals/load-form-sites.server.ts';
@@ -48,30 +51,67 @@ export async function loader(args: Route.LoaderArgs) {
 
 type LoaderData = Route.ComponentProps['loaderData'];
 
-type MissingPartProps = Pick<LoaderData, 'kind'> & { needs: 'website' | 'list' };
+type Needs = NonNullable<LoaderData['options']['kinds'][number]['needs']>;
+type MissingPartProps = Pick<LoaderData, 'kind'> & { needs: Needs };
 
-function MissingPart({ kind, needs }: MissingPartProps) {
-  const isWebsite = needs === 'website';
+function writeAddress(kind: LoaderData['kind']) {
+  return `${newSignalAddress}/${signalKindPlaces[kind].slug}`;
+}
+
+function describeMissing({ kind, needs }: MissingPartProps) {
+  switch (needs) {
+    case 'website':
+      return {
+        title: 'Set up the website script first',
+        text: 'One line of code on your website tells Swiftwing about visits and forms.',
+        link: { to: scriptAddress, words: 'Set up the script' },
+      };
+    case 'list':
+      return {
+        title: 'Make a list first',
+        text: signalKindPlaces[kind].listUse,
+        link: { to: '/lists/new', words: 'New list' },
+      };
+    case 'calendly':
+      return {
+        title: 'Connect Calendly first',
+        text: `Swiftwing sees who books or cancels a meeting, and when it starts. It changes nothing in Calendly. ${calendlyReach}.`,
+      };
+    case 'server':
+      return {
+        title: 'Calendly is not set up on this server',
+        text: 'The person who runs this server can set it up.',
+        link: { to: newSignalAddress, words: 'Choose another signal' },
+      };
+  }
+}
+
+function MissingPart(props: MissingPartProps) {
+  const { link, text, title } = describeMissing(props);
   return (
     <div className={classes['empty']}>
       <EmptyState
-        title={isWebsite ? 'Set up the website script first' : 'Make a list first'}
+        title={title}
         actions={
-          <Button variant="primary" component={Link} to={isWebsite ? scriptAddress : '/lists/new'}>
-            {isWebsite ? 'Set up the script' : 'New list'}
-          </Button>
+          link === undefined ? (
+            <ConnectButton platform="calendly" returnTo={writeAddress(props.kind)}>
+              {describeConnect('calendly')}
+            </ConnectButton>
+          ) : (
+            <Button variant="primary" component={Link} to={link.to}>
+              {link.words}
+            </Button>
+          )
         }
       >
-        {isWebsite
-          ? 'One line of code on your website tells Swiftwing about visits and forms.'
-          : signalKindPlaces[kind].listUse}
+        {text}
       </EmptyState>
     </div>
   );
 }
 
 function NewSignal({ formSites, kind, loadedAt, options, requestId }: LoaderData) {
-  const address = `${newSignalAddress}/${signalKindPlaces[kind].slug}`;
+  const address = writeAddress(kind);
   const navigate = useNavigate();
   const moments = useMoments(loadedAt);
   const [sentId] = useState(requestId);
@@ -95,6 +135,7 @@ function NewSignal({ formSites, kind, loadedAt, options, requestId }: LoaderData
       <SignalFormPage
         form={form}
         moments={moments}
+        returnTo={address}
         then={<ThenPart form={form} moments={moments} returnTo={address} />}
         words="Start tracking"
         busyWords="Starting"

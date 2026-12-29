@@ -1,5 +1,5 @@
-import { platformLabels } from '@swift-wing/shared';
-import type { AdPlatform, Platform } from '@swift-wing/shared';
+import { isAdPlatform, platformLabels } from '@swift-wing/shared';
+import type { Platform } from '@swift-wing/shared';
 import { and, arrayContains, eq, exists, gt, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../create-database.ts';
@@ -20,10 +20,6 @@ import { recordNotice } from './notices.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
 export type SyncReference = { targetId: string; syncId: string };
-
-function isAdPlatform(platform: Platform): platform is AdPlatform {
-  return platform !== 'hubspot' && platform !== 'slack';
-}
 
 export async function readTarget(database: Reader, targetId: string) {
   const [found] = await database

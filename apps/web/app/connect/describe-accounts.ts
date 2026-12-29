@@ -10,12 +10,16 @@ const warningDays = 7;
 
 export const notSetUp = 'Not set up on this server';
 
+export const calendlyReach =
+  'If you are an owner or admin in Calendly, this covers the meetings of everybody in your organization';
+
 export const connectNotes: Record<Platform, string> = {
   linkedin: 'Matches by work email, or by name and company',
   meta: 'Facebook and Instagram. Matches by email or phone',
   google_ads: 'Matches by email or phone',
   hubspot: 'Creates and updates contacts',
   slack: 'Posts messages to a channel',
+  calendly: `Reads who books or cancels a meeting, and when it starts. Changes nothing there. ${calendlyReach}.`,
 };
 
 export type AccountAction = { words: string; label: string };

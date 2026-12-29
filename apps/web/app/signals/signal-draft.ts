@@ -46,6 +46,7 @@ export type SignalDraft = {
   amountFrom: number | null;
   meetingChange: Settings<'meeting'>['change'];
   leaveOutSheetIds: readonly string[];
+  leaveOutCustomers: boolean;
   restDays: number | null;
   mostPerDay: number | null;
   creditsPerMonth: number | null;
@@ -70,6 +71,7 @@ const emptyDraft: Omit<SignalDraft, 'kind'> = {
   amountFrom: null,
   meetingChange: 'booked',
   leaveOutSheetIds: [],
+  leaveOutCustomers: false,
   restDays: defaultRestDays,
   mostPerDay: defaultSignalsPerDay,
   creditsPerMonth: defaultCreditsPerMonth,
@@ -149,7 +151,7 @@ export function readSignalDraft(
   { lists, sites }: Pick<SignalOptions, 'lists' | 'sites'>,
 ): SignalDraft {
   const { actions, creditsPerMonth, kind, leaveOutSheetIds, mostPerDay } = signal;
-  const { name, restDays, settings, sheetId } = signal;
+  const { leaveOutCustomers, name, restDays, settings, sheetId } = signal;
   const { siteId = null, ...rules } = readSettings(settings);
   return {
     ...emptyDraft,
@@ -157,6 +159,7 @@ export function readSignalDraft(
     siteId: keepKnown(siteId, sites),
     listId: keepKnown(sheetId, lists),
     leaveOutSheetIds,
+    leaveOutCustomers,
     restDays,
     mostPerDay,
     creditsPerMonth,
@@ -331,6 +334,7 @@ function writeRules(draft: SignalDraft) {
     mostPerDay: draft.mostPerDay,
     creditsPerMonth: draft.creditsPerMonth,
     leaveOutSheetIds: draft.leaveOutSheetIds,
+    leaveOutCustomers: draft.leaveOutCustomers,
   };
 }
 

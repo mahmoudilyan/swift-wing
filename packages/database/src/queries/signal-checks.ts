@@ -1,8 +1,17 @@
 import { toCredits } from '@swift-wing/shared';
 import type { SignalCheck } from '@swift-wing/shared';
-import { and, count, desc, eq, gte, max, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNotNull, max, min, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
-import { signalHits, signalSchedules, siteChecks, trackedSignals } from '../schema/index.ts';
+import {
+  calendlySubscriptions,
+  connections,
+  signalHits,
+  signalSchedules,
+  siteChecks,
+  trackedSignals,
+} from '../schema/index.ts';
+import { findHubspotReader } from './hubspot-account.ts';
+import { isLiveConnection } from './live-connection.ts';
 import type { createStopReader } from './signal-money.ts';
 import type { readSignalNames } from './signal-names.ts';
 import { hitState, listHitSteps, readOutcome } from './signal-outcomes.ts';
@@ -17,6 +26,7 @@ type StopReader = Awaited<ReturnType<typeof createStopReader>>;
 
 const dayMs = 24 * 60 * 60_000;
 const failuresShownForMs = 30 * dayMs;
+const silentAfterMs = 60 * 60_000;
 
 async function listFailures(database: Reader, { workspaceId, at }: Moment) {
   const isFailed = and(
@@ -75,14 +85,58 @@ async function listCheckTimes(database: Reader, workspaceId: string) {
   return new Map(rows.map(({ signalId, checkedAt }) => [signalId, checkedAt]));
 }
 
+async function readCalendly(database: Reader, workspaceId: string) {
+  const [found] = await database
+    .select({
+      signedOutAt: connections.signedOutAt,
+      refusedAt: calendlySubscriptions.refusedAt,
+      externalId: calendlySubscriptions.externalId,
+      heardUntil: calendlySubscriptions.heardUntil,
+    })
+    .from(connections)
+    .leftJoin(calendlySubscriptions, eq(calendlySubscriptions.connectionId, connections.id))
+    .where(
+      and(
+        eq(connections.workspaceId, workspaceId),
+        eq(connections.platform, 'calendly'),
+        isLiveConnection,
+      ),
+    );
+  return found;
+}
+
+async function readCustomerCheck(database: Reader, { workspaceId, at }: Moment) {
+  const [reader, rows] = await Promise.all([
+    findHubspotReader(database, { workspaceId }),
+    database
+      .select({
+        signalId: signalHits.signalId,
+        total: count(),
+        since: min(signalHits.waitingSince),
+      })
+      .from(signalHits)
+      .where(and(eq(signalHits.workspaceId, workspaceId), isNotNull(signalHits.waitingSince)))
+      .groupBy(signalHits.signalId),
+  ]);
+  const silentSince = new Date(at.getTime() - silentAfterMs);
+  const waiting = rows.map(({ signalId, since, total }) => {
+    const isSilent = since !== null && since <= silentSince;
+    return [signalId, { total, isSilent }] as const;
+  });
+  return { reader, waiting: new Map(waiting) };
+}
+
 async function readCheckFacts(database: Reader, moment: Moment) {
-  const [failures, websites, silent, checkTimes] = await Promise.all([
+  const [failures, websites, silent, checkTimes, calendly, customers] = await Promise.all([
     listFailures(database, moment),
     countWebsites(database, moment.workspaceId),
     listSilentSites(database, moment),
     listCheckTimes(database, moment.workspaceId),
+    readCalendly(database, moment.workspaceId),
+    readCustomerCheck(database, moment),
   ]);
-  return { failures, websites, checkTimes, silentIds: new Set(silent.map(({ id }) => id)) };
+  const silentIds = new Set(silent.map(({ id }) => id));
+  return { failures, websites, checkTimes, calendly, customers, silentIds };
 }
 
 type CheckFacts = Awaited<ReturnType<typeof readCheckFacts>> & {
@@ -125,29 +179,80 @@ function describeWebsites({ id }: Signal, { websites }: CheckFacts): SignalCheck
     : { state: 'checked', at: checkedAt.toISOString() };
 }
 
+function describeAccount({ kind }: Signal, { calendly }: CheckFacts): SignalCheck | undefined {
+  if (kind !== 'meeting' || calendly === undefined) {
+    return undefined;
+  }
+  const { refusedAt, signedOutAt } = calendly;
+  if (signedOutAt !== null) {
+    return { state: 'account_signed_out', since: signedOutAt.toISOString() };
+  }
+  return refusedAt === null ? undefined : { state: 'account_refused' };
+}
+
+function describeCustomers(signal: Signal, { customers }: CheckFacts): SignalCheck | undefined {
+  const { reader, waiting } = customers;
+  const { isSilent, total } = waiting.get(signal.id) ?? { isSilent: false, total: 0 };
+  if (!signal.leaveOutCustomers) {
+    return undefined;
+  }
+  if (reader.obstacle === null) {
+    return isSilent ? { state: 'hubspot_silent', waiting: total } : undefined;
+  }
+  return {
+    state: 'hubspot_not_ready',
+    obstacle: reader.obstacle,
+    since: readTime(reader.signedOutAt),
+    waiting: total,
+  };
+}
+
+function describeMeetings({ calendly }: CheckFacts): SignalCheck {
+  const isHeard = calendly?.externalId != null;
+  return { state: 'watching', checkedAt: isHeard ? readTime(calendly.heardUntil) : null };
+}
+
+function readTime(at: Date | null | undefined) {
+  return at?.toISOString() ?? null;
+}
+
 function describeRunning(signal: Signal, facts: CheckFacts): SignalCheck {
   if (signal.siteId !== null) {
     return describeSite(signal, facts);
   }
+  if (signal.kind === 'meeting') {
+    return describeMeetings(facts);
+  }
   return signal.kind === 'technology_changed'
     ? describeWebsites(signal, facts)
-    : { state: 'watching', checkedAt: facts.checkTimes.get(signal.id)?.toISOString() ?? null };
+    : { state: 'watching', checkedAt: readTime(facts.checkTimes.get(signal.id)) };
 }
 
-function describeCheck(signal: Signal, facts: CheckFacts): SignalCheck {
-  const { disabledAt, enabledSince, sheetId, siteId } = signal;
+function describeMissing(signal: Signal, facts: CheckFacts): SignalCheck | undefined {
+  const { sheetId, siteId } = signal;
   const { lists, sites } = facts.names;
   if (siteId !== null && !sites.some(({ id }) => id === siteId)) {
     return { state: 'site_deleted' };
   }
-  if (!lists.some(({ id }) => id === sheetId)) {
-    return { state: 'list_deleted' };
+  if (signal.kind === 'meeting' && facts.calendly === undefined) {
+    return { state: 'account_missing' };
   }
-  if (enabledSince === null) {
-    return { state: 'off', since: disabledAt?.toISOString() ?? null };
-  }
+  return lists.some(({ id }) => id === sheetId) ? undefined : { state: 'list_deleted' };
+}
+
+function describeOff({ disabledAt, enabledSince }: Signal): SignalCheck | undefined {
+  return enabledSince === null ? { state: 'off', since: readTime(disabledAt) } : undefined;
+}
+
+function describeCheck(signal: Signal, facts: CheckFacts): SignalCheck {
   return (
-    describeStop(signal, facts) ?? describeFailing(signal, facts) ?? describeRunning(signal, facts)
+    describeMissing(signal, facts) ??
+    describeOff(signal) ??
+    describeStop(signal, facts) ??
+    describeAccount(signal, facts) ??
+    describeCustomers(signal, facts) ??
+    describeFailing(signal, facts) ??
+    describeRunning(signal, facts)
   );
 }
 

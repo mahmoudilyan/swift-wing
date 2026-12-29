@@ -4,6 +4,7 @@ import {
   offeredSignalKinds,
   signalActionTypes,
   signalFactsSchema,
+  signalHitSchema,
   signalKinds,
   signalPriceMicros,
   signalWatches,
@@ -34,7 +35,12 @@ const accepts = (change: object) =>
 
 test('reads a signal and fills in the usual limits', () => {
   const signal = trackedSignalInputSchema.parse(input);
-  expect(signal).toMatchObject({ restDays: 7, mostPerDay: 50, leaveOutSheetIds: [] });
+  expect(signal).toMatchObject({
+    restDays: 7,
+    mostPerDay: 50,
+    leaveOutSheetIds: [],
+    leaveOutCustomers: false,
+  });
   expect(signal.settings).toMatchObject({ pathContains: '/pricing' });
   expect(signal.actions.map(({ type }) => type)).toEqual(['find_email', 'post_to_slack']);
 });
@@ -142,7 +148,7 @@ test('a job post costs 1 credit, a funding round 10, and the rest nothing', () =
 });
 
 test('offers only the kinds that can be made today', () => {
-  expect(offeredSignalKinds).toEqual(['page_viewed', 'form_sent', 'technology_changed']);
+  expect(offeredSignalKinds).toEqual(['page_viewed', 'form_sent', 'technology_changed', 'meeting']);
   expect(signalKinds).toEqual(expect.arrayContaining([...offeredSignalKinds]));
 });
 
@@ -171,6 +177,27 @@ test('reads what is known of a post, a round and a meeting', () => {
       startsAt: '2026-12-29T09:00:00.000Z',
     }),
   ).toBe(true);
+});
+
+test('a hit may be of a person without a company', () => {
+  const hit = {
+    id: siteId,
+    happenedAt: '2026-12-29T09:00:00.000Z',
+    company: null,
+    person: { name: 'Noor Haddad', email: 'noor@gmail.com' },
+    signal: { id: sheetId, name: 'Meeting booked', kind: 'meeting' },
+    facts: {
+      kind: 'meeting',
+      change: 'booked',
+      meetingType: 'Intro call',
+      startsAt: '2026-12-30T09:00:00.000Z',
+    },
+    source: 'calendly',
+    outcome: { state: 'watching' },
+    lead: null,
+    isNew: true,
+  };
+  expect(signalHitSchema.parse(hit)).toEqual(hit);
 });
 
 test('leaves each list out once, and at most 20', () => {

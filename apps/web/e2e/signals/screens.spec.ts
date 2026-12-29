@@ -1,9 +1,14 @@
 import {
+  createDetail,
   createFeed,
+  createOptions,
+  createTracked,
   createTrackedList,
   emptyFeed,
   freshOptions,
   hiringTracked,
+  meetingTracked,
+  personHit,
   shutOutPreview,
   stoppedTracked,
   writeId,
@@ -62,6 +67,15 @@ const screens: Screen[] = [
     answers: { 'GET /signals': { body: emptyFeed } },
   },
   { name: 'the story of a signal', address: `/signals/hits/${hitId}`, shows: 'Osprey Tile' },
+  {
+    name: 'the story of a person without a company',
+    address: `/signals/hits/${personHit.id}`,
+    shows: 'No company, this is a personal email.',
+    answers: {
+      'GET /signals': { body: createFeed({ hits: [personHit] }) },
+      [`GET /signals/hits/${personHit.id}`]: { body: createDetail({ hit: personHit, visits: [] }) },
+    },
+  },
   { name: 'what you track', address: '/signals/tracked', shows: 'Signals' },
   {
     name: 'nothing tracked',
@@ -81,6 +95,41 @@ const screens: Screen[] = [
     shows: 'Credits a month',
     answers: { 'GET /signals/tracked': { body: createTrackedList(stoppedTracked) } },
   },
+  {
+    name: 'signals that wait for HubSpot',
+    address: '/signals/tracked',
+    shows: 'An admin has to sign in to HubSpot once more',
+    answers: {
+      'GET /signals/tracked': {
+        body: createTrackedList([
+          createTracked({
+            leaveOutCustomers: true,
+            check: {
+              state: 'hubspot_not_ready',
+              obstacle: 'needs_sign_in',
+              since: null,
+              waiting: 4,
+            },
+          }),
+        ]),
+      },
+    },
+  },
+  {
+    name: 'signals HubSpot gives no answer about',
+    address: '/signals/tracked',
+    shows: "HubSpot doesn't say who is a customer",
+    answers: {
+      'GET /signals/tracked': {
+        body: createTrackedList([
+          createTracked({
+            leaveOutCustomers: true,
+            check: { state: 'hubspot_silent', waiting: 4 },
+          }),
+        ]),
+      },
+    },
+  },
   { name: 'choosing a signal', address: '/signals/new', shows: 'New signal' },
   {
     name: 'choosing before anything is set up',
@@ -89,6 +138,26 @@ const screens: Screen[] = [
     answers: { 'GET /signals/options': { body: freshOptions } },
   },
   { name: 'a page signal', address: '/signals/new/page', shows: '8 companies in 30 days' },
+  {
+    name: 'a page signal whose customers cannot be read yet',
+    address: '/signals/new/page',
+    shows: 'An admin has to sign in once more',
+    answers: {
+      'GET /signals/options': {
+        body: createOptions({
+          accounts: {
+            slack: { state: 'connected', name: 'Kestrel Robotics', since: null },
+            hubspot: {
+              state: 'connected',
+              name: 'Kestrel Robotics',
+              since: null,
+              readsCompanies: false,
+            },
+          },
+        }),
+      },
+    },
+  },
   {
     name: 'a page signal nobody fits',
     address: '/signals/new/page',
@@ -101,6 +170,23 @@ const screens: Screen[] = [
     shows: 'Read the work email from sent forms',
   },
   { name: 'a tool signal', address: '/signals/new/tool', shows: 'How often would it come in?' },
+  {
+    name: 'a meeting signal',
+    address: '/signals/new/meeting',
+    shows: 'It starts with the next meeting',
+  },
+  {
+    name: 'a meeting signal without Calendly',
+    address: '/signals/new/meeting',
+    shows: 'Connect Calendly first',
+    answers: { 'GET /signals/options': { body: freshOptions } },
+  },
+  {
+    name: 'changing a meeting signal',
+    address: `/signals/${meetingTracked.id}`,
+    shows: 'It starts with the next meeting',
+    answers: { 'GET /signals/tracked': { body: createTrackedList([meetingTracked]) } },
+  },
   { name: 'changing a signal', address: `/signals/${signalId}`, shows: '8 companies in 30 days' },
 ];
 

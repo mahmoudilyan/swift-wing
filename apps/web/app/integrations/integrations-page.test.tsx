@@ -6,7 +6,9 @@ import {
   exampleNow,
   freshIntegrations,
   usedIntegrations,
+  writeId,
 } from '../../tests/integration-example.ts';
+import { calendlyReach } from '../connect/describe-accounts.ts';
 import Integration from '../routes/settings/integration.tsx';
 import IntegrationsPage from '../routes/settings/integrations.tsx';
 import type { LoadedIntegrations } from './describe-integrations.ts';
@@ -65,7 +67,7 @@ test('every group has only what works, with one thing to press', async () => {
   expect(
     screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent),
   ).toEqual(['Signals come in', 'Leads and messages go out', 'Ad platforms', 'Anything else']);
-  expect(screen.getAllByRole('button', { name: /^Connect / })).toHaveLength(5);
+  expect(screen.getAllByRole('button', { name: /^Connect / })).toHaveLength(6);
   expect(screen.getByRole('link', { name: 'Set it up, website script' })).toHaveProperty(
     'pathname',
     '/settings/website-script',
@@ -73,7 +75,7 @@ test('every group has only what works, with one thing to press', async () => {
   expect(screen.getByRole('link', { name: 'Integrations' }).getAttribute('aria-current')).toBe(
     'page',
   );
-  expect(screen.queryByText(/coming soon|salesforce|calendly|teams/i)).toBeNull();
+  expect(screen.queryByText(/coming soon|salesforce|intercom|teams/i)).toBeNull();
 });
 
 test('a platform that is not set up here explains why it cannot be connected', async () => {
@@ -96,8 +98,24 @@ test('the details tell what depends on it, how it went and what it may do', asyn
   expect(panel.getByText('1,104')).toBeDefined();
   expect(panel.getByText('4 minutes ago')).toBeDefined();
   expect(panel.getByText('It never deletes anything or sends email')).toBeDefined();
-  expect(panel.getByText('The 2 above stop sending when you disconnect it.')).toBeDefined();
+  expect(panel.getByText('The 2 above stop or wait when you disconnect it.')).toBeDefined();
   expect(screen.getByRole('link', { name: 'HubSpot' }).getAttribute('aria-current')).toBe('true');
+});
+
+test('a connection from before reads no companies, and can be signed in once more', async () => {
+  const accounts = usedIntegrations.accounts.map((account) => ({
+    ...account,
+    needsSignIn: account.platform === 'hubspot',
+  }));
+  await show({ ...usedIntegrations, accounts }, '/settings/integrations/hubspot');
+  const panel = within(findPanel());
+  expect(panel.getByRole('button', { name: 'Sign in once more' })).toBeDefined();
+  expect(panel.getByText(/Sending contacts goes on without it/)).toBeDefined();
+  expect(panel.queryByText('Read companies, to know your customers')).toBeNull();
+  cleanup();
+  await show(usedIntegrations, '/settings/integrations/hubspot');
+  expect(within(findPanel()).getByText('Read companies, to know your customers')).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'Sign in once more' })).toBeNull();
 });
 
 test('disconnecting asks first and names what stops', async () => {
@@ -105,7 +123,7 @@ test('disconnecting asks first and names what stops', async () => {
   fireEvent.click(within(findPanel()).getByRole('button', { name: 'Disconnect' }));
   const dialog = await screen.findByRole('dialog', { name: 'Disconnect HubSpot?' });
   expect(dialog.textContent).toContain(
-    '1 workflow and 1 signal stop at their HubSpot step until you connect it again.',
+    '1 workflow and 1 signal need HubSpot. Leads stop at its steps, and signals that leave out customers wait, until you connect it again.',
   );
   fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
   await waitFor(() => {
@@ -136,6 +154,46 @@ test('a member still connects what is not connected and signs in again', async (
   await show({ ...usedIntegrations, isAdmin: false }, '/settings/integrations/slack');
   expect(within(findPanel()).getByRole('button', { name: 'Sign in again' })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Connect Google Ads' })).toBeDefined();
+});
+
+test('Calendly names what can be read, that nothing changes there, and what stops', async () => {
+  await show(usedIntegrations, '/settings/integrations/calendly');
+  const panel = within(findPanel());
+  expect(panel.getByRole('heading', { name: 'Calendly' })).toBeDefined();
+  expect(panel.getByText('Ines Falk')).toBeDefined();
+  expect(panel.getByRole('link', { name: 'Books a meeting' })).toHaveProperty(
+    'pathname',
+    `/signals/${writeId(16)}`,
+  );
+  expect(panel.getByText('Bookings and cancellations')).toBeDefined();
+  expect(panel.getByText('See who books or cancels a meeting, and when it starts')).toBeDefined();
+  expect(
+    panel.getByText('This covers the meetings of everybody in your Calendly organization'),
+  ).toBeDefined();
+  expect(panel.getByText('It changes nothing in Calendly')).toBeDefined();
+  expect(panel.queryByRole('button', { name: 'Change account' })).toBeNull();
+  expect(panel.getByText('The one above is switched off when you disconnect it.')).toBeDefined();
+  fireEvent.click(panel.getByRole('button', { name: 'Disconnect' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Disconnect Calendly?' });
+  expect(dialog.textContent).toContain('1 signal is switched off, and stays off');
+});
+
+test.each([
+  ['user' as const, 'This covers only the meetings of the person who connected it'],
+  [null, calendlyReach],
+])('whose meetings Calendly tells about: %s', async (meetingsOf, words) => {
+  const accounts = usedIntegrations.accounts.map((account) =>
+    account.platform === 'calendly' ? { ...account, meetingsOf } : account,
+  );
+  await show({ ...usedIntegrations, accounts }, '/settings/integrations/calendly');
+  expect(within(findPanel()).getByText(words)).toBeDefined();
+});
+
+test('Calendly says whose meetings it covers before somebody connects it', async () => {
+  await show(freshIntegrations, '/settings/integrations');
+  expect(screen.getByText(new RegExp(calendlyReach)).textContent).toContain(
+    'Changes nothing there.',
+  );
 });
 
 test('a member who signed in to another account reads who can change it', async () => {

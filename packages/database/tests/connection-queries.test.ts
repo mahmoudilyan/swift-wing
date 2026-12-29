@@ -121,6 +121,7 @@ test('reports the state of every platform of one workspace', async () => {
     ['google_ads', 'not_set_up'],
     ['hubspot', 'not_set_up'],
     ['slack', 'not_connected'],
+    ['calendly', 'not_set_up'],
   ]);
   expect(accounts.linkedin).toMatchObject({ connectionId, name: 'Kestrel Robotics' });
   expect(

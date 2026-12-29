@@ -17,6 +17,12 @@ export const fieldReferenceSchema = z.discriminatedUnion('kind', [
 ]);
 export type FieldReference = z.output<typeof fieldReferenceSchema>;
 
+export const workflowRuleFieldSchema = z.discriminatedUnion('kind', [
+  ...fieldReferenceSchema.options,
+  z.object({ kind: z.literal('hubspot') }),
+]);
+export type WorkflowRuleField = z.output<typeof workflowRuleFieldSchema>;
+
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const weekdaySchema = z.number().int().min(1).max(7);
 
@@ -67,10 +73,13 @@ export const workflowStartTypes = [
 
 export const workflowRuleSchema = z.object({
   id: z.uuid(),
-  field: fieldReferenceSchema,
+  field: workflowRuleFieldSchema,
   operator: z.enum(['is', 'is_not', 'contains', 'does_not_contain', 'is_over', 'is_under']),
   value: z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('state'), state: z.enum(['empty', 'verified', 'not_verified']) }),
+    z.object({
+      kind: z.literal('state'),
+      state: z.enum(['empty', 'verified', 'not_verified', 'known']),
+    }),
     z.object({
       kind: z.literal('text'),
       texts: z.array(z.string().trim().min(1).max(200)).max(20),

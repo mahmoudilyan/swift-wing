@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { platforms } from '@swift-wing/shared';
 import type {
   IfElseStep,
   LeafStep,
@@ -27,7 +28,7 @@ import { lookups, workflowEnrollments, workflowStepResults } from '../src/schema
 import { finishRow } from './enriched-list.ts';
 import type { LeadResult } from './enriched-list.ts';
 
-export const everyPlatform = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'] as const;
+export const everyPlatform = platforms;
 
 type StepOf<Type extends LeafStep['type']> = Extract<LeafStep, { type: Type }>;
 

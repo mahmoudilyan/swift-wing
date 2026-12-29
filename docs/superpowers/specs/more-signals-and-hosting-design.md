@@ -113,7 +113,7 @@ Watching 1,000 companies for funding costs us about $0.61 a month, twice that wi
 - News alone is noisy for names that are also words, such as Rain or Nana. That is why the second source stays necessary.
 - PredictLeads is the second source: $0.04 for each question, also when it finds nothing, so it is asked only after a matching headline.
 
-**HubSpot's app.** HubSpot no longer allows new apps of the old kind. The README explains the new kind. Forum posts say it is limited to 25 customers until HubSpot lists it. This is not confirmed.
+**HubSpot's app.** HubSpot no longer allows new apps of the old kind. The README explains the new kind. HubSpot's documentation limits it to 25 accounts until HubSpot lists it, and to 10 when it is distributed privately.
 
 ## Order
 

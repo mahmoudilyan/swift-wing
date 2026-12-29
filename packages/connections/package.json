@@ -2,7 +2,7 @@
   "name": "@swift-wing/connections",
   "version": "0.0.0",
   "private": true,
-  "description": "Ad platform, HubSpot and Slack adapters with OAuth and token encryption",
+  "description": "Ad platform, HubSpot, Slack and Calendly adapters with OAuth and token encryption",
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {

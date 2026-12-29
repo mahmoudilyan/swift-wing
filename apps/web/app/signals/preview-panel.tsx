@@ -95,6 +95,11 @@ function Counted({ form, preview }: { form: SignalForm; preview: SignalPreview }
       <div role="status" aria-busy={isCounting}>
         <h2 className={classes['title']}>{title}</h2>
         <p className={classes['text']}>{text}</p>
+        {form.draft.leaveOutCustomers && (
+          <p className={classes['text']}>
+            Customers in HubSpot are left out when they come in. They are still in this count.
+          </p>
+        )}
       </div>
       {preview.companyCount === 0 ? (
         <ShutOutCard form={form} preview={preview} />

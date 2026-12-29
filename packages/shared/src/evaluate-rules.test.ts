@@ -44,6 +44,21 @@ test.each([
   ).toBe(branch);
 });
 
+test('decides by what HubSpot answered, and never without an answer', () => {
+  const known: WorkflowRule = {
+    ...{ id: columnId, field: { kind: 'hubspot' }, operator: 'is' },
+    value: { kind: 'state', state: 'known' },
+  };
+  const unknown: WorkflowRule = { ...known, operator: 'is_not' };
+
+  expect(decide(known, { isInHubspot: true })).toBe('yes');
+  expect(decide(known, { isInHubspot: false })).toBe('no');
+  expect(decide(unknown, { isInHubspot: true })).toBe('no');
+  expect(decide(unknown, { isInHubspot: false })).toBe('yes');
+  expect(() => decide(known, {})).toThrow('HubSpot was not asked');
+  expect(() => decide(unknown, {})).toThrow('HubSpot was not asked');
+});
+
 test('compares full-width letters like plain ones', () => {
   expect(decide(rule('company', 'is', text('Acme')), { fields: { company: 'Ａｃｍｅ' } })).toBe(
     'yes',

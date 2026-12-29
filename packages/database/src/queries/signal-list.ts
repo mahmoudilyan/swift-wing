@@ -1,11 +1,12 @@
 import { describeWatch, offeredSignalKinds, signalWatches } from '@swift-wing/shared';
-import type { SignalKind, SignalOptions, TrackedSignals } from '@swift-wing/shared';
+import type { AccountState, SignalKind, SignalOptions, TrackedSignals } from '@swift-wing/shared';
 import { and, count, desc, eq, isNotNull, isNull, notExists, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { sheets, sheetStats, trackedSignals, workflows } from '../schema/index.ts';
 import { readWorkflowOptions } from './automation-context.ts';
 import { sumCredits } from './automation-statistics.ts';
 import { byName } from './by-name.ts';
+import { findDestination } from './connections.ts';
 import { createCheckReader } from './signal-checks.ts';
 import { createStopReader } from './signal-money.ts';
 import { countMonthlyHits, isOwnSignal, readSignalNames } from './signal-names.ts';
@@ -54,6 +55,7 @@ export async function listTrackedSignals(
       watches: describeWatch(settings, names),
       listName: listNames.get(sheetId) ?? null,
       leaveOutSheetIds: signal.leaveOutSheetIds.filter((leftOutId) => listNames.has(leftOutId)),
+      leaveOutCustomers: signal.leaveOutCustomers,
       enabled: signal.enabledSince !== null,
       isDetached: signal.detachedAt !== null,
       workflow:
@@ -130,14 +132,18 @@ function listStartable(database: Reader, workspaceId: string) {
 }
 
 type Lists = SignalOptions['lists'];
+type Places = { lists: Lists; siteCount: number; calendly: AccountState };
 
-function findNeed(kind: SignalKind, lists: Lists, siteCount: number) {
+function findNeed(kind: SignalKind, { calendly, lists, siteCount }: Places) {
   const watches = signalWatches[kind];
   if (watches === 'list') {
     return lists.length === 0 ? 'list' : null;
   }
   if (watches === 'website' && siteCount === 0) {
     return 'website';
+  }
+  if (watches === 'account' && calendly !== 'connected' && calendly !== 'signed_out') {
+    return calendly === 'not_set_up' ? 'server' : 'calendly';
   }
   return lists.every(({ live }) => live) ? 'list' : null;
 }
@@ -147,19 +153,21 @@ export async function readSignalOptions(
   request: Parameters<typeof readWorkflowOptions>[1],
 ) {
   const { workspaceId } = request;
-  const [shared, names, inUse, lists, startable] = await Promise.all([
+  const [shared, names, inUse, lists, startable, calendly] = await Promise.all([
     readWorkflowOptions(database, request),
     readSignalNames(database, workspaceId),
     countInUse(database, workspaceId),
     listPlaces(database, workspaceId),
     listStartable(database, workspaceId),
+    findDestination(database, { ...request, platform: 'calendly' }),
   ]);
+  const places = { lists, siteCount: names.sites.length, calendly: calendly.state };
   const { accounts, ads, audiences, find, isSample, plan, webhooks } = shared;
   return {
     ...{ accounts, ads, audiences, find, isSample, lists, plan, webhooks },
     kinds: offeredSignalKinds.map((kind) => ({
       kind,
-      needs: findNeed(kind, lists, names.sites.length),
+      needs: findNeed(kind, places),
       inUse: inUse.find((row) => row.kind === kind)?.total ?? 0,
     })),
     sites: names.sites.map(({ lastVisitAt, ...site }) => ({

@@ -8,11 +8,13 @@ import { AmountField, Chip, SelectField, StatusBadge, TextField } from '@swift-w
 import { useId } from 'react';
 import { FieldError, FormNote, FormPart, Statement } from '../ads/form-part.tsx';
 import { TextLink } from '../components/text-action.tsx';
+import { describeConnect } from '../connect/connect-names.ts';
 import { describeAge } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
 import { formatNumber } from '../format-count.ts';
+import { integrationsAddress } from '../integrations/describe-integrations.ts';
 import { RuleField } from './rule-field.tsx';
-import type { WatchedChange } from './signal-draft.ts';
+import type { SignalDraft, WatchedChange } from './signal-draft.ts';
 import classes from './signal-form.module.css';
 import { scriptAddress } from './signals-bar.tsx';
 import type { SignalForm } from './use-signal-form.ts';
@@ -254,6 +256,41 @@ function ChangeField({ form: { change, draft } }: { form: SignalForm }) {
   );
 }
 
+const meetingOptions: readonly { value: SignalDraft['meetingChange']; label: string }[] = [
+  { value: 'booked', label: 'Booked' },
+  { value: 'cancelled', label: 'Cancelled' },
+  { value: 'any', label: 'Booked or cancelled' },
+];
+
+function MeetingField({ form: { change, draft, options } }: { form: SignalForm }) {
+  const isLost = options.kinds.some(
+    ({ kind, needs }) => kind === 'meeting' && needs === 'calendly',
+  );
+  return (
+    <RuleField joiner="Where" name="Meeting is">
+      <SelectField
+        label="What happened to the meeting"
+        isLabelHidden
+        look="form"
+        options={meetingOptions}
+        value={draft.meetingChange}
+        onChange={(value) => {
+          change({
+            meetingChange: meetingOptions.find((option) => option.value === value)?.value ?? 'any',
+          });
+        }}
+      />
+      {isLost && (
+        <span className={classes['pair']}>
+          <StatusBadge status="failed">Calendly is not connected</StatusBadge>
+          <TextLink to={integrationsAddress}>{describeConnect('calendly')}</TextLink>
+        </span>
+      )}
+      <FormNote>A meeting that only moves to another time does not count again.</FormNote>
+    </RuleField>
+  );
+}
+
 function KindFields({ form, moments }: FieldsProps) {
   switch (form.draft.kind) {
     case 'page_viewed':
@@ -283,7 +320,7 @@ function KindFields({ form, moments }: FieldsProps) {
     case 'funding_raised':
       return <WatchedListField form={form} />;
     case 'meeting':
-      return null;
+      return <MeetingField form={form} />;
   }
 }
 

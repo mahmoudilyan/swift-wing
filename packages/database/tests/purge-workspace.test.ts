@@ -39,6 +39,7 @@ import {
   workspaceUsage,
 } from '../src/schema/index.ts';
 import { createAudience, newConnection } from './audience-fixture.ts';
+import { openCalendly } from './calendly-fixture.ts';
 import { openTestDatabase } from './open-test-database.ts';
 import {
   createSignal,
@@ -76,6 +77,8 @@ async function createAccounts({ workspaceId, sheetId, rowId, workflowId }: Fixtu
       .values(newConnection(workspaceId))
       .returning({ id: connections.id }),
   );
+  const calendly = await openCalendly(database, workspaceId);
+  await calendly.hear({});
   await database.insert(connectionSignIns).values({
     workspaceId,
     connectionId,
@@ -230,7 +233,7 @@ test('leaves nothing of a workspace once its lists and the workspace are deleted
   const { workspaceId, sheetId } = await fillEverything();
   const neighbour = await createEnrollmentFixture(database);
   const neighbourTables = await listFilledTables(neighbour.workspaceId);
-  expect(await listFilledTables(workspaceId)).toHaveLength(29);
+  expect(await listFilledTables(workspaceId)).toHaveLength(31);
 
   await database.delete(waterfallVersions).where(eq(waterfallVersions.sheetId, sheetId));
   await database.delete(sheets).where(eq(sheets.id, sheetId));

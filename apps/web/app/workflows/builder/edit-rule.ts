@@ -1,4 +1,7 @@
-import type { FieldReference, WorkflowRule } from '@swift-wing/shared';
+import { isAboutHubspot } from '@swift-wing/shared';
+import type { WorkflowOptions, WorkflowRule, WorkflowRuleField } from '@swift-wing/shared';
+import type { SelectFieldOption } from '@swift-wing/ui';
+import { listReferences, readReference, ruleFields, writeReference } from './references.ts';
 
 type Operator = WorkflowRule['operator'];
 type RuleValue = WorkflowRule['value'];
@@ -15,14 +18,45 @@ const sizeOperators = [
   { value: 'is_under', label: 'is under' },
 ] as const;
 
+const hubspotOperators = [
+  { value: 'is', label: 'has this lead already' },
+  { value: 'is_not', label: "doesn't have this lead yet" },
+] as const;
+
 const allOperators = [...textOperators, ...sizeOperators];
+const hubspotField = 'hubspot';
+
+export function writeRuleField(field: WorkflowRuleField) {
+  return field.kind === 'hubspot' ? hubspotField : writeReference(field);
+}
+
+export function readRuleField(text: string): WorkflowRuleField | null {
+  return text === hubspotField ? { kind: 'hubspot' } : readReference(text);
+}
+
+export function listRuleFields(
+  chosen: WorkflowRuleField,
+  list: WorkflowOptions['lists'][number] | undefined,
+): SelectFieldOption[] {
+  return [
+    ...listReferences({
+      fields: ruleFields,
+      list,
+      chosen: chosen.kind === 'hubspot' ? null : chosen,
+    }),
+    { value: hubspotField, label: 'HubSpot' },
+  ];
+}
 
 function isField({ field: reference }: Pick<WorkflowRule, 'field'>, field: string) {
   return reference.kind === 'field' && reference.field === field;
 }
 
-export function listOperators(rule: Pick<WorkflowRule, 'field'>) {
-  return isField(rule, 'company_size') ? allOperators : textOperators;
+export function listOperators(rule: Pick<WorkflowRule, 'field'>): SelectFieldOption[] {
+  if (isAboutHubspot(rule)) {
+    return [...hubspotOperators];
+  }
+  return isField(rule, 'company_size') ? allOperators : [...textOperators];
 }
 
 function comparesSize(operator: Operator) {
@@ -30,7 +64,7 @@ function comparesSize(operator: Operator) {
 }
 
 export function listStates({ field, operator }: Pick<WorkflowRule, 'field' | 'operator'>) {
-  if (operator !== 'is' && operator !== 'is_not') {
+  if (isAboutHubspot({ field }) || (operator !== 'is' && operator !== 'is_not')) {
     return [];
   }
   const states: { value: RuleState; label: string }[] = isField({ field }, 'work_email')
@@ -43,6 +77,9 @@ export function listStates({ field, operator }: Pick<WorkflowRule, 'field' | 'op
 }
 
 function fitValue({ field, operator, value }: WorkflowRule): RuleValue {
+  if (isAboutHubspot({ field })) {
+    return { kind: 'state', state: 'known' };
+  }
   if (comparesSize(operator)) {
     return value.kind === 'number' ? value : { kind: 'number', number: null };
   }
@@ -52,7 +89,7 @@ function fitValue({ field, operator, value }: WorkflowRule): RuleValue {
   return value.kind === 'number' || isStateGone ? { kind: 'text', texts: [] } : value;
 }
 
-export function changeRuleField(rule: WorkflowRule, field: FieldReference): WorkflowRule {
+export function changeRuleField(rule: WorkflowRule, field: WorkflowRuleField): WorkflowRule {
   const isKnown = listOperators({ field }).some(({ value }) => value === rule.operator);
   const next: WorkflowRule = { ...rule, field, operator: isKnown ? rule.operator : 'is' };
   return { ...next, value: fitValue(next) };

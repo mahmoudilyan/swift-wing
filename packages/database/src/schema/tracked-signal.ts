@@ -1,6 +1,7 @@
 import type { SignalAction, SignalFacts, SignalSettings } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -38,6 +39,7 @@ export const trackedSignals = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::uuid[]`),
+    leaveOutCustomers: boolean().notNull().default(false),
     actions: jsonb().$type<SignalAction[]>().notNull().default([]),
     workflowId: uuid(),
     detachedAt: instant(),
@@ -99,12 +101,14 @@ export const signalHits = pgTable(
     happenedAt: instant().notNull(),
     countedUntil: instant(),
     companyName: text().notNull().default(''),
-    companyDomain: text().notNull(),
+    companyDomain: text(),
     personName: text(),
     personEmail: text(),
     facts: jsonb().$type<SignalFacts>().notNull(),
     source: signalSource().notNull(),
     holdReason: signalHoldReason(),
+    waitingSince: instant(),
+    askAgainAt: instant(),
     creditMicros: micros().notNull().default(0),
     sheetId: uuid(),
     rowId: uuid(),
@@ -132,9 +136,26 @@ export const signalHits = pgTable(
     index().on(t.workspaceId, t.sheetId),
     index().on(t.sheetId, t.rowId),
     index().on(t.signalId, t.companyDomain, t.happenedAt),
+    index('signal_hits_of_person')
+      .on(t.signalId, t.personEmail, t.createdAt)
+      .where(sql`${t.companyDomain} is null`),
     index().on(t.signalId, t.createdAt),
     index().on(t.createdAt),
-    check('signal_hits_company', sql`${t.companyDomain} <> ''`),
+    index('signal_hits_waiting')
+      .on(t.workspaceId, t.waitingSince, t.id)
+      .where(sql`${t.waitingSince} is not null`),
+    check(
+      'signal_hits_company',
+      sql`case when ${t.companyDomain} is null
+        then ${t.source}::text = 'calendly' and ${t.personEmail} is not null
+        else ${t.companyDomain} <> ''
+      end`,
+    ),
+    check(
+      'signal_hits_waiting_reason',
+      sql`(${t.waitingSince} is not null) = (coalesce(${t.holdReason}::text, '') = 'waiting_for_hubspot' and ${t.wrongAt} is null)`,
+    ),
+    check('signal_hits_ask_again', sql`${t.askAgainAt} is null or ${t.waitingSince} is not null`),
     check('signal_hits_held', sql`${t.holdReason} is null or ${t.eventId} is null`),
     check(
       'signal_hits_credits',

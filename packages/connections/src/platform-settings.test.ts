@@ -17,6 +17,8 @@ const allKeys = {
   HUBSPOT_CLIENT_SECRET: 'secret',
   SLACK_CLIENT_ID: 'id',
   SLACK_CLIENT_SECRET: 'secret',
+  CALENDLY_CLIENT_ID: 'id',
+  CALENDLY_CLIENT_SECRET: 'secret',
 };
 
 test('sets up nothing without variables', () => {
@@ -24,7 +26,7 @@ test('sets up nothing without variables', () => {
   expect(listPlatformsSetUp(settings)).toEqual([]);
   expect(settings.tokenKeys).toBeUndefined();
   const platforms = createPlatforms(settings, { fetch: globalThis.fetch, now: () => new Date() });
-  expect(Object.values(platforms)).toEqual(Array.from({ length: 5 }, () => undefined));
+  expect(Object.values(platforms)).toEqual(Array.from({ length: 6 }, () => undefined));
 });
 
 test('sets up only the platforms with an ID and a secret', () => {
@@ -37,6 +39,7 @@ test('sets up only the platforms with an ID and a secret', () => {
     'google_ads',
     'hubspot',
     'slack',
+    'calendly',
   ]);
 });
 
@@ -67,6 +70,7 @@ test('uses the real addresses unless others are given', () => {
       apiUrl: 'https://api.hubapi.com',
     },
     slack: { url: 'https://slack.com' },
+    calendly: { loginUrl: 'https://auth.calendly.com', apiUrl: 'https://api.calendly.com' },
   });
   const local = readConnectionSettings({
     ...shared,
@@ -82,6 +86,7 @@ test.each([
   [{ GOOGLE_ADS_CLIENT_ID: 'id' }, 'GOOGLE_ADS_CLIENT_SECRET'],
   [{ HUBSPOT_CLIENT_ID: 'id' }, 'HUBSPOT_CLIENT_SECRET'],
   [{ SLACK_CLIENT_SECRET: 'secret' }, 'SLACK_CLIENT_ID'],
+  [{ CALENDLY_CLIENT_ID: 'id' }, 'CALENDLY_CLIENT_SECRET'],
   [{ CONNECTION_KEY_PREVIOUS: shared.CONNECTION_KEY }, 'CONNECTION_KEY'],
 ])('names the missing half of %j', (environment, missing) => {
   expect(() => readConnectionSettings(environment)).toThrow(`at ${missing}`);
@@ -90,6 +95,7 @@ test.each([
 test.each([
   { APP_URL: 'http://app.example.com' },
   { SLACK_URL: 'http://slack.com' },
+  { CALENDLY_API_URL: 'http://api.calendly.com' },
   { META_API_URL: 'ftp://localhost' },
   { GOOGLE_TOKEN_URL: 'localhost' },
   { CONNECTION_KEY: 'too short' },

@@ -1,4 +1,5 @@
 import type {
+  SignalCheck,
   SignalFeed,
   SignalHitDetail,
   SignalOptions,
@@ -20,6 +21,7 @@ import {
   exampleTracked,
   stoppedTracked,
   freshOptions,
+  personHit,
   writeId,
   writeMoment,
 } from '../../tests/signal-example.ts';
@@ -95,6 +97,22 @@ const readRows = (label: string) =>
     .getAllByRole('row')
     .slice(1)
     .map((row) => Array.from(row.querySelectorAll('th, td'), ({ textContent }) => textContent));
+
+test('the page of tracked signals says what waits for HubSpot, and the way out', async () => {
+  const check: SignalCheck = {
+    state: 'hubspot_not_ready',
+    obstacle: 'needs_sign_in',
+    since: null,
+    waiting: 4,
+  };
+  const tracked = createTrackedList([createTracked({ leaveOutCustomers: true, check })]);
+  await show({ address: '/signals/tracked', tracked });
+  expect(screen.getByText('An admin has to sign in to HubSpot once more')).toBeDefined();
+  expect(screen.getByText(/4 companies and people wait, and go on by themselves/)).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Sign in once more' }).getAttribute('href')).toBe(
+    '/settings/integrations/hubspot',
+  );
+});
 
 test('the feed tells when, who, what, how we know and what was done', async () => {
   await show();
@@ -256,6 +274,28 @@ test('who typed a form is named, because they said so themselves', async () => {
   expect(panel.getByText('Andre Broussard')).toBeDefined();
   expect(panel.queryByText(/not the person/)).toBeNull();
   expect(panel.getByText('Held back, do not contact')).toBeDefined();
+});
+
+test('somebody without a company has a story of their own', async () => {
+  const about = { industry: null, country: null, size: null };
+  const detail = createDetail({
+    ...{ hit: personHit, about, visits: [], cameFrom: null, steps: [], creditMicros: 0 },
+  });
+  await show({
+    detail,
+    feed: createFeed({ hits: [personHit] }),
+    address: `/signals/hits/${writeId(8)}`,
+  });
+  expect(readRows('Signals')[0]?.slice(1)).toEqual([
+    ...['Noor Haddad', 'Booked a meeting, Intro call', 'Calendly', 'Nothing, only watching'],
+  ]);
+  const panel = within(await screen.findByRole('complementary'));
+  expect(panel.getByRole('heading', { name: 'Noor Haddad' })).toBeDefined();
+  expect(panel.getByText('noor.haddad@gmail.com')).toBeDefined();
+  expect(panel.getByText('No company, this is a personal email.')).toBeDefined();
+  expect(panel.queryByText('Website')).toBeNull();
+  fireEvent.click(panel.getByRole('button', { name: 'Wrong person' }));
+  expect(await screen.findByRole('dialog', { name: 'Is this the wrong person?' })).toBeDefined();
 });
 
 test('the story of a job post leads to the post', async () => {

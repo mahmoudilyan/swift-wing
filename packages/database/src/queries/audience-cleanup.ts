@@ -5,6 +5,7 @@ import {
   audiences,
   audienceSyncs,
   audienceTargets,
+  calendlySubscriptions,
   connections,
   connectionSignIns,
 } from '../schema/index.ts';
@@ -92,6 +93,11 @@ const secretColumns = {
     id: connectionSignIns.id,
     value: connectionSignIns.codeVerifier,
   },
+  calendly_signing: {
+    table: calendlySubscriptions,
+    id: calendlySubscriptions.id,
+    value: calendlySubscriptions.signingKey,
+  },
   member_details: {
     table: audienceMembers,
     id: audienceMembers.id,
@@ -111,6 +117,7 @@ export const secretKinds: readonly SecretKind[] = [
   'sign_in_access',
   'sign_in_refresh',
   'sign_in_verifier',
+  'calendly_signing',
   'member_details',
   'member_sent',
 ];
@@ -160,6 +167,7 @@ function readColumnName(kind: SecretKind) {
     sign_in_access: 'access_token',
     sign_in_refresh: 'refresh_token',
     sign_in_verifier: 'code_verifier',
+    calendly_signing: 'signing_key',
     member_details: 'details',
     member_sent: 'sent_details',
   };

@@ -31,6 +31,12 @@ const noWebhooks = { ...freshIntegrations, webhook: { setUp: false, addressCount
 
 for (const { loaded, name, place, shows } of [
   { name: 'nothing connected', loaded: freshIntegrations, place: '', shows: 'Ad platforms' },
+  {
+    name: 'whose meetings Calendly covers before it is connected',
+    loaded: freshIntegrations,
+    place: '',
+    shows: 'the meetings of everybody in your organization',
+  },
   { name: 'some in use', loaded: usedIntegrations, place: '', shows: 'Slack signed you out' },
   { name: 'webhooks not set up', loaded: noWebhooks, place: '', shows: 'Anything else' },
   { name: 'HubSpot', loaded: usedIntegrations, place: '/hubspot', shows: 'What Swiftwing can do' },
@@ -41,6 +47,12 @@ for (const { loaded, name, place, shows } of [
     shows: 'Only an admin of this workspace can disconnect it or change the account.',
   },
   { name: 'Slack signed out', loaded: usedIntegrations, place: '/slack', shows: 'Used by' },
+  {
+    name: 'Calendly',
+    loaded: usedIntegrations,
+    place: '/calendly',
+    shows: 'It changes nothing in Calendly',
+  },
   { name: 'webhooks', loaded: usedIntegrations, place: '/webhooks', shows: 'What arrives' },
   { name: 'a guide', loaded: usedIntegrations, place: '/zapier', shows: 'How to set it up' },
 ]) {

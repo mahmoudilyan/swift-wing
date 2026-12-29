@@ -1,6 +1,7 @@
 export * from './audience.ts';
 export * from './automation.ts';
 export * from './billing.ts';
+export * from './calendly.ts';
 export * from './connection.ts';
 export * from './data-source.ts';
 export * from './event.ts';

@@ -22,8 +22,10 @@ import {
   make,
   openSteps,
 } from './automation-fixture.ts';
+import { openCalendly } from './calendly-fixture.ts';
 import { createLeadList, createWorkspace } from './lead-list.ts';
 import { openTestDatabase } from './open-test-database.ts';
+import { inMinutes, openSignalWorld, start } from './signal-world.ts';
 
 const database = await openTestDatabase();
 const hourMs = 60 * 60_000;
@@ -162,6 +164,25 @@ test('counts what was sent and what stopped, and nothing older', async () => {
   ]);
   const later = new Date(at.getTime() + hourMs);
   expect(await listIntegrationActivity(database, { workspaceId, since: later })).toEqual([]);
+});
+
+test('names the running meeting signals under Calendly and counts what it sent', async () => {
+  const world = await openSignalWorld(database);
+  const { workspaceId } = world;
+  const calendly = await openCalendly(database, workspaceId);
+  const settings: SignalSettings = { kind: 'meeting', change: 'any' };
+  const { signalId } = await world.track(settings, { name: 'Meetings' });
+  await world.track(settings, { name: 'Switched off', enabledSince: null });
+  await calendly.hear({}, {});
+  const { uses } = await listIntegrationUses(database, { workspaceId });
+  expect(uses.filter(({ integration }) => integration === 'calendly')).toEqual([
+    { integration: 'calendly', kind: 'signal', id: signalId, name: 'Meetings' },
+  ]);
+  const read = (since: Date) => listIntegrationActivity(database, { workspaceId, since });
+  expect(await read(start)).toEqual([
+    { integration: 'calendly', sent: 2, failed: 0, lastSentAt: start.toISOString() },
+  ]);
+  expect(await read(inMinutes(1))).toEqual([]);
 });
 
 test('names the websites of this workspace that are still there', async () => {

@@ -1,6 +1,6 @@
 export type AdPlatformName = 'linkedin' | 'meta' | 'google_ads';
 export type DestinationName = 'hubspot' | 'slack';
-export type PlatformName = AdPlatformName | DestinationName;
+export type PlatformName = AdPlatformName | DestinationName | 'calendly';
 
 export type PlatformErrorKind =
   | 'signed_out'

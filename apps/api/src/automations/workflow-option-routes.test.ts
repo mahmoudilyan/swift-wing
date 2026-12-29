@@ -75,7 +75,10 @@ test('gives the panels what they need, with a secret of their own for each works
   expect(options).toMatchObject({
     isSample: false,
     lists: [{ id: sheetId, name: 'Freight buyers' }],
-    accounts: { slack: { state: 'connected' }, hubspot: { state: 'not_connected' } },
+    accounts: {
+      slack: { state: 'connected' },
+      hubspot: { state: 'not_connected', readsCompanies: false },
+    },
     webhooks: { setUp: true, allowsPrivate: false },
   });
   expect(options.webhooks.signingSecret).toMatch(/^whsec_/);

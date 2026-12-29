@@ -101,6 +101,22 @@ export const exampleHits: SignalHit[] = [
   }),
 ];
 
+export const personHit = createHit({
+  id: writeId(8),
+  happenedAt: writeMoment(9),
+  company: null,
+  person: { name: 'Noor Haddad', email: 'noor.haddad@gmail.com' },
+  signal: { id: writeId(207), name: 'Books a meeting', kind: 'meeting' },
+  facts: {
+    kind: 'meeting',
+    change: 'booked',
+    meetingType: 'Intro call',
+    startsAt: '2027-01-04T09:00:00.000Z',
+  },
+  source: 'calendly',
+  outcome: { state: 'watching' },
+});
+
 export const noCounts: SignalFeed['counts'] = {
   script: 0,
   form: 0,
@@ -197,6 +213,7 @@ export function createTracked(change: Partial<TrackedSignal> = {}): TrackedSigna
     mostPerDay: 50,
     creditsPerMonth: null,
     leaveOutSheetIds: [customersId],
+    leaveOutCustomers: false,
     actions: [
       { type: 'find_email' },
       { type: 'post_to_slack', channel: { id: 'C1', name: 'sales' } },
@@ -291,6 +308,18 @@ export const fundingTracked = createTracked({
   creditMicros: 40_000,
 });
 
+export const meetingTracked = createTracked({
+  id: writeId(207),
+  name: 'Books a meeting',
+  kind: 'meeting',
+  watches: 'Calendly, booked meetings',
+  settings: { kind: 'meeting', change: 'booked' },
+  actions: [],
+  check: { state: 'watching', checkedAt: writeMoment(200) },
+  thisMonth: 12,
+  creditMicros: 0,
+});
+
 export const stoppedTracked = [hiringTracked, fundingTracked];
 
 export function createTrackedList(signals = exampleTracked): TrackedSignals {
@@ -315,7 +344,7 @@ export function createOptions(change: Partial<SignalOptions> = {}): SignalOption
     },
     accounts: {
       slack: { state: 'connected', name: 'Kestrel Robotics', since: null },
-      hubspot: { state: 'not_connected', name: null, since: null },
+      hubspot: { state: 'not_connected', name: null, since: null, readsCompanies: false },
     },
     ads: { state: 'connected' },
     webhooks: { setUp: true, allowsPrivate: false, signingSecret: null },
@@ -324,6 +353,7 @@ export function createOptions(change: Partial<SignalOptions> = {}): SignalOption
       { kind: 'page_viewed', needs: null, inUse: 1 },
       { kind: 'form_sent', needs: null, inUse: 0 },
       { kind: 'technology_changed', needs: null, inUse: 0 },
+      { kind: 'meeting', needs: null, inUse: 0 },
     ],
     sites: [{ id: siteId, domain: 'kestrel.example', lastVisitAt: writeMoment(2) }],
     lists: [
@@ -341,6 +371,7 @@ export const freshOptions = createOptions({
     { kind: 'page_viewed', needs: 'website', inUse: 0 },
     { kind: 'form_sent', needs: 'website', inUse: 0 },
     { kind: 'technology_changed', needs: 'list', inUse: 0 },
+    { kind: 'meeting', needs: 'calendly', inUse: 0 },
   ],
   sites: [],
   lists: [],

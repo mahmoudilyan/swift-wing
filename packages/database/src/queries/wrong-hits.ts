@@ -59,7 +59,7 @@ export function markHitWrong(
     if (hit.wrongAt === null) {
       await transaction
         .update(signalHits)
-        .set({ wrongAt: at, wrongBy: userId })
+        .set({ wrongAt: at, wrongBy: userId, waitingSince: null, askAgainAt: null })
         .where(eq(signalHits.id, hitId));
     }
     const cancelled =

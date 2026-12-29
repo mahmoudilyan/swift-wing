@@ -28,7 +28,10 @@ const propertyProblemsSchema = z
   .array(z.object({ error: z.string().optional(), name: z.string().optional() }))
   .min(1);
 
+export const searchOperation = 'searchCompanies';
+
 const lockedWaitMs = 2000;
+const searchWaitMs = 1000;
 const statusesToWaitFor = new Set([423, 477]);
 
 function readPropertyProblem(message: string | undefined) {
@@ -70,6 +73,11 @@ function chooseKind(operation: string, error: HubspotError, status: number, prob
   return problem.kind === 'signed_out' ? 'refused' : problem.kind;
 }
 
+function findShortWait(operation: string, status: number) {
+  if (status === 423) return lockedWaitMs;
+  return status === 429 && operation === searchOperation ? searchWaitMs : undefined;
+}
+
 export const readHubspotProblem: ReadProblem = ({ operation, answer, now }) => {
   const problem = readHttpProblem(answer, now);
   if (!problem) return undefined;
@@ -77,6 +85,6 @@ export const readHubspotProblem: ReadProblem = ({ operation, answer, now }) => {
   return {
     kind: chooseKind(operation, error, answer.status, problem),
     platformCode: error.policyName ?? error.error ?? readRefusal(error).platformCode,
-    retryAfterMs: problem.retryAfterMs ?? (answer.status === 423 ? lockedWaitMs : undefined),
+    retryAfterMs: problem.retryAfterMs ?? findShortWait(operation, answer.status),
   };
 };

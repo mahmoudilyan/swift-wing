@@ -65,7 +65,8 @@ async function openUsedList() {
   if (created.status !== 'created') {
     throw new Error(created.status);
   }
-  await moveWorkflowTest(database, { testId: created.testId, at: new Date() });
+  const { testId } = created;
+  await moveWorkflowTest(database, { testId, at: new Date(), platformsSetUp: [] });
   return { workspaceId, sheetId, workflowId };
 }
 

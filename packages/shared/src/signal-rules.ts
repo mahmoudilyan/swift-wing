@@ -16,6 +16,7 @@ export type HoldFacts = {
   isOwnCompany: boolean;
   isDoNotContact: boolean;
   isLeftOut: boolean;
+  isCustomer: boolean | null;
   lastActedAt: Date | null;
   actedToday: number;
   happenedAt: Date;
@@ -147,6 +148,8 @@ export function decideHold(facts: HoldFacts, rules: HoldRules): SignalHoldReason
     [facts.isOwnCompany, 'own_company'],
     [facts.isDoNotContact, 'do_not_contact'],
     [facts.isLeftOut, 'left_out'],
+    [facts.isCustomer === true, 'customer'],
+    [facts.isCustomer === null, 'waiting_for_hubspot'],
     [isResting(facts, rules.restDays), 'resting'],
     [facts.actedToday >= rules.mostPerDay, 'daily_limit'],
   ];
@@ -166,7 +169,8 @@ export function replayHolds<Item extends Happening>(
       const day = happenedAt.toISOString().slice(0, 10);
       const actedToday = actedOn.get(day) ?? 0;
       const lastActedAt = lastActed.get(companyDomain) ?? null;
-      const hold = decideHold({ ...happening, lastActedAt, actedToday }, rules);
+      const facts = { ...happening, isCustomer: false, lastActedAt, actedToday };
+      const hold = decideHold(facts, rules);
       if (hold === null) {
         lastActed.set(companyDomain, happenedAt);
         actedOn.set(day, actedToday + 1);
