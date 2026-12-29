@@ -43,6 +43,7 @@ export type SignalDraft = {
   change: WatchedChange;
   words: readonly string[];
   lookIn: Settings<'job_posted'>['lookIn'];
+  roundSize: 'any' | 'from';
   amountFrom: number | null;
   meetingChange: Settings<'meeting'>['change'];
   leaveOutSheetIds: readonly string[];
@@ -68,6 +69,7 @@ const emptyDraft: Omit<SignalDraft, 'kind'> = {
   change: 'started',
   words: [],
   lookIn: 'title',
+  roundSize: 'any',
   amountFrom: null,
   meetingChange: 'booked',
   leaveOutSheetIds: [],
@@ -121,7 +123,10 @@ function readSettings(settings: SignalSettings): Partial<SignalDraft> {
     case 'job_posted':
       return { words: settings.words, lookIn: settings.lookIn };
     case 'funding_raised':
-      return { amountFrom: settings.amountFrom };
+      return {
+        roundSize: settings.amountFrom === null ? 'any' : 'from',
+        amountFrom: settings.amountFrom,
+      };
     case 'meeting':
       return { meetingChange: settings.change };
   }
@@ -212,8 +217,14 @@ function nameAnyOf(texts: readonly string[], none: string) {
   return others.length === 0 ? first : `${first} or ${String(others.length)} more`;
 }
 
+function nameRounds({ amountFrom, roundSize }: SignalDraft) {
+  return roundSize === 'any' || amountFrom === null
+    ? 'Raises money'
+    : `Raises ${formatDollars(amountFrom)} or more`;
+}
+
 export function suggestName(draft: SignalDraft) {
-  const { amountFrom, change, kind, meetingChange, technologies, words } = draft;
+  const { change, kind, meetingChange, technologies, words } = draft;
   const path = draft.pathContains.trim();
   switch (kind) {
     case 'page_viewed':
@@ -225,7 +236,7 @@ export function suggestName(draft: SignalDraft) {
     case 'job_posted':
       return `Hires for ${nameAnyOf(words, 'a role')}`;
     case 'funding_raised':
-      return amountFrom === null ? 'Raises money' : `Raises ${formatDollars(amountFrom)} or more`;
+      return nameRounds(draft);
     case 'meeting':
       return meetingNames[meetingChange];
   }
@@ -251,7 +262,7 @@ export type SignalErrors = Partial<Record<SignalField, string>>;
 
 function writeSettings(draft: SignalDraft) {
   const { change, kind, listId, pathContains, siteId, technologies, times, withinDays } = draft;
-  const { amountFrom, lookIn, meetingChange, words } = draft;
+  const { amountFrom, lookIn, meetingChange, roundSize, words } = draft;
   switch (kind) {
     case 'page_viewed':
       return { kind, siteId, pathContains, times, withinDays };
@@ -267,7 +278,10 @@ function writeSettings(draft: SignalDraft) {
     case 'job_posted':
       return { kind, sheetId: listId, words, lookIn };
     case 'funding_raised':
-      return { kind, sheetId: listId, amountFrom };
+      return {
+        ...{ kind, sheetId: listId },
+        amountFrom: roundSize === 'any' ? null : (amountFrom ?? undefined),
+      };
     case 'meeting':
       return { kind, change: meetingChange };
   }

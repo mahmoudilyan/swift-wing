@@ -19,6 +19,7 @@ import { NativeConnection } from '@temporalio/worker';
 import type { Worker } from '@temporalio/worker';
 import { createCheckSite } from './create-check-site.ts';
 import { createDataSource } from './create-data-source.ts';
+import { createReadCareers } from './create-read-careers.ts';
 import { createWorkers, runWorkers } from './create-workers.ts';
 import type { readSettings } from './environment.ts';
 import { startHealthServer } from './start-health-server.ts';
@@ -114,6 +115,7 @@ async function runOnTemporal(
       environment,
       log,
       now: () => new Date(),
+      readCareers: createReadCareers(settings.dataSource.mode, { database, environment }),
       signalDailyLimitMicros: settings.signalDailyLimitMicros,
       signalWithStart: createSignaler({ client, log }),
     });

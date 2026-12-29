@@ -77,6 +77,7 @@ export default defineConfig([
       'packages/enrichment/**',
       'packages/workflows/src/**/*-activities.{js,ts}',
       'packages/workflows/**/*.test.ts',
+      'packages/workflows/tests/**',
     ],
     rules: {
       'no-restricted-imports': [

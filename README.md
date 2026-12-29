@@ -137,7 +137,7 @@ The `.env.example` files list every required setting. These ones have effects wo
 | `TERMS_URL`, `PRIVACY_URL`         | `apps/web`                                     | Addresses of your terms and privacy policy. The sign-up page mentions them only when both are set.                                                                                                                                                                                     |
 | `DEFAULT_MONTHLY_ALLOWANCE_MICROS` | `apps/api`                                     | Monthly enrichment allowance of a new workspace, in millionths of a dollar. Without it, new workspaces have no spending limit.                                                                                                                                                         |
 | `STORE_PACE_SECONDS`               | `apps/api`, `apps/worker`                      | Seconds between two visits to online stores on the same platform, over all workspaces. From 0.5 to 600, defaults to 2. Use the same value for both, because the API tells people how long a list takes. See [Lists of companies](#lists-of-companies).                                 |
-| `SIGNAL_DAILY_LIMIT_MICROS`        | `apps/worker`                                  | Most that all checks of paid signals together may spend at data sources in a day, in millionths of a dollar. Defaults to 5000000, which is $5. `0` stops these checks. It never uses credits of a workspace.                                                                           |
+| `SIGNAL_DAILY_LIMIT_MICROS`        | `apps/worker`                                  | Most that all checks of paid signals together may spend at data sources in a day, in millionths of a dollar. Defaults to 5000000, which is $5. `0` stops every check that costs money. It never uses credits of a workspace.                                                           |
 | `SMTP_URL`, `EMAIL_FROM`           | `apps/api`, `apps/worker`                      | Mail server and sender, for example `smtps://user:password@mail.example:465` and `Swiftwing <hello@swiftwing.example>`. Set both, in both apps. Without them no email is sent.                                                                                                         |
 | `CLERK_SECRET_KEY`                 | `apps/worker` too                              | The worker needs it to find the addresses of members, and to remove the organization of a workspace that was deleted 30 days ago.                                                                                                                                                      |
 | `STRIPE_*`                         | `apps/api`, `apps/worker`                      | See [Plans and payments](#plans-and-payments).                                                                                                                                                                                                                                         |
@@ -197,7 +197,7 @@ Under New list, Companies, people choose tools and countries, for example every 
 - The treg account pays for every company the search returns, also for those that are left out: $0.012 for a page and $0.0012 for each of up to 100 companies on it. A search gives up when too little of what it reads can be added. Counting before a list is made is paid by you too. Answers are shared for 24 hours, and a workspace can start 60 new counts a day.
 - The country is often unknown at the source. The page shows both numbers, and a country is written only when the source, a phone number, the domain or the website says so.
 - The worker visits the stores of one platform one after another, `STORE_PACE_SECONDS` apart, so 1,000 stores on one platform take about 40 minutes. When a platform asks to slow down, the list waits, says so, and goes on by itself. It gives up after 24 hours.
-- The worker follows `robots.txt`, never opens addresses in private networks, and calls itself `SwiftwingBot/1.0` with your `APP_URL`, so that website owners can reach you. It needs access to the internet on ports 80 and 443.
+- The worker follows `robots.txt`, also on careers pages and after a redirect, never opens addresses in private networks, and calls itself `SwiftwingBot/1.0` with your `APP_URL`, so that website owners can reach you. It needs access to the internet on ports 80 and 443.
 
 A check is kept for 7 days and shared by all workspaces, because it holds only what the website shows everybody.
 
@@ -298,18 +298,22 @@ Under Settings, Website script, a workspace gets a line of code for its own webs
 
 ## Signals
 
-A signal watches for one thing and starts actions when it happens: a company views a page, somebody sends a form, or a company in a list starts or stops using a tool. The actions are the steps of a workflow, so what they need is under [What works without other services](#what-works-without-other-services).
+A signal watches for one thing and starts actions when it happens: a company views a page, somebody sends a form, a company in a list publishes a job post, raises money, or starts or stops using a tool. The actions are the steps of a workflow, so what they need is under [What works without other services](#what-works-without-other-services).
 
 | Signal                       | Needs                                                                                      |
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
 | Views a page, sends a form   | The [website script](#website-script) on the website of the workspace                      |
 | Starts or stops using a tool | A list with company domains. The worker reads each website once every 7 days, without treg |
+| Hires for a role             | A list with company domains, and `TREG_TOKEN` or the sample mode                           |
+| Raises money                 | A list with company domains, and `TREG_TOKEN` or the sample mode                           |
 
 - A visit names a company only after somebody gave a work email, in a form or by signing in. All other visits are counted without a name. Swiftwing never guesses a company from an internet address.
 - A finished visit becomes a signal about 5 minutes after its last page.
 - A company acts at most once in the rest time of the signal, 7 days unless changed, and a signal acts at most 50 times a day unless changed. Everything else is shown as held back, with the reason, and starts nothing.
 - Signals are kept for 365 days, also after the website was removed.
-- None of these signals costs credits. Kinds that do cost credits have a limit for each month, and are paid only when a signal arrives.
+- A job post costs 1 credit and a round 10, paid only when the signal arrives. Each paid signal has a limit of credits a month, 100 unless changed. The other signals cost no credits.
+- A signal for hiring or for rounds watches at most 1,000 companies of its list, and only those with a website address. The page says how many that are. New posts are looked for once a day, and rounds in the news once a week. A round counts only when a second source confirms it.
+- The treg account pays $0.00175 for each job post it returns, also for those that start nothing, and nothing when there are none. For a company the job source does not know, the worker reads its careers page once a week and pays up to $0.002 only when it finds no jobs there itself. For rounds it pays $0.00014 for each company with news, once a week, twice for a company in an Arab country, and $0.04 for each story it asks the second source about, at most two times. `SIGNAL_DAILY_LIMIT_MICROS` limits all of these.
 
 [Background work](docs/background-work.md) explains the rules in detail, and [Company lists and signals](docs/superpowers/specs/company-lists-and-signals-design.md) lists what has to work.
 

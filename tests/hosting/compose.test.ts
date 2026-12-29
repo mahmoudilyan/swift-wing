@@ -20,7 +20,7 @@ import {
 const { networks, services } = openCompose();
 const secretNames = /KEY|PASSWORD|SECRET|TOKEN|SMTP_URL/;
 const readElsewhere = ['NODE_ENV'];
-const otherAddresses = /^(GOOGLE|HUBSPOT|LINKEDIN|META|SLACK)_\w*URL$/;
+const otherAddresses = /^(CALENDLY|GOOGLE|HUBSPOT|LINKEDIN|META|SLACK)_\w*URL$/;
 
 function findService(name: string) {
   const service = services[name];

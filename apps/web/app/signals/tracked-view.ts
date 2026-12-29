@@ -1,4 +1,4 @@
-import { offeredSignalKinds, signalKinds } from '@swift-wing/shared';
+import { signalKinds } from '@swift-wing/shared';
 import type { SignalKind, TrackedSignal } from '@swift-wing/shared';
 
 export const trackedStates = ['on', 'off', 'failing'] as const;
@@ -64,18 +64,6 @@ export function matchesTrackedFilter(signal: TrackedSignal, filter: TrackedFilte
     default:
       return signal.kind === filter;
   }
-}
-
-export function listKindChoices(
-  signals: readonly TrackedSignal[],
-  filters: readonly TrackedFilter[],
-) {
-  return signalKinds.filter(
-    (kind) =>
-      offeredSignalKinds.includes(kind) ||
-      filters.includes(kind) ||
-      signals.some((signal) => signal.kind === kind),
-  );
 }
 
 function foldText(text: string) {

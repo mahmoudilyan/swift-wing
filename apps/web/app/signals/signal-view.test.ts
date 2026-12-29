@@ -1,4 +1,3 @@
-import { offeredSignalKinds, signalKinds } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import { exampleTracked, noCounts, stoppedTracked } from '../../tests/signal-example.ts';
 import {
@@ -8,7 +7,7 @@ import {
   toggleSignalFilter,
   writeSignalView,
 } from './signal-view.ts';
-import { listKindChoices, pickTracked, readTrackedView, writeTrackedView } from './tracked-view.ts';
+import { pickTracked, readTrackedView, writeTrackedView } from './tracked-view.ts';
 
 test('a view survives the address, and nonsense falls away', () => {
   const view = { search: 'قهوة', filters: ['script', 'failed'], page: 3 } as const;
@@ -38,12 +37,6 @@ test('finding nothing says which choice leaves nothing', () => {
   expect(describe('', ['failed']).title).toBe('No signal failed');
   expect(describe('', ['form', 'script']).title).toBe('No signal matches');
   expect(describe('osprey', []).title).toBe('No signal matches "osprey"');
-});
-
-test('a kind that is not offered is in the menu only once somebody tracks it', () => {
-  expect(listKindChoices(exampleTracked, [])).toEqual(offeredSignalKinds);
-  expect(listKindChoices(stoppedTracked, [])).toEqual(signalKinds);
-  expect(listKindChoices([], ['job_posted'])).toContain('job_posted');
 });
 
 test('tracked signals are found by name, by what they watch and by state', () => {

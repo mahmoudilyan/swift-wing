@@ -11,8 +11,10 @@ import { TextLink } from '../components/text-action.tsx';
 import { describeConnect } from '../connect/connect-names.ts';
 import { describeAge } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
-import { formatNumber } from '../format-count.ts';
 import { integrationsAddress } from '../integrations/describe-integrations.ts';
+import { describeWatchedList } from './describe-signals.ts';
+import { FundingFields } from './funding-fields.tsx';
+import { JobFields } from './job-fields.tsx';
 import { RuleField } from './rule-field.tsx';
 import type { SignalDraft, WatchedChange } from './signal-draft.ts';
 import classes from './signal-form.module.css';
@@ -172,11 +174,7 @@ function WatchedListField({ form: { change, draft, errors, options } }: { form: 
         options={options.lists.map(({ id, name }) => ({ value: id, label: name }))}
         value={draft.listId}
         error={errors.listId}
-        note={
-          list === undefined
-            ? undefined
-            : `${formatNumber(list.companyCount)} ${list.companyCount === 1 ? 'company has' : 'companies have'} a website to check`
-        }
+        note={list === undefined ? undefined : describeWatchedList(draft.kind, list)}
         onChange={(listId) => {
           change({ listId });
         }}
@@ -317,8 +315,19 @@ function KindFields({ form, moments }: FieldsProps) {
         </>
       );
     case 'job_posted':
+      return (
+        <>
+          <WatchedListField form={form} />
+          <JobFields form={form} />
+        </>
+      );
     case 'funding_raised':
-      return <WatchedListField form={form} />;
+      return (
+        <>
+          <WatchedListField form={form} />
+          <FundingFields form={form} />
+        </>
+      );
     case 'meeting':
       return <MeetingField form={form} />;
   }

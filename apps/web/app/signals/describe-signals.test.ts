@@ -1,4 +1,4 @@
-import { hubspotObstacles, offeredSignalKinds, signalKinds } from '@swift-wing/shared';
+import { hubspotObstacles, shownSignalKinds, signalKinds } from '@swift-wing/shared';
 import type { SignalCheck } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import { createHit, exampleNow, personHit, writeMoment } from '../../tests/signal-example.ts';
@@ -8,10 +8,10 @@ import {
   describePrice,
   describeRow,
   describeUsual,
+  describeWatchedList,
   describeWhen,
   findFix,
   findKind,
-  signalKindPlaces,
 } from './describe-signals.ts';
 
 const moments = { now: new Date(exampleNow), timeZone: 'UTC' };
@@ -121,6 +121,24 @@ test('every state of the last check has its words', () => {
   ]);
 });
 
+test('says how many companies of a list are watched, how many are not and why', () => {
+  const describe = (companyCount: number, withoutWebsite: number) =>
+    describeWatchedList('job_posted', { companyCount, withoutWebsite });
+  expect(describe(84, 0)).toBe('84 companies are watched.');
+  expect(describe(1, 1)).toBe(
+    '1 company is watched. 1 company has no website address and is not watched.',
+  );
+  expect(describe(0, 12)).toBe(
+    'No company in this list can be watched. 12 companies have no website address and are not watched.',
+  );
+  expect(describe(1240, 0)).toBe(
+    'The first 1,000 companies are watched. 240 more are not, because one signal watches at most 1,000.',
+  );
+  expect(describeWatchedList('technology_changed', { companyCount: 1, withoutWebsite: 4 })).toBe(
+    '1 company has a website to check',
+  );
+});
+
 test('each kind says what one signal costs', () => {
   expect(signalKinds.map(describePrice)).toEqual([
     ...['No credits', 'No credits', 'No credits'],
@@ -128,13 +146,11 @@ test('each kind says what one signal costs', () => {
   ]);
 });
 
-test('only a kind that is offered has a page to make one', () => {
-  expect(['page', 'form', 'tool', 'meeting'].map(findKind)).toEqual([...offeredSignalKinds]);
-  const hidden = signalKinds.filter((kind) => !offeredSignalKinds.includes(kind));
-  expect(hidden.map((kind) => findKind(signalKindPlaces[kind].slug))).toEqual(
-    hidden.map(() => undefined),
+test('every kind has its own page to make one', () => {
+  expect(['page', 'form', 'job', 'funding', 'tool', 'meeting'].map(findKind)).toEqual(
+    shownSignalKinds,
   );
-  expect(new Set(signalKinds.map((kind) => signalKindPlaces[kind].slug)).size).toBe(6);
+  expect(findKind('news')).toBeUndefined();
 });
 
 test('the actions read as one line', () => {

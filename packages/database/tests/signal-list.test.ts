@@ -18,6 +18,7 @@ import {
   saveSubscription,
 } from '../src/index.ts';
 import {
+  fundingCompanies,
   notices,
   signalHits,
   siteChecks,
@@ -174,6 +175,30 @@ test('says how many websites of the list were checked, and when', async () => {
   expect(await readCheck()).toEqual({ state: 'checked', at: inMinutes(5).toISOString() });
 });
 
+test('says how many companies of the list were searched in the news, and when', async () => {
+  const workspaceId = await createWorkspace(database);
+  const { sheetId } = await createLeadList(database, {
+    workspaceId,
+    fields: ['company_domain'],
+    leads: [{ company_domain: 'one-news.example' }, { company_domain: 'two-news.example' }],
+  });
+  await indexWorkspaceChanges(database, { workspaceId });
+  await createSignal(database, {
+    ...{ workspaceId, sheetId, name: 'Raised', createdBy: 'user_1', enabledSince: start },
+    ...{ kind: 'funding_raised', creditsPerMonth: 100 },
+    settings: { kind: 'funding_raised', sheetId, amountFrom: null },
+  });
+  const readCheck = async () => (await readList({ workspaceId })).signals[0]?.check;
+  expect(await readCheck()).toEqual({ state: 'checking', done: 0, total: 2 });
+  await database.insert(fundingCompanies).values([
+    { domain: 'one-news.example', searchedAt: start },
+    { domain: 'two-news.example', searchedAt: null },
+  ]);
+  expect(await readCheck()).toEqual({ state: 'checking', done: 1, total: 2 });
+  await database.update(fundingCompanies).set({ searchedAt: inMinutes(5) });
+  expect(await readCheck()).toEqual({ state: 'checked', at: inMinutes(5).toISOString() });
+});
+
 async function readOptions(workspaceId: string, platformsSetUp: readonly Platform[] = platforms) {
   return signalOptionsSchema.parse(
     await readSignalOptions(database, {
@@ -188,6 +213,8 @@ test('offers what a signal can watch, where companies go and what can be started
   expect(empty.kinds).toEqual([
     { kind: 'page_viewed', needs: 'website', inUse: 0 },
     { kind: 'form_sent', needs: 'website', inUse: 0 },
+    { kind: 'job_posted', needs: 'list', inUse: 0 },
+    { kind: 'funding_raised', needs: 'list', inUse: 0 },
     { kind: 'technology_changed', needs: 'list', inUse: 0 },
     { kind: 'meeting', needs: 'calendly', inUse: 0 },
   ]);
@@ -216,12 +243,14 @@ test('offers what a signal can watch, where companies go and what can be started
     { needs: null, inUse: 0 },
     { needs: null, inUse: 1 },
     { needs: null, inUse: 0 },
+    { needs: null, inUse: 0 },
+    { needs: null, inUse: 0 },
     { needs: 'calendly', inUse: 0 },
   ]);
   expect(options.sites).toMatchObject([{ domain: 'acme.example', lastVisitAt: null }]);
   expect(options.lists).toMatchObject([
     { name: 'Leads', live: false, companyCount: 0 },
-    { name: 'Stores', live: false, companyCount: 1 },
+    { name: 'Stores', live: false, companyCount: 1, withoutWebsite: 0 },
   ]);
   expect(options.workflows).toEqual([{ id: workflowId, name: 'Any signal', enabled: false }]);
 });

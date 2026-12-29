@@ -1,5 +1,5 @@
 {
-  "id": "c33d10e3-54b3-4f0a-be6a-37da887a24e5",
+  "id": "a31469a1-f1e5-4962-a32f-52d6eefcc06c",
   "prevId": "9853ed7c-ed65-4cd3-966e-3d0d7e137821",
   "version": "7",
   "dialect": "postgresql",
@@ -3743,6 +3743,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "calendly_messages_moved": {
+          "name": "calendly_messages_moved",
+          "columns": [
+            {
+              "expression": "connection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "moved_from",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"calendly_messages\".\"moved_from\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -3778,7 +3800,7 @@
       "checkConstraints": {
         "calendly_messages_wiped": {
           "name": "calendly_messages_wiped",
-          "value": "case when \"calendly_messages\".\"handled_at\" is null\n        then num_nulls(\"calendly_messages\".\"email\", \"calendly_messages\".\"meeting_type\", \"calendly_messages\".\"starts_at\") = 0\n        else num_nonnulls(\"calendly_messages\".\"email\", \"calendly_messages\".\"person_name\", \"calendly_messages\".\"meeting_type\", \"calendly_messages\".\"starts_at\") = 0\n      end"
+          "value": "case when \"calendly_messages\".\"handled_at\" is null\n        then num_nulls(\"calendly_messages\".\"email\", \"calendly_messages\".\"meeting_type\", \"calendly_messages\".\"starts_at\") = 0\n        else num_nonnulls(\"calendly_messages\".\"email\", \"calendly_messages\".\"person_name\", \"calendly_messages\".\"meeting_type\") = 0\n          and (\"calendly_messages\".\"starts_at\" is null or \"calendly_messages\".\"moved_from\" is not null)\n      end"
         }
       },
       "isRLSEnabled": false
@@ -3935,6 +3957,226 @@
           "value": "(\"calendly_subscriptions\".\"external_id\" is null) = (\"calendly_subscriptions\".\"reads\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.careers_pages": {
+      "name": "careers_pages",
+      "schema": "",
+      "columns": {
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "is_known_to_source": {
+          "name": "is_known_to_source",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asked_source_at": {
+          "name": "asked_source_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "looked_at": {
+          "name": "looked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "succeeded_at": {
+          "name": "succeeded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_check_at": {
+          "name": "next_check_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "claim_id": {
+          "name": "claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claimed_until": {
+          "name": "claimed_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "careers_pages_next_check_at_index": {
+          "name": "careers_pages_next_check_at_index",
+          "columns": [
+            {
+              "expression": "next_check_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "careers_pages_domain": {
+          "name": "careers_pages_domain",
+          "value": "char_length(\"careers_pages\".\"domain\") between 1 and 253"
+        },
+        "careers_pages_source": {
+          "name": "careers_pages_source",
+          "value": "(\"careers_pages\".\"is_known_to_source\" is null) = (\"careers_pages\".\"asked_source_at\" is null)"
+        },
+        "careers_pages_claim": {
+          "name": "careers_pages_claim",
+          "value": "(\"careers_pages\".\"claim_id\" is null) = (\"careers_pages\".\"claimed_until\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.careers_posts": {
+      "name": "careers_posts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title_key": {
+          "name": "title_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link": {
+          "name": "link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "not_seen_at": {
+          "name": "not_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_seen_at": {
+          "name": "first_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delivered_at": {
+          "name": "delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "careers_posts_last_seen_at_index": {
+          "name": "careers_posts_last_seen_at_index",
+          "columns": [
+            {
+              "expression": "last_seen_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "careers_posts_open": {
+          "name": "careers_posts_open",
+          "columns": [
+            {
+              "expression": "first_seen_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"careers_posts\".\"delivered_at\" is null and \"careers_posts\".\"not_seen_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "careers_posts_domain_careers_pages_domain_fk": {
+          "name": "careers_posts_domain_careers_pages_domain_fk",
+          "tableFrom": "careers_posts",
+          "tableTo": "careers_pages",
+          "columnsFrom": [
+            "domain"
+          ],
+          "columnsTo": [
+            "domain"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "careers_posts_domain_titleKey_unique": {
+          "name": "careers_posts_domain_titleKey_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "domain",
+            "title_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.connection_sign_ins": {
@@ -4635,6 +4877,399 @@
         "events_signal": {
           "name": "events_signal",
           "value": "(\"events\".\"signal_id\" is not null) = (\"events\".\"kind\"::text = 'signal_happened')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.funding_companies": {
+      "name": "funding_companies",
+      "schema": "",
+      "columns": {
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "searched_at": {
+          "name": "searched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_check_at": {
+          "name": "next_check_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "claim_id": {
+          "name": "claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claimed_until": {
+          "name": "claimed_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "funding_companies_next_check_at_index": {
+          "name": "funding_companies_next_check_at_index",
+          "columns": [
+            {
+              "expression": "next_check_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "funding_companies_domain": {
+          "name": "funding_companies_domain",
+          "value": "char_length(\"funding_companies\".\"domain\") between 1 and 253"
+        },
+        "funding_companies_claim": {
+          "name": "funding_companies_claim",
+          "value": "(\"funding_companies\".\"claim_id\" is null) = (\"funding_companies\".\"claimed_until\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.funding_rounds": {
+      "name": "funding_rounds",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "round": {
+          "name": "round",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_dollars": {
+          "name": "amount_dollars",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "happened_on": {
+          "name": "happened_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "investors": {
+          "name": "investors",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "link": {
+          "name": "link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delivered_at": {
+          "name": "delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "funding_rounds_confirmed_at_index": {
+          "name": "funding_rounds_confirmed_at_index",
+          "columns": [
+            {
+              "expression": "confirmed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "funding_rounds_open": {
+          "name": "funding_rounds_open",
+          "columns": [
+            {
+              "expression": "confirmed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"funding_rounds\".\"delivered_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "funding_rounds_domain_funding_companies_domain_fk": {
+          "name": "funding_rounds_domain_funding_companies_domain_fk",
+          "tableFrom": "funding_rounds",
+          "tableTo": "funding_companies",
+          "columnsFrom": [
+            "domain"
+          ],
+          "columnsTo": [
+            "domain"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "funding_rounds_domain_sourceId_unique": {
+          "name": "funding_rounds_domain_sourceId_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "domain",
+            "source_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.funding_stories": {
+      "name": "funding_stories",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link": {
+          "name": "link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_published_at": {
+          "name": "first_published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_published_at": {
+          "name": "last_published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amounts": {
+          "name": "amounts",
+          "type": "bigint[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::bigint[]"
+        },
+        "times_asked": {
+          "name": "times_asked",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_ask_at": {
+          "name": "next_ask_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "round_id": {
+          "name": "round_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claim_id": {
+          "name": "claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claimed_until": {
+          "name": "claimed_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "funding_stories_domain_index": {
+          "name": "funding_stories_domain_index",
+          "columns": [
+            {
+              "expression": "domain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "funding_stories_next_ask_at_index": {
+          "name": "funding_stories_next_ask_at_index",
+          "columns": [
+            {
+              "expression": "next_ask_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "funding_stories_last_published_at_index": {
+          "name": "funding_stories_last_published_at_index",
+          "columns": [
+            {
+              "expression": "last_published_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "funding_stories_round_id_index": {
+          "name": "funding_stories_round_id_index",
+          "columns": [
+            {
+              "expression": "round_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "funding_stories_domain_funding_companies_domain_fk": {
+          "name": "funding_stories_domain_funding_companies_domain_fk",
+          "tableFrom": "funding_stories",
+          "tableTo": "funding_companies",
+          "columnsFrom": [
+            "domain"
+          ],
+          "columnsTo": [
+            "domain"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "funding_stories_round_id_funding_rounds_id_fk": {
+          "name": "funding_stories_round_id_funding_rounds_id_fk",
+          "tableFrom": "funding_stories",
+          "tableTo": "funding_rounds",
+          "columnsFrom": [
+            "round_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "funding_stories_claim": {
+          "name": "funding_stories_claim",
+          "value": "(\"funding_stories\".\"claim_id\" is null) = (\"funding_stories\".\"claimed_until\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -7566,6 +8201,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "progress": {
+          "name": "progress",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "claim_id": {
           "name": "claim_id",
           "type": "uuid",
@@ -9382,6 +10023,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "waiting_since": {
+          "name": "waiting_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ask_again_at": {
+          "name": "ask_again_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "credit_micros": {
           "name": "credit_micros",
           "type": "bigint",
@@ -9608,6 +10261,34 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "signal_hits_waiting": {
+          "name": "signal_hits_waiting",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "waiting_since",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"signal_hits\".\"waiting_since\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -9680,6 +10361,14 @@
         "signal_hits_company": {
           "name": "signal_hits_company",
           "value": "case when \"signal_hits\".\"company_domain\" is null\n        then \"signal_hits\".\"source\"::text = 'calendly' and \"signal_hits\".\"person_email\" is not null\n        else \"signal_hits\".\"company_domain\" <> ''\n      end"
+        },
+        "signal_hits_waiting_reason": {
+          "name": "signal_hits_waiting_reason",
+          "value": "(\"signal_hits\".\"waiting_since\" is not null) = (coalesce(\"signal_hits\".\"hold_reason\"::text, '') = 'waiting_for_hubspot' and \"signal_hits\".\"wrong_at\" is null)"
+        },
+        "signal_hits_ask_again": {
+          "name": "signal_hits_ask_again",
+          "value": "\"signal_hits\".\"ask_again_at\" is null or \"signal_hits\".\"waiting_since\" is not null"
         },
         "signal_hits_held": {
           "name": "signal_hits_held",
@@ -9823,6 +10512,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::uuid[]"
+        },
+        "leave_out_customers": {
+          "name": "leave_out_customers",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "actions": {
           "name": "actions",
@@ -11064,7 +11760,9 @@
         "left_out",
         "list_full",
         "monthly_limit",
-        "no_credits"
+        "no_credits",
+        "customer",
+        "waiting_for_hubspot"
       ]
     },
     "public.signal_kind": {

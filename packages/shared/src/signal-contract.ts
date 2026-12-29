@@ -180,6 +180,7 @@ export const signalOptionsSchema = workflowOptionsSchema
         live: z.boolean(),
         leadCount: count,
         companyCount: count,
+        withoutWebsite: count,
       }),
     ),
     workflows: z.array(z.object({ id: z.uuid(), name: z.string(), enabled: z.boolean() })),

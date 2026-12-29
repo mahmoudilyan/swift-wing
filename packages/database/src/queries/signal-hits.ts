@@ -183,7 +183,7 @@ async function findLastActedAt(transaction: Transaction, hit: NewHit) {
   return last?.at ?? null;
 }
 
-function countActedToday(transaction: Transaction, signalId: string, at: Date) {
+export function countActedToday(transaction: Pick<Database, '$count'>, signalId: string, at: Date) {
   const dayStart = new Date(at);
   dayStart.setUTCHours(0, 0, 0, 0);
   const dayEnd = new Date(dayStart);

@@ -34,6 +34,8 @@ x-background: &background
   APP_URL: https://${DOMAIN:?Set DOMAIN in deploy/.env}
   AUTOMATION_ALLOW_PRIVATE_WEBHOOKS:
   AUTOMATION_SIGNING_KEY:
+  CALENDLY_CLIENT_ID:
+  CALENDLY_CLIENT_SECRET:
   CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?Set CLERK_SECRET_KEY in deploy/.env}
   CONNECTION_KEY: ${CONNECTION_KEY:?Set CONNECTION_KEY in deploy/.env}
   CONNECTION_KEY_PREVIOUS:
@@ -139,6 +141,7 @@ services:
       <<: *background
       HEALTH_PORT: 3002
       READY_URL: http://127.0.0.1:3002/ready
+      SIGNAL_DAILY_LIMIT_MICROS:
       TREG_MODE:
       TREG_ORG_ID:
       TREG_TOKEN:

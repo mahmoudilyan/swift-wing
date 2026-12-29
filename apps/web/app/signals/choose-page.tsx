@@ -1,4 +1,4 @@
-import { offeredSignalKinds, signalWatches } from '@swift-wing/shared';
+import { shownSignalKinds, signalWatches } from '@swift-wing/shared';
 import type { SignalKind, SignalOptions } from '@swift-wing/shared';
 import { SignalChoice } from '@swift-wing/ui';
 import { Link } from 'react-router';
@@ -83,7 +83,7 @@ type GroupProps = Pick<SignalOptions, 'kinds'> & {
 };
 
 function ChoiceGroup({ id, kinds, text, title, watches }: GroupProps) {
-  const shown = offeredSignalKinds.filter((kind) => signalWatches[kind] === watches);
+  const shown = shownSignalKinds.filter((kind) => signalWatches[kind] === watches);
   if (shown.length === 0) {
     return null;
   }

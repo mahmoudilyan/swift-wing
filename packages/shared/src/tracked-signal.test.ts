@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import {
   createTrackedSignalSchema,
-  offeredSignalKinds,
   signalActionTypes,
   signalFactsSchema,
   signalHitSchema,
+  shownSignalKinds,
   signalKinds,
   signalPriceMicros,
   signalWatches,
@@ -147,11 +147,6 @@ test('a job post costs 1 credit, a funding round 10, and the rest nothing', () =
   });
 });
 
-test('offers only the kinds that can be made today', () => {
-  expect(offeredSignalKinds).toEqual(['page_viewed', 'form_sent', 'technology_changed', 'meeting']);
-  expect(signalKinds).toEqual(expect.arrayContaining([...offeredSignalKinds]));
-});
-
 test('reads what is known of a post, a round and a meeting', () => {
   const link = 'https://jobs.example/1';
   const round = {
@@ -215,4 +210,8 @@ test('a new signal carries the request that made it', () => {
   const requestId = '0199c3b0-0000-7000-8000-000000000003';
   expect(createTrackedSignalSchema.parse({ ...input, requestId })).toMatchObject({ requestId });
   expect(createTrackedSignalSchema.safeParse(input).success).toBe(false);
+});
+
+test('every kind is shown once', () => {
+  expect(shownSignalKinds.toSorted()).toEqual(signalKinds.toSorted());
 });

@@ -9,6 +9,7 @@ export function createAreaContext(overrides: Partial<AreaContext> = {}): AreaCon
     environment: {},
     log: () => undefined,
     now: () => new Date(),
+    readCareers: () => Promise.reject(new Error('No website may be read')),
     signalDailyLimitMicros: 0,
     signalWithStart: () => Promise.resolve(true),
     ...overrides,

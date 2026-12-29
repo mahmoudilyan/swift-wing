@@ -20,6 +20,8 @@ export type CheckableSignal = {
   enabledSince: Date;
 };
 
+const noCredits = { allowanceMicros: 0, reservedMicros: 0, spentMicros: 0 };
+
 function monthEnd(at: Date) {
   return new Date(`${monthAfter(usageMonth(at))}T00:00:00Z`);
 }
@@ -110,6 +112,23 @@ async function readMoney(
     sumSignalPrices(database, { isChosen: inArray(signalHits.signalId, signalIds), at }),
   ]);
   return { credits, spent };
+}
+
+export async function countAffordable(
+  database: Reader,
+  { signal, at }: { signal: Signal; at: Date },
+): Promise<number> {
+  const priceMicros = signalPriceMicros[signal.kind];
+  if (priceMicros === 0) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const money = await readMoney(database, { signals: [signal], at });
+  const credits = money.credits.get(signal.workspaceId);
+  const ownMicros = toMicros(signal.creditsPerMonth ?? 0) - (money.spent.get(signal.id) ?? 0);
+  const { allowanceMicros, reservedMicros, spentMicros } = credits ?? noCredits;
+  const leftMicros =
+    allowanceMicros === null ? ownMicros : allowanceMicros - spentMicros - reservedMicros;
+  return Math.max(0, Math.floor(Math.min(ownMicros, leftMicros) / priceMicros));
 }
 
 export async function createStopReader(

@@ -54,6 +54,7 @@ function open({
     environment: {},
     log: () => undefined,
     now: () => new Date(Date.now() + days * dayMs),
+    readCareers: () => Promise.reject(new Error('No website may be read')),
     signalDailyLimitMicros: 0,
     signalWithStart: (_workflow, { workflowId }) => {
       signals.push(workflowId);

@@ -41,6 +41,8 @@ export type PageAnswer =
   | { kind: 'kept_out' };
 
 type Failure = Exclude<PageAnswer, Page>;
+type Refusal = { kind: string };
+type Refuse<Answer extends Refusal> = (url: string) => Promise<Answer | undefined>;
 type Target = { url: URL; host: string };
 type Opened = { response: IncomingMessage; addresses: string[] };
 
@@ -189,18 +191,18 @@ async function readPage(
   };
 }
 
-async function follow(
+async function follow<Answer extends Refusal>(
   address: string,
   base: string | undefined,
-  request: PageRequest,
+  { refuse, request }: { refuse: Refuse<Answer>; request: PageRequest },
   redirectsLeft: number,
-): Promise<PageAnswer> {
+): Promise<PageAnswer | Answer> {
   const target = readTarget(address, base, request.allowsPrivate ?? false);
   if (target === undefined) {
     return { kind: 'refused_address' };
   }
-  const opened = await openTarget(target, request);
-  if ('kind' in opened) {
+  const opened = (await refuse(target.url.href)) ?? (await openTarget(target, request));
+  if (!('response' in opened)) {
     const isMovedAway = base !== undefined && opened.kind === 'no_domain';
     return isMovedAway ? { kind: 'no_answer' } : opened;
   }
@@ -211,9 +213,16 @@ async function follow(
   opened.response.destroy();
   return redirectsLeft === 0
     ? { kind: 'no_answer' }
-    : follow(location, target.url.href, request, redirectsLeft - 1);
+    : follow(location, target.url.href, { refuse, request }, redirectsLeft - 1);
+}
+
+export function fetchUnlessRefused<Answer extends Refusal>(
+  request: PageRequest,
+  refuse: Refuse<Answer>,
+): Promise<PageAnswer | Answer> {
+  return follow(request.url, undefined, { refuse, request }, request.mostRedirects ?? 3);
 }
 
 export function fetchPage(request: PageRequest): Promise<PageAnswer> {
-  return follow(request.url, undefined, request, request.mostRedirects ?? 3);
+  return fetchUnlessRefused<never>(request, () => Promise.resolve(undefined));
 }

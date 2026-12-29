@@ -10,7 +10,7 @@ import {
 import {
   createdSignalSchema,
   hubspotCompaniesScope,
-  offeredSignalKinds,
+  shownSignalKinds,
   signalFeedSchema,
   signalHitDetailSchema,
   signalOptionsSchema,
@@ -93,21 +93,6 @@ test('says plainly why a signal cannot be made', async () => {
   expect((await send('PATCH', '/signals/none', describe())).status).toBe(404);
 });
 
-test.each([
-  { kind: 'job_posted', words: ['Head of sales'], lookIn: 'title' },
-  { kind: 'funding_raised', amountFrom: null },
-])('$kind is refused until it is offered', async (rules) => {
-  const { create, describe, listId, readTracked, send } = await openWorkspace();
-  const settings = { ...rules, sheetId: listId };
-  const { id } = createdSignalSchema.parse((await create()).body);
-  const signal = describe({ settings });
-  const refused = { status: 422, body: { code: 'not_offered' } };
-  expect(await create({ settings })).toMatchObject(refused);
-  expect(await send('PATCH', `/signals/${id}`, signal)).toMatchObject(refused);
-  expect(await send('POST', '/signals/preview', signal)).toMatchObject(refused);
-  expect((await readTracked()).signals).toHaveLength(1);
-});
-
 test('customers can be left out once HubSpot is connected and may be read', async () => {
   fake.changeSignIn('hubspot', { withheldScopes: [hubspotCompaniesScope] });
   await (await openWorkspace()).connect('hubspot');
@@ -179,6 +164,46 @@ test('meetings can be tracked once Calendly is connected, and end with it', asyn
   });
 });
 
+test('a hiring signal is made with its words, its list and its limit', async () => {
+  const { create, describe, listId, readTracked, send } = await openWorkspace();
+  const settings = {
+    kind: 'job_posted',
+    sheetId: listId,
+    words: ['Head of sales'],
+    lookIn: 'post',
+  };
+  expect((await create({ settings: { ...settings, words: [] } })).status).toBe(400);
+  expect((await create({ settings: { ...settings, words: ['--'] } })).status).toBe(400);
+  expect((await create({ settings })).status).toBe(201);
+  expect((await readTracked()).signals).toMatchObject([
+    {
+      ...{ kind: 'job_posted', settings, creditsPerMonth: 100, creditMicros: 0 },
+      check: { state: 'watching', checkedAt: null },
+    },
+  ]);
+  const preview = await send('POST', '/signals/preview', describe({ settings }));
+  expect(preview).toMatchObject({ status: 200, body: { companyCount: 0 } });
+});
+
+test('a signal about rounds is made with its amount, its list and its limit', async () => {
+  const { create, describe, listId, readTracked, send } = await openWorkspace();
+  const settings = { kind: 'funding_raised', sheetId: listId, amountFrom: 5_000_000 };
+  expect((await create({ settings: { ...settings, amountFrom: 0 } })).status).toBe(400);
+  expect((await create({ settings, creditsPerMonth: 9 })).status).toBe(400);
+  expect((await create({ settings, creditsPerMonth: 30 })).status).toBe(201);
+  expect((await create({ settings: { ...settings, amountFrom: null } })).status).toBe(201);
+  const { signals: tracked } = await readTracked();
+  expect(tracked).toHaveLength(2);
+  expect(tracked).toContainEqual(
+    expect.objectContaining({
+      ...{ kind: 'funding_raised', settings, creditsPerMonth: 30, creditMicros: 0 },
+      check: { state: 'checking', done: 0, total: 0 },
+    }),
+  );
+  const preview = await send('POST', '/signals/preview', describe({ settings }));
+  expect(preview).toMatchObject({ status: 200, body: { companyCount: 0 } });
+});
+
 test('a repeated request makes one signal', async () => {
   const { create, readTracked } = await openWorkspace();
   const requestId = randomUUID();
@@ -232,7 +257,7 @@ test('offers choices, and previews without keeping anything', async () => {
   const options = signalOptionsSchema.parse((await send('GET', '/signals/options')).body);
   expect(options.sites).toMatchObject([{ id: siteId }]);
   expect(options.lists).toMatchObject([{ name: 'Freight buyers' }]);
-  expect(options.kinds.map(({ kind }) => kind)).toEqual(offeredSignalKinds);
+  expect(options.kinds.map(({ kind }) => kind)).toEqual(shownSignalKinds);
 
   await visit({ workspaceId, siteId }, 'sara@noor.example');
   const answer = await send('POST', '/signals/preview', describe());

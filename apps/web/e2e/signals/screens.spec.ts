@@ -4,8 +4,10 @@ import {
   createOptions,
   createTracked,
   createTrackedList,
+  customersId,
   emptyFeed,
   freshOptions,
+  fundingTracked,
   hiringTracked,
   meetingTracked,
   personHit,
@@ -186,6 +188,34 @@ const screens: Screen[] = [
     address: `/signals/${meetingTracked.id}`,
     shows: 'It starts with the next meeting',
     answers: { 'GET /signals/tracked': { body: createTrackedList([meetingTracked]) } },
+  },
+  {
+    name: 'a hiring signal',
+    address: '/signals/new/job',
+    shows: '84 companies are watched. 3 companies have no website address and are not watched.',
+  },
+  {
+    name: 'a hiring signal for a long list',
+    address: '/signals/new/job',
+    shows: '240 more are not, because one signal watches at most 1,000.',
+    answers: {
+      'GET /signals/options': {
+        body: createOptions({
+          lists: createOptions().lists.filter(({ id }) => id === customersId),
+        }),
+      },
+    },
+  },
+  {
+    name: 'a signal about rounds',
+    address: '/signals/new/funding',
+    shows: 'It starts with the next round',
+  },
+  {
+    name: 'changing a signal about large rounds',
+    address: `/signals/${fundingTracked.id}`,
+    shows: 'US dollars',
+    answers: { 'GET /signals/tracked': { body: createTrackedList(stoppedTracked) } },
   },
   { name: 'changing a signal', address: `/signals/${signalId}`, shows: '8 companies in 30 days' },
 ];

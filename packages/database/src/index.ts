@@ -197,6 +197,7 @@ export {
 } from './queries/list-builds.ts';
 export type { Build, BuildStatus, PeoplePageResult } from './queries/list-builds.ts';
 export type { PendingCompany } from './schema/list-build.ts';
+export type { JobCheckProgress } from './schema/signal-schedule.ts';
 export { recoverLookup, releaseLookup, reserveLookup, settleLookup } from './queries/lookups.ts';
 export type {
   LookupAnswer,
@@ -488,6 +489,7 @@ export {
   claimSignalChecks,
   finishSignalCheck,
   releaseSignalChecks,
+  saveSignalCheckProgress,
 } from './queries/signal-schedule.ts';
 export type { SignalCheckClaim } from './queries/signal-schedule.ts';
 export {
@@ -516,6 +518,36 @@ export { purgeMeetingMessages, storeMeetings } from './queries/calendly-messages
 export type { NewMeeting } from './queries/calendly-messages.ts';
 export { recordMeetingHits } from './queries/meeting-hits.ts';
 export type { MeetingHits } from './queries/meeting-hits.ts';
+export { listWatchedCompanies, readSignalRoom } from './queries/watched-companies.ts';
+export type { SignalRoom } from './queries/watched-companies.ts';
+export {
+  claimCareersPages,
+  noteSourceKnows,
+  purgeCareersPages,
+  releaseCareersPage,
+  saveCareersLook,
+  seedCareersPages,
+} from './queries/careers-pages.ts';
+export type { CareersClaim } from './queries/careers-pages.ts';
+export { deliverNextCareersPost } from './queries/careers-hits.ts';
+export type { DeliveredPost } from './queries/careers-hits.ts';
+export {
+  claimFundingCompanies,
+  purgeFunding,
+  releaseFundingCompany,
+  saveFundingNews,
+  seedFundingCompanies,
+} from './queries/funding-companies.ts';
+export type { FundingClaim, StoryArticle } from './queries/funding-companies.ts';
+export {
+  claimFundingStories,
+  releaseFundingStory,
+  saveStoryAnswer,
+} from './queries/funding-stories.ts';
+export type { StoryClaim } from './queries/funding-stories.ts';
+export { deliverNextRound } from './queries/funding-hits.ts';
+export type { DeliveredRound } from './queries/funding-hits.ts';
+export { listWatchingSignals } from './queries/watching-signals.ts';
 export { recordVisitHits } from './queries/visit-hits.ts';
 export type { VisitHits } from './queries/visit-hits.ts';
 export {

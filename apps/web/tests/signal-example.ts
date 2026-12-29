@@ -352,14 +352,25 @@ export function createOptions(change: Partial<SignalOptions> = {}): SignalOption
     kinds: [
       { kind: 'page_viewed', needs: null, inUse: 1 },
       { kind: 'form_sent', needs: null, inUse: 0 },
+      { kind: 'job_posted', needs: null, inUse: 0 },
+      { kind: 'funding_raised', needs: null, inUse: 0 },
       { kind: 'technology_changed', needs: null, inUse: 0 },
       { kind: 'meeting', needs: null, inUse: 0 },
     ],
     sites: [{ id: siteId, domain: 'kestrel.example', lastVisitAt: writeMoment(2) }],
     lists: [
-      { id: listId, name: 'Warm companies', live: false, leadCount: 120, companyCount: 84 },
-      { id: customersId, name: 'عملاؤنا', live: false, leadCount: 400, companyCount: 312 },
-      { id: liveListId, name: 'Fresh stores', live: true, leadCount: 60, companyCount: 60 },
+      {
+        ...{ id: listId, name: 'Warm companies', live: false, leadCount: 120 },
+        ...{ companyCount: 84, withoutWebsite: 3 },
+      },
+      {
+        ...{ id: customersId, name: 'عملاؤنا', live: false, leadCount: 1900 },
+        ...{ companyCount: 1240, withoutWebsite: 0 },
+      },
+      {
+        ...{ id: liveListId, name: 'Fresh stores', live: true, leadCount: 60 },
+        ...{ companyCount: 60, withoutWebsite: 0 },
+      },
     ],
     workflows: [{ id: writeId(502), name: 'Reach new companies', enabled: true }],
     ...change,
@@ -370,6 +381,8 @@ export const freshOptions = createOptions({
   kinds: [
     { kind: 'page_viewed', needs: 'website', inUse: 0 },
     { kind: 'form_sent', needs: 'website', inUse: 0 },
+    { kind: 'job_posted', needs: 'list', inUse: 0 },
+    { kind: 'funding_raised', needs: 'list', inUse: 0 },
     { kind: 'technology_changed', needs: 'list', inUse: 0 },
     { kind: 'meeting', needs: 'calendly', inUse: 0 },
   ],

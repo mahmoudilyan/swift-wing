@@ -1,6 +1,6 @@
 import type { Database } from '@swift-wing/database';
 import type { TregClient } from '@swift-wing/enrichment/treg';
-import type { CheckSite } from '@swift-wing/shared';
+import type { CheckSite, ReadCareers } from '@swift-wing/shared';
 import type { SignalWithStart } from '../client/create-signaler.ts';
 import type { Log } from '../client/log.ts';
 import type { JobKind } from '../scheduled-jobs.ts';
@@ -16,6 +16,7 @@ export type AreaContext = {
   environment: NodeJS.ProcessEnv;
   log: Log;
   now: () => Date;
+  readCareers: ReadCareers;
   signalDailyLimitMicros: number;
   signalWithStart: SignalWithStart;
 };

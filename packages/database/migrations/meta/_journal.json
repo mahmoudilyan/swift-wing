@@ -131,22 +131,8 @@
     {
       "idx": 18,
       "version": "7",
-      "when": 1798535631101,
-      "tag": "0018_polite_ultragirl",
-      "breakpoints": true
-    },
-    {
-      "idx": 19,
-      "version": "7",
-      "when": 1798542123980,
-      "tag": "0019_colorful_ender_wiggin",
-      "breakpoints": true
-    },
-    {
-      "idx": 20,
-      "version": "7",
-      "when": 1798545271093,
-      "tag": "0020_fix-waiting-and-moves",
+      "when": 1798545900343,
+      "tag": "0018_more-signals",
       "breakpoints": true
     }
   ]

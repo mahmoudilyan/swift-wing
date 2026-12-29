@@ -7,7 +7,7 @@ import {
   readWorkflowContext,
   switchTrackedSignal,
 } from '@swift-wing/database';
-import { findWorkflowProblems, offeredSignalKinds } from '@swift-wing/shared';
+import { findWorkflowProblems } from '@swift-wing/shared';
 import type {
   CreateTrackedSignal,
   PreviewSignal,
@@ -25,7 +25,6 @@ type Owner = { workspaceId: string; userId: string };
 type Reference = { workspaceId: string; signalId: string };
 
 const refusals = {
-  not_offered: [422, 'This kind of signal cannot be tracked yet. Choose another.'],
   site_missing: [422, 'This website was deleted. Choose another.'],
   list_missing: [422, 'This list was deleted. Choose another.'],
   live_list: [422, 'A list that updates by itself takes no new leads. Choose another.'],
@@ -53,12 +52,6 @@ function refuse(refused: Refusal): never {
   throw new HttpError(status, message, { code: refused.status });
 }
 
-function refuseUnoffered({ settings }: Pick<TrackedSignalInput, 'settings'>) {
-  if (!offeredSignalKinds.includes(settings.kind)) {
-    refuse({ status: 'not_offered' });
-  }
-}
-
 async function createStepChecker(options: AutomationOptions, { signalId, workspaceId }: Reference) {
   const context = await readWorkflowContext(
     options.database,
@@ -76,7 +69,6 @@ export async function addSignal(
   owner: Owner,
   signal: CreateTrackedSignal,
 ) {
-  refuseUnoffered(signal);
   const reference = { workspaceId: owner.workspaceId, signalId: signal.requestId };
   const findProblems = await createStepChecker(options, reference);
   const created = await createTrackedSignal(options.database, { ...owner, findProblems, signal });
@@ -88,7 +80,6 @@ export async function changeSignal(
   reference: Owner & Reference,
   signal: TrackedSignalInput,
 ) {
-  refuseUnoffered(signal);
   const findProblems = await createStepChecker(options, reference);
   const changed = await changeTrackedSignal(options.database, {
     ...{ ...reference, findProblems, signal },
@@ -138,7 +129,6 @@ export async function readPreview(
   workspaceId: string,
   signal: PreviewSignal,
 ): Promise<SignalPreview> {
-  refuseUnoffered(signal);
   const previewed = await previewSignal(database, { workspaceId, at: access.now(), signal });
   return previewed.status === 'previewed' ? previewed.preview : refuse(previewed);
 }
