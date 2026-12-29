@@ -1,6 +1,7 @@
 import { findLeadName, findStep, lookupOutputFields, nextStep } from '@swift-wing/shared';
 import type {
   LeadFacts,
+  Platform,
   WorkflowDefinition,
   WorkflowStep,
   WorkflowTest,
@@ -23,7 +24,7 @@ import { readWorkflowLeads } from './automation-leads.ts';
 import type { WorkflowLead, WorkflowLeads } from './automation-leads.ts';
 import { startTestLookup } from './automation-test-lookups.ts';
 import { rehearse, withFoundValues } from './automation-rehearsal.ts';
-import type { FoundValue, Rehearsed } from './automation-rehearsal.ts';
+import type { FoundValue, Rehearsed, TestAnswer, TestQuestion } from './automation-rehearsal.ts';
 import { findWorkflow } from './automations.ts';
 import { changeRunStatus, finishedStatuses } from './run-status.ts';
 import type { RunReference } from './run-reference.ts';
@@ -194,7 +195,9 @@ async function finishTest(
 }
 
 export type TestMove =
-  { kind: 'ended'; endedRuns: RunReference[] } | { kind: 'wait'; run?: RunReference };
+  | { kind: 'ended'; endedRuns: RunReference[] }
+  | { kind: 'wait'; run?: RunReference }
+  | TestQuestion;
 
 async function readAnswer(
   transaction: Transaction,
@@ -225,12 +228,16 @@ async function readAnswer(
   return finishedStatuses.includes(found.status) ? 'lookup_failed' : undefined;
 }
 
-type Rehearsal = {
+type TestOptions = {
+  at: Date;
+  platformsSetUp: readonly Platform[];
+  answer?: TestAnswer;
+};
+type Rehearsal = TestOptions & {
   test: Test;
   lead: WorkflowLead;
   found: WorkflowLeads;
   steps: TestStep[];
-  at: Date;
 };
 
 const stopping: readonly string[] = [
@@ -238,6 +245,7 @@ const stopping: readonly string[] = [
   'no_credits',
   'no_input_column',
   'needs_email',
+  'hubspot_not_ready',
 ] satisfies WorkflowTestOutcome[];
 
 function readFoundValues({ steps, test }: Rehearsal): FoundValue[] {
@@ -278,8 +286,8 @@ async function takeStep(
   rehearsal: Rehearsal,
   { step, facts }: { step: WorkflowStep; facts: LeadFacts },
 ): Promise<Rehearsed | TestMove> {
-  const { test, lead } = rehearsal;
-  const rehearsed = await rehearse(transaction, step, { test, lead, facts });
+  const { test } = rehearsal;
+  const rehearsed = await rehearse(transaction, step, { ...rehearsal, facts });
   if (rehearsed !== undefined || step.type !== 'find') {
     return rehearsed ?? { outcome: 'not_sent' };
   }
@@ -321,8 +329,9 @@ async function walkTest(transaction: Transaction, rehearsal: Rehearsal): Promise
 
 export function moveWorkflowTest(
   database: Database,
-  { testId, at }: { testId: string; at: Date },
+  { testId, ...options }: TestOptions & { testId: string },
 ): Promise<TestMove> {
+  const { at } = options;
   return database.transaction(async (transaction): Promise<TestMove> => {
     const test = await lockTest(transaction, testId);
     if (test === undefined) {
@@ -349,7 +358,7 @@ export function moveWorkflowTest(
         );
       last.outcome = outcome;
     }
-    return walkTest(transaction, { test, lead, found, steps, at });
+    return walkTest(transaction, { ...options, test, lead, found, steps });
   });
 }
 

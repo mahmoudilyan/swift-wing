@@ -31,7 +31,7 @@ export type DomainCheck = {
 
 const unlikeDomain = '[^a-z0-9.-]|^[.]|[.]$|[.][.]';
 const longLabel = '[^.]{64}';
-const canBeChecked = sql`length(domain) between 3 and 253 and strpos(domain, '.') > 0
+export const canBeChecked = sql`length(domain) between 3 and 253 and strpos(domain, '.') > 0
   and domain !~ ${unlikeDomain} and (length(domain) < 64 or domain !~ ${longLabel})
   and domain <> all(${sql.param([...sharedStoreHosts])}::text[])`;
 
@@ -51,6 +51,25 @@ export function selectListedDomains(isChosen: SQL | undefined) {
   )`;
 }
 
+export function selectCompaniesWithoutWebsite(isChosen: SQL | undefined) {
+  return sql`(
+    with chosen as (select ${sheets.id} as sheet_id from ${sheets} where ${isChosen}),
+    listed as (
+      select chosen.sheet_id, ${leads.company} as company, ${leads.companyDomain} as domain
+      from chosen inner join ${leads} on ${leads.sheetId} = chosen.sheet_id
+      union all
+      select chosen.sheet_id, ${leads.company} as company, ${leads.companyDomain} as domain
+      from chosen
+      inner join ${liveListLeads} on ${liveListLeads.sheetId} = chosen.sheet_id
+      inner join ${leads} on ${leads.rowId} = ${liveListLeads.sourceRowId}
+    )
+    select sheet_id, lower(trim(company)) as company from listed
+    where trim(company) <> ''
+    group by sheet_id, lower(trim(company))
+    having not bool_or(coalesce(${canBeChecked}, false))
+  )`;
+}
+
 export function selectWatchedDomains(isWatched: SQL | undefined) {
   return sql`(
     with watching as (
@@ -59,7 +78,7 @@ export function selectWatchedDomains(isWatched: SQL | undefined) {
       inner join ${sheets} on ${sheets.id} = ${trackedSignals.sheetId} and ${sheets.deletedAt} is null
       inner join ${workspaces} on ${workspaces.id} = ${trackedSignals.workspaceId}
         and ${workspaces.deletedAt} is null
-      where ${and(eq(trackedSignals.kind, 'technology_changed'), isNull(trackedSignals.deletedAt), isWatched)}
+      where ${and(eq(trackedSignals.kind, 'technology_changed'), isNull(trackedSignals.siteId), isNull(trackedSignals.deletedAt), isWatched)}
     ), listed as (
       select watching.signal_id, ${leads.companyDomain} as domain
       from watching inner join ${leads} on ${leads.sheetId} = watching.sheet_id

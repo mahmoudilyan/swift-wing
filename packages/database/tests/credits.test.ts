@@ -4,9 +4,12 @@ import { expect, test } from 'vitest';
 import {
   ensureWorkspace,
   findCredits,
+  listCredits,
   lockCredits,
+  releaseSearchCredits,
   reserveSearchCredits,
   settleSearchCredits,
+  spendSignalCredits,
   workspaceAllowance,
 } from '../src/index.ts';
 import { creditMonths, payments, workspaces, workspaceUsage } from '../src/schema/index.ts';
@@ -50,7 +53,10 @@ function reserve(workspaceId: string, month: string, micros: number) {
 
 function settle(workspaceId: string, month: string, releasedMicros: number, spentMicros: number) {
   return database.transaction((transaction) =>
-    settleSearchCredits(transaction, { workspaceId, month, releasedMicros, spentMicros }),
+    settleSearchCredits(transaction, {
+      kind: 'people',
+      ...{ workspaceId, month, releasedMicros, spentMicros },
+    }),
   );
 }
 
@@ -113,6 +119,8 @@ test('bought credits are used after those of the month and carry over', async ()
     spentMicros: 0,
     reservedMicros: 0,
     searchSpentMicros: 0,
+    companySpentMicros: 0,
+    signalSpentMicros: 0,
   });
   await spend(workspaceId, january, 1000);
   expect(await workspaceAllowance(database, { workspaceId, month: february })).toBe(13_000);
@@ -166,6 +174,51 @@ test('search credits move from reserved to spent and are counted apart', async (
     spentMicros: 2500,
     searchSpentMicros: 2500,
   });
+});
+
+test('people from search, company lists and signals are counted apart', async () => {
+  const workspaceId = await createWorkspace(20_000);
+  const month = december;
+
+  await database.transaction(async (transaction) => {
+    await reserveSearchCredits(transaction, { workspaceId, month, micros: 9000 });
+    const spent = { workspaceId, month, releasedMicros: 4000 };
+    await settleSearchCredits(transaction, { ...spent, kind: 'people', spentMicros: 3000 });
+    await settleSearchCredits(transaction, { ...spent, kind: 'companies', spentMicros: 4000 });
+    await spendSignalCredits(transaction, { workspaceId, month, spentMicros: 1000 });
+    await releaseSearchCredits(transaction, { workspaceId, month, micros: 1000 });
+  });
+
+  expect(await findCredits(database, { workspaceId, month })).toMatchObject({
+    reservedMicros: 0,
+    spentMicros: 8000,
+    searchSpentMicros: 3000,
+    companySpentMicros: 4000,
+    signalSpentMicros: 1000,
+  });
+});
+
+test('reads the credits of many workspaces as it reads them one by one', async () => {
+  const limited = await createWorkspace(10_000);
+  const free = await createWorkspace(null);
+  const paying = await createWorkspace(1000);
+  await pay(paying, 5000, { kind: 'plan', month: december });
+  await pay(paying, 700, { kind: 'credits' });
+  await spend(limited, november, 12_000 - 2000);
+  await spend(limited, december, 4000);
+  const workspaceIds = [limited, free, paying, randomUUID()];
+
+  const credits = await listCredits(database, { workspaceIds, month: december });
+
+  expect(credits.size).toBe(3);
+  for (const workspaceId of [limited, free, paying]) {
+    expect(credits.get(workspaceId)).toEqual(
+      await findCredits(database, { workspaceId, month: december }),
+    );
+  }
+  expect(credits.get(paying)).toMatchObject({ allowanceMicros: 5700 });
+  expect(credits.get(limited)).toMatchObject({ allowanceMicros: 10_000, spentMicros: 4000 });
+  expect(await listCredits(database, { workspaceIds: [], month: december })).toEqual(new Map());
 });
 
 test('refuses to settle what was never reserved', async () => {

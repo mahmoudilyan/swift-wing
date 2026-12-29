@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { trackedSignalsSchema, signalOptionsSchema } from '@swift-wing/shared';
+import { platforms, signalOptionsSchema, trackedSignalsSchema } from '@swift-wing/shared';
+import type { Platform } from '@swift-wing/shared';
 import { eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, expect, test } from 'vitest';
 import {
@@ -9,12 +10,16 @@ import {
   deleteSite,
   indexWorkspaceChanges,
   listTrackedSignals,
+  markSignedOut,
   purgeSignals,
   purgeSites,
   readSignalOptions,
   saveSend,
+  saveSubscription,
 } from '../src/index.ts';
 import {
+  fundingCompanies,
+  notices,
   signalHits,
   siteChecks,
   sites,
@@ -31,6 +36,7 @@ import {
   openSteps,
   startLookups,
 } from './automation-fixture.ts';
+import { openCalendly } from './calendly-fixture.ts';
 import { createLeadList, createWorkspace } from './lead-list.ts';
 import { openTestDatabase } from './open-test-database.ts';
 import { createSignal, newHit } from './signal-fixture.ts';
@@ -169,10 +175,34 @@ test('says how many websites of the list were checked, and when', async () => {
   expect(await readCheck()).toEqual({ state: 'checked', at: inMinutes(5).toISOString() });
 });
 
-async function readOptions(workspaceId: string) {
+test('says how many companies of the list were searched in the news, and when', async () => {
+  const workspaceId = await createWorkspace(database);
+  const { sheetId } = await createLeadList(database, {
+    workspaceId,
+    fields: ['company_domain'],
+    leads: [{ company_domain: 'one-news.example' }, { company_domain: 'two-news.example' }],
+  });
+  await indexWorkspaceChanges(database, { workspaceId });
+  await createSignal(database, {
+    ...{ workspaceId, sheetId, name: 'Raised', createdBy: 'user_1', enabledSince: start },
+    ...{ kind: 'funding_raised', creditsPerMonth: 100 },
+    settings: { kind: 'funding_raised', sheetId, amountFrom: null },
+  });
+  const readCheck = async () => (await readList({ workspaceId })).signals[0]?.check;
+  expect(await readCheck()).toEqual({ state: 'checking', done: 0, total: 2 });
+  await database.insert(fundingCompanies).values([
+    { domain: 'one-news.example', searchedAt: start },
+    { domain: 'two-news.example', searchedAt: null },
+  ]);
+  expect(await readCheck()).toEqual({ state: 'checking', done: 1, total: 2 });
+  await database.update(fundingCompanies).set({ searchedAt: inMinutes(5) });
+  expect(await readCheck()).toEqual({ state: 'checked', at: inMinutes(5).toISOString() });
+});
+
+async function readOptions(workspaceId: string, platformsSetUp: readonly Platform[] = platforms) {
   return signalOptionsSchema.parse(
     await readSignalOptions(database, {
-      ...{ workspaceId, platformsSetUp: everyPlatform, at: start, signingSecret: null },
+      ...{ workspaceId, platformsSetUp, at: start, signingSecret: null },
       webhooks: { setUp: true, allowsPrivate: false },
     }),
   );
@@ -183,7 +213,10 @@ test('offers what a signal can watch, where companies go and what can be started
   expect(empty.kinds).toEqual([
     { kind: 'page_viewed', needs: 'website', inUse: 0 },
     { kind: 'form_sent', needs: 'website', inUse: 0 },
+    { kind: 'job_posted', needs: 'list', inUse: 0 },
+    { kind: 'funding_raised', needs: 'list', inUse: 0 },
     { kind: 'technology_changed', needs: 'list', inUse: 0 },
+    { kind: 'meeting', needs: 'calendly', inUse: 0 },
   ]);
 
   const world = await openSignalWorld(database, [
@@ -210,13 +243,49 @@ test('offers what a signal can watch, where companies go and what can be started
     { needs: null, inUse: 0 },
     { needs: null, inUse: 1 },
     { needs: null, inUse: 0 },
+    { needs: null, inUse: 0 },
+    { needs: null, inUse: 0 },
+    { needs: 'calendly', inUse: 0 },
   ]);
   expect(options.sites).toMatchObject([{ domain: 'acme.example', lastVisitAt: null }]);
   expect(options.lists).toMatchObject([
     { name: 'Leads', live: false, companyCount: 0 },
-    { name: 'Stores', live: false, companyCount: 1 },
+    { name: 'Stores', live: false, companyCount: 1, withoutWebsite: 0 },
   ]);
   expect(options.workflows).toEqual([{ id: workflowId, name: 'Any signal', enabled: false }]);
+});
+
+test('a meeting signal needs an account and says how Calendly is doing', async () => {
+  const world = await openSignalWorld(database);
+  const { workspaceId } = world;
+  const readNeed = async (platformsSetUp?: readonly Platform[]) => {
+    const { kinds } = await readOptions(workspaceId, platformsSetUp);
+    return kinds.find(({ kind }) => kind === 'meeting')?.needs;
+  };
+  const readCheck = async () => (await readList(world)).signals[0]?.check;
+  await world.track({ kind: 'meeting', change: 'any' });
+  expect(await readNeed()).toBe('calendly');
+  expect(await readNeed([])).toBe('server');
+  expect(await readCheck()).toEqual({ state: 'account_missing' });
+
+  const { connectionId, subscriptionId } = await openCalendly(database, workspaceId);
+  expect(await readNeed()).toBeNull();
+  expect(await readCheck()).toEqual({ state: 'watching', checkedAt: null });
+  await saveSubscription(database, subscriptionId, {
+    ...{ externalId: 'subscription', reads: 'user', heardUntil: inMinutes(20) },
+  });
+  expect(await readCheck()).toEqual({
+    ...{ state: 'watching', checkedAt: inMinutes(20).toISOString() },
+  });
+  await saveSubscription(database, subscriptionId, { refusedAt: inMinutes(25) });
+  expect(await readCheck()).toEqual({ state: 'account_refused' });
+  await markSignedOut(database, { connectionId, tokenVersion: 1, at: inMinutes(26) });
+  expect(await readCheck()).toEqual({
+    ...{ state: 'account_signed_out', since: inMinutes(26).toISOString() },
+  });
+  expect(
+    await database.select().from(notices).where(eq(notices.workspaceId, workspaceId)),
+  ).toMatchObject([{ subject: 'Calendly signed you out' }]);
 });
 
 test('forgets old hits, and signals that were deleted a while ago', async () => {

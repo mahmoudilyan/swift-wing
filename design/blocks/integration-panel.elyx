@@ -1,0 +1,210 @@
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/side-panel.elyx" as panels
+import "design/components/fact-row.elyx" as facts
+
+// One connected product: what depends on it, how it has gone lately, and what Swiftwing may do there.
+export integrationPanel = frame : panels.sidePanel {
+  left: 0px,
+  top: 0px,
+  overrides: [
+    insert(usedSection, after = panels.sidePanel.panelHeader),
+    insert(lateSection, after = usedSection),
+    insert(maySection, after = lateSection),
+    insert(endSection, after = maySection)
+  ],
+
+  panelHeader {
+    panelNames {
+      panelNote {
+        contents: "kestrel-robotics, connected by Ines Falk"
+      }
+
+      panelTitle {
+        contents: "HubSpot"
+      }
+    }
+  }
+
+  usedSection = frame : panels.panelSection {
+    overrides: [
+      insert(used1, after = panels.panelSection.sectionTitle),
+      insert(usedPricing, after = used1),
+      insert(used2, after = usedPricing),
+      insert(used3, after = used2),
+      insert(used4, after = used3)
+    ],
+
+    sectionTitle {
+      contents: "Used by"
+    }
+
+    used1 = frame : facts.factRow {
+      factName {
+        contents: "Enrich and route new leads"
+      }
+
+      factValue {
+        contents: "Workflow"
+      }
+    }
+
+    used2 = frame : facts.factRow {
+      factName {
+        contents: "Weekly handover to sales"
+      }
+
+      factValue {
+        contents: "Workflow"
+      }
+    }
+
+    used3 = frame : facts.factRow {
+      factName {
+        contents: "Asks for a demo"
+      }
+
+      factValue {
+        contents: "Signal"
+      }
+    }
+
+    used4 = frame : facts.factRow {
+      factName {
+        contents: "A champion changes job"
+      }
+
+      factValue {
+        contents: "Signal"
+      }
+    }
+  }
+
+  lateSection = frame : panels.panelSection {
+    overrides: [
+      insert(sentFact, after = panels.panelSection.sectionTitle),
+      insert(refusedFact, after = sentFact),
+      insert(lastFact, after = refusedFact)
+    ],
+
+    sectionTitle {
+      contents: "Last 7 days"
+    }
+
+    sentFact = frame : facts.factRow {
+      factName {
+        contents: "Contacts sent"
+      }
+
+      factValue {
+        contents: "104"
+      }
+    }
+
+    refusedFact = frame : facts.factRow {
+      factName {
+        contents: "Refused, no country"
+      }
+
+      factValue {
+        contents: "6"
+      }
+    }
+
+    lastFact = frame : facts.factRow {
+      factName {
+        contents: "Last one"
+      }
+
+      factValue {
+        contents: "4 minutes ago"
+      }
+    }
+  }
+
+  maySection = frame : panels.panelSection {
+    layout.stack.item-gap: lengths.space.m,
+    overrides: [
+      insert(mayRead, after = panels.panelSection.sectionTitle),
+      insert(mayWrite, after = mayRead),
+      insert(mayNot, after = mayWrite)
+    ],
+
+    sectionTitle {
+      contents: "What Swiftwing can do"
+    }
+
+    mayRead = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Read contacts, companies and deals"
+      }
+    }
+
+    mayWrite = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Create and update contacts"
+      }
+    }
+
+    mayNot = frame : badges.noMatchBadge {
+      badgeLabel {
+        contents: "It can't delete anything or send email"
+      }
+    }
+  }
+
+  endSection = frame : panels.panelSection {
+    layout.stack.item-gap: lengths.space.m,
+    overrides: [
+      insert(endLine, after = panels.panelSection.sectionTitle),
+      insert(endNote, after = endLine)
+    ],
+
+    sectionTitle {
+      display: .none
+    }
+
+    endLine = frame {
+      layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+      children: [disconnect, otherAccount],
+
+      disconnect = frame : buttons.toolbarButton {
+        buttonIcon {
+          display: .none
+        }
+
+        buttonLabel {
+          contents: "Disconnect"
+        }
+      }
+
+      otherAccount = frame : buttons.quietToolbarButton {
+        buttonIcon {
+          display: .none
+        }
+
+        buttonLabel {
+          contents: "Change account"
+        }
+      }
+    }
+
+    endNote = text : styles.denseNote {
+      width: 308px,
+      contents: "The 5 above stop sending when you disconnect it.",
+      line-height: 1.45
+    }
+  }
+
+  usedPricing = frame : facts.factRow {
+    factValue {
+      contents: "Workflow"
+    }
+
+    factName {
+      contents: "Follow up on pricing visits"
+    }
+  }
+}

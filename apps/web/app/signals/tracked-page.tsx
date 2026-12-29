@@ -1,7 +1,7 @@
 import {
   formatCredits,
+  shownSignalKinds,
   signalKindLabels,
-  signalKinds,
   trackedSignalsSchema,
 } from '@swift-wing/shared';
 import type { TrackedSignals } from '@swift-wing/shared';
@@ -13,6 +13,7 @@ import type { Moments } from '../describe-time.ts';
 import { formatCount, formatNumber } from '../format-count.ts';
 import { useLive } from '../use-live.ts';
 import { useTakenParameters } from '../use-taken-parameters.ts';
+import { describeWaitingSignals } from './describe-customers.ts';
 import { LoadingFeed } from './feed-rows.tsx';
 import { FilterGroup, FilterPopover } from './signal-filter.tsx';
 import {
@@ -59,7 +60,7 @@ function TrackedFilterMenu({ filters, onChange, signals }: FilterMenuProps) {
   return (
     <FilterPopover count={filters.length}>
       <FilterGroup title="Signal">
-        {signalKinds.map((kind) => renderChoice(kind, signalKindLabels[kind]))}
+        {shownSignalKinds.map((kind) => renderChoice(kind, signalKindLabels[kind]))}
       </FilterGroup>
       <FilterGroup title="State">
         {trackedStates.map((state) => renderChoice(state, trackedStateLabels[state]))}
@@ -129,6 +130,28 @@ function DoneNotice() {
         </Notice>
       )}
     </div>
+  );
+}
+
+function WaitingNotice({ signals }: Pick<TrackedSignals, 'signals'>) {
+  const waiting = describeWaitingSignals(signals);
+  if (waiting === undefined) {
+    return null;
+  }
+  const { text, title, wayOut } = waiting;
+  return (
+    <Notice
+      title={title}
+      action={
+        wayOut !== undefined && (
+          <Button component={Link} to={wayOut.to}>
+            {wayOut.words}
+          </Button>
+        )
+      }
+    >
+      {text}
+    </Notice>
   );
 }
 
@@ -226,6 +249,7 @@ export function TrackedPage({ loaded, moments, view }: TrackedPageProps) {
         />
       </SignalsBar>
       {switches.problem === null ? <DoneNotice /> : <FailedNotice title={switches.problem} />}
+      <WaitingNotice signals={value.signals} />
       <VisuallyHidden role="status">
         {isNarrowed && `${formatCount(shown.length, 'signal')} found`}
       </VisuallyHidden>

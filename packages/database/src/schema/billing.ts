@@ -34,13 +34,15 @@ export const creditMonths = pgTable(
     month: date().notNull(),
     monthlyMicros: micros(),
     searchSpentMicros: micros().notNull().default(0),
+    companySpentMicros: micros().notNull().default(0),
+    signalSpentMicros: micros().notNull().default(0),
   },
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.month] }),
     check('credit_months_month', sql`extract(day from ${t.month}) = 1`),
     check(
       'credit_months_money',
-      sql`coalesce(${t.monthlyMicros}, 0) >= 0 and ${t.searchSpentMicros} >= 0`,
+      sql`least(coalesce(${t.monthlyMicros}, 0), ${t.searchSpentMicros}, ${t.companySpentMicros}, ${t.signalSpentMicros}) >= 0`,
     ),
   ],
 );

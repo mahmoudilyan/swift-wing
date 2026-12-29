@@ -7,6 +7,7 @@ import type { Integrations } from '@swift-wing/shared';
 import { integrationDays } from '@swift-wing/shared';
 import type { FastifyInstance } from 'fastify';
 import type { AutomationOptions } from '../automations/automation-options.ts';
+import { isAdmin } from '../require-workspace.ts';
 
 const dayMs = 24 * 60 * 60_000;
 
@@ -21,6 +22,7 @@ export function registerIntegrationRoutes(server: FastifyInstance, options: Auto
     const sites = await listIntegrationSites(database, { workspaceId });
     reply.header('cache-control', 'no-store');
     return {
+      isAdmin: isAdmin(request),
       sites,
       uses,
       activity,

@@ -115,6 +115,7 @@ const facts = {
   isOwnCompany: false,
   isDoNotContact: false,
   isLeftOut: false,
+  isCustomer: false,
   lastActedAt: null,
   actedToday: 0,
   happenedAt: new Date(start),
@@ -131,6 +132,9 @@ test.each([
   [{ lastActedAt: daysAgo(-1) }, 'resting'],
   [{ lastActedAt: daysAgo(7) }, null],
   [{ isLeftOut: true, lastActedAt: daysAgo(1) }, 'left_out'],
+  [{ isCustomer: true, lastActedAt: daysAgo(1) }, 'customer'],
+  [{ isCustomer: null, actedToday: 2 }, 'waiting_for_hubspot'],
+  [{ isCustomer: null, isLeftOut: true }, 'left_out'],
   [{ isLeftOut: true, isDoNotContact: true }, 'do_not_contact'],
   [{ isDoNotContact: true, isOwnCompany: true }, 'own_company'],
 ])('with %j a hit is held: %s', (change, reason) => {

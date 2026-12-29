@@ -8,6 +8,7 @@ import {
   usedIntegrations,
   writeId,
 } from '../../tests/integration-example.ts';
+import { calendlyReach } from '../connect/describe-accounts.ts';
 import { describeDisconnect, describeStopping } from './describe-disconnect.ts';
 import { describeReturn, findWorstNotice } from './describe-integration-notice.ts';
 import { listIntegrationGroups, searchIntegrations } from './describe-integrations.ts';
@@ -26,6 +27,10 @@ function listNotes(loaded: LoadedIntegrations) {
 test('a new workspace reads what each integration would do', () => {
   expect(listNotes(freshIntegrations)).toEqual({
     'Website script': ['Tells you which companies visit, and who sends a form', undefined],
+    Calendly: [
+      `Reads who books or cancels a meeting, and when it starts. Changes nothing there. ${calendlyReach}.`,
+      undefined,
+    ],
     HubSpot: ['Creates and updates contacts', undefined],
     Slack: ['Posts messages to a channel', undefined],
     LinkedIn: ['Matches by work email, or by name and company', undefined],
@@ -41,6 +46,7 @@ test('a new workspace reads what each integration would do', () => {
 test('an integration in use says who uses it and when it last worked', () => {
   expect(listNotes(usedIntegrations)).toMatchObject({
     'Website script': ['kestrel.example, last visit 2 minutes ago', 'Live'],
+    Calendly: ['Ines Falk. 1 signal', 'Connected'],
     HubSpot: ['kestrel-robotics. 1 workflow and 1 signal', 'Connected'],
     Slack: ['Signed out on 23 December', undefined],
     LinkedIn: ['Kestrel Robotics. 2 audiences', 'Connected'],
@@ -80,6 +86,7 @@ test('an address that was never called says who uses it', () => {
 test.each([
   ['slack', ['Slack']],
   ['  ZAP ', ['Zapier']],
+  ['signals', ['Website script', 'Calendly']],
   ['ad platforms', ['LinkedIn', 'Meta', 'Google Ads']],
   ['pipedrive', []],
 ])('searching for %j', (search, names) => {
@@ -117,9 +124,21 @@ test('a platform that is gone matters while something sends to it', () => {
   const uses = [createUse('hubspot', 'signal', 'Pricing')];
   expect(findWorstNotice({ ...freshIntegrations, uses }, moments)).toMatchObject({
     title: 'HubSpot is disconnected',
-    text: "1 signal can't send until you do.",
+    text: "1 signal can't use it until you do.",
     action: 'Connect HubSpot',
   });
+});
+
+test('a signed-out Calendly tells which signals hear nothing', () => {
+  const uses = [createUse('calendly', 'signal', 'Books a meeting')];
+  const accounts = [createSignedOut({ platform: 'calendly' })];
+  const loaded = { ...freshIntegrations, accounts, uses };
+  expect(findWorstNotice(loaded, moments)).toMatchObject({
+    title: 'Calendly signed you out',
+    text: "1 signal can't hear of meetings until you do.",
+    action: 'Sign in to Calendly again',
+  });
+  expect(describeReturn(loaded, 'calendly')).toBe('1 signal can use it now.');
 });
 
 test('coming back says what can be sent again', () => {
@@ -137,6 +156,19 @@ test('disconnecting names what stops', () => {
   );
   expect(describeDisconnect('slack', [createUse('slack', 'workflow', 'Daily')])).toBe(
     '1 workflow stops at its Slack step until you connect it again.',
+  );
+  const meeting = createUse('calendly', 'signal', 'Books a meeting');
+  expect(describeDisconnect('calendly', [meeting])).toBe(
+    '1 signal is switched off, and stays off until you switch it on again.',
+  );
+  expect(describeDisconnect('calendly', [meeting, meeting])).toBe(
+    '2 signals are switched off, and stay off until you switch them on again.',
+  );
+  expect(describeStopping('calendly', [meeting])).toBe(
+    'The one above is switched off when you disconnect it.',
+  );
+  expect(describeStopping('calendly', [meeting, meeting])).toBe(
+    'The 2 above are switched off when you disconnect it.',
   );
   expect(describeDisconnect('meta', [])).toBe('Nothing uses Meta now.');
   expect(describeStopping('meta', [audience])).toBe(

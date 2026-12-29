@@ -2,7 +2,14 @@ import "design/tokens/colors.elyx" as colors
 import "design/components/type.elyx" as styles
 
 // Main action, one per section. The variants are for lower emphasis on blue and night backgrounds.
-@variants(outlineButton, paperButton)
+@variants(
+  outlineButton,
+  paperButton,
+  hoverButton,
+  pressedButton,
+  focusButton,
+  disabledButton
+)
 export button = frame {
   left: 0px,
   top: 0px,
@@ -46,5 +53,40 @@ export paperButton = frame : button {
     fill[0].color: colors.color.sky-high,
     contents: "Sign in",
     font-size: 16
+  }
+}
+
+// The pointer is over it.
+export hoverButton = frame : button {
+  left: 200px,
+  top: 0px,
+  fill[0].color: colors.state.primary-hover
+}
+
+// Being pressed.
+export pressedButton = frame : button {
+  left: 400px,
+  top: 0px,
+  fill[0].color: colors.state.primary-pressed
+}
+
+// Reached with the keyboard.
+export focusButton = frame : button {
+  left: 600px,
+  top: 0px,
+  shadow[0].drop-shadow.blur-radius: 0px,
+  shadow[0].drop-shadow.color: colors.state.focus,
+  shadow[0].drop-shadow.offset: [0px, 0px],
+  shadow[0].drop-shadow.spread: 3px
+}
+
+// Can't be used right now.
+export disabledButton = frame : button {
+  left: 800px,
+  top: 0px,
+  fill[0].color: colors.state.pressed,
+
+  buttonLabel {
+    fill[0].color: colors.state.disabled
   }
 }

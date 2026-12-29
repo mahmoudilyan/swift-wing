@@ -1,4 +1,5 @@
 import {
+  asksHubspot,
   decideBranch,
   describeFailure,
   describeStep,
@@ -463,7 +464,9 @@ async function decide(
   const { at, definition, lead, result } = visit;
   switch (step.type) {
     case 'if_else':
-      return { kind: 'pass', outcome: 'decided', branch: decideBranch(step, lead.facts).branch };
+      return asksHubspot(step)
+        ? { kind: 'send' }
+        : { kind: 'pass', outcome: 'decided', branch: decideBranch(step, lead.facts).branch };
     case 'wait': {
       const until = findWaitEnd(step.until, result.enteredAt, definition.timeZone);
       return until <= at ? pass('waited') : { kind: 'wait', until, outcome: 'waiting' };

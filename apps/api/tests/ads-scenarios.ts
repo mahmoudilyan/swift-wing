@@ -16,7 +16,7 @@ import type { Database } from '@swift-wing/database';
 import type { AdPlatform, AudienceMatch } from '@swift-wing/shared';
 import { z } from 'zod';
 
-const platformNames = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'] as const;
+const platformNames = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack', 'calendly'] as const;
 const changeNames = [
   'account_closed',
   'google_not_eligible',

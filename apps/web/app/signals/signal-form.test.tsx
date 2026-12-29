@@ -1,7 +1,9 @@
-import type { SignalOptions, TrackedSignal } from '@swift-wing/shared';
+import { signalKinds } from '@swift-wing/shared';
+import type { SignalKind } from '@swift-wing/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { answerWith, showPage, standInForBrowser } from '../../tests/show-page.tsx';
+import { answerWith, standInForBrowser } from '../../tests/show-page.tsx';
+import { oneList, press, showSignalForm, type } from '../../tests/show-signal-form.tsx';
 import {
   createOptions,
   createPreview,
@@ -11,15 +13,12 @@ import {
   exampleTracked,
   freshOptions,
   listId,
+  meetingTracked,
   shutOutPreview,
   siteId,
   writeId,
 } from '../../tests/signal-example.ts';
-import ChooseSignal from '../routes/signals/choose.tsx';
-import EditSignalPage from '../routes/signals/edit.tsx';
-import NewSignalPage from '../routes/signals/new.tsx';
-import { findKind } from './describe-signals.ts';
-import type { FormSites } from './use-signal-form.ts';
+import { calendlyReach } from '../connect/describe-accounts.ts';
 
 vi.mock('@clerk/react-router', () => ({ getToken: () => Promise.resolve(null) }));
 vi.mock('../use-time-zone.ts', () => ({ useTimeZone: () => 'UTC' }));
@@ -35,85 +34,150 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const readyForms: FormSites = { isAdmin: true, sites: [{ id: siteId, readsForms: true }] };
-const oneList = createOptions().lists.slice(0, 1);
-
-type Shown = { options?: SignalOptions; formSites?: FormSites; signal?: TrackedSignal };
-
-async function show(
-  address: string,
-  { formSites = readyForms, options = createOptions(), signal = createTracked() }: Shown = {},
-) {
-  const loadedAt = exampleNow;
-  showPage(
-    [
-      {
-        path: 'signals/new',
-        Component: ChooseSignal,
-        loader: () => ({ kinds: options.kinds, loadedAt, sites: options.sites }),
-      },
-      {
-        path: 'signals/new/:kind',
-        Component: NewSignalPage,
-        loader: ({ params }) => ({
-          formSites,
-          kind: findKind(params['kind']),
-          loadedAt,
-          options,
-          requestId: writeId(900),
-        }),
-      },
-      {
-        path: 'signals/:signalId',
-        Component: EditSignalPage,
-        loader: () => ({ formSites, loadedAt, options, signal }),
-      },
-      { path: 'signals/tracked', Component: () => <h1>What you track</h1> },
-      { path: 'lists/new', Component: () => <h1>New list</h1> },
-    ],
-    address,
-  );
-  await screen.findByRole('heading', { level: 1 });
-}
-
-const press = (name: string) => {
-  const [button] = screen.getAllByRole('button', { name });
-  if (button === undefined) {
-    throw new Error(`There is no button ${name}.`);
-  }
-  fireEvent.click(button);
-};
-const type = (label: string, value: string) => {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
-};
-
 test('only the kinds that work are offered, each with its price', async () => {
-  await show('/signals/new');
+  await showSignalForm('/signals/new');
   expect(screen.getByText('kestrel.example is live, last visit 2 minutes ago.')).toBeDefined();
   expect(
     screen
       .getAllByRole('link')
       .map(({ textContent }) => textContent)
-      .slice(-3),
+      .slice(-6),
   ).toEqual([
     'Visits a pagePricing, a product, or any page you pick1 in use',
     'Sends a formNames the person, by the email they typeNo credits',
+    'Hires for a roleFrom job posts, by title or by words1 credit a job post',
+    'Raises moneyAny round, or from an amount up10 credits a round',
     'Starts or stops using a toolSuch as a rival, or one you work withNo credits',
+    'Books or cancels a meetingIn your Calendly accountNo credits',
   ]);
-  expect(document.body.textContent).not.toMatch(/linkedin|news|hiring|promoted|calendly/i);
+  expect(document.body.textContent).not.toMatch(/linkedin|news|promoted/i);
 });
 
 test('a kind that misses something goes to where that is made', async () => {
-  await show('/signals/new', { options: freshOptions });
+  await showSignalForm('/signals/new', { options: freshOptions });
   const linkOf = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href');
   expect(linkOf(/^Visits a page/)).toBe('/settings/website-script');
   expect(linkOf(/^Starts or stops/)).toBe('/lists/new');
+  expect(linkOf(/^Books or cancels a meetingNeeds your Calendly account/)).toBe(
+    '/signals/new/meeting',
+  );
   cleanup();
-  await show('/signals/new/page', { options: freshOptions });
+  await showSignalForm('/signals/new/page', { options: freshOptions });
   expect(screen.getByRole('heading', { name: 'Set up the website script first' })).toBeDefined();
   cleanup();
-  await show('/signals/new/tool', { options: freshOptions });
+  await showSignalForm('/signals/new/tool', { options: freshOptions });
   expect(screen.getByRole('heading', { name: 'Make a list first' })).toBeDefined();
+});
+
+test('a meeting asks for Calendly first, and comes back to the form', async () => {
+  await showSignalForm('/signals/new/meeting', { options: freshOptions });
+  expect(screen.getByRole('heading', { name: 'Connect Calendly first' })).toBeDefined();
+  const form = screen.getByRole('button', { name: 'Connect Calendly' }).closest('form');
+  expect(form?.getAttribute('action')).toBe('/connect/calendly/start');
+  expect(screen.getByText(new RegExp(calendlyReach))).toBeDefined();
+  expect(form?.querySelector('[name="returnTo"]')).toHaveProperty('value', '/signals/new/meeting');
+  cleanup();
+  const kinds = [{ kind: 'meeting' as const, needs: 'server' as const, inUse: 0 }];
+  await showSignalForm('/signals/new/meeting', { options: createOptions({ kinds }) });
+  expect(
+    screen.getByRole('heading', { name: 'Calendly is not set up on this server' }),
+  ).toBeDefined();
+  expect(screen.queryByRole('button', { name: /Connect/ })).toBeNull();
+  cleanup();
+  await showSignalForm('/signals/new', { options: createOptions({ kinds }) });
+  expect(screen.getByRole('link', { name: /^Books or cancels/ }).textContent).toContain(
+    'Not set up on this server',
+  );
+});
+
+test('a signal about meetings asks which ones count and where people go', async () => {
+  const sent = answerWith({ create: {} });
+  await showSignalForm('/signals/new/meeting', { options: createOptions({ lists: oneList }) });
+  expect(screen.queryByLabelText('Website')).toBeNull();
+  expect(screen.queryByLabelText('List to watch')).toBeNull();
+  expect(screen.getByRole('heading', { name: 'It starts with the next meeting' })).toBeDefined();
+  expect(screen.getByRole('combobox', { name: 'Add the person to' })).toHaveProperty(
+    'value',
+    'Warm companies',
+  );
+  expect(screen.getByText(/^Once for each company in 7 days/).textContent).toContain(
+    'Somebody without a company counts alone.',
+  );
+  expect(screen.queryByText(/A cancellation counts apart/)).toBeNull();
+  fireEvent.click(screen.getByRole('combobox', { name: 'What happened to the meeting' }));
+  fireEvent.click(await screen.findByText('Booked or cancelled'));
+  expect(screen.getByText(/^Once for each company in 7 days/).textContent).toContain(
+    'A cancellation counts apart from a booking.',
+  );
+  expect(screen.getByLabelText('Signal name')).toHaveProperty(
+    'value',
+    'Books or cancels a meeting',
+  );
+  press('Start tracking');
+  await waitFor(() => {
+    expect(sent.find(({ intent }) => intent === 'create')).toMatchObject({
+      signal: { sheetId: listId, settings: { kind: 'meeting', change: 'any' }, actions: [] },
+    });
+  });
+});
+
+test('a meeting signal that lost its account says where to connect it again', async () => {
+  const address = `/signals/${meetingTracked.id}`;
+  const lostWords = 'Calendly is not connected';
+  await showSignalForm(address, { options: freshOptions, signal: meetingTracked });
+  expect(screen.getByText(lostWords)).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Connect Calendly' }).getAttribute('href')).toBe(
+    '/settings/integrations',
+  );
+  cleanup();
+  await showSignalForm(address, { signal: meetingTracked });
+  expect(screen.queryByText(lostWords)).toBeNull();
+});
+
+test('each kind says what a list is for when there is none', async () => {
+  const wordsOf: Record<SignalKind, string> = {
+    page_viewed: 'Companies that visit your website are added to a list.',
+    form_sent: 'Companies that send you a form are added to a list.',
+    technology_changed: 'Swiftwing checks the websites of the companies in a list.',
+    job_posted: 'Swiftwing looks for job posts from the companies in a list.',
+    funding_raised: 'Swiftwing looks for new rounds of the companies in a list.',
+    meeting: 'People who book or cancel a meeting are added to a list.',
+  };
+  for (const kind of signalKinds) {
+    const options = createOptions({ kinds: [{ kind, needs: 'list', inUse: 0 }], lists: [] });
+    await showSignalForm('/signals/new/any', { kind, options });
+    expect(screen.getByText(wordsOf[kind])).toBeDefined();
+    cleanup();
+  }
+});
+
+test('each kind says from when it counts', async () => {
+  answerWith({});
+  const wordsOf: Record<SignalKind, string> = {
+    page_viewed: 'It counts from now. Past visits stay as they are.',
+    form_sent: 'It counts from now. Forms sent before stay as they are.',
+    technology_changed:
+      'It counts from now. The first check of a website is only the start to compare with.',
+    job_posted: 'It counts from now. Earlier job posts stay as they are.',
+    funding_raised: 'It counts from now. Each company is checked once a week.',
+    meeting: 'It counts from now. Earlier bookings and cancellations stay as they are.',
+  };
+  for (const kind of signalKinds) {
+    await showSignalForm('/signals/new/any', { kind });
+    expect(screen.getAllByText(wordsOf[kind])).not.toHaveLength(0);
+    cleanup();
+  }
+});
+
+test('a website kind without a list of its own asks for one for new leads', async () => {
+  const kinds = [
+    { kind: 'page_viewed' as const, needs: 'list' as const, inUse: 0 },
+    { kind: 'technology_changed' as const, needs: 'list' as const, inUse: 0 },
+  ];
+  await showSignalForm('/signals/new', { options: createOptions({ kinds }) });
+  const noteOf = (name: RegExp) => screen.getByRole('link', { name }).textContent;
+  expect(noteOf(/^Visits a page/)).toContain('Needs a list for new leads');
+  expect(noteOf(/^Starts or stops/)).toContain('Needs a list with companies');
 });
 
 test('a page signal counts the last 30 days and is saved once', async () => {
@@ -121,7 +185,7 @@ test('a page signal counts the last 30 days and is saved once', async () => {
     preview: { value: createPreview() },
     create: { value: { id: writeId(210) } },
   });
-  await show('/signals/new/page', { options: createOptions({ lists: oneList }) });
+  await showSignalForm('/signals/new/page', { options: createOptions({ lists: oneList }) });
   expect(await screen.findByRole('heading', { name: '8 companies in 30 days' })).toBeDefined();
   expect(
     within(screen.getByRole('list', { name: 'Companies' })).getAllByRole('listitem'),
@@ -152,7 +216,9 @@ test('a page signal counts the last 30 days and is saved once', async () => {
         },
         restDays: 7,
         mostPerDay: 50,
+        creditsPerMonth: null,
         leaveOutSheetIds: [],
+        leaveOutCustomers: false,
         actions: [{ type: 'find_email' }],
       },
     },
@@ -161,7 +227,7 @@ test('a page signal counts the last 30 days and is saved once', async () => {
 
 test('what is missing is said beside its field, and nothing is sent', async () => {
   const sent = answerWith({ preview: { value: createPreview() } });
-  await show('/signals/new/page');
+  await showSignalForm('/signals/new/page');
   expect(screen.getByRole('heading', { name: 'How often would it come in?' })).toBeDefined();
   type('Visits at least visits', '');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Call a webhook' }));
@@ -177,7 +243,7 @@ test('a refusal is said at the top and keeps what was filled in', async () => {
     preview: { error: 'We could not reach our server. Try again.' },
     create: { error: 'You track 50 signals already.' },
   });
-  await show('/signals/new/page', { options: createOptions({ lists: oneList }) });
+  await showSignalForm('/signals/new/page', { options: createOptions({ lists: oneList }) });
   expect(await screen.findByText('We could not reach our server. Try again.')).toBeDefined();
   type('Signal name', 'Looks at prices');
   press('Start tracking');
@@ -187,7 +253,7 @@ test('a refusal is said at the top and keeps what was filled in', async () => {
 
 test('when nobody fits, the rule that shuts them out can be relaxed', async () => {
   const sent = answerWith({ preview: { value: shutOutPreview } });
-  await show('/signals/new/page', { options: createOptions({ lists: oneList }) });
+  await showSignalForm('/signals/new/page', { options: createOptions({ lists: oneList }) });
   type('Visits at least visits', '20');
   expect(await screen.findByRole('heading', { name: '20 visits leave nobody' })).toBeDefined();
   press('Use 2 visits');
@@ -203,7 +269,7 @@ test('a form signal turns on reading forms in the same step', async () => {
     'read-forms': {},
     create: { value: { id: writeId(210) } },
   });
-  await show('/signals/new/form', {
+  await showSignalForm('/signals/new/form', {
     options: createOptions({ lists: oneList }),
     formSites: { isAdmin: true, sites: [{ id: siteId, readsForms: false }] },
   });
@@ -220,7 +286,7 @@ test('a form signal turns on reading forms in the same step', async () => {
 
 test('somebody who is no admin is told who can turn on reading forms', async () => {
   const sent = answerWith({ preview: { value: createPreview() } });
-  await show('/signals/new/form', {
+  await showSignalForm('/signals/new/form', {
     options: createOptions({ lists: oneList }),
     formSites: { isAdmin: false, sites: [{ id: siteId, readsForms: false }] },
   });
@@ -233,7 +299,7 @@ test('somebody who is no admin is told who can turn on reading forms', async () 
 test('a signal whose website is gone asks for another, with the way to add one', async () => {
   const sent = answerWith({ preview: { error: 'This website was deleted. Choose another.' } });
   const options = createOptions({ lists: oneList, sites: [] });
-  await show(`/signals/${writeId(201)}`, { options });
+  await showSignalForm(`/signals/${writeId(201)}`, { options });
   expect(screen.getByRole('link', { name: 'Set it up' }).getAttribute('href')).toBe(
     '/settings/website-script',
   );
@@ -248,7 +314,7 @@ test('a signal whose website is gone asks for another, with the way to add one',
 
 test('a signal about tools keeps companies in the list it watches', async () => {
   answerWith({ preview: { value: createPreview() } });
-  await show('/signals/new/tool');
+  await showSignalForm('/signals/new/tool');
   expect(screen.queryByLabelText('Add the company to')).toBeNull();
   fireEvent.click(screen.getByRole('combobox', { name: 'Add a tool' }));
   fireEvent.click(await screen.findByText('Zid زد, online stores'));
@@ -260,11 +326,12 @@ const accountOf = (state: 'not_connected' | 'signed_out' | 'not_set_up') => ({
   state,
   name: null,
   since: state === 'signed_out' ? '2026-12-23T09:00:00.000Z' : null,
+  readsCompanies: false,
 });
 
 test('an action that cannot run says why, with the way out beside it', async () => {
   answerWith({});
-  await show('/signals/new/page', {
+  await showSignalForm('/signals/new/page', {
     options: createOptions({
       accounts: { slack: accountOf('signed_out'), hubspot: accountOf('not_connected') },
       webhooks: { setUp: false, allowsPrivate: false, signingSecret: null },
@@ -276,7 +343,7 @@ test('an action that cannot run says why, with the way out beside it', async () 
     screen.getByRole<HTMLInputElement>('checkbox', { name }).disabled;
   expect(screen.getByText('Signed out on 23 December')).toBeDefined();
   expect(screen.getByRole('button', { name: 'Sign in again to Slack' })).toBeDefined();
-  expect(screen.getByRole('button', { name: 'Connect HubSpot' })).toBeDefined();
+  expect(screen.getAllByRole('button', { name: 'Connect HubSpot' })).toHaveLength(2);
   expect(screen.getByRole('link', { name: 'New audience' })).toBeDefined();
   expect(screen.getByRole('link', { name: 'New workflow' })).toBeDefined();
   expect(
@@ -284,9 +351,46 @@ test('an action that cannot run says why, with the way out beside it', async () 
   ).toEqual([false, true, true, true]);
 });
 
+test('customers can be left out once HubSpot may be read', async () => {
+  const { accounts } = createOptions();
+  const showWith = async (hubspot: Partial<typeof accounts.hubspot>, signal = createTracked()) => {
+    cleanup();
+    const sent = answerWith({ preview: { value: createPreview() }, save: {} });
+    const options = createOptions({
+      accounts: { ...accounts, hubspot: { ...accounts.hubspot, ...hubspot } },
+    });
+    await showSignalForm(`/signals/${signal.id}`, { options, signal });
+    return sent;
+  };
+  const findChoice = () =>
+    screen.getByRole<HTMLInputElement>('checkbox', { name: 'Customers in HubSpot' });
+
+  await showWith({ state: 'connected' });
+  expect(findChoice().disabled).toBe(true);
+  expect(
+    document.getElementById(findChoice().getAttribute('aria-describedby') ?? '')?.textContent,
+  ).toBe(
+    'Swiftwing may not read companies in your HubSpot yet. An admin has to sign in once more. Signals that leave out customers wait until then.',
+  );
+  expect(screen.getByRole('button', { name: 'Sign in once more to HubSpot' })).toBeDefined();
+
+  const sent = await showWith({ state: 'connected', readsCompanies: true });
+  expect(findChoice()).toMatchObject({ checked: false, disabled: false });
+  fireEvent.click(findChoice());
+  expect(await screen.findByText(/They are still in this count/)).toBeDefined();
+  press('Save');
+  expect(await screen.findByRole('heading', { name: 'What you track' })).toBeDefined();
+  expect(sent.find(({ intent }) => intent === 'save')).toMatchObject({
+    signal: { leaveOutCustomers: true },
+  });
+
+  await showWith({ state: 'not_connected' }, createTracked({ leaveOutCustomers: true }));
+  expect(findChoice()).toMatchObject({ checked: true, disabled: false });
+});
+
 test('sample data offers no action that sends it anywhere', async () => {
   answerWith({});
-  await show('/signals/new/page', { options: createOptions({ isSample: true }) });
+  await showSignalForm('/signals/new/page', { options: createOptions({ isSample: true }) });
   const isDisabled = (name: string) =>
     screen.getByRole<HTMLInputElement>('checkbox', { name }).disabled;
   expect(
@@ -305,7 +409,7 @@ test('the channel is chosen from the channels of Slack', async () => {
       { id: 'C2', name: 'مبيعات', isPrivate: false },
     ],
   });
-  await show('/signals/new/page');
+  await showSignalForm('/signals/new/page');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Post to Slack' }));
   fireEvent.click(screen.getByRole('combobox', { name: 'Slack channel' }));
   fireEvent.click(await screen.findByText('#مبيعات'));
@@ -317,7 +421,7 @@ test('the channel is chosen from the channels of Slack', async () => {
 
 test('a signal opens with what was saved, and saves the change', async () => {
   const sent = answerWith({ preview: { value: createPreview() }, save: {} });
-  await show(`/signals/${writeId(201)}`);
+  await showSignalForm(`/signals/${writeId(201)}`);
   expect(
     screen.getByRole<HTMLInputElement>('checkbox', { name: 'Companies in عملاؤنا' }).checked,
   ).toBe(true);
@@ -333,7 +437,7 @@ test('a signal opens with what was saved, and saves the change', async () => {
 test('a signal edited as a workflow shows the way there instead of the steps', async () => {
   answerWith({ preview: { value: createPreview() } });
   const signal = exampleTracked.at(-1);
-  await show(`/signals/${writeId(204)}`, signal === undefined ? {} : { signal });
+  await showSignalForm(`/signals/${writeId(204)}`, signal === undefined ? {} : { signal });
   expect(screen.queryByRole('checkbox', { name: 'Find work email' })).toBeNull();
   expect(screen.getByRole('link', { name: 'Reads the docs' }).getAttribute('href')).toBe(
     `/workflows/${writeId(501)}`,
@@ -342,7 +446,7 @@ test('a signal edited as a workflow shows the way there instead of the steps', a
 
 test('deleting asks first and tells what stays', async () => {
   const sent = answerWith({ preview: { value: createPreview() }, delete: {} });
-  await show(`/signals/${writeId(201)}`);
+  await showSignalForm(`/signals/${writeId(201)}`);
   press('Delete signal');
   const dialog = await screen.findByRole('dialog', { name: 'Delete this signal?' });
   expect(dialog.textContent).toContain('Companies it found stay in your list.');
@@ -355,7 +459,7 @@ test('deleting asks first and tells what stays', async () => {
 
 test('leaving with changes asks first', async () => {
   answerWith({ preview: { value: createPreview() } });
-  await show(`/signals/${writeId(201)}`);
+  await showSignalForm(`/signals/${writeId(201)}`);
   type('Signal name', 'Other');
   fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
   expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeDefined();

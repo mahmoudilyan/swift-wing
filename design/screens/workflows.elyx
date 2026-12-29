@@ -38,12 +38,12 @@ export workflows = frame {
       }
 
       pagePlace {
-        pageTitle {
-          contents: "Workflows"
+        pageCount {
+          contents: "7 workflows, 6 in use"
         }
 
-        pageCount {
-          contents: "5 workflows, 4 in use"
+        pageTitle {
+          contents: "Workflows"
         }
       }
     }
@@ -67,7 +67,16 @@ export workflows = frame {
       height: 792px,
       layout: {stack: {direction: .column}},
       border: {color: colors.color.rule-soft, sides: .top},
-      children: [header, route, freshAds, callList, weekly, tidy],
+      children: [
+        header,
+        route,
+        pricingVisits,
+        plantLeads,
+        freshAds,
+        callList,
+        weekly,
+        tidy
+      ],
 
       header = frame : rows.workflowHeader {}
 
@@ -202,6 +211,74 @@ export workflows = frame {
             contents: "0"
           }
         }
+      }
+    }
+  }
+
+  pricingVisits = frame : rows.runningWorkflowRow {
+    credits {
+      cellValue {
+        contents: "486"
+      }
+    }
+
+    through {
+      cellValue {
+        contents: "61"
+      }
+    }
+
+    lastRun {
+      cellState {
+        badgeLabel {
+          contents: "Running, 2 people"
+        }
+      }
+    }
+
+    startsWhen {
+      cellValue {
+        contents: "Signal: Pricing page, twice in a week"
+      }
+    }
+
+    workflowName {
+      cellValue {
+        contents: "Follow up on pricing visits"
+      }
+    }
+  }
+
+  plantLeads = frame : rows.workflowRow {
+    credits {
+      cellValue {
+        contents: "118"
+      }
+    }
+
+    through {
+      cellValue {
+        contents: "14"
+      }
+    }
+
+    lastRun {
+      cellState {
+        badgeLabel {
+          contents: "Finished, 08:00 today"
+        }
+      }
+    }
+
+    startsWhen {
+      cellValue {
+        contents: "Signal: Hires for automation"
+      }
+    }
+
+    workflowName {
+      cellValue {
+        contents: "Reach new plant leads"
       }
     }
   }

@@ -1,11 +1,47 @@
 import { z } from 'zod';
+import { formatCredits, toMicros } from './credits.ts';
+import { foldJobWords } from './job-posts.ts';
 import { nameSchema } from './sheet-contract.ts';
 import { technologySchema } from './technology-catalog.ts';
 import { workflowFailureCodeSchema, workflowFailureDetailSchema } from './workflow-failures.ts';
 
-export const signalKinds = ['page_viewed', 'form_sent', 'technology_changed'] as const;
+export const signalKinds = [
+  'page_viewed',
+  'form_sent',
+  'technology_changed',
+  'job_posted',
+  'funding_raised',
+  'meeting',
+] as const;
 export const signalKindSchema = z.enum(signalKinds);
 export type SignalKind = z.output<typeof signalKindSchema>;
+
+export const shownSignalKinds: readonly SignalKind[] = [
+  'page_viewed',
+  'form_sent',
+  'job_posted',
+  'funding_raised',
+  'technology_changed',
+  'meeting',
+];
+
+export const signalPriceMicros: Record<SignalKind, number> = {
+  page_viewed: 0,
+  form_sent: 0,
+  technology_changed: 0,
+  job_posted: 1000,
+  funding_raised: 10_000,
+  meeting: 0,
+};
+
+export const signalWatches: Record<SignalKind, 'website' | 'list' | 'account'> = {
+  page_viewed: 'website',
+  form_sent: 'website',
+  technology_changed: 'list',
+  job_posted: 'list',
+  funding_raised: 'list',
+  meeting: 'account',
+};
 
 export const signalHoldReasons = [
   'resting',
@@ -14,11 +50,23 @@ export const signalHoldReasons = [
   'own_company',
   'left_out',
   'list_full',
+  'monthly_limit',
+  'no_credits',
+  'customer',
+  'waiting_for_hubspot',
 ] as const;
 export const signalHoldReasonSchema = z.enum(signalHoldReasons);
 export type SignalHoldReason = z.output<typeof signalHoldReasonSchema>;
 
-export const signalSources = ['script', 'form', 'link', 'website_check'] as const;
+export const signalSources = [
+  'script',
+  'form',
+  'link',
+  'website_check',
+  'job_post',
+  'news',
+  'calendly',
+] as const;
 export const signalSourceSchema = z.enum(signalSources);
 export type SignalSource = z.output<typeof signalSourceSchema>;
 
@@ -29,6 +77,12 @@ export const defaultSignalsPerDay = 50;
 export const maximumWatchedTechnologies = 20;
 export const maximumLeftOutLists = 20;
 export const longestPathPart = 200;
+export const maximumJobWords = 20;
+export const longestJobWords = 100;
+export const largestRound = 1_000_000_000_000;
+export const mostInvestors = 5;
+export const defaultCreditsPerMonth = 100;
+export const maximumCreditsPerMonth = 100_000;
 
 const givenId = z.uuid().toLowerCase();
 const pathContains = z
@@ -36,6 +90,23 @@ const pathContains = z
   .trim()
   .max(longestPathPart)
   .refine((text) => !text.includes('\0'));
+const jobWords = z
+  .string()
+  .trim()
+  .min(1)
+  .max(longestJobWords)
+  .refine((text) => !text.includes('\0') && foldJobWords(text) !== '');
+const webAddress = z.url({ protocol: /^https?$/ });
+
+function dropRepeatedWords(words: readonly string[]) {
+  const seen = new Set<string>();
+  return words.filter((word) => {
+    const key = word.toLowerCase();
+    const isNew = !seen.has(key);
+    seen.add(key);
+    return isNew;
+  });
+}
 
 export const signalSettingsSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -56,6 +127,18 @@ export const signalSettingsSchema = z.discriminatedUnion('kind', [
       .transform((slugs) => [...new Set(slugs)]),
     change: z.enum(['started', 'stopped', 'any']),
   }),
+  z.object({
+    kind: z.literal('job_posted'),
+    sheetId: givenId,
+    words: z.array(jobWords).min(1).max(maximumJobWords).transform(dropRepeatedWords),
+    lookIn: z.enum(['title', 'post']),
+  }),
+  z.object({
+    kind: z.literal('funding_raised'),
+    sheetId: givenId,
+    amountFrom: z.number().int().min(1).max(largestRound).nullable(),
+  }),
+  z.object({ kind: z.literal('meeting'), change: z.enum(['booked', 'cancelled', 'any']) }),
 ]);
 export type SignalSettings = z.output<typeof signalSettingsSchema>;
 
@@ -69,11 +152,7 @@ export const signalActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('send_to_hubspot') }),
   z.object({
     type: z.literal('call_webhook'),
-    url: z
-      .string()
-      .trim()
-      .max(2000)
-      .pipe(z.url({ protocol: /^https?$/ })),
+    url: z.string().trim().max(2000).pipe(webAddress),
   }),
   z.object({ type: z.literal('add_to_audience'), audienceId: givenId }),
   z.object({ type: z.literal('start_workflow'), workflowId: givenId }),
@@ -107,21 +186,53 @@ export const signalRulesFields = {
     .max(maximumLeftOutLists)
     .transform((ids) => [...new Set(ids)])
     .default([]),
+  leaveOutCustomers: z.boolean().default(false),
   actions: signalActionsSchema,
 };
-const signalFields = { name: nameSchema, ...signalRulesFields };
+const signalFields = {
+  name: nameSchema,
+  creditsPerMonth: z.number().int().min(1).max(maximumCreditsPerMonth).nullish(),
+  ...signalRulesFields,
+};
+type GivenLimit = { settings: SignalSettings; creditsPerMonth?: number | null | undefined };
 
 export function keepsItsList({ settings, sheetId }: { settings: SignalSettings; sheetId: string }) {
-  return settings.kind !== 'technology_changed' || settings.sheetId === sheetId;
+  return !('sheetId' in settings) || settings.sheetId === sheetId;
 }
 export const otherList = { path: ['sheetId'], error: 'Companies stay in the list you watch.' };
 
-export const trackedSignalInputSchema = z.object(signalFields).refine(keepsItsList, otherList);
+function requireRoomForOne(
+  { creditsPerMonth = defaultCreditsPerMonth, settings }: GivenLimit,
+  context: z.RefinementCtx,
+) {
+  const priceMicros = signalPriceMicros[settings.kind];
+  if (toMicros(creditsPerMonth ?? 0) < priceMicros) {
+    context.addIssue({
+      code: 'custom',
+      path: ['creditsPerMonth'],
+      message: `One signal costs ${formatCredits(priceMicros)}. Enter at least that.`,
+    });
+  }
+}
+
+function fillInLimit<Signal extends GivenLimit>(signal: Signal) {
+  const isPaid = signalPriceMicros[signal.settings.kind] > 0;
+  const { creditsPerMonth = defaultCreditsPerMonth } = signal;
+  return { ...signal, creditsPerMonth: isPaid ? creditsPerMonth : null };
+}
+
+export const trackedSignalInputSchema = z
+  .object(signalFields)
+  .refine(keepsItsList, otherList)
+  .superRefine(requireRoomForOne)
+  .transform(fillInLimit);
 export type TrackedSignalInput = z.output<typeof trackedSignalInputSchema>;
 
 export const createTrackedSignalSchema = z
   .object({ requestId: givenId, ...signalFields })
-  .refine(keepsItsList, otherList);
+  .refine(keepsItsList, otherList)
+  .superRefine(requireRoomForOne)
+  .transform(fillInLimit);
 export type CreateTrackedSignal = z.output<typeof createTrackedSignalSchema>;
 
 export const signalFactsSchema = z.discriminatedUnion('kind', [
@@ -138,6 +249,27 @@ export const signalFactsSchema = z.discriminatedUnion('kind', [
     kind: z.literal('technology_changed'),
     technology: z.string(),
     change: z.enum(['started', 'stopped']),
+  }),
+  z.object({
+    kind: z.literal('job_posted'),
+    title: z.string(),
+    place: z.string(),
+    link: webAddress,
+    publishedOn: z.iso.date(),
+  }),
+  z.object({
+    kind: z.literal('funding_raised'),
+    round: z.string(),
+    amount: z.number().min(0).nullable(),
+    announcedOn: z.iso.date(),
+    investors: z.array(z.string()).max(mostInvestors),
+    link: webAddress.nullable(),
+  }),
+  z.object({
+    kind: z.literal('meeting'),
+    change: z.enum(['booked', 'cancelled']),
+    meetingType: z.string(),
+    startsAt: z.iso.datetime(),
   }),
 ]);
 export type SignalFacts = z.output<typeof signalFactsSchema>;
@@ -178,7 +310,7 @@ export type SignalOutcome = z.output<typeof signalOutcomeSchema>;
 export const signalHitSchema = z.object({
   id: z.uuid(),
   happenedAt: z.iso.datetime(),
-  company: z.object({ name: z.string(), domain: z.string() }),
+  company: z.object({ name: z.string(), domain: z.string() }).nullable(),
   person: z.object({ name: z.string().nullable(), email: z.string().nullable() }).nullable(),
   signal: z.object({ id: z.uuid(), name: z.string(), kind: signalKindSchema }),
   facts: signalFactsSchema,

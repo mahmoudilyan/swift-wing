@@ -120,6 +120,7 @@ function EditSignal({ formSites, loadedAt, options, signal }: Route.ComponentPro
       <SignalFormPage
         form={form}
         moments={moments}
+        returnTo={address}
         then={
           signal.isDetached ? (
             <EditedAsWorkflow workflow={signal.workflow} />

@@ -171,6 +171,23 @@
   gap: var(--sw-space-m) var(--sw-space-l);
 }
 
+.choiceNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sw-space-s) var(--sw-space-l);
+  padding-inline-start: calc(1rem + var(--sw-space-s));
+}
+
+.choiceNote > p {
+  flex: 1 1 14rem;
+}
+
+.text[data-failed] {
+  color: var(--sw-color-miss);
+}
+
 @media (min-width: 64em) {
   .right {
     position: sticky;

@@ -1,0 +1,165 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/assets/icons/running.svg" as runningIcon
+import "design/assets/icons/check.svg" as passedIcon
+import "design/assets/icons/dash.svg" as skippedIcon
+import "design/assets/icons/queued.svg" as waitingIcon
+import "design/assets/icons/failed.svg" as failedIcon
+import "design/components/toolbar-button.elyx" as buttons
+
+// One of the things that are checked in order, with what was found. This base is in order.
+@variants(runningCheckRow, waitingCheckRow, failedCheckRow, skippedCheckRow)
+export checkRow = frame {
+  left: 0px,
+  top: 0px,
+  width: 720px,
+  min-height: 52px,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: lengths.space.l
+    }
+  },
+  border: {color: colors.color.rule-soft, sides: .bottom},
+  padding: [lengths.space.s, 0px],
+  children: [checkBody, checkAction],
+
+  checkBody = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.m}},
+    children: [checkIcon, checkNames],
+
+    checkIcon = asset {
+      width: lengths.size.icon,
+      height: lengths.size.icon,
+      fill: colors.color.ink,
+      contents: passedIcon
+    }
+
+    checkNames = frame {
+      layout: {stack: {direction: .column, item-gap: 2px}},
+      children: [checkName, checkNote],
+
+      checkName = text : styles.denseCell {
+        contents: "The code is on the page",
+        font-style: "Medium"
+      }
+
+      checkNote = text : styles.denseNote {
+        contents: "Found once, at the end of the page"
+      }
+    }
+  }
+
+  checkAction = frame : buttons.toolbarButton {
+    display: .none,
+
+    buttonIcon {
+      display: .none
+    }
+
+    buttonLabel {
+      contents: "How to fix it"
+    }
+  }
+}
+
+// Being checked right now.
+export runningCheckRow = frame : checkRow {
+  left: 0px,
+  top: 92px,
+
+  checkBody {
+    checkIcon {
+      fill[0].color: colors.color.ink-soft,
+      contents: runningIcon
+    }
+
+    checkNames {
+      checkName {
+        contents: "The browser may load it"
+      }
+
+      checkNote {
+        contents: "Opening the page as a visitor would"
+      }
+    }
+  }
+}
+
+// Its turn comes after the ones above it.
+export waitingCheckRow = frame : checkRow {
+  left: 0px,
+  top: 184px,
+
+  checkBody {
+    checkIcon {
+      fill[0].color: colors.color.ink-soft,
+      contents: waitingIcon
+    }
+
+    checkNames {
+      checkName {
+        fill[0].color: colors.color.ink-soft,
+        contents: "A visit comes in"
+      }
+
+      checkNote {
+        contents: "After the ones above"
+      }
+    }
+  }
+}
+
+// What stands in the way. The note says it in words, and the button says what to do.
+export failedCheckRow = frame : checkRow {
+  left: 760px,
+  top: 0px,
+
+  checkBody {
+    checkIcon {
+      fill[0].color: colors.status.failed,
+      contents: failedIcon
+    }
+
+    checkNames {
+      checkNote {
+        fill[0].color: colors.status.failed,
+        contents: "Your cookie banner holds it back until somebody accepts"
+      }
+
+      checkName {
+        contents: "The browser may not load it"
+      }
+    }
+  }
+
+  checkAction {
+    display: .visible
+  }
+}
+
+// Not checked, because one above it failed.
+export skippedCheckRow = frame : checkRow {
+  left: 760px,
+  top: 92px,
+
+  checkBody {
+    checkIcon {
+      fill[0].color: colors.color.ink-soft,
+      contents: skippedIcon
+    }
+
+    checkNames {
+      checkName {
+        fill[0].color: colors.color.ink-soft,
+        contents: "A visit comes in"
+      }
+
+      checkNote {
+        contents: "Not checked, the one above comes first"
+      }
+    }
+  }
+}

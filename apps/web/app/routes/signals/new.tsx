@@ -6,7 +6,10 @@ import { flushSync } from 'react-dom';
 import { data, Link, useNavigate } from 'react-router';
 import { LeaveDialog } from '../../ads/leave-dialog.tsx';
 import { loadFromApi } from '../../call-api.server.ts';
+import { ConnectButton } from '../../connect/connect-button.tsx';
 import { ConnectMessages } from '../../connect/connect-messages.tsx';
+import { calendlyReach } from '../../connect/describe-accounts.ts';
+import { describeConnect } from '../../connect/connect-names.ts';
 import type { PageHandle } from '../../shell/read-page-frame.ts';
 import { findKind, signalKindPlaces } from '../../signals/describe-signals.ts';
 import { loadFormSites } from '../../signals/load-form-sites.server.ts';
@@ -48,28 +51,67 @@ export async function loader(args: Route.LoaderArgs) {
 
 type LoaderData = Route.ComponentProps['loaderData'];
 
-function MissingPart({ needs }: { needs: 'website' | 'list' }) {
-  const isWebsite = needs === 'website';
+type Needs = NonNullable<LoaderData['options']['kinds'][number]['needs']>;
+type MissingPartProps = Pick<LoaderData, 'kind'> & { needs: Needs };
+
+function writeAddress(kind: LoaderData['kind']) {
+  return `${newSignalAddress}/${signalKindPlaces[kind].slug}`;
+}
+
+function describeMissing({ kind, needs }: MissingPartProps) {
+  switch (needs) {
+    case 'website':
+      return {
+        title: 'Set up the website script first',
+        text: 'One line of code on your website tells Swiftwing about visits and forms.',
+        link: { to: scriptAddress, words: 'Set up the script' },
+      };
+    case 'list':
+      return {
+        title: 'Make a list first',
+        text: signalKindPlaces[kind].listUse,
+        link: { to: '/lists/new', words: 'New list' },
+      };
+    case 'calendly':
+      return {
+        title: 'Connect Calendly first',
+        text: `Swiftwing sees who books or cancels a meeting, and when it starts. It changes nothing in Calendly. ${calendlyReach}.`,
+      };
+    case 'server':
+      return {
+        title: 'Calendly is not set up on this server',
+        text: 'The person who runs this server can set it up.',
+        link: { to: newSignalAddress, words: 'Choose another signal' },
+      };
+  }
+}
+
+function MissingPart(props: MissingPartProps) {
+  const { link, text, title } = describeMissing(props);
   return (
     <div className={classes['empty']}>
       <EmptyState
-        title={isWebsite ? 'Set up the website script first' : 'Make a list first'}
+        title={title}
         actions={
-          <Button variant="primary" component={Link} to={isWebsite ? scriptAddress : '/lists/new'}>
-            {isWebsite ? 'Set up the script' : 'New list'}
-          </Button>
+          link === undefined ? (
+            <ConnectButton platform="calendly" returnTo={writeAddress(props.kind)}>
+              {describeConnect('calendly')}
+            </ConnectButton>
+          ) : (
+            <Button variant="primary" component={Link} to={link.to}>
+              {link.words}
+            </Button>
+          )
         }
       >
-        {isWebsite
-          ? 'One line of code on your website tells Swiftwing about visits and forms.'
-          : 'Swiftwing checks the websites of the companies in a list.'}
+        {text}
       </EmptyState>
     </div>
   );
 }
 
 function NewSignal({ formSites, kind, loadedAt, options, requestId }: LoaderData) {
-  const address = `${newSignalAddress}/${signalKindPlaces[kind].slug}`;
+  const address = writeAddress(kind);
   const navigate = useNavigate();
   const moments = useMoments(loadedAt);
   const [sentId] = useState(requestId);
@@ -93,14 +135,11 @@ function NewSignal({ formSites, kind, loadedAt, options, requestId }: LoaderData
       <SignalFormPage
         form={form}
         moments={moments}
+        returnTo={address}
         then={<ThenPart form={form} moments={moments} returnTo={address} />}
         words="Start tracking"
         busyWords="Starting"
-        note={
-          kind === 'technology_changed'
-            ? 'It counts from now. The first check of a website is only the start to compare with.'
-            : 'It counts from now. Past visits stay as they are.'
-        }
+        note={signalKindPlaces[kind].fromNow}
       />
       <LeaveDialog
         base={address}
@@ -130,7 +169,11 @@ export default function NewSignalPage({ loaderData }: Route.ComponentProps) {
         }
       />
       <ConnectMessages />
-      {needs === null ? <NewSignal key={kind} {...loaderData} /> : <MissingPart needs={needs} />}
+      {needs === null ? (
+        <NewSignal key={kind} {...loaderData} />
+      ) : (
+        <MissingPart kind={kind} needs={needs} />
+      )}
     </Page>
   );
 }

@@ -76,6 +76,7 @@ function describeConnection(
     account: { id: '5001', name: 'Kestrel Robotics', currency: 'EUR', loginAccountId: undefined },
     person: { id: 'person', name: 'Ada' },
     connectedBy: 'user_1',
+    mayReplace: true,
     scopes: ['rw_dmp_segments'],
     accessTokenExpiresAt: undefined,
     signInEndsAt: undefined,
@@ -91,7 +92,7 @@ async function connect(workspaceId: string, values: Partial<NewConnection> = {})
     database,
     describeConnection({ workspaceId, signInId, ...values }),
   );
-  if (saved === undefined) throw new Error('The connection was not saved');
+  if (saved.status !== 'saved') throw new Error(saved.status);
   return saved;
 }
 
@@ -120,6 +121,7 @@ test('reports the state of every platform of one workspace', async () => {
     ['google_ads', 'not_set_up'],
     ['hubspot', 'not_set_up'],
     ['slack', 'not_connected'],
+    ['calendly', 'not_set_up'],
   ]);
   expect(accounts.linkedin).toMatchObject({ connectionId, name: 'Kestrel Robotics' });
   expect(
@@ -198,7 +200,9 @@ test('keeps one live connection when two people finish at once', async () => {
       saveConnection(database, describeConnection({ workspaceId, signInId })),
     ),
   );
-  expect(new Set(saved.map((connection) => connection?.connectionId)).size).toBe(1);
+  expect(
+    new Set(saved.map((outcome) => outcome.status === 'saved' && outcome.connectionId)).size,
+  ).toBe(1);
   expect(await database.$count(connections, eq(connections.workspaceId, workspaceId))).toBe(1);
 });
 
@@ -210,11 +214,46 @@ test('uses a sign-in once', async () => {
       saveConnection(database, describeConnection({ workspaceId, signInId })),
     ),
   );
-  expect(outcomes.filter((outcome) => outcome !== undefined)).toHaveLength(1);
+  expect(outcomes.filter(({ status }) => status === 'saved')).toHaveLength(1);
   const { tokenVersion } = takeFirst(
     await database.select().from(connections).where(eq(connections.workspaceId, workspaceId)),
   );
   expect(tokenVersion).toBe(1);
+});
+
+test('puts another account in place of a live one only when that is allowed', async () => {
+  const workspaceId = await createWorkspace();
+  const { connectionId } = await connect(workspaceId);
+  const account = { id: '5002', name: 'Harbor', currency: 'USD', loginAccountId: undefined };
+  const save = async (values: Partial<NewConnection>) =>
+    saveConnection(
+      database,
+      describeConnection({
+        workspaceId,
+        signInId: await startExchange(workspaceId),
+        mayReplace: false,
+        ...values,
+      }),
+    );
+
+  for (const status of ['connected', 'signed_out'] as const) {
+    await database
+      .update(connections)
+      .set({ status, signedOutAt: status === 'signed_out' ? at : null })
+      .where(eq(connections.id, connectionId));
+    expect(await save({ account })).toEqual({ status: 'other_account' });
+    expect(await readConnection(database, connectionId)).toMatchObject({
+      externalAccountId: '5001',
+      status,
+    });
+  }
+  expect(await save({})).toMatchObject({ status: 'saved', connectionId });
+  expect(await save({ account, mayReplace: true })).toMatchObject({
+    status: 'saved',
+    connectionId,
+  });
+  await startClosing(database, { workspaceId, connectionId, at });
+  expect(await save({})).toMatchObject({ status: 'saved' });
 });
 
 test('checks the audiences again on the same account and starts over on another one', async () => {

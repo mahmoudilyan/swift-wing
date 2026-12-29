@@ -3,7 +3,14 @@ import { Button, FactList, FactRow, Skeleton } from '@swift-wing/ui';
 import { useState } from 'react';
 import { TextButton } from '../components/text-action.tsx';
 import { formatNumber } from '../format-count.ts';
-import { describeAdvice, describeExample, describeOften, listCosts } from './describe-preview.ts';
+import {
+  describeAdvice,
+  describeExample,
+  describeOften,
+  describePrices,
+  describeStart,
+  listCosts,
+} from './describe-preview.ts';
 import { relaxDraft } from './signal-draft.ts';
 import classes from './signal-form.module.css';
 import type { SignalForm } from './use-signal-form.ts';
@@ -88,6 +95,11 @@ function Counted({ form, preview }: { form: SignalForm; preview: SignalPreview }
       <div role="status" aria-busy={isCounting}>
         <h2 className={classes['title']}>{title}</h2>
         <p className={classes['text']}>{text}</p>
+        {form.draft.leaveOutCustomers && (
+          <p className={classes['text']}>
+            Customers in HubSpot are left out when they come in. They are still in this count.
+          </p>
+        )}
       </div>
       {preview.companyCount === 0 ? (
         <ShutOutCard form={form} preview={preview} />
@@ -123,21 +135,60 @@ function Uncounted({ form: { counting, draft } }: { form: SignalForm }) {
   );
 }
 
-export function PreviewPanel({ form }: { form: SignalForm }) {
+function Counting({ form }: { form: SignalForm }) {
   const { error, preview, retry } = form.counting;
+  const start = describeStart(form.draft.kind);
+  if (start !== undefined) {
+    return (
+      <div>
+        <h2 className={classes['title']}>{start.title}</h2>
+        <p className={classes['text']}>{start.text}</p>
+      </div>
+    );
+  }
+  if (error !== undefined) {
+    return (
+      <div className={classes['failed']}>
+        <p role="alert" className={classes['failedWords']}>
+          {error}
+        </p>
+        <Button onClick={retry}>Try again</Button>
+      </div>
+    );
+  }
+  return preview === undefined ? (
+    <Uncounted form={form} />
+  ) : (
+    <Counted form={form} preview={preview} />
+  );
+}
+
+function PriceBox({ form: { draft } }: { form: SignalForm }) {
+  const prices = describePrices(draft.kind, draft.creditsPerMonth);
+  if (prices.length === 0) {
+    return null;
+  }
   return (
-    <section aria-label="The last 30 days" className={classes['preview']}>
-      {error !== undefined && (
-        <div className={classes['failed']}>
-          <p role="alert" className={classes['failedWords']}>
-            {error}
-          </p>
-          <Button onClick={retry}>Try again</Button>
-        </div>
-      )}
-      {preview === undefined
-        ? error === undefined && <Uncounted form={form} />
-        : error === undefined && <Counted form={form} preview={preview} />}
+    <section aria-label="What it costs" className={classes['box']}>
+      <FactList>
+        {prices.map(({ name, value }) => (
+          <FactRow key={name} name={name}>
+            {value}
+          </FactRow>
+        ))}
+      </FactList>
+      <p className={classes['text']}>
+        Checking costs nothing, and neither does a signal that is held back.
+      </p>
+    </section>
+  );
+}
+
+export function PreviewPanel({ form }: { form: SignalForm }) {
+  return (
+    <section aria-label="How often it comes in" className={classes['preview']}>
+      <Counting form={form} />
+      <PriceBox form={form} />
     </section>
   );
 }

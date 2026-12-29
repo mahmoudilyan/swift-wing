@@ -30,6 +30,8 @@ const refusals = {
   live_list: [422, 'A list that updates by itself takes no new leads. Choose another.'],
   left_out_list_missing: [422, 'A list you leave out was deleted. Choose again.'],
   workflow_missing: [422, 'This workflow was deleted or starts another way. Choose another.'],
+  calendly_missing: [422, 'Calendly is not connected. Connect it first.'],
+  hubspot_not_ready: [422, 'Sign in to HubSpot first to leave out customers.'],
   other_kind: [409, 'A signal keeps its kind. Make a new one.'],
   other_workspace: [409, 'This signal cannot be created. Try again.'],
   too_many: [409, 'This workspace tracks 100 signals, which is the most. Delete one first.'],

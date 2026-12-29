@@ -24,7 +24,10 @@ const context: WorkflowContext = {
   lists: [],
   audiences: [{ id: audienceId, name: 'Visitors', platforms: [] }],
   signals: [{ id: signalId, name: 'Pricing' }],
-  accounts: { hubspot: { state: 'connected' }, slack: { state: 'connected' } },
+  accounts: {
+    hubspot: { state: 'connected', readsCompanies: true },
+    slack: { state: 'connected' },
+  },
   webhooks: { setUp: true, allowsPrivate: false },
 };
 const create = (chosen: readonly SignalAction[], previousSteps: readonly WorkflowStep[] = []) =>

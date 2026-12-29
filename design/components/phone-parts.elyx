@@ -11,6 +11,7 @@ import "design/assets/icons/workflow.svg" as workflowIcon
 import "design/assets/icons/ads.svg" as adsIcon
 import "design/assets/icons/arrow-left.svg" as backIcon
 import "design/assets/icons/menu.svg" as moreIcon
+import "design/assets/icons/signals.svg" as signalsIcon
 
 // Title line of a page on a phone. Show barBack on a page inside another, and barAction where something can be added.
 export phoneBar = frame {
@@ -61,11 +62,11 @@ export phoneBar = frame {
 }
 
 // A place in the app, at the bottom of a phone.
-@variants(currentPhoneTab)
+@variants(currentPhoneTab, pressedPhoneTab)
 export phoneTab = frame {
   left: 0px,
   top: 100px,
-  width: 78px,
+  width: 65px,
   height: 60px,
   layout: {
     stack: {
@@ -106,7 +107,13 @@ export currentPhoneTab = frame : phoneTab {
 }
 
 // The places in the app, always at the bottom. More holds settings and credits. This base is on Lists.
-@variants(workflowsPhoneTabs, adsPhoneTabs, morePhoneTabs, runsPhoneTabs)
+@variants(
+  workflowsPhoneTabs,
+  adsPhoneTabs,
+  morePhoneTabs,
+  runsPhoneTabs,
+  signalsPhoneTabs
+)
 export phoneTabs = frame {
   left: 0px,
   top: 200px,
@@ -115,7 +122,7 @@ export phoneTabs = frame {
   layout: {stack: {}},
   fill: colors.color.paper,
   border: {color: colors.color.rule, sides: .top},
-  children: [listsTab, workflowsTab, adsTab, runsTab, moreTab],
+  children: [listsTab, signalsTab, workflowsTab, adsTab, runsTab, moreTab],
 
   listsTab = frame : currentPhoneTab {}
 
@@ -158,6 +165,16 @@ export phoneTabs = frame {
       contents: "More"
     }
   }
+
+  signalsTab = frame : phoneTab {
+    tabIcon {
+      contents: signalsIcon
+    }
+
+    tabName {
+      contents: "Signals"
+    }
+  }
 }
 
 export workflowsPhoneTabs = frame : phoneTabs {
@@ -194,6 +211,7 @@ export morePhoneTabs = frame : phoneTabs {
 }
 
 // A table row on a phone: what it is, one line about it, and where it stands. Pressing it opens it.
+@variants(pressedPhoneRow, focusPhoneRow)
 export phoneRow = frame {
   left: 0px,
   top: 320px,
@@ -297,4 +315,38 @@ export phoneAction = frame {
       font-size: 16
     }
   }
+}
+
+export signalsPhoneTabs = frame : phoneTabs {
+  left: 2100px,
+  top: 200px,
+
+  @with-variant(currentPhoneTab)
+  signalsTab {}
+
+  @with-variant(phoneTab)
+  listsTab {}
+}
+
+// Being pressed.
+export pressedPhoneRow = frame : phoneRow {
+  left: 0px,
+  top: 460px,
+  fill[0].color: colors.state.pressed
+}
+
+// Reached with a keyboard, or with a switch control.
+export focusPhoneRow = frame : phoneRow {
+  left: 420px,
+  top: 460px,
+  border[0].color: colors.state.focus,
+  border[0].sides: .nil,
+  border[0].width: 2px
+}
+
+// Being pressed.
+export pressedPhoneTab = frame : phoneTab {
+  left: 240px,
+  top: 100px,
+  fill[0].color: colors.state.pressed
 }

@@ -1,3 +1,4 @@
+import { clerk } from '@clerk/testing/playwright';
 import { expect, test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { findOverflow } from '../find-overflow.ts';
@@ -19,6 +20,7 @@ export const test = base.extend<{ prepare: typeof scenarios }>({
   viewport: { width: 1440, height: 900 },
   prepare: async ({ page }, provide) => {
     await page.goto('/lists');
+    await clerk.loaded({ page });
     await provide(scenarios);
   },
 });

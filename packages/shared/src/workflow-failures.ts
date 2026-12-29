@@ -22,6 +22,7 @@ export const workflowFailureCodes = [
   'list_full',
   'audience_deleted',
   'refused',
+  'needs_sign_in',
 ] as const;
 export const workflowFailureCodeSchema = z.enum(workflowFailureCodes);
 export type WorkflowFailureCode = z.output<typeof workflowFailureCodeSchema>;
@@ -56,6 +57,7 @@ export type FailureWords = {
 function nameDestination(step: FailedStep | undefined) {
   switch (step?.type) {
     case 'send_to_hubspot':
+    case 'if_else':
       return 'HubSpot';
     case 'post_to_slack':
       return 'Slack';
@@ -113,6 +115,12 @@ function listWords({ detail, step, listName = 'The list' }: WorkflowFailure): Wo
       short: `${name} signed out`,
       heading: `${name} signed you out`,
       text: 'Sign in again, then send these leads again.',
+      action: { kind: 'sign_in', label: `Sign in to ${name} again` },
+    },
+    needs_sign_in: {
+      short: `${name} needs a new sign-in`,
+      heading: `Swiftwing may not look for companies in ${name} yet`,
+      text: 'Ask an admin to sign in once more, then send these leads again.',
       action: { kind: 'sign_in', label: `Sign in to ${name} again` },
     },
     not_connected: {

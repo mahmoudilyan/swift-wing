@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { findNextTime, listSteps } from '@swift-wing/shared';
+import { asksHubspot, findNextTime, listSteps } from '@swift-wing/shared';
 import type { WorkflowDefinition, WorkflowProblem, WorkflowStep } from '@swift-wing/shared';
 import { and, asc, eq, inArray, isNull, notExists, notInArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
@@ -55,6 +55,8 @@ function listStepUses(step: WorkflowStep): Use[] {
       return step.sheetId === null ? [] : [{ resource: 'list', resourceId: step.sheetId }];
     case 'send_to_hubspot':
       return [{ resource: 'hubspot', resourceId: '' }];
+    case 'if_else':
+      return asksHubspot(step) ? [{ resource: 'hubspot', resourceId: '' }] : [];
     case 'post_to_slack':
       return [{ resource: 'slack', resourceId: '' }];
     default:

@@ -14,7 +14,7 @@ import {
 } from './read-contacts.ts';
 import { readDomainCountry } from './read-domain-country.ts';
 import { readPhoneNumber } from './read-phone-number.ts';
-import { allowsHome } from './read-robots.ts';
+import { allowsPath } from './read-robots.ts';
 import { readVisibleText } from './read-visible-text.ts';
 
 type Shop = {
@@ -307,7 +307,22 @@ test.each([
   ['User-agent: GPTBot\nUser-agent: SwiftwingBot\nDisallow: / # no', false],
   ['User-agent: *\nDisallow: /\n\nUser-agent: swiftwingbot\nAllow: /', true],
 ])('follows the robots file %j', (text, isAllowed) => {
-  expect(allowsHome({ status: 200, text })).toBe(isAllowed);
+  expect(allowsPath({ status: 200, text }, '/')).toBe(isAllowed);
+});
+
+test.each([
+  ['Disallow: /careers', '/careers/buyer', false],
+  ['Disallow: /careers$', '/careers/buyer', true],
+  ['Disallow: /careers$', '/careers', false],
+  ['Disallow: /*/jobs', '/ar/jobs?page=2', false],
+  ['Disallow: /*.php$', '/jobs/view.php?id=1', true],
+  ['Disallow: /*.php$', '/jobs/view.php', false],
+  ['Disallow: /*?', '/careers?team=sales', false],
+  ['Disallow: /\nAllow: /careers', '/careers/buyer', true],
+  ['Disallow: /blog', '/careers', true],
+])('follows the rule %j for %s', (rules, path, isAllowed) => {
+  const text = `User-agent: *\n${rules}`;
+  expect(allowsPath({ status: 200, text }, path)).toBe(isAllowed);
 });
 
 test.each([

@@ -14,9 +14,21 @@ export type {
   HubspotContact,
   HubspotContactResult,
   HubspotDestination,
+  HubspotQuestion,
+  HubspotRecord,
+  HubspotRecords,
   SlackDestination,
   SlackPostResult,
 } from './destination.ts';
+export type {
+  CalendlyAccount,
+  CalendlyMeeting,
+  CalendlyReads,
+} from './calendly/calendly-account.ts';
+export { createCalendly } from './calendly/create-calendly.ts';
+export { readCalendlyMessage } from './calendly/read-meetings.ts';
+export type { CalendlyMessage } from './calendly/read-meetings.ts';
+export { isCalendlySignature } from './calendly/verify-signature.ts';
 export type { ConnectedPlace, OAuthClient, SignedInPerson, Tokens } from './oauth-client.ts';
 export { PlatformError, isSignedOut } from './platform-error.ts';
 export type {
@@ -28,6 +40,7 @@ export type {
 export type { PlatformDependencies, PlatformReport } from './http.ts';
 export { listPlatformsSetUp, readConnectionSettings } from './platform-settings.ts';
 export type {
+  CalendlySettings,
   ConnectionSettings,
   GoogleAdsSettings,
   HubspotSettings,
@@ -87,6 +100,8 @@ export type { WebhookRequest, WebhookResult } from './webhook/post-webhook.ts';
 export type { FindAddresses } from './safe-address.ts';
 export { fetchPage, readUserAgent } from './website/fetch-page.ts';
 export type { Page, PageAnswer, PageRequest } from './website/fetch-page.ts';
+export { createCareersReader } from './website/create-careers-reader.ts';
+export { findJobs } from './website/find-jobs.ts';
 export { createSiteCheck } from './website/create-site-check.ts';
 export type { SiteCheckOptions } from './website/create-site-check.ts';
 export {

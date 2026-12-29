@@ -32,7 +32,15 @@ export phoneWorkflows = frame {
     height: 724px,
     layout: {stack: {direction: .column}},
     overflow: .scroll,
-    children: [route, freshAds, callList, weekly, tidy],
+    children: [
+      route,
+      pricingVisits,
+      plantLeads,
+      freshAds,
+      callList,
+      weekly,
+      tidy
+    ],
 
     route = frame : phones.phoneRow {
       rowWords {
@@ -134,4 +142,41 @@ export phoneWorkflows = frame {
   }
 
   places = frame : phones.workflowsPhoneTabs {}
+
+  pricingVisits = frame : phones.phoneRow {
+    rowWords {
+      @with-variant(badges.runningBadge)
+      rowState {
+        badgeLabel {
+          contents: "Running, 2 people"
+        }
+      }
+
+      rowNote {
+        contents: "Signal: Pricing page, twice in a week"
+      }
+
+      rowTitle {
+        contents: "Follow up on pricing visits"
+      }
+    }
+  }
+
+  plantLeads = frame : phones.phoneRow {
+    rowWords {
+      rowState {
+        badgeLabel {
+          contents: "Finished, 08:00 today"
+        }
+      }
+
+      rowNote {
+        contents: "Signal: Hires for automation"
+      }
+
+      rowTitle {
+        contents: "Reach new plant leads"
+      }
+    }
+  }
 }

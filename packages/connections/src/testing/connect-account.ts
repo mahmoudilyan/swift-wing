@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { claimSignIn, createSignIn, saveConnection } from '@swift-wing/database';
 import type { Database } from '@swift-wing/database';
+import { isAdPlatform } from '@swift-wing/shared';
 import type { ConnectionAccess } from '../connection-access.ts';
 import type { PlatformName } from '../platform-error.ts';
 import { buildRedirectUrl, finishSignIn, signInExpiresAfterMs, startSignIn } from '../sign-in.ts';
@@ -16,7 +17,7 @@ async function readFirstPlace(
     platform: PlatformName;
   },
 ) {
-  if (platform === 'hubspot' || platform === 'slack') {
+  if (!isAdPlatform(platform)) {
     const place = await access.platforms[platform]?.readPlace({ accessToken });
     return place && { ...place, currency: undefined, loginAccountId: undefined };
   }
@@ -71,8 +72,9 @@ export async function connectAccount({
     account: { ...place, ...account },
     person,
     connectedBy: owner.userId,
+    mayReplace: true,
     seal: (recordId) => access.sealTokens(tokens, { workspaceId, recordId }),
   });
-  if (saved === undefined) throw new Error('The connection was not saved');
+  if (saved.status !== 'saved') throw new Error(`The connection was not saved: ${saved.status}`);
   return saved.connectionId;
 }

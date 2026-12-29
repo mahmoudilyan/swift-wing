@@ -1,6 +1,6 @@
 import { collectPath, maximumCollectBytes, visitorAddressesHeader } from '@swift-wing/shared';
 import { forwardToApi } from '../call-api.server.ts';
-import { readLimitedText } from '../site-script/read-limited-text.server.ts';
+import { readLimitedBytes } from '../site-script/read-limited-bytes.server.ts';
 import type { Route } from './+types/collect';
 
 const longestHeader = 2000;
@@ -33,7 +33,7 @@ export const loader = answer;
 
 export async function action({ request }: Route.ActionArgs) {
   try {
-    const body = await readLimitedText(request, maximumCollectBytes);
+    const body = await readLimitedBytes(request, maximumCollectBytes);
     if (request.method === 'POST' && body !== undefined) {
       await forwardToApi(collectPath, { method: 'POST', body, headers: pickHeaders(request) });
     }

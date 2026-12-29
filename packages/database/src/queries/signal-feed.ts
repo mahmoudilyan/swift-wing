@@ -28,6 +28,10 @@ function matchSearch(search: string) {
     : or(
         sql`${signalHits.companyName} ilike ${text}`,
         sql`${signalHits.companyDomain} ilike ${text}`,
+        and(
+          isNull(signalHits.companyDomain),
+          sql`concat_ws(' ', ${signalHits.personName}, ${signalHits.personEmail}) ilike ${text}`,
+        ),
       );
 }
 
@@ -108,7 +112,7 @@ export function describeFoundHit(
   return {
     ...{ id, signal, facts, isNew },
     happenedAt: happenedAt.toISOString(),
-    company: { name: companyName, domain: companyDomain },
+    company: companyDomain === null ? null : { name: companyName, domain: companyDomain },
     person:
       personName === null && personEmail === null ? null : { name: personName, email: personEmail },
     source: hit.source,
@@ -141,6 +145,9 @@ async function countChoices(
     form: sum('form'),
     link: sum('link'),
     website_check: sum('website_check'),
+    job_post: sum('job_post'),
+    news: sum('news'),
+    calendly: sum('calendly'),
     running: sum('running'),
     done: sum('done'),
     failed: sum('failed'),

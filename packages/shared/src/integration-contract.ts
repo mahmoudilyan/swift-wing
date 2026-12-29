@@ -33,6 +33,7 @@ export const integrationSiteSchema = z.object({
 export type IntegrationSite = z.output<typeof integrationSiteSchema>;
 
 export const integrationsSchema = z.object({
+  isAdmin: z.boolean(),
   sites: z.array(integrationSiteSchema),
   uses: z.array(integrationUseSchema),
   activity: z.array(integrationActivitySchema),

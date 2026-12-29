@@ -1,0 +1,27 @@
+import "design/tokens/colors.elyx" as colors
+import "design/screens/signals.elyx" as signalScreens
+import "design/blocks/signal-panels.elyx" as panels
+
+// Opens from any line of the signals page, over its last column.
+export signalEvent = frame : signalScreens.signals {
+  doc: "A signal, opened. The panel covers What Swiftwing did, because it tells the same in full: each step, who was left out and why, and what it cost. Wrong company gives the credit back and teaches Swiftwing for next time.",
+  left: 0px,
+  top: 0px,
+  overrides: [insert(story, after = signalScreens.signals.main)],
+
+  main {
+    signalTable {
+      osprey {
+        fill[0].color: colors.state.selected
+      }
+    }
+  }
+
+  story = frame : panels.eventPanel {
+    left: 1100px,
+    top: 108px,
+    ignore-stack: .true,
+    border[1].color: colors.color.rule-soft,
+    border[1].sides: .top
+  }
+}

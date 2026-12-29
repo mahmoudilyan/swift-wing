@@ -155,6 +155,7 @@ test('warns once when fewer than 1,000 credits are left', async () => {
     await settleSearchCredits(transaction, {
       workspaceId,
       month,
+      kind: 'people',
       releasedMicros: 1_060_000,
       spentMicros: 1_060_000,
     });

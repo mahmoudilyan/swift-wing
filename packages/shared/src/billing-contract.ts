@@ -53,6 +53,8 @@ export const billingSchema = z.object({
     used: count,
     lookups: count,
     search: count,
+    companies: count,
+    signals: count,
     boughtLeft: count,
     free: count.nullable(),
     next: count.nullable(),

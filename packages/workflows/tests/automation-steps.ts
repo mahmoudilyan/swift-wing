@@ -55,6 +55,21 @@ export const make = {
     audienceId,
     removeWhenLeft: true,
   }),
+  ifInHubspot: (yes: WorkflowStep[], no: WorkflowStep[] = []): IfElseStep => ({
+    id: randomUUID(),
+    type: 'if_else',
+    join: 'and',
+    rules: [
+      {
+        id: randomUUID(),
+        field: { kind: 'hubspot' },
+        operator: 'is',
+        value: { kind: 'state', state: 'known' },
+      },
+    ],
+    yes,
+    no,
+  }),
   ifEmailVerified: (yes: WorkflowStep[], no: WorkflowStep[] = []): IfElseStep => ({
     id: randomUUID(),
     type: 'if_else',

@@ -32,11 +32,34 @@ function readGroups(text: string) {
   return groups;
 }
 
-function coversHome(pattern: string) {
-  return pattern !== '' && ['', '/', '$', '/$'].includes(pattern.replaceAll('*', ''));
+function findParts(text: string, parts: readonly string[]) {
+  let from = 0;
+  for (const part of parts) {
+    const found = text.indexOf(part, from);
+    if (found === -1) {
+      return undefined;
+    }
+    from = found + part.length;
+  }
+  return from;
 }
 
-export function allowsHome({ status, text }: Pick<Page, 'status' | 'text'>) {
+function covers(pattern: string, path: string) {
+  const isWhole = pattern.endsWith('$');
+  const [start = '', ...parts] = (isWhole ? pattern.slice(0, -1) : pattern).split('*');
+  if (pattern === '' || !path.startsWith(start)) {
+    return false;
+  }
+  const rest = path.slice(start.length);
+  const last = isWhole ? parts.pop() : '';
+  if (last === undefined) {
+    return rest === '';
+  }
+  const from = findParts(rest, parts);
+  return from !== undefined && rest.length - last.length >= from && rest.endsWith(last);
+}
+
+export function allowsPath({ status, text }: Pick<Page, 'status' | 'text'>, path: string) {
   if (status < 200 || status >= 300) {
     return status >= 400 && status < 500 && status !== 429;
   }
@@ -45,7 +68,7 @@ export function allowsHome({ status, text }: Pick<Page, 'status' | 'text'>) {
   const chosen = own.length > 0 ? own : groups.filter(({ agents }) => agents.includes('*'));
   const [strongest] = chosen
     .flatMap(({ rules }) => rules)
-    .filter(({ pattern }) => coversHome(pattern))
+    .filter(({ pattern }) => covers(pattern, path))
     .toSorted(
       (left, right) =>
         right.pattern.length - left.pattern.length ||

@@ -2,6 +2,7 @@ import "design/tokens/colors.elyx" as colors
 import "design/components/table-cell.elyx" as cells
 import "design/components/column-header.elyx" as headers
 import "design/components/status-cell.elyx" as statuses
+import "design/components/status-badge.elyx" as badges
 
 export listHeader = frame {
   left: 0px,
@@ -93,6 +94,7 @@ export listHeader = frame {
 }
 
 // One list of leads. Pressing it opens the list.
+@variants(hoverListRow, focusListRow, runningListRow, failedListRow)
 export listRow = frame {
   left: 0px,
   top: 80px,
@@ -152,6 +154,51 @@ export listRow = frame {
 
     cellValue {
       contents: "184"
+    }
+  }
+}
+
+// The pointer is over it.
+export hoverListRow = frame : listRow {
+  left: 0px,
+  top: 136px,
+  fill[0].color: colors.state.hover
+}
+
+// Reached with the keyboard. Enter opens it.
+export focusListRow = frame : listRow {
+  left: 0px,
+  top: 192px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}
+
+// A run is going on it.
+export runningListRow = frame : listRow {
+  left: 0px,
+  top: 248px,
+
+  lastRun {
+    @with-variant(badges.runningBadge)
+    cellState {
+      badgeLabel {
+        contents: "Running, 13 of 120"
+      }
+    }
+  }
+}
+
+// Its last run broke off.
+export failedListRow = frame : listRow {
+  left: 0px,
+  top: 304px,
+
+  lastRun {
+    @with-variant(badges.failedBadge)
+    cellState {
+      badgeLabel {
+        contents: "15 leads failed"
+      }
     }
   }
 }

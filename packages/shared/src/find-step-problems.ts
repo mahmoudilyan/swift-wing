@@ -1,8 +1,10 @@
+import { asksHubspot, isAboutHubspot } from './hubspot-records.ts';
 import { platformLabels } from './workflow-context.ts';
 import type { AccountState, Platform, WorkflowContext } from './workflow-context.ts';
 import type {
-  FieldReference,
+  IfElseStep,
   LeafStep,
+  WorkflowRuleField,
   WorkflowDefinition,
   WorkflowRule,
   WorkflowStep,
@@ -56,7 +58,7 @@ export function findStartList({ definition, context }: Pick<Situation, 'definiti
 
 function findReferenceProblem(
   field: string,
-  reference: FieldReference | null | undefined,
+  reference: WorkflowRuleField | null | undefined,
   situation: Situation,
 ) {
   const { start } = situation.definition;
@@ -104,7 +106,24 @@ function hasNoValue({ value }: WorkflowRule) {
   );
 }
 
-function hasWrongValue({ field, operator, value }: WorkflowRule) {
+function hasWrongState({ field }: WorkflowRule, state: string) {
+  const isWorkEmail = field.kind === 'field' && field.field === 'work_email';
+  return state === 'known' || (state !== 'empty' && !isWorkEmail);
+}
+
+function isAboutEquality({ operator }: WorkflowRule) {
+  return operator === 'is' || operator === 'is_not';
+}
+
+function asksForOther({ value }: WorkflowRule) {
+  return value.kind !== 'state' || value.state !== 'known';
+}
+
+function hasWrongValue(rule: WorkflowRule) {
+  const { operator, value } = rule;
+  if (isAboutHubspot(rule)) {
+    return !isAboutEquality(rule) || asksForOther(rule);
+  }
   const comparesSize = operator === 'is_over' || operator === 'is_under';
   if (comparesSize || value.kind === 'number') {
     return !comparesSize || value.kind !== 'number';
@@ -112,9 +131,7 @@ function hasWrongValue({ field, operator, value }: WorkflowRule) {
   if (value.kind === 'text') {
     return false;
   }
-  const isWorkEmail = field.kind === 'field' && field.field === 'work_email';
-  const isAboutEquality = operator === 'is' || operator === 'is_not';
-  return !isAboutEquality || (value.state !== 'empty' && !isWorkEmail);
+  return !isAboutEquality(rule) || hasWrongState(rule, value.state);
 }
 
 function findRuleProblems(rule: WorkflowRule, situation: Situation) {
@@ -125,6 +142,30 @@ function findRuleProblems(rule: WorkflowRule, situation: Situation) {
       ? [save(field, 'Choose a value')]
       : when(hasWrongValue(rule), save(field, 'Choose another value'))),
   ];
+}
+
+function findHubspotReadProblem(step: WorkflowStep, { accounts }: WorkflowContext) {
+  const { readsCompanies, state } = accounts.hubspot;
+  if (!asksHubspot(step)) {
+    return [];
+  }
+  return [
+    ...findAccountProblem('hubspot', state),
+    ...when(state === 'connected' && !readsCompanies, {
+      field: 'account',
+      blocks: 'use',
+      message: 'An admin has to sign in to HubSpot once more',
+    }),
+  ];
+}
+
+function findIfElseProblems(step: IfElseStep, situation: Situation) {
+  return step.rules.length === 0
+    ? [save('rules', 'Add a rule')]
+    : [
+        ...step.rules.flatMap((rule) => findRuleProblems(rule, situation)),
+        ...findHubspotReadProblem(step, situation.context),
+      ];
 }
 
 function readLocalTime(now: Date, timeZone: string) {
@@ -251,20 +292,25 @@ const sendingSteps: readonly WorkflowStep['type'][] = [
   'call_webhook',
 ];
 
-export function findSampleProblem({ type }: WorkflowStep, { isSample }: WorkflowContext) {
-  return when(isSample && sendingSteps.includes(type), {
-    field: 'account',
-    blocks: 'use',
-    message: "Sample data can't be sent anywhere",
-  });
+export function findSampleProblem(step: WorkflowStep, { isSample }: WorkflowContext) {
+  return [
+    ...when(isSample && sendingSteps.includes(step.type), {
+      field: 'account',
+      blocks: 'use',
+      message: "Sample data can't be sent anywhere",
+    }),
+    ...when(isSample && asksHubspot(step), {
+      field: 'account',
+      blocks: 'use',
+      message: "Sample data can't be looked up in HubSpot",
+    }),
+  ];
 }
 
 export function findStepProblems(step: WorkflowStep, situation: Situation): Finding[] {
   switch (step.type) {
     case 'if_else':
-      return step.rules.length === 0
-        ? [save('rules', 'Add a rule')]
-        : step.rules.flatMap((rule) => findRuleProblems(rule, situation));
+      return findIfElseProblems(step, situation);
     case 'find':
       return findLookupProblems(step, situation);
     case 'wait':

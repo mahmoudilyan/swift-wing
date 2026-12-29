@@ -1,11 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { companySearchId } from '../treg/company-search.ts';
+import { jobSearchId } from '../treg/job-posts.ts';
 import { answer, refuse, refuseParameters } from './answers.ts';
 import type { ProviderAnswer, ScriptedAnswer } from './answers.ts';
-import { acceptsRequest, isSampleEndpointId, readSamplePrice } from './endpoints.ts';
+import {
+  acceptsRequest,
+  isFundingSourceId,
+  isSampleEndpointId,
+  isSignalSourceId,
+  readSamplePrice,
+} from './endpoints.ts';
 import type { Parameters, SampleEndpointId } from './endpoints.ts';
 import { answerCompanySearch, readCompanySearchPrice } from './handle-company-search.ts';
+import { answerFunding } from './handle-funding.ts';
+import { answerJobs, readJobSearchPrice } from './handle-jobs.ts';
 import { answerCompany, answerEmailCheck, answerPerson } from './handle-lookup.ts';
 import { answerSearch } from './handle-search.ts';
 import { createIdempotencyStore } from './idempotency.ts';
@@ -29,6 +38,7 @@ export type FakeTreg = {
   handle: (request: Request) => Promise<Response>;
   calls: readonly FakeTregCall[];
   script: (endpointId: string, answers: readonly ScriptedAnswer[]) => void;
+  interrupt: (answer: ScriptedAnswer | null) => void;
 };
 
 type Call = {
@@ -83,6 +93,12 @@ function answerNormally(
   isAlwaysMissed: boolean,
   now: Date,
 ): ProviderAnswer | null {
+  if (isSignalSourceId(endpointId)) {
+    return answerJobs(endpointId, parameters);
+  }
+  if (isFundingSourceId(endpointId)) {
+    return answerFunding(endpointId, parameters, now);
+  }
   switch (endpointId) {
     case companySearchId:
       return answerCompanySearch(parameters, now);
@@ -100,6 +116,13 @@ function answerNormally(
   }
 }
 
+function readHighestPrice(endpointId: SampleEndpointId, parameters: Parameters) {
+  if (endpointId === companySearchId) {
+    return readCompanySearchPrice(parameters);
+  }
+  return endpointId === jobSearchId ? readJobSearchPrice(parameters) : readSamplePrice(endpointId);
+}
+
 export function createFakeTreg({
   delayMs = 0,
   now = () => new Date(),
@@ -112,6 +135,7 @@ export function createFakeTreg({
   const store = createIdempotencyStore(now);
   const findSpecialBehaviour = createSpecialDomains();
   let searchTimes: number[] = [];
+  let interruption: ScriptedAnswer | null = null;
 
   function countCall({ endpointId, key, workspaceId }: Call, costMicros: number) {
     calls.push({ endpointId, key, workspaceId, costMicros });
@@ -151,7 +175,7 @@ export function createFakeTreg({
   }
 
   function chooseBehaviour({ endpointId, fingerprint, key, parameters }: Call) {
-    const scripted = scripts.get(endpointId)?.shift();
+    const scripted = interruption ?? scripts.get(endpointId)?.shift();
     if (scripted !== undefined) {
       return scripted;
     }
@@ -227,10 +251,7 @@ export function createFakeTreg({
       return refuseParameters();
     }
     const maximum = headers.get('X-Treg-Route-Max-Cost');
-    const price =
-      endpointId === companySearchId
-        ? readCompanySearchPrice(parameters)
-        : readSamplePrice(endpointId);
+    const price = readHighestPrice(endpointId, parameters);
     if (maximum !== null && price > Math.round(Number(maximum) * 1e6)) {
       return refuse({ status: 402, code: 'route_max_cost' });
     }
@@ -280,6 +301,9 @@ export function createFakeTreg({
 
   return {
     calls,
+    interrupt: (answer) => {
+      interruption = answer;
+    },
     script: (endpointId, answers) => {
       if (!isSampleEndpointId(endpointId)) {
         throw new Error(`${endpointId} is not an endpoint of the sample source.`);

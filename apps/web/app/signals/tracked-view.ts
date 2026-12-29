@@ -44,6 +44,13 @@ const troubles: readonly TrackedSignal['check']['state'][] = [
   'list_deleted',
   'failing',
   'silent',
+  'limit_reached',
+  'no_credits',
+  'account_missing',
+  'account_signed_out',
+  'account_refused',
+  'hubspot_not_ready',
+  'hubspot_silent',
 ];
 
 export function matchesTrackedFilter(signal: TrackedSignal, filter: TrackedFilter) {

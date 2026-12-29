@@ -4,7 +4,7 @@ import "design/components/type.elyx" as styles
 import "design/assets/icons/cross.svg" as crossIcon
 
 // A value picked in a rule. The cross takes it out again.
-@variants(plainChip)
+@variants(plainChip, hoverChip, focusChip, errorChip)
 export chip = frame {
   left: 0px,
   top: 0px,
@@ -36,5 +36,36 @@ export plainChip = frame : chip {
 
   chipCross {
     display: .none
+  }
+}
+
+// The pointer is over its cross.
+export hoverChip = frame : chip {
+  left: 0px,
+  top: 48px,
+  fill[0].color: colors.color.sky-line,
+
+  chipCross {
+    fill[0].color: colors.color.ink
+  }
+}
+
+// Reached with the keyboard. Backspace takes it out.
+export focusChip = frame : chip {
+  left: 160px,
+  top: 48px,
+  border[0].color: colors.state.focus,
+  border[0].width: 2px
+}
+
+// A value that can't be used as it is typed.
+export errorChip = frame : chip {
+  left: 320px,
+  top: 48px,
+  border[0].color: colors.status.failed,
+  fill[0].color: colors.color.paper,
+
+  chipLabel {
+    contents: "kestrelrobotics.com/pricing"
   }
 }

@@ -13,10 +13,10 @@ export {
   describeBilling,
   describeBillingNotSetUp,
   describeSummary,
-  describeUsage,
   findNextCredits,
 } from './describe-billing.ts';
 export type { BillingRequest } from './describe-billing.ts';
+export { describeUsage } from './describe-usage.ts';
 export { endPlanNow, endPlanWithWorkspace, restorePlanWithWorkspace } from './end-plan.ts';
 export { createCatalog } from './load-catalog.ts';
 export type { Catalog, CatalogPlan, ReadCatalog } from './load-catalog.ts';

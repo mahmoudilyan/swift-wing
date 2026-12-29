@@ -10,6 +10,28 @@ const page = {
   withinDays: 7,
 } as const;
 
+const job = {
+  kind: 'job_posted',
+  title: 'Plant Manager',
+  place: 'Riyadh',
+  link: 'https://jobs.example/1',
+  publishedOn: '2026-12-28',
+} as const;
+const round = {
+  kind: 'funding_raised',
+  round: 'Series B',
+  amount: 40_000_000,
+  announcedOn: '2026-12-20',
+  investors: [],
+  link: null,
+} satisfies SignalFacts;
+const meeting = {
+  kind: 'meeting',
+  change: 'booked',
+  meetingType: 'Intro call',
+  startsAt: '2026-12-29T09:00:00.000Z',
+} as const;
+
 test.each<[SignalFacts, string]>([
   [page, 'Viewed /pricing'],
   [{ ...page, title: 'Pricing | Acme', times: 3 }, 'Viewed Pricing, 3 times in 7 days'],
@@ -21,6 +43,16 @@ test.each<[SignalFacts, string]>([
   [{ kind: 'form_sent', path: '/contact' }, 'Sent a form on /contact'],
   [{ kind: 'technology_changed', technology: 'salla', change: 'started' }, 'Started using Salla'],
   [{ kind: 'technology_changed', technology: 'gone', change: 'stopped' }, 'Stopped using gone'],
+  [job, 'Posted a job, Plant Manager in Riyadh'],
+  [{ ...job, place: 'Remote' }, 'Posted a job, Plant Manager, remote'],
+  [{ ...job, place: '', title: 'مدير مصنع' }, 'Posted a job, \u2068مدير مصنع\u2069'],
+  [round, 'Raised $40 million, Series B'],
+  [{ ...round, amount: 1_250_000 }, 'Raised $1.3 million, Series B'],
+  [{ ...round, amount: null }, 'Raised money, Series B'],
+  [{ ...round, round: '' }, 'Raised $40 million'],
+  [meeting, 'Booked a meeting, Intro call'],
+  [{ ...meeting, change: 'cancelled' }, 'Cancelled a meeting, Intro call'],
+  [{ ...meeting, meetingType: '' }, 'Booked a meeting'],
 ])('says what happened in %j', (facts, words) => {
   expect(describeHit(facts)).toBe(words);
 });
@@ -63,6 +95,10 @@ test.each<[SignalOutcome, string]>([
   [{ state: 'held', reason: 'own_company' }, 'Held back, your own company'],
   [{ state: 'held', reason: 'left_out' }, 'Held back, in a list you leave out'],
   [{ state: 'held', reason: 'list_full' }, 'Held back, the list is full'],
+  [{ state: 'held', reason: 'monthly_limit' }, 'Held back, credit limit of the month reached'],
+  [{ state: 'held', reason: 'no_credits' }, 'Held back, no credits left'],
+  [{ state: 'held', reason: 'customer' }, 'Held back, already a customer'],
+  [{ state: 'held', reason: 'waiting_for_hubspot' }, 'Waiting for an answer from HubSpot'],
   [{ state: 'watching' }, 'Nothing, only watching'],
   [{ state: 'wrong' }, 'Marked as wrong'],
 ])('says what came of %j', (outcome, words) => {
@@ -86,6 +122,12 @@ const tools = {
   technologies: ['salla', 'zid'],
   change: 'started',
 } satisfies SignalSettings;
+const jobs = {
+  kind: 'job_posted',
+  sheetId: 'list',
+  words: ['Buyer', 'Plant Manager'],
+  lookIn: 'title',
+} satisfies SignalSettings;
 
 test.each<[SignalSettings, string]>([
   [visits, 'acme.example, pages with /pricing in the address, twice in 7 days'],
@@ -100,6 +142,16 @@ test.each<[SignalSettings, string]>([
     { ...tools, technologies: ['zid'], change: 'any', sheetId: 'other' },
     'A deleted list, Zid started or stopped',
   ],
+  [jobs, 'Stores, jobs with Buyer or Plant Manager in the title'],
+  [{ ...jobs, words: ['robot'], lookIn: 'post' }, 'Stores, jobs with robot anywhere in the post'],
+  [{ kind: 'funding_raised', sheetId: 'list', amountFrom: null }, 'Stores, any round'],
+  [
+    { kind: 'funding_raised', sheetId: 'other', amountFrom: 5_000_000 },
+    'A deleted list, rounds from $5 million',
+  ],
+  [{ kind: 'meeting', change: 'booked' }, 'Calendly, booked meetings'],
+  [{ kind: 'meeting', change: 'cancelled' }, 'Calendly, cancelled meetings'],
+  [{ kind: 'meeting', change: 'any' }, 'Calendly, booked or cancelled meetings'],
 ])('says what %j watches', (settings, words) => {
   expect(describeWatch(settings, names)).toBe(words);
 });

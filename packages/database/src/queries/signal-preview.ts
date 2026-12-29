@@ -89,17 +89,27 @@ async function listChanges(database: Reader, sheetId: string, since: Date): Prom
   return { companies: [], changes, seen };
 }
 
+const nothingFound: Found = {
+  companies: [],
+  changes: [],
+  seen: { visits: 0, companies: 0, checked: 0 },
+};
+
 async function findPast(database: Reader, { at, signal, workspaceId }: Request) {
   const { settings } = signal;
   const since = new Date(at.getTime() - signalPreviewDays * dayMs);
-  if (settings.kind !== 'technology_changed') {
+  if ('siteId' in settings) {
     return (await ownsSite(database, workspaceId, settings.siteId))
       ? listVisits(database, settings.siteId, since)
       : 'site_missing';
   }
-  return (await ownsList(database, workspaceId, settings.sheetId))
-    ? listChanges(database, settings.sheetId, since)
-    : 'list_missing';
+  const sheetId = 'sheetId' in settings ? settings.sheetId : signal.sheetId;
+  if (!(await ownsList(database, workspaceId, sheetId))) {
+    return 'list_missing';
+  }
+  return settings.kind === 'technology_changed'
+    ? listChanges(database, sheetId, since)
+    : nothingFound;
 }
 
 function listPeople({ events }: NamedCompany): SignalPerson[] {

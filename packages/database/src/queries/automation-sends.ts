@@ -1,23 +1,17 @@
-import { findStep } from '@swift-wing/shared';
 import type { Platform, SignalFacts, WorkflowStep } from '@swift-wing/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
-import {
-  signalHits,
-  trackedSignals,
-  workflowBatches,
-  workflows,
-  workflowSends,
-  workflowStepResults,
-  workflowVersions,
-} from '../schema/index.ts';
+import { signalHits, trackedSignals, workflowBatches, workflowSends } from '../schema/index.ts';
 import type { sendStatus } from '../schema/index.ts';
 import type { WorkflowLead } from './automation-leads.ts';
+import { lockResult } from './automation-open-result.ts';
+import type { LockedResult } from './automation-open-result.ts';
+import { claimQuestion } from './automation-questions.ts';
+import type { HubspotAsk } from './automation-questions.ts';
 import {
   closeStep,
   findAccountFailure,
   findHeldBack,
-  lockEnrollment,
   readEnrolledLead,
 } from './automation-steps.ts';
 import type { Verdict } from './automation-steps.ts';
@@ -52,6 +46,8 @@ export type ClaimedStep = {
   lead: WorkflowLead;
   signal: StepSignal | null;
 };
+
+type ClaimedWork = ClaimedStep | HubspotAsk | { kind: 'done' };
 
 export const sent: Verdict = { kind: 'pass', outcome: 'sent' };
 const maybePosted: Verdict = { kind: 'fail', code: 'maybe_posted' };
@@ -115,34 +111,6 @@ export async function wasInterrupted(
   return open !== undefined;
 }
 
-async function lockResult(transaction: Transaction, stepResultId: string) {
-  const [owner] = await transaction
-    .select({ enrollmentId: workflowStepResults.enrollmentId })
-    .from(workflowStepResults)
-    .where(eq(workflowStepResults.id, stepResultId));
-  const enrollment = owner && (await lockEnrollment(transaction, owner.enrollmentId));
-  if (enrollment?.status !== 'active') {
-    return undefined;
-  }
-  const [result] = await transaction
-    .select()
-    .from(workflowStepResults)
-    .where(eq(workflowStepResults.id, stepResultId))
-    .for('no key update');
-  const [version] = await transaction
-    .select({ definition: workflowVersions.definition, name: workflows.name })
-    .from(workflowVersions)
-    .innerJoin(workflows, eq(workflows.id, workflowVersions.workflowId))
-    .where(eq(workflowVersions.id, enrollment.versionId));
-  if (result?.status !== 'open' || version === undefined) {
-    return undefined;
-  }
-  const step = findStep(version.definition, result.stepId);
-  return step === undefined ? undefined : { ...version, enrollment, result, step };
-}
-
-type LockedResult = NonNullable<Awaited<ReturnType<typeof lockResult>>>;
-
 async function findVerdictBefore(
   transaction: Transaction,
   { enrollment: { workspaceId }, step }: Pick<LockedResult, 'enrollment' | 'step'>,
@@ -186,18 +154,19 @@ async function findSignal(transaction: Transaction, batchId: string): Promise<St
 export function claimSend(
   database: Database,
   { stepResultId, ...options }: SendOptions & { stepResultId: string },
-): Promise<ClaimedStep | { kind: 'done' }> {
-  return database.transaction(async (transaction): Promise<ClaimedStep | { kind: 'done' }> => {
+): Promise<ClaimedWork> {
+  return database.transaction(async (transaction): Promise<ClaimedWork> => {
     const locked = await lockResult(transaction, stepResultId);
-    if (locked === undefined || !isSendingStep(locked.step)) {
+    const read =
+      locked && (await readEnrolledLead(transaction, locked.enrollment, locked.definition));
+    if (locked === undefined || read === undefined) {
       return { kind: 'done' };
     }
     const { definition, enrollment, name, result, step } = locked;
-    const read = await readEnrolledLead(transaction, enrollment, definition);
-    if (read === undefined) {
-      return { kind: 'done' };
-    }
     const { found, lead } = read;
+    if (!isSendingStep(step)) {
+      return claimQuestion(transaction, { locked, lead, options });
+    }
     const send = { stepResultId, attempt: result.attempt };
     const canRepeat = step.type !== 'post_to_slack';
     const mayBePosted = !canRepeat && (await wasInterrupted(transaction, send));

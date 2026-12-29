@@ -1,4 +1,5 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import { clerk } from '@clerk/testing/playwright';
+import type { Locator, Page } from '@playwright/test';
 import { signedInState } from '../signed-in-state.ts';
 import { findWcagViolations } from '../wcag-violations.ts';
 import { setSignIn } from './ads-api.ts';
@@ -19,9 +20,14 @@ function findDisconnect(page: Page) {
   return page.getByRole('complementary').getByRole('button', { name: 'Disconnect' });
 }
 
-async function pressAndWaitForWindow(context: BrowserContext, press: () => Promise<void>) {
-  const opened = context.waitForEvent('page');
-  await press();
+async function pressOnceClerkLoaded(button: Locator) {
+  await clerk.loaded({ page: button.page() });
+  await button.click();
+}
+
+async function pressAndWaitForWindow(button: Locator) {
+  const opened = button.page().context().waitForEvent('page');
+  await pressOnceClerkLoaded(button);
   const popup = await opened;
   if (!popup.isClosed()) {
     await popup.waitForEvent('close');
@@ -29,7 +35,6 @@ async function pressAndWaitForWindow(context: BrowserContext, press: () => Promi
 }
 
 test('an ad platform is connected in its own window, then its account is chosen', async ({
-  context,
   page,
   openScenario,
 }) => {
@@ -37,7 +42,7 @@ test('an ad platform is connected in its own window, then its account is chosen'
   await openScenario({ accounts: [] });
   await page.goto('/ads');
 
-  await pressAndWaitForWindow(context, () => findPlatform(page, 'Connect LinkedIn').click());
+  await pressAndWaitForWindow(findPlatform(page, 'Connect LinkedIn'));
 
   const dialog = page.getByRole('dialog', { name: 'Choose a LinkedIn ad account' });
   await expect(dialog).toContainText('Signed in as Ines Falk');
@@ -61,12 +66,13 @@ for (const [platform, name] of [
   ['google_ads', 'Google Ads'],
   ['hubspot', 'HubSpot'],
   ['slack', 'Slack'],
+  ['calendly', 'Calendly'],
 ] satisfies [PlatformName, string][]) {
-  test(`${name} connects from the settings`, async ({ context, page, openScenario }) => {
+  test(`${name} connects from the settings`, async ({ page, openScenario }) => {
     await page.setViewportSize(wide);
     await openScenario({ accounts: [], hasLists: false });
     await page.goto(accounts);
-    await pressAndWaitForWindow(context, () => findPlatform(page, `Connect ${name}`).click());
+    await pressAndWaitForWindow(findPlatform(page, `Connect ${name}`));
     if (platform === 'meta' || platform === 'google_ads') {
       await page.getByRole('button', { name: 'Connect account' }).click();
     }
@@ -83,7 +89,7 @@ test('a phone and a page without a window sign in where they are', async ({
   await page.setViewportSize(phone);
   await openScenario({ accounts: [], hasLists: false });
   await page.goto(accounts);
-  await findPlatform(page, 'Connect Slack').click();
+  await pressOnceClerkLoaded(findPlatform(page, 'Connect Slack'));
   await expect(findConnected(page, 'Slack')).toBeVisible();
 
   await page.setViewportSize(wide);
@@ -91,7 +97,7 @@ test('a phone and a page without a window sign in where they are', async ({
     window.open = () => null;
   });
   await page.goto(accounts);
-  await findPlatform(page, 'Connect HubSpot').click();
+  await pressOnceClerkLoaded(findPlatform(page, 'Connect HubSpot'));
   await expect(findConnected(page, 'HubSpot')).toBeVisible();
   await expect(page).toHaveURL(accounts);
 });
@@ -114,7 +120,6 @@ test('without scripts the sign-in ends on the page it started from', async ({
 });
 
 test('cancelling at the platform says nothing, a missing permission says what to do', async ({
-  context,
   page,
   openScenario,
 }) => {
@@ -124,12 +129,12 @@ test('cancelling at the platform says nothing, a missing permission says what to
   const connect = findPlatform(page, 'Connect LinkedIn');
 
   await setSignIn({ platform: 'linkedin', outcome: 'cancelled' });
-  await pressAndWaitForWindow(context, () => connect.click());
+  await pressAndWaitForWindow(connect);
   await expect(connect).toBeEnabled();
   await expect(page.getByRole('alert')).toHaveCount(0);
 
   await setSignIn({ platform: 'linkedin', withheldScopes: ['rw_dmp_segments'] });
-  await pressAndWaitForWindow(context, () => connect.click());
+  await pressAndWaitForWindow(connect);
   await expect(page.getByRole('alert')).toContainText(
     "LinkedIn didn't give Swiftwing permission to manage audiences. Try again and allow everything it asks for.",
   );
@@ -149,7 +154,6 @@ test('a sign-in that has expired or was used says so', async ({ page, openScenar
 });
 
 test('a person without accounts can cancel or sign in as somebody else', async ({
-  context,
   page,
   openScenario,
 }) => {
@@ -157,7 +161,7 @@ test('a person without accounts can cancel or sign in as somebody else', async (
   await openScenario({ accounts: [], hasLists: false });
   await setSignIn({ platform: 'linkedin', linkedinAccounts: [] });
   await page.goto('/ads');
-  await pressAndWaitForWindow(context, () => findPlatform(page, 'Connect LinkedIn').click());
+  await pressAndWaitForWindow(findPlatform(page, 'Connect LinkedIn'));
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('This person has no LinkedIn ad accounts they can manage.');
 
@@ -170,9 +174,7 @@ test('a person without accounts can cancel or sign in as somebody else', async (
       state: index === 0 ? ('view_only' as const) : ('open' as const),
     })),
   });
-  await pressAndWaitForWindow(context, () =>
-    dialog.getByRole('button', { name: 'Use another person' }).click(),
-  );
+  await pressAndWaitForWindow(dialog.getByRole('button', { name: 'Use another person' }));
   await expect(dialog.getByRole('radio')).toHaveCount(8);
   await expect(dialog.getByRole('radio', { name: /Account 0/ })).toBeDisabled();
   await expect(dialog).toContainText('View only');
@@ -218,7 +220,6 @@ test('an account is disconnected after saying what stops', async ({ page, openSc
 });
 
 test('signing in again removes the notice and starts the audiences', async ({
-  context,
   page,
   openScenario,
 }) => {
@@ -227,9 +228,7 @@ test('signing in again removes the notice and starts the audiences', async ({
   await page.goto('/ads');
   await expect(page.getByText('Meta signed you out')).toHaveCount(1);
   await expect(page.getByText(/^2 audiences stopped updating on/)).toBeVisible();
-  await pressAndWaitForWindow(context, () =>
-    page.getByRole('button', { name: 'Sign in to Meta again' }).click(),
-  );
+  await pressAndWaitForWindow(page.getByRole('button', { name: 'Sign in to Meta again' }));
   await expect(page.getByText('Meta signed you out')).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createScriptAnswers } from './create-script-answers.server.ts';
-import { readLimitedText } from './read-limited-text.server.ts';
+import { readLimitedBytes } from './read-limited-bytes.server.ts';
 
 const publicKey = `sw_${'a1'.repeat(12)}`;
 const place = { appUrl: 'https://app.example', publicKey };
@@ -85,9 +85,9 @@ test('reads a body only up to its limit', async () => {
       body: new Blob(['x'.repeat(size)]).stream(),
       ...{ duplex: 'half' },
     });
-  expect(await readLimitedText(write('سلة'), 10)).toBe('سلة');
-  expect(await readLimitedText(write('a', { 'content-length': '11' }), 10)).toBeUndefined();
-  expect(await readLimitedText(write(null), 10)).toBeUndefined();
-  expect(await readLimitedText(stream(10), 10)).toBe('x'.repeat(10));
-  expect(await readLimitedText(stream(11), 10)).toBeUndefined();
+  expect(await readLimitedBytes(write('سلة'), 10)).toEqual(Buffer.from('سلة'));
+  expect(await readLimitedBytes(write('a', { 'content-length': '11' }), 10)).toBeUndefined();
+  expect(await readLimitedBytes(write(null), 10)).toBeUndefined();
+  expect(await readLimitedBytes(stream(10), 10)).toEqual(Buffer.from('x'.repeat(10)));
+  expect(await readLimitedBytes(stream(11), 10)).toBeUndefined();
 });

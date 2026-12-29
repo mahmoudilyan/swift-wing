@@ -12,7 +12,8 @@ import type { LeadTexts } from './read-lead-values.ts';
 
 export type SignalPerson = { name: string | null; email: string | null };
 export type SignalCompany = { domain: string; name: string };
-export type SignalLead = { company: SignalCompany; person: SignalPerson | null };
+export type SignalLead = { company: SignalCompany | null; person: SignalPerson | null };
+export type CompanyLead = SignalLead & { company: SignalCompany };
 export type ListedLead = { rowId: string; keys: LeadKey[]; company: string | null };
 
 type Place = { workspaceId: string; sheetId: string };
@@ -39,8 +40,8 @@ async function listCandidates(
   const email = person?.email ?? null;
   const emailKey = fieldKeys.get('work_email');
   const isMentioned = or(
-    mentions(fieldKeys.get('company_domain'), company.domain),
-    mentions(emailKey, `@${company.domain}`),
+    company === null ? undefined : mentions(fieldKeys.get('company_domain'), company.domain),
+    company === null ? undefined : mentions(emailKey, `@${company.domain}`),
     email === null ? undefined : mentions(emailKey, email.toLowerCase()),
   );
   if (isMentioned === undefined) {
@@ -57,24 +58,28 @@ async function listCandidates(
   });
 }
 
+function readCompanyName(company: SignalLead['company']) {
+  return company === null || company.name === '' ? null : company.name;
+}
+
 function toLeadValues({ company, person }: SignalLead): LeadValues {
   return {
     name: person?.name ?? null,
     work_email: person?.email ?? null,
-    company: company.name === '' ? null : company.name,
-    company_domain: company.domain,
+    company: readCompanyName(company),
+    company_domain: company?.domain ?? null,
   };
 }
 
 export function listSignalKeys(lead: SignalLead): LeadKey[] {
-  const { company } = lead;
-  return [...leadKeys(toLeadValues(lead)), ...leadKeys({ company_domain: company.domain })].filter(
+  const domain = lead.company?.domain ?? null;
+  return [...leadKeys(toLeadValues(lead)), ...leadKeys({ company_domain: domain })].filter(
     ({ kind, key }, index, keys) =>
       keys.findIndex((other) => other.kind === kind && other.key === key) === index,
   );
 }
 
-function isCompanyRow({ keys }: Candidate, domain: string) {
+function isCompanyRow({ keys }: Candidate, domain: string | undefined) {
   return keys.some(({ kind, key }) => kind === 'company_domain' && key === domain);
 }
 
@@ -86,7 +91,10 @@ function findPersonRow(candidates: readonly Candidate[], lead: SignalLead) {
   return rows.find(leadKeys(toLeadValues(lead)));
 }
 
-function worksAt({ texts }: Candidate, domain: string) {
+function worksAt({ texts }: Candidate, domain: string | undefined) {
+  if (domain === undefined) {
+    return false;
+  }
   const email = texts.work_email?.trim().toLowerCase() ?? '';
   return readDomain(texts.company_domain ?? '') === domain || email.endsWith(`@${domain}`);
 }
@@ -95,7 +103,7 @@ export async function findSignalLead(
   transaction: Transaction,
   { sheetId, lead, anyone }: { sheetId: string; lead: SignalLead; anyone: boolean },
 ): Promise<ListedLead | undefined> {
-  const { domain } = lead.company;
+  const domain = lead.company?.domain;
   const fieldKeys = readFieldKeys(await listColumns(transaction, sheetId));
   const candidates = await listCandidates(transaction, { sheetId, fieldKeys }, lead);
   const isPersonKnown = (lead.person?.email ?? null) !== null;
@@ -115,8 +123,11 @@ export async function addSignalLead(
   if ((await countRows(transaction, sheetId)) >= maximumListLeads) {
     return undefined;
   }
-  const values = { ...toLeadValues(lead), company: lead.company.name || lead.company.domain };
-  const fields = newLeadFields.filter((field) => (values[field] ?? '') !== '');
+  const { company } = lead;
+  const values = { ...toLeadValues(lead), company: readCompanyName(company) ?? company?.domain };
+  const fields = newLeadFields.filter(
+    (field) => field === 'company' || (values[field] ?? '') !== '',
+  );
   const columns = await ensureFieldColumns(transaction, sheetId, fields);
   const cells = columns.map(({ field }) => fields.find((name) => name === field));
   const [rowId] = await appendRows(transaction, sheetId, {

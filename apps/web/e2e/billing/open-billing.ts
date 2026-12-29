@@ -1,3 +1,4 @@
+import { clerk } from '@clerk/testing/playwright';
 import { expect, test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { signedInState } from '../signed-in-state.ts';
@@ -15,6 +16,7 @@ export const test = base.extend<{ openScenario: typeof prepareScenario }>({
     );
     await page.goto('/lists');
     await expect(page).toHaveURL(/\/(lists|workspace-deleted)$/);
+    await clerk.loaded({ page });
     await provide(prepareScenario);
   },
 });

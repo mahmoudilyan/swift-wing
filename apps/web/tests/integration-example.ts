@@ -17,6 +17,8 @@ export function createAccount(change: Partial<PlatformConnection> = {}): Platfor
       signedOutAt: null,
       signInEndsAt: null,
     },
+    needsSignIn: false,
+    meetingsOf: null,
     audienceCount: 0,
     workflowCount: 0,
     stoppedAt: null,
@@ -51,12 +53,14 @@ export function createUse(
 const missing = { state: 'not_connected', connection: null } as const;
 
 export const freshIntegrations: LoadedIntegrations = {
+  isAdmin: true,
   accounts: [
     createAccount({ platform: 'linkedin', ...missing }),
     createAccount({ platform: 'meta', ...missing }),
     createAccount({ platform: 'google_ads', ...missing }),
     createAccount({ platform: 'hubspot', ...missing }),
     createAccount({ platform: 'slack', ...missing }),
+    createAccount({ platform: 'calendly', ...missing }),
   ],
   sites: [],
   uses: [],
@@ -65,6 +69,7 @@ export const freshIntegrations: LoadedIntegrations = {
 };
 
 export const usedIntegrations: LoadedIntegrations = {
+  isAdmin: true,
   accounts: [
     createAccount({ platform: 'linkedin', audienceCount: 2 }),
     createAccount({ platform: 'meta', state: 'not_set_up', connection: null }),
@@ -79,6 +84,16 @@ export const usedIntegrations: LoadedIntegrations = {
       },
     }),
     createSignedOut({ platform: 'slack' }),
+    createAccount({
+      platform: 'calendly',
+      meetingsOf: 'organization',
+      connection: {
+        id: writeId(5),
+        accountName: 'Ines Falk',
+        signedOutAt: null,
+        signInEndsAt: null,
+      },
+    }),
   ],
   sites: [{ id: writeId(4), domain: 'kestrel.example', lastVisitAt: '2026-12-28T11:58:00Z' }],
   uses: [
@@ -89,9 +104,11 @@ export const usedIntegrations: LoadedIntegrations = {
     createUse('slack', 'workflow', 'Weekly handover to sales', 13),
     createUse('slack', 'signal', 'Pricing page', 15),
     createUse('webhook', 'signal', 'Pricing page', 15),
+    createUse('calendly', 'signal', 'Books a meeting', 16),
   ],
   activity: [
     { integration: 'hubspot', sent: 1104, failed: 6, lastSentAt: '2026-12-28T11:56:00Z' },
+    { integration: 'calendly', sent: 12, failed: 0, lastSentAt: '2026-12-28T11:20:00Z' },
     { integration: 'webhook', sent: 3, failed: 0, lastSentAt: '2026-12-28T09:00:00Z' },
   ],
   webhook: { setUp: true, addressCount: 2 },

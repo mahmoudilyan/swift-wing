@@ -1,0 +1,55 @@
+import "design/components/notice.elyx" as notices
+import "design/screens/signals.elyx" as signalScreens
+
+// The website went quiet, which nobody notices from an empty table.
+export signalsStopped = frame : signalScreens.signals {
+  doc: "Signals when the website stops sending visits. Swiftwing knows how often a visit usually comes in, so silence counts as a problem. Signals from job posts, news and profiles go on as before.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    overrides: [insert(wentQuiet, after = signalScreens.signals.main.viewLine)],
+
+    signalTable {
+      height: 740px,
+
+      merrow {
+        display: .none
+      }
+
+      brightwater {
+        display: .none
+      }
+
+      pelican {
+        display: .none
+      }
+
+      osprey {
+        display: .none
+      }
+
+      lindqvist {
+        display: .none
+      }
+    }
+  }
+
+  wentQuiet = frame : notices.notice {
+    noticeWords {
+      noticeTitle {
+        contents: "No visit from kestrelrobotics.com since yesterday, 17:52"
+      }
+
+      noticeText {
+        contents: "There is usually one every 3 minutes."
+      }
+    }
+
+    noticeAction {
+      buttonLabel {
+        contents: "Check the script"
+      }
+    }
+  }
+}

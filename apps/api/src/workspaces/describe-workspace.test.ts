@@ -9,6 +9,8 @@ const stored = {
   freeMicros: null,
   boughtMicros: 0,
   searchSpentMicros: 0,
+  companySpentMicros: 0,
+  signalSpentMicros: 0,
 };
 const billing = {
   planName: 'Growth',

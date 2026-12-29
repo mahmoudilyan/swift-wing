@@ -191,6 +191,8 @@ test('returns only to the pages that connect an account', () => {
     `/ads/${id}/settings`,
     '/settings/integrations',
     '/settings/connected-accounts',
+    '/signals/new/meeting',
+    `/signals/${id}`,
     `/workflows/${id}`,
   ];
   const refused = [

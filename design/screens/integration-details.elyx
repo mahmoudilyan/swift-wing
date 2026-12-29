@@ -1,0 +1,29 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/platform-row.elyx" as platforms
+import "design/screens/integrations.elyx" as screens
+import "design/blocks/integration-panel.elyx" as panels
+
+// Opens from any connected product on the integrations page.
+export integrationDetails = frame : screens.integrations {
+  doc: "Integrations with HubSpot open. Disconnect sits under everything that uses it, so nobody finds out afterwards what they stopped.",
+  left: 0px,
+  top: 0px,
+  overrides: [insert(details, after = screens.integrations.main)],
+
+  main {
+    leadPart {
+      settingFields {
+        @with-variant(platforms.selectedPlatformRow)
+        hubspotRow {}
+      }
+    }
+  }
+
+  details = frame : panels.integrationPanel {
+    left: 1100px,
+    top: 160px,
+    ignore-stack: .true,
+    border[1].color: colors.color.rule-soft,
+    border[1].sides: .top
+  }
+}

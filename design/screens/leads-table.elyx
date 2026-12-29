@@ -881,7 +881,7 @@ export leadsTable = frame {
 }
 
 // One state of a component, named above it. The component goes in as the second child.
-specimen = frame {
+export specimen = frame {
   left: 3480px,
   top: 0px,
   layout: {stack: {direction: .column, item-gap: lengths.space.s}},
@@ -893,7 +893,7 @@ specimen = frame {
 }
 
 // One component in the state sheet: its name and what to know on the left, its states on the right.
-stateSection = frame {
+export stateSection = frame {
   left: 3480px,
   top: 80px,
   width: 1432px,
@@ -2179,7 +2179,7 @@ componentStates = frame {
 }
 
 // Leads from one state to the next. Set its width; the label says what moves a cell on.
-stepArrow = frame {
+export stepArrow = frame {
   left: 3480px,
   top: 200px,
   width: 106px,

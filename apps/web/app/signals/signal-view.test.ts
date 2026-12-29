@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { exampleTracked, noCounts } from '../../tests/signal-example.ts';
+import { exampleTracked, noCounts, stoppedTracked } from '../../tests/signal-example.ts';
 import {
   describeNothing,
   firstView,
@@ -49,5 +49,8 @@ test('tracked signals are found by name, by what they watch and by state', () =>
   expect(find('view=failing')).toEqual(['Asks for a demo']);
   expect(find('view=page_viewed,off')).toEqual(['Reads the docs']);
   expect(find('view=on,off')).toHaveLength(4);
+  expect(pickTracked(stoppedTracked, readTrackedView(new URLSearchParams('view=failing')))).toEqual(
+    stoppedTracked,
+  );
   expect(writeTrackedView({ search: 'a', filters: ['on'] }).toString()).toBe('q=a&view=on');
 });

@@ -5,6 +5,8 @@ import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { offlineTemporal } from '../tests/offline-temporal.ts';
+import { clerk } from '../tests/session-tokens.ts';
+import { buildServer } from './build-server.ts';
 import { connectToTemporal } from './connect-to-temporal.ts';
 
 const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
@@ -65,4 +67,29 @@ test('enrichment needs a data source and a worker that takes the work', async ()
     expect(await temporal.signalWithStart('leadIndex', signal)).toBe(true);
     await temporal.close();
   });
+});
+
+test('the API is ready with Postgres and Temporal, and not without one of them', async () => {
+  const running = { address: environment.address, namespace: 'default' };
+  const away = createDatabase('postgres://127.0.0.1:1/unused', console.error);
+  const statuses = await Promise.all(
+    [
+      { database, temporal: running },
+      { database, temporal: offlineTemporal },
+      { database: away.database, temporal: running },
+    ].map(async (options) => {
+      const server = buildServer({
+        ...options,
+        clerk,
+        findOrganizationName: (organizationId) => Promise.resolve(organizationId),
+        monthlyAllowanceMicros: null,
+      });
+      const { statusCode } = await server.inject({ method: 'GET', url: '/ready' });
+      await server.close();
+      return statusCode;
+    }),
+  );
+  await away.close();
+
+  expect(statuses).toEqual([200, 503, 503]);
 });

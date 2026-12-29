@@ -3,6 +3,7 @@ export type { Database, Transaction } from './create-database.ts';
 export { describeFailure } from './describe-failure.ts';
 export { hideRowValues } from './hide-row-values.ts';
 export { migrateDatabase } from './migrate-database.ts';
+export { pingDatabase } from './ping-database.ts';
 export {
   editCell,
   listAttempts,
@@ -23,9 +24,12 @@ export {
   findCredits,
   findUsage,
   fitsAllowance,
+  listCredits,
   lockCredits,
+  releaseSearchCredits,
   reserveSearchCredits,
   settleSearchCredits,
+  spendSignalCredits,
   workspaceAllowance,
 } from './queries/credits.ts';
 export type { CreditMonth, Credits } from './queries/credits.ts';
@@ -46,9 +50,8 @@ export {
   readConnection,
   saveConnection,
   saveConnectionTokens,
-  startClosing,
-  wipeConnection,
 } from './queries/connections.ts';
+export { startClosing, wipeConnection } from './queries/connection-closing.ts';
 export type {
   Account,
   ConnectionRecord,
@@ -194,6 +197,7 @@ export {
 } from './queries/list-builds.ts';
 export type { Build, BuildStatus, PeoplePageResult } from './queries/list-builds.ts';
 export type { CompanySource, PendingCompany } from './schema/list-build.ts';
+export type { JobCheckProgress } from './schema/signal-schedule.ts';
 export { recoverLookup, releaseLookup, reserveLookup, settleLookup } from './queries/lookups.ts';
 export type {
   LookupAnswer,
@@ -364,9 +368,14 @@ export type { RunScope, StartColumnRunResult } from './queries/run-estimate.ts';
 export {
   listRunsToSignal,
   resumeRunsWithCredits,
-  resumeServicePausedRuns,
   sumLookupCosts,
 } from './queries/run-maintenance.ts';
+export {
+  holdBackRow,
+  isRunWaitingForAnswer,
+  resumeServicePausedRuns,
+  retryServicePausedRuns,
+} from './queries/run-retries.ts';
 export { countRunLeads, findRunSummary, listRunBarRuns, listRuns } from './queries/run-progress.ts';
 export type { RunReference } from './queries/run-reference.ts';
 export { takeRows } from './queries/take-rows.ts';
@@ -404,6 +413,8 @@ export { closeDigest, listOverdueDigests } from './queries/automation-digests.ts
 export type { DigestState } from './queries/automation-digests.ts';
 export { claimSend, failStep, saveSend } from './queries/automation-sends.ts';
 export type { ClaimedStep, SendAnswer, SendOptions } from './queries/automation-sends.ts';
+export { saveHubspotAnswer } from './queries/automation-questions.ts';
+export type { HubspotAsk } from './queries/automation-questions.ts';
 export { claimDigest, failDigest, saveDigest } from './queries/automation-digest-posts.ts';
 export type { ClaimedDigest } from './queries/automation-digest-posts.ts';
 export {
@@ -444,6 +455,7 @@ export {
   purgeWorkflows,
   purgeWorkflowTests,
 } from './queries/automation-purge.ts';
+export type { TestAnswer } from './queries/automation-rehearsal.ts';
 export {
   countUnnamedVisits,
   listNamedEvents,
@@ -463,8 +475,79 @@ export {
   saveInstallCheck,
 } from './queries/sites.ts';
 export type { CreatedSite } from './queries/sites.ts';
-export { recordHit } from './queries/signal-hits.ts';
+export {
+  answerWaitingHits,
+  listWaitingHits,
+  listWaitingWorkspaces,
+} from './queries/waiting-hits.ts';
+export type { AnsweredHits, HitAnswer, WaitingHit } from './queries/waiting-hits.ts';
+export { findHubspotReader, mayReadCompanies } from './queries/hubspot-account.ts';
+export type { HubspotReader } from './queries/hubspot-account.ts';
+export { lockSignalsInOrder, recordHit } from './queries/signal-hits.ts';
 export type { NewHit, RecordedHit } from './queries/signal-hits.ts';
+export {
+  claimSignalChecks,
+  finishSignalCheck,
+  releaseSignalChecks,
+  saveSignalCheckProgress,
+} from './queries/signal-schedule.ts';
+export type { SignalCheckClaim } from './queries/signal-schedule.ts';
+export {
+  purgeSourceCalls,
+  reserveSourceCall,
+  settleSourceCall,
+  sumSourceCosts,
+} from './queries/source-budget.ts';
+export type { ReservedCall, SourceCall } from './queries/source-budget.ts';
+export { listCheckableSignals } from './queries/signal-money.ts';
+export type { CheckableSignal } from './queries/signal-money.ts';
+export {
+  findSubscription,
+  listDueSubscriptions,
+  listMissedSubscriptions,
+  readSubscription,
+  replaceSubscription,
+  saveSubscription,
+} from './queries/calendly-subscriptions.ts';
+export type {
+  CalendlySubscription,
+  DueSubscription,
+  SubscriptionChange,
+} from './queries/calendly-subscriptions.ts';
+export { purgeMeetingMessages, storeMeetings } from './queries/calendly-messages.ts';
+export type { NewMeeting } from './queries/calendly-messages.ts';
+export { recordMeetingHits } from './queries/meeting-hits.ts';
+export type { MeetingHits } from './queries/meeting-hits.ts';
+export { listWatchedCompanies, readSignalRoom } from './queries/watched-companies.ts';
+export type { SignalRoom } from './queries/watched-companies.ts';
+export {
+  claimCareersPages,
+  noteSourceKnows,
+  purgeCareersPages,
+  releaseCareersPage,
+  saveCareersLook,
+  seedCareersPages,
+} from './queries/careers-pages.ts';
+export type { CareersClaim } from './queries/careers-pages.ts';
+export { deliverNextCareersPost } from './queries/careers-hits.ts';
+export type { DeliveredPost } from './queries/careers-hits.ts';
+export {
+  claimFundingCompanies,
+  purgeFunding,
+  releaseFundingCompany,
+  saveFundingNews,
+  seedFundingCompanies,
+} from './queries/funding-companies.ts';
+export type { FundingClaim, StoryArticle } from './queries/funding-companies.ts';
+export {
+  claimFundingStories,
+  releaseFundingStory,
+  saveStoryAnswer,
+} from './queries/funding-stories.ts';
+export type { StoryClaim } from './queries/funding-stories.ts';
+export { deliverNextRound } from './queries/funding-hits.ts';
+export type { DeliveredRound } from './queries/funding-hits.ts';
+export { listWatchingSignals } from './queries/watching-signals.ts';
 export { recordVisitHits } from './queries/visit-hits.ts';
 export type { VisitHits } from './queries/visit-hits.ts';
 export {

@@ -7,4 +7,5 @@ export const platformLogos: Record<Platform, LogoName> = {
   google_ads: 'google-ads',
   hubspot: 'hubspot',
   slack: 'slack',
+  calendly: 'calendly',
 };

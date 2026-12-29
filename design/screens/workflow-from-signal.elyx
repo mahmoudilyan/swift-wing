@@ -1,0 +1,120 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/switch.elyx" as switches
+import "design/assets/icons/play.svg" as playIcon
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/blocks/page-bar.elyx" as bars
+import "design/blocks/signal-panels.elyx" as panels
+import "design/blocks/signal-canvas.elyx" as canvases
+import "design/blocks/run-bar.elyx" as runBars
+
+// A workflow for when the actions on the signal itself aren't enough: it finds people, then treats known and new ones differently.
+export workflowFromSignal = frame {
+  doc: "Workflow that starts from a signal, with its start open. A signal is about a company, so the first step finds the people there. Leave out is part of the start: a customer or somebody contacted lately never goes in, and never costs anything.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.workflowsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, builder, workflowStatus],
+
+    titleBar = frame : bars.innerPageBar {
+      pagePlace {
+        overrides: [insert(inUse, after = bars.pageBar.pagePlace.pageCount)],
+
+        parentLink {
+          contents: "Workflows"
+        }
+
+        pageTitle {
+          contents: "Follow up on pricing visits"
+        }
+      }
+
+      pageActions {
+        mainAction {
+          buttonIcon {
+            display: .none
+          }
+
+          buttonLabel {
+            contents: "Save workflow"
+          }
+        }
+
+        secondAction {
+          buttonIcon {
+            contents: playIcon
+          }
+
+          buttonLabel {
+            contents: "Test with a company"
+          }
+        }
+
+        quietAction {
+          buttonLabel {
+            contents: "Discard changes"
+          }
+
+          display: .visible
+        }
+      }
+
+      inUse = frame : switches.onSwitch {}
+    }
+
+    builder = frame {
+      width: 100%,
+      height: 788px,
+      layout: {stack: {}},
+      children: [steps, startSettings],
+
+      steps = frame : canvases.signalCanvas {}
+
+      startSettings = frame : panels.signalStartPanel {
+        border[1].color: colors.color.rule-soft,
+        border[1].sides: .top
+      }
+    }
+
+    workflowStatus = frame : runBars.runBar {
+      runControls {
+        runAction {
+          display: .none
+        }
+
+        runCost {
+          contents: "486 credits used this month"
+        }
+      }
+
+      runResults {
+        display: .none
+      }
+
+      runProgress {
+        track {
+          display: .none
+        }
+
+        runTitle {
+          contents: "2 people on their way"
+        }
+
+        leadsDone {
+          contents: "From Brightwater Cold, 9 minutes ago"
+        }
+      }
+    }
+  }
+}

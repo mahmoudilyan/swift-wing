@@ -166,6 +166,7 @@ export const workflowTestOutcomes = [
   'would_leave',
   'already_there',
   'already_gone',
+  'hubspot_not_ready',
 ] as const;
 export const workflowTestOutcomeSchema = z.enum(workflowTestOutcomes);
 
@@ -243,7 +244,10 @@ export const workflowOptionsSchema = z.object({
   ),
   signals: z.array(signalOptionSchema),
   find: z.record(lookupOutputSchema, findOptionSchema),
-  accounts: z.object({ hubspot: accountOptionSchema, slack: accountOptionSchema }),
+  accounts: z.object({
+    hubspot: accountOptionSchema.extend({ readsCompanies: z.boolean() }),
+    slack: accountOptionSchema,
+  }),
   ads: z.object({ state: z.enum(accountStates) }),
   webhooks: z.object({
     setUp: z.boolean(),

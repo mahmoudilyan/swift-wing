@@ -1,5 +1,5 @@
 import { countries, describeHit, formatCredits, signalSourceLabels } from '@swift-wing/shared';
-import type { SignalHitDetail } from '@swift-wing/shared';
+import type { SignalHitDetail, SignalSource } from '@swift-wing/shared';
 import { Button, FactList, FactRow, PanelSection, SidePanel, StatusBadge } from '@swift-wing/ui';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -7,7 +7,8 @@ import { ConfirmDialog } from '../components/confirm-dialog.tsx';
 import { TextLink } from '../components/text-action.tsx';
 import { describeMoment } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
-import { describeRow, describeStep, findFix, nameCompany } from './describe-signals.ts';
+import { describeFacts } from './describe-facts.ts';
+import { describeRow, describeStep, findFix, nameLead } from './describe-signals.ts';
 import type { StatusWords } from './describe-signals.ts';
 import { sendSignalCommand } from './signal-commands.ts';
 import classes from './signals.module.css';
@@ -45,18 +46,33 @@ function WhatHappened({ detail, moments }: DetailProps) {
             {seconds !== null && `, ${describeSeconds(seconds)}`}
           </FactRow>
         ))}
+        {describeFacts(hit.facts, moments).map(({ link, name, value }) => (
+          <FactRow key={name} name={name}>
+            {link === undefined ? (
+              <bdi>{value}</bdi>
+            ) : (
+              <TextLink to={link} target="_blank" rel="noreferrer">
+                {value}
+              </TextLink>
+            )}
+          </FactRow>
+        ))}
         {cameFrom !== null && <FactRow name="Came from">{cameFrom}</FactRow>}
       </FactList>
     </PanelSection>
   );
 }
 
+const visitSources: readonly SignalSource[] = ['script', 'form', 'link'];
+
 function HowWeKnow({ hit: { company, person, source } }: Pick<SignalHitDetail, 'hit'>) {
   return (
     <PanelSection title="How we know">
       <FactList>
         <FactRow name="Matched by">{signalSourceLabels[source]}</FactRow>
-        {company.name !== '' && <FactRow name="Website">{company.domain}</FactRow>}
+        {company !== null && company.name !== '' && (
+          <FactRow name="Website">{company.domain}</FactRow>
+        )}
         {person !== null && person.name !== null && (
           <FactRow name="Person">
             <bdi>{person.name}</bdi>
@@ -64,9 +80,10 @@ function HowWeKnow({ hit: { company, person, source } }: Pick<SignalHitDetail, '
         )}
         {person !== null && person.email !== null && <FactRow name="Email">{person.email}</FactRow>}
       </FactList>
-      {person === null && source !== 'website_check' && (
+      {person === null && visitSources.includes(source) && (
         <p className={classes['soft']}>This names the company, not the person who visited.</p>
       )}
+      {company === null && <p className={classes['soft']}>No company, this is a personal email.</p>}
     </PanelSection>
   );
 }
@@ -118,6 +135,10 @@ function WhatSwiftwingDid({ detail, moments }: DetailProps) {
   );
 }
 
+function nameKind({ company }: SignalHitDetail['hit']) {
+  return company === null ? 'person' : 'company';
+}
+
 type WrongDialogProps = Pick<SignalHitDetail, 'hit'> & {
   onClose: () => void;
   onMarked: () => Promise<void>;
@@ -135,13 +156,13 @@ function WrongDialog({ hit, onClose, onMarked }: WrongDialogProps) {
 
   return (
     <ConfirmDialog
-      title="Is this the wrong company?"
+      title={`Is this the wrong ${nameKind(hit)}?`}
       button="Mark as wrong"
       busyButton="Marking"
       onConfirm={mark}
       onClose={onClose}
     >
-      <bdi>{nameCompany(hit)}</bdi> stays in what happened, marked as wrong. Steps that have not run
+      <bdi>{nameLead(hit)}</bdi> stays in what happened, marked as wrong. Steps that have not run
       yet are stopped where that is possible.
     </ConfirmDialog>
   );
@@ -157,7 +178,7 @@ export function HitPanel({ detail, moments, onChanged, onClose }: HitPanelProps)
   const { about, hit, listName } = detail;
   const isWrong = hit.outcome.state === 'wrong';
   return (
-    <SidePanel title={nameCompany(hit)} note={describeCompany(about)} onClose={onClose}>
+    <SidePanel title={nameLead(hit)} note={describeCompany(about)} onClose={onClose}>
       <WhatHappened detail={detail} moments={moments} />
       <HowWeKnow hit={hit} />
       <WhatSwiftwingDid detail={detail} moments={moments} />
@@ -180,7 +201,7 @@ export function HitPanel({ detail, moments, onChanged, onClose }: HitPanelProps)
                   setIsAsking(true);
                 }}
               >
-                Wrong company
+                {`Wrong ${nameKind(hit)}`}
               </Button>
             )}
           </div>

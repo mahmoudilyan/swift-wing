@@ -1,0 +1,213 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/icons/mail.svg" as mailIcon
+import "design/components/phone-parts.elyx" as phones
+import "design/components/fact-row.elyx" as facts
+import "design/assets/icons/phone.svg" as phoneIcon
+import "design/assets/icons/more.svg" as moreIcon
+
+// One signal at phone width: who to call, then why.
+export phoneSignal = frame {
+  doc: "A signal on a phone. The person to reach comes first, with what to say under it: the pages the company read. It names the company, not the visitor, and says so, because that is the mistake to make on a call.",
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [topBar, companyHead, visitPart, didPart],
+
+  topBar = frame : phones.phoneBar {
+    barAction {
+      barActionIcon {
+        contents: moreIcon
+      }
+    }
+
+    barNames {
+      barTitle {
+        contents: "Viewed pricing twice",
+        font-size: 18
+      }
+
+      barBack {
+        display: .visible
+      }
+    }
+  }
+
+  companyHead = frame {
+    width: 390px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.l}},
+    padding: [20px, lengths.space.l],
+    children: [companyNames, personLine, personActions],
+
+    companyNames = frame {
+      layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+      children: [companyName, companyNote],
+
+      companyName = text : styles.itemTitle {
+        contents: "Osprey Tile"
+      }
+
+      companyNote = text : styles.cell {
+        contents: "Tile maker in Atlanta, 240 people",
+        fill[0].color: colors.color.ink-soft
+      }
+    }
+
+    personLine = frame {
+      width: 358px,
+      layout: {stack: {direction: .column, item-gap: 2px}},
+      children: [personName, personRole],
+
+      personName = text : styles.cell {
+        contents: "Ceri Bowen",
+        font-size: 16,
+        font-style: "Medium"
+      }
+
+      personRole = text : styles.denseCell {
+        contents: "Plant Manager, found today",
+        fill[0].color: colors.color.ink-soft
+      }
+    }
+
+    personActions = frame {
+      layout: {stack: {item-gap: lengths.space.m}},
+      children: [sendEmail, callPerson],
+
+      sendEmail = frame : buttons.primaryToolbarButton {
+        width: 173px,
+        height: 48px,
+
+        menuIcon {
+          display: .none
+        }
+
+        buttonIcon {
+          contents: mailIcon
+        }
+
+        buttonLabel {
+          contents: "Email"
+        }
+      }
+
+      callPerson = frame : buttons.toolbarButton {
+        width: 173px,
+        height: 48px,
+
+        buttonIcon {
+          contents: phoneIcon
+        }
+
+        buttonLabel {
+          contents: "Find phone"
+        }
+      }
+    }
+  }
+
+  visitPart = frame {
+    width: 390px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.m}},
+    border: {color: colors.color.rule-soft, sides: .top},
+    padding: lengths.space.l,
+    children: [visitTitle, visit1, visit2, visit3, visitNote],
+
+    visitTitle = text : styles.controlLabel {
+      contents: "What they read"
+    }
+
+    visit1 = frame : facts.factRow {
+      width: 358px,
+
+      factName {
+        contents: "Today, 11:46"
+      }
+
+      factValue {
+        contents: "/pricing, 1 min 40 s"
+      }
+    }
+
+    visit2 = frame : facts.factRow {
+      width: 358px,
+
+      factName {
+        contents: "Today, 11:42"
+      }
+
+      factValue {
+        contents: "/palletiser, 3 min 5 s"
+      }
+    }
+
+    visit3 = frame : facts.factRow {
+      width: 358px,
+
+      factName {
+        contents: "Monday, 09:15"
+      }
+
+      factValue {
+        contents: "/pricing, 48 s"
+      }
+    }
+
+    visitNote = text : styles.denseNote {
+      width: 358px,
+      contents: "Somebody at Osprey Tile, not necessarily Ceri.",
+      line-height: 1.45
+    }
+  }
+
+  didPart = frame {
+    width: 390px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.m}},
+    border: {color: colors.color.rule-soft, sides: .top},
+    padding: lengths.space.l,
+    children: [didTitle, foundPeople, foundEmail, heldRuth, toldInes, didTotal],
+
+    didTitle = text : styles.controlLabel {
+      contents: "What Swiftwing did"
+    }
+
+    foundPeople = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Found 2 people in operations"
+      }
+    }
+
+    foundEmail = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Added Ceri Bowen, with a work email"
+      }
+    }
+
+    heldRuth = frame : badges.heldBadge {
+      badgeLabel {
+        contents: "Left out Ruth Okafor, emailed 6 days ago"
+      }
+    }
+
+    toldInes = frame : badges.statusBadge {
+      badgeLabel {
+        contents: "Told Ines Falk by email"
+      }
+    }
+
+    didTotal = frame : facts.totalFactRow {
+      width: 358px,
+
+      factValue {
+        contents: "12 credits"
+      }
+    }
+  }
+}

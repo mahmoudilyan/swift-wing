@@ -1,9 +1,10 @@
 import { findPayment, listPayments } from '@swift-wing/database';
-import type { Credits, Payment } from '@swift-wing/database';
-import { creditPacks, lastDayOf, monthOf } from '@swift-wing/shared';
+import type { Payment } from '@swift-wing/database';
+import { creditPacks, lastDayOf, microsPerCredit, monthOf } from '@swift-wing/shared';
 import type { Billing, BillingInvoice, BuyingBlock } from '@swift-wing/shared';
 import type { BillingContext, SyncContext } from './billing-context.ts';
 import { readId } from './create-stripe.ts';
+import { describeUsage } from './describe-usage.ts';
 import type { Catalog, CatalogPlan } from './load-catalog.ts';
 import { describeFailure } from './log.ts';
 import { readProgress } from './read-progress.ts';
@@ -11,7 +12,6 @@ import { findCreditPrice, findStatus, readSituation } from './read-situation.ts'
 import type { Situation } from './read-situation.ts';
 import { syncBilling } from './sync-billing.ts';
 
-const microsPerCredit = 1000;
 const fewInvoices = 12;
 const mostInvoices = 200;
 
@@ -21,24 +21,6 @@ export type BillingRequest = {
   checkoutId?: string | undefined;
   hasAllInvoices?: boolean;
 };
-
-export function describeUsage(credits: Credits) {
-  const { allowanceMicros, boughtMicros, monthlyMicros, searchSpentMicros, spentMicros } = credits;
-  const used = Math.ceil(spentMicros / microsPerCredit);
-  const search = Math.min(used, Math.round(searchSpentMicros / microsPerCredit));
-  const total = allowanceMicros === null ? null : Math.floor(allowanceMicros / microsPerCredit);
-  const left = total === null ? null : Math.max(0, total - used);
-  const boughtUsed = Math.max(0, spentMicros - (monthlyMicros ?? spentMicros));
-  const bought = Math.max(0, Math.floor((boughtMicros - boughtUsed) / microsPerCredit));
-  return {
-    total,
-    left,
-    used,
-    lookups: used - search,
-    search,
-    boughtLeft: Math.min(left ?? 0, bought),
-  };
-}
 
 export function findNextCredits(
   { freeCredits, nextKey }: Pick<Situation, 'freeCredits' | 'nextKey'>,

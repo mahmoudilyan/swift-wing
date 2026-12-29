@@ -1,4 +1,4 @@
-import { platformLabels, signalActionTypes } from '@swift-wing/shared';
+import { platformLabels, signalActionTypes, signalWatches } from '@swift-wing/shared';
 import type { SignalActionType } from '@swift-wing/shared';
 import { ActionRow, AmountField, Button, SelectField, TextField } from '@swift-wing/ui';
 import { Link } from 'react-router';
@@ -18,7 +18,7 @@ function ReceiverField({ form: { change, draft, errors, options } }: { form: Sig
   return (
     <div data-problem={errors.listId !== undefined || undefined}>
       <SelectField
-        label="Add the company to"
+        label={signalWatches[draft.kind] === 'account' ? 'Add the person to' : 'Add the company to'}
         look="form"
         isSearchable
         placeholder="Choose a list"
@@ -167,13 +167,20 @@ function ActionField({
   );
 }
 
-function describeRest(restDays: number | null) {
+const restAlone = 'Somebody without a company counts alone. ';
+const restApart = 'A cancellation counts apart from a booking. ';
+
+function describeRest({ kind, meetingChange, restDays }: SignalForm['draft']) {
   if (restDays === null) {
     return '';
   }
-  return restDays === 0
-    ? 'Every time it happens. '
-    : `Once for each company in ${restDays === 1 ? '1 day' : `${String(restDays)} days`}. `;
+  if (restDays === 0) {
+    return 'Every time it happens. ';
+  }
+  const isMeeting = kind === 'meeting';
+  const alone = isMeeting ? restAlone : '';
+  const apart = isMeeting && meetingChange === 'any' ? restApart : '';
+  return `Once for each company in ${restDays === 1 ? '1 day' : `${String(restDays)} days`}. ${alone}${apart}`;
 }
 
 export function ThenPart(props: ThenPartProps) {
@@ -181,7 +188,7 @@ export function ThenPart(props: ThenPartProps) {
   const { change, draft, errors } = form;
   return (
     <FormPart title="Then">
-      {draft.kind !== 'technology_changed' && <ReceiverField form={form} />}
+      {signalWatches[draft.kind] !== 'list' && <ReceiverField form={form} />}
       <div>
         {signalActionTypes.map((type) => (
           <ActionField key={type} {...props} type={type} />
@@ -203,9 +210,7 @@ export function ThenPart(props: ThenPartProps) {
           }}
         />
       </div>
-      <FormNote>
-        {describeRest(draft.restDays)}A workflow can wait, choose and do more than these.
-      </FormNote>
+      <FormNote>{describeRest(draft)}A workflow can wait, choose and do more than these.</FormNote>
     </FormPart>
   );
 }

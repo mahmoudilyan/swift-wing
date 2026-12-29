@@ -12,7 +12,10 @@ const context: WorkflowContext = {
   isSample: false,
   lists: [],
   audiences: [],
-  accounts: { hubspot: { state: 'connected' }, slack: { state: 'connected' } },
+  accounts: {
+    hubspot: { state: 'connected', readsCompanies: true },
+    slack: { state: 'connected' },
+  },
   webhooks: { setUp: true, allowsPrivate: false },
 };
 

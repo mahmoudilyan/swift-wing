@@ -179,6 +179,9 @@ function describeHits(transaction: Transaction, occasion: Occasion): Promise<New
     case 'form_sent':
       return describeFormHits(transaction, occasion, settings);
     case 'technology_changed':
+    case 'job_posted':
+    case 'funding_raised':
+    case 'meeting':
       return Promise.resolve([]);
   }
 }
@@ -215,10 +218,8 @@ export function recordVisitHits(
   return database.transaction(async (transaction) => {
     const visits = await takeFinishedVisits(transaction, { at, limit });
     const found = visits.length === 0 ? [] : await listSignalsOf(transaction, visits);
-    const signals = await lockSignalsInOrder(
-      transaction,
-      found.map(({ id }) => id),
-    );
+    const signalIds = found.map(({ id }) => id);
+    const signals = await lockSignalsInOrder(transaction, { signalIds, at });
     const total: VisitHits = { taken: visits.length, recorded: 0, started: 0, errors: [] };
     for (const visit of visits) {
       try {

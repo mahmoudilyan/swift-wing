@@ -101,11 +101,30 @@ export const exampleHits: SignalHit[] = [
   }),
 ];
 
+export const personHit = createHit({
+  id: writeId(8),
+  happenedAt: writeMoment(9),
+  company: null,
+  person: { name: 'Noor Haddad', email: 'noor.haddad@gmail.com' },
+  signal: { id: writeId(207), name: 'Books a meeting', kind: 'meeting' },
+  facts: {
+    kind: 'meeting',
+    change: 'booked',
+    meetingType: 'Intro call',
+    startsAt: '2027-01-04T09:00:00.000Z',
+  },
+  source: 'calendly',
+  outcome: { state: 'watching' },
+});
+
 export const noCounts: SignalFeed['counts'] = {
   script: 0,
   form: 0,
   link: 0,
   website_check: 0,
+  job_post: 0,
+  news: 0,
+  calendly: 0,
   running: 0,
   done: 0,
   failed: 0,
@@ -192,7 +211,9 @@ export function createTracked(change: Partial<TrackedSignal> = {}): TrackedSigna
     listName: 'Warm companies',
     restDays: 7,
     mostPerDay: 50,
+    creditsPerMonth: null,
     leaveOutSheetIds: [customersId],
+    leaveOutCustomers: false,
     actions: [
       { type: 'find_email' },
       { type: 'post_to_slack', channel: { id: 'C1', name: 'sales' } },
@@ -256,6 +277,51 @@ export const exampleTracked: TrackedSignal[] = [
   }),
 ];
 
+export const hiringTracked = createTracked({
+  id: writeId(205),
+  name: 'Hires for automation',
+  kind: 'job_posted',
+  watches: 'Warm companies, jobs with controls engineer in the title',
+  settings: {
+    kind: 'job_posted',
+    sheetId: listId,
+    words: ['controls engineer'],
+    lookIn: 'title',
+  },
+  creditsPerMonth: 100,
+  actions: [],
+  check: { state: 'limit_reached', credits: 100 },
+  thisMonth: 100,
+  creditMicros: 100_000,
+});
+
+export const fundingTracked = createTracked({
+  id: writeId(206),
+  name: 'Raises $5 million or more',
+  kind: 'funding_raised',
+  watches: 'Warm companies, rounds from $5 million',
+  settings: { kind: 'funding_raised', sheetId: listId, amountFrom: 5_000_000 },
+  creditsPerMonth: 250,
+  actions: [],
+  check: { state: 'no_credits' },
+  thisMonth: 4,
+  creditMicros: 40_000,
+});
+
+export const meetingTracked = createTracked({
+  id: writeId(207),
+  name: 'Books a meeting',
+  kind: 'meeting',
+  watches: 'Calendly, booked meetings',
+  settings: { kind: 'meeting', change: 'booked' },
+  actions: [],
+  check: { state: 'watching', checkedAt: writeMoment(200) },
+  thisMonth: 12,
+  creditMicros: 0,
+});
+
+export const stoppedTracked = [hiringTracked, fundingTracked];
+
 export function createTrackedList(signals = exampleTracked): TrackedSignals {
   return {
     inUse: signals.filter(({ enabled }) => enabled).length,
@@ -278,7 +344,7 @@ export function createOptions(change: Partial<SignalOptions> = {}): SignalOption
     },
     accounts: {
       slack: { state: 'connected', name: 'Kestrel Robotics', since: null },
-      hubspot: { state: 'not_connected', name: null, since: null },
+      hubspot: { state: 'not_connected', name: null, since: null, readsCompanies: false },
     },
     ads: { state: 'connected' },
     webhooks: { setUp: true, allowsPrivate: false, signingSecret: null },
@@ -286,13 +352,25 @@ export function createOptions(change: Partial<SignalOptions> = {}): SignalOption
     kinds: [
       { kind: 'page_viewed', needs: null, inUse: 1 },
       { kind: 'form_sent', needs: null, inUse: 0 },
+      { kind: 'job_posted', needs: null, inUse: 0 },
+      { kind: 'funding_raised', needs: null, inUse: 0 },
       { kind: 'technology_changed', needs: null, inUse: 0 },
+      { kind: 'meeting', needs: null, inUse: 0 },
     ],
     sites: [{ id: siteId, domain: 'kestrel.example', lastVisitAt: writeMoment(2) }],
     lists: [
-      { id: listId, name: 'Warm companies', live: false, leadCount: 120, companyCount: 84 },
-      { id: customersId, name: 'عملاؤنا', live: false, leadCount: 400, companyCount: 312 },
-      { id: liveListId, name: 'Fresh stores', live: true, leadCount: 60, companyCount: 60 },
+      {
+        ...{ id: listId, name: 'Warm companies', live: false, leadCount: 120 },
+        ...{ companyCount: 84, withoutWebsite: 3 },
+      },
+      {
+        ...{ id: customersId, name: 'عملاؤنا', live: false, leadCount: 1900 },
+        ...{ companyCount: 1240, withoutWebsite: 0 },
+      },
+      {
+        ...{ id: liveListId, name: 'Fresh stores', live: true, leadCount: 60 },
+        ...{ companyCount: 60, withoutWebsite: 0 },
+      },
     ],
     workflows: [{ id: writeId(502), name: 'Reach new companies', enabled: true }],
     ...change,
@@ -303,7 +381,10 @@ export const freshOptions = createOptions({
   kinds: [
     { kind: 'page_viewed', needs: 'website', inUse: 0 },
     { kind: 'form_sent', needs: 'website', inUse: 0 },
+    { kind: 'job_posted', needs: 'list', inUse: 0 },
+    { kind: 'funding_raised', needs: 'list', inUse: 0 },
     { kind: 'technology_changed', needs: 'list', inUse: 0 },
+    { kind: 'meeting', needs: 'calendly', inUse: 0 },
   ],
   sites: [],
   lists: [],

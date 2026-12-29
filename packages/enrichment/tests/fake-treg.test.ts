@@ -254,6 +254,22 @@ test('refuses a request treg would refuse', async () => {
   }).toThrow('unknown');
 });
 
+test('gives every call the same answer while it is interrupted', async () => {
+  const treg = createFakeTreg();
+  const ask = async (name: string) => {
+    const path = `/call/crawl4ai.people.email.find?name=${name}+Example&domain=acme.example`;
+    const { headers, status } = await treg.handle(buildRequest(path));
+    return [status, headers.get('X-Treg-Error-Code')];
+  };
+
+  treg.interrupt({ kind: 'refusal', status: 402, code: 'insufficient_balance' });
+  expect(await ask('Ada')).toEqual([402, 'insufficient_balance']);
+  expect(await ask('Grace')).toEqual([402, 'insufficient_balance']);
+  expect(sumCosts(treg)).toBe(0);
+  treg.interrupt(null);
+  expect((await ask('Ada'))[1]).toBeNull();
+});
+
 test('answers one key once', async () => {
   let time = now.getTime();
   let open: () => void = () => undefined;

@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import {
   createDatabase,
   ensureWorkspace,
+  reserveSourceCall,
   saveCompanyCount,
   saveCompanySearch,
+  settleSourceCall,
 } from '@swift-wing/database';
 import { createFakeTreg } from '@swift-wing/enrichment/fake-treg';
-import { createTregClient, tokenFingerprint } from '@swift-wing/enrichment/treg';
+import { createTregClient, signalChecksTag, tokenFingerprint } from '@swift-wing/enrichment/treg';
 import { expect, test, vi } from 'vitest';
 import { createAreaContext } from '../../tests/area-context.ts';
 import { openTestDatabase } from '../../tests/run-fixture.ts';
@@ -160,6 +162,40 @@ test('knows what the searches for companies cost', async () => {
   expect(
     log.mock.calls.filter(([, , details]) => details?.['workspaceId'] === workspaceId),
   ).toEqual([]);
+});
+
+test('takes the checks of signals for our own cost, not for that of a workspace', async () => {
+  const { treg } = openSource();
+  const askWith = (costMicros: number | null) =>
+    reserveSourceCall(database, {
+      ...{ source: 'job_posts', micros: 4000, limitMicros: 1_000_000, at: new Date() },
+    }).then(async (reserved) => {
+      const callId = reserved.status === 'reserved' ? reserved.callId : '';
+      await settleSourceCall(database, { callId, costMicros, at: new Date() });
+    });
+  await askWith(3600);
+  const outcome = await treg.lookUp({
+    workspaceId: signalChecksTag,
+    lookupId: randomUUID(),
+    endpointId: 'dropleads.people.enrich',
+    inputs: { linkedin_url: 'https://www.linkedin.com/in/ada-lovelace' },
+    maximumMicros: 3600,
+  });
+  const readAlarms = async () => {
+    const { checkSpend, log } = createChecks(treg, () => new Date(Date.now() + 86_400_000));
+    await checkSpend();
+    return log.mock.calls.filter(
+      ([, , details]) =>
+        details?.['workspaceId'] === signalChecksTag || details?.['untaggedMicros'] !== undefined,
+    );
+  };
+
+  expect(outcome.kind).toBe('found');
+  expect(await readAlarms()).toEqual([]);
+  await askWith(5000);
+  expect(await readAlarms()).toMatchObject([
+    ['error', 'treg and the database disagree about spending', { recordedMicros: 8600 }],
+  ]);
 });
 
 test('says when the report or a price cannot be read, and when a price changed', async () => {

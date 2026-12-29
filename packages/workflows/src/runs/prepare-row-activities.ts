@@ -1,4 +1,5 @@
-import { findRowInputs, saveResolvedDomain } from '@swift-wing/database';
+import { findRowInputs, isRunWaitingForAnswer, saveResolvedDomain } from '@swift-wing/database';
+import { sourceUnavailable } from '@swift-wing/enrichment';
 import { foldText } from '@swift-wing/shared';
 import type { FoundValue, TregOutcome } from '@swift-wing/enrichment/treg';
 import { ApplicationFailure } from '@temporalio/activity';
@@ -9,15 +10,16 @@ import type { PreparedRow, RowInput } from './run-steps.ts';
 const rememberedCompanies = 5000;
 
 type Resolved = { kind: 'resolved'; domain: string | null };
+type Unavailable = { kind: 'unavailable' };
 
-function readDomainAnswer(outcome: TregOutcome<FoundValue>): Resolved | PreparedRow {
+function readDomainAnswer(outcome: TregOutcome<FoundValue>): Resolved | Unavailable | PreparedRow {
   switch (outcome.kind) {
     case 'found':
       return { kind: 'resolved', domain: outcome.value.value };
     case 'not_found':
       return { kind: 'resolved', domain: null };
     case 'failed_final':
-      return { kind: 'ready' };
+      return { kind: outcome.reason === sourceUnavailable ? 'unavailable' : 'ready' };
     case 'failed_retryable':
       return { kind: 'wait', milliseconds: outcome.retryAfterMs };
     case 'unknown_charge':
@@ -62,6 +64,11 @@ export function createDomainFinder({ database, source }: LookupContext) {
       return { kind: 'ready' };
     }
     const answer = await findDomain(workspaceId, company);
+    if (answer.kind === 'unavailable') {
+      return (await isRunWaitingForAnswer(database, { workspaceId, runId }))
+        ? { kind: 'blocked', reason: 'service_unavailable' }
+        : { kind: 'ready' };
+    }
     if (answer.kind !== 'resolved') {
       return answer;
     }

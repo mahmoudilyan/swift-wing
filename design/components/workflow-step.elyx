@@ -4,9 +4,17 @@ import "design/components/type.elyx" as styles
 import "design/assets/icons/failed.svg" as failedIcon
 import "design/assets/icons/plus.svg" as plusIcon
 import "design/assets/icons/mail.svg" as mailIcon
+import "design/assets/icons/running.svg" as busyIcon
 
 // One step of a workflow: what it does, with what, and how many leads have been through it. Pressing it opens its settings on the right.
-@variants(selectedStep, failedStep, newStepSlot)
+@variants(
+  selectedStep,
+  failedStep,
+  newStepSlot,
+  hoverStep,
+  runningStep,
+  unfinishedStep
+)
 export workflowStep = frame {
   left: 0px,
   top: 0px,
@@ -117,6 +125,7 @@ export newStepSlot = frame : workflowStep {
 }
 
 // The way from one step to the next. The plus adds a step there.
+@variants(hoverStepLink, focusStepLink)
 export stepLink = frame {
   left: 0px,
   top: 120px,
@@ -238,5 +247,80 @@ export stepFork = frame {
         contents: "16"
       }
     }
+  }
+}
+
+// The pointer is over it. It can be pressed, or dragged to another place.
+export hoverStep = frame : workflowStep {
+  left: 1280px,
+  top: 0px,
+  border[0].color: colors.color.ink-soft,
+  fill[0].color: colors.state.hover
+}
+
+// Leads are in it right now.
+export runningStep = frame : workflowStep {
+  left: 1600px,
+  top: 0px,
+
+  stepBody {
+    stepIcon {
+      fill[0].color: colors.color.ink-soft,
+      contents: busyIcon
+    }
+
+    stepNames {
+      stepNote {
+        contents: "Looking up 14 leads"
+      }
+    }
+  }
+}
+
+// It still needs something before the workflow can be turned on. The note says what.
+export unfinishedStep = frame : workflowStep {
+  left: 1920px,
+  top: 0px,
+  border[0].color: colors.color.ink-soft,
+  border[0].dash: [4px, 4px],
+
+  stepCount {
+    display: .none
+  }
+
+  stepBody {
+    stepNames {
+      stepNote {
+        contents: "Choose a channel"
+      }
+    }
+  }
+}
+
+// The pointer is over the plus.
+export hoverStepLink = frame : stepLink {
+  left: 320px,
+  top: 120px,
+
+  addStep {
+    border[0].color: colors.color.ink,
+    fill[0].color: colors.color.ink,
+
+    addMark {
+      fill[0].color: colors.color.paper
+    }
+  }
+}
+
+// The plus was reached with the keyboard.
+export focusStepLink = frame : stepLink {
+  left: 640px,
+  top: 120px,
+
+  addStep {
+    shadow[0].drop-shadow.color: colors.state.focus,
+    shadow[0].drop-shadow.offset: [0px, 0px],
+    shadow[0].drop-shadow.blur-radius: 0px,
+    shadow[0].drop-shadow.spread: 2px
   }
 }

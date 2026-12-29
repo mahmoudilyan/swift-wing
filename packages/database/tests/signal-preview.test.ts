@@ -45,7 +45,10 @@ async function preview(
   settings: SignalSettings,
   change: Change = {},
 ) {
-  const rules = { sheetId, restDays: 7, mostPerDay: 50, leaveOutSheetIds: [], actions: [] };
+  const rules = {
+    ...{ sheetId, restDays: 7, mostPerDay: 50 },
+    ...{ leaveOutCustomers: false, leaveOutSheetIds: [], actions: [] },
+  };
   const signal = { ...rules, settings, ...change };
   const result = await previewSignal(database, { workspaceId, at: inDays(10), signal });
   if (result.status !== 'previewed') {
@@ -221,6 +224,24 @@ test('reads the changes of websites in the list, and names the tools that leave 
   });
 });
 
+test('knows nothing yet of the past of job posts, funding rounds and meetings', async () => {
+  const world = await openSignalWorld(database);
+  const { sheetId } = world;
+  const watched: SignalSettings[] = [
+    { kind: 'job_posted', sheetId, words: ['Buyer'], lookIn: 'title' },
+    { kind: 'funding_raised', sheetId, amountFrom: null },
+    { kind: 'meeting', change: 'any' },
+  ];
+  for (const settings of watched) {
+    expect(await preview(world, settings)).toMatchObject({
+      companyCount: 0,
+      companies: [],
+      shutOut: null,
+      cost: { totalMicros: 0 },
+    });
+  }
+});
+
 test('previews no website or list of another workspace', async () => {
   const [own, other] = [await openSignalWorld(database), await openSignalWorld(database)];
   await visitAs(other, 'noor', 3);
@@ -230,7 +251,7 @@ test('previews no website or list of another workspace', async () => {
       ...{ workspaceId: own.workspaceId, at: inDays(1) },
       signal: {
         ...{ sheetId: own.sheetId, restDays: 7, mostPerDay: 50, leaveOutSheetIds: [] },
-        ...{ settings, actions: [], ...change },
+        ...{ settings, actions: [], leaveOutCustomers: false, ...change },
       },
     });
 

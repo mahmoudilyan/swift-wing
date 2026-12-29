@@ -1,0 +1,131 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/code-block.elyx" as codes
+import "design/components/check-row.elyx" as checks
+import "design/screens/website-script-install.elyx" as installs
+
+// The check found what stands in the way, and says how to get past it.
+export websiteScriptBlocked = frame : installs.websiteScriptInstall {
+  doc: "Website script when the check fails. The first line that fails stops the check and opens its own fix. The lines can also say: the site leads to another address, the code is missing or there twice, the code belongs to another workspace, a security rule blocks js.swiftwing.com, or no visit came in for an hour.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    checkPart {
+      settingFields {
+        overrides: [
+          insert(
+            bannerFix,
+            after = installs.websiteScriptInstall.main.checkPart.mayLoad
+          )
+        ],
+
+        checkLine {
+          checkWords {
+            contents: "Last checked just now."
+          }
+
+          checkSite {
+            buttonLabel {
+              contents: "Check again"
+            }
+          }
+        }
+
+        @with-variant(checks.skippedCheckRow)
+        visitIn {
+          checkBody {
+            checkNames {
+              checkNote {
+                contents: "Not checked, because the one above failed"
+              }
+            }
+          }
+        }
+
+        @with-variant(checks.failedCheckRow)
+        mayLoad {
+          border[0].visible: .false,
+
+          checkAction {
+            display: .none
+          }
+
+          checkBody {
+            checkNames {
+              checkNote {
+                contents: "Cookiebot holds it back, even after somebody says yes"
+              }
+
+              checkName {
+                contents: "The browser can't load it"
+              }
+            }
+          }
+        }
+
+        @with-variant(checks.checkRow)
+        codeFound {
+          checkBody {
+            checkNames {
+              checkNote {
+                contents: "Once, at the end of the page, and it is yours"
+              }
+            }
+          }
+        }
+
+        @with-variant(checks.checkRow)
+        siteAnswers {
+          checkBody {
+            checkNames {
+              checkNote {
+                contents: "In 0.4 seconds, at www.kestrelrobotics.com"
+              }
+            }
+          }
+        }
+      }
+    }
+
+    codePart {
+      settingFields {
+        @with-variant(codes.codeBlock)
+        siteCode {}
+      }
+    }
+  }
+
+  bannerFix = frame {
+    width: 720px,
+    layout: {
+      stack: {
+        justify-content: .space-between,
+        align-items: .center,
+        item-gap: lengths.space.xl
+      }
+    },
+    fill: colors.color.wash,
+    corner-radius: lengths.radius.control,
+    padding: [lengths.space.m, lengths.space.m, lengths.space.m, 28px],
+    children: [fixWords, fixAction],
+
+    fixWords = text : styles.denseCell {
+      width: 500px,
+      contents: "In Cookiebot, add js.swiftwing.com under Statistics. It then loads for everybody who says yes to those.",
+      line-height: 1.45
+    }
+
+    fixAction = frame : buttons.toolbarButton {
+      buttonIcon {
+        display: .none
+      }
+
+      buttonLabel {
+        contents: "Show me where"
+      }
+    }
+  }
+}

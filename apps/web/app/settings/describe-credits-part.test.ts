@@ -5,35 +5,31 @@ import {
   describeBought,
   describeCreditsNote,
   describeUsed,
-  measureCredits,
+  listCreditParts,
 } from './describe-credits-part.ts';
 
 const { credits } = billingExample;
 
-test('the bar shows 277 and 220 of 880 pixels', () => {
-  const shares = measureCredits(credits);
-
-  expect(Math.round(shares.lookups * 880)).toBe(277);
-  expect(Math.round(shares.search * 880)).toBe(220);
+test('names each thing credits were spent on, as wide as its share', () => {
+  const parts = listCreditParts(credits);
+  expect(parts.map(({ label, share }) => [label, Math.round(share * 880)])).toEqual([
+    ['Lookups', 277],
+    ['People from search', 141],
+    ['Company lists', 67],
+    ['Signals', 12],
+  ]);
 });
 
-test('both kinds of use fill the bar once more than the total is used', () => {
-  const { lookups, search } = measureCredits({
-    ...credits,
-    total: 1000,
-    used: 1200,
-    lookups: 900,
-    search: 300,
-  });
-
-  expect(lookups + search).toBe(1);
+test('all uses together fill the bar once more than the total is used', () => {
+  const over = { total: 1000, used: 1200, lookups: 900, search: 150, companies: 90, signals: 60 };
+  const shares = listCreditParts({ ...credits, ...over }).map(({ share }) => share);
+  expect(shares.reduce((sum, share) => sum + share, 0)).toBeCloseTo(1);
 });
 
 test('nothing used draws an empty bar', () => {
-  expect(measureCredits({ ...credits, total: 0, used: 0, lookups: 0, search: 0 })).toEqual({
-    lookups: 0,
-    search: 0,
-  });
+  const none = { total: 0, used: 0, lookups: 0, search: 0, companies: 0, signals: 0 };
+  const parts = listCreditParts({ ...credits, ...none });
+  expect(parts.every(({ share }) => share === 0)).toBe(true);
 });
 
 const unlimited = { ...credits, total: null, left: null, next: null, free: null };

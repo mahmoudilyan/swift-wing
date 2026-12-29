@@ -1,0 +1,21 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+
+// Holds the place of a value while its table loads. Set the width of the bar to a likely one, so the rows don't look the same.
+export loadingCell = frame {
+  left: 0px,
+  top: 0px,
+  width: lengths.column.company,
+  height: lengths.size.row,
+  layout: {stack: {align-items: .center}},
+  border: {color: colors.color.rule-soft, sides: [.bottom, .right]},
+  padding: [0px, lengths.space.m],
+  children: loadingBar,
+
+  loadingBar = frame {
+    width: 96px,
+    height: 8px,
+    fill: colors.color.rule-soft,
+    corner-radius: lengths.radius.badge
+  }
+}

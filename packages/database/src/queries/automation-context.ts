@@ -29,6 +29,7 @@ import { liveRowsOf, listLiveColumns, matchView, valueOf } from './lead-filters.
 import type { SheetReference } from './lead-filters.ts';
 import { findDefaultLimits, mostForOneLead } from './run-estimate.ts';
 import { findSheet } from './sheets.ts';
+import { mayReadCompanies } from './hubspot-account.ts';
 import { listSignalNames, listWorkflowSignals } from './signal-names.ts';
 import { usageMonth } from './usage.ts';
 
@@ -125,7 +126,10 @@ export async function readWorkflowContext(
     audiences: audienceOptions,
     signals,
     accounts: {
-      hubspot: { state: accounts.hubspot.state },
+      hubspot: {
+        state: accounts.hubspot.state,
+        readsCompanies: mayReadCompanies(accounts.hubspot.scopes),
+      },
       slack: { state: accounts.slack.state },
     },
     webhooks,
@@ -195,7 +199,10 @@ export async function readWorkflowOptions(
     signals,
     find,
     accounts: {
-      hubspot: describeAccount(accounts.hubspot),
+      hubspot: {
+        ...describeAccount(accounts.hubspot),
+        readsCompanies: context.accounts.hubspot.readsCompanies,
+      },
       slack: describeAccount(accounts.slack),
     },
     ads: describeAds(accounts),

@@ -3,22 +3,27 @@ import {
   countWorkflowsUsing,
   findAccounts,
   findLastDisconnect,
+  mayReadCompanies,
+  readSubscription,
 } from '@swift-wing/database';
 import type { Account, Database } from '@swift-wing/database';
-import { platforms } from '@swift-wing/shared';
+import { isAdPlatform, platforms } from '@swift-wing/shared';
 import type { Platform, PlatformConnection } from '@swift-wing/shared';
 
 type Owner = { workspaceId: string; platform: Platform };
 
 async function countUses(database: Database, { workspaceId, platform }: Owner) {
-  return platform === 'hubspot' || platform === 'slack'
+  if (platform === 'calendly') {
+    return { audienceCount: 0, workflowCount: 0 };
+  }
+  return isAdPlatform(platform)
     ? {
-        audienceCount: 0,
-        workflowCount: await countWorkflowsUsing(database, { workspaceId, resource: platform }),
-      }
-    : {
         audienceCount: await countAudiencesOn(database, { workspaceId, platform }),
         workflowCount: 0,
+      }
+    : {
+        audienceCount: 0,
+        workflowCount: await countWorkflowsUsing(database, { workspaceId, resource: platform }),
       };
 }
 
@@ -27,6 +32,17 @@ async function findStop(database: Database, owner: Owner, { signedOutAt, state }
     return signedOutAt;
   }
   return (await findLastDisconnect(database, owner))?.closedAt ?? null;
+}
+
+function needsSignIn({ platform, scopes, state }: Account) {
+  return platform === 'hubspot' && state === 'connected' && !mayReadCompanies(scopes);
+}
+
+async function readMeetingsOf(database: Database, { connectionId, platform }: Account) {
+  if (platform !== 'calendly' || connectionId === null) {
+    return null;
+  }
+  return (await readSubscription(database, connectionId))?.reads ?? null;
 }
 
 async function describeConnection(
@@ -51,6 +67,8 @@ async function describeConnection(
             signedOutAt: signedOutAt?.toISOString() ?? null,
             signInEndsAt: signInEndsAt?.toISOString() ?? null,
           },
+    needsSignIn: needsSignIn(account),
+    meetingsOf: await readMeetingsOf(database, account),
     ...uses,
     stoppedAt: stoppedAt?.toISOString() ?? null,
   };

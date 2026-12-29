@@ -2,6 +2,7 @@ import { readWholeNumber } from './lead-values.ts';
 import type {
   FieldReference,
   IfElseStep,
+  WorkflowRuleField,
   WorkflowField,
   WorkflowRule,
 } from './workflow-definition.ts';
@@ -11,6 +12,7 @@ export type LeadFacts = {
   fields: Partial<Record<WorkflowField, string>>;
   columns: Readonly<Record<string, string>>;
   isEmailVerified: boolean;
+  isInHubspot?: boolean;
 };
 
 type State = Extract<WorkflowRule['value'], { kind: 'state' }>['state'];
@@ -25,7 +27,17 @@ export function readReference(reference: FieldReference, { fields, columns }: Le
   return value?.trim() ?? '';
 }
 
+function readField(field: WorkflowRuleField, facts: LeadFacts) {
+  return field.kind === 'hubspot' ? '' : readReference(field, facts);
+}
+
 function hasState({ field }: WorkflowRule, state: State, facts: LeadFacts) {
+  if (field.kind === 'hubspot') {
+    if (facts.isInHubspot === undefined) {
+      throw new Error('HubSpot was not asked about this lead');
+    }
+    return state === 'known' && facts.isInHubspot;
+  }
   const value = readReference(field, facts);
   if (state === 'empty') {
     return value === '';
@@ -60,7 +72,7 @@ function matchesRule(rule: WorkflowRule, facts: LeadFacts) {
   if (expected.kind === 'state') {
     return hasState(rule, expected.state, facts) === (operator !== 'is_not');
   }
-  const value = readReference(rule.field, facts);
+  const value = readField(rule.field, facts);
   return expected.kind === 'number'
     ? matchesNumber(operator, value, expected.number)
     : matchesText(operator, normalise(value), expected.texts.map(normalise));

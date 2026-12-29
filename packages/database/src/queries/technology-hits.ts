@@ -90,7 +90,7 @@ async function refuseLosses(transaction: Transaction, { round, technology }: Cha
     );
 }
 
-async function lockWatchers(transaction: Transaction, change: Change) {
+async function lockWatchers(transaction: Transaction, change: Change, at: Date) {
   const watching = await transaction
     .select({ id: trackedSignals.id, settings: trackedSignals.settings })
     .from(trackedSignals)
@@ -102,12 +102,10 @@ async function lockWatchers(transaction: Transaction, change: Change) {
         sql`${trackedSignals.settings} -> 'technologies' ? ${change.technology}`,
       ),
     );
-  return lockSignalsInOrder(
-    transaction,
-    watching.flatMap(({ id, settings }) =>
-      settings.kind === 'technology_changed' && matchesChange(settings, change) ? [id] : [],
-    ),
+  const signalIds = watching.flatMap(({ id, settings }) =>
+    settings.kind === 'technology_changed' && matchesChange(settings, change) ? [id] : [],
   );
+  return lockSignalsInOrder(transaction, { signalIds, at });
 }
 
 async function recordChange(transaction: Transaction, change: Change, signal: Signal, at: Date) {
@@ -131,7 +129,7 @@ async function deliver(
 ): Promise<DeliveredChange> {
   const errors: unknown[] = [];
   let started = 0;
-  for (const signal of await lockWatchers(transaction, change)) {
+  for (const signal of await lockWatchers(transaction, change, at)) {
     try {
       const isStarted = await transaction.transaction((savepoint) =>
         recordChange(savepoint, change, signal, at),

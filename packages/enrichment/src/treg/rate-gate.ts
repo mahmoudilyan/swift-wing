@@ -26,6 +26,14 @@ const limitsByProvider: ReadonlyMap<string, readonly Limit[]> = new Map([
   ],
   ['blitzapi', [{ count: 8, windowMs: second }]],
   ['aiark', [{ count: 4, windowMs: second }]],
+  [
+    'hirebase',
+    [
+      { count: 90, windowMs: minute },
+      { count: 40, windowMs: 20 * second },
+    ],
+  ],
+  ['firecrawl', [{ count: 20, windowMs: minute }]],
   ['getleadsio', [{ count: 90, windowMs: minute }]],
 ]);
 

@@ -17,7 +17,7 @@ import type {
   SignalSettings,
 } from '@swift-wing/shared';
 import type { SiteEvent } from './finished-visits.ts';
-import type { SignalLead } from './signal-leads.ts';
+import type { CompanyLead } from './signal-leads.ts';
 
 type SettingsOf<Kind extends SignalSettings['kind']> = Extract<SignalSettings, { kind: Kind }>;
 type ShutOut = NonNullable<SignalPreview['shutOut']>;
@@ -38,10 +38,10 @@ export type SignalPast = {
   changes: readonly ToolChange[];
   leftOut: ReadonlySet<string>;
   isOwnCompany: (domain: string) => boolean;
-  isDoNotContact: (lead: SignalLead) => boolean;
+  isDoNotContact: (lead: CompanyLead) => boolean;
 };
 
-type Occurrence = { happenedAt: Date; facts: SignalFacts; lead: SignalLead };
+type Occurrence = { happenedAt: Date; facts: SignalFacts; lead: CompanyLead };
 type Replayed = Occurrence & Happening & { hold: SignalHoldReason | null };
 export type ReplayedCompany = { domain: string; wentIn: Replayed[]; heldBack: Replayed[] };
 
@@ -106,7 +106,10 @@ function findChanges(
     }));
 }
 
-function findOccurrences({ changes, companies }: SignalPast, settings: SignalSettings) {
+function findOccurrences(
+  { changes, companies }: SignalPast,
+  settings: SignalSettings,
+): Occurrence[] {
   switch (settings.kind) {
     case 'page_viewed':
       return companies.flatMap((company) => findPageViews(company, settings));
@@ -114,6 +117,10 @@ function findOccurrences({ changes, companies }: SignalPast, settings: SignalSet
       return companies.flatMap((company) => findForms(company, settings));
     case 'technology_changed':
       return findChanges(changes, settings);
+    case 'job_posted':
+    case 'funding_raised':
+    case 'meeting':
+      return [];
   }
 }
 
@@ -209,6 +216,10 @@ function listAttempts(past: SignalPast, { leaveOutSheetIds, settings }: SignalRu
       return [...relaxPath(settings), ...lists];
     case 'technology_changed':
       return [...relaxTools(past, settings), ...lists];
+    case 'job_posted':
+    case 'funding_raised':
+    case 'meeting':
+      return lists;
   }
 }
 

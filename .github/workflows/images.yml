@@ -1,0 +1,51 @@
+name: images
+
+on:
+  workflow_dispatch:
+    inputs:
+      architecture:
+        description: Processor of the server
+        type: choice
+        default: amd64
+        options:
+          - amd64
+          - arm64
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ${{ inputs.architecture == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check that the publishable key of Clerk is set
+        run: test -n "$VITE_CLERK_PUBLISHABLE_KEY" || { echo '::error::Set the repository variable PRODUCTION_CLERK_PUBLISHABLE_KEY'; exit 1; }
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_CLERK_PUBLISHABLE_KEY }}
+      - name: Build the images
+        run: |
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          version="$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short HEAD)"
+          for app in web api worker; do
+            docker build --build-arg VITE_CLERK_PUBLISHABLE_KEY --file deploy/images/app.dockerfile \
+              --target "$app" --tag "$prefix/$app:$version" .
+          done
+          docker build --file deploy/images/backup.dockerfile --tag "$prefix/backup:$version" deploy/backup
+          echo "PREFIX=$prefix" >>"$GITHUB_ENV"
+          echo "VERSION=$version" >>"$GITHUB_ENV"
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_CLERK_PUBLISHABLE_KEY }}
+      - name: Store the images
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for app in web api worker backup; do
+            docker push "$PREFIX/$app:$VERSION"
+          done
+          echo "Start it on the server with \`./deploy/deploy.sh $VERSION\`" >>"$GITHUB_STEP_SUMMARY"
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}

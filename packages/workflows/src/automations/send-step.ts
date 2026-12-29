@@ -1,11 +1,19 @@
-import { claimDigest, claimSend, failDigest, saveDigest, saveSend } from '@swift-wing/database';
-import type { ClaimedStep } from '@swift-wing/database';
+import {
+  claimDigest,
+  claimSend,
+  failDigest,
+  saveDigest,
+  saveHubspotAnswer,
+  saveSend,
+} from '@swift-wing/database';
+import type { ClaimedStep, HubspotAsk } from '@swift-wing/database';
 import type { AutomationTools } from './automation-tools.ts';
 import { createCallWebhook } from './call-webhook.ts';
 import { askToRepeat } from './delivery.ts';
 import type { Delivery } from './delivery.ts';
 import { createPostToSlack, writeGroupMessage, writeLeadMessage } from './post-to-slack.ts';
 import { createSendToHubspot } from './send-to-hubspot.ts';
+import { askHubspot } from './ask-hubspot.ts';
 import { signalEnrollments } from './signal-automations.ts';
 
 function readUnsent({ httpStatus }: Extract<Delivery, { kind: 'no_answer' }>) {
@@ -29,6 +37,19 @@ function createDeliver(tools: AutomationTools) {
   };
 }
 
+async function answerQuestion(
+  { access, database, now }: AutomationTools,
+  stepResultId: string,
+  question: HubspotAsk,
+) {
+  const answer = await askHubspot(access, question);
+  if (answer.kind === 'no_answer') {
+    throw askToRepeat(answer);
+  }
+  const { isInHubspot } = answer;
+  await saveHubspotAnswer(database, { stepResultId, isInHubspot, at: now() });
+}
+
 export function createSendStep(tools: AutomationTools) {
   const { access, database, now, webhooks } = tools;
   const deliver = createDeliver(tools);
@@ -40,6 +61,10 @@ export function createSendStep(tools: AutomationTools) {
       canSign: webhooks.signingKey !== undefined,
     });
     if (claimed.kind === 'done') {
+      return;
+    }
+    if (claimed.kind === 'ask') {
+      await answerQuestion(tools, stepResultId, claimed);
       return;
     }
     const { sendId } = claimed;

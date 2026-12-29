@@ -19,6 +19,7 @@ test('offers only the platforms with keys on this server', async () => {
     ['google_ads', 'not_set_up'],
     ['hubspot', 'not_set_up'],
     ['slack', 'not_set_up'],
+    ['calendly', 'not_set_up'],
   ]);
   expect(linkedin.status).toBe(409);
   expect(linkedin.body).toMatchObject({ error: "LinkedIn isn't set up on this server." });

@@ -1,11 +1,19 @@
 import {
+  defaultCreditsPerMonth,
   defaultRestDays,
   defaultSignalsPerDay,
   findTechnologyName,
+  formatCreditCount,
+  formatCredits,
+  formatDollars,
+  maximumCreditsPerMonth,
   previewSignalSchema,
   signalActionSchema,
   signalActionTypes,
+  signalPriceMicros,
+  signalWatches,
   technologySchema,
+  toMicros,
   trackedSignalInputSchema,
 } from '@swift-wing/shared';
 import type {
@@ -19,8 +27,10 @@ import type {
   TrackedSignal,
   TrackedSignalInput,
 } from '@swift-wing/shared';
+import { describeStart } from './describe-preview.ts';
 
-export type WatchedChange = Extract<SignalSettings, { kind: 'technology_changed' }>['change'];
+type Settings<Kind extends SignalKind> = Extract<SignalSettings, { kind: Kind }>;
+export type WatchedChange = Settings<'technology_changed'>['change'];
 
 export type SignalDraft = {
   kind: SignalKind;
@@ -31,9 +41,16 @@ export type SignalDraft = {
   listId: string | null;
   technologies: readonly string[];
   change: WatchedChange;
+  words: readonly string[];
+  lookIn: Settings<'job_posted'>['lookIn'];
+  roundSize: 'any' | 'from';
+  amountFrom: number | null;
+  meetingChange: Settings<'meeting'>['change'];
   leaveOutSheetIds: readonly string[];
+  leaveOutCustomers: boolean;
   restDays: number | null;
   mostPerDay: number | null;
+  creditsPerMonth: number | null;
   chosen: readonly SignalActionType[];
   channel: Extract<SignalAction, { type: 'post_to_slack' }>['channel'] | null;
   url: string;
@@ -50,9 +67,16 @@ const emptyDraft: Omit<SignalDraft, 'kind'> = {
   listId: null,
   technologies: [],
   change: 'started',
+  words: [],
+  lookIn: 'title',
+  roundSize: 'any',
+  amountFrom: null,
+  meetingChange: 'booked',
   leaveOutSheetIds: [],
+  leaveOutCustomers: false,
   restDays: defaultRestDays,
   mostPerDay: defaultSignalsPerDay,
+  creditsPerMonth: defaultCreditsPerMonth,
   chosen: [],
   channel: null,
   url: '',
@@ -62,7 +86,7 @@ const emptyDraft: Omit<SignalDraft, 'kind'> = {
 };
 
 export function listReceivers(kind: SignalKind, lists: SignalOptions['lists']) {
-  return kind === 'technology_changed' ? lists : lists.filter(({ live }) => !live);
+  return signalWatches[kind] === 'list' ? lists : lists.filter(({ live }) => !live);
 }
 
 function pickOnly(items: readonly { id: string }[]) {
@@ -96,6 +120,15 @@ function readSettings(settings: SignalSettings): Partial<SignalDraft> {
       return { siteId: settings.siteId, pathContains: settings.pathContains };
     case 'technology_changed':
       return { technologies: settings.technologies, change: settings.change };
+    case 'job_posted':
+      return { words: settings.words, lookIn: settings.lookIn };
+    case 'funding_raised':
+      return {
+        roundSize: settings.amountFrom === null ? 'any' : 'from',
+        amountFrom: settings.amountFrom,
+      };
+    case 'meeting':
+      return { meetingChange: settings.change };
   }
 }
 
@@ -122,7 +155,8 @@ export function readSignalDraft(
   signal: TrackedSignal,
   { lists, sites }: Pick<SignalOptions, 'lists' | 'sites'>,
 ): SignalDraft {
-  const { actions, kind, leaveOutSheetIds, mostPerDay, name, restDays, settings, sheetId } = signal;
+  const { actions, creditsPerMonth, kind, leaveOutSheetIds, mostPerDay } = signal;
+  const { leaveOutCustomers, name, restDays, settings, sheetId } = signal;
   const { siteId = null, ...rules } = readSettings(settings);
   return {
     ...emptyDraft,
@@ -130,8 +164,10 @@ export function readSignalDraft(
     siteId: keepKnown(siteId, sites),
     listId: keepKnown(sheetId, lists),
     leaveOutSheetIds,
+    leaveOutCustomers,
     restDays,
     mostPerDay,
+    creditsPerMonth,
     name,
     chosen: actions.map(({ type }) => type),
     ...rules,
@@ -170,18 +206,40 @@ const changeNames: Record<WatchedChange, string> = {
   any: 'Starts or stops using',
 };
 
+const meetingNames: Record<SignalDraft['meetingChange'], string> = {
+  booked: 'Books a meeting',
+  cancelled: 'Cancels a meeting',
+  any: 'Books or cancels a meeting',
+};
+
+function nameAnyOf(texts: readonly string[], none: string) {
+  const [first = none, ...others] = texts;
+  return others.length === 0 ? first : `${first} or ${String(others.length)} more`;
+}
+
+function nameRounds({ amountFrom, roundSize }: SignalDraft) {
+  return roundSize === 'any' || amountFrom === null
+    ? 'Raises money'
+    : `Raises ${formatDollars(amountFrom)} or more`;
+}
+
 export function suggestName(draft: SignalDraft) {
-  if (draft.kind === 'page_viewed') {
-    return `${namePage(draft.pathContains)}${describeOften(draft)}`;
+  const { change, kind, meetingChange, technologies, words } = draft;
+  const path = draft.pathContains.trim();
+  switch (kind) {
+    case 'page_viewed':
+      return `${namePage(path)}${describeOften(draft)}`;
+    case 'form_sent':
+      return path === '' ? 'Sends a form' : `Sends a form on ${path}`;
+    case 'technology_changed':
+      return `${changeNames[change]} ${nameAnyOf(technologies.map(findTechnologyName), 'a tool')}`;
+    case 'job_posted':
+      return `Hires for ${nameAnyOf(words, 'a role')}`;
+    case 'funding_raised':
+      return nameRounds(draft);
+    case 'meeting':
+      return meetingNames[meetingChange];
   }
-  if (draft.kind === 'form_sent') {
-    const path = draft.pathContains.trim();
-    return path === '' ? 'Sends a form' : `Sends a form on ${path}`;
-  }
-  const [first, ...others] = draft.technologies.map(findTechnologyName);
-  const tools = first ?? 'a tool';
-  const more = others.length === 0 ? '' : ` or ${String(others.length)} more`;
-  return `${changeNames[draft.change]} ${tools}${more}`;
 }
 
 const signalFields = [
@@ -191,8 +249,11 @@ const signalFields = [
   'withinDays',
   'listId',
   'technologies',
+  'words',
+  'amountFrom',
   'restDays',
   'mostPerDay',
+  'creditsPerMonth',
   'name',
   ...signalActionTypes,
 ] as const;
@@ -201,6 +262,7 @@ export type SignalErrors = Partial<Record<SignalField, string>>;
 
 function writeSettings(draft: SignalDraft) {
   const { change, kind, listId, pathContains, siteId, technologies, times, withinDays } = draft;
+  const { amountFrom, lookIn, meetingChange, roundSize, words } = draft;
   switch (kind) {
     case 'page_viewed':
       return { kind, siteId, pathContains, times, withinDays };
@@ -213,6 +275,15 @@ function writeSettings(draft: SignalDraft) {
         technologies: technologies.filter((slug) => technologySchema.safeParse(slug).success),
         change,
       };
+    case 'job_posted':
+      return { kind, sheetId: listId, words, lookIn };
+    case 'funding_raised':
+      return {
+        ...{ kind, sheetId: listId },
+        amountFrom: roundSize === 'any' ? null : (amountFrom ?? undefined),
+      };
+    case 'meeting':
+      return { kind, change: meetingChange };
   }
 }
 
@@ -231,13 +302,15 @@ function writeAction(type: SignalActionType, draft: SignalDraft) {
   }
 }
 
-const messages: Record<SignalField, string> = {
+const messages: Record<Exclude<SignalField, 'creditsPerMonth'>, string> = {
   siteId: 'Choose a website.',
   pathContains: 'Use a shorter part of the address.',
   times: 'Enter 1 to 50 visits.',
   withinDays: 'Enter 1 to 30 days.',
   listId: 'Choose a list.',
   technologies: 'Choose 1 to 20 tools.',
+  words: 'Enter 1 to 20 job titles or words.',
+  amountFrom: 'Enter an amount in US dollars.',
   restDays: 'Enter 0 to 90 days.',
   mostPerDay: 'Enter 1 to 1,000 companies.',
   name: 'Enter a name.',
@@ -249,6 +322,14 @@ const messages: Record<SignalField, string> = {
   add_to_audience: 'Choose an audience.',
   start_workflow: 'Choose a workflow.',
 };
+
+function describeProblem(field: SignalField, kind: SignalKind) {
+  if (field !== 'creditsPerMonth') {
+    return messages[field];
+  }
+  const least = formatCreditCount(signalPriceMicros[kind]);
+  return `Enter ${least} to ${formatCredits(toMicros(maximumCreditsPerMonth))}.`;
+}
 
 function findField(path: readonly PropertyKey[], chosen: readonly SignalActionType[]) {
   const [start, part] = path;
@@ -265,7 +346,9 @@ function writeRules(draft: SignalDraft) {
     settings: writeSettings(draft),
     restDays: draft.restDays,
     mostPerDay: draft.mostPerDay,
+    creditsPerMonth: draft.creditsPerMonth,
     leaveOutSheetIds: draft.leaveOutSheetIds,
+    leaveOutCustomers: draft.leaveOutCustomers,
   };
 }
 
@@ -286,13 +369,16 @@ export function checkDraft(draft: SignalDraft): CheckedDraft {
   for (const { path } of error?.issues ?? []) {
     const field = findField(path, chosen);
     if (field !== undefined) {
-      errors[field] = messages[field];
+      errors[field] = describeProblem(field, draft.kind);
     }
   }
   return { input: data, errors };
 }
 
 export function readPreviewRequest(draft: SignalDraft): PreviewSignal | undefined {
+  if (describeStart(draft.kind) !== undefined) {
+    return undefined;
+  }
   return previewSignalSchema.safeParse({
     ...writeRules(draft),
     actions: listChosen(draft).flatMap(

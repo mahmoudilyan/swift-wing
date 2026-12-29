@@ -1,0 +1,183 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/select-field.elyx" as selects
+import "design/components/checkbox.elyx" as checkboxes
+import "design/components/toolbar-button.elyx" as buttons
+import "design/assets/logos/slack.svg" as slackLogo
+
+// Something Swiftwing can do when a signal comes in. Ticking it opens the choice of where on the right. This base isn't ticked.
+@variants(
+  checkedActionRow,
+  hoverActionRow,
+  focusActionRow,
+  unfinishedActionRow,
+  unconnectedActionRow
+)
+export actionRow = frame {
+  left: 0px,
+  top: 0px,
+  width: 688px,
+  height: 40px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  children: [actionBody, actionTarget],
+
+  actionBody = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.m}},
+    children: [actionBox, actionIcon, actionName, actionNote],
+
+    actionBox = frame : checkboxes.checkbox {}
+
+    actionIcon = asset {
+      width: lengths.size.icon,
+      height: lengths.size.icon,
+      fill: colors.color.ink,
+      contents: slackLogo,
+      sizing: .fit
+    }
+
+    actionName = text : styles.denseCell {
+      contents: "Post to Slack"
+    }
+
+    actionNote = text : styles.denseNote {
+      display: .none,
+      contents: "Up to 11 credits a person"
+    }
+  }
+
+  actionTarget = frame : selects.selectField {
+    width: 240px,
+    display: .none,
+
+    selectedValue {
+      contents: "#sales-signals"
+    }
+  }
+}
+
+// It will be done. The field says where.
+@variants(signedOutActionRow)
+export checkedActionRow = frame : actionRow {
+  left: 0px,
+  top: 80px,
+
+  actionBody {
+    actionName {
+      font-style: "Medium"
+    }
+
+    @with-variant(checkboxes.checkedCheckbox)
+    actionBox {}
+  }
+
+  actionTarget {
+    display: .visible
+  }
+}
+
+// The pointer is over it.
+export hoverActionRow = frame : actionRow {
+  left: 0px,
+  top: 160px,
+
+  actionBody {
+    @with-variant(checkboxes.hoverCheckbox)
+    actionBox {}
+  }
+}
+
+// Reached with the keyboard.
+export focusActionRow = frame : actionRow {
+  left: 0px,
+  top: 240px,
+
+  actionBody {
+    @with-variant(checkboxes.focusCheckbox)
+    actionBox {}
+  }
+}
+
+// Ticked, but nobody has said where yet, so the signal can't start.
+export unfinishedActionRow = frame : actionRow {
+  left: 728px,
+  top: 0px,
+
+  @with-variant(selects.errorSelectField)
+  actionTarget {
+    selectedValue {
+      fill[0].color: colors.status.failed,
+      contents: "Choose a channel"
+    }
+
+    display: .visible
+  }
+
+  actionBody {
+    actionName {
+      font-style: "Medium"
+    }
+
+    @with-variant(checkboxes.checkedCheckbox)
+    actionBox {}
+  }
+}
+
+// The product it needs isn't connected.
+export unconnectedActionRow = frame : actionRow {
+  left: 728px,
+  top: 80px,
+  overrides: [insert(connectFirst, after = actionRow.actionTarget)],
+
+  actionBody {
+    actionName {
+      fill[0].color: colors.state.disabled
+    }
+
+    actionIcon {
+      fill[0].color: colors.state.disabled
+    }
+
+    @with-variant(checkboxes.disabledCheckbox)
+    actionBox {}
+  }
+
+  connectFirst = frame : buttons.toolbarButton {
+    buttonIcon {
+      display: .none
+    }
+
+    buttonLabel {
+      contents: "Connect Slack"
+    }
+  }
+}
+
+// The product has signed Swiftwing out, so what is ticked waits.
+export signedOutActionRow = frame : checkedActionRow {
+  left: 728px,
+  top: 160px,
+  overrides: [insert(signInAgain, after = actionRow.actionTarget)],
+
+  actionBody {
+    actionNote {
+      fill[0].color: colors.status.failed,
+      display: .visible,
+      contents: "Signed out"
+    }
+  }
+
+  actionTarget {
+    display: .none
+  }
+
+  signInAgain = frame : buttons.toolbarButton {
+    buttonIcon {
+      display: .none
+    }
+
+    buttonLabel {
+      contents: "Sign in again"
+    }
+  }
+}

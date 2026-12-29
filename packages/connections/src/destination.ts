@@ -20,6 +20,15 @@ export type HubspotContactResult = {
   platformCode: string | undefined;
 };
 
+export type HubspotQuestion = { emails: readonly string[]; domains: readonly string[] };
+
+export type HubspotRecord = { isCustomer: boolean };
+
+export type HubspotRecords = {
+  people: ReadonlyMap<string, HubspotRecord>;
+  companies: ReadonlyMap<string, HubspotRecord>;
+};
+
 export type HubspotDestination = Destination & {
   name: 'hubspot';
   listContactProperties: (input: {
@@ -29,6 +38,7 @@ export type HubspotDestination = Destination & {
     accessToken: string;
     contacts: readonly HubspotContact[];
   }) => Promise<readonly HubspotContactResult[]>;
+  findRecords: (input: HubspotQuestion & { accessToken: string }) => Promise<HubspotRecords>;
 };
 
 export type SlackPostResult =

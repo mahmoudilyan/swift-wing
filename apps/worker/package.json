@@ -5,6 +5,9 @@
   "description": "Swiftwing Temporal worker",
   "license": "AGPL-3.0-only",
   "type": "module",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
     "dev": "node --env-file-if-exists=.env --watch src/main.ts",

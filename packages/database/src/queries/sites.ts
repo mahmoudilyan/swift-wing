@@ -1,8 +1,8 @@
 import { randomInt } from 'node:crypto';
 import { maximumCollectedEvents, maximumEventsPerMonth, maximumSites } from '@swift-wing/shared';
 import type { ChangeSite, CreateSite, InstallCheck, Site } from '@swift-wing/shared';
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
-import type { Database, Transaction } from '../create-database.ts';
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import type { Database } from '../create-database.ts';
 import {
   collectCounters,
   siteEvents,
@@ -11,7 +11,7 @@ import {
   trackedSignals,
   workspaces,
 } from '../schema/index.ts';
-import { switchWorkflow } from './automations.ts';
+import { stopSignals } from './stop-signals.ts';
 import { startOfMonth } from './store-visit.ts';
 
 const keyLetters = 'abcdefghijklmnopqrstuvwxyz234567';
@@ -86,27 +86,6 @@ export async function changeSite(
   return rowCount === 1;
 }
 
-async function stopSignals(transaction: Transaction, { siteId, workspaceId }: SiteReference) {
-  const stopped = await transaction
-    .update(trackedSignals)
-    .set({ enabledSince: null, disabledAt: sql`clock_timestamp()` })
-    .where(
-      and(
-        eq(trackedSignals.siteId, siteId),
-        eq(trackedSignals.workspaceId, workspaceId),
-        isNotNull(trackedSignals.enabledSince),
-      ),
-    )
-    .returning({ workflowId: trackedSignals.workflowId });
-  const workflowIds = stopped.flatMap(({ workflowId }) => workflowId ?? []).sort();
-  for (const workflowId of workflowIds) {
-    await switchWorkflow(transaction, {
-      ...{ workspaceId, workflowId, enabled: false },
-      findProblems: () => [],
-    });
-  }
-}
-
 export async function deleteSite(
   database: Database,
   { at, ...site }: SiteReference & { at: Date },
@@ -119,7 +98,8 @@ export async function deleteSite(
     if (rowCount !== 1) {
       return false;
     }
-    await stopSignals(transaction, site);
+    const { siteId, workspaceId } = site;
+    await stopSignals(transaction, { workspaceId, which: eq(trackedSignals.siteId, siteId) });
     return true;
   });
 }

@@ -3,7 +3,13 @@ import "design/tokens/lengths.elyx" as lengths
 import "design/components/type.elyx" as styles
 
 // Takes a number of credits. The unit stays in place while the number is typed.
-@variants(focusAmountField)
+@variants(
+  focusAmountField,
+  hoverAmountField,
+  errorAmountField,
+  disabledAmountField,
+  emptyAmountField
+)
 export amountField = frame {
   left: 0px,
   top: 0px,
@@ -32,4 +38,54 @@ export focusAmountField = frame : amountField {
   top: 80px,
   border[0].color: colors.state.focus,
   border[0].width: 2px
+}
+
+// The pointer is over it.
+export hoverAmountField = frame : amountField {
+  left: 360px,
+  top: 0px,
+  border[0].color: colors.color.ink,
+  fill[0].color: colors.state.hover
+}
+
+// More than there is, or less than has been used already.
+export errorAmountField = frame : amountField {
+  left: 360px,
+  top: 80px,
+  border[0].color: colors.status.failed,
+
+  amount {
+    contents: "12,000"
+  }
+}
+
+// Can't be changed right now.
+export disabledAmountField = frame : amountField {
+  left: 720px,
+  top: 0px,
+  border[0].color: colors.color.rule-soft,
+  fill[0].color: colors.state.hover,
+
+  amount {
+    fill[0].color: colors.state.disabled
+  }
+
+  unit {
+    fill[0].color: colors.state.disabled
+  }
+}
+
+// No limit. The credits of the month are the only one.
+export emptyAmountField = frame : amountField {
+  left: 720px,
+  top: 80px,
+
+  amount {
+    fill[0].color: colors.color.ink-soft,
+    contents: "No limit"
+  }
+
+  unit {
+    display: .none
+  }
 }

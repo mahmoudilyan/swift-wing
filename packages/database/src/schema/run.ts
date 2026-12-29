@@ -90,6 +90,9 @@ export const runs = pgTable(
     spentMicros: micros().notNull().default(0),
     createdAt: now(),
     finishedAt: instant(),
+    retriedAt: instant(),
+    retryAt: instant(),
+    retryCount: integer().notNull().default(0),
   },
   (t) => [
     unique().on(t.sheetId, t.id),
@@ -107,6 +110,7 @@ export const runs = pgTable(
       .on(t.status)
       .where(sql`${t.status} in ('starting', 'running', 'stopping', 'ending')`),
     check('runs_money', sql`${t.reservedMicros} >= 0 and ${t.spentMicros} >= 0`),
+    check('runs_retries', sql`${t.retryCount} >= 0`),
     check('runs_pause', sql`(${t.status} = 'paused') = (${t.pauseReason} is not null)`),
   ],
 );

@@ -44,6 +44,12 @@ const isVerified = rule('work_email', 'is', { kind: 'state', state: 'verified' }
 const hasTitle = rule('job_title', 'is_not', empty);
 const isGerman = rule('country', 'is', { kind: 'text', texts: ['Germany', 'Austria'] });
 
+const isKnown: WorkflowRule = {
+  ...{ id: 'rule-hubspot', field: { kind: 'hubspot' }, operator: 'is' },
+  value: { kind: 'state', state: 'known' },
+};
+const isNotKnown: WorkflowRule = { ...isKnown, operator: 'is_not' };
+
 function ifElse(rules: WorkflowRule[], join: IfElseStep['join'] = 'and'): IfElseStep {
   return { id, type: 'if_else', join, rules, yes: [], no: [] };
 }
@@ -157,6 +163,9 @@ test('describes the rules of an If / else', () => {
   expect(describe(ifElse([hasTitle, isGerman], 'or'))).toBe(
     'A job title or country is Germany or Austria',
   );
+  expect(describe(ifElse([isKnown]))).toBe('Is in HubSpot already');
+  expect(describe(ifElse([isNotKnown]))).toBe('Is not in HubSpot yet');
+  expect(describe(ifElse([isVerified, isNotKnown]))).toBe('Verified email and not in HubSpot yet');
   expect(describe(ifElse([isVerified, hasTitle, isGerman]))).toBe(
     'Work email is verified, and 2 more rules',
   );
@@ -172,6 +181,9 @@ test.each([
   ],
   [[isGerman], { fields: { country: 'France' } }, 'Country is not Germany or Austria'],
   [[hasTitle], { fields: { job_title: 'CFO' } }, 'A job title'],
+  [[isKnown], { fields: {}, isInHubspot: true }, 'In HubSpot already'],
+  [[isKnown], { fields: {}, isInHubspot: false }, 'Not in HubSpot yet'],
+  [[isNotKnown], { fields: {}, isInHubspot: true }, 'In HubSpot already'],
 ] satisfies [WorkflowRule[], Partial<LeadFacts>, string][])(
   'names the rule that decided',
   (rules, facts, reason) => {

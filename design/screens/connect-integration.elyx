@@ -1,0 +1,168 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/status-badge.elyx" as badges
+import "design/components/option-row.elyx" as options
+import "design/components/dialog.elyx" as dialogs
+import "design/components/platform-row.elyx" as platforms
+import "design/screens/integrations.elyx" as screens
+
+// Comes up after signing in to Salesforce, to settle the one thing that can't be undone.
+export connectIntegration = frame : screens.integrations {
+  doc: "Connect Salesforce, after signing in to it in its own window. It asks one question, what to do with somebody who is there already, because that is where a sync goes wrong. What Swiftwing can and can't do stands under it, before anything is connected.",
+  left: 0px,
+  top: 0px,
+  overrides: [insert(connectDialog, after = screens.integrations.main)],
+
+  main {
+    leadPart {
+      settingFields {
+        @with-variant(platforms.connectingPlatformRow)
+        salesforceRow {}
+      }
+    }
+  }
+
+  connectDialog = frame : dialogs.dialog {
+    ignore-stack: .true,
+
+    dialogBox {
+      width: 560px,
+
+      dialogHeader {
+        dialogNames {
+          dialogTitle {
+            contents: "Connect Salesforce"
+          }
+
+          dialogNote {
+            contents: "Signed in as Ines Falk, Kestrel Robotics"
+          }
+        }
+      }
+
+      dialogBody {
+        overrides: [
+          insert(knownPeople, after = .nil),
+          insert(permissions, after = knownPeople)
+        ]
+      }
+
+      dialogFooter {
+        layout.stack.justify-content: .end,
+
+        footerNote {
+          display: .none
+        }
+
+        footerActions {
+          confirm {
+            buttonLabel {
+              contents: "Connect Salesforce"
+            }
+          }
+        }
+      }
+    }
+
+    knownPeople = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+      children: [knownTitle, fillOption, writeOption, leaveOption],
+
+      knownTitle = text : styles.controlLabel {
+        contents: "When somebody is in Salesforce already"
+      }
+
+      fillOption = frame : options.chosenOptionRow {
+        width: 512px,
+
+        optionNames {
+          width: 480px,
+
+          optionName {
+            contents: "Fill in what is empty"
+          }
+
+          optionNote {
+            contents: "Nothing your team typed is changed"
+          }
+        }
+
+        optionEnd {
+          display: .none
+        }
+      }
+
+      writeOption = frame : options.optionRow {
+        width: 512px,
+
+        optionNames {
+          width: 480px,
+
+          optionName {
+            contents: "Use the newer value"
+          }
+
+          optionNote {
+            contents: "Swiftwing can write over a work email, phone or job title"
+          }
+        }
+
+        optionEnd {
+          display: .none
+        }
+      }
+
+      leaveOption = frame : options.optionRow {
+        width: 512px,
+
+        optionNames {
+          width: 480px,
+
+          optionName {
+            contents: "Leave them as they are"
+          }
+
+          optionNote {
+            contents: "Only new people are added"
+          }
+        }
+
+        optionEnd {
+          display: .none
+        }
+      }
+    }
+
+    permissions = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+      border: {color: colors.color.rule-soft, sides: .top},
+      padding: [lengths.space.l, 0px, 0px],
+      children: [permissionTitle, canRead, canChange, cannotDelete],
+
+      permissionTitle = text : styles.controlLabel {
+        contents: "What Swiftwing can do"
+      }
+
+      canRead = frame : badges.statusBadge {
+        badgeLabel {
+          contents: "See contacts, accounts, open deals and who owns them"
+        }
+      }
+
+      canChange = frame : badges.statusBadge {
+        badgeLabel {
+          contents: "Add contacts and accounts, and change them as you chose"
+        }
+      }
+
+      cannotDelete = frame : badges.noMatchBadge {
+        badgeLabel {
+          contents: "It can't delete anything or send email"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,162 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/checkbox.elyx" as checkboxes
+import "design/assets/icons/check.svg" as checkIcon
+
+// One value in a menu. This base isn't picked.
+@variants(hoverMenuItem, chosenMenuItem, disabledMenuItem, tickMenuItem)
+export menuItem = frame {
+  left: 0px,
+  top: 0px,
+  width: 232px,
+  height: 32px,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: lengths.space.s
+    }
+  },
+  fill: colors.color.paper,
+  corner-radius: lengths.radius.badge,
+  padding: [0px, lengths.space.s],
+  children: [itemBody, itemEnd],
+
+  itemBody = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+    children: [itemBox, itemName],
+
+    itemBox = frame : checkboxes.checkbox {
+      display: .none
+    }
+
+    itemName = text : styles.denseCell {
+      contents: "#sales-signals"
+    }
+  }
+
+  itemEnd = frame {
+    layout: {stack: {align-items: .center, item-gap: lengths.space.s}},
+    children: [itemCount, itemMark],
+
+    itemCount = text : styles.denseNote {
+      display: .none,
+      contents: "38"
+    }
+
+    itemMark = asset {
+      width: lengths.size.badge-icon,
+      height: lengths.size.badge-icon,
+      display: .none,
+      fill: colors.color.ink,
+      contents: checkIcon
+    }
+  }
+}
+
+// The pointer is over it, or the arrow keys are on it.
+export hoverMenuItem = frame : menuItem {
+  left: 272px,
+  top: 0px,
+  fill[0].color: colors.state.pressed
+}
+
+// The one in use.
+export chosenMenuItem = frame : menuItem {
+  left: 544px,
+  top: 0px,
+
+  itemBody {
+    itemName {
+      font-style: "Medium"
+    }
+  }
+
+  itemEnd {
+    itemMark {
+      display: .visible
+    }
+  }
+}
+
+// Can't be picked right now.
+export disabledMenuItem = frame : menuItem {
+  left: 816px,
+  top: 0px,
+
+  itemBody {
+    itemName {
+      fill[0].color: colors.state.disabled
+    }
+  }
+}
+
+// One of several that can be picked together, with how many it would leave.
+@variants(tickedMenuItem)
+export tickMenuItem = frame : menuItem {
+  left: 0px,
+  top: 72px,
+
+  itemBody {
+    itemName {
+      contents: "On your website"
+    }
+
+    itemBox {
+      display: .visible
+    }
+  }
+
+  itemEnd {
+    itemCount {
+      display: .visible
+    }
+  }
+}
+
+// Picked, together with others.
+export tickedMenuItem = frame : tickMenuItem {
+  left: 272px,
+  top: 72px,
+
+  itemBody {
+    @with-variant(checkboxes.checkedCheckbox)
+    itemBox {}
+  }
+}
+
+// Opens under the button or field it belongs to. Insert the items after menuTitle. Escape closes it.
+export menu = frame {
+  left: 0px,
+  top: 152px,
+  width: 240px,
+  layout: {stack: {direction: .column}},
+  fill: colors.color.paper,
+  border: colors.color.rule,
+  shadow: {
+    drop-shadow: {
+      color: opacity(colors.color.ink, 14%),
+      offset: point(0px, 6px),
+      blur-radius: 20px
+    }
+  },
+  corner-radius: lengths.radius.control,
+  padding: lengths.space.xs,
+  children: menuTitle,
+
+  menuTitle = frame {
+    width: 100%,
+    height: 28px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, lengths.space.s],
+    children: menuTitleText,
+
+    menuTitleText = text : styles.controlLabel {
+      contents: "Came from",
+      font-size: 13,
+      font-style: "Medium",
+      fill[0].color: colors.color.ink-soft
+    }
+  }
+}

@@ -1,0 +1,162 @@
+import "design/tokens/colors.elyx" as colors
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/components/platform-row.elyx" as platforms
+import "design/assets/icons/website.svg" as siteIcon
+import "design/blocks/page-bar.elyx" as bars
+import "design/components/empty-state.elyx" as empties
+import "design/assets/icons/job.svg" as jobIcon
+import "design/assets/icons/hiring.svg" as hiringIcon
+
+// Signals before anything is tracked.
+export signalsEmpty = frame {
+  doc: "Signals with nothing tracked yet. Three ways in, from the one that says the most about a company to the ones that need no setup at all.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.signalsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, content],
+
+    titleBar = frame : bars.pageBar {
+      pagePlace {
+        pageCount {
+          display: .none
+        }
+
+        pageTitle {
+          contents: "Signals"
+        }
+      }
+
+      pageActions {
+        display: .none
+      }
+    }
+
+    content = frame {
+      width: 100%,
+      height: 840px,
+      layout: {
+        stack: {
+          direction: .column,
+          justify-content: .center,
+          align-items: .center,
+          item-gap: 24px
+        }
+      },
+      border: {color: colors.color.rule-soft, sides: .top},
+      children: [start, waysIn],
+
+      start = frame : empties.emptyState {
+        width: 592px,
+
+        emptyActions {
+          display: .none
+        }
+
+        emptyTitle {
+          contents: "Hear when a company is worth a call"
+        }
+
+        emptyText {
+          contents: "A signal is something you want to know about, such as a visit to your pricing page or a champion in a new job. Swiftwing watches for it, then does the next step for you."
+        }
+      }
+
+      waysIn = frame {
+        width: 592px,
+        layout: {stack: {direction: .column}},
+        border: {color: colors.color.rule-soft, sides: .top},
+        children: [siteWay, jobWay, hiringWay],
+
+        siteWay = frame : platforms.platformRow {
+          platformBody {
+            platformLogo {
+              width: 16px,
+              height: 16px,
+              contents: siteIcon
+            }
+
+            platformNames {
+              platformName {
+                contents: "Who visits your website"
+              }
+
+              platformNote {
+                contents: "One line of code. 1 credit for each company it names"
+              }
+            }
+          }
+
+          platformAction {
+            buttonLabel {
+              contents: "Set up the script"
+            }
+          }
+        }
+
+        jobWay = frame : platforms.platformRow {
+          platformBody {
+            platformLogo {
+              width: 16px,
+              height: 16px,
+              contents: jobIcon
+            }
+
+            platformNames {
+              platformName {
+                contents: "Who changes job"
+              }
+
+              platformNote {
+                contents: "Watches the leads in a list. 1 credit a lead each month"
+              }
+            }
+          }
+
+          platformAction {
+            buttonLabel {
+              contents: "Choose a list"
+            }
+          }
+        }
+
+        hiringWay = frame : platforms.platformRow {
+          platformBody {
+            platformLogo {
+              width: 16px,
+              height: 16px,
+              contents: hiringIcon
+            }
+
+            platformNames {
+              platformName {
+                contents: "Who is hiring"
+              }
+
+              platformNote {
+                contents: "Watches the companies in a list. 1 credit for each job post"
+              }
+            }
+          }
+
+          platformAction {
+            buttonLabel {
+              contents: "Choose a list"
+            }
+          }
+        }
+      }
+    }
+  }
+}

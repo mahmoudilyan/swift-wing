@@ -1,4 +1,4 @@
-import { platformLabels } from '@swift-wing/shared';
+import { isAdPlatform, platformLabels } from '@swift-wing/shared';
 import type { IntegrationUse, PlatformConnection } from '@swift-wing/shared';
 import { Button, Notice, PanelSection, SidePanel, StatusBadge } from '@swift-wing/ui';
 import { ConnectButton } from '../connect/connect-button.tsx';
@@ -20,16 +20,20 @@ type AccountPanelProps = {
 };
 
 type EndPartProps = Pick<AccountPanelProps, 'account' | 'onDisconnect'> & {
+  isAdmin: boolean;
   uses: readonly IntegrationUse[];
 };
 
-function EndPart({ account, onDisconnect, uses }: EndPartProps) {
+function EndPart({ account, isAdmin, onDisconnect, uses }: EndPartProps) {
   const { connection, platform, state } = account;
-  const canChange = platform !== 'hubspot' && platform !== 'slack' && state === 'connected';
+  const canChange = isAdPlatform(platform) && state === 'connected';
   const stopping = describeStopping(platform, uses);
+  if (connection === null) {
+    return null;
+  }
   return (
-    connection !== null && (
-      <PanelSection>
+    <PanelSection>
+      {isAdmin ? (
         <div className={classes['actions']}>
           <Button
             onClick={() => {
@@ -44,9 +48,13 @@ function EndPart({ account, onDisconnect, uses }: EndPartProps) {
             </ConnectButton>
           )}
         </div>
-        {stopping !== undefined && <p className={classes['soft']}>{stopping}</p>}
-      </PanelSection>
-    )
+      ) : (
+        <p className={classes['soft']}>
+          Only an admin of this workspace can disconnect it{canChange && ' or change the account'}.
+        </p>
+      )}
+      {stopping !== undefined && <p className={classes['soft']}>{stopping}</p>}
+    </PanelSection>
   );
 }
 
@@ -59,7 +67,7 @@ export function AccountPanel({
 }: AccountPanelProps) {
   const { connection, platform, state } = account;
   const uses = pickUses(loaded.uses, platform);
-  const { can, cannot } = listPowers(platform);
+  const { can, cannot } = listPowers(account);
   return (
     <SidePanel title={platformLabels[platform]} note={connection?.accountName} onClose={onClose}>
       {state === 'signed_out' && (
@@ -72,6 +80,22 @@ export function AccountPanel({
               </ConnectButton>
             }
           />
+        </PanelSection>
+      )}
+      {account.needsSignIn && (
+        <PanelSection>
+          <Notice
+            tone="plain"
+            title="An admin can sign in once more to read companies"
+            action={
+              <ConnectButton platform={platform} returnTo={integrationsAddress}>
+                Sign in once more
+              </ConnectButton>
+            }
+          >
+            Needed to leave out customers, and to ask if a lead is in HubSpot. Sending contacts goes
+            on without it.
+          </Notice>
         </PanelSection>
       )}
       <UsedBy uses={uses} />
@@ -88,7 +112,7 @@ export function AccountPanel({
         ))}
         <StatusBadge status="none">{cannot}</StatusBadge>
       </PanelSection>
-      <EndPart account={account} uses={uses} onDisconnect={onDisconnect} />
+      <EndPart account={account} isAdmin={loaded.isAdmin} uses={uses} onDisconnect={onDisconnect} />
     </SidePanel>
   );
 }

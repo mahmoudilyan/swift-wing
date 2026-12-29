@@ -34,6 +34,7 @@ import { registerIntegrationRoutes } from './integrations/register-integration-r
 import { registerLeadRoutes } from './leads/register-lead-routes.ts';
 import { registerListRoutes } from './lists/register-list-routes.ts';
 import { registerSearchRoutes } from './people/register-search-routes.ts';
+import { registerHealthRoutes } from './register-health-routes.ts';
 import { createRequireWorkspace } from './require-workspace.ts';
 import type { WorkspaceOptions } from './require-workspace.ts';
 import { registerRunRoutes } from './runs/register-run-routes.ts';
@@ -41,6 +42,7 @@ import { registerDeletionRoutes } from './settings/register-deletion-routes.ts';
 import { registerSettingsRoutes } from './settings/register-settings-routes.ts';
 import type { FetchPage } from './sites/check-installation.ts';
 import { registerCollectRoutes } from './sites/register-collect-routes.ts';
+import { registerCalendlyWebhook } from './signals/register-calendly-webhook.ts';
 import { registerSignalRoutes } from './signals/register-signal-routes.ts';
 import { registerSiteRoutes } from './sites/register-site-routes.ts';
 import { registerWorkspaceRoutes } from './workspaces/register-workspace-routes.ts';
@@ -100,7 +102,7 @@ export function buildServer({
   const log: Log = (level, message, details) => {
     server.log[level](details, message);
   };
-  const { close, ...backgroundWork } = connectToTemporal(temporal, {
+  const { close, pingTemporal, ...backgroundWork } = connectToTemporal(temporal, {
     database,
     isWorkerRunning,
     log,
@@ -132,8 +134,9 @@ export function buildServer({
     ...backgroundWork,
   };
   server.setErrorHandler(answerError);
-  server.get('/health', () => ({ status: 'ok' }));
+  registerHealthRoutes(server, { database, log, pingTemporal });
   registerStripeWebhook(server, billing);
+  registerCalendlyWebhook(server, areaOptions);
   registerCollectRoutes(server, areaOptions);
   server.register(async (authenticated) => {
     await authenticated.register(clerkPlugin, { ...clerk, hookName: 'onRequest' });

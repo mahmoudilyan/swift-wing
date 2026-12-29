@@ -20,6 +20,8 @@ function account(change: Partial<PlatformConnection> = {}, name = 'Kestrel Robot
     platform: 'meta',
     state: 'connected',
     connection,
+    needsSignIn: false,
+    meetingsOf: null,
     audienceCount: 0,
     workflowCount: 0,
     stoppedAt: null,

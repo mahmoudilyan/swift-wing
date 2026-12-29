@@ -35,6 +35,7 @@ export function answerWith(answers: Partial<Record<string, object>>) {
 }
 
 export function standInForBrowser() {
+  Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -48,6 +49,7 @@ export function standInForBrowser() {
       disconnect = vi.fn();
     },
   );
+  Element.prototype.scrollIntoView = vi.fn();
 }
 
 export function showPage(children: StubRoutes, address: string) {

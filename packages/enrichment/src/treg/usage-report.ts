@@ -21,6 +21,7 @@ export type SpendDifference = {
 };
 export type PriceProblem = 'price_changed' | 'blocked' | 'superseded' | 'not_synchronous';
 
+export const signalChecksTag = 'signals';
 const allowedDifferenceMicros = 1000;
 
 const usageSchema = z.object({

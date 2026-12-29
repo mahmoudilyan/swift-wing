@@ -1,14 +1,16 @@
-import { describeWatch, signalKinds } from '@swift-wing/shared';
-import type { SignalKind, SignalOptions, TrackedSignals } from '@swift-wing/shared';
+import { describeWatch, shownSignalKinds, signalWatches } from '@swift-wing/shared';
+import type { AccountState, SignalKind, SignalOptions, TrackedSignals } from '@swift-wing/shared';
 import { and, count, desc, eq, isNotNull, isNull, notExists, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { sheets, sheetStats, trackedSignals, workflows } from '../schema/index.ts';
 import { readWorkflowOptions } from './automation-context.ts';
 import { sumCredits } from './automation-statistics.ts';
 import { byName } from './by-name.ts';
+import { findDestination } from './connections.ts';
 import { createCheckReader } from './signal-checks.ts';
+import { createStopReader } from './signal-money.ts';
 import { countMonthlyHits, isOwnSignal, readSignalNames } from './signal-names.ts';
-import { selectListedDomains } from './technology-checks.ts';
+import { selectCompaniesWithoutWebsite, selectListedDomains } from './technology-checks.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct' | 'selectDistinctOn'>;
 type Moment = { workspaceId: string; at: Date };
@@ -38,19 +40,22 @@ export async function listTrackedSignals(
     countMonthlyHits(database, { workspaceId, at }),
   ]);
   const workflowIds = found.flatMap(({ workflow }) => workflow?.id ?? []);
-  const [readCheck, credits] = await Promise.all([
-    createCheckReader(database, { workspaceId, at, names }),
+  const [readStop, credits] = await Promise.all([
+    createStopReader(database, { signals: found.map(({ signal }) => signal), at }),
     sumCredits(database, workflowIds, { at }),
   ]);
+  const readCheck = await createCheckReader(database, { workspaceId, at, names, readStop });
   const listNames = new Map(names.lists.map(({ id, name }) => [id, name]));
   const signals = found.map(({ signal, workflow }) => {
-    const { actions, id, kind, mostPerDay, name, restDays, settings, sheetId } = signal;
+    const { actions, creditsPerMonth, id, kind, mostPerDay, name } = signal;
+    const { restDays, settings, sheetId } = signal;
     const month = months.get(id) ?? { wentIn: 0, leftOut: 0 };
     return {
-      ...{ actions, id, kind, mostPerDay, name, restDays, settings, sheetId },
+      ...{ actions, creditsPerMonth, id, kind, mostPerDay, name, restDays, settings, sheetId },
       watches: describeWatch(settings, names),
       listName: listNames.get(sheetId) ?? null,
       leaveOutSheetIds: signal.leaveOutSheetIds.filter((leftOutId) => listNames.has(leftOutId)),
+      leaveOutCustomers: signal.leaveOutCustomers,
       enabled: signal.enabledSince !== null,
       isDetached: signal.detachedAt !== null,
       workflow:
@@ -60,7 +65,7 @@ export async function listTrackedSignals(
       check: readCheck(signal),
       thisMonth: month.wentIn,
       heldThisMonth: month.leftOut,
-      creditMicros: credits.get(workflow?.id ?? '')?.micros ?? 0,
+      creditMicros: (credits.get(workflow?.id ?? '')?.micros ?? 0) + readStop(signal).spentMicros,
       createdAt: signal.createdAt.toISOString(),
     };
   });
@@ -82,7 +87,8 @@ function countInUse(database: Reader, workspaceId: string) {
 async function listPlaces(database: Reader, workspaceId: string) {
   const own = and(eq(sheets.workspaceId, workspaceId), isNull(sheets.deletedAt));
   const listed = sql`${selectListedDomains(own)} as listed`;
-  const [lists, companies] = await Promise.all([
+  const unnamed = sql`${selectCompaniesWithoutWebsite(own)} as listed`;
+  const [lists, companies, withoutWebsite] = await Promise.all([
     database
       .select({
         id: sheets.id,
@@ -98,9 +104,18 @@ async function listPlaces(database: Reader, workspaceId: string) {
       .select({ sheetId: sql<string>`listed.sheet_id`, total: count() })
       .from(listed)
       .groupBy(sql`listed.sheet_id`),
+    database
+      .select({ sheetId: sql<string>`listed.sheet_id`, total: count() })
+      .from(unnamed)
+      .groupBy(sql`listed.sheet_id`),
   ]);
   const totals = new Map(companies.map(({ sheetId, total }) => [sheetId, total]));
-  return lists.map((list) => ({ ...list, companyCount: totals.get(list.id) ?? 0 }));
+  const others = new Map(withoutWebsite.map(({ sheetId, total }) => [sheetId, total]));
+  return lists.map((list) => ({
+    ...list,
+    companyCount: totals.get(list.id) ?? 0,
+    withoutWebsite: others.get(list.id) ?? 0,
+  }));
 }
 
 function listStartable(database: Reader, workspaceId: string) {
@@ -127,13 +142,18 @@ function listStartable(database: Reader, workspaceId: string) {
 }
 
 type Lists = SignalOptions['lists'];
+type Places = { lists: Lists; siteCount: number; calendly: AccountState };
 
-function findNeed(kind: SignalKind, lists: Lists, siteCount: number) {
-  if (kind === 'technology_changed') {
+function findNeed(kind: SignalKind, { calendly, lists, siteCount }: Places) {
+  const watches = signalWatches[kind];
+  if (watches === 'list') {
     return lists.length === 0 ? 'list' : null;
   }
-  if (siteCount === 0) {
+  if (watches === 'website' && siteCount === 0) {
     return 'website';
+  }
+  if (watches === 'account' && calendly !== 'connected' && calendly !== 'signed_out') {
+    return calendly === 'not_set_up' ? 'server' : 'calendly';
   }
   return lists.every(({ live }) => live) ? 'list' : null;
 }
@@ -143,19 +163,21 @@ export async function readSignalOptions(
   request: Parameters<typeof readWorkflowOptions>[1],
 ) {
   const { workspaceId } = request;
-  const [shared, names, inUse, lists, startable] = await Promise.all([
+  const [shared, names, inUse, lists, startable, calendly] = await Promise.all([
     readWorkflowOptions(database, request),
     readSignalNames(database, workspaceId),
     countInUse(database, workspaceId),
     listPlaces(database, workspaceId),
     listStartable(database, workspaceId),
+    findDestination(database, { ...request, platform: 'calendly' }),
   ]);
+  const places = { lists, siteCount: names.sites.length, calendly: calendly.state };
   const { accounts, ads, audiences, find, isSample, plan, webhooks } = shared;
   return {
     ...{ accounts, ads, audiences, find, isSample, lists, plan, webhooks },
-    kinds: signalKinds.map((kind) => ({
+    kinds: shownSignalKinds.map((kind) => ({
       kind,
-      needs: findNeed(kind, lists, names.sites.length),
+      needs: findNeed(kind, places),
       inUse: inUse.find((row) => row.kind === kind)?.total ?? 0,
     })),
     sites: names.sites.map(({ lastVisitAt, ...site }) => ({

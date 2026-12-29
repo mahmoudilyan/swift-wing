@@ -127,6 +127,13 @@
       "when": 1798527400457,
       "tag": "0017_company-sources",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798549863261,
+      "tag": "0018_more-signals",
+      "breakpoints": true
     }
   ]
 }

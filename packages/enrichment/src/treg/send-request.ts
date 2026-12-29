@@ -12,6 +12,7 @@ export type TregRequest = TregParameters & {
   idempotencyKey?: string | undefined;
   maximumMicros?: number;
   isPublic?: boolean;
+  isFresh?: boolean;
 };
 
 export type AnswerBody = { kind: 'json'; value: unknown } | { kind: 'unreadable' };
@@ -43,6 +44,7 @@ function buildHeaders(settings: TregSettings, request: TregRequest) {
       request.maximumMicros === undefined
         ? undefined
         : (request.maximumMicros / 1_000_000).toFixed(6),
+    'Cache-Control': request.isFresh === true ? 'no-cache' : undefined,
     'Content-Type': request.method === 'POST' ? 'application/json' : undefined,
   };
   for (const [name, value] of Object.entries(optional)) {

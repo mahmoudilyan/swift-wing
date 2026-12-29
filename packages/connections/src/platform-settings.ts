@@ -1,4 +1,4 @@
-import { parseEnvironment } from '@swift-wing/shared';
+import { parseEnvironment, platforms } from '@swift-wing/shared';
 import { z } from 'zod';
 import type { PlatformName } from './platform-error.ts';
 
@@ -23,6 +23,7 @@ export type GoogleAdsSettings = AppKeys & {
 };
 export type HubspotSettings = AppKeys & { loginUrl: string; tokenUrl: string; apiUrl: string };
 export type SlackSettings = AppKeys & { url: string };
+export type CalendlySettings = AppKeys & { loginUrl: string; apiUrl: string };
 
 export type ConnectionSettings = {
   appUrl: string | undefined;
@@ -32,6 +33,7 @@ export type ConnectionSettings = {
   google_ads: GoogleAdsSettings | undefined;
   hubspot: HubspotSettings | undefined;
   slack: SlackSettings | undefined;
+  calendly: CalendlySettings | undefined;
 };
 
 const localHosts = new Set(['localhost', '127.0.0.1']);
@@ -67,6 +69,7 @@ const keyPairs = [
   ['GOOGLE_ADS_CLIENT_ID', 'GOOGLE_ADS_CLIENT_SECRET'],
   ['HUBSPOT_CLIENT_ID', 'HUBSPOT_CLIENT_SECRET'],
   ['SLACK_CLIENT_ID', 'SLACK_CLIENT_SECRET'],
+  ['CALENDLY_CLIENT_ID', 'CALENDLY_CLIENT_SECRET'],
 ] as const;
 
 const environmentSchema = z
@@ -101,6 +104,10 @@ const environmentSchema = z
     SLACK_CLIENT_ID: optionalText,
     SLACK_CLIENT_SECRET: optionalText,
     SLACK_URL: address('https://slack.com'),
+    CALENDLY_CLIENT_ID: optionalText,
+    CALENDLY_CLIENT_SECRET: optionalText,
+    CALENDLY_LOGIN_URL: address('https://auth.calendly.com'),
+    CALENDLY_API_URL: address('https://api.calendly.com'),
   })
   .superRefine((environment, context) => {
     for (const [first, second] of keyPairs) {
@@ -161,10 +168,13 @@ export function readConnectionSettings(environment: NodeJS.ProcessEnv): Connecti
       apiUrl: values.HUBSPOT_API_URL,
     }),
     slack: setUp(values.SLACK_CLIENT_ID, values.SLACK_CLIENT_SECRET, { url: values.SLACK_URL }),
+    calendly: setUp(values.CALENDLY_CLIENT_ID, values.CALENDLY_CLIENT_SECRET, {
+      loginUrl: values.CALENDLY_LOGIN_URL,
+      apiUrl: values.CALENDLY_API_URL,
+    }),
   };
 }
 
 export function listPlatformsSetUp(settings: ConnectionSettings): readonly PlatformName[] {
-  const names = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'] as const;
-  return names.filter((name) => settings[name] !== undefined);
+  return platforms.filter((name) => settings[name] !== undefined);
 }

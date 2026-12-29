@@ -1,0 +1,291 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/menu.elyx" as menus
+import "design/screens/signals.elyx" as signalScreens
+import "design/components/empty-state.elyx" as empties
+
+// The filter is open and leaves nothing. The counts in the menu say where to go back to.
+export signalsNoResults = frame : signalScreens.signals {
+  doc: "Signals with a filter that leaves nothing. The menu stays open while you tick, and the count beside each choice says how many lines it would give, so nobody ends up here twice.",
+  left: 0px,
+  top: 0px,
+  overrides: [insert(filterMenu, after = signalScreens.signals.main)],
+
+  main {
+    signalTable {
+      overrides: [
+        insert(nothing, after = signalScreens.signals.main.signalTable.casaOlmo)
+      ],
+
+      casaOlmo {
+        display: .none
+      }
+
+      ardmore {
+        display: .none
+      }
+
+      corvane {
+        display: .none
+      }
+
+      harrow {
+        display: .none
+      }
+
+      quillon {
+        display: .none
+      }
+
+      sable {
+        display: .none
+      }
+
+      cinderpark {
+        display: .none
+      }
+
+      nordkai {
+        display: .none
+      }
+
+      lindqvist {
+        display: .none
+      }
+
+      osprey {
+        display: .none
+      }
+
+      pelican {
+        display: .none
+      }
+
+      brightwater {
+        display: .none
+      }
+
+      merrow {
+        display: .none
+      }
+    }
+
+    viewLine {
+      viewNote {
+        viewNoteText {
+          contents: "0 of 98 signals"
+        }
+      }
+
+      viewControls {
+        @with-variant(buttons.activeQuietButton)
+        filterButton {}
+      }
+    }
+  }
+
+  nothing = frame {
+    width: 1232px,
+    height: 755px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    padding-top: 180px,
+    children: nothingWords,
+
+    nothingWords = frame : empties.emptyState {
+      emptyActions {
+        secondAction {
+          buttonIcon {
+            display: .none
+          }
+
+          buttonLabel {
+            contents: "Clear filters"
+          }
+        }
+
+        firstAction {
+          display: .none
+        }
+      }
+
+      emptyText {
+        contents: "4 came from the news and 4 failed, but none did both."
+      }
+
+      emptyTitle {
+        contents: "No signal from the news failed"
+      }
+    }
+  }
+
+  filterMenu = frame : menus.menu {
+    left: 703px,
+    top: 96px,
+    ignore-stack: .true,
+    overrides: [
+      insert(fromSite, after = menus.menu.menuTitle),
+      insert(fromPosts, after = fromSite),
+      insert(fromEmail, after = fromPosts),
+      insert(fromJobs, after = fromEmail),
+      insert(fromNews, after = fromJobs),
+      insert(fromProfiles, after = fromNews),
+      insert(stateTitle, after = fromProfiles),
+      insert(stateDone, after = stateTitle),
+      insert(stateHeld, after = stateDone),
+      insert(stateWatched, after = stateHeld),
+      insert(stateFailed, after = stateWatched)
+    ],
+
+    fromSite = frame : menus.tickMenuItem {
+      itemEnd {
+        itemCount {
+          contents: "44"
+        }
+      }
+    }
+
+    fromJobs = frame : menus.tickMenuItem {
+      itemBody {
+        itemName {
+          contents: "Job posts"
+        }
+      }
+
+      itemEnd {
+        itemCount {
+          contents: "9"
+        }
+      }
+    }
+
+    fromNews = frame : menus.tickedMenuItem {
+      itemBody {
+        itemName {
+          contents: "News"
+        }
+      }
+
+      itemEnd {
+        itemCount {
+          contents: "4"
+        }
+      }
+    }
+
+    fromProfiles = frame : menus.tickMenuItem {
+      itemBody {
+        itemName {
+          contents: "LinkedIn profiles"
+        }
+      }
+
+      itemEnd {
+        itemCount {
+          contents: "3"
+        }
+      }
+    }
+
+    fromEmail = frame : menus.tickMenuItem {
+      itemEnd {
+        itemCount {
+          contents: "11"
+        }
+      }
+
+      itemBody {
+        itemName {
+          contents: "Links in your emails"
+        }
+      }
+    }
+
+    stateTitle = frame {
+      width: 232px,
+      height: 36px,
+      layout: {stack: {align-items: .end}},
+      padding: [0px, 8px, 6px],
+      children: stateTitleText,
+
+      stateTitleText = text : styles.controlLabel {
+        contents: "What Swiftwing did",
+        font-size: 13,
+        font-style: "Medium",
+        fill[0].color: colors.color.ink-soft
+      }
+    }
+
+    stateDone = frame : menus.tickMenuItem {
+      itemEnd {
+        itemCount {
+          contents: "0"
+        }
+      }
+
+      itemBody {
+        itemName {
+          contents: "Done"
+        }
+      }
+    }
+
+    stateHeld = frame : menus.tickMenuItem {
+      itemBody {
+        itemName {
+          contents: "Held back"
+        }
+      }
+
+      itemEnd {
+        itemCount {
+          contents: "0"
+        }
+      }
+    }
+
+    stateFailed = frame : menus.tickedMenuItem {
+      fill[0].color: colors.state.pressed,
+
+      itemBody {
+        itemName {
+          contents: "Failed"
+        }
+      }
+
+      itemEnd {
+        itemCount {
+          contents: "0"
+        }
+      }
+    }
+  }
+
+  fromPosts = frame : menus.tickMenuItem {
+    itemEnd {
+      itemCount {
+        contents: "27"
+      }
+    }
+
+    itemBody {
+      itemName {
+        contents: "Posts"
+      }
+    }
+  }
+
+  stateWatched = frame : menus.tickMenuItem {
+    itemEnd {
+      itemCount {
+        contents: "4"
+      }
+    }
+
+    itemBody {
+      itemName {
+        contents: "Only watched"
+      }
+    }
+  }
+}

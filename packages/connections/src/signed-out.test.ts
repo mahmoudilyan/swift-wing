@@ -24,6 +24,7 @@ const personPaths: Record<PlatformName, RegExp> = {
   google_ads: /userLists/,
   hubspot: /properties/,
   slack: /auth\.test$/,
+  calendly: /users\/me$/,
 };
 
 const access = { accountId: '1', loginAccountId: undefined, reference: 'target-1' };
@@ -94,6 +95,9 @@ const cases: readonly (readonly [PlatformName, string, FakeAnswer, PlatformError
   ['hubspot', 'HTTP 403', { status: 403 }, 'no_permission'],
   ['hubspot', 'HTTP 423', { status: 423 }, 'rate_limited'],
   ['hubspot', 'HTTP 477', { status: 477 }, 'rate_limited'],
+  ['calendly', 'HTTP 401', { status: 401 }, 'signed_out'],
+  ['calendly', 'HTTP 403', { status: 403 }, 'no_permission'],
+  ['calendly', 'HTTP 400', { status: 400 }, 'refused'],
   ['slack', 'invalid_auth', slack('invalid_auth'), 'signed_out'],
   ['slack', 'account_inactive', slack('account_inactive'), 'signed_out'],
   ['slack', 'token_revoked', slack('token_revoked'), 'signed_out'],
@@ -109,7 +113,7 @@ test.each(cases)('%s: %s is %s', async (platform, _name, answer, kind) => {
   await expect(call(platform)).rejects.toMatchObject({ kind, platform });
 });
 
-const platforms = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'] as const;
+const platforms = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack', 'calendly'] as const;
 
 test.each(platforms)('%s: a revoked token is signed out', async (platform) => {
   const { tokens } = await session.signIn(platform);
@@ -141,7 +145,7 @@ test.each(platforms)('%s: 429, 503 and lost connections are not signed out', asy
   });
 });
 
-test.each(['linkedin', 'google_ads', 'hubspot', 'slack'] as const)(
+test.each(['linkedin', 'google_ads', 'hubspot', 'slack', 'calendly'] as const)(
   '%s: only a refused refresh token signs out',
   async (platform) => {
     const { oauth } = session.platforms[platform];
@@ -167,7 +171,7 @@ test('HubSpot: a refused token signs out and needs no revoking', async () => {
   await expect(oauth.revoke?.({ tokens, personId: person.id })).resolves.toBeUndefined();
 });
 
-test.each(['linkedin', 'google_ads', 'hubspot', 'slack'] as const)(
+test.each(['linkedin', 'google_ads', 'hubspot', 'slack', 'calendly'] as const)(
   '%s: wrong app keys do not sign anybody out',
   async (platform) => {
     const other = await startFakeSession({
@@ -175,6 +179,7 @@ test.each(['linkedin', 'google_ads', 'hubspot', 'slack'] as const)(
       GOOGLE_ADS_CLIENT_SECRET: 'wrong',
       HUBSPOT_CLIENT_SECRET: 'wrong',
       SLACK_CLIENT_SECRET: 'wrong',
+      CALENDLY_CLIENT_SECRET: 'wrong',
     });
     const refresh = other.platforms[platform].oauth.refresh({ refreshToken: 'any' });
     await expect(refresh).rejects.toMatchObject({ kind: 'refused' });
@@ -219,6 +224,18 @@ test('HubSpot waits two seconds for a lock', async () => {
     answer: { status: 423 },
   });
   await expect(call('hubspot')).rejects.toMatchObject({ retryAfterMs: 2000 });
+});
+
+test('Calendly says in seconds when it goes on', async () => {
+  session.fake.interrupt({
+    platform: 'calendly',
+    path: personPaths.calendly,
+    answer: { status: 429, headers: { 'x-ratelimit-reset': '42' } },
+  });
+  await expect(call('calendly')).rejects.toMatchObject({
+    kind: 'rate_limited',
+    retryAfterMs: 42_000,
+  });
 });
 
 test('tells the operator that a LinkedIn version has ended', async () => {

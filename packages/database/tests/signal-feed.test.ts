@@ -200,7 +200,7 @@ test('finds, filters, counts and pages the signals of one workspace', async () =
   const all = await readFeed(world);
   expect(all).toMatchObject({ total: 3, thisMonth: 3, matching: 3, unnamedVisits: 1 });
   expect(all.counts).toMatchObject({ form: 3, script: 0, done: 1, running: 2, held: 0 });
-  expect(all.hits.map(({ company }) => company.domain)).not.toContain(other.hitId);
+  expect(all.hits.map(({ company }) => company?.domain)).not.toContain(other.hitId);
   expect(all.hits.map(({ happenedAt }) => happenedAt)).toEqual(
     all.hits
       .map(({ happenedAt }) => happenedAt)
@@ -210,7 +210,7 @@ test('finds, filters, counts and pages the signals of one workspace', async () =
 
   const found = async (change: FeedChange) => {
     const { hits, matching } = await readFeed(world, change);
-    return [matching, ...hits.map(({ company }) => company.domain)];
+    return [matching, ...hits.map(({ company }) => company?.domain)];
   };
   expect(await found({ search: 'NOOR.ex' })).toEqual([1, 'noor.example']);
   expect(await found({ search: '0-p' })).toHaveLength(3);

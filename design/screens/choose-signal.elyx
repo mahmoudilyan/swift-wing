@@ -1,0 +1,447 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/assets/icons/retry.svg" as returnIcon
+import "design/assets/icons/arrow-up.svg" as promotedIcon
+import "design/assets/logos/linkedin.svg" as linkedinLogo
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/blocks/settings-tabs.elyx" as parts
+import "design/components/signal-choice.elyx" as choices
+import "design/blocks/page-bar.elyx" as bars
+import "design/assets/icons/job.svg" as jobIcon
+import "design/assets/icons/hiring.svg" as hiringIcon
+import "design/assets/icons/form.svg" as formIcon
+import "design/assets/icons/pointer.svg" as pointerIcon
+import "design/assets/icons/credits.svg" as moneyIcon
+import "design/assets/icons/tool.svg" as toolIcon
+import "design/assets/icons/news.svg" as newsIcon
+import "design/assets/icons/talk.svg" as talkIcon
+import "design/assets/icons/webhook.svg" as webhookIcon
+import "design/assets/logos/calendly.svg" as calendlyLogo
+
+// First step of a new signal: what to watch for. Each kind says what it costs before it is picked.
+export chooseSignal = frame {
+  doc: "New signal, step 1. The kinds are grouped by who does something, and each says what one costs. The first group needs the script on the website, so without it those kinds say Set it up instead.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.signalsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, sitePart, companyPart, personPart, ownPart],
+
+    titleBar = frame : bars.innerPageBar {
+      border[0].color: colors.color.rule-soft,
+      border[0].sides: .bottom,
+
+      pageActions {
+        display: .none
+      }
+
+      pagePlace {
+        parentLink {
+          contents: "Signals"
+        }
+
+        pageTitle {
+          contents: "New signal"
+        }
+      }
+    }
+
+    sitePart = frame : parts.settingPart {
+      settingFields {
+        overrides: [
+          insert(pageKind, after = .nil),
+          insert(formKind, after = pageKind),
+          insert(linkKind, after = formKind),
+          insert(returnKind, after = linkKind)
+        ],
+        width: 880px,
+        layout.stack.wrap: .true,
+        layout.stack.line-gap: lengths.space.m,
+        layout.stack.direction: .row
+      }
+
+      settingNames {
+        settingNote {
+          contents: "kestrelrobotics.com is live, last visit 2 minutes ago."
+        }
+
+        settingTitle {
+          contents: "On your website"
+        }
+      }
+
+      pageKind = frame : choices.hoverSignalChoice {}
+
+      formKind = frame : choices.signalChoice {
+        kindBody {
+          kindIcon {
+            contents: formIcon
+          }
+
+          kindNames {
+            kindNote {
+              contents: "Names the person, by the email they type"
+            }
+
+            kindName {
+              contents: "Sends a form"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "No credits"
+        }
+      }
+
+      linkKind = frame : choices.signalChoice {
+        kindBody {
+          kindIcon {
+            contents: pointerIcon
+          }
+
+          kindNames {
+            kindName {
+              contents: "Opens a link you emailed"
+            }
+
+            kindNote {
+              contents: "Links that Swiftwing marks for you"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "No credits"
+        }
+      }
+
+      returnKind = frame : choices.signalChoice {
+        kindBody {
+          kindIcon {
+            contents: returnIcon
+          }
+
+          kindNames {
+            kindName {
+              contents: "Comes back after a while"
+            }
+
+            kindNote {
+              contents: "Quiet for 60 days, then on the site"
+            }
+          }
+        }
+      }
+    }
+
+    companyPart = frame : parts.settingPart {
+      settingFields {
+        width: 880px,
+        layout.stack.direction: .row,
+        layout.stack.item-gap: lengths.space.l,
+        layout.stack.wrap: .true,
+        layout.stack.line-gap: lengths.space.m,
+        overrides: [
+          insert(hiringKind, after = .nil),
+          insert(moneyKind, after = hiringKind),
+          insert(toolKind, after = moneyKind),
+          insert(newsKind, after = toolKind)
+        ]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "A company does something"
+        }
+
+        settingNote {
+          contents: "Watches the companies in a list, or in all of them."
+        }
+      }
+
+      hiringKind = frame : choices.signalChoice {
+        kindBody {
+          kindIcon {
+            contents: hiringIcon
+          }
+
+          kindNames {
+            kindName {
+              contents: "Hires for a role"
+            }
+
+            kindNote {
+              contents: "From job posts, by title or by words"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "1 credit a job post"
+        }
+      }
+
+      moneyKind = frame : choices.signalChoice {
+        kindBody {
+          kindIcon {
+            contents: moneyIcon
+          }
+
+          kindNames {
+            kindName {
+              contents: "Raises money"
+            }
+
+            kindNote {
+              contents: "Any round, or from an amount up"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "10 credits a round"
+        }
+      }
+
+      toolKind = frame : choices.signalChoice {
+        kindBody {
+          kindIcon {
+            contents: toolIcon
+          }
+
+          kindNames {
+            kindName {
+              contents: "Starts or stops using a tool"
+            }
+
+            kindNote {
+              contents: "Such as a rival, or one you work with"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "2 credits a change"
+        }
+      }
+
+      newsKind = frame : choices.signalChoice {
+        kindBody {
+          kindIcon {
+            contents: newsIcon
+          }
+
+          kindNames {
+            kindName {
+              contents: "Is in the news"
+            }
+
+            kindNote {
+              contents: "New site, new product, or your own words"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "1 credit a story"
+        }
+      }
+    }
+
+    personPart = frame : parts.settingPart {
+      settingFields {
+        width: 880px,
+        layout.stack.direction: .row,
+        layout.stack.item-gap: lengths.space.l,
+        layout.stack.wrap: .true,
+        layout.stack.line-gap: lengths.space.m,
+        overrides: [
+          insert(jobKind, after = .nil),
+          insert(promotedKind, after = jobKind),
+          insert(postKind, after = promotedKind),
+          insert(talkKind, after = postKind)
+        ]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "A person does something"
+        }
+
+        settingNote {
+          contents: "Watches the leads in a list. Posts can come from anybody."
+        }
+      }
+
+      jobKind = frame : choices.usedSignalChoice {
+        kindBody {
+          kindIcon {
+            contents: jobIcon
+          }
+
+          kindNames {
+            kindName {
+              contents: "Changes job"
+            }
+
+            kindNote {
+              contents: "1 credit a lead each month"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "1 in use"
+        }
+      }
+
+      promotedKind = frame : choices.signalChoice {
+        kindBody {
+          kindIcon {
+            contents: promotedIcon
+          }
+
+          kindNames {
+            kindName {
+              contents: "Gets promoted"
+            }
+
+            kindNote {
+              contents: "Checked together with Changes job"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "1 credit a lead"
+        }
+      }
+
+      postKind = frame : choices.signalChoice {
+        kindBody {
+          kindIcon {
+            contents: linkedinLogo
+          }
+
+          kindNames {
+            kindName {
+              contents: "Reacts to a LinkedIn post"
+            }
+
+            kindNote {
+              contents: "Yours, a rival's or anybody's"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "1 credit a person"
+        }
+      }
+
+      talkKind = frame : choices.signalChoice {
+        kindBody {
+          kindIcon {
+            contents: talkIcon
+          }
+
+          kindNames {
+            kindName {
+              contents: "Asks about a topic"
+            }
+
+            kindNote {
+              contents: "On LinkedIn, Reddit and X"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "1 credit a person"
+        }
+      }
+    }
+
+    ownPart = frame : parts.settingPart {
+      border[0].visible: .false,
+
+      settingFields {
+        width: 880px,
+        layout.stack.direction: .row,
+        layout.stack.item-gap: lengths.space.l,
+        layout.stack.wrap: .true,
+        layout.stack.line-gap: lengths.space.m,
+        overrides: [
+          insert(meetingKind, after = .nil),
+          insert(webhookKind, after = meetingKind)
+        ]
+      }
+
+      settingNames {
+        settingTitle {
+          contents: "In your other tools"
+        }
+
+        settingNote {
+          contents: "Anything that can call a web address can be a signal."
+        }
+      }
+
+      meetingKind = frame : choices.lockedSignalChoice {
+        kindBody {
+          kindIcon {
+            contents: calendlyLogo
+          }
+
+          kindNames {
+            kindName {
+              contents: "Books a meeting"
+            }
+
+            kindNote {
+              contents: "Needs your Calendly account"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "Connect"
+        }
+      }
+
+      webhookKind = frame : choices.signalChoice {
+        kindBody {
+          kindIcon {
+            contents: webhookIcon
+          }
+
+          kindNames {
+            kindName {
+              contents: "Something else happens"
+            }
+
+            kindNote {
+              contents: "Sent to a webhook, such as a trial starting"
+            }
+          }
+        }
+
+        kindPrice {
+          contents: "No credits"
+        }
+      }
+    }
+  }
+}

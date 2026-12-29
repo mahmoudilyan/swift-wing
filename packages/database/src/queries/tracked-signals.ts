@@ -4,18 +4,28 @@ import { createSignalDefinition, listStepActions } from '@swift-wing/shared';
 import type {
   CreateTrackedSignal,
   SignalAction,
+  SignalKind,
   SignalSettings,
   TrackedSignalInput,
   WorkflowProblem,
 } from '@swift-wing/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
-import { sheets, sites, trackedSignals, workflows, workspaces } from '../schema/index.ts';
+import {
+  connections,
+  sheets,
+  sites,
+  trackedSignals,
+  workflows,
+  workspaces,
+} from '../schema/index.ts';
 import { createWorkflow, renameWorkflow, saveDefinition, switchWorkflow } from './automations.ts';
 import type { FindProblems } from './automations.ts';
 import { lockWorkflow } from './automation-versions.ts';
 import type { WorkflowReference } from './automation-versions.ts';
+import { findHubspotReader } from './hubspot-account.ts';
 import { isOneOf } from './id-lists.ts';
+import { isLiveConnection } from './live-connection.ts';
 import { lockRequest } from './lock-list.ts';
 import { isOwnSignal } from './signal-names.ts';
 
@@ -24,7 +34,13 @@ const maximumSignals = 100;
 export type SignalReference = { workspaceId: string; signalId: string };
 type Owner = { workspaceId: string; userId: string; findProblems: FindProblems };
 type Refusal =
-  'site_missing' | 'list_missing' | 'live_list' | 'left_out_list_missing' | 'workflow_missing';
+  | 'site_missing'
+  | 'calendly_missing'
+  | 'hubspot_not_ready'
+  | 'list_missing'
+  | 'live_list'
+  | 'left_out_list_missing'
+  | 'workflow_missing';
 type Refused = { status: Refusal } | { status: 'problems'; problems: WorkflowProblem[] };
 export type CreatedSignal =
   { status: 'created'; id: string } | { status: 'other_workspace' | 'too_many' } | Refused;
@@ -80,6 +96,41 @@ async function requireSite(transaction: Transaction, workspaceId: string, siteId
     .for('share');
   if (found.length === 0) {
     refuse('site_missing');
+  }
+}
+
+async function requireAccount(
+  transaction: Transaction,
+  { workspaceId, kind }: { workspaceId: string; kind: SignalKind },
+) {
+  if (kind !== 'meeting') {
+    return;
+  }
+  const found = await transaction
+    .select({ id: connections.id })
+    .from(connections)
+    .where(
+      and(
+        eq(connections.workspaceId, workspaceId),
+        eq(connections.platform, 'calendly'),
+        isLiveConnection,
+      ),
+    )
+    .for('share');
+  if (found.length === 0) {
+    refuse('calendly_missing');
+  }
+}
+
+async function requireCustomerCheck(
+  transaction: Transaction,
+  { workspaceId, isNew }: { workspaceId: string; isNew: boolean },
+) {
+  const { obstacle } = isNew
+    ? await findHubspotReader(transaction, { workspaceId })
+    : { obstacle: null };
+  if (obstacle === 'not_connected' || obstacle === 'needs_sign_in') {
+    refuse('hubspot_not_ready');
   }
 }
 
@@ -153,11 +204,11 @@ async function requireChosenWorkflow(
 }
 
 function readSiteId(settings: SignalSettings) {
-  return settings.kind === 'technology_changed' ? null : settings.siteId;
+  return 'siteId' in settings ? settings.siteId : null;
 }
 
 function describeList({ settings, sheetId }: Pick<TrackedSignalInput, 'settings' | 'sheetId'>) {
-  return { sheetId, mayBeLive: settings.kind === 'technology_changed' };
+  return { sheetId, mayBeLive: 'sheetId' in settings };
 }
 
 type OwnWorkflow = {
@@ -216,8 +267,10 @@ async function insertSignal(
   { requestId: id, name, settings, sheetId, actions, ...input }: CreateTrackedSignal,
 ) {
   const { workspaceId } = owner;
-  const { leaveOutSheetIds, mostPerDay, restDays } = input;
+  const { creditsPerMonth, leaveOutCustomers, leaveOutSheetIds, mostPerDay, restDays } = input;
   await requireSite(transaction, workspaceId, readSiteId(settings));
+  await requireAccount(transaction, { workspaceId, kind: settings.kind });
+  await requireCustomerCheck(transaction, { workspaceId, isNew: leaveOutCustomers });
   await requireList(transaction, { workspaceId, ...describeList({ settings, sheetId }) });
   const leftOut = await chooseLeftOut(transaction, { workspaceId, sheetIds: leaveOutSheetIds }, []);
   await requireChosenWorkflow(transaction, { workspaceId, actions, ownId: null });
@@ -225,7 +278,7 @@ async function insertSignal(
   const own = { signalId: id, name, actions, isOn: true };
   await transaction.insert(trackedSignals).values({
     ...{ id, workspaceId, name, settings, sheetId, actions, mostPerDay, restDays },
-    kind: settings.kind,
+    ...{ creditsPerMonth, kind: settings.kind, leaveOutCustomers },
     siteId: readSiteId(settings),
     leaveOutSheetIds: leftOut,
     workflowId: hasSteps ? await createOwnWorkflow(transaction, owner, own) : null,
@@ -315,7 +368,12 @@ async function saveChange(
   { before, change }: { before: Signal; change: TrackedSignalInput },
 ) {
   const { workspaceId } = owner;
-  const { leaveOutSheetIds: sheetIds, mostPerDay, name, restDays, settings, sheetId } = change;
+  const { creditsPerMonth, mostPerDay, name, restDays, settings, sheetId } = change;
+  const { leaveOutCustomers, leaveOutSheetIds: sheetIds } = change;
+  await requireCustomerCheck(transaction, {
+    workspaceId,
+    isNew: leaveOutCustomers && !before.leaveOutCustomers,
+  });
   await requireList(transaction, { workspaceId, ...describeList(change) });
   const leaveOutSheetIds = await chooseLeftOut(
     transaction,
@@ -332,7 +390,8 @@ async function saveChange(
   await transaction
     .update(trackedSignals)
     .set({
-      ...{ actions, leaveOutSheetIds, mostPerDay, name, restDays, settings, sheetId },
+      ...{ actions, creditsPerMonth, leaveOutSheetIds, mostPerDay, name },
+      ...{ leaveOutCustomers, restDays, settings, sheetId },
       siteId: readSiteId(settings),
       workflowId: isDetached
         ? before.workflowId
@@ -351,6 +410,7 @@ export function changeTrackedSignal(
   return answerRefusal(
     database.transaction(async (transaction): Promise<ChangedSignal> => {
       await requireSite(transaction, workspaceId, readSiteId(change.settings));
+      await requireAccount(transaction, { workspaceId, kind: change.settings.kind });
       const before = await lockOwnSignal(transaction, { workspaceId, signalId });
       if (before === undefined) {
         return { status: 'not_found' };
@@ -366,11 +426,12 @@ export function changeTrackedSignal(
 
 async function requirePlaces(transaction: Transaction, { workspaceId, signalId }: SignalReference) {
   const [signal] = await transaction
-    .select({ siteId: trackedSignals.siteId })
+    .select({ kind: trackedSignals.kind, siteId: trackedSignals.siteId })
     .from(trackedSignals)
     .where(and(eq(trackedSignals.id, signalId), isOwnSignal(workspaceId)));
   if (signal !== undefined) {
     await requireSite(transaction, workspaceId, signal.siteId);
+    await requireAccount(transaction, { workspaceId, kind: signal.kind });
   }
 }
 

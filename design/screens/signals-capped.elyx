@@ -1,0 +1,73 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/notice.elyx" as notices
+import "design/components/signal-row.elyx" as rows
+import "design/screens/signals.elyx" as signalScreens
+
+// The website used up its credits for the month. Nothing is broken, and nothing is lost.
+export signalsCapped = frame : signalScreens.signals {
+  doc: "Signals after the website reached its credits for the month. New visits stay in the list without a name, so raising the limit names them at once instead of losing them.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    overrides: [insert(capReached, after = signalScreens.signals.main.viewLine)],
+
+    signalTable {
+      height: 740px,
+
+      brightwater {
+        @with-variant(rows.cappedAction)
+        action {}
+
+        company {
+          cellValue {
+            fill[0].color: colors.color.ink-soft,
+            contents: "Not named yet",
+            font-style: "Regular"
+          }
+        }
+
+        source {
+          cellValue {
+            contents: "Not looked up"
+          }
+        }
+
+        event {
+          cellValue {
+            contents: "Viewed pricing"
+          }
+        }
+      }
+
+      merrow {
+        @with-variant(rows.cappedAction)
+        action {}
+
+        company {
+          cellValue {
+            fill[0].color: colors.color.ink-soft,
+            contents: "Not named yet",
+            font-style: "Regular"
+          }
+        }
+
+        source {
+          cellValue {
+            contents: "Not looked up"
+          }
+        }
+      }
+    }
+
+    viewLine {
+      viewNote {
+        viewNoteText {
+          contents: "46 visits wait for a name"
+        }
+      }
+    }
+  }
+
+  capReached = frame : notices.limitNotice {}
+}

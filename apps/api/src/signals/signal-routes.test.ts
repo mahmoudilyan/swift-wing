@@ -3,21 +3,25 @@ import {
   deliverNextEvent,
   findWorkflow,
   recordVisitHits,
+  startClosing,
   storeVisit,
   switchTrackedSignal,
 } from '@swift-wing/database';
 import {
   createdSignalSchema,
+  hubspotCompaniesScope,
+  shownSignalKinds,
   signalFeedSchema,
   signalHitDetailSchema,
   signalOptionsSchema,
   signalPreviewSchema,
+  workflowOptionsSchema,
 } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import { z } from 'zod';
 import { openSignalsApi } from '../../tests/open-signals-api.ts';
 
-const { database, openWorkspace, signals } = await openSignalsApi();
+const { database, fake, openWorkspace, signals } = await openSignalsApi();
 const webhook = { type: 'call_webhook', url: 'https://hooks.example.com/in' };
 const refusalSchema = z.object({ error: z.string(), code: z.string().optional() });
 
@@ -89,6 +93,117 @@ test('says plainly why a signal cannot be made', async () => {
   expect((await send('PATCH', '/signals/none', describe())).status).toBe(404);
 });
 
+test('customers can be left out once HubSpot is connected and may be read', async () => {
+  fake.changeSignIn('hubspot', { withheldScopes: [hubspotCompaniesScope] });
+  await (await openWorkspace()).connect('hubspot');
+  const { connect, create, describe, listId, readTracked, send } = await openWorkspace();
+  const choice = { leaveOutCustomers: true };
+  const readAccount = async () => {
+    const { body } = await send('GET', '/workflow-options');
+    return workflowOptionsSchema.parse(body).accounts.hubspot;
+  };
+  const refused = {
+    status: 422,
+    body: { code: 'hubspot_not_ready', error: 'Sign in to HubSpot first to leave out customers.' },
+  };
+  expect(await create(choice)).toMatchObject(refused);
+  await connect('hubspot');
+  expect(await readAccount()).toMatchObject({ state: 'connected', readsCompanies: false });
+  expect(await create(choice)).toMatchObject(refused);
+
+  const { id } = createdSignalSchema.parse((await create()).body);
+  expect((await readTracked()).signals).toMatchObject([{ id, leaveOutCustomers: false }]);
+  expect(await send('PATCH', `/signals/${id}`, describe(choice))).toMatchObject(refused);
+
+  fake.changeSignIn('hubspot', { withheldScopes: [] });
+  await connect('hubspot');
+  expect(await readAccount()).toMatchObject({ state: 'connected', readsCompanies: true });
+  expect((await send('PATCH', `/signals/${id}`, describe(choice))).status).toBe(204);
+  const website = { kind: 'technology_changed', sheetId: listId, technologies: ['zid'] };
+  const second = await create({ ...choice, settings: { ...website, change: 'any' } });
+  expect(second.status).toBe(201);
+  expect((await readTracked()).signals.map((signal) => signal.leaveOutCustomers)).toEqual([
+    ...[true, true],
+  ]);
+
+  fake.signOut('hubspot');
+  expect((await send('GET', '/workflow-options/hubspot-properties')).status).toBe(409);
+  const check = { state: 'hubspot_not_ready', obstacle: 'signed_out', waiting: 0 };
+  expect((await readTracked()).signals).toMatchObject([{ check }, { check }]);
+});
+
+test('meetings can be tracked once Calendly is connected, and end with it', async () => {
+  const { connect, create, describe, readTracked, send, workspaceId } = await openWorkspace();
+  const settings = { kind: 'meeting', change: 'booked' };
+  const needsOf = async () => {
+    const { kinds } = signalOptionsSchema.parse((await send('GET', '/signals/options')).body);
+    return kinds.find(({ kind }) => kind === 'meeting')?.needs;
+  };
+  expect(await needsOf()).toBe('calendly');
+  expect(await create({ settings })).toMatchObject({
+    status: 422,
+    body: { code: 'calendly_missing', error: 'Calendly is not connected. Connect it first.' },
+  });
+
+  const connectionId = await connect('calendly');
+  expect(await needsOf()).toBeNull();
+  const { id } = createdSignalSchema.parse((await create({ settings })).body);
+  expect((await readTracked()).signals).toMatchObject([
+    { id, settings, watches: 'Calendly, booked meetings', check: { state: 'watching' } },
+  ]);
+  const any = describe({ settings: { kind: 'meeting', change: 'any' } });
+  expect((await send('PATCH', `/signals/${id}`, any)).status).toBe(204);
+  expect((await send('POST', '/signals/preview', any)).status).toBe(200);
+
+  await startClosing(database, { workspaceId, connectionId, at: new Date() });
+  expect((await readTracked()).signals).toMatchObject([
+    { id, enabled: false, check: { state: 'account_missing' } },
+  ]);
+  expect(await send('POST', `/signals/${id}/switch`, { enabled: true })).toMatchObject({
+    ...{ status: 422, body: { code: 'calendly_missing' } },
+  });
+});
+
+test('a hiring signal is made with its words, its list and its limit', async () => {
+  const { create, describe, listId, readTracked, send } = await openWorkspace();
+  const settings = {
+    kind: 'job_posted',
+    sheetId: listId,
+    words: ['Head of sales'],
+    lookIn: 'post',
+  };
+  expect((await create({ settings: { ...settings, words: [] } })).status).toBe(400);
+  expect((await create({ settings: { ...settings, words: ['--'] } })).status).toBe(400);
+  expect((await create({ settings })).status).toBe(201);
+  expect((await readTracked()).signals).toMatchObject([
+    {
+      ...{ kind: 'job_posted', settings, creditsPerMonth: 100, creditMicros: 0 },
+      check: { state: 'watching', checkedAt: null },
+    },
+  ]);
+  const preview = await send('POST', '/signals/preview', describe({ settings }));
+  expect(preview).toMatchObject({ status: 200, body: { companyCount: 0 } });
+});
+
+test('a signal about rounds is made with its amount, its list and its limit', async () => {
+  const { create, describe, listId, readTracked, send } = await openWorkspace();
+  const settings = { kind: 'funding_raised', sheetId: listId, amountFrom: 5_000_000 };
+  expect((await create({ settings: { ...settings, amountFrom: 0 } })).status).toBe(400);
+  expect((await create({ settings, creditsPerMonth: 9 })).status).toBe(400);
+  expect((await create({ settings, creditsPerMonth: 30 })).status).toBe(201);
+  expect((await create({ settings: { ...settings, amountFrom: null } })).status).toBe(201);
+  const { signals: tracked } = await readTracked();
+  expect(tracked).toHaveLength(2);
+  expect(tracked).toContainEqual(
+    expect.objectContaining({
+      ...{ kind: 'funding_raised', settings, creditsPerMonth: 30, creditMicros: 0 },
+      check: { state: 'checking', done: 0, total: 0 },
+    }),
+  );
+  const preview = await send('POST', '/signals/preview', describe({ settings }));
+  expect(preview).toMatchObject({ status: 200, body: { companyCount: 0 } });
+});
+
 test('a repeated request makes one signal', async () => {
   const { create, readTracked } = await openWorkspace();
   const requestId = randomUUID();
@@ -142,6 +257,7 @@ test('offers choices, and previews without keeping anything', async () => {
   const options = signalOptionsSchema.parse((await send('GET', '/signals/options')).body);
   expect(options.sites).toMatchObject([{ id: siteId }]);
   expect(options.lists).toMatchObject([{ name: 'Freight buyers' }]);
+  expect(options.kinds.map(({ kind }) => kind)).toEqual(shownSignalKinds);
 
   await visit({ workspaceId, siteId }, 'sara@noor.example');
   const answer = await send('POST', '/signals/preview', describe());

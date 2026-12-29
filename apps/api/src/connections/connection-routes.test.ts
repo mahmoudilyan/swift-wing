@@ -4,6 +4,7 @@ import {
   completedSignInSchema,
   connectionsSchema,
   signInAccountsSchema,
+  platforms,
   startedSignInSchema,
 } from '@swift-wing/shared';
 import type { Platform } from '@swift-wing/shared';
@@ -87,28 +88,36 @@ test.each([
   expect(record).toEqual({ status: 'finished', access_token: null, refresh_token: null });
 });
 
-test.each(['hubspot', 'slack'] as const)('connects %s without a choice', async (platform) => {
+test.each(['hubspot', 'slack', 'calendly'] as const)(
+  'connects %s without a choice',
+  async (platform) => {
+    const { send } = await openWorkspace();
+
+    expect(await signIn(send, platform)).toMatchObject({ outcome: 'connected' });
+
+    expect(await readPlatform(send, platform)).toMatchObject({ state: 'connected' });
+  },
+);
+
+test('only Google and Calendly get a challenge, and their exchange the verifier', async () => {
   const { send } = await openWorkspace();
-
-  expect(await signIn(send, platform)).toMatchObject({ outcome: 'connected' });
-
-  expect(await readPlatform(send, platform)).toMatchObject({ state: 'connected' });
-});
-
-test('only Google gets a challenge, and its exchange the verifier', async () => {
-  const { send } = await openWorkspace();
-  for (const platform of ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'] as const) {
+  for (const platform of platforms) {
     const { url } = await start(send, platform);
     const { searchParams } = new URL(url);
-    expect(searchParams.has('code_challenge')).toBe(platform === 'google_ads');
+    expect(searchParams.has('code_challenge')).toBe(
+      platform === 'google_ads' || platform === 'calendly',
+    );
     expect(searchParams.get('redirect_uri')).toBe(
       `http://localhost:5173/connect/${platform}/callback`,
     );
   }
-  const [stored] = await query<{ code_verifier: string }>(
-    "select code_verifier from connection_sign_ins where platform = 'google_ads' and code_verifier is not null",
-  );
-  expect(stored?.code_verifier).toMatch(/^v1\./);
+  for (const platform of ['google_ads', 'calendly']) {
+    const [stored] = await query<{ code_verifier: string }>(
+      'select code_verifier from connection_sign_ins where platform = $1 and code_verifier is not null',
+      [platform],
+    );
+    expect(stored?.code_verifier).toMatch(/^v1\./);
+  }
 });
 
 test('a state works once', async () => {
@@ -186,6 +195,43 @@ test('a permission that was left out is refused and given back', async () => {
     returnTo,
   });
   expect(await readPlatform(send, 'meta')).toMatchObject({ state: 'not_connected' });
+});
+
+test('a HubSpot that may not read companies stays connected and asks for another sign-in', async () => {
+  const { send } = await openWorkspace();
+  fake.changeSignIn('hubspot', { withheldScopes: ['crm.objects.companies.read'] });
+
+  expect(await signIn(send, 'hubspot')).toMatchObject({ outcome: 'connected' });
+  expect(await readPlatform(send, 'hubspot')).toMatchObject({
+    state: 'connected',
+    needsSignIn: true,
+  });
+
+  fake.changeSignIn('hubspot', { withheldScopes: [] });
+  expect(await signIn(send, 'hubspot')).toMatchObject({ outcome: 'connected' });
+  expect(await readPlatform(send, 'hubspot')).toMatchObject({
+    state: 'connected',
+    needsSignIn: false,
+  });
+});
+
+test('Calendly says whose meetings it tells about', async () => {
+  const { send } = await openWorkspace();
+  await signIn(send, 'calendly');
+  const connected = await readPlatform(send, 'calendly');
+  expect(connected).toMatchObject({ meetingsOf: null });
+  for (const reads of ['organization', 'user']) {
+    await query(
+      `insert into calendly_subscriptions
+         (workspace_id, connection_id, signing_key, external_id, reads, heard_until, next_check_at)
+       select workspace_id, id, 'sealed', 'one', $2::calendly_reads, now(), now()
+       from connections where id = $1
+       on conflict (connection_id) do update set reads = excluded.reads`,
+      [connected?.connection?.id, reads],
+    );
+    expect(await readPlatform(send, 'calendly')).toMatchObject({ meetingsOf: reads });
+  }
+  expect(await readPlatform(send, 'hubspot')).toMatchObject({ meetingsOf: null });
 });
 
 test('a platform that fails is named, and nothing is connected', async () => {
@@ -339,6 +385,125 @@ test('disconnecting works at once, is safe to repeat and stays within the worksp
   await expect(access.withAccessToken(connectionId, () => Promise.resolve())).rejects.toThrow(
     'signed_out',
   );
+});
+
+test.each(platforms)('only an admin disconnects %s', async (platform) => {
+  const { connect, send, sendAsMember } = await openWorkspace();
+  const url = `/connections/${await connect(platform)}/disconnect`;
+
+  const refused = await sendAsMember('POST', url);
+
+  expect([refused.status, refused.body]).toEqual([
+    403,
+    { error: 'Only an admin of this workspace can do this.', code: 'admin_only' },
+  ]);
+  expect(signals).toEqual([]);
+  expect(await readPlatform(sendAsMember, platform)).toMatchObject({ state: 'connected' });
+  expect((await send('POST', url)).status).toBe(204);
+  expect(await readPlatform(send, platform)).toMatchObject({ state: 'not_connected' });
+});
+
+test('a member connects an account and signs in to it again', async () => {
+  const { sendAsMember } = await openWorkspace();
+  expect(await signIn(sendAsMember, 'slack')).toMatchObject({ outcome: 'connected' });
+  const { signInId } = await signIn(sendAsMember, 'linkedin');
+  expect((await choose(sendAsMember, signInId, '508211946')).status).toBe(201);
+  await query("update connections set status = 'signed_out', signed_out_at = now()");
+
+  for (const platform of ['slack', 'linkedin'] as const) {
+    expect(await signIn(sendAsMember, platform)).toMatchObject({ outcome: 'connected' });
+    expect(await readPlatform(sendAsMember, platform)).toMatchObject({ state: 'connected' });
+  }
+});
+
+const adminOnly = {
+  error: 'Only an admin of this workspace can connect another account instead.',
+  code: 'admin_only',
+};
+
+test('a member cannot put another ad account in place of the connected one', async () => {
+  const { connect, send, sendAsMember } = await openWorkspace();
+  await connect('google_ads');
+  const late = await signIn(send, 'google_ads');
+  expect(late.outcome).toBe('connected');
+  fake.setAccounts('google_ads', [
+    { id: '9000000002', name: 'Harbor Freight', currency: 'USD', state: 'open' },
+  ]);
+
+  const refused = await sendAsMember('POST', complete, await approve(sendAsMember, 'google_ads'));
+  const byAdmin = await signIn(send, 'google_ads');
+  const kept = await readPlatform(send, 'google_ads');
+  const changed = await choose(send, byAdmin.signInId, '9000000002');
+  fake.setAccounts('google_ads', [
+    { id: '4417820936', name: 'Kestrel Robotics', currency: 'EUR', state: 'open' },
+  ]);
+
+  expect([refused.status, refused.body]).toEqual([403, { ...adminOnly, returnTo }]);
+  expect(kept).toMatchObject({ connection: { accountName: 'Kestrel Robotics' } });
+  expect(changed.status).toBe(201);
+  expect(await readPlatform(send, 'google_ads')).toMatchObject({
+    connection: { accountName: 'Harbor Freight' },
+  });
+});
+
+test('a member cannot replace an account that was connected while they chose', async () => {
+  const { connect, sendAsMember } = await openWorkspace();
+  const { accounts, signInId } = await signIn(sendAsMember, 'linkedin').then(async (signedIn) => ({
+    ...signedIn,
+    ...(await listAccounts(sendAsMember, signedIn.signInId)),
+  }));
+  const other = accounts.find(({ id, unusable }) => id !== '508211946' && unusable === null);
+  await connect('linkedin');
+
+  const refused = await choose(sendAsMember, signInId, other?.id ?? '');
+
+  expect([refused.status, refused.body]).toEqual([403, adminOnly]);
+  expect(await readPlatform(sendAsMember, 'linkedin')).toMatchObject({
+    connection: { accountName: accounts.find(({ id }) => id === '508211946')?.name },
+  });
+});
+
+test.each(['hubspot', 'slack', 'calendly'] as const)(
+  'a member cannot replace the %s account, and nothing of their sign-in is kept',
+  async (platform) => {
+    const { connect, send, sendAsMember, workspaceId } = await openWorkspace();
+    const connectionId = await connect(platform);
+    await query(
+      "update connections set external_account_id = 'elsewhere', external_account_name = 'Elsewhere' where id = $1",
+      [connectionId],
+    );
+
+    const refused = await sendAsMember('POST', complete, await approve(sendAsMember, platform));
+
+    expect([refused.status, refused.body]).toEqual([403, { ...adminOnly, returnTo }]);
+    const [record] = await query(
+      `select status, access_token from connection_sign_ins
+       where workspace_id = $1 order by created_at desc limit 1`,
+      [workspaceId],
+    );
+    expect(record).toEqual({ status: 'failed', access_token: null });
+    expect(await readPlatform(send, platform)).toMatchObject({
+      state: 'connected',
+      connection: { id: connectionId, accountName: 'Elsewhere' },
+    });
+    expect(await signIn(send, platform)).toMatchObject({ outcome: 'connected' });
+    const replaced = await readPlatform(send, platform);
+    expect(replaced?.connection?.accountName).not.toBe('Elsewhere');
+  },
+);
+
+test('a refused sign-in of a member is given back to HubSpot', async () => {
+  const { connect, sendAsMember } = await openWorkspace();
+  await connect('hubspot');
+  await query(
+    "update connections set external_account_id = 'elsewhere' where platform = 'hubspot'",
+  );
+  const callback = await approve(sendAsMember, 'hubspot');
+  fake.requests.length = 0;
+
+  expect((await sendAsMember('POST', complete, callback)).status).toBe(403);
+
+  expect(fake.requests.filter(({ path }) => path.endsWith('/revoke'))).toHaveLength(1);
 });
 
 test('says in the workspace summary which account signed out', async () => {

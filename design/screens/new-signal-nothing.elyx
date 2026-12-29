@@ -1,0 +1,115 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+import "design/screens/new-signal.elyx" as newSignals
+
+// The rules would have caught nobody. It names the rule to blame, as a new list does.
+export newSignalNothing = frame : newSignals.newSignal {
+  doc: "New signal when the last 30 days hold nothing. Swiftwing tries again without each rule and marks the one that shuts everybody out. It can still be started, since a signal may be meant to be rare.",
+  left: 0px,
+  top: 0px,
+
+  main {
+    builder {
+      estimate {
+        createPart {
+          createLine {
+            createNote {
+              contents: "No credits until somebody fits."
+            }
+          }
+
+          nameLine {
+            signalName {
+              fieldBox {
+                fieldValue {
+                  contents: "Pricing page, 20 times in a week"
+                }
+              }
+            }
+          }
+        }
+
+        estimatePart {
+          overrides: [
+            insert(
+              ruleAdvice,
+              after = newSignals.newSignal.main.builder.estimate.estimatePart.estimateHead
+            )
+          ],
+
+          costNote {
+            display: .none
+          }
+
+          wouldHave {
+            display: .none
+          }
+
+          estimateHead {
+            estimateNote {
+              contents: "1,204 visits, 61 companies named, and none of them fits every rule."
+            }
+
+            estimateNumber {
+              contents: "Nobody in 30 days"
+            }
+          }
+        }
+      }
+
+      setup {
+        rulesPart {
+          timesRule {
+            ruleValue {
+              border[0].color: colors.status.failed,
+
+              ruleText {
+                contents: "20 in 7 days"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  ruleAdvice = frame {
+    width: 480px,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    fill: colors.color.wash,
+    corner-radius: lengths.radius.control,
+    padding: lengths.space.l,
+    children: [ruleTitle, ruleText, ruleFix],
+
+    ruleTitle = text : styles.itemTitle {
+      contents: "20 visits leaves nobody",
+      font-size: 18,
+      line-height: 0
+    }
+
+    ruleText = text : styles.denseCell {
+      width: 448px,
+      contents: "The most from one company was 5, by Pelican Freight. With 2 visits, 38 companies fit.",
+      line-height: 1.45,
+      fill[0].color: colors.color.ink-soft
+    }
+
+    ruleFix = frame {
+      layout: {stack: {}},
+      padding: [lengths.space.xs, 0px, 0px],
+      children: useTwo,
+
+      useTwo = frame : buttons.toolbarButton {
+        buttonIcon {
+          display: .none
+        }
+
+        buttonLabel {
+          contents: "Use 2 visits"
+        }
+      }
+    }
+  }
+}

@@ -10,6 +10,7 @@ import {
   migrateDatabase,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
+import { calendlySignatureHeader, platforms as everyPlatform } from '@swift-wing/shared';
 import type { LeadField } from '@swift-wing/shared';
 import type { Log, SignalWithStart } from '@swift-wing/workflows/client';
 import fastify from 'fastify';
@@ -17,9 +18,11 @@ import { afterAll, beforeEach, vi } from 'vitest';
 import { answerError } from '../src/answer-error.ts';
 import { registerAudienceRoutes } from '../src/audiences/register-audience-routes.ts';
 import { registerConnectionRoutes } from '../src/connections/register-connection-routes.ts';
+import { registerCalendlyWebhook } from '../src/signals/register-calendly-webhook.ts';
 import { createRequireWorkspace } from '../src/require-workspace.ts';
 import { registerWorkspaceRoutes } from '../src/workspaces/register-workspace-routes.ts';
 import { clerk, createToken } from './session-tokens.ts';
+import type { Role } from './session-tokens.ts';
 
 type Method = 'GET' | 'POST';
 type Options = { platforms?: readonly PlatformName[] };
@@ -30,8 +33,8 @@ const variables: Record<PlatformName, string> = {
   google_ads: 'GOOGLE_ADS_CLIENT',
   hubspot: 'HUBSPOT_CLIENT',
   slack: 'SLACK_CLIENT',
+  calendly: 'CALENDLY_CLIENT',
 };
-const everyPlatform = ['linkedin', 'meta', 'google_ads', 'hubspot', 'slack'] as const;
 const fields = [
   'name',
   'company',
@@ -89,6 +92,7 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
     signalWithStart,
   };
   server.setErrorHandler(answerError);
+  registerCalendlyWebhook(server, options);
   await server.register(clerkPlugin, { ...clerk, hookName: 'onRequest' });
   registerAudienceRoutes(server, options);
   registerConnectionRoutes(server, options);
@@ -118,8 +122,8 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
       monthlyAllowanceMicros: null,
     });
 
-    function openPerson(userId: string) {
-      const token = createToken({ organizationId: clerkOrganizationId, userId });
+    function openPerson(userId: string, role?: Role) {
+      const token = createToken({ organizationId: clerkOrganizationId, role, userId });
       return async (method: Method, url: string, payload?: object) => {
         const response = await server.inject({
           method,
@@ -158,9 +162,26 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
       createList,
       openPerson,
       send: openPerson(`user_${randomUUID()}`),
+      sendAsMember: openPerson(`user_${randomUUID()}`, 'member'),
       connect: (platform: PlatformName) =>
         connectAccount({ database, access, workspaceId, platform }),
     };
+  }
+
+  async function deliver(
+    subscriptionId: string,
+    { body, signature }: { body: string; signature?: string },
+  ) {
+    const { statusCode } = await server.inject({
+      method: 'POST',
+      url: `/webhooks/calendly/${subscriptionId}`,
+      headers: {
+        'content-type': 'application/json',
+        ...(signature === undefined ? {} : { [calendlySignatureHeader]: signature }),
+      },
+      payload: body,
+    });
+    return statusCode;
   }
 
   return {
@@ -168,6 +189,7 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
     approveSignIn,
     clock,
     database,
+    deliver,
     fake,
     findUserName,
     isEnrichmentAvailable,
