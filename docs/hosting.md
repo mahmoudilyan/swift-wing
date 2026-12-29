@@ -66,7 +66,7 @@ The [README](../README.md#settings) explains all others.
 
 ### Keep the keys
 
-Without `RESTIC_PASSWORD` no backup can be opened. Without `CONNECTION_KEY` every customer has to connect Slack, HubSpot and ad accounts again. Neither is in the backups, and no script stores them anywhere.
+Without `RESTIC_PASSWORD` no backup can be opened. Without `CONNECTION_KEY` every customer has to connect Slack, HubSpot, Calendly and ad accounts again. Neither is in the backups, and no script stores them anywhere.
 
 - Keep a copy of `deploy/.env` in a password manager that also opens when the server is gone. Update it after each change.
 - Never put it in the storage bucket, in the repository or in an email. Whoever has the backups, their password and `CONNECTION_KEY` can use the accounts of your customers.
