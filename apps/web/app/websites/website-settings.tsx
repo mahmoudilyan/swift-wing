@@ -55,7 +55,7 @@ export function WebsiteSettings({
         note={`The line for ${site.domain}. It loads after your page and weighs 4 kB.`}
         width={720}
       >
-        <SiteCode domain={site.domain} place={placeScript(site, appUrl)} />
+        <SiteCode place={placeScript(site, appUrl)} />
       </SettingPart>
       <SeenPart isAdmin={isAdmin} site={site} />
       <QuietPart isAdmin={isAdmin} site={site} errors={{ ...serverErrors, ...errors }} />

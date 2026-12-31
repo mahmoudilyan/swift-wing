@@ -5,19 +5,10 @@ import { newSiteExample, siteExample, writeCheck } from '../../tests/site-exampl
 import { listCheckViews } from './describe-check.ts';
 import { describeRemoval } from './describe-removal.ts';
 import { describeSite, isSilent } from './describe-site.ts';
-import {
-  findGuide,
-  installGuides,
-  writeCode,
-  writeInstructions,
-  writeMail,
-} from './install-guides.ts';
 import { privacyTexts } from './privacy-texts.ts';
 
 const moments = { now: new Date('2026-12-28T12:00:00.000Z'), timeZone: 'UTC' };
 const origin = 'https://app.swiftwing.example';
-const place = { appUrl: `${origin}/`, publicKey: siteExample.publicKey };
-const address = `${origin}/signals.js?site=${siteExample.publicKey}`;
 
 test('a site is live, waits for its first visit, or went silent', () => {
   expect(describeSite(siteExample, moments)).toEqual({
@@ -97,26 +88,6 @@ test('the other problems only explain a row', () => {
     'after_consent',
     'no_visit',
   ]);
-});
-
-test('every guide gives code that loads the script of the website', () => {
-  for (const guide of installGuides) {
-    expect(writeCode(guide, place)).toContain(address);
-    expect(guide.steps.length).toBeGreaterThan(1);
-  }
-  expect(writeCode(findGuide('any'), place)).toBe(`<script async src="${address}"></script>`);
-  expect(writeCode(findGuide('salla'), place)).not.toContain('<script');
-  expect(findGuide('unknown').id).toBe('any');
-});
-
-test('the instructions reach a developer whole', () => {
-  const text = writeInstructions(findGuide('shopify'), place, siteExample.domain);
-  expect(text).toContain(address);
-  expect(text).toContain('1. In your Shopify admin');
-  expect(text).toContain(`allow ${origin} in script-src and connect-src`);
-  const mail = new URL(writeMail(text, siteExample.domain));
-  expect(mail.searchParams.get('body')).toBe(text);
-  expect(mail.searchParams.get('subject')).toBe('A line of code for kestrelrobotics.example');
 });
 
 test('removing a website names the signals that use it', () => {

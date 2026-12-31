@@ -26,7 +26,7 @@ export function CodePart({ place, site }: CodePartProps) {
       note="Once, just before the end of every page. It loads after your page and weighs 4 kB."
       width={720}
     >
-      <SiteCode domain={site?.domain ?? ''} place={place} />
+      <SiteCode place={place} />
       {site?.consent === 'always' && (
         <p className={classes['quiet']}>
           Does your site have to ask visitors first?{' '}
