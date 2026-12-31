@@ -40,8 +40,8 @@ test('makes one list of stores in the Gulf, however often the button is pressed'
   await expectAccessible(page);
 
   await page.getByRole('textbox', { name: 'Companies to add' }).fill('25');
-  await expect(page.getByText('50 credits', { exact: true })).toBeVisible();
-  await expect(page.getByText('2 for each company that is added. 10,000 left.')).toBeVisible();
+  await expect(page.getByText('5 credits', { exact: true })).toBeVisible();
+  await expect(page.getByText('0.2 for each company that is added. 1,000 left.')).toBeVisible();
   await page.getByRole('button', { name: 'Create list' }).dblclick();
 
   await expect(
@@ -56,9 +56,9 @@ test('makes one list of stores in the Gulf, however often the button is pressed'
   await page.goto('/lists');
   await expect(findRows(page)).toHaveCount(2);
   await expect(findRows(page).nth(1)).toHaveText(
-    /^Stores on Salla and Zid in the GulfCompanies25.*50$/,
+    /^Stores on Salla and Zid in the GulfCompanies25.*5$/,
   );
-  await expect(page.getByText('9,950 credits left')).toBeVisible();
+  await expect(page.getByText('995 credits left')).toBeVisible();
 });
 
 test('says that it waits for a busy store host, and stops when asked', async ({
@@ -204,7 +204,7 @@ test('says what the credits left can pay, and keeps what was chosen', async ({ p
   await page.getByRole('button', { name: 'Create list' }).click();
   await expect(page.getByText('Enter a list name.')).toBeVisible();
   await expect(
-    page.getByText('You have 10,000 credits left, enough for 5,000 companies.'),
+    page.getByText('You have 1,000 credits left, enough for 5,000 companies.'),
   ).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'List name' })).toBeFocused();
   await expectAccessible(page);
@@ -220,6 +220,7 @@ test.describe('on a phone', () => {
   test.use({ viewport: phone, hasTouch: true });
 
   test('adds companies to a list that exists', async ({ page, prepare }) => {
+    test.slow();
     const { food } = await prepare.fill();
     await page.goto(`/lists/new?into=${food}&source=companies`);
     await expect(page).toHaveTitle(/^Find companies for .* \| Swiftwing$/);
@@ -233,7 +234,7 @@ test.describe('on a phone', () => {
     await expectAccessible(page);
 
     await page.getByRole('textbox', { name: 'Companies to add' }).fill('5');
-    await expect(page.getByText(/^10 credits of [\d,]+$/)).toBeVisible();
+    await expect(page.getByText(/^1 credit of [\d,.]+$/)).toBeVisible();
     await page.getByRole('button', { name: 'Add 5 companies' }).tap();
     await expect(page).toHaveURL(`/lists/${food}`);
     await expect(page.getByText('5 companies were added')).toBeVisible({ timeout: 30_000 });

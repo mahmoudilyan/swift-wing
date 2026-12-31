@@ -1,5 +1,5 @@
-import { describeRunStatus, formatAverageCredits, formatCredits } from '@swift-wing/shared';
-import type { LookupOutput, RunRecord, RunSummary } from '@swift-wing/shared';
+import { describeRunStatus, formatCredits } from '@swift-wing/shared';
+import type { ColumnOutput, RunRecord, RunSummary } from '@swift-wing/shared';
 import type { BadgeStatus } from '@swift-wing/ui';
 import { formatCount, formatNumber } from '../format-count.ts';
 
@@ -47,11 +47,17 @@ export function describePhoneNote(run: RunRecord, day: string) {
   return `${day}, ${nameRunLeads(run)}, ${formatCredits(run.spentMicros)}`;
 }
 
-const nouns: Record<LookupOutput, string> = {
+const nouns: Record<ColumnOutput, string> = {
   work_email: 'email',
   phone_number: 'phone',
   company_domain: 'domain',
   job_title: 'job title',
+  whatsapp: 'WhatsApp number',
+  instagram: 'Instagram page',
+  tiktok: 'TikTok page',
+  snapchat: 'Snapchat page',
+  commercial_registration: 'commercial registration',
+  tools: 'list of tools',
 };
 
 export function listRunResults({ failed, found, noMatch, skipped }: RunRecord) {
@@ -70,7 +76,7 @@ export function listRunCredits({ found, limitMicros, output, spentMicros }: RunR
       ? [
           {
             name: `For each ${nouns[output]} found`,
-            value: formatAverageCredits(spentMicros / found),
+            value: formatCredits(spentMicros / found),
             isTotal: false,
           },
         ]

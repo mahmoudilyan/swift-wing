@@ -73,8 +73,8 @@ test('an example shows what the company did', () => {
 
 test('a cost that may be lower is "up to", and nothing to pay is said as such', () => {
   expect(listCosts(createPreview())).toEqual({
-    lines: [{ name: 'Finding up to 8 work emails', value: 'Up to 16 credits' }],
-    total: 'Up to 16 credits',
+    lines: [{ name: 'Finding up to 8 work emails', value: 'Up to 1.6 credits' }],
+    total: 'Up to 1.6 credits',
   });
   const known = createPreview();
   expect(

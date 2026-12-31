@@ -1,13 +1,9 @@
+import { companyPriceMicros, formatCreditCount, formatCredits } from '@swift-wing/shared';
 import { CreateForm } from '../builder/create-part.tsx';
 import { PhoneCreateBar } from '../builder/phone-create.tsx';
 import type { NewListRequest } from '../builder/use-new-list.ts';
-import { formatCount, formatNumber } from '../../format-count.ts';
-import {
-  creditsForEach,
-  describeCheckTime,
-  describeMatchCount,
-  hasTooFewCredits,
-} from './describe-companies.ts';
+import { formatNumber } from '../../format-count.ts';
+import { describeCheckTime, describeMatchCount, hasTooFewCredits } from './describe-companies.ts';
 import type { CompanyBuilder } from './use-company-builder.ts';
 
 export type CompanyCreateProps = { builder: CompanyBuilder; request: NewListRequest };
@@ -16,9 +12,9 @@ function describeCost({ amount, facts, isReady }: CompanyBuilder) {
   if (!isReady) {
     return { credits: 'No credits', note: 'There is nothing to add yet.' };
   }
-  const each = `${String(creditsForEach)} for each company that is added.`;
+  const each = `${formatCreditCount(companyPriceMicros)} for each company that is added.`;
   return {
-    credits: formatCount((amount ?? 0) * creditsForEach, 'credit'),
+    credits: formatCredits((amount ?? 0) * companyPriceMicros),
     note: facts.creditsLeft === null ? each : `${each} ${formatNumber(facts.creditsLeft)} left.`,
   };
 }

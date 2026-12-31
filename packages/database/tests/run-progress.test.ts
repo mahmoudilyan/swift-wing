@@ -199,14 +199,14 @@ test('tells people once that a run finished or paused', async () => {
     {
       kind: 'run_paused',
       path: `/runs/${run.runId}`,
-      subject: 'Work email paused at your 200 credit limit',
+      subject: 'Work email paused at your 20 credit limit',
       text: '1 of 5 leads are done. Raise the limit to carry on.',
     },
     {
       kind: 'run_finished',
       path: `/runs/${run.runId}`,
       subject: 'Work email finished for Clinic owners',
-      text: '1 found, 0 no match, 0 failed. 1 credit used.',
+      text: '1 found, 0 no match, 0 failed. 0.1 credits used.',
     },
   ]);
 });

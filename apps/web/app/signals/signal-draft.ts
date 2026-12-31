@@ -1,12 +1,13 @@
 import {
-  defaultCreditsPerMonth,
+  defaultMonthlyLimitMicros,
   defaultRestDays,
   defaultSignalsPerDay,
   findTechnologyName,
   formatCreditCount,
   formatCredits,
   formatDollars,
-  maximumCreditsPerMonth,
+  maximumMonthlyLimitMicros,
+  microsPerCredit,
   previewSignalSchema,
   signalActionSchema,
   signalActionTypes,
@@ -76,7 +77,7 @@ const emptyDraft: Omit<SignalDraft, 'kind'> = {
   leaveOutCustomers: false,
   restDays: defaultRestDays,
   mostPerDay: defaultSignalsPerDay,
-  creditsPerMonth: defaultCreditsPerMonth,
+  creditsPerMonth: defaultMonthlyLimitMicros / microsPerCredit,
   chosen: [],
   channel: null,
   url: '',
@@ -155,7 +156,7 @@ export function readSignalDraft(
   signal: TrackedSignal,
   { lists, sites }: Pick<SignalOptions, 'lists' | 'sites'>,
 ): SignalDraft {
-  const { actions, creditsPerMonth, kind, leaveOutSheetIds, mostPerDay } = signal;
+  const { actions, kind, leaveOutSheetIds, monthlyLimitMicros, mostPerDay } = signal;
   const { leaveOutCustomers, name, restDays, settings, sheetId } = signal;
   const { siteId = null, ...rules } = readSettings(settings);
   return {
@@ -167,7 +168,7 @@ export function readSignalDraft(
     leaveOutCustomers,
     restDays,
     mostPerDay,
-    creditsPerMonth,
+    creditsPerMonth: monthlyLimitMicros === null ? null : monthlyLimitMicros / microsPerCredit,
     name,
     chosen: actions.map(({ type }) => type),
     ...rules,
@@ -328,8 +329,13 @@ function describeProblem(field: SignalField, kind: SignalKind) {
     return messages[field];
   }
   const least = formatCreditCount(signalPriceMicros[kind]);
-  return `Enter ${least} to ${formatCredits(toMicros(maximumCreditsPerMonth))}.`;
+  return `Enter ${least} to ${formatCredits(maximumMonthlyLimitMicros)}.`;
 }
+
+const shownNames = new Map<PropertyKey | undefined, SignalField>([
+  ['sheetId', 'listId'],
+  ['monthlyLimitMicros', 'creditsPerMonth'],
+]);
 
 function findField(path: readonly PropertyKey[], chosen: readonly SignalActionType[]) {
   const [start, part] = path;
@@ -337,7 +343,8 @@ function findField(path: readonly PropertyKey[], chosen: readonly SignalActionTy
     return typeof part === 'number' ? chosen[part] : undefined;
   }
   const name = start === 'settings' ? part : start;
-  return signalFields.find((field) => field === (name === 'sheetId' ? 'listId' : name));
+  const shown = shownNames.get(name) ?? name;
+  return signalFields.find((field) => field === shown);
 }
 
 function writeRules(draft: SignalDraft) {
@@ -346,7 +353,7 @@ function writeRules(draft: SignalDraft) {
     settings: writeSettings(draft),
     restDays: draft.restDays,
     mostPerDay: draft.mostPerDay,
-    creditsPerMonth: draft.creditsPerMonth,
+    monthlyLimitMicros: draft.creditsPerMonth === null ? null : toMicros(draft.creditsPerMonth),
     leaveOutSheetIds: draft.leaveOutSheetIds,
     leaveOutCustomers: draft.leaveOutCustomers,
   };

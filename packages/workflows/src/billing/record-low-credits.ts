@@ -1,10 +1,9 @@
 import { findNextCredits, readSituation } from '@swift-wing/billing';
 import type { Plans } from '@swift-wing/billing';
 import { listLowCredits, recordNotice } from '@swift-wing/database';
+import { fewCredits, roundCreditsDown, toMicros } from '@swift-wing/shared';
 import type { AreaContext } from '../areas/area-activities.ts';
 
-const fewCredits = 1000;
-const microsPerCredit = 1000;
 const count = new Intl.NumberFormat('en-US');
 const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' });
 const dayAndMonth = new Intl.DateTimeFormat('en-GB', {
@@ -23,11 +22,11 @@ export async function recordLowCredits(
 ): Promise<void> {
   const low = await listLowCredits(database, {
     at: now(),
-    belowMicros: fewCredits * microsPerCredit,
+    belowMicros: toMicros(fewCredits),
   });
   for (const { allowanceMicros, leftMicros, month, workspaceId } of low) {
     const situation = await readSituation({ database, now, plans }, workspaceId);
-    const left = Math.max(0, Math.floor(leftMicros / microsPerCredit));
+    const left = Math.max(0, roundCreditsDown(leftMicros));
     const next = findNextCredits(situation, plans) ?? 0;
     await recordNotice(database, {
       workspaceId,

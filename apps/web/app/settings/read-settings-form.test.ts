@@ -9,14 +9,14 @@ function createForm(values: Record<string, string>) {
   return form;
 }
 
-const workspace = { hasWorkspace: 'true', name: ' Kestrel ', runLimit: '300', leadLimit: '20' };
+const workspace = { hasWorkspace: 'true', name: ' Kestrel ', runLimit: '50', leadLimit: '1.2' };
 
 test('reads limits as micros, and every email that is not chosen as off', () => {
   expect(
     readSettingsForm(createForm({ ...workspace, hasEmails: 'true', runPaused: 'on' })),
   ).toEqual({
     change: {
-      workspace: { name: 'Kestrel', runLimitMicros: 300_000, leadLimitMicros: 20_000 },
+      workspace: { name: 'Kestrel', runLimitMicros: 500_000, leadLimitMicros: 12_000 },
       emails: {
         runFinished: false,
         runPaused: true,
@@ -31,7 +31,7 @@ test('reads limits as micros, and every email that is not chosen as off', () => 
 test('an empty limit for one lead means no limit', () => {
   expect(readSettingsForm(createForm({ ...workspace, leadLimit: '' })).change?.workspace).toEqual({
     name: 'Kestrel',
-    runLimitMicros: 300_000,
+    runLimitMicros: 500_000,
     leadLimitMicros: null,
   });
 });
@@ -48,15 +48,15 @@ test('a member sends only the emails', () => {
   });
 });
 
-test.each(['', '0', '1.5', 'abc', '1000001'])('refuses "%s" as the limit for one run', (limit) => {
+test.each(['', '0', '1.25', 'abc', '100001'])('refuses "%s" as the limit for one run', (limit) => {
   expect(readSettingsForm(createForm({ ...workspace, runLimit: limit })).errors).toEqual({
-    runLimit: 'Enter a whole number from 1 to 1,000,000.',
+    runLimit: 'Enter 0.1 to 100,000 credits.',
   });
 });
 
-test.each(['0', '1.5', '10001'])('refuses "%s" as the limit for one lead', (limit) => {
+test.each(['0', '1.25', '1001'])('refuses "%s" as the limit for one lead', (limit) => {
   expect(readSettingsForm(createForm({ ...workspace, leadLimit: limit })).errors).toEqual({
-    leadLimit: 'Enter a whole number from 1 to 10,000, or leave it empty.',
+    leadLimit: 'Enter 0.1 to 1,000 credits, or leave it empty.',
   });
 });
 

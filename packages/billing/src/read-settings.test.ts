@@ -77,7 +77,7 @@ test('needs a public address with https, except on this computer', () => {
 });
 
 test('refuses free credits that are not less than the smallest plan', () => {
-  expect(() => readBillingSettings(stripe, 10_000_000)).toThrow(
+  expect(() => readBillingSettings(stripe, 100_000_000)).toThrow(
     'DEFAULT_MONTHLY_ALLOWANCE_MICROS gives 10,000 free credits, which is not less than the Starter plan (2,500).',
   );
   expect(() => readBillingSettings(stripe, null)).toThrow(

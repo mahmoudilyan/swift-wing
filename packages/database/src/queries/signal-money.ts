@@ -1,4 +1,4 @@
-import { monthAfter, signalPriceMicros, toMicros } from '@swift-wing/shared';
+import { monthAfter, signalPriceMicros } from '@swift-wing/shared';
 import type { SignalHoldReason, SignalKind, SignalSettings } from '@swift-wing/shared';
 import { and, asc, count, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
@@ -11,7 +11,7 @@ import { monthStart, usageMonth } from './usage.ts';
 
 type Reader = Pick<Database, 'select'>;
 type Signal = typeof trackedSignals.$inferSelect;
-type Paid = Pick<Signal, 'creditsPerMonth' | 'id' | 'kind' | 'workspaceId'>;
+type Paid = Pick<Signal, 'monthlyLimitMicros' | 'id' | 'kind' | 'workspaceId'>;
 
 export type CheckableSignal = {
   signalId: string;
@@ -61,7 +61,7 @@ export async function countWaiting(
 }
 
 function findStop(
-  { creditsPerMonth, kind }: Pick<Signal, 'creditsPerMonth' | 'kind'>,
+  { monthlyLimitMicros, kind }: Pick<Signal, 'monthlyLimitMicros' | 'kind'>,
   {
     credits,
     spentMicros,
@@ -73,7 +73,7 @@ function findStop(
     return null;
   }
   const neededMicros = priceMicros * (waiting + 1);
-  if (spentMicros + neededMicros > toMicros(creditsPerMonth ?? 0)) {
+  if (spentMicros + neededMicros > (monthlyLimitMicros ?? 0)) {
     return 'monthly_limit';
   }
   return credits !== undefined && fitsAllowance(credits, neededMicros) ? null : 'no_credits';
@@ -142,7 +142,7 @@ export async function countAffordable(
   }
   const money = await readMoney(database, { signals: [signal], at });
   const credits = money.credits.get(signal.workspaceId);
-  const ownMicros = toMicros(signal.creditsPerMonth ?? 0) - (money.spent.get(signal.id) ?? 0);
+  const ownMicros = (signal.monthlyLimitMicros ?? 0) - (money.spent.get(signal.id) ?? 0);
   const { allowanceMicros, reservedMicros, spentMicros } = credits ?? noCredits;
   const leftMicros =
     allowanceMicros === null ? ownMicros : allowanceMicros - spentMicros - reservedMicros;

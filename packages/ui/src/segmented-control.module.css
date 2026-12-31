@@ -93,3 +93,11 @@
     height: 2.375rem;
   }
 }
+
+.root[data-own-widths] .control.control {
+  flex: 1 1 auto;
+}
+
+.root[data-own-widths] .label {
+  padding-inline: var(--sw-space-xs);
+}

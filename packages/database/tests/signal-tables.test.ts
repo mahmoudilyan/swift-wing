@@ -185,7 +185,7 @@ test('only signals that cost credits have a limit of credits, and only they need
   const { sheetId, siteId, workspaceId } = await createPlace();
   const own = { workspaceId, sheetId, name: 'Hiring', createdBy: 'user_1' };
   const hiring = {
-    ...{ ...own, kind: 'job_posted' as const, creditsPerMonth: 100 },
+    ...{ ...own, kind: 'job_posted' as const, monthlyLimitMicros: 100_000 },
     settings: {
       ...{ kind: 'job_posted' as const, sheetId, words: ['Buyer'] },
       lookIn: 'title' as const,
@@ -198,14 +198,14 @@ test('only signals that cost credits have a limit of credits, and only they need
 
   await expect(createSignal(database, hiring)).resolves.toBeDefined();
   await expect(createSignal(database, meeting)).resolves.toBeDefined();
-  for (const creditsPerMonth of [null, 0, 100_001]) {
+  for (const monthlyLimitMicros of [null, 0, 999, 100_000_001]) {
     await expectRefusal(
-      createSignal(database, { ...hiring, creditsPerMonth }),
+      createSignal(database, { ...hiring, monthlyLimitMicros }),
       'tracked_signals_credits',
     );
   }
   await expectRefusal(
-    createSignal(database, { ...meeting, creditsPerMonth: 5 }),
+    createSignal(database, { ...meeting, monthlyLimitMicros: 5000 }),
     'tracked_signals_credits',
   );
   for (const signal of [hiring, meeting]) {

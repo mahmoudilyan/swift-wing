@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { toMicros } from '@swift-wing/shared';
 import { chooseFile } from '../import-leads.ts';
 import { changeAnswers, readRequests } from './example-api.ts';
 import type { Answers } from './example-api.ts';
@@ -68,7 +69,7 @@ for (const { name, answers, title, buttons } of [
       makeHead({ runBar: makeBar({ status: 'paused', pauseReason: 'spending_limit' }) }),
       queuedLeads,
     ),
-    title: 'Paused at your 200 credit limit',
+    title: 'Paused at your 20 credit limit',
     buttons: ['End run', 'Raise limit'],
   },
   {
@@ -99,7 +100,7 @@ for (const { name, answers, title, buttons } of [
     await expect(bar.getByRole('status')).toHaveText(title);
     await expect(bar.getByRole('button')).toHaveText(buttons);
     await expect(bar).toContainText('23 found');
-    await expect(bar).toContainText('184 credits used');
+    await expect(bar).toContainText('18.4 credits used');
     await expectAccessibleEverywhere(page);
   });
 }
@@ -160,12 +161,12 @@ test('asks for a new limit when a run reached the last one', async ({ page, open
   );
   await findBar(page).getByRole('button', { name: 'Raise limit' }).click();
   const dialog = page.getByRole('dialog', { name: 'Raise the limit' });
-  await expect(dialog.getByRole('textbox', { name: 'Work email' })).toHaveValue('700');
+  await expect(dialog.getByRole('textbox', { name: 'Work email' })).toHaveValue('70');
   await expect(dialog).toContainText('Left this month4,347 of 10,000');
   await expectAccessible(page);
-  await dialog.getByRole('textbox', { name: 'Work email' }).fill('200');
+  await dialog.getByRole('textbox', { name: 'Work email' }).fill('20');
   await dialog.getByRole('button', { name: 'Raise and resume' }).click();
-  await expect(dialog).toContainText('Enter more than 200 credits.');
+  await expect(dialog).toContainText('Enter more than 20 credits.');
   await expect(dialog.getByRole('textbox', { name: 'Work email' })).toBeFocused();
 });
 
@@ -388,7 +389,12 @@ test('the credits left follow a run and what is added to a list', async ({ page,
   const navigation = page.getByRole('navigation', { name: 'Main' });
   const { credits } = makeWorkspace();
   const answerWith = (runBar: ReturnType<typeof makeBar>, left: number) => ({
-    ...answerList(makeHead({ runBar, usage: { ...usage, spentMicros: 10_000_000 - left * 1000 } })),
+    ...answerList(
+      makeHead({
+        runBar,
+        usage: { ...usage, spentMicros: usage.allowanceMicros - toMicros(left) },
+      }),
+    ),
     ...answerShell(makeWorkspace({ hasActiveRun: false, credits: { ...credits, left } })),
   });
   await open(answerWith(makeBar(), 4347), listAddress);
@@ -477,10 +483,10 @@ test('the start panel shows the cost and refuses a limit of nothing', async ({ p
   );
   const panel = page.getByRole('complementary', { name: 'Run Work email' });
   await expect(panel).toContainText('104 will run.');
-  await expect(panel).toContainText('Most for 104 leads936 credits');
+  await expect(panel).toContainText('Most for 104 leads93.6 credits');
   await expect(panel).toContainText('Left this month4,347 of 10,000');
   const limit = panel.getByRole('textbox', { name: 'Spending limit' });
-  await expect(limit).toHaveValue('500');
+  await expect(limit).toHaveValue('50');
   await limit.fill('');
   await panel.getByRole('button', { name: 'Run 104 leads' }).click();
   await expect(limit).toBeFocused();
@@ -488,11 +494,11 @@ test('the start panel shows the cost and refuses a limit of nothing', async ({ p
   await expectAccessible(page);
   expect(await readRequests(place)).toEqual([]);
 
-  await limit.fill('300');
+  await limit.fill('30.5');
   await panel.getByRole('button', { name: 'Run 104 leads' }).click();
   await expect(panel.getByText('Some of these leads are in another run.')).toBeVisible();
   expect((await readRequests(place)).at(0)?.body).toMatchObject({
-    limitMicros: 300_000,
+    limitMicros: 305_000,
     include: { failed: true, notFound: false, found: false, typed: false },
   });
 });

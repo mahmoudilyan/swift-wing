@@ -109,7 +109,7 @@ test('starts filling a list with found people, and shows how far it is', async (
     ],
   });
   expect(await workspace.read(listBuilderSchema, 'GET', '/lists/builder')).toMatchObject({
-    creditsLeft: 800,
+    creditsLeft: 80,
   });
   expect(await workspace.send('POST', `/lists/${id}/people`, describeSearch())).toEqual({
     status: 409,
@@ -151,7 +151,7 @@ test('starts no list that the credits do not cover', async () => {
   expect(await send(4348)).toEqual({
     status: 409,
     body: {
-      error: 'You have 4,347 credits left. Add fewer people, or get more credits.',
+      error: 'You have 434.7 credits left. Add fewer people, or get more credits.',
       code: 'not_enough_credits',
     },
   });
@@ -252,7 +252,7 @@ test('renames and deletes only lists of the workspace', async () => {
   expect(await workspace.send('PATCH', '/lists/one', { name: 'Again' })).toEqual(missing);
   expect(await readListBuild(database, buildId)).toMatchObject({ status: 'cancelled' });
   expect(await workspace.read(listBuilderSchema, 'GET', '/lists/builder')).toMatchObject({
-    creditsLeft: 1000,
+    creditsLeft: 100,
   });
 });
 
@@ -322,6 +322,6 @@ test('stops filling a list at once and gives the reserved credits back', async (
     });
     expect(await findListBuild(database, list)).toMatchObject({ status: 'cancelled' });
     const { creditsLeft } = await workspace.read(listBuilderSchema, 'GET', '/lists/builder');
-    expect(creditsLeft).toBe(1000);
+    expect(creditsLeft).toBe(100);
   }
 });

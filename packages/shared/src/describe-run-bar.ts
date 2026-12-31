@@ -117,7 +117,7 @@ function describeTitle(
     case 'at_limit':
       return describeLimit(runs);
     case 'out_of_credits':
-      return (toCredits(usage).left ?? 0) >= 1
+      return (toCredits(usage).left ?? 0) > 0
         ? 'Paused, too few credits left this month'
         : looks.out_of_credits.title;
     default:

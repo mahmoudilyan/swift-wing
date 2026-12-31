@@ -57,7 +57,7 @@ test('moves the focus to the count after the advice was taken', () => {
 test('suggests an amount until somebody types one', () => {
   expect(readAmount({ typedAmount: undefined }, null, 4347)).toBeNull();
   expect(readAmount({ typedAmount: undefined }, match, 4347)).toBe(500);
-  expect(readAmount({ typedAmount: undefined }, match, 120)).toBe(120);
+  expect(readAmount({ typedAmount: undefined }, match, 12)).toBe(120);
   expect(readAmount({ typedAmount: 40 }, match, 4347)).toBe(40);
   expect(readAmount({ typedAmount: null }, match, 4347)).toBeNull();
 });

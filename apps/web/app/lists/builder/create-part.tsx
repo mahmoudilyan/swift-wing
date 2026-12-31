@@ -1,7 +1,12 @@
-import { maximumNameLength } from '@swift-wing/shared';
+import {
+  formatCreditCount,
+  formatCredits,
+  maximumNameLength,
+  personPriceMicros,
+} from '@swift-wing/shared';
 import { AmountField, Button, Notice, Text, TextField } from '@swift-wing/ui';
 import { TextLink } from '../../components/text-action.tsx';
-import { formatCount, formatNumber } from '../../format-count.ts';
+import { formatNumber } from '../../format-count.ts';
 import { useWorkspaceSummary } from '../../shell/workspace-summary.tsx';
 import { hasTooFewCredits } from './check-new-list.ts';
 import classes from './create-part.module.css';
@@ -22,12 +27,10 @@ export function describeCost({ amount, builder, isReady, source }: Builder) {
     return { credits: 'No credits', note: 'There is nobody to add yet.' };
   }
   const { creditsLeft } = builder;
+  const each = `${formatCreditCount(personPriceMicros)} for each person.`;
   return {
-    credits: formatCount(amount ?? 0, 'credit'),
-    note:
-      creditsLeft === null
-        ? '1 for each person.'
-        : `1 for each person. ${formatNumber(creditsLeft)} left.`,
+    credits: formatCredits((amount ?? 0) * personPriceMicros),
+    note: creditsLeft === null ? each : `${each} ${formatNumber(creditsLeft)} left.`,
   };
 }
 

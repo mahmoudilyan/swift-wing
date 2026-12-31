@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { formatCredits, toMicros } from './credits.ts';
+import { creditStepMicros, formatCredits } from './credits.ts';
 import { foldJobWords } from './job-posts.ts';
 import { nameSchema } from './sheet-contract.ts';
 import { technologySchema } from './technology-catalog.ts';
@@ -81,8 +81,8 @@ export const maximumJobWords = 20;
 export const longestJobWords = 100;
 export const largestRound = 1_000_000_000_000;
 export const mostInvestors = 5;
-export const defaultCreditsPerMonth = 100;
-export const maximumCreditsPerMonth = 100_000;
+export const defaultMonthlyLimitMicros = 100_000;
+export const maximumMonthlyLimitMicros = 100_000_000;
 
 const givenId = z.uuid().toLowerCase();
 const pathContains = z
@@ -191,10 +191,16 @@ export const signalRulesFields = {
 };
 const signalFields = {
   name: nameSchema,
-  creditsPerMonth: z.number().int().min(1).max(maximumCreditsPerMonth).nullish(),
+  monthlyLimitMicros: z
+    .number()
+    .int()
+    .min(creditStepMicros)
+    .max(maximumMonthlyLimitMicros)
+    .multipleOf(creditStepMicros)
+    .nullish(),
   ...signalRulesFields,
 };
-type GivenLimit = { settings: SignalSettings; creditsPerMonth?: number | null | undefined };
+type GivenLimit = { settings: SignalSettings; monthlyLimitMicros?: number | null | undefined };
 
 export function keepsItsList({ settings, sheetId }: { settings: SignalSettings; sheetId: string }) {
   return !('sheetId' in settings) || settings.sheetId === sheetId;
@@ -202,14 +208,14 @@ export function keepsItsList({ settings, sheetId }: { settings: SignalSettings; 
 export const otherList = { path: ['sheetId'], error: 'Companies stay in the list you watch.' };
 
 function requireRoomForOne(
-  { creditsPerMonth = defaultCreditsPerMonth, settings }: GivenLimit,
+  { monthlyLimitMicros = defaultMonthlyLimitMicros, settings }: GivenLimit,
   context: z.RefinementCtx,
 ) {
   const priceMicros = signalPriceMicros[settings.kind];
-  if (toMicros(creditsPerMonth ?? 0) < priceMicros) {
+  if ((monthlyLimitMicros ?? 0) < priceMicros) {
     context.addIssue({
       code: 'custom',
-      path: ['creditsPerMonth'],
+      path: ['monthlyLimitMicros'],
       message: `One signal costs ${formatCredits(priceMicros)}. Enter at least that.`,
     });
   }
@@ -217,8 +223,8 @@ function requireRoomForOne(
 
 function fillInLimit<Signal extends GivenLimit>(signal: Signal) {
   const isPaid = signalPriceMicros[signal.settings.kind] > 0;
-  const { creditsPerMonth = defaultCreditsPerMonth } = signal;
-  return { ...signal, creditsPerMonth: isPaid ? creditsPerMonth : null };
+  const { monthlyLimitMicros = defaultMonthlyLimitMicros } = signal;
+  return { ...signal, monthlyLimitMicros: isPaid ? monthlyLimitMicros : null };
 }
 
 export const trackedSignalInputSchema = z

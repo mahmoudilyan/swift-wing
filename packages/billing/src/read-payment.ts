@@ -1,12 +1,9 @@
 import type { NewPayment } from '@swift-wing/database';
-import { monthAfter, monthOf } from '@swift-wing/shared';
+import { creditsPerPack, monthAfter, monthOf, toMicros } from '@swift-wing/shared';
 import type Stripe from 'stripe';
 import { readId } from './create-stripe.ts';
 import { findPlanByPrice } from './plans.ts';
 import type { Plan, Plans } from './plans.ts';
-
-const microsPerCredit = 1000;
-const creditsPerPack = 1000;
 
 type Line = Stripe.InvoiceLineItem;
 
@@ -119,7 +116,7 @@ export function readPayment(request: ReadPayment): NewPayment | undefined {
   return {
     ...payment,
     stripeInvoiceId: invoice.id,
-    creditMicros: credits * microsPerCredit,
+    creditMicros: toMicros(credits),
     amountPaid: invoice.amount_paid,
     currency: invoice.currency,
     paidAt: new Date((invoice.status_transitions.paid_at ?? invoice.created) * 1000),

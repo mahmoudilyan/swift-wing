@@ -1,5 +1,5 @@
 import { findLeadName } from '@swift-wing/shared';
-import type { Lead, LeadCell, ListColumn, LookupOutput } from '@swift-wing/shared';
+import type { Lead, LeadCell, ListColumn, ColumnOutput } from '@swift-wing/shared';
 import type { BadgeStatus, IconName } from '@swift-wing/ui';
 
 export type DescribedCell = { status: BadgeStatus; words: string };
@@ -73,11 +73,17 @@ export function nameLead(
   return name === '' ? `Lead ${lead.number}` : name;
 }
 
-export const outputIcons: Record<LookupOutput, IconName> = {
+export const outputIcons: Record<ColumnOutput, IconName> = {
   work_email: 'mail',
   phone_number: 'phone',
   company_domain: 'company',
   job_title: 'account',
+  whatsapp: 'talk',
+  instagram: 'website',
+  tiktok: 'website',
+  snapchat: 'website',
+  commercial_registration: 'file',
+  tools: 'tool',
 };
 
 const widths: Partial<Record<NonNullable<ListColumn['field']>, number>> = {

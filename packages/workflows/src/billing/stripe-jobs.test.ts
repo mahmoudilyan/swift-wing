@@ -83,7 +83,7 @@ test('credits a payment whose event was stored but not worked on', async () => {
   await run('processStripeEvents');
   fake.recover();
   await run('processStripeEvents');
-  expect(await readAllowance(workspaceId)).toBe(1_000_000);
+  expect(await readAllowance(workspaceId)).toBe(10_000_000);
 
   const { rows } = await database.execute(
     'select attempt_count, processed_at is null as is_open from stripe_events',
@@ -100,5 +100,5 @@ test('finds a payment whose event never came', async () => {
 
   await run('syncStaleBilling');
 
-  expect(await readAllowance(workspaceId)).toBe(1_000_000);
+  expect(await readAllowance(workspaceId)).toBe(10_000_000);
 });

@@ -56,7 +56,7 @@ Everything above the first `#` in `deploy/.env.example` is required. Compose nam
 | `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`                                          | Keys of the production instance. The publishable key becomes part of the web image, so build again after changing it.                                                  |
 | `POSTGRES_PASSWORD`, `SWIFTWING_DATABASE_PASSWORD`, `TEMPORAL_DATABASE_PASSWORD`     | Three different ones, each from `openssl rand -hex 32`. Use only letters and digits. They are set when Postgres starts for the first time.                             |
 | `CONNECTION_KEY`                                                                     | From `openssl rand -base64 32`. Encrypts the connected accounts.                                                                                                       |
-| `DEFAULT_MONTHLY_ALLOWANCE_MICROS`                                                   | What a new workspace may spend each month, in millionths of a dollar. 1000000 are 1,000 credits.                                                                       |
+| `DEFAULT_MONTHLY_ALLOWANCE_MICROS`                                                   | What a new workspace may spend each month, in millionths of a dollar. 1000000 are 100 credits.                                                                         |
 | `SMTP_URL`, `EMAIL_FROM`                                                             | For example `smtp://user:password@mail.example:587` and `'Swiftwing <hello@swiftwing.example>'`. Hetzner blocks ports 25 and 465. Write `@` in the user name as `%40`. |
 | `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Where backups go, for example `s3:https://storage.example/bucket`, the password that encrypts them, from `openssl rand -hex 32`, and the key of the bucket.            |
 | `AWS_DEFAULT_REGION`                                                                 | Only when the storage asks for it.                                                                                                                                     |
@@ -119,14 +119,14 @@ A server with 4 GB is too small to build. The GitHub workflow `images` builds th
 
 `./deploy/compose.sh` is `docker compose` with the running version filled in.
 
-| To                               | Run                                                                                  |
-| -------------------------------- | ------------------------------------------------------------------------------------ |
-| See what runs and is healthy     | `./deploy/compose.sh ps`                                                             |
-| Read logs                        | `./deploy/compose.sh logs --since 1h api worker`                                     |
-| Give a workspace more credits    | `./deploy/compose.sh exec api node dist/set-allowance.js --workspace <id> --to 5000` |
-| Resume runs after a data problem | `./deploy/compose.sh exec worker node dist/resume-paused.js`                         |
-| List the workflows of Temporal   | `./deploy/compose.sh run --rm temporal-tools temporal workflow list`                 |
-| Stop everything, keep the data   | `./deploy/compose.sh down`. Never add `--volumes`                                    |
+| To                               | Run                                                                                 |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| See what runs and is healthy     | `./deploy/compose.sh ps`                                                            |
+| Read logs                        | `./deploy/compose.sh logs --since 1h api worker`                                    |
+| Give a workspace more credits    | `./deploy/compose.sh exec api node dist/set-allowance.js --workspace <id> --to 500` |
+| Resume runs after a data problem | `./deploy/compose.sh exec worker node dist/resume-paused.js`                        |
+| List the workflows of Temporal   | `./deploy/compose.sh run --rm temporal-tools temporal workflow list`                |
+| Stop everything, keep the data   | `./deploy/compose.sh down`. Never add `--volumes`                                   |
 
 Logs are kept up to 100 MB for each service. Everything starts again by itself after a restart of the server.
 

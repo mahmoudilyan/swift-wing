@@ -1,6 +1,13 @@
 import { findPayment, listPayments } from '@swift-wing/database';
 import type { Payment } from '@swift-wing/database';
-import { creditPacks, lastDayOf, microsPerCredit, monthOf } from '@swift-wing/shared';
+import {
+  creditPacks,
+  creditsPerPack,
+  lastDayOf,
+  monthOf,
+  roundCreditsDown,
+  toMicros,
+} from '@swift-wing/shared';
 import type { Billing, BillingInvoice, BuyingBlock } from '@swift-wing/shared';
 import type { BillingContext, SyncContext } from './billing-context.ts';
 import { readId } from './create-stripe.ts';
@@ -109,7 +116,7 @@ function describeInvoice(payment: Payment): BillingInvoice {
     planName: payment.planName,
     previousPlanName: payment.previousPlanName,
     month,
-    credits: creditMicros / microsPerCredit,
+    credits: roundCreditsDown(creditMicros),
     amountPaid,
     currency,
     refunded: describeRefund(payment),
@@ -154,7 +161,7 @@ async function readCheckout(
   return {
     state: 'paid',
     planName,
-    credits: kind === 'credits' ? creditMicros / microsPerCredit : null,
+    credits: kind === 'credits' ? roundCreditsDown(creditMicros) : null,
   };
 }
 
@@ -228,7 +235,7 @@ function describePacks(catalog: Catalog | undefined, situation: Situation): Bill
     ? []
     : creditPacks.map((credits) => ({
         credits,
-        price: (price.amount * credits) / microsPerCredit,
+        price: (price.amount * credits) / creditsPerPack,
       }));
 }
 
@@ -283,7 +290,7 @@ export async function describeSummary(
   const next = findNextCredits(situation, context.plans);
   return {
     planName: situation.current?.name ?? null,
-    nextMicros: next === null ? null : next * microsPerCredit,
+    nextMicros: next === null ? null : toMicros(next),
     buyingBlock: findBuyingBlock(situation, catalog, isAdmin),
   };
 }

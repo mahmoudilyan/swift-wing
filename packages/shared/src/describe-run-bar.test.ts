@@ -45,7 +45,7 @@ test.each([
     'at its limit',
     { ...limitPause, limitMicros: 200_000 },
     13,
-    'Paused at your 200 credit limit',
+    'Paused at your 20 credit limit',
     'pause',
     null,
     ['End run', 'Raise limit'],
@@ -131,7 +131,7 @@ test('two different limits are not named', () => {
   const runs = [run(limitPause), run({ ...limitPause, id: 'phone', limitMicros: 200_000 })];
 
   expect(describe(runs)?.title).toBe('Paused at your credit limits');
-  expect(describe(runs.map((paused) => ({ ...paused, limitMicros: 1_200_000 })))?.title).toBe(
+  expect(describe(runs.map((paused) => ({ ...paused, limitMicros: 12_000_000 })))?.title).toBe(
     'Paused at your 1,200 credit limit',
   );
 });

@@ -40,7 +40,7 @@ test('creates the workspace on first use and describes it', async () => {
   expect(response.statusCode).toBe(200);
   expect(response.headers['cache-control']).toBe('no-store');
   expect(id).not.toBe('');
-  expect(credits).toMatchObject({ monthly: 10_000, total: 10_000, left: 10_000, used: 0 });
+  expect(credits).toMatchObject({ monthly: 1000, total: 1000, left: 1000, used: 0 });
   expect(rest).toEqual({
     name: 'Name of org_first',
     plan: null,

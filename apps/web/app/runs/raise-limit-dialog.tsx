@@ -3,6 +3,7 @@ import {
   formatCredits,
   maximumRunLimitMicros,
   microsPerCredit,
+  roundCreditsUp,
   toCredits,
   toMicros,
 } from '@swift-wing/shared';
@@ -24,7 +25,7 @@ type RaiseLimitDialogProps = {
   onClose: () => void;
 };
 
-const fallbackCredits = 500;
+const fallbackCredits = 50;
 const nobody = { failed: false, notFound: false, found: false, typed: false };
 
 async function loadUsualLimit(listId: string, { columnId }: RunSummary, signal: AbortSignal) {
@@ -78,7 +79,7 @@ function useLimits(listId: string, runs: readonly RunSummary[]) {
         return typed ?? null;
       }
       return Math.min(
-        Math.ceil(readLeast(run) / microsPerCredit) + usual,
+        roundCreditsUp(readLeast(run) + toMicros(usual)),
         maximumRunLimitMicros / microsPerCredit,
       );
     },
@@ -185,6 +186,7 @@ export function RaiseLimitDialog({
               key={run.id}
               label={runs.length === 1 ? 'Spending limit' : run.columnName}
               unit="credits"
+              hasTenths
               max={maximumRunLimitMicros / microsPerCredit}
               value={value}
               onChange={(credits) => {

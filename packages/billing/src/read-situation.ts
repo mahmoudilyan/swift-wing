@@ -1,7 +1,7 @@
 import { findBillingAccount, findCredits, findMonthPlan } from '@swift-wing/database';
 import type { BillingAccount, Credits } from '@swift-wing/database';
 import type { Billing } from '@swift-wing/shared';
-import { monthAfter, monthOf } from '@swift-wing/shared';
+import { monthAfter, monthOf, roundCreditsDown } from '@swift-wing/shared';
 import type { SyncContext } from './billing-context.ts';
 import type { Catalog, CatalogPlan } from './load-catalog.ts';
 import type { Plans } from './plans.ts';
@@ -19,8 +19,6 @@ export type Situation = {
 };
 
 export type BillingStatus = Billing['status'];
-
-const microsPerCredit = 1000;
 
 function readPlans(
   account: BillingAccount | undefined,
@@ -55,7 +53,7 @@ export async function readSituation(
     account,
     credits,
     ...readPlans(account, monthPlan, plans),
-    freeCredits: free === null ? null : Math.floor(free / microsPerCredit),
+    freeCredits: free === null ? null : roundCreditsDown(free),
     month,
     renewsOn: monthAfter(month),
   };

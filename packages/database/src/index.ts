@@ -320,7 +320,11 @@ export {
 } from './queries/workspaces.ts';
 export { deleteColumn, renameColumn } from './queries/change-column.ts';
 export type { DeleteColumnResult } from './queries/change-column.ts';
-export { ensureEnrichmentColumn, saveWaterfallVersion } from './queries/enrichment-columns.ts';
+export {
+  ensureEnrichmentColumn,
+  listNeededInputs,
+  saveWaterfallVersion,
+} from './queries/enrichment-columns.ts';
 export type { EnsuredColumn, NewEnrichmentColumn } from './queries/enrichment-columns.ts';
 export { findLead } from './queries/lead-detail.ts';
 export { listLiveColumns } from './queries/lead-filters.ts';

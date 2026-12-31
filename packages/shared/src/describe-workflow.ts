@@ -1,4 +1,4 @@
-import { formatCreditCount } from './credits.ts';
+import { formatCredits } from './credits.ts';
 import { isAboutHubspot } from './hubspot-records.ts';
 import type { LookupOutput } from './lead-fields.ts';
 import { workflowFieldLabels } from './workflow-definition.ts';
@@ -266,8 +266,7 @@ function describeWait({ until }: StepOf<'wait'>) {
 }
 
 export function formatLeadPrice({ priceMicros, exact }: { priceMicros: number; exact: boolean }) {
-  const count = formatCreditCount(priceMicros, 'most');
-  const price = `${count} ${count === '1' ? 'credit' : 'credits'} a lead`;
+  const price = `${formatCredits(priceMicros, 'most')} a lead`;
   return exact ? price : `Up to ${price}`;
 }
 

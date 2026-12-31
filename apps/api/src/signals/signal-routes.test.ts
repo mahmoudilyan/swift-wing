@@ -177,7 +177,7 @@ test('a hiring signal is made with its words, its list and its limit', async () 
   expect((await create({ settings })).status).toBe(201);
   expect((await readTracked()).signals).toMatchObject([
     {
-      ...{ kind: 'job_posted', settings, creditsPerMonth: 100, creditMicros: 0 },
+      ...{ kind: 'job_posted', settings, monthlyLimitMicros: 100_000, creditMicros: 0 },
       check: { state: 'watching', checkedAt: null },
     },
   ]);
@@ -189,14 +189,14 @@ test('a signal about rounds is made with its amount, its list and its limit', as
   const { create, describe, listId, readTracked, send } = await openWorkspace();
   const settings = { kind: 'funding_raised', sheetId: listId, amountFrom: 5_000_000 };
   expect((await create({ settings: { ...settings, amountFrom: 0 } })).status).toBe(400);
-  expect((await create({ settings, creditsPerMonth: 9 })).status).toBe(400);
-  expect((await create({ settings, creditsPerMonth: 30 })).status).toBe(201);
+  expect((await create({ settings, monthlyLimitMicros: 9000 })).status).toBe(400);
+  expect((await create({ settings, monthlyLimitMicros: 30_000 })).status).toBe(201);
   expect((await create({ settings: { ...settings, amountFrom: null } })).status).toBe(201);
   const { signals: tracked } = await readTracked();
   expect(tracked).toHaveLength(2);
   expect(tracked).toContainEqual(
     expect.objectContaining({
-      ...{ kind: 'funding_raised', settings, creditsPerMonth: 30, creditMicros: 0 },
+      ...{ kind: 'funding_raised', settings, monthlyLimitMicros: 30_000, creditMicros: 0 },
       check: { state: 'checking', done: 0, total: 0 },
     }),
   );

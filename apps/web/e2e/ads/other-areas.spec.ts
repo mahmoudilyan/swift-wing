@@ -10,7 +10,7 @@ test('missing emails lead to the panel that finds them', async ({ page, openScen
   await expect(page).toHaveURL(`/lists/${listIds['Food producers, DACH']}/add-column`);
   const panel = page.getByRole('complementary');
   await expect(panel.getByRole('heading', { name: 'Add enrichment column' })).toBeVisible();
-  await expect(panel.getByRole('radio', { name: 'Work email' })).toBeChecked();
+  await expect(panel.getByRole('button', { name: 'Work email' })).toBeVisible();
 
   await page.goto(`/ads/${audienceIds['Freight buyers']}`);
   await page.getByRole('link', { name: 'Find 242 emails' }).click();

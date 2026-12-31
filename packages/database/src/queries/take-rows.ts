@@ -12,7 +12,8 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
-import { readDomain } from '@swift-wing/shared';
+import { isStoreField, readDomain } from '@swift-wing/shared';
+import type { ColumnOutput } from '@swift-wing/shared';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   lookups,
@@ -172,7 +173,7 @@ async function listQueuedRows(
 async function openRows(
   transaction: Transaction,
   { runId }: RunReference,
-  { rowIds, versionId, output }: { rowIds: string[]; versionId: string; output: string },
+  { rowIds, versionId, output }: { rowIds: string[]; versionId: string; output: ColumnOutput },
 ): Promise<TakenRow[]> {
   const value = sql`${sheetRows.values} ->> ${sheetColumns.key}::text`;
   const inputs = transaction
@@ -208,6 +209,7 @@ async function openRows(
       pass,
       needsDomain:
         output !== 'company_domain' &&
+        !isStoreField(output) &&
         frozen?.['company'] !== undefined &&
         readDomain(frozen['domain'] ?? '') === undefined,
     }));

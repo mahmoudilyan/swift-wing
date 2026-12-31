@@ -16,6 +16,7 @@ export type AmountFieldProps = {
   isLabelHidden: boolean;
   unit: string;
   max: number;
+  hasTenths: boolean;
   error: string;
   note: ReactNode;
   name: string;
@@ -42,6 +43,7 @@ export function AmountField({
   value,
   onChange,
   max,
+  hasTenths,
   error,
   note,
   name,
@@ -71,6 +73,7 @@ export function AmountField({
           value={value}
           onChange={onChange}
           max={max}
+          hasTenths={hasTenths}
           disabled={disabled}
           aria-labelledby={unit === undefined ? `${id}-label` : `${id}-label ${id}-unit`}
           aria-describedby={hasMessage ? `${id}-message` : undefined}

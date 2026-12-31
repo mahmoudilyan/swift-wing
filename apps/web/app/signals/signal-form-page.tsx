@@ -50,6 +50,7 @@ function LimitField({ form: { change, draft, errors } }: { form: SignalForm }) {
     <div data-problem={errors.creditsPerMonth !== undefined || undefined}>
       <AmountField
         label="Credits a month"
+        hasTenths
         value={draft.creditsPerMonth}
         error={errors.creditsPerMonth}
         note="At this limit it stops until the next month."

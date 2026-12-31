@@ -35,5 +35,5 @@ _Avoid_: Client, closed deal
 ### Paying
 
 **Credit**:
-What customers pay with. A signal costs credits only when it arrives, never for watching: 1 for a job post and 10 for a funding round. Signals from an account the workspace connected itself cost none.
+What customers pay with. A signal costs credits only when it arrives, never for watching: 0.1 for a job post and 1 for a funding round. Signals from an account the workspace connected itself cost none.
 _Avoid_: Token, point, data cost

@@ -44,8 +44,8 @@ export function Guarantees() {
           from the same row.
         </Guarantee>
         <Guarantee panel={<SetupTerminal />} title="Open source, on your servers">
-          The code is public under AGPL-3.0. Host it yourself with one treg.io token, and keep every
-          lead in your own database.
+          The code is public under AGPL-3.0. Host it yourself, and keep every lead in your own
+          database.
         </Guarantee>
       </div>
     </section>

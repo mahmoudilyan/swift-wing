@@ -6,7 +6,7 @@ test('lists the runs and opens one beside them', async ({ page, open }) => {
   await open(answerRuns(), '/runs');
   await expect(page.getByText('5 runs')).toBeVisible();
   await expect(page.getByRole('row').nth(2)).toHaveText(
-    '22 Dec, 11:32Clinic owners, north westPhonePaused64 of 120310',
+    '22 Dec, 11:32Clinic owners, north westPhonePaused64 of 12031',
   );
   await expectAccessible(page);
 
@@ -18,7 +18,7 @@ test('lists the runs and opens one beside them', async ({ page, open }) => {
     'Found96No match16Failed8',
   );
   await expect(panel.getByRole('region', { name: 'Credits' })).toContainText(
-    'Spent587 creditsFor each email found6.1 creditsSpending limit800 credits',
+    'Spent58.7 creditsFor each email found0.6 creditsSpending limit80 credits',
   );
   await expect(panel.getByRole('link', { name: 'Open list' })).toHaveAttribute('href', listAddress);
   await expect(page.getByRole('link', { name: '23 Dec, 16:05' })).toHaveAttribute(

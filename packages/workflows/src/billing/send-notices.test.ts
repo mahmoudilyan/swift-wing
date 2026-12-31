@@ -145,7 +145,7 @@ test('without a mail server nothing is sent, and Stripe is not needed', async ()
   expect(directory.listMembers).not.toHaveBeenCalled();
 });
 
-test('warns once when fewer than 1,000 credits are left', async () => {
+test('warns once when fewer than 100 credits are left', async () => {
   const workspaceId = await createWorkspace('org_low');
   clock.at = new Date('2026-12-15T12:00:00Z');
   const month = usageMonth(clock.at);
@@ -168,8 +168,8 @@ test('warns once when fewer than 1,000 credits are left', async () => {
   expect(rows).toEqual([
     {
       kind: 'low_credits',
-      subject: 'Fewer than 1,000 credits left',
-      text: '940 credits are left for December. 2,000 more arrive on 1 January.',
+      subject: 'Fewer than 100 credits left',
+      text: '94 credits are left for December. 200 more arrive on 1 January.',
       path: '/settings/plan',
     },
   ]);

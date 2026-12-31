@@ -1,5 +1,11 @@
 import type { EmailChoices, Settings } from '@swift-wing/shared';
-import { maximumNameLength } from '@swift-wing/shared';
+import {
+  fewCredits,
+  formatCreditCount,
+  maximumNameLength,
+  microsPerCredit,
+  toMicros,
+} from '@swift-wing/shared';
 import { AmountField, Button, ChoiceRow, SettingPart, TextField } from '@swift-wing/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Form, Link } from 'react-router';
@@ -8,14 +14,16 @@ import type { SettingsErrors } from './read-settings-form.ts';
 import classes from './settings-form.module.css';
 import { SettingsParts } from './settings-page.tsx';
 
-const microsPerCredit = 1000;
 const adminNote = 'Only an admin of this workspace can change this.';
 
 const emailNames: { key: keyof EmailChoices; name: string }[] = [
   { key: 'runFinished', name: 'A run finishes' },
   { key: 'runPaused', name: 'A run pauses' },
   { key: 'failure', name: 'A workflow or an ad sync fails' },
-  { key: 'lowCredits', name: 'Fewer than 1,000 credits are left' },
+  {
+    key: 'lowCredits',
+    name: `Fewer than ${formatCreditCount(toMicros(fewCredits))} credits are left`,
+  },
   { key: 'firstVisit', name: 'A new website gets its first visit' },
 ];
 
@@ -33,6 +41,7 @@ function LimitFields({ errors, settings }: LimitFieldsProps) {
       <AmountField
         label="Credits for one run"
         name="runLimit"
+        hasTenths
         value={runLimit}
         onChange={setRunLimit}
         disabled={!settings.isAdmin}
@@ -41,6 +50,7 @@ function LimitFields({ errors, settings }: LimitFieldsProps) {
       <AmountField
         label="Credits for one lead"
         name="leadLimit"
+        hasTenths
         value={leadLimit}
         onChange={setLeadLimit}
         disabled={!settings.isAdmin}

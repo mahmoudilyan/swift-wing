@@ -1,3 +1,4 @@
+import { storeFields, toMicros } from '@swift-wing/shared';
 import type {
   DataSourceStatus,
   EnrichmentOptions,
@@ -22,8 +23,8 @@ export const emailColumnId = idOf(2, 4);
 const phoneColumnId = idOf(2, 5);
 export const ruthId = idOf(1, 5);
 
-const allowanceMicros = 10_000_000;
-export const usage = { spentMicros: 5_653_000, allowanceMicros };
+const allowanceMicros = 100_000_000;
+export const usage = { spentMicros: 56_530_000, allowanceMicros };
 export const usedUp = { spentMicros: allowanceMicros, allowanceMicros };
 
 export function makeColumn(key: number, change: Partial<ListColumn>): ListColumn {
@@ -211,6 +212,9 @@ export const enrichmentOptions: EnrichmentOptions = {
     { output: 'phone_number', isTaken: true, maximumMicros: 15_000, inputs: ['name', 'company'] },
     { output: 'company_domain', isTaken: false, maximumMicros: 6000, inputs: ['company'] },
     { output: 'job_title', isTaken: false, maximumMicros: 4000, inputs: ['name', 'company'] },
+    ...storeFields.map((output) => ({
+      ...{ output, isTaken: false, maximumMicros: 0, inputs: ['domain' as const] },
+    })),
   ],
   columns: textColumns.map(({ field, id, name }) => ({ id, name, field })),
 };
@@ -269,31 +273,31 @@ const history: readonly HistoryRow[] = [
     '2026-12-23T16:05:00.000Z',
     'Clinic owners, north west',
     { ...done, doneCount: 120, found: 96, limitMicros: 800_000 },
-    587,
+    58.7,
   ],
   [
     '2026-12-22T11:32:00.000Z',
     'Clinic owners, north west',
     { ...phone, status: 'stopped', doneCount: 64 },
-    310,
+    31,
   ],
   [
     '2026-12-19T09:48:00.000Z',
     'Freight buyers',
     { status: 'ended', doneCount: 210, leadCount: 400 },
-    1000,
+    100,
   ],
   [
     '2026-12-12T10:20:00.000Z',
     'Trade show contacts',
     { ...done, ...phone, doneCount: 86, leadCount: 86 },
-    642,
+    64.2,
   ],
   [
     '2026-12-12T10:02:00.000Z',
     'Trade show contacts',
     { ...done, doneCount: 86, leadCount: 86 },
-    430,
+    43,
   ],
 ];
 
@@ -308,7 +312,7 @@ export const exampleRuns = history.map(([createdAt, sheetName, change, credits],
   makeRecord({
     id: idOf(3, index + 11),
     createdAt,
-    spentMicros: credits * 1000,
+    spentMicros: toMicros(credits),
     sheetName,
     ...change,
   }),

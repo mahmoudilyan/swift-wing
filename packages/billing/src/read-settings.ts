@@ -1,4 +1,4 @@
-import { parseEnvironment, withoutEndSlashes } from '@swift-wing/shared';
+import { parseEnvironment, roundCreditsDown, withoutEndSlashes } from '@swift-wing/shared';
 import { z } from 'zod';
 import type { Plans } from './plans.ts';
 import { plansTextSchema } from './plans.ts';
@@ -82,7 +82,7 @@ function refuseLargeAllowance({ plans }: Plans, monthlyAllowanceMicros: number |
       `DEFAULT_MONTHLY_ALLOWANCE_MICROS is missing. With paid plans it must give fewer free credits than the ${smallest.name} plan (${count.format(smallest.monthlyCredits)}).`,
     );
   }
-  const free = Math.floor(monthlyAllowanceMicros / 1000);
+  const free = roundCreditsDown(monthlyAllowanceMicros);
   if (free >= smallest.monthlyCredits) {
     throw new Error(
       `DEFAULT_MONTHLY_ALLOWANCE_MICROS gives ${count.format(free)} free credits, which is not less than the ${smallest.name} plan (${count.format(smallest.monthlyCredits)}).`,

@@ -128,7 +128,7 @@ test('follows the active lead in the inspector', async ({ page, open }) => {
   await expect(inspector.getByRole('heading', { name: 'Ruth Okafor' })).toBeVisible();
   await expect(inspector).toContainText('Work email, lead 5');
   await expect(inspector).toContainText('Verified');
-  await expect(inspector).toContainText('Total9 credits');
+  await expect(inspector).toContainText('Total0.9 credits');
   await expect(page).toHaveURL(`${listAddress}/leads/${ruthId}?column=${emailColumnId}`);
   await expectAccessible(page);
 

@@ -19,6 +19,7 @@ import {
   spendSignalCredits,
 } from '@swift-wing/database';
 import type { Database } from '@swift-wing/database';
+import { microsPerCredit } from '@swift-wing/shared';
 import { z } from 'zod';
 import { removeWorkspace } from './remove-workspace.ts';
 
@@ -47,7 +48,6 @@ type Spending = {
 };
 
 const today = '2026-12-20T00:00:00Z';
-const microsPerCredit = 1000;
 
 export function createScenarios({
   clock,

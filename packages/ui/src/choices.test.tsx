@@ -4,6 +4,7 @@ import { renderUi } from '../tests/render-ui.tsx';
 import { Checkbox } from './checkbox.tsx';
 import { Chip } from './chip.tsx';
 import { ChoiceRow } from './choice-row.tsx';
+import { ColumnChoices } from './column-choices.tsx';
 import { OptionList } from './option-list.tsx';
 import { PlatformRow } from './platform-row.tsx';
 import { SegmentedControl } from './segmented-control.tsx';
@@ -167,4 +168,51 @@ test('a choice row can say its count in words, and point at more', () => {
   expect(describedBy(screen.getByRole('checkbox', { name: 'Work email' }))).toBe(
     'None yet, Choose at least one.',
   );
+});
+
+const columnGroups = [
+  {
+    name: 'People',
+    choices: [
+      { value: 'email', name: 'Work email', note: 'Needs a name', price: 'Up to 2 credits' },
+      { value: 'phone', name: 'Phone', note: 'Already in this list', price: null },
+    ],
+  },
+  {
+    name: 'Social and Ads',
+    choices: [{ value: 'tiktok', name: 'TikTok', note: 'Needs a website', price: 'Free' }],
+  },
+];
+
+test('a column that can be added says what it needs and costs, and opens when pressed', () => {
+  const choose = vi.fn();
+  renderUi(<ColumnChoices groups={columnGroups} onChoose={choose} />);
+
+  const email = screen.getByRole('button', { name: /Work email.*Needs a name.*Up to 2 credits/ });
+  fireEvent.click(email);
+  expect(choose).toHaveBeenCalledExactlyOnceWith('email');
+  expect(screen.getByRole('region', { name: 'Social and Ads' }).textContent).toContain('TikTok');
+});
+
+test('a column that cannot be added stays in its place without being a button', () => {
+  renderUi(<ColumnChoices groups={columnGroups} onChoose={vi.fn()} />);
+
+  expect(screen.queryByRole('button', { name: /Phone/ })).toBeNull();
+  expect(screen.getByText('Already in this list').isConnected).toBe(true);
+});
+
+test('arrow keys, Home and End move through the columns that can be added', () => {
+  renderUi(<ColumnChoices groups={columnGroups} onChoose={vi.fn()} />);
+  const [email, tiktok] = screen.getAllByRole('button');
+  const press = (key: string) => {
+    fireEvent.keyDown(document.activeElement ?? document.body, { key });
+    return document.activeElement;
+  };
+
+  email?.focus();
+  expect(press('ArrowDown')).toBe(tiktok);
+  expect(press('ArrowDown')).toBe(tiktok);
+  expect(press('ArrowUp')).toBe(email);
+  expect(press('End')).toBe(tiktok);
+  expect(press('Home')).toBe(email);
 });

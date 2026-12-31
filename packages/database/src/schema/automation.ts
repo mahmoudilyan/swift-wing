@@ -1,4 +1,4 @@
-import type { WorkflowDefinition, WorkflowFailureDetail } from '@swift-wing/shared';
+import type { LookupOutput, WorkflowDefinition, WorkflowFailureDetail } from '@swift-wing/shared';
 import { workflowStartTypes } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
@@ -59,7 +59,7 @@ export const workflows = pgTable(
     enabledSince: instant(),
     startKind: workflowStartKind().notNull(),
     startSheetId: uuid(),
-    startOutput: outputKind(),
+    startOutput: outputKind().$type<LookupOutput>(),
     startSignalId: uuid(),
     nextStartAt: instant(),
     lastStartAt: instant(),
@@ -351,7 +351,7 @@ export const workflowLookups = pgTable(
       .references(() => workflowStepResults.id, { onDelete: 'cascade' }),
     sheetId: uuid().notNull(),
     rowId: uuid().notNull(),
-    output: outputKind().notNull(),
+    output: outputKind().$type<LookupOutput>().notNull(),
     runId: uuid().references(() => runs.id, { onDelete: 'set null' }),
     createdAt: now(),
   },

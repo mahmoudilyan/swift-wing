@@ -4,6 +4,7 @@ import {
   leadFields,
   maximumNameLength,
   nameNewColumn,
+  readLeadField,
 } from '@swift-wing/shared';
 import type {
   ColumnTarget,
@@ -51,7 +52,7 @@ export function listTargets(
     ...ownedFirst.map(offerField),
     ...nameParts,
     ...existingColumns
-      .filter(({ field }) => field === null)
+      .filter(({ field }) => readLeadField(field) === null)
       .map(({ id, name }): Option => ({
         key: `column-${id}`,
         label: name,

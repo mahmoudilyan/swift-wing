@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { leadFieldSchema, lookupOutputSchema } from './lead-fields.ts';
+import { columnFieldSchema, columnOutputSchema } from './lead-fields.ts';
 import { leadSelectionSchema, longestCellValue } from './lead-view.ts';
 import { listBuildSchema, listSourceSchema } from './list-contract.ts';
 import { runBarSchema, runLimitSchema, usageSchema } from './run-contract.ts';
@@ -58,9 +58,9 @@ export const listColumnSchema = z.object({
   key: z.number().int(),
   name: z.string(),
   kind: z.enum(['text', 'waterfall']),
-  field: leadFieldSchema.nullable(),
+  field: columnFieldSchema.nullable(),
   width: z.number().int(),
-  output: lookupOutputSchema.nullable(),
+  output: columnOutputSchema.nullable(),
   failedCount: count,
   progress: columnProgressSchema.nullable(),
 });
@@ -117,24 +117,26 @@ export const editedLeadSchema = z.object({ lead: leadSchema });
 export const selectionRequestSchema = z.object({ selection: leadSelectionSchema });
 export const deletedLeadsSchema = z.object({ deletedCount: count });
 
-export const inputChoices = ['name', 'company'] as const;
+export const inputChoices = ['name', 'company', 'domain'] as const;
 export type InputChoice = (typeof inputChoices)[number];
 
 export const enrichmentOptionsSchema = z.object({
   options: z.array(
     z.object({
-      output: lookupOutputSchema,
+      output: columnOutputSchema,
       isTaken: z.boolean(),
       maximumMicros: micros,
       inputs: z.array(z.enum(inputChoices)),
     }),
   ),
-  columns: z.array(z.object({ id: z.uuid(), name: z.string(), field: leadFieldSchema.nullable() })),
+  columns: z.array(
+    z.object({ id: z.uuid(), name: z.string(), field: columnFieldSchema.nullable() }),
+  ),
 });
 
 export const newEnrichmentColumnSchema = z.object({
-  output: lookupOutputSchema,
-  inputs: z.object({ name: z.uuid().optional(), company: z.uuid() }),
+  output: columnOutputSchema,
+  inputs: z.partialRecord(z.enum(inputChoices), z.uuid()),
 });
 export const createdColumnSchema = z.object({ columnId: z.uuid() });
 export const columnNameSchema = z.object({ name: nameSchema });

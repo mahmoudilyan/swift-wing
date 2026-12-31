@@ -32,6 +32,8 @@ test.each([
   { output: 'phone_number', inputs: person, missing: 'linkedin_url' },
   { output: 'company_domain', inputs: { company: ' - ' }, missing: 'company' },
   { output: 'company_domain', inputs: person, missing: 'company' },
+  { output: 'whatsapp', inputs: {}, missing: 'domain' },
+  { output: 'tools', inputs: person, missing: 'domain' },
 ] as const)('names $missing as missing for $output', ({ inputs, missing, output }) => {
   expect(findMissingInput(output, inputs)).toBe(missing);
 });

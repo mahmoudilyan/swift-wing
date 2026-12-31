@@ -15,11 +15,11 @@ test('saves the name, the limits and the emails', async ({ page, openScenario })
   await run.fill('');
   await save.click();
   await expect(run).toBeFocused();
-  await expect(run).toHaveAccessibleDescription('Enter a whole number from 1 to 1,000,000.');
+  await expect(run).toHaveAccessibleDescription('Enter 0.1 to 100,000 credits.');
   await expect(findNotice(page)).toBeEmpty();
 
   await name.fill('Kestrel Labs');
-  await run.fill('300');
+  await run.fill('30.5');
   await lead.fill('');
   await finished.press('Space');
   await save.press('Enter');
@@ -28,7 +28,7 @@ test('saves the name, the limits and the emails', async ({ page, openScenario })
 
   await page.reload();
   await expect(name).toHaveValue('Kestrel Labs');
-  await expect(run).toHaveValue('300');
+  await expect(run).toHaveValue('30.5');
   await expect(lead).toHaveValue('');
   await expect(finished).toBeChecked();
   await page.setViewportSize(phone);

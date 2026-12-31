@@ -21,7 +21,7 @@ test('edits each rule on a page of its own, which the back button closes', async
   const card = page.getByRole('button', { name: 'Job title is any of Plant manager' });
   await expect(card).toBeFocused();
   await expect(page.getByText('80 people match').last()).toBeVisible();
-  await expect(page.getByText('80 credits of 9,354')).toBeVisible();
+  await expect(page.getByText('8 credits of 935.4')).toBeVisible();
 
   await page.getByRole('button', { name: 'Match all of these' }).tap();
   await expect(page.getByRole('button', { name: 'Match any of these' })).toBeVisible();

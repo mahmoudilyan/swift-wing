@@ -290,7 +290,7 @@ test('two tabs cannot buy two first plans', async () => {
 });
 
 test('refuses plans that do not exist, are covered, or are there already', async () => {
-  const workspace = await createWorkspace(2_500_000);
+  const workspace = await createWorkspace(25_000_000);
   await expect(workspace.change('nothing')).rejects.toMatchObject({ code: 'no_plan' });
   await expect(workspace.change('starter')).rejects.toMatchObject({ code: 'plan_covered' });
   expect((await workspace.describe()).plans.map(({ state }) => state)).toEqual([

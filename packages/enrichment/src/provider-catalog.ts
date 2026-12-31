@@ -1,7 +1,10 @@
-import type { LookupOutput } from '@swift-wing/shared';
+import { isStoreField } from '@swift-wing/shared';
+import type { ColumnOutput, LookupOutput } from '@swift-wing/shared';
 import type { EnrichmentInput } from './usable-inputs.ts';
 
 export type EnrichmentOutput = LookupOutput;
+
+export const websiteEndpointId = 'website';
 
 export const lookupEndpointIds = [
   'crawl4ai.people.email.find',
@@ -18,8 +21,8 @@ export const lookupEndpointIds = [
 ] as const;
 export type LookupEndpointId = (typeof lookupEndpointIds)[number];
 
-export type ProviderStep = {
-  endpointId: LookupEndpointId;
+export type ProviderStep<EndpointId = LookupEndpointId> = {
+  endpointId: EndpointId;
   priceMicros: number;
   accepts: readonly (readonly EnrichmentInput[])[];
 };
@@ -90,8 +93,17 @@ export function isLookupEndpointId(value: string): value is LookupEndpointId {
   return knownEndpointIds.has(value);
 }
 
-export function totalPriceMicros(output: EnrichmentOutput) {
-  return providerCatalog[output].reduce((total, { priceMicros }) => total + priceMicros, 0);
+const websiteSteps: readonly ProviderStep<typeof websiteEndpointId>[] = [
+  { endpointId: websiteEndpointId, priceMicros: 0, accepts: [['domain']] },
+];
+
+export function listColumnSteps(output: ColumnOutput) {
+  return isStoreField(output) ? websiteSteps : providerCatalog[output];
+}
+
+export function totalPriceMicros(output: ColumnOutput) {
+  const steps: readonly { priceMicros: number }[] = listColumnSteps(output);
+  return steps.reduce((total, { priceMicros }) => total + priceMicros, 0);
 }
 
 export function readListPriceMicros(endpointId: LookupEndpointId) {

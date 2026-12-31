@@ -5,6 +5,7 @@ import { findCountryHint } from './find-country-hint.ts';
 import { isChallenge, isParked } from './judge-page.ts';
 import { openTurns } from './open-turns.ts';
 import { readContacts } from './read-contacts.ts';
+import { readStoreFacts } from './read-store-facts.ts';
 import { createVisitor, noteVisits } from './visit-page.ts';
 import type { SiteOptions, Visit } from './visit-page.ts';
 
@@ -33,6 +34,9 @@ export function createSiteCheck({
       phones: [],
       whatsapp: null,
       instagram: null,
+      tiktok: null,
+      snapchat: null,
+      commercialRegistration: null,
       checkedAt: now(),
       ...found,
     };
@@ -58,6 +62,7 @@ export function createSiteCheck({
       missingTechnologies,
       countryHint,
       ...readContacts(page.text, countryHint),
+      ...readStoreFacts(page.text),
     });
   }
 

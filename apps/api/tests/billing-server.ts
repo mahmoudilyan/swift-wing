@@ -34,7 +34,7 @@ export async function startBillingServer({ isBillingSetUp = true }: ServerOption
     findOrganizationName: () => Promise.resolve('Kestrel Robotics'),
     isEmailSetUp: true,
     logger: { stream: { write: (line) => logLines.push(line) } },
-    monthlyAllowanceMicros: 1_000_000,
+    monthlyAllowanceMicros: 10_000_000,
     now,
     stripeServer: fake.server,
     temporal: offlineTemporal,

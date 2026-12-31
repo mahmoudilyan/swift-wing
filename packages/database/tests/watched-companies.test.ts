@@ -36,7 +36,7 @@ async function openWatch(
   await indexWorkspaceChanges(database, { workspaceId });
   const signalId = await createSignal(database, {
     ...{ workspaceId, sheetId, name: 'Hiring', createdBy: 'user_1', enabledSince: start },
-    ...{ kind: 'job_posted', creditsPerMonth: 100, restDays: 7 },
+    ...{ kind: 'job_posted', monthlyLimitMicros: 100_000, restDays: 7 },
     settings: { kind: 'job_posted', sheetId, words: ['Buyer'], lookIn: 'title' },
     ...change,
   });
@@ -124,7 +124,7 @@ test('asks about no company that rests or is left out', async () => {
 
 test.each([
   ['the most of a day', { mostPerDay: 1 }, null, 1],
-  ['the credits of its month', { creditsPerMonth: 3 }, null, 3],
+  ['the credits of its month', { monthlyLimitMicros: 3000 }, null, 3],
   ['the credits of the workspace', {}, 2999, 2],
 ])('has room only for %s', async (_, change, allowanceMicros, room) => {
   const watch = await openWatch(
@@ -147,7 +147,7 @@ test('a hit that waits for HubSpot takes room until it is answered, and its comp
   const domains = ['noor.example', 'oud.example', 'pearl.example'];
   const watch = await openWatch(
     domains.map((domain) => ({ company_domain: domain })),
-    { leaveOutCustomers: true, mostPerDay: 5, creditsPerMonth: 3 },
+    { leaveOutCustomers: true, mostPerDay: 5, monthlyLimitMicros: 3000 },
   );
   const { signalId, workspaceId } = watch;
   const read = (at: Date) => readSignalRoom(database, { signalId, domains, at });

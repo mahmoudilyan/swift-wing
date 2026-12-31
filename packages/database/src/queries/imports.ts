@@ -1,4 +1,4 @@
-import { maximumListLeads } from '@swift-wing/shared';
+import { maximumListLeads, readLeadField } from '@swift-wing/shared';
 import type { ImportResult, LeadField, LeadKey, LeftOutRows } from '@swift-wing/shared';
 import { and, asc, eq, exists, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
@@ -126,7 +126,9 @@ function describeMissing(
 
 function readFields(targets: readonly ImportTarget[], existing: readonly ListColumn[]) {
   return targets.map((target) =>
-    target.kind === 'field' ? target.field : (matchTarget(target, existing)?.field ?? null),
+    target.kind === 'field'
+      ? target.field
+      : readLeadField(matchTarget(target, existing)?.field ?? null),
   );
 }
 

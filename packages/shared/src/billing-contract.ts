@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { creditAmountSchema } from './credits.ts';
 
+export const creditsPerPack = 1000;
 export const creditPacks = [1000, 5000, 10_000] as const;
 
 export const creditPackSchema = z.literal(creditPacks);
@@ -32,7 +34,7 @@ export const billingInvoiceSchema = z.object({
   planName: z.string().nullable(),
   previousPlanName: z.string().nullable(),
   month: z.iso.date().nullable(),
-  credits: count,
+  credits: creditAmountSchema,
   amountPaid: count,
   currency: z.string(),
   refunded: z.enum(['none', 'partly', 'fully']),
@@ -48,16 +50,16 @@ export const billingSchema = z.object({
   month: z.iso.date(),
   renewsOn: z.iso.date(),
   credits: z.object({
-    total: count.nullable(),
-    left: count.nullable(),
-    used: count,
-    lookups: count,
-    search: count,
-    companies: count,
-    signals: count,
-    boughtLeft: count,
-    free: count.nullable(),
-    next: count.nullable(),
+    total: creditAmountSchema.nullable(),
+    left: creditAmountSchema.nullable(),
+    used: creditAmountSchema,
+    lookups: creditAmountSchema,
+    search: creditAmountSchema,
+    companies: creditAmountSchema,
+    signals: creditAmountSchema,
+    boughtLeft: creditAmountSchema,
+    free: creditAmountSchema.nullable(),
+    next: creditAmountSchema.nullable(),
   }),
   currency: z.string().nullable(),
   plans: z.array(billingPlanSchema),
@@ -78,7 +80,7 @@ export const billingSchema = z.object({
     .object({
       state: z.enum(['paid', 'processing']),
       planName: z.string().nullable(),
-      credits: count.nullable(),
+      credits: creditAmountSchema.nullable(),
     })
     .nullable(),
 });

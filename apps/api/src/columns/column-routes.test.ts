@@ -1,9 +1,11 @@
 import { claimDataSource, findRun } from '@swift-wing/database';
 import {
+  createdColumnSchema,
   enrichmentOptionsSchema,
   listHeadSchema,
   runEstimateSchema,
   startedRunSchema,
+  storeFields,
 } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import { noGroups, openAreaServer } from '../../tests/open-area-server.ts';
@@ -29,6 +31,9 @@ test('offers what is not looked up yet, with its highest price', async () => {
     { output: 'phone_number', isTaken: false, maximumMicros: 24_084, inputs: ['name', 'company'] },
     { output: 'company_domain', isTaken: false, maximumMicros: 900, inputs: ['company'] },
     { output: 'job_title', isTaken: false, maximumMicros: 4550, inputs: ['name', 'company'] },
+    ...storeFields.map((output) => ({
+      ...{ output, isTaken: false, maximumMicros: 0, inputs: ['domain'] },
+    })),
   ]);
 });
 
@@ -54,6 +59,37 @@ test('adds a column once and explains every refusal', async () => {
   });
   expect(foreign).toMatchObject({ status: 400, body: { code: 'input_not_found' } });
   expect(nameless).toMatchObject({ status: 400, body: { code: 'input_not_found' } });
+});
+
+test('adds a store column with the website, runs it for free and offers it no more', async () => {
+  const list = await createEnrichedList();
+  const add = (inputs: object) =>
+    list.send('POST', `${list.url}/enrichment-columns`, { output: 'whatsapp', inputs });
+
+  expect(await add({ company: list.companyColumnId })).toMatchObject({
+    status: 400,
+    body: { code: 'input_not_found' },
+  });
+  const added = await add({ domain: list.companyColumnId });
+  expect(added.status).toBe(201);
+  expect(await add({ domain: list.companyColumnId })).toMatchObject({
+    status: 409,
+    body: { error: 'WhatsApp was just added by somebody else.' },
+  });
+
+  const { columnId } = createdColumnSchema.parse(added.body);
+  const columnUrl = `${list.url}/columns/${columnId}`;
+  const estimated = await list.send('POST', `${columnUrl}/estimate`, everything);
+  expect(estimated.body).toMatchObject({ runCount: 3, perLeadMicros: 0, mostMicros: 0 });
+  const started = await list.send('POST', `${columnUrl}/runs`, {
+    ...everything,
+    limitMicros: null,
+  });
+  expect(started.status).toBe(201);
+  const { body } = await list.send('GET', `${list.url}/enrichment-options`);
+  expect(
+    enrichmentOptionsSchema.parse(body).options.find(({ output }) => output === 'whatsapp'),
+  ).toMatchObject({ isTaken: true });
 });
 
 test('renames and deletes columns', async () => {

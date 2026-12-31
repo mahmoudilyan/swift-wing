@@ -47,7 +47,7 @@ async function connect() {
       ...{
         restDays: 0,
         mostPerDay: 50,
-        creditsPerMonth: null,
+        monthlyLimitMicros: null,
         leaveOutSheetIds: [],
         leaveOutCustomers: false,
       },

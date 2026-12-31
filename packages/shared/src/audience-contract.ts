@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { adPlatformSchema, platformConnectionSchema } from './connection-contract.ts';
+import { creditAmountSchema } from './credits.ts';
 
 const count = z.number().int().min(0);
 const time = z.iso.datetime();
@@ -135,7 +136,7 @@ export const estimateSchema = z.object({
     }),
   ),
   findEmails: z
-    .object({ leadCount: count, maxCreditsEach: count, columnId: z.uuid().nullable() })
+    .object({ leadCount: count, maxCreditsEach: creditAmountSchema, columnId: z.uuid().nullable() })
     .nullable(),
 });
 export type Estimate = z.output<typeof estimateSchema>;
