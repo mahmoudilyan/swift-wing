@@ -75,5 +75,10 @@ test('has a readable name, and a source and a day in each row whose law was read
     otherCountriesRule,
   ]);
   const checkedLater = adCountryRules.filter(({ checkedOn }) => checkedOn === '2027-01-01');
-  expect(checkedLater.map(({ name }) => name)).toEqual(['United States', 'Saudi Arabia']);
+  expect(checkedLater.map(({ name }) => name)).toEqual([
+    'United States',
+    'Saudi Arabia',
+    'Qatar, Oman and Morocco',
+    'Bahrain and Kuwait',
+  ]);
 });
