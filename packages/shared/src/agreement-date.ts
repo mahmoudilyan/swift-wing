@@ -1,0 +1,93 @@
+export type AgreementDateOrder = 'day_first' | 'month_first';
+export type AgreementDate = { on: string } | { problem: 'not_a_date' | 'two_ways' | 'future' };
+
+type WrittenDay = Partial<Record<'day' | 'month' | 'year', string | undefined>>;
+
+const earliestYear = 2000;
+const firstTimeZoneMs = 14 * 3_600_000;
+const monthNames = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
+
+const timeOfDay = String.raw`(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?: ?[ap]m)?`;
+const timeZone = String.raw`(?: ?(?:z|utc|gmt|[+-]\d{2}(?::?\d{2})?))?`;
+const end = `(?:(?:t|,? )${timeOfDay}${timeZone})?$`;
+const ordinal = '(?:st|nd|rd|th)?';
+const yearLast = new RegExp(
+  String.raw`^(?<first>\d{1,2})([-/.])(?<second>\d{1,2})\2(?<year>\d{4})${end}`,
+);
+const oneWayForms = [
+  String.raw`^(?<year>\d{4})([-/.])(?<month>\d{1,2})\2(?<day>\d{1,2})${end}`,
+  String.raw`^(?<day>\d{1,2})${ordinal}[- ](?<month>[a-z]+)\.?,?[- ](?<year>\d{4})${end}`,
+  String.raw`^(?<month>[a-z]+)\.? (?<day>\d{1,2})${ordinal},? (?<year>\d{4})${end}`,
+].map((form) => new RegExp(form));
+
+function foldDate(value: string) {
+  return value
+    .normalize('NFKC')
+    .replaceAll(/\p{Cf}/gu, '')
+    .replaceAll(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) % 16))
+    .replaceAll(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function readMonth(month: string) {
+  const index = monthNames.findIndex(
+    (name) =>
+      month === name || month === name.slice(0, 3) || (month === 'sept' && name === 'september'),
+  );
+  return index === -1 ? Number(month) : index + 1;
+}
+
+function toDay({ year = '', month = '', day = '' }: WrittenDay) {
+  const monthIndex = readMonth(month) - 1;
+  const date = new Date(Date.UTC(Number(year), monthIndex, Number(day)));
+  const isReal =
+    Number(year) >= earliestYear &&
+    date.getUTCMonth() === monthIndex &&
+    date.getUTCDate() === Number(day);
+  return isReal ? date.toISOString().slice(0, 10) : undefined;
+}
+
+function readDay(text: string) {
+  const { first, second, year } = yearLast.exec(text)?.groups ?? {};
+  const written = oneWayForms.map((form) => form.exec(text)?.groups).find(Boolean);
+  const only = written === undefined ? undefined : toDay(written);
+  return {
+    dayFirst: only ?? toDay({ year, month: second, day: first }),
+    monthFirst: only ?? toDay({ year, month: first, day: second }),
+  };
+}
+
+function hasStarted(day: string, now: Date) {
+  return day <= new Date(now.getTime() + firstTimeZoneMs).toISOString().slice(0, 10);
+}
+
+export function readAgreementDate(
+  value: string,
+  { order, now }: { order: AgreementDateOrder | null; now: Date },
+): AgreementDate {
+  const { dayFirst, monthFirst } = readDay(foldDate(value));
+  const only = dayFirst ?? monthFirst;
+  if (only === undefined) {
+    return { problem: 'not_a_date' };
+  }
+  const hasTwo = dayFirst !== undefined && monthFirst !== undefined && dayFirst !== monthFirst;
+  if (hasTwo && order === null) {
+    return { problem: 'two_ways' };
+  }
+  const on = hasTwo && order === 'month_first' ? monthFirst : only;
+  return hasStarted(on, now) ? { on } : { problem: 'future' };
+}

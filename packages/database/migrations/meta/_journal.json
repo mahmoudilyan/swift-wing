@@ -176,6 +176,13 @@
       "when": 1798831259746,
       "tag": "0024_detail-origins",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798836894101,
+      "tag": "0025_agreement",
+      "breakpoints": true
     }
   ]
 }

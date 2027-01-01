@@ -50,6 +50,7 @@ async function createRows(database: Database, sheetId: string, rowCount: number)
         values: sql`jsonb_build_object('2', 'example-' || series.position || '.com')`.as('values'),
         origins: sql`'{}'::jsonb`.as('origins'),
         hasFoundContacts: sql`false`.as('has_found_contacts'),
+        deletedAgreementOn: sql`null::date`.as('deleted_agreement_on'),
         createdAt: sql`now()`.as('created_at'),
         updatedAt: sql`now()`.as('updated_at'),
         deletedAt: sql`null::timestamptz`.as('deleted_at'),

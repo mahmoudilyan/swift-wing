@@ -251,6 +251,8 @@ export {
   findWorkspaceSummary,
   setMonthlyAllowance,
 } from './queries/workspaces.ts';
+export { readCompanyCountries, saveCompanyCountries } from './queries/company-countries.ts';
+export type { CompanyAnswer } from './queries/company-countries.ts';
 export { deleteColumn, renameColumn } from './queries/change-column.ts';
 export type { DeleteColumnResult } from './queries/change-column.ts';
 export {

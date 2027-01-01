@@ -19,6 +19,8 @@ export function readLeadValues(
     linkedin_url: null,
     work_email: null,
     phone: null,
+    agreed_to_ads_on: null,
+    ads_agreement: null,
   };
   for (const field of leadFields) {
     const key = fieldKeys.get(field);

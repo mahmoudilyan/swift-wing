@@ -14,6 +14,8 @@ const nothing = {
   phone: null,
   linkedin_url: null,
   country: null,
+  agreed_to_ads_on: null,
+  ads_agreement: null,
 };
 const everyWay = { name: true, email: true, phone: true };
 

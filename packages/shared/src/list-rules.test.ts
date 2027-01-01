@@ -151,3 +151,10 @@ test('accepts only values that can match', () => {
     { path: ['rules', 0, 'values', 1], message: problem[0] },
   ]);
 });
+
+test('saved searches can ask for the agreement to ads, and the people search does not offer it', () => {
+  expect(peopleRuleOperators.agreed_to_ads_on).toEqual([]);
+  expect(peopleRuleOperators.ads_agreement).toEqual([]);
+  expect(leadRuleOperators.agreed_to_ads_on).toEqual(['is_empty', 'is_not_empty']);
+  expect(leadRuleOperators.ads_agreement).toContain('contains');
+});

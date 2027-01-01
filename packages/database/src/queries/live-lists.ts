@@ -11,7 +11,7 @@ import type { LiveChange, LiveList } from './find-live-changes.ts';
 import { isOneOf, splitIntoBatches } from './id-lists.ts';
 import { matchesRules } from './lead-rules.ts';
 import { lockWorkspaceLeads } from './leads.ts';
-import { addColumns, listColumns, readFieldKeys } from './list-columns.ts';
+import { addColumns, ensureFieldColumns, listColumns, readFieldKeys } from './list-columns.ts';
 import { refreshSheetStats } from './list-stats.ts';
 import { lockRequest } from './lock-list.ts';
 
@@ -174,7 +174,10 @@ function groupByCause(
 
 async function applyRules(transaction: Transaction, list: LiveList & { isLive: boolean }) {
   const { sheetId, workspaceId } = list;
-  const fieldKeys = readFieldKeys(await listColumns(transaction, sheetId));
+  const columns = list.isLive
+    ? await ensureFieldColumns(transaction, sheetId, leadFields)
+    : await listColumns(transaction, sheetId);
+  const fieldKeys = readFieldKeys(columns);
   const changes = await findLiveChanges(transaction, list, fieldKeys);
   if (changes.length === 0) {
     return false;

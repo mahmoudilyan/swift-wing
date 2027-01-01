@@ -12,6 +12,7 @@ import {
   audiencePermissions,
   billingAccounts,
   collectCounters,
+  companyCountries,
   companyPreviews,
   companySearches,
   connections,
@@ -100,6 +101,16 @@ async function createAccounts({ workspaceId, sheetId, rowId, workflowId }: Fixtu
     matchedBy: ['email'],
     givenBy: 'user_1',
     givenByName: 'Ada',
+  });
+}
+
+async function createCompany({ workspaceId }: Fixture) {
+  await database.insert(companyCountries).values({
+    workspaceId,
+    countries: ['DE', 'US'],
+    givenBy: 'user_1',
+    givenByName: 'Ada',
+    givenAt: new Date(),
   });
 }
 
@@ -203,6 +214,7 @@ async function fillEverything() {
   const fixture = await createEnrollmentFixture(database);
   await createPerson(fixture);
   await createAccounts(fixture);
+  await createCompany(fixture);
   await createMoney(fixture);
   await createActivity(fixture);
   await createSignals(fixture);
@@ -234,7 +246,7 @@ test('leaves nothing of a workspace once its lists and the workspace are deleted
   const { workspaceId, sheetId } = await fillEverything();
   const neighbour = await createEnrollmentFixture(database);
   const neighbourTables = await listFilledTables(neighbour.workspaceId);
-  expect(await listFilledTables(workspaceId)).toHaveLength(31);
+  expect(await listFilledTables(workspaceId)).toHaveLength(32);
 
   await database.delete(waterfallVersions).where(eq(waterfallVersions.sheetId, sheetId));
   await database.delete(sheets).where(eq(sheets.id, sheetId));

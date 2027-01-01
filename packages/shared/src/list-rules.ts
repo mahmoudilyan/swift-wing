@@ -95,6 +95,8 @@ export const peopleRuleOperators: RuleOperators = {
   linkedin_url: [],
   work_email: [],
   phone: [],
+  agreed_to_ads_on: [],
+  ads_agreement: [],
   company_uses: ['any_of', 'none_of'],
   list: [],
 };
@@ -110,6 +112,8 @@ export const leadRuleOperators: RuleOperators = {
   linkedin_url: text,
   work_email: ['is', 'is_not', ...emptiness],
   phone: text,
+  agreed_to_ads_on: emptiness,
+  ads_agreement: text,
   company_uses: [],
   list: ['is', 'is_not'],
 };

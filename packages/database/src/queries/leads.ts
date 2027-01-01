@@ -1,4 +1,11 @@
-import { leadKeys, readCompanySize, readCountry, readDomain, readEmail } from '@swift-wing/shared';
+import {
+  leadKeys,
+  readAgreementDate,
+  readCompanySize,
+  readCountry,
+  readDomain,
+  readEmail,
+} from '@swift-wing/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import { leads, sheetRows, sheets } from '../schema/index.ts';
@@ -22,6 +29,11 @@ export async function lockWorkspaceLeads(transaction: Transaction, workspaceId: 
   await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${workspaceId}, 0))`);
 }
 
+function readClearDay(text: string) {
+  const day = readAgreementDate(text, { order: null, now: new Date() });
+  return 'on' in day ? day.on : null;
+}
+
 function describeLead(lead: LeadTexts) {
   const { name, company, industry, phone } = lead;
   const read = <Value>(value: string | null, reader: (text: string) => Value) =>
@@ -32,6 +44,8 @@ function describeLead(lead: LeadTexts) {
     industry,
     phone,
     jobTitle: lead.job_title,
+    agreedToAdsOn: read(lead.agreed_to_ads_on, readClearDay),
+    adsAgreement: lead.ads_agreement,
     linkedinUrl: lead.linkedin_url,
     companyDomain: read(lead.company_domain, (text) => readDomain(text) ?? text),
     country: read(lead.country, readCountry),
@@ -95,6 +109,7 @@ async function saveRecords(transaction: Transaction, records: readonly LeadRecor
     "rowId" uuid, "sheetId" uuid, "workspaceId" uuid, "personId" uuid, "name" text,
     "company" text, "jobTitle" text, "companyDomain" text, "country" text, "industry" text,
     "companySize" integer, "linkedinUrl" text, "workEmail" text, "phone" text,
+    "agreedToAdsOn" date, "adsAgreement" text,
     "origins" jsonb, "isEmailVerified" boolean
   )`;
   await transaction
@@ -116,6 +131,8 @@ async function saveRecords(transaction: Transaction, records: readonly LeadRecor
           linkedinUrl: sql`sent."linkedinUrl"`.as('linkedin_url'),
           workEmail: sql`sent."workEmail"`.as('work_email'),
           phone: sql`sent."phone"`.as('phone'),
+          agreedToAdsOn: sql`sent."agreedToAdsOn"`.as('agreed_to_ads_on'),
+          adsAgreement: sql`sent."adsAgreement"`.as('ads_agreement'),
           origins: sql`sent."origins"`.as('origins'),
           isEmailVerified: sql`sent."isEmailVerified"`.as('is_email_verified'),
           indexedAt: sql`now()`.as('indexed_at'),
@@ -136,6 +153,8 @@ async function saveRecords(transaction: Transaction, records: readonly LeadRecor
         linkedinUrl: sql`excluded.linkedin_url`,
         workEmail: sql`excluded.work_email`,
         phone: sql`excluded.phone`,
+        agreedToAdsOn: sql`excluded.agreed_to_ads_on`,
+        adsAgreement: sql`excluded.ads_agreement`,
         origins: sql`excluded.origins`,
         isEmailVerified: sql`excluded.is_email_verified`,
         indexedAt: sql`now()`,

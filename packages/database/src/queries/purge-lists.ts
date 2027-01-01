@@ -14,7 +14,8 @@ import { purgeSheet } from './sheets.ts';
 
 type Old = { before: Date };
 
-const hasContents = sql`(${sheetRows.values} <> '{}'::jsonb or ${sheetRows.origins} <> '{}'::jsonb)`;
+const hasContents = sql`(${sheetRows.values} <> '{}'::jsonb or ${sheetRows.origins} <> '{}'::jsonb
+  or ${sheetRows.deletedAgreementOn} is not null)`;
 
 export async function purgeLists(database: Database, { before }: Old): Promise<number> {
   const old = await database
@@ -67,7 +68,7 @@ function emptyRows(database: Database, sheetId: string, { before }: Old) {
   return database.transaction(async (transaction) => {
     const { rowCount } = await transaction
       .update(sheetRows)
-      .set({ values: {}, origins: {} })
+      .set({ values: {}, origins: {}, deletedAgreementOn: null })
       .where(and(eq(sheetRows.sheetId, sheetId), lt(sheetRows.deletedAt, before), hasContents));
     await forgetOwnChanges(transaction);
     return rowCount ?? 0;

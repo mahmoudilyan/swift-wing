@@ -52,7 +52,12 @@ export const memberState = pgEnum('audience_member_state', [
   'pending_remove',
   'refused',
 ]);
-export const permissionKind = pgEnum('audience_permission_kind', ['ads_use', 'google_first_party']);
+export const permissionKind = pgEnum('audience_permission_kind', [
+  'ads_use',
+  'google_first_party',
+  'agreement',
+  'us_notice',
+]);
 
 export const audiences = pgTable(
   'audiences',
@@ -234,6 +239,10 @@ export const audiencePermissions = pgTable(
     audienceName: text().notNull(),
     kind: permissionKind().notNull(),
     wording: text().notNull(),
+    answers: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     platforms: platform().array().notNull(),
     matchedBy: text().array().notNull(),
     givenBy: text().notNull(),

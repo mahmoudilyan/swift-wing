@@ -124,3 +124,25 @@ test('makes a readable name that fits', () => {
   expect(guess(['lead_source'])).toEqual([{ kind: 'new', name: 'Lead source' }]);
   expect(guess(['x'.repeat(300)])).toEqual([{ kind: 'new', name: `X${'x'.repeat(199)}` }]);
 });
+
+test('suggests the agreement only for columns whose name says ads', () => {
+  expect(guess(['Agreed to ads on', 'How they agreed to ads'])).toEqual([
+    { kind: 'field', field: 'agreed_to_ads_on' },
+    { kind: 'field', field: 'ads_agreement' },
+  ]);
+  expect(guess(['ads_consent_date'])).toEqual([{ kind: 'field', field: 'agreed_to_ads_on' }]);
+  expect(guess(['Consent date', 'Opt-in date', 'Agreed on', 'Date'], [['2026-04-03']])).toEqual([
+    { kind: 'new', name: 'Consent date' },
+    { kind: 'new', name: 'Opt-in date' },
+    { kind: 'new', name: 'Agreed on' },
+    { kind: 'new', name: 'Date' },
+  ]);
+});
+
+test('leaves the consent date of a list a column of its own', () => {
+  const existingColumns = [{ id: columnId, name: 'Consent date', field: null }];
+
+  expect(guessColumns({ headers: ['Consent date'], rows: [], existingColumns })).toEqual([
+    { kind: 'column', columnId },
+  ]);
+});

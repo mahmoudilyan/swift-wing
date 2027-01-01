@@ -24,6 +24,8 @@ const fieldValues: Record<LeadField, SQL> = {
   linkedin_url: sql`${leads.linkedinUrl}`,
   work_email: sql`${leads.workEmail}`,
   phone: sql`${leads.phone}`,
+  agreed_to_ads_on: sql`to_char(${leads.agreedToAdsOn}, 'YYYY-MM-DD')`,
+  ads_agreement: sql`${leads.adsAgreement}`,
 };
 
 function buildValues(fieldKeys: FieldKeys) {

@@ -11,6 +11,7 @@ import type { ImportColumn } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import { createImportForm, openListApi, titleRules } from '../../tests/open-list-api.ts';
 import type { TestWorkspace } from '../../tests/open-list-api.ts';
+import { writeCsv } from '../leads/write-csv.ts';
 
 const { database, signals, openWorkspace } = await openListApi();
 
@@ -295,4 +296,48 @@ test('refuses lists that keep themselves up to date or belong to others', async 
   expect(await stranger.send('GET', `/imports/${id}`)).toEqual(missing);
   expect(await stranger.send('GET', `/imports/${id}/left-out`)).toEqual(missing);
   expect(await stranger.send('GET', '/imports/one')).toEqual(missing);
+});
+
+test('the agreement to ads stays after an export and a new import', async () => {
+  const workspace = await openWorkspace();
+  const original = [
+    'Name,Company,Agreed to ads on,How they agreed to ads',
+    'Ada,Acme,2026-04-03,"Tick box in our plugin, with a link"',
+    'Bob,Birch,,',
+  ].join('\n');
+  const importAsGuessed = async (content: string, name: string) => {
+    const check = await workspace.read(
+      importCheckSchema,
+      'POST',
+      '/imports/check',
+      createImportForm(content),
+    );
+    const guessed = check.columns.map(({ index, target }) => ({ index, target }));
+    expect(guessed.slice(2)).toEqual([
+      { index: 2, target: { kind: 'field', field: 'agreed_to_ads_on' } },
+      { index: 3, target: { kind: 'field', field: 'ads_agreement' } },
+    ]);
+    return (await importFile(workspace, content, { columns: guessed, name })).listId;
+  };
+
+  const firstId = await importAsGuessed(original, 'First');
+  const list = { workspaceId: workspace.workspaceId, sheetId: firstId, view: emptyLeadView };
+  const page = await listLeads(database, { ...list, offset: 0, limit: 100 });
+  const batches = (async function* () {
+    yield await Promise.resolve(page?.leads ?? []);
+  })();
+  const parts = [];
+  for await (const part of writeCsv(await listLiveColumns(database, firstId), batches)) {
+    parts.push(part);
+  }
+  const secondId = await importAsGuessed(parts.join(''), 'Second');
+
+  const rows = await readRows(workspace, secondId);
+  expect(rows).toEqual(await readRows(workspace, firstId));
+  expect(rows?.[0]).toEqual([
+    ['Name', 'Ada'],
+    ['Company', 'Acme'],
+    ['Agreed to ads on', '2026-04-03'],
+    ['How they agreed to ads', 'Tick box in our plugin, with a link'],
+  ]);
 });

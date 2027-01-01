@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  date,
   foreignKey,
   index,
   integer,
@@ -86,6 +87,8 @@ export const leads = pgTable(
     linkedinUrl: text(),
     workEmail: text(),
     phone: text(),
+    agreedToAdsOn: date(),
+    adsAgreement: text(),
     origins: jsonb().$type<DetailOrigins>().notNull().default({}),
     isEmailVerified: boolean().notNull().default(false),
     indexedAt: now(),

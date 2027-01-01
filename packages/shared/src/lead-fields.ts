@@ -11,6 +11,8 @@ export const leadFields = [
   'linkedin_url',
   'work_email',
   'phone',
+  'agreed_to_ads_on',
+  'ads_agreement',
 ] as const;
 
 export const leadFieldSchema = z.enum(leadFields);
@@ -31,6 +33,8 @@ export const leadFieldLabels: Record<LeadField, string> = {
   linkedin_url: 'LinkedIn URL',
   work_email: 'Work email',
   phone: 'Phone',
+  agreed_to_ads_on: 'Agreed to ads on',
+  ads_agreement: 'How they agreed to ads',
 };
 
 export const storeFields = [
