@@ -1,17 +1,23 @@
 import type { CheckSite, SiteCheck, TechnologySlug, WebsiteState } from '@swift-wing/shared';
+import { countProducts } from './count-products.ts';
 import { detectByAddress, detectTechnologies } from './detect-technologies.ts';
 import type { Page } from './fetch-page.ts';
 import { findCountryHint } from './find-country-hint.ts';
 import { isChallenge, isParked } from './judge-page.ts';
 import { openTurns } from './open-turns.ts';
 import { readContacts } from './read-contacts.ts';
+import { readStoreFacts } from './read-store-facts.ts';
 import { createVisitor, noteVisits } from './visit-page.ts';
 import type { SiteOptions, Visit } from './visit-page.ts';
 
 export type SiteCheckOptions = SiteOptions;
 
-const defaultTimeoutMs = 8000;
+const defaultTimeoutMs = 15_000;
 const goneStatuses: readonly number[] = [404, 410];
+
+function countsProducts({ technologies }: SiteCheck) {
+  return technologies.includes('woocommerce');
+}
 
 export function createSiteCheck({
   now,
@@ -33,6 +39,10 @@ export function createSiteCheck({
       phones: [],
       whatsapp: null,
       instagram: null,
+      tiktok: null,
+      snapchat: null,
+      commercialRegistration: null,
+      productCount: null,
       checkedAt: now(),
       ...found,
     };
@@ -58,6 +68,7 @@ export function createSiteCheck({
       missingTechnologies,
       countryHint,
       ...readContacts(page.text, countryHint),
+      ...readStoreFacts(page.text),
     });
   }
 
@@ -77,15 +88,22 @@ export function createSiteCheck({
   return async (domain) => {
     const turns = openTurns(pace, timeoutMs);
     try {
-      const answer = await createVisitor(options, turns).open(domain);
+      const { open, visit } = createVisitor(options, turns);
+      const answer = await open(domain);
       await noteVisits([answer], turns, now());
       const network = turns.readNetwork();
-      return (
-        turns.readWait() ?? {
-          ...readAnswer(answer, turns.readAddresses()),
-          ...(network === undefined ? {} : { network }),
-        }
-      );
+      const wait = turns.readWait();
+      if (wait !== undefined) {
+        return wait;
+      }
+      const check = readAnswer(answer, turns.readAddresses());
+      const found = { ...check, ...(network === undefined ? {} : { network }) };
+      if (answer.kind !== 'page' || check.state !== 'live') {
+        return found;
+      }
+      return countsProducts(check)
+        ? { ...found, productCount: await countProducts(answer, { now, turns, visit }) }
+        : found;
     } finally {
       turns.close();
     }

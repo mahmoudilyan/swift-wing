@@ -117,12 +117,12 @@ test.each([
   [
     { id, type: 'find', output: 'work_email', inputs: {}, skipWhenFilled: true },
     'Find work email',
-    'Up to 9 credits a lead',
+    'Up to 0.9 credits a lead',
   ],
   [
     { id, type: 'find', output: 'company_domain', inputs: {}, skipWhenFilled: true },
     'Find company domain',
-    '1 credit a lead',
+    '0.1 credits a lead',
   ],
   [
     { id, type: 'wait', until: { kind: 'duration', amount: 3, unit: 'days' } },

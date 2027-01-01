@@ -4,6 +4,7 @@ import {
   answerList,
   answerRuns,
   exampleRuns,
+  historyDay,
   listAddress,
   makeHead,
   ruthDetail,
@@ -30,7 +31,7 @@ test('lists the leads with how to reach them and the run', async ({ page, open }
   await expect(page.getByRole('grid')).toHaveCount(0);
   const line = page.getByRole('region', { name: 'Run', exact: true });
   await expect(line).toContainText('Running, 13 of 120');
-  await expect(line).toContainText('184 credits used');
+  await expect(line).toContainText('18.4 credits used');
   await expect(line.getByRole('button', { name: 'Pause run' })).toBeInViewport();
   await expectAccessible(page);
 
@@ -89,12 +90,13 @@ test('edits the values of a lead', async ({ page, open }) => {
 });
 
 test('shows the run history and opens a run as its own page', async ({ page, open }) => {
+  await page.clock.setFixedTime(historyDay);
   await open(answerRuns(), '/runs');
   await expect(
     page.getByRole('link', { name: 'Work email, Clinic owners, north west' }),
-  ).toContainText('23 Dec, 120 leads, 587 creditsFinished');
+  ).toContainText('23 Dec, 120 leads, 58.7 creditsFinished');
   await expect(page.getByRole('link', { name: 'Work email, Freight buyers' })).toContainText(
-    '19 Dec, 210 of 400 leads, 1,000 creditsEnded',
+    '19 Dec, 210 of 400 leads, 100 creditsEnded',
   );
   await expectAccessible(page);
 

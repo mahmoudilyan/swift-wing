@@ -1,3 +1,4 @@
+import { creditStepMicros } from '@swift-wing/shared';
 import type {
   WorkflowDefinition,
   WorkflowDetail,
@@ -173,8 +174,8 @@ const failures: WorkflowFailures = {
   })),
 };
 
-function makePrice(credits: number, exact = false) {
-  return { priceMicros: credits * 1000, exact, setUp: true };
+function makePrice(tenthsOfCredit: number, exact = false) {
+  return { priceMicros: tenthsOfCredit * creditStepMicros, exact, setUp: true };
 }
 
 export function makeOptions(change: Partial<WorkflowOptions> = {}): WorkflowOptions {

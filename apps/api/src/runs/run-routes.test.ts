@@ -94,7 +94,7 @@ test('raises the limit of a paused run', async () => {
 
   expect(await act('raise-limit', { limitMicros: 200_000 })).toMatchObject({
     status: 400,
-    body: { code: 'limit_too_low', error: 'Enter more than 200 credits.' },
+    body: { code: 'limit_too_low', error: 'Enter more than 20 credits.' },
   });
   const raised = await Promise.all([
     act('raise-limit', { limitMicros: 300_000 }),

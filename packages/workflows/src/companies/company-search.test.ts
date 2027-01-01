@@ -7,7 +7,7 @@ import {
 } from '@swift-wing/enrichment/fake-treg';
 import type { FakeTreg } from '@swift-wing/enrichment/fake-treg';
 import { gulfCountries } from '@swift-wing/shared';
-import type { CompanyPreview, CompanyQuery } from '@swift-wing/shared';
+import type { CheckSite, CompanyPreview, CompanyQuery } from '@swift-wing/shared';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import {
@@ -37,6 +37,7 @@ const gulfStores: CompanyQuery = {
   includeUnknownCountry: true,
   seenWithinDays: 180,
   contact: 'any',
+  needsProducts: false,
 };
 
 function openTreg() {
@@ -59,7 +60,10 @@ function openTreg() {
 
 async function run(
   change: Partial<CompanyQuery>,
-  { prepare }: { prepare?: (treg: FakeTreg) => void } = {},
+  {
+    checkSite = createSampleSiteCheck(() => new Date()),
+    prepare,
+  }: { checkSite?: CheckSite; prepare?: (treg: FakeTreg) => void } = {},
 ) {
   const { treg, dataSource } = openTreg();
   prepare?.(treg);
@@ -76,7 +80,7 @@ async function run(
   const { runUntil } = await createListWorkers(environment, {
     database,
     dataSource,
-    checkSite: createSampleSiteCheck(() => new Date()),
+    checkSite,
   });
   await runUntil(() =>
     environment.client.workflow.execute(companySearch, {
@@ -128,6 +132,39 @@ test('keeps the examples free of the choices that are not part of the count', as
   const { preview } = await run({ technologies: ['zid'], contact: 'email' });
 
   expect(readDone(preview).companies.some(({ hasEmail }) => !hasEmail)).toBe(true);
+});
+
+test('marks the WooCommerce examples that sell next to nothing', async () => {
+  const { preview } = await run({
+    ...{ technologies: ['woocommerce'], countries: [], needsProducts: true },
+  });
+
+  const products = new Map(sampleStores.map((store) => [store.domain, store.productCount]));
+  const { companies } = readDone(preview);
+  expect(new Set(companies.map(({ hasFewProducts }) => hasFewProducts))).toEqual(
+    new Set([true, false]),
+  );
+  for (const { domain, hasFewProducts } of companies) {
+    if (!hasFewProducts) {
+      expect(products.get(domain)).toBeGreaterThanOrEqual(5);
+    }
+  }
+});
+
+test('shows the examples without waiting for the slowest website', async () => {
+  const slow = sampleStores.find(({ technologies }) => technologies.includes('shopify'));
+  const read = createSampleSiteCheck(() => new Date());
+  const startedAt = Date.now();
+  const { preview } = await run(
+    { technologies: ['shopify'], countries: [], seenWithinDays: 90 },
+    {
+      checkSite: (domain) =>
+        domain === slow?.domain ? new Promise(() => undefined) : read(domain),
+    },
+  );
+
+  expect(readDone(preview).companies.length).toBeGreaterThan(1);
+  expect(Date.now() - startedAt).toBeLessThan(20_000);
 });
 
 test('says that the search failed when the source refuses it', async () => {

@@ -3,6 +3,7 @@ import { Chip, RuleValue, Text } from '@swift-wing/ui';
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { afterPress } from '../builder/after-press.ts';
+import { SilentOption } from '../builder/silent-option.tsx';
 import listClasses from '../builder/rule-values.module.css';
 import { filterChoices, findExactChoice, groupChoices } from './chip-choices.ts';
 import type { ChipChoice } from './chip-choices.ts';
@@ -91,11 +92,13 @@ export function ChipField<Value extends string>(props: ChipFieldProps<Value>) {
     marker.current?.parentElement?.querySelector('input')?.focus();
   }
 
+  const hasSelection = () => offered.length > 0 && combobox.getSelectedOptionIndex() !== -1;
+
   function press(event: KeyboardEvent) {
     const last = values.at(-1);
     if (event.key === 'Backspace' && text === '' && last !== undefined) {
       typing.remove(last);
-    } else if (event.key === 'Enter' && combobox.getSelectedOptionIndex() === -1) {
+    } else if (event.key === 'Enter' && !hasSelection()) {
       event.preventDefault();
       const [only, ...others] = offered;
       if (text !== '' && only !== undefined && others.length === 0) {
@@ -130,7 +133,6 @@ export function ChipField<Value extends string>(props: ChipFieldProps<Value>) {
           transitionProps={{ duration: 0 }}
           classNames={{
             dropdown: listClasses['dropdown'],
-            empty: listClasses['empty'],
             groupLabel: classes['groupLabel'],
             option: listClasses['option'],
           }}
@@ -184,9 +186,9 @@ export function ChipField<Value extends string>(props: ChipFieldProps<Value>) {
                 );
               })}
               {offered.length === 0 && (
-                <Combobox.Empty>
+                <SilentOption>
                   {typing.isFull ? `You can choose at most ${String(maximum)}` : 'Nothing matches'}
-                </Combobox.Empty>
+                </SilentOption>
               )}
             </Combobox.Options>
           </Combobox.Dropdown>

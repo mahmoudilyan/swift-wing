@@ -17,8 +17,8 @@ test('counts while rules change, and makes a list that fills itself', async ({ p
   await expect(page.getByText('people match. The first 14 are below.')).toBeVisible();
   await expect(findRows(page, people)).toHaveCount(15);
   await expect(page.getByRole('textbox', { name: 'People to add' })).toHaveValue('80');
-  await expect(page.getByText('80 credits', { exact: true })).toBeVisible();
-  await expect(page.getByText('1 for each person. 9,354 left.')).toBeVisible();
+  await expect(page.getByText('8 credits', { exact: true })).toBeVisible();
+  await expect(page.getByText('0.1 for each person. 935.4 left.')).toBeVisible();
   await expectAccessible(page);
 
   await create.click();
@@ -38,13 +38,13 @@ test('counts while rules change, and makes a list that fills itself', async ({ p
   await expect(async () => {
     await page.goto('/lists');
     await expect(findRows(page).nth(1)).toHaveText(
-      'Plant managersPeople search20Not runJust now20',
+      'Plant managersPeople search20Not runJust now2',
       {
         timeout: 1000,
       },
     );
   }).toPass();
-  await expect(page.getByText('9,334 credits left')).toBeVisible();
+  await expect(page.getByText('933.4 credits left')).toBeVisible();
 });
 
 test.describe('finding new people', () => {
@@ -256,7 +256,9 @@ test('says when more people are asked for than the credits left can pay', async 
   await page.getByRole('textbox', { name: 'List name' }).fill('Too many');
   await page.getByRole('textbox', { name: 'People to add' }).fill('10001');
   await page.getByRole('button', { name: 'Create list' }).click();
-  await expect(page.getByText('You have 10,000 credits left.')).toBeVisible();
+  await expect(
+    page.getByText('You have 1,000 credits left, enough for 10,000 people.'),
+  ).toBeVisible();
 });
 
 test('does not promise new people where nobody can be found', async ({ page, prepare }) => {

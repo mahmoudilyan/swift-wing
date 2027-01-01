@@ -29,7 +29,7 @@ test.describe('on a phone', () => {
     const step = (stepId: string) =>
       page.locator(`button[data-step="${stepId}"]`).filter({ visible: true });
 
-    await expect(page.getByText('120 leads and 897 credits this month')).toBeVisible();
+    await expect(page.getByText('120 leads and 89.7 credits this month')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Add/u }).filter({ visible: true })).toHaveCount(
       0,
     );

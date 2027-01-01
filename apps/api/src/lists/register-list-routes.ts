@@ -23,8 +23,8 @@ import {
   defaultStoreSeconds,
   doNotContactRequestSchema,
   listQuerySchema,
-  microsPerCredit,
   nameSchema,
+  roundCreditsDown,
 } from '@swift-wing/shared';
 import type {
   AddCompanies,
@@ -38,6 +38,7 @@ import { runListBuild, signalLeadIndex, signalRun } from '@swift-wing/workflows/
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { BackgroundWork } from '../connect-to-temporal.ts';
+import { HttpError } from '../http-error.ts';
 import type { WorkspaceRouteOptions } from '../require-workspace.ts';
 import { arrangeLists, describeList } from './arrange-lists.ts';
 import { requireCompanySource, requirePeopleSource } from './data-sources.ts';
@@ -64,12 +65,18 @@ function createListActions({ database, signalWithStart }: ListRouteOptions) {
   async function addPeople(
     workspaceId: string,
     destination: NewListBuild['destination'],
-    { requestId, rules, leaveOutKnown, leaveOutDoNotContact, peopleCount }: AddPeople,
+    { companyLimit, requestId, rules, leaveOutKnown, leaveOutDoNotContact, peopleCount }: AddPeople,
   ) {
-    await requirePeopleSource(database, rules);
+    const { kind } = await requirePeopleSource(database, rules);
+    if (kind === 'through_companies' && companyLimit === null) {
+      throw new HttpError(400, 'Enter how many companies to look in.');
+    }
     const leaveOut = { leaveOutKnown, leaveOutDoNotContact };
     const order = { workspaceId, requestId, destination, at: new Date(), ...leaveOut };
-    return startBuild({ ...order, rules, peopleCount });
+    return startBuild({
+      ...{ ...order, rules, peopleCount },
+      companyLimit: kind === 'through_companies' ? companyLimit : null,
+    });
   }
 
   async function addCompanies(
@@ -169,8 +176,7 @@ function registerReadingRoutes(
       allowanceMicros === null ? null : allowanceMicros - spentMicros - reservedMicros;
     return {
       ...facts,
-      creditsLeft:
-        leftMicros === null ? null : Math.max(0, Math.floor(leftMicros / microsPerCredit)),
+      creditsLeft: leftMicros === null ? null : Math.max(0, roundCreditsDown(leftMicros)),
       storeSeconds,
       into: destination,
     };

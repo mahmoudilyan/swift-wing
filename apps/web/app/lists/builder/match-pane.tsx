@@ -16,6 +16,8 @@ import type { Builder } from './use-builder.ts';
 const skeletonRows = Array.from({ length: 14 }, (_, index) => index);
 const noLeads = 'You have no leads yet. Search for new people, or import a CSV.';
 const searchIsOff = 'Finding people is not set up on this server.';
+const nobodyAtFirst =
+  'Nobody new at the first company fits the other rules. The other companies are looked in when you create the list.';
 const allLeftOut =
   'The first people who match are already in your lists. New ones are added when you create the list.';
 
@@ -82,9 +84,12 @@ function People({ people }: Pick<Match, 'people'>) {
   );
 }
 
-type NobodyProps = { advice: Advice; onTakeOut: (id: string) => void };
+type NobodyProps = Pick<Builder, 'findCompanies' | 'ownTools'> & {
+  advice: Advice;
+  onTakeOut: (id: string) => void;
+};
 
-function Nobody({ advice, onTakeOut }: NobodyProps) {
+function Nobody({ advice, findCompanies, onTakeOut, ownTools }: NobodyProps) {
   const { removal, text, title } = advice;
   return (
     <div className={classes['advice']}>
@@ -100,6 +105,23 @@ function Nobody({ advice, onTakeOut }: NobodyProps) {
             {removal.label}
           </Button>
         </div>
+      )}
+      {ownTools !== null && (
+        <>
+          <p>
+            {ownTools.label} can be found under Companies, with the phone and email on their
+            websites.
+          </p>
+          <div>
+            <Button
+              onClick={() => {
+                findCompanies(ownTools.slugs);
+              }}
+            >
+              Look under Companies
+            </Button>
+          </div>
+        </>
       )}
     </div>
   );
@@ -141,7 +163,7 @@ function describeSilence({ isBlocked, matchState, source }: Builder) {
 }
 
 function MatchBody({ builder }: { builder: Builder }) {
-  const { advice, change, matchState } = builder;
+  const { advice, change, findCompanies, matchState, ownTools } = builder;
   if (matchState.phase === 'counting') {
     const people = matchState.match?.people ?? null;
     return (
@@ -157,15 +179,17 @@ function MatchBody({ builder }: { builder: Builder }) {
     return (
       <Nobody
         advice={advice}
+        findCompanies={findCompanies}
+        ownTools={ownTools}
         onTakeOut={(id) => {
           change({ kind: 'take-out', id, isAdvised: true });
         }}
       />
     );
   }
-  const { matchCount, people } = matchState.match;
+  const { companyCount, matchCount, people } = matchState.match;
   return people.length === 0 && matchCount > 0 ? (
-    <p className={classes['silence']}>{allLeftOut}</p>
+    <p className={classes['silence']}>{companyCount === null ? allLeftOut : nobodyAtFirst}</p>
   ) : (
     <People people={people} />
   );

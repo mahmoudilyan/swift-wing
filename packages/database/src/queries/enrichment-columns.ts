@@ -1,6 +1,12 @@
-import { providerCatalog } from '@swift-wing/enrichment';
-import { lookupOutputFields, leadFieldLabels } from '@swift-wing/shared';
-import type { InputChoice, LeadField, LookupOutput } from '@swift-wing/shared';
+import { listColumnSteps } from '@swift-wing/enrichment';
+import type { EnrichmentInput } from '@swift-wing/enrichment';
+import {
+  columnFieldLabels,
+  findColumnOfOutput,
+  findOutputField,
+  isAboutWebsite,
+} from '@swift-wing/shared';
+import type { ColumnField, ColumnOutput, InputChoice } from '@swift-wing/shared';
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
@@ -20,7 +26,7 @@ type ChosenInput = { name: InputChoice; columnId: string };
 type ColumnInput = { name: string; columnId: string };
 
 export type NewEnrichmentColumn = SheetReference & {
-  output: LookupOutput;
+  output: ColumnOutput;
   inputs: readonly ChosenInput[];
 };
 
@@ -32,14 +38,27 @@ type SavedVersion = {
   id: string;
   number: number | null;
   columnId: string | null;
-  output: LookupOutput;
+  output: ColumnOutput;
   rowLimitMicros: number | null;
 };
 
-const addedInputs = [
+type AddedInput = { name: EnrichmentInput; field: ColumnField };
+
+const inputsAboutPeople: readonly AddedInput[] = [
   { name: 'domain', field: 'company_domain' },
   { name: 'linkedin_url', field: 'linkedin_url' },
-] as const satisfies readonly { name: string; field: LeadField }[];
+];
+const addedInputs: Partial<Record<ColumnOutput, readonly AddedInput[]>> = {
+  work_email: inputsAboutPeople,
+  phone_number: inputsAboutPeople,
+  job_title: inputsAboutPeople,
+  instagram_followers: [{ name: 'instagram', field: 'instagram' }],
+  tiktok_followers: [{ name: 'tiktok', field: 'tiktok' }],
+  google_rating: [
+    { name: 'company', field: 'company' },
+    { name: 'country', field: 'country' },
+  ],
+};
 
 export async function lockSheet(
   transaction: Transaction,
@@ -124,14 +143,11 @@ export function completeInputs(
   }: {
     columnId: string;
     columns: readonly LiveColumn[];
-    output: LookupOutput;
+    output: ColumnOutput;
     readers: ReadonlyMap<string, readonly string[]>;
   },
 ): ColumnInput[] {
-  if (output === 'company_domain') {
-    return [...chosen];
-  }
-  const added = addedInputs.flatMap(({ field, name }) => {
+  const added = (addedInputs[output] ?? []).flatMap(({ field, name }) => {
     const column = columns.find((candidate) => candidate.field === field);
     return column === undefined || dependsOn(readers, column.id, columnId)
       ? []
@@ -140,13 +156,15 @@ export function completeInputs(
   return [...chosen, ...added];
 }
 
-function listCatalogSteps(output: LookupOutput) {
-  return providerCatalog[output].map(({ endpointId, priceMicros }, index) => ({
-    position: index + 1,
-    endpointId,
-    priceMicros,
-    chargeBasis: 'result' as const,
-  }));
+function listCatalogSteps(output: ColumnOutput) {
+  return listColumnSteps(output).map(
+    ({ endpointId, priceMicros, priceWithoutAnswerMicros = 0 }, index) => ({
+      position: index + 1,
+      endpointId,
+      priceMicros,
+      chargeBasis: priceWithoutAnswerMicros > 0 ? ('lookup' as const) : ('result' as const),
+    }),
+  );
 }
 
 export async function insertVersion(
@@ -155,7 +173,7 @@ export async function insertVersion(
     sheetId: string;
     columnId: string | null;
     number: number | null;
-    output: LookupOutput;
+    output: ColumnOutput;
     rowLimitMicros: number | null;
   },
   inputs: readonly ColumnInput[],
@@ -207,11 +225,11 @@ async function insertColumn(
   }: {
     columns: readonly LiveColumn[];
     key: number;
-    output: LookupOutput;
+    output: ColumnOutput;
     sheetId: string;
   },
 ) {
-  const field = lookupOutputFields[output];
+  const field = findOutputField(output);
   const [created] = await transaction
     .insert(sheetColumns)
     .values({
@@ -219,7 +237,7 @@ async function insertColumn(
       key,
       field,
       kind: 'waterfall',
-      name: findFreeName(leadFieldLabels[field], columns),
+      name: findFreeName(columnFieldLabels[field], columns),
       position: sql`(select coalesce(max(position), 0) + 1 from sheet_columns where sheet_id = ${sheetId})`,
     })
     .returning({ id: sheetColumns.id });
@@ -233,8 +251,15 @@ async function insertColumn(
   return created.id;
 }
 
-async function convertColumn(transaction: Transaction, sheetId: string, { id, key }: LiveColumn) {
-  await transaction.update(sheetColumns).set({ kind: 'waterfall' }).where(eq(sheetColumns.id, id));
+async function convertColumn(
+  transaction: Transaction,
+  { output, sheetId }: Pick<NewEnrichmentColumn, 'output' | 'sheetId'>,
+  { id, key }: LiveColumn,
+) {
+  await transaction
+    .update(sheetColumns)
+    .set({ kind: 'waterfall', field: findOutputField(output) })
+    .where(eq(sheetColumns.id, id));
   await transaction.insert(enrichedCells).select(
     transaction
       .select({
@@ -259,6 +284,13 @@ async function convertColumn(transaction: Transaction, sheetId: string, { id, ke
   return id;
 }
 
+export function listNeededInputs(output: ColumnOutput): readonly InputChoice[] {
+  if (isAboutWebsite(output)) {
+    return ['domain'];
+  }
+  return output === 'company_domain' ? ['company'] : ['name', 'company'];
+}
+
 function hasUsableInputs(
   { inputs, output }: NewEnrichmentColumn,
   {
@@ -271,9 +303,7 @@ function hasUsableInputs(
     target: LiveColumn | undefined;
   },
 ) {
-  const needed: readonly InputChoice[] =
-    output === 'company_domain' ? ['company'] : ['name', 'company'];
-  return needed.every((name) => {
+  return listNeededInputs(output).every((name) => {
     const columnId = inputs.find((input) => input.name === name)?.columnId;
     return (
       columnId !== undefined &&
@@ -294,7 +324,7 @@ export function ensureEnrichmentColumn(
       return { status: 'not_found' };
     }
     const columns = await listLiveColumns(transaction, sheetId);
-    const target = columns.find(({ field }) => field === lookupOutputFields[output]);
+    const target = findColumnOfOutput(columns, output);
     if (target?.kind === 'waterfall') {
       return { status: 'exists', columnId: target.id };
     }
@@ -308,10 +338,9 @@ export function ensureEnrichmentColumn(
     const columnId =
       target === undefined
         ? await insertColumn(transaction, { columns, output, sheetId, key: sheet.nextColumnKey })
-        : await convertColumn(transaction, sheetId, target);
-    const chosen = request.inputs.filter(
-      ({ name }) => output !== 'company_domain' || name === 'company',
-    );
+        : await convertColumn(transaction, request, target);
+    const needed = listNeededInputs(output);
+    const chosen = request.inputs.filter(({ name }) => needed.includes(name));
     await insertVersion(
       transaction,
       {
@@ -376,7 +405,7 @@ async function isUnchanged(
 export function saveWaterfallVersion(
   database: Database | Transaction,
   { columnId, ...reference }: SheetReference & { columnId: string },
-): Promise<{ versionId: string; columnName: string; output: LookupOutput } | undefined> {
+): Promise<{ versionId: string; columnName: string; output: ColumnOutput } | undefined> {
   const { sheetId, workspaceId } = reference;
   return database.transaction(async (transaction) => {
     if ((await lockSheet(transaction, reference)) === undefined) {
@@ -393,7 +422,7 @@ export function saveWaterfallVersion(
     const savedInputs = await listInputs(transaction, current.id);
     const chosen = savedInputs.filter(
       (input) =>
-        !addedInputs.some(({ name }) => name === input.name) &&
+        !(addedInputs[output] ?? []).some(({ name }) => name === input.name) &&
         columns.some(({ id }) => id === input.columnId),
     );
     const readers = await listReaders(transaction, sheetId);

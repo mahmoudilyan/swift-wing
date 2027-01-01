@@ -12,6 +12,7 @@ export type SampleStore = {
   email: string | null;
   links: readonly string[];
   technologies: readonly TechnologySlug[];
+  productCount: number | null;
   state: WebsiteState;
 };
 
@@ -139,6 +140,12 @@ function writePhone(phone: string, index: number) {
   return pick([phone, phone.replace('+', '00'), phone.slice(1)], index);
 }
 
+function countProducts(index: number) {
+  return readTechnologies(index).includes('woocommerce')
+    ? pick([48, 2, 130, 0], Math.floor(index / 20))
+    : null;
+}
+
 function chooseState(index: number): WebsiteState {
   if (index % 11 === 10) {
     return 'gone';
@@ -174,6 +181,7 @@ function buildStore(index: number): SampleStore {
     countryHint: isKnown || index % 6 === 5 ? country : null,
     links: index % 4 === 1 ? [`https://www.instagram.com/${style}.${thing}.example`] : [],
     technologies: readTechnologies(index),
+    productCount: countProducts(index),
     state: chooseState(index),
   };
 }
@@ -195,6 +203,23 @@ const slowStores = uniqueStores.slice(0, 40).map((store, index): SampleStore => 
     countryHint: country,
     links: [],
     technologies: ['youcan'],
+    productCount: null,
+    state: 'live',
+  };
+});
+
+const storeepStores = uniqueStores.slice(40, 64).map((store, index): SampleStore => {
+  const domain = `souq-${store.domain}`;
+  const country = pick(['EG', 'SA', 'AE'], index);
+  return {
+    ...describeContacts(domain, country, index),
+    domain,
+    title: readTitle(index + 40),
+    sourceCountry: index % 3 === 2 ? null : country,
+    countryHint: country,
+    links: [],
+    technologies: ['storeep'],
+    productCount: null,
     state: 'live',
   };
 });
@@ -204,6 +229,7 @@ export const sampleStores: readonly SampleStore[] = [
     index % 50 === 7 ? [store, repeatStore(store)] : [store],
   ),
   ...slowStores,
+  ...storeepStores,
 ];
 
 const storesByDomain = new Map(sampleStores.map((store) => [store.domain, store]));
@@ -216,9 +242,14 @@ const unread = {
   phones: [],
   whatsapp: null,
   instagram: null,
+  tiktok: null,
+  snapchat: null,
+  commercialRegistration: null,
+  productCount: null,
 };
 
-function readStore({ technologies, countryHint, email, phone, links }: SampleStore) {
+function readStore(store: SampleStore) {
+  const { countryHint, email, links, phone, productCount, technologies } = store;
   return {
     technologies,
     missingTechnologies: listRuledOutTechnologies({ match: 'all', technologies }),
@@ -227,6 +258,10 @@ function readStore({ technologies, countryHint, email, phone, links }: SampleSto
     phones: phone === null ? [] : [phone],
     whatsapp: phone,
     instagram: links[0] ?? null,
+    tiktok: links[0]?.replace('instagram.com/', 'tiktok.com/@') ?? null,
+    snapchat: null,
+    productCount,
+    commercialRegistration: phone === null ? null : `1010${phone.slice(-6)}`,
   };
 }
 

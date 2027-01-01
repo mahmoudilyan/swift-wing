@@ -45,16 +45,16 @@ test.describe('with lists', () => {
   }) => {
     await expect(findRows(page)).toHaveText([
       'ListMade fromLeadsEmails foundLast runChangedCredits',
-      `${operations}CSV12013Running, 13 of 120Just now184`,
-      'Clinic owners, north westCSV1204Paused, 4 of 120Just now40',
-      'Freight buyersPeople search406Ended, 10 of 40Just now140',
-      'Trade show contactsCSV87FinishedJust now72',
-      'Food producers, DACHPeople search210Not runJust now210',
+      `${operations}CSV12013Running, 13 of 120Just now18.4`,
+      'Clinic owners, north westCSV1204Paused, 4 of 120Just now4',
+      'Freight buyersPeople search406Ended, 10 of 40Just now14',
+      'Trade show contactsCSV87FinishedJust now7.2',
+      'Food producers, DACHPeople search210Not runJust now21',
       'Verified emails, every listYour leads, live3030Just now0',
       'No email, call firstYour leads, live410Just now0',
     ]);
     await expect(page.getByText('7 lists')).toBeVisible();
-    await expect(page.getByText('646 credits used this month')).toBeVisible();
+    await expect(page.getByText('64.6 credits used this month')).toBeVisible();
     await expectAccessible(page);
   });
 

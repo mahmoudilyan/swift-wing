@@ -7,6 +7,7 @@ const clues: Readonly<Record<TechnologySlug, Clues>> = {
   salla: { page: ['.salla.network'], policy: ['s.salla.sa'] },
   zid: { page: ['media.zid.store', 'static.zid.store'], policy: ['.zid.sa'] },
   youcan: { page: ['cdn.youcan.shop', 'static4.youcan.shop', 'assets.youcan.shop'] },
+  storeep: { page: ['cdn.storeep.com'] },
   shopify: {
     page: ['cdn.shopify.com', 'monorail-edge.shopifysvc.com', 'extensions.shopifycdn.com'],
   },
@@ -27,6 +28,7 @@ const slugs: readonly TechnologySlug[] = [
   'salla',
   'zid',
   'youcan',
+  'storeep',
   'shopify',
   'woocommerce',
   'opencart',

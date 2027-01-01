@@ -2,14 +2,13 @@ import {
   largestLeadLimit,
   largestRunLimit,
   nameSchema,
+  toMicros,
   workspaceSettingsSchema,
 } from '@swift-wing/shared';
 import type { EmailChoices, SettingsChange } from '@swift-wing/shared';
 import { formatNumber } from '../format-count.ts';
 
 export type SettingsErrors = { name?: string; runLimit?: string; leadLimit?: string };
-
-const microsPerCredit = 1000;
 
 const { leadLimitMicros, runLimitMicros } = workspaceSettingsSchema.shape;
 
@@ -20,7 +19,7 @@ function readText(form: FormData, name: string) {
 
 function readMicros(form: FormData, name: string) {
   const text = readText(form, name);
-  return text === '' ? null : Number(text) * microsPerCredit;
+  return text === '' ? null : toMicros(Number(text));
 }
 
 function readWorkspace(form: FormData) {
@@ -44,11 +43,11 @@ function readWorkspace(form: FormData) {
         }),
     ...(runLimit.success
       ? {}
-      : { runLimit: `Enter a whole number from 1 to ${formatNumber(largestRunLimit)}.` }),
+      : { runLimit: `Enter 0.1 to ${formatNumber(largestRunLimit)} credits.` }),
     ...(leadLimit.success
       ? {}
       : {
-          leadLimit: `Enter a whole number from 1 to ${formatNumber(largestLeadLimit)}, or leave it empty.`,
+          leadLimit: `Enter 0.1 to ${formatNumber(largestLeadLimit)} credits, or leave it empty.`,
         }),
   };
   return { errors };

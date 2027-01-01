@@ -76,6 +76,21 @@ test('without a website there is nothing to copy or check', () => {
   expect(screen.getByText('Name your website first.')).toBeDefined();
 });
 
+test('the code is one line with one button to copy it', async () => {
+  const place = { appUrl, publicKey: siteExample.publicKey };
+  show(<CodePart site={siteExample} place={place} />);
+  expect(screen.queryAllByRole('radio')).toEqual([]);
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.queryByRole('list')).toBeNull();
+  expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Copy']);
+  fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+  await waitFor(() => {
+    expect(writeText).toHaveBeenCalledWith(
+      `<script async src="${appUrl}/signals.js?site=${siteExample.publicKey}"></script>`,
+    );
+  });
+});
+
 test('the first row turns while the site is checked', () => {
   showCheck(newSiteExample, true);
   const [first, second] = listRows();
@@ -259,6 +274,6 @@ test('the privacy text is copied in the language that is shown', async () => {
 test('a browser that refuses to copy says so', async () => {
   writeText.mockRejectedValue(new Error('refused'));
   showSettings();
-  fireEvent.click(screen.getByRole('button', { name: 'Copy instructions for a developer' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy the text' }));
   expect(await screen.findByText('Your browser did not let us copy.')).toBeDefined();
 });

@@ -255,7 +255,7 @@ test('the story of a signal opens beside the feed and never hints at a person', 
   expect(panel.getByText('This names the company, not the person who visited.')).toBeDefined();
   expect(panel.queryByText('Person')).toBeNull();
   expect(panel.getByText('Found a work email')).toBeDefined();
-  expect(panel.getByText('2 credits')).toBeDefined();
+  expect(panel.getByText('0.2 credits')).toBeDefined();
   expect(panel.getByRole('link', { name: 'Open in list' })).toHaveProperty(
     'pathname',
     `/lists/${writeId(301)}/leads/${writeId(401)}`,
@@ -339,21 +339,21 @@ test('marking the wrong company asks first, and says when it did not work', asyn
 test('what you track tells what each signal watches, does and how it goes', async () => {
   await show({ address: '/signals/tracked' });
   expect(readRows('Tracked signals').map((cells) => cells.join(' | '))).toEqual([
-    'Pricing page, twice in 7 days | kestrel.example, pages with /pricing in the address, twice in 7 days | Find work email, post to Slack | On | Live, 2 minutes ago | 38 | 214',
+    'Pricing page, twice in 7 days | kestrel.example, pages with /pricing in the address, twice in 7 days | Find work email, post to Slack | On | Live, 2 minutes ago | 38 | 21.4',
     'يبدأ باستخدام زد | Warm companies, Zid started | Nothing, only watch | On | Checking 64 of 212 | 3 | 0',
     'Asks for a demo | kestrel.example, any form | Post to Slack | On | Not posted, Slack signed out, 4 times | 11 | 0',
     'Reads the docs | kestrel.example, pages with /pricing in the address, twice in 7 days | Edited as a workflow | Off | Off since 12 Dec | 0 | 0',
   ]);
   expect(screen.getByText('4 signals, 3 in use')).toBeDefined();
-  expect(screen.getByText('214 credits used on signals this month')).toBeDefined();
+  expect(screen.getByText('21.4 credits used on signals this month')).toBeDefined();
 });
 
 test('a paid signal that stopped says so in the list', async () => {
   await show({ address: '/signals/tracked', tracked: createTrackedList(stoppedTracked) });
   const states = readRows('Tracked signals').map((cells) => cells.slice(-3));
   expect(states).toEqual([
-    ['Stopped at 100 credits', '100', '100'],
-    ['Stopped, no credits left', '4', '40'],
+    ['Stopped at 10 credits', '100', '10'],
+    ['Stopped, no credits left', '4', '4'],
   ]);
 });
 

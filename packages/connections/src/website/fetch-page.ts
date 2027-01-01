@@ -46,7 +46,7 @@ type Refuse<Answer extends Refusal> = (url: string) => Promise<Answer | undefine
 type Target = { url: URL; host: string };
 type Opened = { response: IncomingMessage; addresses: string[] };
 
-const megabyte = 1024 * 1024;
+const largestPageBytes = 2 * 1024 * 1024;
 const largestHeaderBytes = 64 * 1024;
 const missingDomainCodes: readonly unknown[] = ['ENOTFOUND', 'ENODATA'];
 const decoders = new Map<
@@ -177,7 +177,7 @@ function findRedirect({ headers, statusCode = 0 }: IncomingMessage) {
 async function readPage(
   { url }: Target,
   { addresses, response }: Opened,
-  { maximumBytes = megabyte, signal }: PageRequest,
+  { maximumBytes = largestPageBytes, signal }: PageRequest,
 ): Promise<Page> {
   const { bytes, isCut } = await readBody(response, maximumBytes, signal);
   return {

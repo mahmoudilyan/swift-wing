@@ -1,12 +1,12 @@
 import {
-  companyPriceMicros,
   countCompanies,
+  countPayable,
   countries,
   estimateCheckSeconds,
+  fewestProducts,
   isCountedBeforeChecks,
   maximumCompaniesAdded,
   maximumListLeads,
-  microsPerCredit,
 } from '@swift-wing/shared';
 import type {
   CompanyContact,
@@ -27,7 +27,6 @@ export type CompanyMatch = Extract<CompanyPreview, { status: 'done' }>;
 export type CompanyCount = { count: number; isUpTo: boolean; noun: Noun };
 type Noun = { one: string; many: string };
 
-export const creditsForEach = companyPriceMicros / microsPerCredit;
 export const contactLabels: Record<CompanyContact, string> = {
   any: 'With or without a contact',
   email: 'Only with an email address',
@@ -94,10 +93,14 @@ export function describeChecks({ leaveOutKnown }: Pick<CompanyForm, 'leaveOutKno
   return `Each website is checked before you pay. Companies that are gone${others} are left out.`;
 }
 
-export function explainUpTo({ contact, without }: CompanyQuery, { isExact }: CompanyMatch) {
+export function explainUpTo(
+  { contact, needsProducts, without }: CompanyQuery,
+  { isExact }: CompanyMatch,
+) {
   const checks = [
     ...(contact === 'any' ? [] : [`shows ${contactWords[contact]}`]),
     ...(without.length === 0 ? [] : [`has no ${nameAnyTechnology(without)}`]),
+    ...(needsProducts ? [`sells ${String(fewestProducts)} products or more`] : []),
   ];
   return [
     ...(checks.length === 0
@@ -124,12 +127,13 @@ function hasContact({ hasEmail, hasPhone }: FoundCompany, contact: CompanyContac
 }
 
 export function chooseExamples(query: CompanyQuery, { companies }: CompanyMatch) {
-  const { contact, includeUnknownCountry, without } = query;
+  const { contact, includeUnknownCountry, needsProducts, without } = query;
   return companies
     .filter(
       (company) =>
         (includeUnknownCountry || company.isCountryKnown) &&
         hasContact(company, contact) &&
+        !(needsProducts && company.hasFewProducts) &&
         !without.some((slug) => company.technologies.includes(slug)),
     )
     .slice(0, shownExamples)
@@ -177,23 +181,24 @@ export function describeCheckTime(
   return `Takes about ${describeSeconds(seconds)}, or longer while other lists are built. Each website is checked first.`;
 }
 
-type Wish = { total: CompanyCount; creditsLeft: number | null };
+type Purse = { creditsLeft: number | null; priceMicros: number };
+type Wish = Purse & { total: CompanyCount };
 
-function countPayable(creditsLeft: number | null) {
-  return creditsLeft === null ? mostAdded : Math.floor(creditsLeft / creditsForEach);
+function countAffordable({ creditsLeft, priceMicros }: Purse) {
+  return creditsLeft === null ? mostAdded : countPayable(creditsLeft, priceMicros);
 }
 
-export function suggestAmount({ total, creditsLeft }: Wish) {
-  return Math.min(startingAmount, total.count, countPayable(creditsLeft));
+export function suggestAmount({ total, ...purse }: Wish) {
+  return Math.min(startingAmount, total.count, countAffordable(purse));
 }
 
-export function hasTooFewCredits(amount: number | null, creditsLeft: number | null) {
-  return creditsLeft !== null && Math.max(1, amount ?? 0) > countPayable(creditsLeft);
+export function hasTooFewCredits(amount: number | null, purse: Purse) {
+  return purse.creditsLeft !== null && Math.max(1, amount ?? 0) > countAffordable(purse);
 }
 
-export function findAmountProblem(amount: number | null, { total, creditsLeft }: Wish) {
-  if (hasTooFewCredits(amount, creditsLeft)) {
-    return `You have ${formatCount(creditsLeft ?? 0, 'credit')} left, enough for ${formatCompanies(countPayable(creditsLeft))}.`;
+export function findAmountProblem(amount: number | null, { total, ...purse }: Wish) {
+  if (hasTooFewCredits(amount, purse)) {
+    return `You have ${formatCount(purse.creditsLeft ?? 0, 'credit')} left, enough for ${formatCompanies(countAffordable(purse))}.`;
   }
   if (amount === null || amount === 0) {
     return 'Enter how many companies to add.';

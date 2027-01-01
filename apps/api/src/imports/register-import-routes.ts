@@ -9,6 +9,7 @@ import {
   findMappingProblems,
   guessColumns,
   leftOutColumn,
+  readLeadField,
   shownRejections,
 } from '@swift-wing/shared';
 import type {
@@ -42,7 +43,7 @@ function useFields(
   return columns.map(({ index, target }) => {
     const field =
       target.kind === 'column'
-        ? (existingColumns.find(({ id }) => id === target.columnId)?.field ?? null)
+        ? readLeadField(existingColumns.find(({ id }) => id === target.columnId)?.field ?? null)
         : null;
     return { index, target: field === null ? target : { kind: 'field', field } };
   });

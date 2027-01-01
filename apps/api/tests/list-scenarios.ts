@@ -21,6 +21,7 @@ import {
   takeRows,
 } from '@swift-wing/database';
 import type { Database, RunStatus } from '@swift-wing/database';
+import { toMicros } from '@swift-wing/shared';
 import type { Rule, RuleGroup } from '@swift-wing/shared';
 import { z } from 'zod';
 import { createLeads, operationsLeaders, shareOut, toPerson } from './list-examples.ts';
@@ -173,7 +174,7 @@ function createActions(database: Database, workspaceId: string) {
     }
     const run = { workspaceId, runId: started.runId };
     await beginRun(database, run);
-    const costs = shareOut(credits * 1000, found + missed);
+    const costs = shareOut(toMicros(credits), found + missed);
     for (let start = 0; start < costs.length; start += parallelRows) {
       const batch = costs.slice(start, start + parallelRows);
       const taken = await takeRows(database, {
@@ -265,15 +266,15 @@ async function fillLists(database: Database, workspaceId: string) {
     createLeads({ count: 40, from: 448, titleAt: () => 'Freight buyer' }),
   );
   await actions.move(
-    await actions.lookUp({ listId: tradeShow, found: 7, missed: 1, credits: 72 }),
+    await actions.lookUp({ listId: tradeShow, found: 7, missed: 1, credits: 7.2 }),
     'finished',
   );
   await actions.move(
-    await actions.lookUp({ listId: freight, found: 6, missed: 4, credits: 100 }),
+    await actions.lookUp({ listId: freight, found: 6, missed: 4, credits: 10 }),
     'ending',
     'ended',
   );
-  await actions.pause(await actions.lookUp({ listId: clinics, found: 4, missed: 0, credits: 40 }));
+  await actions.pause(await actions.lookUp({ listId: clinics, found: 4, missed: 0, credits: 4 }));
   await actions.createLiveList(
     'No email, call first',
     ruleGroup(
@@ -286,7 +287,7 @@ async function fillLists(database: Database, workspaceId: string) {
     ruleGroup({ field: 'work_email', operator: 'is_not_empty', values: [] }),
   );
   await indexWorkspaceChanges(database, { workspaceId });
-  await actions.lookUp({ listId: operations, found: 13, missed: 0, credits: 184 });
+  await actions.lookUp({ listId: operations, found: 13, missed: 0, credits: 18.4 });
   for (const digit of ['1', '2', '3']) {
     await addToDoNotContact(database, {
       workspaceId,

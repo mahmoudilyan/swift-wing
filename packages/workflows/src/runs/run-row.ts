@@ -2,7 +2,7 @@ import type { TakenRow } from '@swift-wing/database';
 import { runWaterfall } from '@swift-wing/enrichment';
 import { condition } from '@temporalio/workflow';
 import { lookupActivities, optionalActivities, recordActivities } from './proxied-activities.ts';
-import type { BlockReason, PreparedRow, RowInput, RunInput, StepInput } from './run-steps.ts';
+import type { BlockReason, PreparedRow, RunInput, StepInput, UnpreparedRow } from './run-steps.ts';
 
 export type RowControl = {
   canGoOn: () => boolean;
@@ -19,7 +19,9 @@ const { prepareRow } = optionalActivities;
 
 const requeued = { kind: 'requeue', neededMicros: null } as const;
 const settled = { kind: 'settle', isBroken: false } as const;
-const maximumDomainWaits = 10;
+const broken = { kind: 'settle', isBroken: true } as const;
+const maximumPrepareWaits = 10;
+const maximumRefusals = 3;
 const shortestWaitMs = 500;
 const longestBackoffMs = 5000;
 
@@ -28,31 +30,41 @@ async function pause(control: RowControl, waits: number, milliseconds: number) {
   await condition(() => !control.canGoOn(), Math.max(milliseconds, backoffMs));
 }
 
-async function askForDomain(row: RowInput): Promise<PreparedRow> {
+function giveUpPreparing({ needed }: UnpreparedRow) {
+  return needed === 'domain' ? 'ready' : 'unreadable';
+}
+
+async function askToPrepare(row: UnpreparedRow): Promise<PreparedRow> {
   try {
     return await prepareRow(row);
   } catch {
-    return { kind: 'ready' };
+    return { kind: giveUpPreparing(row) };
   }
 }
 
-async function findDomain(row: RowInput, control: RowControl): Promise<RowEnd | null> {
-  for (let waits = 0; waits < maximumDomainWaits; waits += 1) {
+async function prepare(row: UnpreparedRow, control: RowControl): Promise<RowEnd | null> {
+  let refusals = 0;
+  for (let waits = 0; waits < maximumPrepareWaits && refusals < maximumRefusals; waits += 1) {
     if (!control.canGoOn()) {
       return requeued;
     }
-    const prepared = await askForDomain(row);
+    const prepared = await askToPrepare(row);
     switch (prepared.kind) {
       case 'ready':
         return null;
+      case 'unreadable':
+        return broken;
       case 'blocked':
         control.block(prepared.reason);
         return requeued;
       case 'wait':
-        await pause(control, waits, prepared.milliseconds);
+        refusals += Number(prepared.wasRefused);
+        if (refusals < maximumRefusals) {
+          await pause(control, waits, prepared.milliseconds);
+        }
     }
   }
-  return null;
+  return giveUpPreparing(row) === 'ready' ? null : broken;
 }
 
 async function lookUp(step: StepInput) {
@@ -72,7 +84,7 @@ async function tryStep(step: StepInput, control: RowControl): Promise<RowEnd | n
       case 'ended':
         return settled;
       case 'broken':
-        return { kind: 'settle', isBroken: true };
+        return broken;
       case 'no_room':
         return { kind: 'requeue', neededMicros: result.neededMicros };
       case 'run_not_running':
@@ -90,11 +102,11 @@ async function tryStep(step: StepInput, control: RowControl): Promise<RowEnd | n
 
 export async function runRow(
   run: RunInput,
-  { needsDomain, pass, rowId }: TakenRow,
+  { needed, pass, rowId }: TakenRow,
   { control, positions }: { control: RowControl; positions: readonly number[] },
 ): Promise<void> {
   const row = { ...run, rowId, pass };
-  const refused = needsDomain ? await findDomain(row, control) : null;
+  const refused = needed === null ? null : await prepare({ ...row, needed }, control);
   const end =
     refused ??
     (await runWaterfall(positions, (position) => tryStep({ ...row, position }, control))) ??

@@ -21,6 +21,7 @@ function open({ handle }: FakeTreg, reportProblem: ReportProblem) {
     count += 1;
     return watched.lookUp({
       endpointId,
+      output: 'work_email',
       inputs: { name: 'Ada Example', domain: 'acme.example' },
       workspaceId: 'workspace',
       lookupId: `lookup-${String(count)}`,

@@ -1,4 +1,4 @@
-import { createLeadKeyIndex, maximumListLeads } from '@swift-wing/shared';
+import { createLeadKeyIndex, maximumListLeads, readLeadField } from '@swift-wing/shared';
 import type { FoundPerson, LeadField } from '@swift-wing/shared';
 import { asc, eq, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
@@ -37,6 +37,11 @@ function selectBuild(database: Pick<Database, 'select'>, buildId: string) {
       requestedCount: listBuilds.requestedCount,
       addedCount: listBuilds.addedCount,
       priceMicros: listBuilds.priceMicros,
+      companyLimit: listBuilds.companyLimit,
+      companyPriceMicros: listBuilds.companyPriceMicros,
+      companyCount: listBuilds.companyCount,
+      companyPages: listBuilds.companyPages,
+      hasAllCompanies: listBuilds.hasAllCompanies,
       usageMonth: listBuilds.usageMonth,
       reservedMicros: listBuilds.reservedMicros,
       status: listBuilds.status,
@@ -138,7 +143,9 @@ async function addPeople(
     country: string | null;
   },
 ) {
-  const rows = chosen.map((person) => columns.map(({ field }) => readCell(person, field, country)));
+  const rows = chosen.map((person) =>
+    columns.map(({ field }) => readCell(person, readLeadField(field), country)),
+  );
   const rowIds = await appendRows(transaction, sheetId, { columns, rows });
   await indexRows(transaction, { workspaceId, rowIds });
   await recordEvents(transaction, [{ kind: 'lead_joined_list', workspaceId, sheetId, rowIds }]);

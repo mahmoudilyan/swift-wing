@@ -1,10 +1,10 @@
-import { leadFieldLabels } from '@swift-wing/shared';
-import type { LeadField } from '@swift-wing/shared';
+import { isOwnField, leadFieldLabels, readLeadField } from '@swift-wing/shared';
+import type { ColumnField, LeadField } from '@swift-wing/shared';
 import { and, asc, eq, isNull, max, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { sheetColumns, sheets } from '../schema/index.ts';
 
-export type NewColumn = { name: string; field: LeadField | null };
+export type NewColumn = { name: string; field: ColumnField | null };
 export type ListColumn = Awaited<ReturnType<typeof listColumns>>[number];
 export type FieldKeys = ReadonlyMap<LeadField, number>;
 
@@ -23,7 +23,12 @@ export function listColumns(database: Pick<Database, 'select'>, sheetId: string)
 }
 
 export function readFieldKeys(columns: readonly Pick<ListColumn, 'field' | 'key'>[]): FieldKeys {
-  return new Map(columns.flatMap(({ field, key }) => (field === null ? [] : [[field, key]])));
+  return new Map(
+    columns.flatMap(({ field, key }) => {
+      const leadField = readLeadField(field);
+      return leadField === null ? [] : [[leadField, key]];
+    }),
+  );
 }
 
 async function takeKeys(transaction: Transaction, sheetId: string, total: number) {
@@ -121,8 +126,7 @@ export function findTextColumn<Column extends Pick<ListColumn, 'field' | 'kind' 
 ) {
   return columns.find(
     (column) =>
-      column.field === null &&
-      column.kind === 'text' &&
+      (isOwnField(column.field) || (column.field === null && column.kind === 'text')) &&
       column.name.trim().toLowerCase() === name.toLowerCase(),
   );
 }

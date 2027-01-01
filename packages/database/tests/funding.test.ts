@@ -50,7 +50,7 @@ async function watch(
   await indexWorkspaceChanges(database, { workspaceId });
   return createSignal(database, {
     ...{ workspaceId, sheetId, name: 'Raised', createdBy: 'user_1', enabledSince },
-    ...{ kind: 'funding_raised', creditsPerMonth: 100, restDays: 0 },
+    ...{ kind: 'funding_raised', monthlyLimitMicros: 100_000, restDays: 0 },
     settings: { kind: 'funding_raised', sheetId, amountFrom },
   });
 }

@@ -181,7 +181,7 @@ test('does not pay for a round that no signal could take', async () => {
 });
 
 test.each([
-  ['fills its month', 'waits.example', { creditsPerMonth: 10 }],
+  ['fills its month', 'waits.example', { monthlyLimitMicros: 10_000 }],
   ['makes its company rest', 'rests.example', { restDays: 30 }],
 ])('does not pay for a round while one that waits for HubSpot %s', async (_, domain, rules) => {
   const worker = openFundingWorker(database);

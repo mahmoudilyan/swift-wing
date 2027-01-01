@@ -4,12 +4,12 @@ import { createPausedRunRetries, createRunSignals } from '../runs/maintain-runs.
 import type { AreaActivities, AreaContext } from './area-activities.ts';
 
 export function createRunsActivities(context: AreaContext): AreaActivities {
-  const { dataSource, database, log, now } = context;
+  const { checkSite, dataSource, database, log, now } = context;
   const maintenance = { signalRuns: createRunSignals(context) };
   if (dataSource.mode === 'off') {
     return { maintenance };
   }
-  const lookupContext = { database, log, now, source: dataSource };
+  const lookupContext = { checkSite, database, log, now, source: dataSource };
   return {
     activities: { enrichment: createEnrichmentRunActivities(lookupContext) },
     maintenance: { ...maintenance, retryPausedRuns: createPausedRunRetries(context) },

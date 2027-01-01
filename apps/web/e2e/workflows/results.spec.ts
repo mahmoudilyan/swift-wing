@@ -41,7 +41,7 @@ test('a test runs one lead and shows where it went', async ({ open, page }) => {
 
   await expect(panel).toContainText('Found h.strand@brookfieldphysio.com');
   await expect(panel).toContainText('Would join Verified contacts');
-  await expect(panel).toContainText('9 credits');
+  await expect(panel).toContainText('0.9 credits');
   await expect(findStepButton(page, steps.phone)).toHaveAccessibleName(/Not taken\.$/u);
   await expect(page.getByText('Helen Strand took Yes')).toBeVisible();
   await expectAccessible(page);
@@ -67,7 +67,7 @@ test('the credits left follow what leads and a test spend', async ({ open, page 
   await findButton(page, 'Test with a lead').click();
   const panel = findPanel(page, 'Test with a lead');
   await panel.getByRole('button', { name: 'Run test' }).click();
-  await expect(panel).toContainText('9 credits');
+  await expect(panel).toContainText('0.9 credits');
   await expect(navigation).toContainText('4,335 credits left');
 });
 

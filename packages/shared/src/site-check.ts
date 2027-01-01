@@ -12,6 +12,10 @@ export type SiteCheck = {
   phones: readonly string[];
   whatsapp: string | null;
   instagram: string | null;
+  tiktok: string | null;
+  snapchat: string | null;
+  commercialRegistration: string | null;
+  productCount: number | null;
   checkedAt: Date;
   isCut?: boolean;
   network?: string;

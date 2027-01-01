@@ -18,7 +18,14 @@ const minuteMs = 60_000;
 const dayMs = 24 * 60 * minuteMs;
 const nothing: Omit<SiteCheck, 'checkedAt' | 'state' | 'technologies'> = {
   ...{ countryHint: null, whatsapp: null, instagram: null },
-  ...{ emails: [], phones: [] },
+  ...{
+    emails: [],
+    phones: [],
+    tiktok: null,
+    snapchat: null,
+    commercialRegistration: null,
+    productCount: null,
+  },
 };
 
 type Answers = Record<string, SiteCheck['technologies'] | 'blocked' | 'fails' | 'refuses'>;
@@ -79,7 +86,7 @@ async function track(
       ...{
         restDays: 7,
         mostPerDay: 50,
-        creditsPerMonth: null,
+        monthlyLimitMicros: null,
         leaveOutSheetIds: [],
         leaveOutCustomers: false,
       },

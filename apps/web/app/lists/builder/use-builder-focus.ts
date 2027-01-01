@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { FocusRequest } from './builder-state.ts';
 
@@ -58,10 +58,17 @@ export function useInvalidFocus(page: RefObject<HTMLElement | null>, attempt: nu
   }, [attempt, page]);
 }
 
-export function useStartFocus(page: RefObject<HTMLElement | null>, startCount: number) {
+export function useArrivalFocus(page: RefObject<HTMLElement | null>, hasArrived: boolean) {
+  const isExpected = useRef(false);
+
   useEffect(() => {
-    if (startCount > 0) {
-      page.current?.querySelector<HTMLElement>('[data-match-count]')?.focus();
+    if (hasArrived && isExpected.current) {
+      isExpected.current = false;
+      page.current?.querySelector<HTMLElement>('[data-company-tools] input')?.focus();
     }
-  }, [page, startCount]);
+  }, [hasArrived, page]);
+
+  return () => {
+    isExpected.current = true;
+  };
 }

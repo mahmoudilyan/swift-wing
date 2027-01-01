@@ -29,6 +29,7 @@ const rose: FoundCompany = {
   technologies: ['salla'],
   hasEmail: true,
   hasPhone: false,
+  hasFewProducts: false,
 };
 
 afterEach(() => {
@@ -46,6 +47,7 @@ function describeQuery(change: object = {}) {
     includeUnknownCountry: true,
     seenWithinDays: 180,
     contact: 'any',
+    needsProducts: false,
     ...change,
   };
 }
@@ -187,7 +189,7 @@ test('starts exactly one list of companies when the button is pressed twice', as
     lists: [{ source: 'technology', activity: { state: 'adding', done: 0, total: 100 } }],
   });
   expect(await workspace.read(listBuilderSchema, 'GET', '/lists/builder')).toMatchObject({
-    creditsLeft: 800,
+    creditsLeft: 80,
   });
 });
 
@@ -199,7 +201,7 @@ test('adds companies to a list of its own', async () => {
   expect(await workspace.send('POST', path, describeList())).toEqual({
     status: 409,
     body: {
-      error: 'You have 100 credits left. Add fewer companies, or get more credits.',
+      error: 'You have 10 credits left. Add fewer companies, or get more credits.',
       code: 'not_enough_credits',
     },
   });

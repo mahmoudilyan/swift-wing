@@ -21,6 +21,8 @@ export { ChoiceRow } from './choice-row.tsx';
 export type { ChoiceRowProps } from './choice-row.tsx';
 export { CodeBlock } from './code-block.tsx';
 export type { CodeBlockProps } from './code-block.tsx';
+export { ColumnChoices } from './column-choices.tsx';
+export type { ColumnChoice, ColumnChoicesProps, ColumnGroup } from './column-choices.tsx';
 export { ColumnHeader } from './column-header.tsx';
 export type { ColumnHeaderProps } from './column-header.tsx';
 export { CrumbLink } from './crumb-link.tsx';

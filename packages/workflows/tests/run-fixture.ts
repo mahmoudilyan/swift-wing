@@ -13,7 +13,8 @@ import {
   startColumnRun,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
-import type { LookupOutput } from '@swift-wing/shared';
+import { isAboutWebsite } from '@swift-wing/shared';
+import type { ColumnOutput } from '@swift-wing/shared';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 import { afterAll, beforeAll } from 'vitest';
@@ -24,19 +25,28 @@ import type { RunInput } from '../src/runs/run-steps.ts';
 import { enrichmentTaskQueue } from '../src/task-queues.ts';
 import { enrichmentRun } from '../src/workflows.ts';
 
-type LeadValues = readonly [name: string, company: string];
+type LeadValues = readonly [name: string, companyOrWebsite: string];
 
 type ListOptions = {
   leads: readonly LeadValues[];
-  output?: LookupOutput;
+  output?: ColumnOutput;
   monthlyAllowanceMicros?: number | null;
 };
 
 type WorkerOptions = {
   source: LookupContext['source'];
+  checkSite?: LookupContext['checkSite'];
   log?: LookupContext['log'];
   change?: (activities: EnrichmentRunActivities) => Partial<EnrichmentRunActivities>;
 };
+
+function readSecondColumn(output: ColumnOutput) {
+  return isAboutWebsite(output)
+    ? ({ field: 'company_domain', input: 'domain' } as const)
+    : ({ field: 'company', input: 'company' } as const);
+}
+
+const readNoWebsite = () => Promise.reject(new Error('No website may be read'));
 
 export async function openTestDatabase() {
   const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
@@ -66,6 +76,7 @@ export async function openRunFixture(
     monthlyAllowanceMicros = null,
     output = 'work_email',
   }: ListOptions) {
+    const second = readSecondColumn(output);
     const workspaceId = await ensureWorkspace(database, {
       clerkOrganizationId: `org_${randomUUID()}`,
       monthlyAllowanceMicros,
@@ -78,7 +89,7 @@ export async function openRunFixture(
       fileColumns: ['Name', 'Company'],
       targets: [
         { kind: 'field', field: 'name' },
-        { kind: 'field', field: 'company' },
+        { kind: 'field', field: second.field },
       ],
       rows: leads.map((cells, index) => ({
         lineNumber: index + 2,
@@ -92,59 +103,68 @@ export async function openRunFixture(
       throw new Error(`The import was refused: ${imported.status}`);
     }
     const sheetId = imported.listId;
-    const [name, company] = await listLiveColumns(database, sheetId);
-    const added = await ensureEnrichmentColumn(database, {
-      workspaceId,
-      sheetId,
-      output,
-      inputs: [
-        { name: 'name', columnId: name?.id ?? '' },
-        { name: 'company', columnId: company?.id ?? '' },
-      ],
-    });
-    if (added.status !== 'added') {
-      throw new Error(`The column was not added: ${added.status}`);
-    }
+    const [name, other] = await listLiveColumns(database, sheetId);
     const reference = { workspaceId, sheetId };
-    const { columnId } = added;
 
-    async function readLeads() {
-      const page = await listLeads(database, {
+    async function addColumn(wanted: ColumnOutput) {
+      const added = await ensureEnrichmentColumn(database, {
         ...reference,
-        view: { search: '', filters: [], sort: null },
-        offset: 0,
-        limit: 200,
+        output: wanted,
+        inputs: [
+          { name: 'name', columnId: name?.id ?? '' },
+          { name: second.input, columnId: other?.id ?? '' },
+        ],
       });
-      return (page?.leads ?? []).map(({ cells, costMicros, id, values }) => ({
-        id,
-        value: values['3'],
-        costMicros,
-        ...cells['3'],
-      }));
-    }
-
-    async function startRun(limitMicros: number | null = 1_000_000) {
-      const started = await startColumnRun(database, {
-        ...reference,
-        columnId,
-        selection: { kind: 'all' },
-        include: { failed: false, notFound: false, found: false, typed: false },
-        limitMicros,
-      });
-      if (started.status !== 'started') {
-        throw new Error(`The run did not start: ${started.status}`);
+      if (added.status !== 'added') {
+        throw new Error(`The column was not added: ${added.status}`);
       }
-      return { workspaceId, runId: started.runId };
+      const { columnId } = added;
+      const columns = await listLiveColumns(database, sheetId);
+      const key = String(columns.find(({ id }) => id === columnId)?.key);
+      return { columnId, ...describeColumn(columnId, key) };
     }
 
-    return { ...reference, columnId, readLeads, startRun };
+    function describeColumn(columnId: string, key: string) {
+      return {
+        readLeads: async () => {
+          const page = await listLeads(database, {
+            ...reference,
+            view: { search: '', filters: [], sort: null },
+            offset: 0,
+            limit: 200,
+          });
+          return (page?.leads ?? []).map(({ cells, costMicros, id, values }) => ({
+            id,
+            value: values[key],
+            costMicros,
+            ...cells[key],
+          }));
+        },
+        startRun: async (limitMicros: number | null = 1_000_000) => {
+          const started = await startColumnRun(database, {
+            ...reference,
+            columnId,
+            selection: { kind: 'all' },
+            include: { failed: false, notFound: false, found: false, typed: false },
+            limitMicros,
+          });
+          if (started.status !== 'started') {
+            throw new Error(`The run did not start: ${started.status}`);
+          }
+          return { workspaceId, runId: started.runId };
+        },
+      };
+    }
+
+    return { ...reference, addColumn, ...(await addColumn(output)) };
   }
 
   async function withWorker<Result>(
-    { change, log = () => undefined, source }: WorkerOptions,
+    { change, checkSite = readNoWebsite, log = () => undefined, source }: WorkerOptions,
     work: () => Promise<Result>,
   ) {
     const activities = createEnrichmentRunActivities({
+      checkSite,
       database,
       log,
       now: () => new Date(),

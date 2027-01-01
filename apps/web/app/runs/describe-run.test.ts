@@ -34,9 +34,9 @@ const run: RunRecord = {
 test('a finished run counts all its leads, another one those that are done', () => {
   expect(countRunLeads(run)).toBe('120');
   expect(countRunLeads({ ...run, status: 'stopped', doneCount: 64 })).toBe('64 of 120');
-  expect(describePhoneNote(run, '23 Dec')).toBe('23 Dec, 120 leads, 587 credits');
+  expect(describePhoneNote(run, '23 Dec')).toBe('23 Dec, 120 leads, 58.7 credits');
   expect(describePhoneNote({ ...run, status: 'ended', doneCount: 0, leadCount: 1 }, '19 Dec')).toBe(
-    '19 Dec, 0 of 1 lead, 587 credits',
+    '19 Dec, 0 of 1 lead, 58.7 credits',
   );
 });
 
@@ -57,18 +57,18 @@ test('lists what the run cost', () => {
     listRunCredits({ ...run, ...changes }).map(({ name, value }) => `${name}: ${value}`);
 
   expect(list({})).toEqual([
-    'Spent: 587 credits',
-    'For each email found: 6.1 credits',
-    'Spending limit: 800 credits',
+    'Spent: 58.7 credits',
+    'For each email found: 0.6 credits',
+    'Spending limit: 80 credits',
   ]);
   expect(list({ output: 'job_title', limitMicros: null })).toEqual([
-    'Spent: 587 credits',
-    'For each job title found: 6.1 credits',
+    'Spent: 58.7 credits',
+    'For each job title found: 0.6 credits',
     'Spending limit: No limit',
   ]);
   expect(list({ found: 0, spentMicros: 0 })).toEqual([
     'Spent: 0 credits',
-    'Spending limit: 800 credits',
+    'Spending limit: 80 credits',
   ]);
 });
 

@@ -1,17 +1,14 @@
 import type { ListBuilder } from '@swift-wing/shared';
 import { Button, CrumbLink, Icon, Page, PageBar } from '@swift-wing/ui';
 import { useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { CompanyCreate, CompanyPhoneCreate } from '../companies/company-create.tsx';
 import type { CompanyCreateProps } from '../companies/company-create.tsx';
 import { CompanyFields } from '../companies/company-fields.tsx';
 import { CompanyPane } from '../companies/company-pane.tsx';
-import { StoreStart } from '../companies/store-start.tsx';
 import { useCompanyBuilder } from '../companies/use-company-builder.ts';
-import type { CompanyBuilder } from '../companies/use-company-builder.ts';
 import { useNewCompanies } from '../companies/use-new-companies.ts';
-import { readSource, storeStart } from '../read-source.ts';
+import { readSource } from '../read-source.ts';
 import type { LeadSource } from '../read-source.ts';
 import { CreatePart } from './create-part.tsx';
 import type { CreatePartProps } from './create-part.tsx';
@@ -24,9 +21,8 @@ import { PhoneRules } from './phone-rules.tsx';
 import { RulePage } from './rule-page.tsx';
 import { RulesEditor } from './rules-editor.tsx';
 import { ChoicePart, SourceLine } from './source-parts.tsx';
-import { useBuilderFocus, useInvalidFocus, useStartFocus } from './use-builder-focus.ts';
+import { useArrivalFocus, useBuilderFocus, useInvalidFocus } from './use-builder-focus.ts';
 import { useBuilder } from './use-builder.ts';
-import type { Builder } from './use-builder.ts';
 import { useNewList } from './use-new-list.ts';
 import { useOpenRule } from './use-open-rule.ts';
 
@@ -83,7 +79,7 @@ function BuilderBar({ into, onEmpty, title }: BuilderBarProps) {
   );
 }
 
-function PeoplePanes({ builder, onOpen, request, start }: PeoplePanesProps) {
+function PeoplePanes({ builder, onOpen, request }: PeoplePanesProps) {
   return (
     <>
       <div className={classes['query']}>
@@ -92,7 +88,6 @@ function PeoplePanes({ builder, onOpen, request, start }: PeoplePanesProps) {
           source={builder.source}
           onChoose={builder.chooseSource}
         />
-        {start}
         <RulesEditor builder={builder} />
         <PhoneRules builder={builder} onOpen={onOpen} />
         <ChoicePart builder={builder} />
@@ -111,15 +106,13 @@ function PeoplePanes({ builder, onOpen, request, start }: PeoplePanesProps) {
 
 type PeoplePanesProps = CreatePartProps & {
   onOpen: (ruleId: string) => void;
-  start: ReactNode;
 };
 
-function CompanyPanes({ builder, onChoose, request, start }: CompanyPanesProps) {
+function CompanyPanes({ builder, onChoose, request }: CompanyPanesProps) {
   return (
     <>
       <div className={classes['query']}>
         <SourceLine facts={builder.facts} source="companies" onChoose={onChoose} />
-        {start}
         <CompanyFields builder={builder} />
       </div>
       <div className={classes['outcome']}>
@@ -136,7 +129,6 @@ function CompanyPanes({ builder, onChoose, request, start }: CompanyPanesProps) 
 
 type CompanyPanesProps = CompanyCreateProps & {
   onChoose: (source: LeadSource) => void;
-  start: ReactNode;
 };
 
 function nameTitle({ into }: ListBuilder, isCompanies: boolean) {
@@ -146,45 +138,28 @@ function nameTitle({ into }: ListBuilder, isCompanies: boolean) {
   return isCompanies ? 'Find companies' : 'Find people';
 }
 
-type Builders = { builder: Builder; companies: CompanyBuilder };
-
-function canStart(isCompanies: boolean, { builder, companies }: Builders) {
-  if (companies.isOff) {
-    return false;
-  }
-  return isCompanies
-    ? companies.query === null
-    : builder.source === 'people' && builder.matchState.phase === 'idle';
-}
-
 export function NewListPage({ facts }: { facts: ListBuilder }) {
   const [parameters] = useSearchParams();
-  const builder = useBuilder(facts);
-  const request = useNewList(builder);
+  const page = useRef<HTMLDivElement>(null);
+  const isCompanies = readSource(parameters, facts.into !== null) === 'companies';
+  const expectArrival = useArrivalFocus(page, isCompanies);
   const companies = useCompanyBuilder(facts);
+  const builder = useBuilder(facts, (technologies) => {
+    companies.change({ technologies: [...technologies] });
+    expectArrival();
+  });
+  const request = useNewList(builder);
   const companyRequest = useNewCompanies(companies);
   const [isEmptyOpen, setIsEmptyOpen] = useState(false);
   const { close, open, ruleId } = useOpenRule();
-  const page = useRef<HTMLDivElement>(null);
-  const isCompanies = readSource(parameters, facts.into !== null) === 'companies';
   const openRule = isCompanies ? undefined : findRule(builder.rules, ruleId);
   const { attempt, state } = builder;
   useBuilderFocus(page, { attempt, focus: state.focus, onOpen: open });
   useInvalidFocus(page, companies.attempt);
-  useStartFocus(page, companies.startCount);
 
   function startEmpty() {
     setIsEmptyOpen(true);
   }
-
-  function startStores() {
-    companies.start(storeStart);
-    builder.chooseSource('companies');
-  }
-
-  const start = canStart(isCompanies, { builder, companies }) && (
-    <StoreStart onStart={startStores} />
-  );
 
   return (
     <Page isFilled>
@@ -194,11 +169,10 @@ export function NewListPage({ facts }: { facts: ListBuilder }) {
           <CompanyPanes
             builder={companies}
             request={companyRequest}
-            start={start}
             onChoose={builder.chooseSource}
           />
         ) : (
-          <PeoplePanes builder={builder} request={request} start={start} onOpen={open} />
+          <PeoplePanes builder={builder} request={request} onOpen={open} />
         )}
         {facts.into === null && (
           <div className={classes['phoneEmpty']}>

@@ -32,7 +32,7 @@ it('tells Slack and a webhook what happened, once', async () => {
       ...{
         restDays: 7,
         mostPerDay: 50,
-        creditsPerMonth: null,
+        monthlyLimitMicros: null,
         leaveOutSheetIds: [],
         leaveOutCustomers: false,
       },

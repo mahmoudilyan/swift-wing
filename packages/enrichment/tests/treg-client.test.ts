@@ -25,6 +25,7 @@ function openWithFetch(fetch: TregSettings['fetch']) {
   });
   return client.lookUp({
     endpointId: crawlEmail,
+    output: 'work_email',
     inputs: ada,
     workspaceId: 'workspace-1',
     lookupId: 'lookup-1',

@@ -9,23 +9,19 @@ import {
   skipEndpoint,
 } from '@swift-wing/database';
 import type { LookupInput } from '@swift-wing/database';
-import { findMissingInput, isLookupEndpointId } from '@swift-wing/enrichment';
-import type { LookupEndpointId } from '@swift-wing/enrichment';
-import { hashLookupInput } from '@swift-wing/enrichment/treg';
+import { findMissingInput } from '@swift-wing/enrichment';
 import { concludeLookup } from './conclude-lookup.ts';
 import type { LookupContext } from './lookup-context.ts';
+import { findLookupSource } from './lookup-source-activities.ts';
+import type { LookupSource } from './lookup-source-activities.ts';
 import { keepAlive } from './keep-alive.ts';
 import type { StepInput, StepResult } from './run-steps.ts';
 import { settleOutcome, settleUnknown } from './settle-outcome-activities.ts';
 import type { Settled } from './settle-outcome-activities.ts';
 
-type KnownInput = LookupInput & { endpointId: LookupEndpointId };
+type AskedInput = { input: LookupInput; asked: LookupSource };
 
 const sharedLookupWaitMs = 500;
-
-function isKnown(input: LookupInput): input is KnownInput {
-  return isLookupEndpointId(input.endpointId);
-}
 
 async function passOver(
   { database }: LookupContext,
@@ -40,9 +36,10 @@ async function passOver(
 async function refuseStep(
   { database }: LookupContext,
   step: StepInput,
-  { endpointId, inputs, output, priceMicros, rowLimitMicros, spentMicros }: KnownInput,
+  { asked, input }: AskedInput,
 ): Promise<StepResult | undefined> {
-  if (hashLookupInput(endpointId, inputs) === null) {
+  const { inputs, output, priceMicros, rowLimitMicros, spentMicros } = input;
+  if (asked.inputHash === null) {
     const reason = findMissingInput(output, inputs);
     await saveAttemptOutcome(database, { ...step, outcome: 'missing_input', reason });
     return { kind: 'next' };
@@ -57,32 +54,31 @@ async function refuseStep(
 async function checkNewStep(
   context: LookupContext,
   step: StepInput,
-  input: LookupInput,
+  { asked, input }: { input: LookupInput; asked: LookupSource | undefined },
 ): Promise<StepResult | undefined> {
   if (input.isDeleted) {
     return { kind: 'ended' };
   }
-  if (input.isSkipped || !isKnown(input)) {
+  if (input.isSkipped || asked === undefined) {
     return passOver(context, step, input);
   }
-  return refuseStep(context, step, input);
+  return refuseStep(context, step, { asked, input });
 }
 
 async function sendLookup(
   context: LookupContext,
   step: StepInput,
-  { input, lookupId }: { input: KnownInput; lookupId: string },
+  { asked, input, lookupId }: AskedInput & { lookupId: string },
 ): Promise<Settled> {
   const { database, now, source } = context;
   const { rowId, runId, workspaceId } = step;
-  const { endpointId, inputs, priceMicros } = input;
   const reference = { workspaceId, runId, rowId, lookupId };
   const permission = await recordSend(database, {
     ...reference,
     at: now(),
     tokenFingerprint: source.tokenFingerprint,
   });
-  const sent = { ...reference, endpointId, sendCount: 0 };
+  const sent = { ...reference, endpointId: input.endpointId, sendCount: 0 };
   switch (permission.kind) {
     case 'closed':
       return { kind: 'closed' };
@@ -92,15 +88,7 @@ async function sendLookup(
       await releaseLookup(database, { ...reference, rateLimitedUntil: null });
       return { kind: 'wait', milliseconds: 0 };
     case 'send': {
-      const outcome = await keepAlive(
-        source.treg.lookUp({
-          workspaceId,
-          lookupId,
-          endpointId,
-          inputs,
-          maximumMicros: priceMicros,
-        }),
-      );
+      const outcome = await keepAlive(asked.ask({ workspaceId, lookupId }));
       return settleOutcome(context, { ...sent, sendCount: permission.sendCount }, outcome);
     }
   }
@@ -109,10 +97,11 @@ async function sendLookup(
 async function openLookup(
   context: LookupContext,
   step: StepInput,
-  { input, lookupId }: { input: KnownInput; lookupId: string },
+  request: AskedInput & { lookupId: string },
 ): Promise<StepResult> {
-  const settled = await sendLookup(context, step, { input, lookupId });
-  const { requireVerified } = input;
+  const settled = await sendLookup(context, step, request);
+  const { requireVerified } = request.input;
+  const { lookupId } = request;
   return settled.kind === 'closed'
     ? concludeLookup(context.database, step, { lookupId, requireVerified })
     : settled;
@@ -121,15 +110,15 @@ async function openLookup(
 async function reserveAndSend(
   context: LookupContext,
   step: StepInput,
-  input: KnownInput,
+  { asked, input }: AskedInput,
 ): Promise<StepResult> {
   const { database, now, source } = context;
-  const { endpointId, inputs, priceMicros, requireVerified } = input;
+  const { endpointId, priceMicros, requireVerified } = input;
   const reservation = await reserveLookup(database, {
     ...step,
     endpointId,
     priceMicros,
-    inputHash: hashLookupInput(endpointId, inputs) ?? '',
+    inputHash: asked.inputHash ?? '',
     tokenFingerprint: source.tokenFingerprint,
     at: now(),
   });
@@ -147,7 +136,7 @@ async function reserveAndSend(
       return concludeLookup(database, step, { lookupId: reservation.lookupId, requireVerified });
     case 'send':
     case 'repeat':
-      return openLookup(context, step, { input, lookupId: reservation.lookupId });
+      return openLookup(context, step, { asked, input, lookupId: reservation.lookupId });
   }
 }
 
@@ -157,15 +146,18 @@ export async function lookUpStep(context: LookupContext, step: StepInput): Promi
     return { kind: 'ended' };
   }
   const { attempt } = input;
+  const asked = findLookupSource(context, input);
   if (attempt === null || attempt.lookupStatus === 'waiting') {
-    const refusal = await checkNewStep(context, step, input);
+    const refusal = await checkNewStep(context, step, { asked, input });
     if (refusal !== undefined) {
       return refusal;
     }
   } else if (attempt.lookupId === null) {
     return { kind: 'next' };
   }
-  return isKnown(input) ? reserveAndSend(context, step, input) : closeStep(context, step);
+  return asked === undefined
+    ? closeStep(context, step)
+    : reserveAndSend(context, step, { asked, input });
 }
 
 async function closeSentLookup({ database }: LookupContext, step: StepInput, lookupId: string) {

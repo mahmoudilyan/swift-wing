@@ -374,7 +374,7 @@ test('describes lists, audiences, accounts and prices for the panels', async () 
   expect(options).toMatchObject({
     ads: { state: 'not_connected' },
     webhooks: { setUp: true, allowsPrivate: false, signingSecret: 'whsec_x' },
-    plan: { left: 5 },
+    plan: { left: 0.5 },
   });
   expect(options.find['work_email']).toMatchObject({ setUp: true });
   const search = (text: string) =>

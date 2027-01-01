@@ -5,16 +5,19 @@ import {
   findDefaultLimits,
   findEnrichedOutput,
   listLiveColumns,
+  listNeededInputs,
   mostForOneLead,
+  mostWithoutAnswer,
   renameColumn,
 } from '@swift-wing/database';
 import {
+  columnFieldLabels,
   columnNameSchema,
+  columnOutputs,
   estimateRequestSchema,
+  findColumnOfOutput,
+  findOutputField,
   inputChoices,
-  leadFieldLabels,
-  lookupOutputFields,
-  lookupOutputs,
   newEnrichmentColumnSchema,
   newRunSchema,
 } from '@swift-wing/shared';
@@ -50,13 +53,12 @@ function registerCreateRoutes(server: FastifyInstance, options: AreaOptions) {
       ]);
       reply.header('cache-control', 'no-store');
       return {
-        options: lookupOutputs.map((output) => ({
+        options: columnOutputs.map((output) => ({
           output,
-          isTaken: columns.some(
-            ({ field, kind }) => kind === 'waterfall' && field === lookupOutputFields[output],
-          ),
+          isTaken: findColumnOfOutput(columns, output)?.kind === 'waterfall',
           maximumMicros: mostForOneLead(output, leadMicros),
-          inputs: output === 'company_domain' ? ['company'] : [...inputChoices],
+          withoutAnswerMicros: mostWithoutAnswer(output, leadMicros),
+          inputs: [...listNeededInputs(output)],
         })),
         columns: columns.map(({ field, id, name }) => ({ id, name, field })),
       };
@@ -83,7 +85,7 @@ function registerCreateRoutes(server: FastifyInstance, options: AreaOptions) {
         case 'exists':
           throw new HttpError(
             409,
-            `${leadFieldLabels[lookupOutputFields[output]]} was just added by somebody else.`,
+            `${columnFieldLabels[findOutputField(output)]} was just added by somebody else.`,
             { code: 'output_taken' },
           );
         case 'input_not_found':
@@ -171,6 +173,7 @@ export function registerColumnRoutes(server: FastifyInstance, options: AreaOptio
       return {
         ...estimate,
         perLeadMicros,
+        withoutAnswerMicros: mostWithoutAnswer(output, leadMicros),
         mostMicros: perLeadMicros * estimate.runCount,
         defaultLimitMicros: runMicros,
         usage,

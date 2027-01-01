@@ -1,14 +1,27 @@
-import type { Lead, ListColumn, LookupOutput } from '@swift-wing/shared';
+import type { Lead, ListColumn, ColumnOutput } from '@swift-wing/shared';
 import type { BadgeStatus } from '@swift-wing/ui';
 import { describeStatus, readCell, readField, readValue } from '../describe-cell.ts';
 
 export type LeadLine = { status: BadgeStatus; words: string };
 
-const missingNames: Record<LookupOutput, string> = {
+const missingNames: Record<ColumnOutput, string> = {
   work_email: 'email',
   phone_number: 'phone',
   company_domain: 'domain',
   job_title: 'job title',
+  whatsapp: 'WhatsApp',
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+  snapchat: 'Snapchat',
+  commercial_registration: 'commercial registration',
+  tools: 'tools',
+  product_count: 'product count',
+  industry: 'industry',
+  company_size: 'company size',
+  instagram_followers: 'Instagram followers',
+  tiktok_followers: 'TikTok followers',
+  google_rating: 'Google rating',
+  meta_ads: 'Meta ads',
 };
 
 export function describeRole(lead: Pick<Lead, 'values'>, columns: readonly ListColumn[]) {
@@ -44,7 +57,7 @@ export function describeLine(
   }
   const states = columns
     .filter(({ kind }) => kind === 'waterfall')
-    .flatMap((column) => describeStatus(readCell(lead, column)) ?? []);
+    .flatMap((column) => describeStatus(readCell(lead, column), column.output) ?? []);
   const wanted: readonly BadgeStatus[] = ['running', 'retrying', 'failed', 'queued'];
   const first = wanted
     .map((status) => states.find((state) => state.status === status))

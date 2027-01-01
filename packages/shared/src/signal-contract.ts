@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { creditAmountSchema } from './credits.ts';
 import { hubspotObstacles } from './hubspot-records.ts';
 import { lookupOutputSchema } from './lead-fields.ts';
 import {
@@ -104,7 +105,7 @@ export const signalCheckSchema = z.discriminatedUnion('state', [
     waiting: count,
   }),
   z.object({ state: z.literal('hubspot_silent'), waiting: count }),
-  z.object({ state: z.literal('limit_reached'), credits: count }),
+  z.object({ state: z.literal('limit_reached'), credits: creditAmountSchema }),
   z.object({ state: z.literal('no_credits') }),
   z.object({
     state: z.literal('failing'),
@@ -132,7 +133,7 @@ export const trackedSignalSchema = z.object({
   listName: z.string().nullable(),
   restDays: count,
   mostPerDay: count,
-  creditsPerMonth: count.nullable(),
+  monthlyLimitMicros: micros.nullable(),
   leaveOutSheetIds: z.array(z.uuid()),
   leaveOutCustomers: z.boolean(),
   actions: signalActionsSchema,

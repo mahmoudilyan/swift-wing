@@ -1,10 +1,14 @@
 import type { Rule, RuleGroup } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
-import { askAbout, changeBuilder, findRoom, readAmount, startBuilder } from './builder-state.ts';
+import { askAbout, changeBuilder, findRoom, readAmounts, startBuilder } from './builder-state.ts';
 import type { BuilderState } from './builder-state.ts';
 import { topGroupId } from './edit-rules.ts';
 
-const match = { matchCount: 1864, isExact: true, people: [], advice: null, totalCount: null };
+const match = {
+  ...{ matchCount: 1864, isExact: true, people: [], advice: null },
+  ...{ companyCount: null, totalCount: null },
+};
+const untouched = { typedAmount: undefined, typedCompanies: undefined };
 
 function readRules(state: BuilderState) {
   return state.rules.people.rules.flatMap((item): Rule[] =>
@@ -55,11 +59,28 @@ test('moves the focus to the count after the advice was taken', () => {
 });
 
 test('suggests an amount until somebody types one', () => {
-  expect(readAmount({ typedAmount: undefined }, null, 4347)).toBeNull();
-  expect(readAmount({ typedAmount: undefined }, match, 4347)).toBe(500);
-  expect(readAmount({ typedAmount: undefined }, match, 120)).toBe(120);
-  expect(readAmount({ typedAmount: 40 }, match, 4347)).toBe(40);
-  expect(readAmount({ typedAmount: null }, match, 4347)).toBeNull();
+  const readAmount = (...facts: Parameters<typeof readAmounts>) => readAmounts(...facts).amount;
+  expect(readAmount(untouched, null, 4347)).toBeNull();
+  expect(readAmount(untouched, match, 4347)).toBe(500);
+  expect(readAmount(untouched, match, 12)).toBe(120);
+  expect(readAmount({ ...untouched, typedAmount: 40 }, match, 4347)).toBe(40);
+  expect(readAmount({ ...untouched, typedAmount: null }, match, 4347)).toBeNull();
+  expect(readAmounts({ ...untouched, typedCompanies: 7 }, match, 4347).companies).toBeNull();
+});
+
+test('suggests companies to look in, and ten people at each of them', () => {
+  const through = { ...match, matchCount: 115, companyCount: 115 };
+
+  expect(readAmounts(untouched, through, 4347)).toEqual({ companies: 20, amount: 200 });
+  expect(readAmounts(untouched, through, 61)).toEqual({ companies: 10, amount: 100 });
+  expect(readAmounts({ ...untouched, typedCompanies: 50 }, through, 260)).toEqual({
+    companies: 50,
+    amount: 100,
+  });
+  expect(readAmounts({ typedAmount: 5, typedCompanies: null }, through, 260)).toEqual({
+    companies: null,
+    amount: 5,
+  });
 });
 
 test('stops offering rules and groups when there is no room', () => {

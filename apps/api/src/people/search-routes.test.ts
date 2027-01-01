@@ -73,6 +73,7 @@ test('answers that it is still counting, and can be asked again', async () => {
     status: 'done',
     id: preview.id,
     matchCount: 0,
+    companyCount: null,
     isExact: true,
     people: [],
     advice: { kind: 'only_rule' },

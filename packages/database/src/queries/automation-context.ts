@@ -1,5 +1,11 @@
 import { providerCatalog } from '@swift-wing/enrichment';
-import { adPlatforms, lookupOutputs, toCredits } from '@swift-wing/shared';
+import {
+  adPlatforms,
+  lookupOutputs,
+  readLeadField,
+  readLookupOutput,
+  toCredits,
+} from '@swift-wing/shared';
 import type {
   AccountState,
   AdPlatform,
@@ -72,8 +78,8 @@ async function listListOptions(database: Reader, workspaceId: string) {
     columns: (byList.get(list.id) ?? []).map(({ id, name, field, output }) => ({
       id,
       name,
-      field,
-      output,
+      field: readLeadField(field),
+      output: readLookupOutput(output),
     })),
   }));
 }

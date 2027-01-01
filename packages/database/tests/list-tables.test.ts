@@ -57,6 +57,7 @@ const query: CompanyQuery = {
   includeUnknownCountry: true,
   seenWithinDays: 180,
   contact: 'any',
+  needsProducts: false,
 };
 
 const sources = [{ page: 1, pageSize: 100, cursor: null, isDone: false }];

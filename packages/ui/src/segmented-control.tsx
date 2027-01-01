@@ -8,7 +8,7 @@ export type SegmentedControlProps = {
   options: readonly { value: string; label: string }[];
   value: string;
   onChange: (value: string) => void;
-} & Optional<{ isWide: boolean; disabled: boolean }>;
+} & Optional<{ isWide: boolean; hasOwnWidths: boolean; disabled: boolean }>;
 
 export function SegmentedControl({
   label,
@@ -16,6 +16,7 @@ export function SegmentedControl({
   value,
   onChange,
   isWide,
+  hasOwnWidths,
   disabled = false,
 }: SegmentedControlProps) {
   return (
@@ -28,6 +29,7 @@ export function SegmentedControl({
       withItemsBorders={false}
       classNames={classes}
       data-wide={flag(isWide)}
+      data-own-widths={flag(hasOwnWidths)}
     />
   );
 }

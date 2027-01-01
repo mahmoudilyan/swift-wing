@@ -37,11 +37,11 @@ test('counts credits without promising the reserved ones back', () => {
     name: 'Kestrel Robotics',
     plan: { name: 'Growth' },
     credits: {
-      monthly: 10_000,
-      total: 10_000,
-      left: 4347,
-      used: 5653,
-      next: 40_000,
+      monthly: 1000,
+      total: 1000,
+      left: 434.7,
+      used: 565.3,
+      next: 4000,
       renewsOn: '2027-01-01',
     },
     hasActiveRun: true,
@@ -65,7 +65,7 @@ test('keeps the credits of the month apart from bought ones', () => {
     at,
   );
 
-  expect(credits).toMatchObject({ monthly: 10_000, total: 15_000, left: 4000, used: 11_000 });
+  expect(credits).toMatchObject({ monthly: 1000, total: 1500, left: 400, used: 1100 });
 });
 
 test('has no total and nothing left to count without a monthly limit', () => {
@@ -80,7 +80,7 @@ test('has no total and nothing left to count without a monthly limit', () => {
     monthly: null,
     total: null,
     left: null,
-    used: 1,
+    used: 0.1,
     next: null,
     renewsOn: '2027-02-01',
   });

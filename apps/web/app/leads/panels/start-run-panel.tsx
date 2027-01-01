@@ -3,6 +3,7 @@ import {
   formatCredits,
   maximumRunLimitMicros,
   microsPerCredit,
+  minimumRunLimitMicros,
   toCredits,
   toMicros,
 } from '@swift-wing/shared';
@@ -26,6 +27,7 @@ import { focusRunTitle } from '../../runs/focus-run-title.ts';
 import { useWorkspaceSummary } from '../../shell/workspace-summary.tsx';
 import { useList } from '../list-context.tsx';
 import { sendListCommand } from '../store/list-api.ts';
+import { describeWithoutAnswer } from './describe-options.ts';
 import { listScopes, writeScope } from './describe-scope.ts';
 import classes from './panel.module.css';
 import { useClosing } from './use-closing.ts';
@@ -108,7 +110,15 @@ function LeadsPart({ estimate, include, scope, onInclude }: LeadsPartProps) {
 }
 
 function CostPart({ estimate }: { estimate: RunEstimate }) {
-  const { mostMicros, perLeadMicros, runCount } = estimate;
+  const { mostMicros, perLeadMicros, runCount, withoutAnswerMicros } = estimate;
+  const withoutAnswer = describeWithoutAnswer(withoutAnswerMicros);
+  if (perLeadMicros === 0) {
+    return (
+      <PanelSection title="Cost">
+        <p className={classes['note']}>This column is free. It takes no credits.</p>
+      </PanelSection>
+    );
+  }
   return (
     <PanelSection title="Cost">
       <FactList>
@@ -117,7 +127,9 @@ function CostPart({ estimate }: { estimate: RunEstimate }) {
           {formatCredits(mostMicros, 'most')}
         </FactRow>
       </FactList>
-      <p className={classes['note']}>Most leads take less. You only use what the run needs.</p>
+      <p className={classes['note']}>
+        {withoutAnswer ?? 'Most leads take less. You only use what the run needs.'}
+      </p>
     </PanelSection>
   );
 }
@@ -137,11 +149,12 @@ function LimitPart({ limit, usage, isWrong, onChange }: LimitPartProps) {
         label="Spending limit"
         isLabelHidden
         unit="credits"
+        hasTenths
         max={maximumRunLimitMicros / microsPerCredit}
         value={limit}
         onChange={onChange}
         note="The run pauses before it would go over."
-        {...(isWrong ? { error: 'Enter a whole number of credits, 1 or more.' } : {})}
+        {...(isWrong ? { error: `Enter ${formatCredits(minimumRunLimitMicros)} or more.` } : {})}
       />
       {left !== null && usage.allowanceMicros !== null && (
         <FactList>
@@ -173,6 +186,10 @@ function findBlock({ estimate, isAvailable }: BlockInput): Block | null {
     : null;
 }
 
+function isTooLow(credits: number | null) {
+  return credits === null || toMicros(credits) < minimumRunLimitMicros;
+}
+
 function useStart(column: ListColumn) {
   const { listId, store, state } = useList();
   const close = useClosing();
@@ -192,7 +209,7 @@ function useStart(column: ListColumn) {
   const usual = estimate === undefined ? null : estimate.defaultLimitMicros / microsPerCredit;
   const limit = typedLimit === undefined ? usual : typedLimit;
   const isFree = estimate?.perLeadMicros === 0;
-  const isWrong = isChecked && !isFree && (limit === null || limit < 1);
+  const isWrong = isChecked && !isFree && isTooLow(limit);
 
   useEffect(
     () => () => {
@@ -205,7 +222,7 @@ function useStart(column: ListColumn) {
 
   async function start() {
     setIsChecked(true);
-    if (!isFree && (limit === null || limit < 1)) {
+    if (!isFree && isTooLow(limit)) {
       return false;
     }
     setIsBusy(true);

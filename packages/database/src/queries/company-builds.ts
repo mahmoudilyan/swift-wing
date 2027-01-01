@@ -3,6 +3,7 @@ import type { SourceCompany } from '@swift-wing/enrichment';
 import {
   companyKeys,
   countries,
+  isOwnField,
   leadKeys,
   maximumListLeads,
   notConfirmed,
@@ -148,7 +149,7 @@ function createCellReader(columns: readonly ListColumn[]) {
     Object.entries(textReaders).map(([name, read]) => [findTextColumn(columns, name)?.id, read]),
   );
   return (company: CheckedCompany, { id, field }: ListColumn) => {
-    const read = field === null ? readers.get(id) : fieldReaders[field];
+    const read = field === null || isOwnField(field) ? readers.get(id) : fieldReaders[field];
     return read?.(company) ?? '';
   };
 }

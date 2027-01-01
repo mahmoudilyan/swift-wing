@@ -9,7 +9,7 @@ import {
   sumMatches,
 } from '@swift-wing/database';
 import type { Database } from '@swift-wing/database';
-import { microsPerCredit, roundToTwoDigits } from '@swift-wing/shared';
+import { roundCreditsUp, roundToTwoDigits } from '@swift-wing/shared';
 import type { Estimate, EstimateInput } from '@swift-wing/shared';
 import { HttpError } from '../http-error.ts';
 import { noList } from '../leads/list-request.ts';
@@ -62,7 +62,7 @@ async function describeSearch(
     findDefaultLimits(database, workspaceId),
     findEmailColumn(database, listId),
   ]);
-  const maxCreditsEach = Math.ceil(mostForOneLead('work_email', leadMicros) / microsPerCredit);
+  const maxCreditsEach = roundCreditsUp(mostForOneLead('work_email', leadMicros));
   return { leadCount, maxCreditsEach, columnId };
 }
 

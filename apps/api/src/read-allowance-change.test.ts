@@ -6,15 +6,15 @@ const workspaceId = '0193b4c0-0000-7000-8000-000000000001';
 test('reads one workspace or all with the same allowance', () => {
   expect(readAllowanceChange(['--', '--workspace', workspaceId, '--to', '5000'])).toEqual({
     workspaceId,
-    micros: 5_000_000,
+    micros: 50_000_000,
   });
   expect(readAllowanceChange(['--workspace', workspaceId, '--to', 'unlimited'])).toEqual({
     workspaceId,
     micros: null,
   });
   expect(readAllowanceChange(['--every-workspace-with', '10000', '--to', '1000'])).toEqual({
-    currentMicros: 10_000_000,
-    micros: 1_000_000,
+    currentMicros: 100_000_000,
+    micros: 10_000_000,
   });
 });
 

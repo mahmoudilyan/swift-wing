@@ -185,7 +185,7 @@ test('says how many companies of the list were searched in the news, and when', 
   await indexWorkspaceChanges(database, { workspaceId });
   await createSignal(database, {
     ...{ workspaceId, sheetId, name: 'Raised', createdBy: 'user_1', enabledSince: start },
-    ...{ kind: 'funding_raised', creditsPerMonth: 100 },
+    ...{ kind: 'funding_raised', monthlyLimitMicros: 100_000 },
     settings: { kind: 'funding_raised', sheetId, amountFrom: null },
   });
   const readCheck = async () => (await readList({ workspaceId })).signals[0]?.check;

@@ -40,8 +40,8 @@ test('makes one list of stores in the Gulf, however often the button is pressed'
   await expectAccessible(page);
 
   await page.getByRole('textbox', { name: 'Companies to add' }).fill('25');
-  await expect(page.getByText('50 credits', { exact: true })).toBeVisible();
-  await expect(page.getByText('2 for each company that is added. 10,000 left.')).toBeVisible();
+  await expect(page.getByText('5 credits', { exact: true })).toBeVisible();
+  await expect(page.getByText('0.2 for each company that is added. 1,000 left.')).toBeVisible();
   await page.getByRole('button', { name: 'Create list' }).dblclick();
 
   await expect(
@@ -56,9 +56,9 @@ test('makes one list of stores in the Gulf, however often the button is pressed'
   await page.goto('/lists');
   await expect(findRows(page)).toHaveCount(2);
   await expect(findRows(page).nth(1)).toHaveText(
-    /^Stores on Salla and Zid in the GulfCompanies25.*50$/,
+    /^Stores on Salla and Zid in the GulfCompanies25.*5$/,
   );
-  await expect(page.getByText('9,950 credits left')).toBeVisible();
+  await expect(page.getByText('995 credits left')).toBeVisible();
 });
 
 test('says that it waits for a busy store host, and stops when asked', async ({
@@ -81,22 +81,20 @@ test('says that it waits for a busy store host, and stops when asked', async ({
   await expectAccessible(page);
 });
 
-test('starts with one press from the empty page and from a new list', async ({ page, prepare }) => {
+test('offers no ready-made search on the empty page or in a new list', async ({
+  page,
+  prepare,
+}) => {
   await prepare.clear();
   await page.goto('/lists');
-  const name = 'Stores on Salla and Zid in the Gulf';
+  await expect(page.getByRole('link', { name: 'New list' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Stores on/ })).toHaveCount(0);
   await expectAccessible(page);
-  await page.getByRole('link', { name }).click();
-  await expect(page).toHaveURL(start);
-  await expect(chips(page)).toHaveCount(8);
-  await expect(findMatches(page)).toHaveText(/stores match/, { timeout: 20_000 });
 
   await page.goto('/lists/new');
-  await page.getByRole('button', { name }).click();
-  await expect(chips(page)).toHaveCount(8);
-  await expect(findMatches(page)).toHaveText(/stores match/, { timeout: 20_000 });
-  await expect(page.getByRole('radio', { name: 'Companies' })).toBeChecked();
-  await expect(page.getByRole('button', { name })).toHaveCount(0);
+  await expect(findMatches(page)).toHaveText('Add a rule to see who matches.');
+  await expect(page.getByRole('button', { name: /^Stores on/ })).toHaveCount(0);
+  await expectAccessible(page);
 });
 
 test('searches by hand, in Arabic too, and shows both numbers before anything is paid', async ({
@@ -146,6 +144,31 @@ test('searches by hand, in Arabic too, and shows both numbers before anything is
   await expect(page.getByRole('heading', { name: 'No company matches' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create list' })).toBeDisabled();
   await expectAccessible(page);
+});
+
+test('leaves out WooCommerce websites that sell next to nothing', async ({ page, prepare }) => {
+  await prepare.clear();
+  await page.goto(start);
+  const few = page.getByRole('checkbox', {
+    name: 'WooCommerce websites with fewer than 5 products for sale',
+  });
+  await expect(findMatches(page)).toHaveText(/stores match/, { timeout: 20_000 });
+  await expect(few).toHaveCount(0);
+
+  await page.goto('/lists/new?technologies=woocommerce');
+  await expect(findMatches(page)).toHaveText(/^\d+ stores match/, { timeout: 20_000 });
+  const shown = await findRows(page, examples).count();
+  await expect(few).not.toBeChecked();
+  await few.check();
+  await expect(findMatches(page)).toHaveText(/^Up to \d+ stores match/);
+  await expect(page.getByText(/^Whether a website sells 5 products or more is only/)).toBeVisible();
+  expect(await findRows(page, examples).count()).toBeLessThanOrEqual(shown);
+  await expectAccessible(page);
+
+  await page.getByRole('textbox', { name: 'Companies to add' }).fill('5');
+  await page.getByRole('button', { name: 'Create list' }).click();
+  await expect(page.getByText('5 companies were added')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText(/^Left out at no cost: /)).toBeVisible();
 });
 
 test('asks again after a failure, and says when the day is used up', async ({ page, prepare }) => {
@@ -204,7 +227,7 @@ test('says what the credits left can pay, and keeps what was chosen', async ({ p
   await page.getByRole('button', { name: 'Create list' }).click();
   await expect(page.getByText('Enter a list name.')).toBeVisible();
   await expect(
-    page.getByText('You have 10,000 credits left, enough for 5,000 companies.'),
+    page.getByText('You have 1,000 credits left, enough for 5,000 companies.'),
   ).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'List name' })).toBeFocused();
   await expectAccessible(page);
@@ -220,6 +243,7 @@ test.describe('on a phone', () => {
   test.use({ viewport: phone, hasTouch: true });
 
   test('adds companies to a list that exists', async ({ page, prepare }) => {
+    test.slow();
     const { food } = await prepare.fill();
     await page.goto(`/lists/new?into=${food}&source=companies`);
     await expect(page).toHaveTitle(/^Find companies for .* \| Swiftwing$/);
@@ -233,7 +257,7 @@ test.describe('on a phone', () => {
     await expectAccessible(page);
 
     await page.getByRole('textbox', { name: 'Companies to add' }).fill('5');
-    await expect(page.getByText(/^10 credits of [\d,]+$/)).toBeVisible();
+    await expect(page.getByText(/^1 credit of [\d,.]+$/)).toBeVisible();
     await page.getByRole('button', { name: 'Add 5 companies' }).tap();
     await expect(page).toHaveURL(`/lists/${food}`);
     await expect(page.getByText('5 companies were added')).toBeVisible({ timeout: 30_000 });

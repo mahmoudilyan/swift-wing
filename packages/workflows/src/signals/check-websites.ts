@@ -21,7 +21,7 @@ export type CheckWebsitesOptions = Pick<
 
 const claimedAtOnce = 20;
 const checkedAtOnce = 5;
-const checkingMs = 35_000;
+const checkingMs = 28_000;
 const deliveringMs = 10_000;
 const claimLastsMs = 2 * 60_000;
 

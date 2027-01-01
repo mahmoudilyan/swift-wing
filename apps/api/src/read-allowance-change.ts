@@ -1,18 +1,18 @@
 import { parseArgs } from 'node:util';
+import { toMicros } from '@swift-wing/shared';
 import { z } from 'zod';
 
 export const allowanceUsage = `Usage:
   set-allowance --workspace <id> --to <credits|unlimited>
   set-allowance --every-workspace-with <credits> --to <credits|unlimited>`;
 
-const microsPerCredit = 1000;
 const mostCredits = 1_000_000_000;
 const credits = z
   .string()
   .regex(/^\d+$/, 'Write whole credits, without separators')
   .transform((text) => Number(text))
   .pipe(z.number().max(mostCredits))
-  .transform((count) => count * microsPerCredit);
+  .transform(toMicros);
 
 const optionsSchema = z
   .object({

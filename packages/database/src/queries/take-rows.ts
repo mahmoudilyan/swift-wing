@@ -12,7 +12,9 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
-import { readDomain } from '@swift-wing/shared';
+import { findInputToPrepare } from '@swift-wing/enrichment';
+import type { PreparedInput } from '@swift-wing/enrichment';
+import type { ColumnOutput } from '@swift-wing/shared';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   lookups,
@@ -38,7 +40,7 @@ export type TakeRowsRequest = RunReference & {
   at: Date;
 };
 
-export type TakenRow = { rowId: string; pass: number; needsDomain: boolean };
+export type TakenRow = { rowId: string; pass: number; needed: PreparedInput | null };
 
 export type TakenRows =
   | { kind: 'rows'; rows: TakenRow[]; positions: number[] }
@@ -172,7 +174,7 @@ async function listQueuedRows(
 async function openRows(
   transaction: Transaction,
   { runId }: RunReference,
-  { rowIds, versionId, output }: { rowIds: string[]; versionId: string; output: string },
+  { rowIds, versionId, output }: { rowIds: string[]; versionId: string; output: ColumnOutput },
 ): Promise<TakenRow[]> {
   const value = sql`${sheetRows.values} ->> ${sheetColumns.key}::text`;
   const inputs = transaction
@@ -206,10 +208,7 @@ async function openRows(
     .map(({ inputs: frozen, pass, rowId }) => ({
       rowId,
       pass,
-      needsDomain:
-        output !== 'company_domain' &&
-        frozen?.['company'] !== undefined &&
-        readDomain(frozen['domain'] ?? '') === undefined,
+      needed: findInputToPrepare(output, frozen ?? {}),
     }));
 }
 

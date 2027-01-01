@@ -1,6 +1,8 @@
-import { findLeadName } from '@swift-wing/shared';
-import type { Lead, LeadCell, ListColumn, LookupOutput } from '@swift-wing/shared';
+import { findLeadName, holdsNumbers } from '@swift-wing/shared';
+import type { Lead, LeadCell, ListColumn, ColumnOutput } from '@swift-wing/shared';
 import type { BadgeStatus, IconName } from '@swift-wing/ui';
+
+const wholeNumber = new Intl.NumberFormat('en-US');
 
 export type DescribedCell = { status: BadgeStatus; words: string };
 
@@ -8,10 +10,14 @@ const missing = {
   name: 'Missing name',
   company: 'Missing company',
   domain: 'No company website found',
+  instagram: 'No Instagram on the website',
+  tiktok: 'No TikTok on the website',
 } as const;
 
 function describeMissing(reason: LeadCell['reason']) {
-  return reason === 'name' || reason === 'domain' ? missing[reason] : missing.company;
+  return reason === null || reason === 'failed' || reason === 'timed_out'
+    ? missing.company
+    : missing[reason];
 }
 
 type SimpleStatus = Exclude<LeadCell['status'], 'failed' | 'found' | 'missing_input' | 'not_run'>;
@@ -24,7 +30,12 @@ const simpleStatuses: Record<SimpleStatus, DescribedCell> = {
   capped: { status: 'capped', words: 'Stopped at cap' },
 };
 
-export function describeStatus({ reason, status }: LeadCell): DescribedCell | null {
+const noneFound: DescribedCell = { status: 'none', words: 'None found' };
+
+export function describeStatus(
+  { reason, status }: LeadCell,
+  output: ListColumn['output'],
+): DescribedCell | null {
   switch (status) {
     case 'failed':
       return { status: 'failed', words: reason === 'timed_out' ? 'Timed out' : 'Failed' };
@@ -33,6 +44,8 @@ export function describeStatus({ reason, status }: LeadCell): DescribedCell | nu
     case 'found':
     case 'not_run':
       return null;
+    case 'no_match':
+      return output === 'meta_ads' ? noneFound : simpleStatuses.no_match;
     default:
       return simpleStatuses[status];
   }
@@ -50,6 +63,27 @@ export function readCell(lead: Pick<Lead, 'cells'>, { key }: Pick<ListColumn, 'k
 
 export function readValue(lead: Pick<Lead, 'values'>, { key }: Pick<ListColumn, 'key'>) {
   return lead.values[String(key)] ?? '';
+}
+
+export function isCountColumn({ field, output }: Pick<ListColumn, 'field' | 'output'>) {
+  return output !== null && field !== 'google_rating' && holdsNumbers(field);
+}
+
+export type ShownValue = { text: string; note?: string };
+
+export function showValue(value: string, field: ListColumn['field']): ShownValue {
+  if (!holdsNumbers(field)) {
+    return { text: value };
+  }
+  if (/^\d{1,15}$/.test(value)) {
+    return { text: wholeNumber.format(Number(value)) };
+  }
+  const [, rating, reviews] = /^(\d\.\d) \((\d{1,15})\)$/.exec(value) ?? [];
+  if (rating === undefined || reviews === undefined) {
+    return { text: value };
+  }
+  const word = reviews === '1' ? 'review' : 'reviews';
+  return { text: rating, note: `${wholeNumber.format(Number(reviews))} ${word}` };
 }
 
 export function readField(
@@ -73,11 +107,24 @@ export function nameLead(
   return name === '' ? `Lead ${lead.number}` : name;
 }
 
-export const outputIcons: Record<LookupOutput, IconName> = {
+export const outputIcons: Record<ColumnOutput, IconName> = {
   work_email: 'mail',
   phone_number: 'phone',
   company_domain: 'company',
   job_title: 'account',
+  whatsapp: 'talk',
+  instagram: 'website',
+  tiktok: 'website',
+  snapchat: 'website',
+  commercial_registration: 'file',
+  tools: 'tool',
+  product_count: 'tool',
+  industry: 'company',
+  company_size: 'account',
+  instagram_followers: 'account',
+  tiktok_followers: 'account',
+  google_rating: 'website',
+  meta_ads: 'signals',
 };
 
 const widths: Partial<Record<NonNullable<ListColumn['field']>, number>> = {
@@ -91,8 +138,6 @@ const widths: Partial<Record<NonNullable<ListColumn['field']>, number>> = {
 export function readWidth({ field, width }: Pick<ListColumn, 'field' | 'width'>) {
   return (field === null ? undefined : widths[field]) ?? width;
 }
-
-const wholeNumber = new Intl.NumberFormat('en-US');
 
 export function describeProgress({ progress }: Pick<ListColumn, 'progress'>) {
   if (progress === null) {

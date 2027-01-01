@@ -3,14 +3,8 @@ import { enrichmentInputs, lookupEndpointIds, providerCatalog } from '../src/ind
 import type { EnrichmentInputs, LookupEndpointId } from '../src/index.ts';
 import { lookupAdapters } from '../src/treg/adapters/index.ts';
 import { ada } from './open-test-client.ts';
-
-type Example = { body: unknown; inputs?: EnrichmentInputs };
-type Examples = {
-  requests: readonly (readonly [EnrichmentInputs, Readonly<Record<string, unknown>>])[];
-  found: readonly (Example & { value: string; verification: string | null })[];
-  missed: readonly Example[];
-  refused: readonly Example[];
-};
+import { storeExamples, storeInputs } from './store-examples.ts';
+import type { Examples } from './store-examples.ts';
 
 const linkedin = 'https://www.linkedin.com/in/ada-example';
 const withLinkedin: EnrichmentInputs = { linkedin_url: 'linkedin.com/in/Ada-Example/?trk=x' };
@@ -276,11 +270,14 @@ const examples: Readonly<Record<LookupEndpointId, Examples>> = {
       { body: dropPerson('Ada Example', null) },
     ],
   },
+  ...storeExamples,
 };
+const isAboutStore = (endpointId: LookupEndpointId) => endpointId in storeExamples;
 
 describe.each(lookupEndpointIds)('%s', (endpointId) => {
   const adapter = lookupAdapters[endpointId];
-  const { found, missed, refused, requests } = examples[endpointId];
+  const { facts = [], found, missed, refused, requests } = examples[endpointId];
+  const asked = isAboutStore(endpointId) ? storeInputs : ada;
 
   test('builds a request for every accepted input', () => {
     for (const [inputs, request] of requests) {
@@ -289,7 +286,11 @@ describe.each(lookupEndpointIds)('%s', (endpointId) => {
   });
 
   test('builds no request without usable inputs', () => {
-    for (const inputs of [{}, { name: 'Ada', company: '-', domain: 'acme', linkedin_url: 'ada' }]) {
+    for (const inputs of [
+      {},
+      { name: 'Ada', company: '-', domain: 'acme', linkedin_url: 'ada', country: 'Atlantis' },
+      { instagram: 'https://golden-oud.example/', tiktok: 'https://instagram.com/golden' },
+    ]) {
       expect(adapter.toRequest(inputs)).toBeNull();
     }
   });
@@ -298,7 +299,7 @@ describe.each(lookupEndpointIds)('%s', (endpointId) => {
     const step = Object.values(providerCatalog)
       .flat()
       .find((candidate) => candidate.endpointId === endpointId);
-    const complete = { ...ada, ...withLinkedin };
+    const complete = { ...ada, ...withLinkedin, ...storeInputs };
     for (let choice = 0; choice < 2 ** enrichmentInputs.length; choice += 1) {
       const names = enrichmentInputs.filter((_, index) => (choice & (1 << index)) !== 0);
       const inputs = Object.fromEntries(names.map((name) => [name, complete[name]]));
@@ -310,23 +311,29 @@ describe.each(lookupEndpointIds)('%s', (endpointId) => {
   });
 
   test('reads a found value', () => {
-    for (const { body, inputs = ada, value, verification } of found) {
+    for (const { body, inputs = asked, value, verification } of found) {
       expect(adapter.readAnswer(body, inputs)).toEqual({ kind: 'found', value, verification });
     }
   });
 
+  test('reads what is known about a company', () => {
+    for (const { body, facts: known, inputs = asked } of facts) {
+      expect(adapter.readAnswer(body, inputs)).toEqual({ kind: 'facts', facts: known });
+    }
+  });
+
   test('tells a miss from a refused value', () => {
-    for (const { body, inputs = ada } of missed) {
+    for (const { body, inputs = asked } of missed) {
       expect(adapter.readAnswer(body, inputs)).toEqual({ kind: 'not_found' });
     }
-    for (const { body, inputs = ada } of refused) {
+    for (const { body, inputs = asked } of refused) {
       expect(adapter.readAnswer(body, inputs)).toEqual({ kind: 'rejected' });
     }
   });
 
   test('never throws on an unreadable answer', () => {
     for (const body of [undefined, null, 'busy', [], {}, { data: 1, person: 1, email: 1 }]) {
-      expect(adapter.readAnswer(body, ada)).toEqual({ kind: 'unreadable' });
+      expect(adapter.readAnswer(body, asked)).toEqual({ kind: 'unreadable' });
     }
   });
 });

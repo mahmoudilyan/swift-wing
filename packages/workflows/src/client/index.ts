@@ -22,6 +22,7 @@ export {
   runCompanySearch,
   runListBuild,
   runPeopleSearch,
+  runToolSearch,
   signalLeadIndex,
 } from './list-signals.ts';
 export { describeFailure } from './log.ts';

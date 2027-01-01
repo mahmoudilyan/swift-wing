@@ -4,18 +4,24 @@ import {
   findPriceProblems,
   findSpendDifferences,
   signalChecksTag,
+  toolCompaniesId,
+  toolNamesId,
 } from '@swift-wing/enrichment/treg';
 import type { Job } from '../areas/area-activities.ts';
 import type { LookupContext } from './lookup-context.ts';
+
+type TregContext = Omit<LookupContext, 'checkSite'>;
 
 const dayMs = 24 * 60 * 60 * 1000;
 const checkedEndpointIds = [
   ...lookupEndpointIds,
   'dropleads.people.search',
   'dropleads.people.search.count',
+  toolNamesId,
+  toolCompaniesId,
 ];
 
-export function createSpendCheck({ database, log, now, source }: LookupContext): Job {
+export function createSpendCheck({ database, log, now, source }: TregContext): Job {
   return async () => {
     const to = new Date(Math.floor(now().getTime() / dayMs) * dayMs);
     const from = new Date(to.getTime() - dayMs);
@@ -47,7 +53,7 @@ export function createSpendCheck({ database, log, now, source }: LookupContext):
   };
 }
 
-export function createPriceCheck({ log, source }: LookupContext): Job {
+export function createPriceCheck({ log, source }: TregContext): Job {
   return async () => {
     for (const endpointId of checkedEndpointIds) {
       const reading = await source.treg.readPrice(endpointId);

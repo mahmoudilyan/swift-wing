@@ -249,6 +249,18 @@ export {
   savePeopleCount,
   savePeopleSearch,
 } from './queries/people-searches.ts';
+export { saveToolCompanies } from './queries/tool-builds.ts';
+export {
+  closeToolSearch,
+  findKnownTools,
+  findToolCompanyCount,
+  mayAskAboutTools,
+  openToolSearch,
+  purgeToolSearches,
+  readToolSearch,
+  saveToolCompanyCount,
+} from './queries/tool-searches.ts';
+export type { ToolAttempt, ToolCompanyCount } from './queries/tool-searches.ts';
 export { emptyDeletedValues, purgeLists, purgePeople } from './queries/purge-lists.ts';
 export { findRun, findWaterfall, listRunCells } from './queries/runs.ts';
 export type {
@@ -320,7 +332,11 @@ export {
 } from './queries/workspaces.ts';
 export { deleteColumn, renameColumn } from './queries/change-column.ts';
 export type { DeleteColumnResult } from './queries/change-column.ts';
-export { ensureEnrichmentColumn, saveWaterfallVersion } from './queries/enrichment-columns.ts';
+export {
+  ensureEnrichmentColumn,
+  listNeededInputs,
+  saveWaterfallVersion,
+} from './queries/enrichment-columns.ts';
 export type { EnsuredColumn, NewEnrichmentColumn } from './queries/enrichment-columns.ts';
 export { findLead } from './queries/lead-detail.ts';
 export { listLiveColumns } from './queries/lead-filters.ts';
@@ -352,7 +368,7 @@ export {
   findRowInputs,
   readRun,
   requeueRow,
-  saveResolvedDomain,
+  saveRowInput,
   skipEndpoint,
 } from './queries/run-engine.ts';
 export type { LookupInput } from './queries/run-engine.ts';
@@ -362,6 +378,7 @@ export {
   findEnrichedOutput,
   listRunnableRows,
   mostForOneLead,
+  mostWithoutAnswer,
   startColumnRun,
 } from './queries/run-estimate.ts';
 export type { RunScope, StartColumnRunResult } from './queries/run-estimate.ts';

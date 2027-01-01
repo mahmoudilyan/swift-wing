@@ -20,7 +20,7 @@ test('every workflow says when it starts and how it is doing', async ({ open, pa
   const row = page.getByRole('row').filter({ hasText: 'Enrich and route new leads' });
   await expect(row).toContainText('A lead joins Clinic owners');
   await expect(row).toContainText('Finished, 4 minutes ago');
-  await expect(row).toContainText('897');
+  await expect(row).toContainText('89.7');
   await expect(page.getByRole('row').filter({ hasText: 'Tidy up' })).toContainText('Off');
   await expectAccessible(page);
 });

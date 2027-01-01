@@ -59,6 +59,7 @@ export function openTestClient(options: FakeTregOptions = {}): TestClient {
     lookUp: (changes) =>
       client.lookUp({
         endpointId: crawlEmail,
+        output: 'work_email',
         inputs: ada,
         workspaceId: 'workspace-1',
         lookupId: 'lookup-1',

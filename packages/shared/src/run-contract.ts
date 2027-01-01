@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { lookupOutputSchema } from './lead-fields.ts';
+import { columnOutputSchema } from './lead-fields.ts';
 
 export const runStatuses = [
   'starting',
@@ -38,7 +38,7 @@ export const runSummarySchema = z.object({
   revision: count,
   columnId: z.uuid().nullable(),
   columnName: z.string(),
-  output: lookupOutputSchema,
+  output: columnOutputSchema,
   status: runStatusSchema,
   pauseReason: pauseReasonSchema.nullable(),
   leadCount: count,

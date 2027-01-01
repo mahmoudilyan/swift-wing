@@ -23,6 +23,7 @@ const journal = journalSchema.parse(
 const beforeSignals = 10;
 const beforeCompanySources = 17;
 const beforeSignalCredits = 18;
+const beforeCreditSize = 19;
 
 async function createReleasedServer(count = releasedCount) {
   const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
@@ -340,5 +341,36 @@ test('takes the credits of company lists out of what people from search cost', a
     { name: 'Mine', month: '2026-11-01', people: 3000, companies: 2000, signals: 0 },
     { name: 'Mine', month: '2026-12-01', people: 3000, companies: 6000, signals: 0 },
     { name: 'Only people', month: '2026-12-01', people: 3000, companies: 0, signals: 0 },
+  ]);
+});
+
+test('keeps what a paid signal may spend in a month when a credit gets bigger', async () => {
+  const { client, connectionString } = await createReleasedServer(beforeCreditSize);
+  await client.query(`
+    with workspace as (
+      insert into workspaces (name) values ('Mine') returning id
+    ), sheet as (
+      insert into sheets (workspace_id, name) select id, 'Leads' from workspace
+      returning id, workspace_id
+    )
+    insert into tracked_signals
+      (workspace_id, sheet_id, name, kind, settings, credits_per_month, created_by)
+    select workspace_id, sheet.id, given.name, given.kind::signal_kind,
+      jsonb_build_object('kind', given.kind), given.credits, 'user_1'
+    from sheet cross join (values
+      ('Hiring', 'job_posted', 100),
+      ('Funding', 'funding_raised', 100000),
+      ('Meetings', 'meeting', null)
+    ) as given (name, kind, credits)
+  `);
+  await migrateDatabase(connectionString);
+
+  const { rows } = await client.query(
+    'select name, monthly_limit_micros::int as micros from tracked_signals order by name',
+  );
+  expect(rows).toEqual([
+    { name: 'Funding', micros: 100_000_000 },
+    { name: 'Hiring', micros: 100_000 },
+    { name: 'Meetings', micros: null },
   ]);
 });

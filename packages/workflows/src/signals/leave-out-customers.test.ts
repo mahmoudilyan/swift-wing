@@ -59,7 +59,7 @@ async function openSignal(place?: Awaited<ReturnType<typeof openPlace>>) {
   const owner = { workspaceId, userId: 'user_1' };
   const signalId = randomUUID();
   const rules: Omit<TrackedSignalInput, 'leaveOutCustomers'> = {
-    ...{ name: 'Contact form', sheetId, restDays: 0, mostPerDay: 500, creditsPerMonth: null },
+    ...{ name: 'Contact form', sheetId, restDays: 0, mostPerDay: 500, monthlyLimitMicros: null },
     ...{ leaveOutSheetIds: [], actions: [] },
     settings: { kind: 'form_sent', siteId, pathContains: '' },
   };

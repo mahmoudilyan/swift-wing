@@ -1,3 +1,4 @@
+import { creditsPerPack } from '@swift-wing/shared';
 import type { CreditPurchase, CreditPurchaseAnswer } from '@swift-wing/shared';
 import type Stripe from 'stripe';
 import type { BillingContext, Buyer } from './billing-context.ts';
@@ -8,7 +9,6 @@ import { openCreditCheckout } from './open-checkout.ts';
 import { cancelInvoice, findPaymentPage, sendPayment, syncAfterPayment } from './pay-in-place.ts';
 import { findCreditPrice, readSituation } from './read-situation.ts';
 
-const creditsPerPack = 1000;
 const confirmCodes: readonly (string | undefined)[] = [
   'authentication_required',
   'invoice_payment_intent_requires_action',

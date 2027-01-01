@@ -127,6 +127,9 @@ export function interpretBody<Value>(
   if (reading.kind === 'found') {
     return { kind: 'found', value: reading.value, charge, trace };
   }
+  if (reading.kind === 'not_found' && reading.facts !== undefined) {
+    return { kind: 'not_found', charge, trace, facts: reading.facts };
+  }
   if (reading.kind === 'not_found' || answer.headers.get('X-Treg-Result-State') === 'empty') {
     return { kind: 'not_found', charge, trace };
   }

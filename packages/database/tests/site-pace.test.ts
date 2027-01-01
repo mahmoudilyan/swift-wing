@@ -7,7 +7,7 @@ import {
   keepSiteCheck,
   purgeSiteNetworks,
 } from '../src/index.ts';
-import { siteNetworks } from '../src/schema/index.ts';
+import { siteChecks, siteNetworks } from '../src/schema/index.ts';
 import { openTestDatabase } from './open-test-database.ts';
 
 const database = await openTestDatabase();
@@ -119,7 +119,14 @@ const checkedAt = new Date('2026-12-20T10:00:00Z');
 const live: SiteCheck = {
   ...{ state: 'live', technologies: ['salla'], missingTechnologies: ['tabby'] },
   ...{ countryHint: 'SA', emails: ['a@shop.example'], phones: [], whatsapp: null },
-  ...{ instagram: null, checkedAt },
+  ...{
+    instagram: null,
+    tiktok: null,
+    snapchat: null,
+    commercialRegistration: null,
+    productCount: null,
+    checkedAt,
+  },
 };
 
 test('uses a check again for a week, and one of a blocked website for a day', async () => {
@@ -136,4 +143,24 @@ test('uses a check again for a week, and one of a blocked website for a day', as
   const older = { ...live, state: 'gone' as const, checkedAt: new Date(checkedAt.getTime() - day) };
   await keepSiteCheck(database, { domain: 'shop.example', check: older });
   expect(await find('shop.example', 1)).toEqual(live);
+});
+
+test('reads a website again when its check is older than what is read today', async () => {
+  const domain = 'early.example';
+  await keepSiteCheck(database, { domain, check: live });
+  await database.update(siteChecks).set({ reading: 1 }).where(eq(siteChecks.domain, domain));
+  expect(await findKnownSiteCheck(database, { domain, at: checkedAt })).toBeUndefined();
+
+  await keepSiteCheck(database, { domain, check: { ...live, tiktok: 'https://tiktok.com/@shop' } });
+  expect(await findKnownSiteCheck(database, { domain, at: checkedAt })).toMatchObject({
+    tiktok: 'https://tiktok.com/@shop',
+  });
+});
+
+test('remembers that a website sells nothing', async () => {
+  const domain = 'empty.example';
+  await keepSiteCheck(database, { domain, check: { ...live, productCount: 0 } });
+  expect(await findKnownSiteCheck(database, { domain, at: checkedAt })).toMatchObject({
+    productCount: 0,
+  });
 });

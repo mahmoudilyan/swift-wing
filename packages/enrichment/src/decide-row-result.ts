@@ -1,6 +1,7 @@
 import { readUsableInputs } from './usable-inputs.ts';
 import type { EnrichmentInput, EnrichmentInputs } from './usable-inputs.ts';
-import type { EnrichmentOutput } from './provider-catalog.ts';
+import { isCompanyOutput, isStoreField } from '@swift-wing/shared';
+import type { ColumnOutput } from '@swift-wing/shared';
 
 export type RowAttempt = { outcome: string | null; reason: string | null };
 export type RowStatus = 'found' | 'not_found' | 'error' | 'skipped';
@@ -26,10 +27,39 @@ export function decideRowStatus(attempts: readonly RowAttempt[]): RowStatus {
   return failures.length > 0 ? 'error' : 'skipped';
 }
 
-export function findMissingInput(
-  output: EnrichmentOutput,
+export type PreparedInput = 'domain' | 'instagram' | 'tiktok';
+
+const profileInputs: Partial<Record<ColumnOutput, 'instagram' | 'tiktok'>> = {
+  instagram_followers: 'instagram',
+  tiktok_followers: 'tiktok',
+};
+
+export function findInputToPrepare(
+  output: ColumnOutput,
   inputs: EnrichmentInputs,
-): EnrichmentInput {
+): PreparedInput | null {
+  const usable = readUsableInputs(inputs);
+  const profile = profileInputs[output];
+  if (profile !== undefined) {
+    return usable[profile] === undefined && usable.domain !== undefined ? profile : null;
+  }
+  const isFixed = output === 'company_domain' || isStoreField(output) || isCompanyOutput(output);
+  return !isFixed && inputs.company !== undefined && usable.domain === undefined ? 'domain' : null;
+}
+
+function findMissingCompanyInput(output: ColumnOutput, inputs: EnrichmentInputs) {
+  const isKnown = readUsableInputs(inputs).domain !== undefined;
+  const further = profileInputs[output] ?? (output === 'google_rating' ? 'country' : 'domain');
+  return isKnown ? further : 'domain';
+}
+
+export function findMissingInput(output: ColumnOutput, inputs: EnrichmentInputs): EnrichmentInput {
+  if (isStoreField(output)) {
+    return 'domain';
+  }
+  if (isCompanyOutput(output)) {
+    return findMissingCompanyInput(output, inputs);
+  }
   const usable = readUsableInputs(inputs);
   if (output !== 'company_domain' && usable.name === undefined) {
     return 'name';

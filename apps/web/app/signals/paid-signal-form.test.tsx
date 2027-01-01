@@ -31,17 +31,17 @@ test('a paid signal shows its price and its limit, and saves the limit', async (
   await showSignalForm(`/signals/${hiringTracked.id}`, { signal: hiringTracked });
   const cost = within(screen.getByRole('region', { name: 'What it costs' }));
   expect(cost.getByText('Each job post')).toBeDefined();
-  expect(cost.getByText('1 credit')).toBeDefined();
-  expect(cost.getByText('100 credits')).toBeDefined();
+  expect(cost.getByText('0.1 credits')).toBeDefined();
+  expect(cost.getByText('10 credits')).toBeDefined();
   type('Credits a month', '');
   press('Save');
-  expect(await screen.findByText('Enter 1 to 100,000 credits.')).toBeDefined();
-  expect(cost.queryByText('100 credits')).toBeNull();
-  type('Credits a month', '250');
-  expect(cost.getByText('250 credits')).toBeDefined();
+  expect(await screen.findByText('Enter 0.1 to 10,000 credits.')).toBeDefined();
+  expect(cost.queryByText('10 credits')).toBeNull();
+  type('Credits a month', '25.5');
+  expect(cost.getByText('25.5 credits')).toBeDefined();
   press('Save');
   expect(await screen.findByRole('heading', { name: 'What you track' })).toBeDefined();
-  expect(sent).toMatchObject([{ intent: 'save', signal: { creditsPerMonth: 250 } }]);
+  expect(sent).toMatchObject([{ intent: 'save', signal: { monthlyLimitMicros: 255_000 } }]);
 });
 
 test('a hiring signal asks for words and where to look, and says who is watched', async () => {
@@ -77,7 +77,7 @@ test('a hiring signal asks for words and where to look, and says who is watched'
           ...{ kind: 'job_posted', sheetId: listId, lookIn: 'title' },
           words: ['Head of Sales', 'مدير مبيعات'],
         },
-        creditsPerMonth: 100,
+        monthlyLimitMicros: 100_000,
       },
     },
   ]);
@@ -104,7 +104,7 @@ test('a signal about rounds asks for the amount only when it matters', async () 
     {
       signal: {
         settings: { kind: 'funding_raised', sheetId: listId, amountFrom: 10_000_000 },
-        creditsPerMonth: 100,
+        monthlyLimitMicros: 100_000,
       },
     },
   ]);
@@ -114,7 +114,7 @@ test('a round has its own price, and a free signal has neither price nor limit',
   answerWith({ preview: { value: createPreview() } });
   await showSignalForm(`/signals/${fundingTracked.id}`, { signal: fundingTracked });
   expect(screen.getByText('Each round')).toBeDefined();
-  expect(screen.getByText('10 credits')).toBeDefined();
+  expect(screen.getByText('1 credit')).toBeDefined();
   expect(screen.getByRole('heading', { name: 'It starts with the next round' })).toBeDefined();
   cleanup();
   await showSignalForm(`/signals/${writeId(201)}`);

@@ -1,3 +1,4 @@
+import { creditStepMicros } from '@swift-wing/shared';
 import type { Lead, LeadCell } from '@swift-wing/shared';
 
 export const idOf = (kind: number, index: number) =>
@@ -11,7 +12,7 @@ type Person = readonly [
   title: string,
   email: CellWords,
   phone: CellWords,
-  credits: number | null,
+  tenthsOfCredit: number | null,
 ];
 
 const people: readonly Person[] = [
@@ -150,7 +151,7 @@ function makeCell(words: CellWords): LeadCell {
 const readValue = (words: CellWords) => (words.startsWith('=') ? words.slice(1) : '');
 
 function makeLead(index: number): Lead {
-  const [name, company, title, email, phone, credits] = people[index] ?? [
+  const [name, company, title, email, phone, tenthsOfCredit] = people[index] ?? [
     `Lead ${index + 1}`,
     'Alder & Rowe',
     'Buyer',
@@ -169,7 +170,7 @@ function makeLead(index: number): Lead {
       ...(phone.startsWith('=') ? { 5: readValue(phone) } : {}),
     },
     cells: { 4: makeCell(email), 5: makeCell(phone) },
-    costMicros: credits === null ? null : credits * 1000,
+    costMicros: tenthsOfCredit === null ? null : tenthsOfCredit * creditStepMicros,
     latestSignal: null,
   };
 }

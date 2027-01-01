@@ -1,3 +1,4 @@
+import { columnOutputs } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -15,12 +16,7 @@ import {
 import { id, micros, now } from './columns.ts';
 import { sheetColumns, sheets } from './sheet.ts';
 
-export const outputKind = pgEnum('output_kind', [
-  'work_email',
-  'phone_number',
-  'company_domain',
-  'job_title',
-]);
+export const outputKind = pgEnum('output_kind', columnOutputs);
 export const conditionOperator = pgEnum('condition_operator', [
   'is_empty',
   'is_not_empty',

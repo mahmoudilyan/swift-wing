@@ -1,12 +1,13 @@
 import { changeAnswers, readRequests } from './example-api.ts';
-import { answerRuns, exampleRuns, listAddress } from './example-lists.ts';
+import { answerRuns, exampleRuns, historyDay, listAddress } from './example-lists.ts';
 import { expect, expectAccessible, phone, test } from './open-leads.ts';
 
 test('lists the runs and opens one beside them', async ({ page, open }) => {
+  await page.clock.setFixedTime(historyDay);
   await open(answerRuns(), '/runs');
   await expect(page.getByText('5 runs')).toBeVisible();
   await expect(page.getByRole('row').nth(2)).toHaveText(
-    '22 Dec, 11:32Clinic owners, north westPhonePaused64 of 120310',
+    '22 Dec, 11:32Clinic owners, north westPhonePaused64 of 12031',
   );
   await expectAccessible(page);
 
@@ -18,7 +19,7 @@ test('lists the runs and opens one beside them', async ({ page, open }) => {
     'Found96No match16Failed8',
   );
   await expect(panel.getByRole('region', { name: 'Credits' })).toContainText(
-    'Spent587 creditsFor each email found6.1 creditsSpending limit800 credits',
+    'Spent58.7 creditsFor each email found0.6 creditsSpending limit80 credits',
   );
   await expect(panel.getByRole('link', { name: 'Open list' })).toHaveAttribute('href', listAddress);
   await expect(page.getByRole('link', { name: '23 Dec, 16:05' })).toHaveAttribute(

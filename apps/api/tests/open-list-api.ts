@@ -16,6 +16,7 @@ import { registerCompanySearchRoutes } from '../src/companies/register-company-s
 import { registerImportRoutes } from '../src/imports/register-import-routes.ts';
 import { registerListRoutes } from '../src/lists/register-list-routes.ts';
 import type { ListRouteOptions } from '../src/lists/register-list-routes.ts';
+import { registerToolRoutes } from '../src/lists/register-tool-routes.ts';
 import { registerSearchRoutes } from '../src/people/register-search-routes.ts';
 
 export async function openListApi({ longestWaitMs = 1000 } = {}) {
@@ -45,6 +46,7 @@ export async function openListApi({ longestWaitMs = 1000 } = {}) {
   registerListRoutes(server, options);
   registerImportRoutes(server, options);
   registerSearchRoutes(server, options);
+  registerToolRoutes(server, options);
   registerCompanySearchRoutes(server, options);
   const address = await server.listen({ host: '127.0.0.1', port: 0 });
   afterAll(async () => {

@@ -76,7 +76,7 @@ test('a signal about hiring is made with its words and its limit', async ({ page
   }
   await main.getByRole('combobox', { name: 'Where to look for the words' }).click();
   await page.getByRole('option', { name: 'In the job title or the text' }).click();
-  await main.getByRole('textbox', { name: 'Credits a month' }).fill('25');
+  await main.getByRole('textbox', { name: 'Credits a month' }).fill('2.5');
   await main.getByRole('textbox', { name: 'Signal name' }).fill(signal);
   expect(await findWcagViolations(page)).toEqual([]);
   await main.getByRole('button', { name: 'Start tracking' }).click();
@@ -85,7 +85,7 @@ test('a signal about hiring is made with its words and its limit', async ({ page
 
   await main.getByRole('link', { name: signal, exact: true }).click();
   await expect(main.getByRole('button', { name: 'Remove مدير مبيعات' })).toBeVisible();
-  await expect(main.getByRole('textbox', { name: 'Credits a month' })).toHaveValue('25');
+  await expect(main.getByRole('textbox', { name: 'Credits a month' })).toHaveValue('2.5');
 });
 
 test('a signal about rounds is made for any round, then for large ones', async ({ page }, {

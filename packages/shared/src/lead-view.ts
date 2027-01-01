@@ -8,6 +8,8 @@ export const maximumSelectedLeads = 50_000;
 export const leadFilterOperators = [
   'contains',
   'equals',
+  'more_than',
+  'less_than',
   'is_empty',
   'is_not_empty',
   'status_is',
@@ -19,7 +21,13 @@ export type LeadFilterStatus = (typeof leadFilterStatuses)[number];
 
 const columnKey = z.number().int().min(1).max(2_147_483_647);
 const operatorsWithoutValue: readonly LeadFilterOperator[] = ['is_empty', 'is_not_empty'];
+const numberOperators: readonly LeadFilterOperator[] = ['more_than', 'less_than'];
 const withoutNullCharacters = (value: string) => value.replaceAll('\0', '');
+
+export function readFilterNumber(value: string) {
+  const number = value.replaceAll(/[,\s]/g, '');
+  return /^\d{1,15}(?:\.\d{1,6})?$/.test(number) ? number : undefined;
+}
 
 export const leadFilterSchema = z
   .object({
@@ -30,6 +38,10 @@ export const leadFilterSchema = z
   .refine(
     ({ operator, value }) =>
       operator !== 'status_is' || leadFilterStatuses.some((status) => status === value),
+  )
+  .refine(
+    ({ operator, value }) =>
+      !numberOperators.includes(operator) || value === '' || readFilterNumber(value) !== undefined,
   );
 
 export const leadSortSchema = z.object({ key: columnKey, direction: z.enum(['asc', 'desc']) });

@@ -22,6 +22,7 @@ function openLookups(fake: FakeTreg) {
     log: () => undefined,
   });
   return createEnrichmentRunActivities({
+    checkSite: () => Promise.reject(new Error('No website may be read')),
     database,
     log: () => undefined,
     now: () => new Date(),

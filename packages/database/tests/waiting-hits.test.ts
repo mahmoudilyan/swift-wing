@@ -198,7 +198,7 @@ async function openJobPosts() {
   const { sheetId, workspaceId } = place;
   const { signalId } = await place.track(
     { kind: 'job_posted', sheetId, words: ['Buyer'], lookIn: 'title' },
-    { leaveOutCustomers: true, creditsPerMonth: 100, restDays: 0 },
+    { leaveOutCustomers: true, monthlyLimitMicros: 100_000, restDays: 0 },
   );
   const post = (dedupeKey: string): NewHit => ({
     ...{ workspaceId, signalId, dedupeKey, at: start, happenedAt: start, source: 'job_post' },
@@ -300,7 +300,7 @@ test('asks HubSpot only with an email that is one', async () => {
   const { sheetId, workspaceId } = place;
   const { signalId } = await place.track(
     { kind: 'job_posted', sheetId, words: ['Buyer'], lookIn: 'title' },
-    { leaveOutCustomers: true, creditsPerMonth: 100 },
+    { leaveOutCustomers: true, monthlyLimitMicros: 100_000 },
   );
   await database.insert(signalHits).values({
     ...{ workspaceId, signalId, sheetId, dedupeKey: 'one', happenedAt: start, source: 'job_post' },
@@ -361,7 +361,7 @@ async function openRound() {
   const place = await openPlace([{ company: 'Noor', work_email: 'sara@noor.example' }]);
   const { sheetId, workspaceId } = place;
   const settings = { kind: 'funding_raised' as const, sheetId, amountFrom: null };
-  const rules = { creditsPerMonth: 100, leaveOutCustomers: true, restDays: 0 };
+  const rules = { monthlyLimitMicros: 100_000, leaveOutCustomers: true, restDays: 0 };
   const { signalId } = await place.track(settings, rules);
   const hit: NewHit = {
     ...{ workspaceId, signalId, dedupeKey: 'one', at: start, happenedAt: start, source: 'news' },

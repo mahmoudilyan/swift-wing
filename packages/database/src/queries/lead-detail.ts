@@ -13,6 +13,9 @@ const inputLabels = [
   ['company', 'Company'],
   ['domain', 'Company domain'],
   ['linkedin_url', 'LinkedIn URL'],
+  ['country', 'Country'],
+  ['instagram', 'Instagram'],
+  ['tiktok', 'TikTok'],
 ] as const;
 
 const activeStatuses: readonly LeadCell['status'][] = ['queued', 'looking_up', 'trying_again'];
