@@ -349,6 +349,8 @@ export const exampleRuns = history.map(([createdAt, sheetName, change, credits],
   }),
 );
 
+export const historyDay = new Date('2026-12-23T17:00:00.000Z');
+
 export function answerRuns(runs: readonly RunRecord[] = exampleRuns): Answers {
   return {
     ...answerShell(makeWorkspace({ hasActiveRun: false })),

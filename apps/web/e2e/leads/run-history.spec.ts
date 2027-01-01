@@ -1,8 +1,9 @@
 import { changeAnswers, readRequests } from './example-api.ts';
-import { answerRuns, exampleRuns, listAddress } from './example-lists.ts';
+import { answerRuns, exampleRuns, historyDay, listAddress } from './example-lists.ts';
 import { expect, expectAccessible, phone, test } from './open-leads.ts';
 
 test('lists the runs and opens one beside them', async ({ page, open }) => {
+  await page.clock.setFixedTime(historyDay);
   await open(answerRuns(), '/runs');
   await expect(page.getByText('5 runs')).toBeVisible();
   await expect(page.getByRole('row').nth(2)).toHaveText(
