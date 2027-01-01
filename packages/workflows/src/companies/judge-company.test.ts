@@ -32,6 +32,7 @@ function describeCheck(change: Partial<SiteCheck> = {}): SiteCheck {
     tiktok: null,
     snapchat: null,
     commercialRegistration: null,
+    productCount: null,
     checkedAt,
     ...change,
   };
@@ -45,6 +46,7 @@ const stores: CompanyQuery = {
   includeUnknownCountry: true,
   seenWithinDays: 180,
   contact: 'any',
+  needsProducts: false,
 };
 
 type Example = {
@@ -134,6 +136,28 @@ test.each<[string, Example, string]>([
   ['without any contact', { query: { contact: 'email_or_phone' } }, 'unfit'],
 ])('leaves out a store %s', (_case, example, kind) => {
   expect(judge(example)).toEqual({ kind });
+});
+
+const shops = { technologies: ['salla', 'woocommerce'], needsProducts: true } as const;
+
+test.each<[string, Partial<SiteCheck>, TechnologySlug[], string]>([
+  ['with 5 products', { productCount: 5 }, ['woocommerce'], 'usable'],
+  ['with 4 products', { productCount: 4 }, ['woocommerce'], 'unfit'],
+  ['that does not show its products', { productCount: null }, ['woocommerce'], 'unfit'],
+  ['that could not be read', { state: 'blocked', technologies: [] }, ['woocommerce'], 'unfit'],
+  ['that moved to Salla', { technologies: ['salla', 'woocommerce'] }, ['woocommerce'], 'usable'],
+  ['on Salla', { technologies: ['salla'] }, ['salla'], 'usable'],
+  ['on Salla that could not be read', { state: 'blocked', technologies: [] }, ['salla'], 'usable'],
+])('asks a WooCommerce website alone for products: one %s', (_case, check, searched, kind) => {
+  const example = { check: { technologies: ['woocommerce'] as const, ...check }, searched };
+  expect(
+    judge({ ...example, query: { ...shops, technologies: [...shops.technologies] } }).kind,
+  ).toBe(kind);
+});
+
+test('keeps a WooCommerce website without products until somebody leaves it out', () => {
+  const check = { technologies: ['woocommerce'] as const, productCount: 0 };
+  expect(judge({ check, query: { technologies: ['woocommerce'] } }).kind).toBe('usable');
 });
 
 test('keeps a store without the tool that is not wanted', () => {

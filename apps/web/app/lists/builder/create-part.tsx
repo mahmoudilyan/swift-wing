@@ -3,21 +3,35 @@ import {
   formatCredits,
   maximumNameLength,
   personPriceMicros,
+  toolCompanyPriceMicros,
 } from '@swift-wing/shared';
 import { AmountField, Button, Notice, Text, TextField } from '@swift-wing/ui';
 import { TextLink } from '../../components/text-action.tsx';
 import { formatNumber } from '../../format-count.ts';
 import { useWorkspaceSummary } from '../../shell/workspace-summary.tsx';
-import { hasTooFewCredits } from './check-new-list.ts';
+import { hasTooFewCredits, hasTooFewForCompanies } from './check-new-list.ts';
 import classes from './create-part.module.css';
 import type { NewListRequest } from './use-new-list.ts';
 import type { Builder } from './use-builder.ts';
 
 const largestAmount = 9_999_999;
+const companiesNote =
+  'Each company you look in counts, also when nobody there fits. When enough people are found, the other companies are not looked in and cost nothing.';
 
 export type CreatePartProps = { builder: Builder; request: NewListRequest };
 
-export function describeCost({ amount, builder, isReady, source }: Builder) {
+function describeCompanyCost({ amount, builder, companies }: Builder) {
+  const micros = (amount ?? 0) * personPriceMicros + (companies ?? 0) * toolCompanyPriceMicros;
+  const each = `${formatCredits(toolCompanyPriceMicros)} for each company, ${formatCreditCount(personPriceMicros)} for each person.`;
+  const { creditsLeft } = builder;
+  return {
+    credits: `At most ${formatCredits(micros)}`,
+    note: creditsLeft === null ? each : `${each} ${formatNumber(creditsLeft)} left.`,
+  };
+}
+
+export function describeCost(facts: Builder) {
+  const { amount, builder, companies, isReady, source } = facts;
   if (source === 'leads') {
     return isReady
       ? { credits: 'No credits', note: 'These leads are already yours.' }
@@ -25,6 +39,9 @@ export function describeCost({ amount, builder, isReady, source }: Builder) {
   }
   if (!isReady) {
     return { credits: 'No credits', note: 'There is nobody to add yet.' };
+  }
+  if (companies !== null) {
+    return describeCompanyCost(facts);
   }
   const { creditsLeft } = builder;
   const each = `${formatCreditCount(personPriceMicros)} for each person.`;
@@ -70,25 +87,25 @@ export function SendProblem({ error, code }: { error: string; code: string | und
 }
 
 export type CreateFormProps = {
-  amount: AmountPartProps | null;
+  amounts: readonly AmountPartProps[];
   cost: { credits: string; note: string };
   isReady: boolean;
   name: Pick<AmountPartProps, 'error'> & { value: string; onChange: (name: string) => void };
   request: Omit<NewListRequest, 'addLabel'>;
   sizeProblem: string | undefined;
-  time?: string | undefined;
+  note?: string | undefined;
   hasName: boolean;
 };
 
 export function CreateForm({
-  amount,
+  amounts,
   cost,
   hasName,
   isReady,
   name,
+  note,
   request,
   sizeProblem,
-  time,
 }: CreateFormProps) {
   return (
     <section aria-label="Create the list" className={classes['root']}>
@@ -97,7 +114,7 @@ export function CreateForm({
           <SendProblem {...request.problem} />
         </div>
       )}
-      <div className={classes['fields']} data-wide={amount === null || undefined}>
+      <div className={classes['fields']} data-wide={amounts.length === 0 || undefined}>
         {hasName && (
           <div className={classes['name']}>
             <TextField
@@ -112,9 +129,11 @@ export function CreateForm({
             />
           </div>
         )}
-        {amount !== null && <AmountPart {...amount} />}
+        {amounts.map((amount) => (
+          <AmountPart key={amount.label} {...amount} />
+        ))}
       </div>
-      {time !== undefined && <Text look="dense-note">{time}</Text>}
+      {note !== undefined && <Text look="dense-note">{note}</Text>}
       {sizeProblem !== undefined && (
         <p role="alert" className={classes['size']}>
           {sizeProblem}
@@ -138,23 +157,39 @@ export function CreateForm({
   );
 }
 
+function listAmounts(builder: Builder): AmountPartProps[] {
+  const { amount, builder: facts, change, companies, shownProblems, source } = builder;
+  const { creditsLeft } = facts;
+  const people = {
+    label: 'People to add',
+    value: amount,
+    error: shownProblems?.amount,
+    hasTooFewCredits: hasTooFewCredits(amount, creditsLeft, companies),
+    onChange: (typedAmount: number | null) => {
+      change({ kind: 'edit', part: { typedAmount } });
+    },
+  };
+  const places = {
+    label: 'Companies to look in',
+    value: companies,
+    error: shownProblems?.companies,
+    hasTooFewCredits: hasTooFewForCompanies(companies, creditsLeft),
+    onChange: (typedCompanies: number | null) => {
+      change({ kind: 'edit', part: { typedCompanies } });
+    },
+  };
+  if (source === 'leads') {
+    return [];
+  }
+  return builder.match?.companyCount == null ? [people] : [places, people];
+}
+
 export function CreatePart({ builder, request }: CreatePartProps) {
-  const { amount, builder: facts, change, isReady, shownProblems, source, state } = builder;
+  const { builder: facts, change, isReady, match, shownProblems, state } = builder;
   return (
     <CreateForm
-      amount={
-        source === 'people'
-          ? {
-              label: 'People to add',
-              value: amount,
-              error: shownProblems?.amount,
-              hasTooFewCredits: hasTooFewCredits(amount, facts.creditsLeft),
-              onChange: (typedAmount) => {
-                change({ kind: 'edit', part: { typedAmount } });
-              },
-            }
-          : null
-      }
+      amounts={listAmounts(builder)}
+      note={(match?.companyCount ?? 0) > 0 ? companiesNote : undefined}
       cost={describeCost(builder)}
       hasName={facts.into === null}
       isReady={isReady}

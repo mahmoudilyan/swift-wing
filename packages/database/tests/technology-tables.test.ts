@@ -22,6 +22,7 @@ const query: CompanyQuery = {
   includeUnknownCountry: true,
   seenWithinDays: 180,
   contact: 'any',
+  needsProducts: false,
 };
 
 async function createCheck() {

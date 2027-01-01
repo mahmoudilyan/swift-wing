@@ -125,6 +125,7 @@ test('knows what the searches for companies cost', async () => {
       includeUnknownCountry: true,
       seenWithinDays: 365,
       contact: 'any',
+      needsProducts: false,
     },
   });
   if (saved.status !== 'saved') {
@@ -231,5 +232,5 @@ test('says when the report or a price cannot be read, and when a price changed',
       }),
   });
   await changed.checkPrices();
-  expect(changed.log).toHaveBeenCalledTimes(19);
+  expect(changed.log).toHaveBeenCalledTimes(21);
 });

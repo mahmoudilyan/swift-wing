@@ -26,7 +26,7 @@ function openSource() {
 const site = {
   ...{ state: 'live', technologies: ['zid'], checkedAt: new Date(), countryHint: null },
   ...{ emails: [], phones: [], whatsapp: null, instagram: null, tiktok: null, snapchat: null },
-  ...{ missingTechnologies: [], commercialRegistration: null },
+  ...{ missingTechnologies: [], commercialRegistration: null, productCount: null },
 } satisfies SiteAnswer;
 
 function openSite(instagram: string | null) {

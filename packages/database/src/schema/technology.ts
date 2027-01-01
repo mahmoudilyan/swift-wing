@@ -89,6 +89,7 @@ export const siteChecks = pgTable(
     tiktok: text(),
     snapchat: text(),
     commercialRegistration: text(),
+    productCount: integer(),
     reading: integer().notNull().default(1),
     technologies: text().array().$type<TechnologySlug[]>(),
     missingTechnologies: text().array().$type<TechnologySlug[]>(),

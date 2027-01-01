@@ -155,6 +155,20 @@
       "when": 1798750546378,
       "tag": "0021_store-numbers",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798783931822,
+      "tag": "0022_product-count",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798788816263,
+      "tag": "0023_tool-companies",
+      "breakpoints": true
     }
   ]
 }

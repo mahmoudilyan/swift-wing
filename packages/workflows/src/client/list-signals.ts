@@ -28,6 +28,17 @@ export function runListBuild(signalWithStart: SignalWithStart, buildId: string) 
   });
 }
 
+export function runToolSearch(
+  signalWithStart: SignalWithStart,
+  { attempt, text }: { text: string; attempt: number },
+) {
+  return look(signalWithStart, 'toolSearch', {
+    workflowId: `tool-search-${text}-${String(attempt)}`,
+    taskQueue: 'people-search',
+    args: [text, String(attempt)],
+  });
+}
+
 export function runCompanySearch(
   signalWithStart: SignalWithStart,
   { queryHash, attempt }: { queryHash: string; attempt: number },

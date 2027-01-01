@@ -8,6 +8,7 @@ export type {
   NewsRequest,
   RecoverCallRequest,
   SearchRequest,
+  ToolCompanyRequest,
   TregClient,
   VerifyEmailRequest,
   WebPageRequest,
@@ -16,6 +17,7 @@ export { companySearchId } from './company-search.ts';
 export { fundingEventsId } from './funding-events.ts';
 export { newsSearchId } from './funding-news.ts';
 export { jobCountId, jobSearchId } from './job-posts.ts';
+export { toolCompaniesId, toolNamesId } from './tool-companies.ts';
 export { pageReaderId } from './web-page.ts';
 export type { CompanyPage, SourceCompany } from '../company-query.ts';
 export { hashLookupInput, tokenFingerprint } from './hash-lookup-input.ts';

@@ -57,11 +57,3 @@ export function useInvalidFocus(page: RefObject<HTMLElement | null>, attempt: nu
     }
   }, [attempt, page]);
 }
-
-export function useStartFocus(page: RefObject<HTMLElement | null>, startCount: number) {
-  useEffect(() => {
-    if (startCount > 0) {
-      page.current?.querySelector<HTMLElement>('[data-match-count]')?.focus();
-    }
-  }, [page, startCount]);
-}

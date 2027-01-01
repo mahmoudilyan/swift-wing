@@ -1,10 +1,15 @@
 import {
   companyContacts,
+  companyPriceMicros,
+  fewestProducts,
+  formatCreditCount,
+  formatCredits,
   listRuledOutTechnologies,
   maximumExcludedTechnologies,
   maximumSearchedCountries,
   maximumSearchedTechnologies,
   seenWithinChoices,
+  sellingCompanyPriceMicros,
   technologies,
 } from '@swift-wing/shared';
 import { Button, ChoiceRow, SegmentedControl, SelectField, Text } from '@swift-wing/ui';
@@ -209,6 +214,23 @@ function LeaveOut({ builder: { change, facts, form } }: FieldsProps) {
           change({ leaveOutDoNotContact });
         }}
       />
+      {form.technologies.includes('woocommerce') && (
+        <>
+          <ChoiceRow
+            label={`WooCommerce websites with fewer than ${String(fewestProducts)} products for sale`}
+            checked={form.needsProducts}
+            onChange={(needsProducts) => {
+              change({ needsProducts });
+            }}
+          />
+          <Text look="dense-note" tone="soft">
+            WooCommerce is also installed on websites that sell nothing. With this choice each
+            company costs {formatCredits(sellingCompanyPriceMicros)} instead of{' '}
+            {formatCreditCount(companyPriceMicros)}. A website that does not show its products is
+            left out too, at no cost.
+          </Text>
+        </>
+      )}
     </fieldset>
   );
 }

@@ -140,7 +140,7 @@ test('names a rule even when the search without another one cannot be asked', as
       { ...rule, id: 'france', values: ['France'] },
       { ...machinery, id: 'machinery' },
       { ...sales, id: 'sales' },
-      { ...rule, id: 'uses', field: 'company_uses' as const, values: ['Slack'] },
+      { ...rule, id: 'domain', field: 'company_domain' as const, values: ['acme.example'] },
     ],
   };
 

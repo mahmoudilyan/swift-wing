@@ -42,7 +42,10 @@ async function findUsablePreview(transaction: Transaction, queryHash: string) {
 
 async function restartPreview(transaction: Transaction, queryHash: string, query: CompanyQuery) {
   const restarted = {
-    query: { ...query, without: [], includeUnknownCountry: true, contact: 'any' as const },
+    query: {
+      ...{ ...query, without: [], includeUnknownCountry: true },
+      ...{ contact: 'any' as const, needsProducts: false },
+    },
     status: 'counting' as const,
     startedAt: sql`now()`,
     finishedAt: null,
@@ -258,8 +261,10 @@ export async function sumSearchCosts(
       union all
       select sheets.workspace_id, list_builds.cost_micros, list_builds.created_at
       from list_builds join sheets on sheets.id = list_builds.sheet_id
+      union all
+      select workspace_id, cost_micros, asked_at from tool_company_counts
     ) as costs
-    where cost_micros > 0 and created_at >= ${from.toISOString()}::timestamptz
+    where workspace_id is not null and cost_micros > 0 and created_at >= ${from.toISOString()}::timestamptz
       and created_at < ${to.toISOString()}::timestamptz
     group by workspace_id`);
   return rows.map(({ workspace_id: workspaceId, micros }) => ({

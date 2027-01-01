@@ -16,6 +16,8 @@ import type { Builder } from './use-builder.ts';
 const skeletonRows = Array.from({ length: 14 }, (_, index) => index);
 const noLeads = 'You have no leads yet. Search for new people, or import a CSV.';
 const searchIsOff = 'Finding people is not set up on this server.';
+const nobodyAtFirst =
+  'Nobody new at the first company fits the other rules. The other companies are looked in when you create the list.';
 const allLeftOut =
   'The first people who match are already in your lists. New ones are added when you create the list.';
 
@@ -163,9 +165,9 @@ function MatchBody({ builder }: { builder: Builder }) {
       />
     );
   }
-  const { matchCount, people } = matchState.match;
+  const { companyCount, matchCount, people } = matchState.match;
   return people.length === 0 && matchCount > 0 ? (
-    <p className={classes['silence']}>{allLeftOut}</p>
+    <p className={classes['silence']}>{companyCount === null ? allLeftOut : nobodyAtFirst}</p>
   ) : (
     <People people={people} />
   );

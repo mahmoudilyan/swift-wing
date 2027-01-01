@@ -29,6 +29,7 @@ const rose: FoundCompany = {
   technologies: ['salla'],
   hasEmail: true,
   hasPhone: false,
+  hasFewProducts: false,
 };
 
 afterEach(() => {
@@ -46,6 +47,7 @@ function describeQuery(change: object = {}) {
     includeUnknownCountry: true,
     seenWithinDays: 180,
     contact: 'any',
+    needsProducts: false,
     ...change,
   };
 }

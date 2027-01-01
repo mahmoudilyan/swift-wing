@@ -1,3 +1,4 @@
+import { companyPriceMicros, formatCredits, personPriceMicros } from '@swift-wing/shared';
 import type { ListBuilder } from '@swift-wing/shared';
 import { ChoiceRow, SegmentedControl } from '@swift-wing/ui';
 import { formatCount } from '../../format-count.ts';
@@ -20,9 +21,9 @@ const sourceOptions: { value: LeadSource; label: string }[] = [
 function describeSource(source: LeadSource, { listCount, peopleCount }: ListBuilder) {
   switch (source) {
     case 'people':
-      return "People you don't have yet, 1 credit each";
+      return `People you don't have yet, from ${formatCredits(personPriceMicros)} each`;
     case 'companies':
-      return 'Companies by what their website uses, 2 credits each';
+      return `Companies by what their website uses, from ${formatCredits(companyPriceMicros)} each`;
     case 'leads':
       return `${formatCount(peopleCount, 'lead')} in ${formatCount(listCount, 'list')}, at no cost`;
   }

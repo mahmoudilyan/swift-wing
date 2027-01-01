@@ -28,6 +28,7 @@ const groups = [
       'company_size',
       'commercial_registration',
       'tools',
+      'product_count',
       'whatsapp',
       'company_domain',
       'google_rating',
@@ -90,8 +91,14 @@ export function nameOutput(output: ColumnOutput) {
   return panelNames[output] ?? columnFieldLabels[findOutputField(output)];
 }
 
+const aboutStores: Partial<Record<StoreField, string>> = {
+  product_count: 'Products with a price, on WooCommerce websites only',
+};
+
 export function describeOutput(output: ColumnOutput) {
-  return isStoreField(output) ? 'Read from the website of each lead' : aboutLookups[output];
+  return isStoreField(output)
+    ? (aboutStores[output] ?? 'Read from the website of each lead')
+    : aboutLookups[output];
 }
 
 export function describePrice(maximumMicros: number) {

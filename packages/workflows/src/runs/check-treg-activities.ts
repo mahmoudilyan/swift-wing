@@ -4,6 +4,8 @@ import {
   findPriceProblems,
   findSpendDifferences,
   signalChecksTag,
+  toolCompaniesId,
+  toolNamesId,
 } from '@swift-wing/enrichment/treg';
 import type { Job } from '../areas/area-activities.ts';
 import type { LookupContext } from './lookup-context.ts';
@@ -15,6 +17,8 @@ const checkedEndpointIds = [
   ...lookupEndpointIds,
   'dropleads.people.search',
   'dropleads.people.search.count',
+  toolNamesId,
+  toolCompaniesId,
 ];
 
 export function createSpendCheck({ database, log, now, source }: TregContext): Job {

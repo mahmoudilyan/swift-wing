@@ -1,5 +1,11 @@
-import { previewLeads, readPeopleSearch, savePeopleSearch } from '@swift-wing/database';
+import {
+  mayAskAboutTools,
+  previewLeads,
+  readPeopleSearch,
+  savePeopleSearch,
+} from '@swift-wing/database';
 import { leadPreviewRequestSchema, peopleSearchRequestSchema } from '@swift-wing/shared';
+import type { PeoplePlan } from '@swift-wing/enrichment';
 import type { LeadPreview, SearchPreview } from '@swift-wing/shared';
 import { runPeopleSearch } from '@swift-wing/workflows/client';
 import type { FastifyInstance } from 'fastify';
@@ -38,10 +44,24 @@ export function registerSearchRoutes(
     );
   }
 
+  async function requireToolQuestions(workspaceId: string, plan: PeoplePlan) {
+    if (plan.kind !== 'through_companies') {
+      return;
+    }
+    const { question } = plan;
+    if (!(await mayAskAboutTools(database, { question, workspaceId }))) {
+      throw new HttpError(
+        429,
+        'This workspace asked about many different tools today. Try again tomorrow.',
+        { code: 'too_many_tools' },
+      );
+    }
+  }
+
   server.post('/people-searches', async (request) => {
     const { rules, ...leaveOut } = peopleSearchRequestSchema.parse(request.body);
     const workspaceId = await requireWorkspace(request);
-    await requirePeopleSource(database, rules);
+    await requireToolQuestions(workspaceId, await requirePeopleSource(database, rules));
     const saved = await savePeopleSearch(database, { workspaceId, rules });
     if (saved.status === 'too_many') {
       throw new HttpError(429, 'That was a lot of changes at once. Wait a moment.', {

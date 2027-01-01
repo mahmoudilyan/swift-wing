@@ -1,3 +1,4 @@
+import { findCompanyPrice } from '@swift-wing/shared';
 import type { ListBuilder } from '@swift-wing/shared';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -56,15 +57,18 @@ function readOutcome({ facts, form, match }: Sources) {
   const { creditsLeft, into } = facts;
   const query = readCompanyQuery(form);
   const total = query === null || match === null ? null : countMatch(query, match);
-  const suggested = total === null ? null : suggestAmount({ total, creditsLeft });
+  const priceMicros = findCompanyPrice(query ?? { needsProducts: false });
+  const purse = { creditsLeft, priceMicros };
+  const suggested = total === null ? null : suggestAmount({ total, ...purse });
   const amount = form.typedAmount === undefined ? suggested : form.typedAmount;
   const name = form.name ?? suggestName(form);
   return {
     amount,
     name,
+    priceMicros,
     problems: {
       name: into === null && name.trim() === '' ? 'Enter a list name.' : undefined,
-      amount: total === null ? undefined : findAmountProblem(amount, { total, creditsLeft }),
+      amount: total === null ? undefined : findAmountProblem(amount, { total, ...purse }),
     },
     query,
     total,
@@ -75,7 +79,6 @@ export function useCompanyBuilder(facts: ListBuilder) {
   const [parameters] = useSearchParams();
   const [form, setForm] = useState(() => startCompanyForm(parameters));
   const [attempt, setAttempt] = useState(0);
-  const [startCount, setStartCount] = useState(0);
   const isOff = useDataSource().mode === 'off';
   const isChosen = readSource(parameters, facts.into !== null) === 'companies';
   const question = isOff || !isChosen ? null : readQuestion(form);
@@ -106,12 +109,6 @@ export function useCompanyBuilder(facts: ListBuilder) {
     showProblems: () => {
       setAttempt((current) => current + 1);
     },
-    start: (search: string) => {
-      setAttempt(0);
-      setForm(startCompanyForm(new URLSearchParams(search)));
-      setStartCount((current) => current + 1);
-    },
-    startCount,
   };
 }
 

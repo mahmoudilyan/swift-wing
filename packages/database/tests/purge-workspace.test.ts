@@ -176,6 +176,7 @@ async function createSignals({ workspaceId, sheetId, rowId, workflowId }: Fixtur
       includeUnknownCountry: true,
       seenWithinDays: 180,
       contact: 'any',
+      needsProducts: false,
     },
   });
   await database.insert(companySearches).values({ workspaceId, queryHash, isPaid: true });

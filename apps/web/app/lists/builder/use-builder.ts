@@ -4,9 +4,9 @@ import { useSearchParams } from 'react-router';
 import { readSource, writeSource } from '../read-source.ts';
 import type { LeadSource } from '../read-source.ts';
 import { useDataSource } from '../../shell/data-source.tsx';
-import { askAbout, changeBuilder, readAmount, startBuilder } from './builder-state.ts';
+import { askAbout, changeBuilder, readAmounts, startBuilder } from './builder-state.ts';
 import type { BuilderAction, BuilderState } from './builder-state.ts';
-import { findAmountProblem, findSizeProblem } from './check-new-list.ts';
+import { findAmountProblem, findCompaniesProblem, findSizeProblem } from './check-new-list.ts';
 import { describeAdvice } from './describe-match.ts';
 import type { Advice, Match } from './describe-match.ts';
 import { findIncompleteRules } from './edit-rules.ts';
@@ -23,21 +23,31 @@ function findMatch(state: MatchState): Match | null {
 
 type Facts = {
   amount: number | null;
+  companies: number | null;
   builder: ListBuilder;
   match: Match | null;
   source: PeopleSource;
   state: BuilderState;
 };
 
-function findProblems({ amount, builder, match, source, state }: Facts) {
-  const isPeople = source === 'people';
+function findPeopleProblems({ amount, builder, companies, match, source }: Facts) {
+  if (source === 'leads' || match === null) {
+    return { amount: undefined, companies: undefined };
+  }
+  const wish = { match, creditsLeft: builder.creditsLeft };
+  const problem = findCompaniesProblem(companies, wish);
   return {
+    amount: problem === undefined ? findAmountProblem(amount, { ...wish, companies }) : undefined,
+    companies: problem,
+  };
+}
+
+function findProblems(facts: Facts) {
+  const { builder, match, source, state } = facts;
+  return {
+    ...findPeopleProblems(facts),
     name: builder.into === null && state.name.trim() === '' ? 'Enter a list name.' : undefined,
-    amount:
-      isPeople && match !== null
-        ? findAmountProblem(amount, { match, creditsLeft: builder.creditsLeft })
-        : undefined,
-    size: isPeople || match === null ? undefined : findSizeProblem(match),
+    size: source === 'people' || match === null ? undefined : findSizeProblem(match),
     rules: findIncompleteRules(state.rules[source], source),
   };
 }
@@ -71,8 +81,8 @@ export function useBuilder(builder: ListBuilder) {
     matchState.phase === 'settled'
       ? describeAdvice(matchState.match.advice, { rules, source })
       : null;
-  const amount = readAmount(state, match, builder.creditsLeft);
-  const problems = findProblems({ amount, builder, match, source, state });
+  const { amount, companies } = readAmounts(state, match, builder.creditsLeft);
+  const problems = findProblems({ amount, companies, builder, match, source, state });
   const change = useCallback(
     (action: BuilderChange) => {
       dispatch({ ...action, source });
@@ -87,6 +97,7 @@ export function useBuilder(builder: ListBuilder) {
     attempt,
     builder,
     change,
+    companies,
     guilty: findGuilty(matchState, advice),
     isBlocked,
     isReady: matchState.phase === 'settled' && matchState.match.matchCount > 0,
@@ -113,6 +124,6 @@ export function useBuilder(builder: ListBuilder) {
 
 export type Builder = ReturnType<typeof useBuilder>;
 
-export function hasProblem({ amount, name, rules, size }: BuilderProblems) {
-  return amount !== undefined || name !== undefined || size !== undefined || rules.size > 0;
+export function hasProblem({ rules, ...fields }: BuilderProblems) {
+  return rules.size > 0 || Object.values(fields).some((problem) => problem !== undefined);
 }

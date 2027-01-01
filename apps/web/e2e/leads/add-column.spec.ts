@@ -43,7 +43,7 @@ test('groups the columns and says what each needs and costs', async ({ page, ope
   );
 
   await panel.getByRole('radiogroup', { name: 'Kind of column' }).getByText('Store').click();
-  await expect(panel.getByRole('listitem')).toHaveCount(7);
+  await expect(panel.getByRole('listitem')).toHaveCount(8);
   await expect(panel.getByRole('button', { name: 'Job title' })).toHaveCount(0);
 });
 
@@ -58,7 +58,7 @@ test('finds a column by typing and says when there is none', async ({ page, open
   await search.fill('fax');
   await expect(panel.getByRole('status')).toHaveText('No column matches "fax".');
   await panel.getByRole('button', { name: 'Clear search' }).click();
-  await expect(panel.getByRole('listitem')).toHaveCount(16);
+  await expect(panel.getByRole('listitem')).toHaveCount(17);
 });
 
 test('a column is set up by keyboard, and going back keeps the place', async ({ page, open }) => {

@@ -7,6 +7,7 @@ import {
   purgeLists,
   purgePeople,
   purgePeopleSearches,
+  purgeToolSearches,
   stopListBuild,
 } from '@swift-wing/database';
 import { runListBuild, signalLeadIndex } from '../client/list-signals.ts';
@@ -14,6 +15,7 @@ import { createCompanySearchActivities } from '../companies/company-search-activ
 import { createLeadIndexActivities } from '../lead-index-activities.ts';
 import { createListBuildActivities } from '../list-build-activities.ts';
 import { createPeopleSearchActivities } from '../people-search-activities.ts';
+import { createToolSearchActivities } from '../tools/tool-search-activities.ts';
 import type { Activities, AreaActivities, AreaContext, Job } from './area-activities.ts';
 
 const hourMs = 60 * 60 * 1000;
@@ -28,6 +30,7 @@ function createSearchActivities({ dataSource, ...context }: AreaContext): Activi
     ...createPeopleSearchActivities(search),
     ...createCompanySearchActivities(search),
     ...createListBuildActivities(search),
+    ...createToolSearchActivities(search),
   };
 }
 
@@ -65,6 +68,9 @@ function createPurge({ database, now }: AreaContext): Record<string, Job> {
     },
     async purgeCompanySearches() {
       await purgeCompanySearches(database, daysAgo(7));
+    },
+    async purgeToolSearches() {
+      await purgeToolSearches(database, daysAgo(8));
     },
     async purgeLeftOutRows() {
       await forgetLeftOutRows(database, daysAgo(30));

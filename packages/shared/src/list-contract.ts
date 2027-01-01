@@ -5,6 +5,7 @@ import { leadFieldSchema } from './lead-fields.ts';
 import { leadRulesSchema, peopleRulesSchema } from './list-rules.ts';
 import { nameSchema } from './sheet-contract.ts';
 import { defaultStoreSeconds } from './store-pace.ts';
+import { maximumToolCompanies } from './tool-search.ts';
 
 export const maximumListLeads = 50_000;
 export const maximumPeopleAdded = 10_000;
@@ -175,7 +176,12 @@ const preview = {
 export const searchPreviewSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('counting'), id: z.uuid() }),
   z.object({ status: z.literal('failed'), id: z.uuid() }),
-  z.object({ status: z.literal('done'), id: z.uuid(), ...preview }),
+  z.object({
+    status: z.literal('done'),
+    id: z.uuid(),
+    ...preview,
+    companyCount: count.nullable(),
+  }),
 ]);
 export type SearchPreview = z.output<typeof searchPreviewSchema>;
 
@@ -191,6 +197,7 @@ const addedPeople = {
   rules: peopleRulesSchema,
   ...leaveOut,
   peopleCount: z.number().int().min(1).max(maximumPeopleAdded),
+  companyLimit: z.number().int().min(1).max(maximumToolCompanies).nullable().default(null),
 };
 export const addPeopleSchema = z.object(addedPeople);
 export type AddPeople = z.output<typeof addPeopleSchema>;

@@ -101,13 +101,24 @@ function closeSearch(
     .where(and(eq(peopleSearches.id, searchId), eq(peopleSearches.status, 'counting')));
 }
 
-export type PeopleCount = { matchCount: number; isExact: boolean; people: FoundPerson[] };
+export type PeopleCount = {
+  matchCount: number;
+  isExact: boolean;
+  people: FoundPerson[];
+  companyCount?: number | null;
+};
 
 export async function savePeopleCount(
   database: Database,
-  { searchId, matchCount, isExact, people }: PeopleCount & { searchId: string },
+  {
+    searchId,
+    matchCount,
+    isExact,
+    people,
+    companyCount = null,
+  }: PeopleCount & { searchId: string },
 ) {
-  const found = { matchCount, isExact, sample: people };
+  const found = { matchCount, isExact, companyCount, sample: people };
   if (matchCount > 0) {
     await closeSearch(database, searchId, { ...found, status: 'done' });
     return;
@@ -138,6 +149,7 @@ async function readSearch(database: Database, { workspaceId, searchId }: Preview
       status: peopleSearches.status,
       matchCount: peopleSearches.matchCount,
       isExact: peopleSearches.isExact,
+      companyCount: peopleSearches.companyCount,
       sample: peopleSearches.sample,
       advice: peopleSearches.advice,
       isLate: lt(peopleSearches.createdAt, sql`now() - interval '90 seconds'`).mapWith(Boolean),
@@ -159,7 +171,7 @@ export async function readPeopleSearch(
   if (search === undefined) {
     return undefined;
   }
-  const { status, matchCount, isExact, sample, advice } = search;
+  const { status, matchCount, companyCount, isExact, sample, advice } = search;
   const id = request.searchId;
   if (status !== 'done') {
     return { status, id };
@@ -169,6 +181,7 @@ export async function readPeopleSearch(
     status,
     id,
     matchCount: matchCount ?? 0,
+    companyCount,
     isExact: isExact ?? false,
     people: people
       .slice(0, shownPeople)

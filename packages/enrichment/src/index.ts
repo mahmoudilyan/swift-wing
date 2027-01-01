@@ -11,8 +11,10 @@ export type { PreparedInput, RowAttempt, RowStatus } from './decide-row-result.t
 export * from './data-source-settings.ts';
 export * from './funding-query.ts';
 export * from './job-query.ts';
+export * from './people-plan.ts';
 export * from './people-query.ts';
 export * from './provider-catalog.ts';
 export * from './search-values.ts';
+export * from './tool-query.ts';
 export { enrichmentInputs, isSamePerson } from './usable-inputs.ts';
 export type { EnrichmentInput, EnrichmentInputs } from './usable-inputs.ts';

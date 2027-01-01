@@ -26,11 +26,20 @@
   color: var(--sw-color-ink);
 }
 
-.empty {
-  padding: var(--sw-space-s);
+.note {
+  flex: none;
+  margin-left: auto;
+  padding-left: var(--sw-space-s);
   color: var(--sw-color-ink-soft);
-  font-size: 0.875rem;
-  text-align: left;
+  font-size: 0.8125rem;
+}
+
+.silence,
+.silence:is(:hover, [data-combobox-selected]) {
+  background-color: transparent;
+  color: var(--sw-color-ink-soft);
+  cursor: default;
+  opacity: 1;
 }
 
 @media (max-width: 47.99em) {

@@ -15,6 +15,7 @@ export type SiteCheck = {
   tiktok: string | null;
   snapchat: string | null;
   commercialRegistration: string | null;
+  productCount: number | null;
   checkedAt: Date;
   isCut?: boolean;
   network?: string;

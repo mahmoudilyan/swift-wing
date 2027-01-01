@@ -1,8 +1,9 @@
 import {
-  companyPriceMicros,
   companyTextColumns,
+  findCompanyPrice,
   maximumListLeads,
   personPriceMicros,
+  toolCompanyPriceMicros,
 } from '@swift-wing/shared';
 import type { CompanyQuery, LeadField, ListSource, RuleGroup } from '@swift-wing/shared';
 import { and, eq } from 'drizzle-orm';
@@ -41,7 +42,11 @@ type Order = LeaveOut & {
   destination: { name: string } | { listId: string };
   at: Date;
 };
-export type PeopleBuild = Order & { rules: RuleGroup; peopleCount: number };
+export type PeopleBuild = Order & {
+  rules: RuleGroup;
+  peopleCount: number;
+  companyLimit?: number | null;
+};
 export type CompanyBuild = Order & { query: CompanyQuery; companyCount: number };
 export type NewListBuild = PeopleBuild | CompanyBuild;
 
@@ -52,7 +57,14 @@ type Plan = {
   texts: readonly string[];
   values: Pick<
     typeof listBuilds.$inferInsert,
-    'kind' | 'priceMicros' | 'query' | 'requestedCount' | 'rules' | 'sources'
+    | 'companyLimit'
+    | 'companyPriceMicros'
+    | 'kind'
+    | 'priceMicros'
+    | 'query'
+    | 'requestedCount'
+    | 'rules'
+    | 'sources'
   >;
 };
 
@@ -65,19 +77,28 @@ function planBuild(request: NewListBuild): Plan {
       fields: companyFields,
       texts: companyTextColumns,
       values: {
-        ...{ kind: 'companies', query, requestedCount, priceMicros: companyPriceMicros },
+        ...{ kind: 'companies', query, requestedCount, priceMicros: findCompanyPrice(query) },
         sources: createSources(query, requestedCount),
       },
     };
   }
-  const { rules, peopleCount: requestedCount } = request;
+  const { rules, companyLimit = null, peopleCount: requestedCount } = request;
   return {
     source: 'people_search',
     rules,
     fields: peopleFields,
     texts: [],
-    values: { kind: 'people', rules, requestedCount, priceMicros: personPriceMicros },
+    values: {
+      ...{ kind: 'people', rules, requestedCount, priceMicros: personPriceMicros },
+      companyLimit,
+      companyPriceMicros: companyLimit === null ? 0 : toolCompanyPriceMicros,
+    },
   };
+}
+
+function priceBuild({ values }: Plan) {
+  const { companyLimit, companyPriceMicros, priceMicros, requestedCount } = values;
+  return requestedCount * priceMicros + (companyLimit ?? 0) * (companyPriceMicros ?? 0);
 }
 
 export type StartBuildResult =
@@ -177,7 +198,7 @@ export function startListBuild(
     const { workspaceId, requestId, leaveOutKnown, leaveOutDoNotContact } = request;
     const plan = planBuild(request);
     const month = usageMonth(request.at);
-    const micros = plan.values.requestedCount * plan.values.priceMicros;
+    const micros = priceBuild(plan);
     if (!(await reserveSearchCredits(transaction, { workspaceId, month, micros }))) {
       const leftMicros = await readLeftMicros(transaction, { workspaceId, month });
       return { status: 'not_enough_credits', leftMicros };

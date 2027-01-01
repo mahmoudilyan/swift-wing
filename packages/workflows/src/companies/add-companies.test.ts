@@ -50,6 +50,7 @@ const gulfStores: CompanyQuery = {
   includeUnknownCountry: true,
   seenWithinDays: 180,
   contact: 'any',
+  needsProducts: false,
 };
 const gulfNames = new Set([
   'Saudi Arabia',
@@ -241,6 +242,22 @@ test('leaves out stores with a tool that is not wanted or without the contact', 
   for (const domain of domains) {
     expect(storesByDomain.get(domain)?.technologies).not.toContain('tabby');
     expect(storesByDomain.get(domain)?.phone).not.toBeNull();
+  }
+  expect(progress?.companies?.unfitCount).toBeGreaterThan(0);
+});
+
+test('leaves out WooCommerce websites that sell next to nothing, at no cost', async () => {
+  const started = await start({
+    companyCount: 5,
+    query: { technologies: ['woocommerce'], countries: [], needsProducts: true },
+  });
+
+  await run(openSource(), started);
+
+  const { domains, progress } = await readState(started);
+  expect(domains).toHaveLength(5);
+  for (const domain of domains) {
+    expect(storesByDomain.get(domain)?.productCount).toBeGreaterThanOrEqual(5);
   }
   expect(progress?.companies?.unfitCount).toBeGreaterThan(0);
 });

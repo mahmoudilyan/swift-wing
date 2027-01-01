@@ -15,6 +15,7 @@ function match(matchCount: number, shown: number, change: Partial<Match> = {}): 
     matchCount,
     isExact: true,
     totalCount: null,
+    companyCount: null,
     people: Array.from({ length: shown }, () => person),
     advice: null,
     ...change,
@@ -31,8 +32,25 @@ test.each<[Match, 'people' | 'leads', string]>([
   [match(188, 10, { totalCount: 2826 }), 'leads', 'of 2,826 leads match. The first 10 are below.'],
   [match(1, 1, { totalCount: 1 }), 'leads', 'of 1 lead matches.'],
   [match(0, 0, { totalCount: 2826 }), 'leads', 'leads match'],
+  [
+    match(115, 14, { companyCount: 115 }),
+    'people',
+    'companies match. 14 people at the first one are below.',
+  ],
+  [
+    match(2, 1, { companyCount: 2 }),
+    'people',
+    'companies match. One person at the first one is below.',
+  ],
+  [match(1, 0, { companyCount: 1 }), 'people', 'company matches.'],
 ])('says how many match, and how many are shown: %#', (found, source, words) => {
   expect(describeWords(found, source)).toBe(words);
+});
+
+test('counts companies when people are found through them', () => {
+  const through = match(115, 14, { companyCount: 115 });
+
+  expect(describeSettledMatch(through, null, 'people')).toBe('115 companies match');
 });
 
 test('says when a count is not exact', () => {

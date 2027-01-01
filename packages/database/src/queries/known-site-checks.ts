@@ -3,7 +3,7 @@ import { and, eq, gt, isNotNull, ne, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { siteChecks } from '../schema/index.ts';
 
-const currentReading = 2;
+const currentReading = 3;
 const hourMs = 60 * 60 * 1000;
 const readLastsMs = 7 * 24 * hourMs;
 const blockedLastsMs = 24 * hourMs;
@@ -33,10 +33,10 @@ export async function findKnownSiteCheck(
     return undefined;
   }
   const { checkedAt, countryHint, emails, instagram, phones, state, whatsapp } = found;
-  const { commercialRegistration, snapchat, tiktok } = found;
+  const { commercialRegistration, productCount, snapchat, tiktok } = found;
   return {
     ...{ checkedAt, countryHint, emails, instagram, phones, state, whatsapp },
-    ...{ commercialRegistration, snapchat, tiktok },
+    ...{ commercialRegistration, productCount, snapchat, tiktok },
     technologies: found.technologies ?? [],
     missingTechnologies: found.missingTechnologies ?? [],
   };
@@ -50,7 +50,7 @@ export async function keepSiteCheck(
     ...{ checkedAt: check.checkedAt, state: check.state },
     ...{ countryHint: check.countryHint, whatsapp: check.whatsapp, instagram: check.instagram },
     ...{ tiktok: check.tiktok, snapchat: check.snapchat, reading: currentReading },
-    commercialRegistration: check.commercialRegistration,
+    ...{ commercialRegistration: check.commercialRegistration, productCount: check.productCount },
     ...{ emails: [...check.emails], phones: [...check.phones] },
     technologies: [...check.technologies],
     missingTechnologies: [...(check.missingTechnologies ?? [])],

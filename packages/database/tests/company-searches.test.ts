@@ -25,6 +25,7 @@ const company = {
   technologies: ['salla'],
   hasEmail: true,
   hasPhone: false,
+  hasFewProducts: false,
 };
 const counts = { matchCount: 2345, unknownCountryCount: 6700, isExact: true };
 
@@ -37,6 +38,7 @@ function describeQuery(change: Partial<CompanyQuery> = {}): CompanyQuery {
     includeUnknownCountry: true,
     seenWithinDays: 180,
     contact: 'any',
+    needsProducts: false,
     ...change,
   };
 }

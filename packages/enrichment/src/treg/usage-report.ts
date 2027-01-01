@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { isLookupEndpointId, readListPriceMicros } from '../provider-catalog.ts';
+import { toolCompanyCostMicros } from '../tool-query.ts';
+import { toolCompaniesId } from './tool-companies.ts';
 
 export type SpendReport = {
   microsByWorkspace: ReadonlyMap<string, number>;
@@ -101,11 +103,15 @@ export function findSpendDifferences(
     );
 }
 
+const searchPrices = new Map<string, number>([[toolCompaniesId, toolCompanyCostMicros]]);
+
 export function findPriceProblems(
   endpointId: string,
   reading: Extract<PriceReading, { kind: 'price' }>,
 ): PriceProblem[] {
-  const expected = isLookupEndpointId(endpointId) ? readListPriceMicros(endpointId) : 0;
+  const expected = isLookupEndpointId(endpointId)
+    ? readListPriceMicros(endpointId)
+    : (searchPrices.get(endpointId) ?? 0);
   const problems: PriceProblem[] = [];
   if (reading.priceMicros !== expected) {
     problems.push('price_changed');
