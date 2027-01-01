@@ -4,16 +4,17 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import { leads, sheetRows, sheets } from '../schema/index.ts';
 import { listPhonesOfPeople } from './blocked-phones.ts';
-import { addPhonesOfEntries, addToDoNotContact } from './do-not-contact.ts';
+import { blockKnownPeople } from './blocked-people.ts';
+import { addToDoNotContact } from './do-not-contact.ts';
 import {
   listOptedOutRows,
   listVerifiedEmails,
   markCheckedLeads,
   saveEmailChecks,
 } from './email-checks.ts';
+import { phoneAddedAt } from './found-contacts.ts';
 import { isOneOf } from './id-lists.ts';
 import { rememberCheckedEmails, rememberPhones } from './index-contacts.ts';
-import { readInternationalPhone } from './international-phone.ts';
 import { listColumns, readFieldKeys } from './list-columns.ts';
 import type { FieldKeys } from './list-columns.ts';
 import { resolvePeople } from './people.ts';
@@ -53,9 +54,7 @@ async function listIndexedRows(transaction: Transaction, { workspaceId, rowIds }
       sheetId: sheetRows.sheetId,
       values: sheetRows.values,
       origins: sheetRows.origins,
-      addedAt: sql`extract(epoch from uuid_extract_timestamp(${sheetRows.leadId})) * 1000`.mapWith(
-        Number,
-      ),
+      phoneAddedAt,
     })
     .from(sheetRows)
     .innerJoin(sheets, eq(sheets.id, sheetRows.sheetId))
@@ -71,13 +70,13 @@ async function listIndexedRows(transaction: Transaction, { workspaceId, rowIds }
   for (const sheetId of new Set(rows.map((row) => row.sheetId))) {
     keysBySheet.set(sheetId, readFieldKeys(await listColumns(transaction, sheetId)));
   }
-  return rows.map(({ id, sheetId, values, origins, addedAt }) => {
+  return rows.map(({ id, sheetId, values, origins, ...row }) => {
     const fieldKeys: FieldKeys = keysBySheet.get(sheetId) ?? new Map<LeadField, number>();
     const lead = readLeadValues(values, fieldKeys);
     return {
+      ...row,
       rowId: id,
       sheetId,
-      addedAt,
       phoneKey: fieldKeys.get('phone'),
       lead,
       origins: readLeadOrigins(origins, lead, fieldKeys),
@@ -193,13 +192,6 @@ async function blockOptedOut(transaction: Transaction, request: BlockRequest) {
   }
 }
 
-function addPhonesOfBlocked(transaction: Transaction, { workspaceId, rows }: BlockRequest) {
-  const reachable = rows.flatMap(({ keys, lead: { phone, country } }) =>
-    phone === null ? [] : [{ keys, phone: readInternationalPhone(phone, country) }],
-  );
-  return addPhonesOfEntries(transaction, { workspaceId, leads: reachable });
-}
-
 export async function indexRows(transaction: Transaction, request: RowsRequest): Promise<void> {
   const { workspaceId, rowIds } = request;
   const read = await listIndexedRows(transaction, request);
@@ -229,5 +221,5 @@ export async function indexRows(transaction: Transaction, request: RowsRequest):
   );
   await markCheckedLeads(transaction, { workspaceId, emails: checkedEmails });
   await blockOptedOut(transaction, { workspaceId, rows, people });
-  await addPhonesOfBlocked(transaction, { workspaceId, rows, people });
+  await blockKnownPeople(transaction, { workspaceId, rows, people });
 }

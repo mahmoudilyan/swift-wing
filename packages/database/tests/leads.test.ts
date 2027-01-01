@@ -231,6 +231,7 @@ test('streams every selected lead once, in list order', async () => {
         origins: sql`'{}'::jsonb`.as('origins'),
         hasFoundContacts: sql`false`.as('has_found_contacts'),
         deletedAgreementOn: sql`null::date`.as('deleted_agreement_on'),
+        phoneTypedAt: sql`null::timestamptz`.as('phone_typed_at'),
         createdAt: sql`now()`.as('created_at'),
         updatedAt: sql`now()`.as('updated_at'),
         deletedAt: sql`null::timestamptz`.as('deleted_at'),

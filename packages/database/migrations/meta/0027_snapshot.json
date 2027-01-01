@@ -1,5 +1,5 @@
 {
-  "id": "6ff70f23-9664-4d0c-9130-ecf44347a46a",
+  "id": "59c343bb-7ceb-45f5-a276-306cb050d69a",
   "prevId": "45976da4-12bf-4b75-9399-5a735c5907b5",
   "version": "7",
   "dialect": "postgresql",
@@ -8297,6 +8297,12 @@
         "deleted_agreement_on": {
           "name": "deleted_agreement_on",
           "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "phone_typed_at": {
+          "name": "phone_typed_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

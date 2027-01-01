@@ -6,24 +6,32 @@ import { readInternationalPhone } from './international-phone.ts';
 export type FoundContactKind = (typeof foundContactKind.enumValues)[number];
 export type Contact = { kind: FoundContactKind; value: string; country?: string | null };
 
+const digitMask = 0xf;
+const unseen = /[\s\u0085\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f]+/g;
+
+function toPlainDigits(text: string) {
+  return text.replaceAll(/[٠-٩۰-۹]/g, (digit) => String((digit.codePointAt(0) ?? 0) & digitMask));
+}
+
 const contactReaders: Record<FoundContactKind, (text: string) => string> = {
   email: (text) => toGoogleEmail(text) ?? text,
-  phone: (text) => text.replaceAll(/\D/g, '').replace(/^00/, ''),
+  phone: (text) => toPlainDigits(text).replaceAll(/\D/g, '').replace(/^00/, ''),
   name: (text) => text,
 };
 
 function foldContact(kind: FoundContactKind, value: string) {
-  const text = value
-    .normalize('NFC')
-    .replaceAll(/[\s\u0085]+/g, '')
-    .toLowerCase();
-  return contactReaders[kind](text);
+  return contactReaders[kind](value.normalize('NFC').replaceAll(unseen, '').toLowerCase());
 }
 
-export function hashContact(workspaceId: string, kind: FoundContactKind, value: string) {
-  return createHash('sha256')
-    .update(`${workspaceId} ${kind} ${foldContact(kind, value)}`, 'utf8')
-    .digest('hex');
+export function hashContact(
+  workspaceId: string,
+  kind: FoundContactKind,
+  value: string,
+): string | undefined {
+  const text = foldContact(kind, value);
+  return text === ''
+    ? undefined
+    : createHash('sha256').update(`${workspaceId} ${kind} ${text}`, 'utf8').digest('hex');
 }
 
 function listSpellings({ kind, value, country }: Contact) {
@@ -32,10 +40,11 @@ function listSpellings({ kind, value, country }: Contact) {
 }
 
 export function hashSpellings(workspaceId: string, contact: Contact): string[] {
-  const { kind, value } = contact;
-  return isBlank(value) || foldContact(kind, value) === ''
-    ? []
-    : listSpellings(contact).map((spelling) => hashContact(workspaceId, kind, spelling));
+  const spellings = isBlank(contact.value) ? [] : listSpellings(contact);
+  const hashes = spellings.flatMap(
+    (spelling) => hashContact(workspaceId, contact.kind, spelling) ?? [],
+  );
+  return [...new Set(hashes)];
 }
 
 export function isSameContact(left: Contact, right: Contact) {

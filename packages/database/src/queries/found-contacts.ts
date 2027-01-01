@@ -13,6 +13,11 @@ export type FoundContact = Contact & { source: string; foundAt?: Date | null | u
 export type KnownContact = { source: string; foundAt: Date | null };
 
 const batchSize = 5000;
+
+export const phoneAddedAt = sql`floor(extract(epoch from
+  greatest(uuid_extract_timestamp(${sheetRows.leadId}), ${sheetRows.phoneTypedAt})
+) * 1000)`.mapWith(Number);
+
 const contactKinds: Partial<Record<ColumnField, FoundContactKind>> = {
   name: 'name',
   founder_name: 'name',
@@ -51,13 +56,18 @@ export async function markFoundContacts(
   }
 }
 
-async function findByHash(
+export function wasFoundBefore({ foundAt }: KnownContact, phoneAddedAt: number) {
+  return foundAt === null || foundAt.getTime() < phoneAddedAt;
+}
+
+export async function findByHash(
   database: Pick<Database, 'select'>,
   workspaceId: string,
   hashes: readonly { kind: FoundContactKind; hash: string }[],
 ) {
   const known = new Map<string, KnownContact>();
-  for (const { items } of splitIntoBatches(hashes, batchSize)) {
+  const wanted = [...new Map(hashes.map((one) => [one.hash, one])).values()];
+  for (const { items } of splitIntoBatches(wanted, batchSize)) {
     const kinds = items.map(({ kind }) => kind);
     const texts = items.map(({ hash }) => hash);
     const found = await database
@@ -169,7 +179,7 @@ export async function forgetFoundContact(
   workspaceId: string,
   emails: readonly string[],
 ): Promise<void> {
-  const hashes = emails.map((email) => hashContact(workspaceId, 'email', email));
+  const hashes = emails.flatMap((email) => hashContact(workspaceId, 'email', email) ?? []);
   const { rowCount } = await transaction
     .delete(foundContacts)
     .where(

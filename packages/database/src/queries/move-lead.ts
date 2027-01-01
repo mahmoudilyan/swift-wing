@@ -1,8 +1,9 @@
 import { maximumListLeads, readLeadField } from '@swift-wing/shared';
 import type { ColumnField, LeadField } from '@swift-wing/shared';
 import { and, eq, isNull, max, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Transaction } from '../create-database.ts';
-import { enrichedCells, sheetRows } from '../schema/index.ts';
+import { enrichedCells, liveListLeads, sheetRows } from '../schema/index.ts';
 import { countRows } from './append-rows.ts';
 import { recordEvents } from './events.ts';
 import type { EventCause } from './events.ts';
@@ -21,9 +22,19 @@ export type AddLeadResult = 'added' | 'already_there' | 'list_deleted' | 'live_l
 export type RemoveLeadResult = 'taken_out' | 'already_gone' | 'list_deleted' | 'live_list';
 
 async function readSource(transaction: Transaction, { sheetId, rowId }: LeadMove) {
+  const savedFrom = alias(sheetRows, 'saved_from');
   const [row] = await transaction
-    .select({ leadId: sheetRows.leadId, values: sheetRows.values, origins: sheetRows.origins })
+    .select({
+      leadId: sheetRows.leadId,
+      values: sheetRows.values,
+      origins: sheetRows.origins,
+      phoneTypedAt: sql`coalesce(${savedFrom.phoneTypedAt}, ${sheetRows.phoneTypedAt})`.mapWith(
+        sheetRows.phoneTypedAt,
+      ),
+    })
     .from(sheetRows)
+    .leftJoin(liveListLeads, eq(liveListLeads.rowId, sheetRows.id))
+    .leftJoin(savedFrom, eq(savedFrom.id, liveListLeads.sourceRowId))
     .where(and(eq(sheetRows.sheetId, sheetId), eq(sheetRows.id, rowId)));
   return row;
 }
@@ -91,7 +102,15 @@ async function mapValues(
 async function insertCopy(
   transaction: Transaction,
   targetSheetId: string,
-  { leadId, mapped }: { leadId: string; mapped: Awaited<ReturnType<typeof mapValues>> },
+  {
+    leadId,
+    phoneTypedAt,
+    mapped,
+  }: {
+    leadId: string;
+    phoneTypedAt: Date | null;
+    mapped: Awaited<ReturnType<typeof mapValues>>;
+  },
 ) {
   const [last] = await transaction
     .select({ position: max(sheetRows.position) })
@@ -102,6 +121,7 @@ async function insertCopy(
     .values({
       sheetId: targetSheetId,
       leadId,
+      phoneTypedAt,
       position: (last?.position ?? 0) + 1,
       values: Object.fromEntries(mapped.map(({ column, value }) => [String(column.key), value])),
       origins: Object.fromEntries(
@@ -158,7 +178,8 @@ export async function addLeadToList(
     return 'list_full';
   }
   const mapped = await mapValues(transaction, move, source);
-  const rowId = await insertCopy(transaction, targetSheetId, { leadId: source.leadId, mapped });
+  const { leadId, phoneTypedAt } = source;
+  const rowId = await insertCopy(transaction, targetSheetId, { leadId, phoneTypedAt, mapped });
   await recordEvents(transaction, [
     {
       kind: 'lead_joined_list',

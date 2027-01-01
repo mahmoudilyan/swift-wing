@@ -11,7 +11,6 @@ import {
   notInArray,
   sql,
 } from 'drizzle-orm';
-import type { SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   attemptOutcome,
@@ -25,7 +24,9 @@ import {
   sheets,
 } from '../schema/index.ts';
 import { chooseTypedOrigins, withOrigin } from './cell-origins.ts';
+import type { TypedOrigins } from './cell-origins.ts';
 import { rememberAnswer, rememberAttempt } from './found-answers.ts';
+import { phoneAddedAt } from './found-contacts.ts';
 import { finishedStatuses } from './run-status.ts';
 import { recordCellEvent } from './run-records.ts';
 
@@ -186,7 +187,7 @@ async function lockRow(transaction: Transaction, rowId: string) {
 async function writeValue(
   transaction: Transaction,
   rowId: string,
-  { key, value, origins }: { key: number; value: string | null; origins: SQL },
+  { key, value, origins, isNewPhone = false }: TypedOrigins & { key: number; value: string | null },
 ) {
   const name = sql`${String(key)}::text`;
   const values =
@@ -195,7 +196,10 @@ async function writeValue(
       : sql`${sheetRows.values} || jsonb_build_object(${name}, ${value}::text)`;
   await transaction
     .update(sheetRows)
-    .set({ values, origins, updatedAt: sql`clock_timestamp()` })
+    .set({
+      ...{ values, origins, updatedAt: sql`clock_timestamp()` },
+      ...(isNewPhone ? { phoneTypedAt: sql`clock_timestamp()` } : {}),
+    })
     .where(
       and(
         eq(sheetRows.id, rowId),
@@ -328,6 +332,8 @@ async function findEditedColumn(
       kind: sheetColumns.kind,
       field: sheetColumns.field,
       values: sheetRows.values,
+      origins: sheetRows.origins,
+      phoneAddedAt,
     })
     .from(sheetRows)
     .innerJoin(sheets, eq(sheets.id, sheetRows.sheetId))
@@ -370,10 +376,8 @@ export function editCell(database: Database, edit: CellEdit): Promise<boolean> {
       return false;
     }
     const { workspaceId, rowId, value } = edit;
-    const { sheetId, values } = column;
-    const cell = { workspaceId, sheetId, column, values, value };
-    const origins = await chooseTypedOrigins(transaction, cell);
-    await writeValue(transaction, rowId, { key: column.key, value, origins });
+    const typed = await chooseTypedOrigins(transaction, { ...column, workspaceId, column, value });
+    await writeValue(transaction, rowId, { ...typed, key: column.key, value });
     if (column.kind === 'waterfall') {
       await markEdited(transaction, edit, column.sheetId);
     }

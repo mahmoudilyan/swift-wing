@@ -79,6 +79,7 @@ test.each([
   ['name', 'Jose\u0301 A\u0301lvarez'],
   ['name', 'İLKER ŞAHİN'],
   ['name', 'ΟΔΥΣΣΕΥΣ'],
+  ['name', '\u200fمحمد\u200b العلي\u202c\u2066\u061c\u00ad'],
   ['name', 'Straße\u2007\u202f\ufeff\u3000\u0085\u2028 7'],
   ['email', ' Ada@Acme.COM '],
   ['email', '\u00a0ada@acme.com\ufeff'],
@@ -91,6 +92,9 @@ test.each([
   ['phone', '+966 (50) 000-0101'],
   ['phone', '00966500000101'],
   ['phone', '966500000101'],
+  ['phone', '٠٥٠٠٠٠٠١٠١'],
+  ['phone', '+۹۶۶ ۵۰ ۰۰۰ ۰۱۰۱'],
+  ['phone', '\u200e+966 50 000 0101\u200f'],
 ] as const)('Postgres and the program make the same hash of a %s', async (kind, value) => {
   const workspaceId = await createWorkspace(database);
   const hash = hashContact(workspaceId, kind, value);
@@ -110,6 +114,9 @@ test.each<[Contact['kind'], string, string]>([
   ['email', 'ada@gmail.com', 'A.D.A+shop@gmail.com'],
   ['name', 'José Álvarez', 'jose\u0301  a\u0301lvarez'],
   ['name', 'محمد العلي', 'محمد\u00a0العلي'],
+  ['name', 'محمد العلي', '\u200fمحمد العلي'],
+  ['name', 'Sara Ali', 'Sara\u200b Ali'],
+  ['email', 'ada@acme.com', '\u200eada@acme.com'],
   ['phone', '+966500000101', '00966500000101'],
   ['phone', '00966500000101', '+966 50 000 0101'],
   ['phone', '966500000101', '+966500000101'],
@@ -444,9 +451,12 @@ test('old phones in any spelling reach every lead that has them', async () => {
     .update(sheetRows)
     .set({ origins: { 2: 'dialer' } })
     .where(eq(sheetRows.sheetId, old.sheetId));
-  await mark(workspaceId, {
-    ...{ kind: 'phone', value: '+966500000102', source: 'store_catalog', foundAt: null },
-  });
+  const before = { kind: 'phone', foundAt: null } as const;
+  await mark(
+    workspaceId,
+    { ...before, value: '+966500000102', source: 'store_catalog' },
+    { ...before, value: '0500000101', source: 'dialer' },
+  );
   await own.edit(1, { name: 'Bob', phone: '050 000 0102', country: 'Saudi Arabia' });
 
   let rounds = 0;

@@ -90,6 +90,7 @@ export const sheetRows = pgTable(
     origins: jsonb().$type<Record<string, string>>().notNull().default({}),
     hasFoundContacts: boolean().notNull().default(false),
     deletedAgreementOn: date(),
+    phoneTypedAt: instant(),
     createdAt: now(),
     updatedAt: now(),
     deletedAt: instant(),

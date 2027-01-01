@@ -233,7 +233,10 @@ const neverAdded: readonly (SignalHoldReason | null)[] = [
 ];
 
 function isConfirmed({ facts, source }: NewHit) {
-  return source === 'form' || (facts.kind === 'meeting' && facts.change === 'booked');
+  return (
+    (facts.kind === 'form_sent' && source === 'form') ||
+    (facts.kind === 'meeting' && facts.change === 'booked')
+  );
 }
 
 async function placeLead(

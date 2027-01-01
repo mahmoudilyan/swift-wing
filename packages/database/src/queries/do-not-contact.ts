@@ -203,6 +203,15 @@ export async function addPhonesOfEntries(
   await saveBlockedPhones(transaction, workspaceId, phones);
 }
 
+export function listStrongKeys(database: Pick<Database, 'select'>, personIds: readonly string[]) {
+  return database
+    .select({ personId: personKeys.personId, kind: personKeys.kind, key: personKeys.key })
+    .from(personKeys)
+    .where(
+      and(isOneOf(personKeys.personId, personIds), inArray(personKeys.kind, [...strongKeyKinds])),
+    );
+}
+
 async function readKnownPeople(database: Database, rowIds: readonly string[]) {
   const [indexed, live] = await Promise.all([
     database
@@ -217,12 +226,7 @@ async function readKnownPeople(database: Database, rowIds: readonly string[]) {
   const people = [...indexed, ...live];
   const everyone = people.map(({ personId }) => personId);
   const [keys, phones] = await Promise.all([
-    database
-      .select({ personId: personKeys.personId, kind: personKeys.kind, key: personKeys.key })
-      .from(personKeys)
-      .where(
-        and(isOneOf(personKeys.personId, everyone), inArray(personKeys.kind, [...strongKeyKinds])),
-      ),
+    listStrongKeys(database, everyone),
     listPhonesOfPeople(database, everyone),
   ]);
   return (rowId: string) => {

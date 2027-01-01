@@ -8,6 +8,7 @@ import {
   addToDoNotContact,
   countDoNotContact,
   isDoNotContact,
+  readAudienceLeads,
   readOptOutMark,
   requestOptOuts,
   saveAttemptOutcome,
@@ -28,7 +29,7 @@ import { openTestDatabase } from './open-test-database.ts';
 import { indexAll } from './read-by-field.ts';
 
 const database = await openTestDatabase();
-const fields = ['name', 'company', 'work_email', 'phone', 'country'] as const;
+const fields = ['name', 'company', 'work_email', 'phone', 'country', 'linkedin_url'] as const;
 const phone = '+966500000101';
 const ada = { name: 'Ada', company: 'Acme', work_email: 'ada@acme.com', phone };
 const bob = { name: 'Bob', company: 'Acme', work_email: 'bob@acme.com', phone };
@@ -92,6 +93,68 @@ test('the phones of a person in other lists are stored too', async () => {
   await block(...rowIds);
 
   expect(await listPhones(workspaceId)).toEqual(['+4930123456', phone]);
+});
+
+test('blocking a lead before its list is indexed stores the phones of the person too', async () => {
+  const workspaceId = await createWorkspace(database);
+  await addList(workspaceId, [
+    { name: 'Ada', company: 'Acme', work_email: ada.work_email, phone },
+    { name: 'Cleo', company: 'Acme', phone: '+4930123456' },
+    { ...bob, phone: '+4930123457' },
+  ]);
+  const { rowIds, sheetId } = await createLeadList(database, {
+    workspaceId,
+    fields,
+    leads: [{ work_email: ada.work_email }, { name: 'Cleo', company: 'Acme' }],
+  });
+  expect(await addLeadsToDoNotContact(database, { workspaceId, sheetId, rowIds })).toBe(2);
+
+  await indexAll(database);
+
+  expect(await listPhones(workspaceId)).toEqual(['+4930123456', phone]);
+  expect(await isListed(workspaceId, bob)).toBe(false);
+});
+
+test.each(['before', 'after'])(
+  'leads that are joined later are one blocked person, blocked %s that',
+  async (when) => {
+    const workspaceId = await createWorkspace(database);
+    const linkedin = 'https://linkedin.com/in/ada';
+    const first = await addList(workspaceId, [{ name: 'Ada Lane', work_email: ada.work_email }]);
+    const block = () => first.block(...first.rowIds);
+    if (when === 'before') {
+      await block();
+    }
+    await addList(workspaceId, [{ work_email: ada.work_email, linkedin_url: linkedin }]);
+    const last = await addList(workspaceId, [{ linkedin_url: linkedin, phone }, bob]);
+    if (when === 'after') {
+      await block();
+    }
+    await indexAll(database);
+
+    expect(await listPhones(workspaceId)).toEqual([phone]);
+    expect(await countDoNotContact(database, workspaceId)).toBe(1);
+    const { leads } = await readAudienceLeads(database, {
+      ...{ workspaceId, sheetId: last.sheetId, after: null, limit: 10, findsOwnDetails: false },
+    });
+    expect(leads.map(({ isOptedOut }) => isOptedOut)).toEqual([true, false]);
+  },
+);
+
+test('a namesake with another email stays blocked by name, and keeps that to one lead', async () => {
+  const workspaceId = await createWorkspace(database);
+  const names = { name: 'Ada', company: 'Acme' };
+  const first = await addList(workspaceId, [names]);
+  await first.block(...first.rowIds);
+
+  await addList(workspaceId, [{ ...names, work_email: 'ada.one@acme.com', phone }]);
+  await addList(workspaceId, [{ ...names, work_email: 'ada.two@acme.com' }]);
+
+  expect(await listPhones(workspaceId)).toEqual([phone]);
+  for (const email of ['ada.one@acme.com', 'ada.two@acme.com']) {
+    expect(await isListed(workspaceId, { ...names, work_email: email })).toBe(true);
+    expect(await isListed(workspaceId, { work_email: email })).toBe(false);
+  }
 });
 
 async function openRunOfAda() {

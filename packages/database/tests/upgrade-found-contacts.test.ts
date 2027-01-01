@@ -207,3 +207,53 @@ test('an entry on do not contact gets the phone of its lead after the upgrade', 
   const { rows } = await client.query('select phone from do_not_contact_phones');
   expect(rows).toEqual([{ phone: '+966500000101' }]);
 });
+
+test('a phone in national spelling is known after the upgrade, also from a deleted list', async () => {
+  const server = await openServer(beforeFoundContacts);
+  const { addList, addLookup, addRow, client, readSource, workspaceId } = server;
+  const deletedId = await addList(workspaceId);
+  const deleted = await addRow(deletedId, { phone: '0500000101', country: 'SA' });
+  const arabic = await addRow(deletedId, { phone: '٠٥٠٠٠٠٠١٠٢', country: 'SA' });
+  await addRow(deletedId, { phone: 'call me' });
+  await client.query(`update sheet_rows set origins = '{"4": "store_catalog"}'`);
+  await client.query('update sheets set deleted_at = now() where id = $1', [deletedId]);
+  const liveId = await addList(workspaceId);
+  await addLookup(await addRow(liveId, { notes: 'Noor' }), phoneOf('0500000103'));
+  const own = await addRow(liveId, { phone: '050 000 0101', country: 'SA' });
+
+  await server.upgrade();
+  await server.indexAll();
+
+  expect(await server.readOrigins(deleted)).toEqual({ phone: 'store_catalog' });
+  expect(await server.readOrigins(arabic)).toEqual({ phone: 'store_catalog' });
+  expect(await readSource('phone', '0500000101', 'SA')).toBe('store_catalog');
+  expect(await readSource('phone', '0500000102', 'SA')).toBe('store_catalog');
+  expect(await readSource('phone', '0500000103', 'SA')).toBe('dialer');
+  expect(await readSource('phone', '0500000104', 'SA')).toBeUndefined();
+  expect(await server.readOrigins(own)).toEqual({ phone: 'store_catalog' });
+  expect(await server.database.$count(foundContacts)).toBe(4);
+});
+
+test('remembers what has a source in a column without a field', async () => {
+  const server = await openServer(beforeFoundContacts);
+  const { addList, addRow, client, readSource, workspaceId } = server;
+  const sheetId = await addList(workspaceId);
+  const setSource = async (notes: string, source: string | null) => {
+    const origins = source === null ? {} : { 5: source };
+    await client.query('update sheet_rows set origins = $2 where id = $1', [
+      await addRow(sheetId, { notes }),
+      JSON.stringify(origins),
+    ]);
+  };
+  await setSource('Omar@gmail.com', 'mailbox');
+  await setSource('Omar Said', 'namer');
+  await setSource('Sara Ali', 'people_search');
+  await setSource('Own Person', null);
+
+  await server.upgrade();
+
+  expect(await readSource('email', 'omar@gmail.com')).toBe('mailbox');
+  expect(await readSource('name', 'omar said')).toBe('namer');
+  expect(await readSource('name', 'Sara Ali')).toBeUndefined();
+  expect(await readSource('name', 'Own Person')).toBeUndefined();
+});

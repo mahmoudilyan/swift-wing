@@ -3,7 +3,7 @@ import type { SQL } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import { sheetRows } from '../schema/index.ts';
 import { isSameContact } from './contact-hash.ts';
-import { findContactKind, findFoundContacts } from './found-contacts.ts';
+import { findContactKind, findFoundContacts, wasFoundBefore } from './found-contacts.ts';
 import { listColumns } from './list-columns.ts';
 import type { ListColumn } from './list-columns.ts';
 
@@ -12,8 +12,12 @@ type TypedCell = {
   sheetId: string;
   column: Pick<ListColumn, 'field' | 'key'>;
   values: Readonly<Record<string, string>>;
+  origins: Readonly<Record<string, string>>;
+  phoneAddedAt: number;
   value: string | null;
 };
+
+export type TypedOrigins = { origins: SQL; isNewPhone?: boolean };
 
 const keyName = (key: number) => sql`${String(key)}::text`;
 
@@ -35,24 +39,51 @@ function keepForSameText(key: number, value: string | null) {
     then ${sheetRows.origins} else ${withoutOrigin(key)} end`;
 }
 
-async function readCountry(transaction: Transaction, { sheetId, values }: TypedCell) {
+async function readField(
+  transaction: Transaction,
+  { sheetId, values }: TypedCell,
+  field: 'country' | 'phone',
+) {
   const columns = await listColumns(transaction, sheetId);
-  const key = columns.find(({ field }) => field === 'country')?.key;
-  return key === undefined ? null : (values[key] ?? null);
+  const key = columns.find((column) => column.field === field)?.key;
+  const value = key === undefined ? undefined : values[key];
+  return key === undefined || value === undefined ? undefined : { key, value };
 }
 
-export async function chooseTypedOrigins(transaction: Transaction, cell: TypedCell): Promise<SQL> {
+async function addPhoneOrigin(transaction: Transaction, cell: TypedCell, kept: SQL) {
+  const phone = await readField(transaction, cell, 'phone');
+  if (phone === undefined || cell.origins[phone.key] !== undefined) {
+    return kept;
+  }
+  const contact = { kind: 'phone' as const, value: phone.value, country: cell.value };
+  const [known] = await findFoundContacts(transaction, cell.workspaceId, [contact]);
+  return known !== undefined && wasFoundBefore(known, cell.phoneAddedAt)
+    ? sql`(${kept}) || jsonb_build_object(${keyName(phone.key)}, ${known.source}::text)`
+    : kept;
+}
+
+export async function chooseTypedOrigins(
+  transaction: Transaction,
+  cell: TypedCell,
+): Promise<TypedOrigins> {
   const { workspaceId, column, values, value } = cell;
   const { field, key } = column;
   const kind = findContactKind(field);
   if (kind === undefined) {
-    return keepForSameText(key, value);
+    const kept = keepForSameText(key, value);
+    return {
+      origins: field === 'country' ? await addPhoneOrigin(transaction, cell, kept) : kept,
+    };
   }
-  const country = kind === 'phone' ? await readCountry(transaction, cell) : null;
-  const typed = { kind, value: value ?? '', country };
-  if (isSameContact({ kind, value: values[key] ?? '', country }, typed)) {
-    return sql`${sheetRows.origins}`;
+  const country =
+    kind === 'phone' ? (await readField(transaction, cell, 'country'))?.value : undefined;
+  const typed = { kind, value: value ?? '', country: country ?? null };
+  if (isSameContact({ ...typed, value: values[key] ?? '' }, typed)) {
+    return { origins: sql`${sheetRows.origins}` };
   }
   const [known] = await findFoundContacts(transaction, workspaceId, [typed]);
-  return known === undefined ? withoutOrigin(key) : withOrigin(key, known.source);
+  return {
+    origins: known === undefined ? withoutOrigin(key) : withOrigin(key, known.source),
+    isNewPhone: field === 'phone',
+  };
 }

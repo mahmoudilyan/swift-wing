@@ -80,6 +80,20 @@ test('an email from the script of the customer keeps its source', async () => {
   expect(await world.importAgain()).toEqual([found, found]);
 });
 
+test('a page view after a form with a private address does not confirm the email of the script', async () => {
+  const world = await openFoundWorld();
+  await world.trackPages({}, 1);
+  const visitorId = randomUUID();
+  await world.visit(visitorId, [identify(email), sendForm('sara.private@gmail.com')]);
+  await world.viewPricing(visitorId, 1);
+
+  expect(await world.recordAt(inMinutes(40))).toMatchObject({ recorded: 1, errors: [] });
+
+  expect(await readOrigins(database, world.sheetId)).toEqual([found]);
+  expect(await readOrigins(database, world.foundId)).toEqual([found, found]);
+  expect(await world.importAgain()).toEqual([found, found]);
+});
+
 test('a form makes the email the own one of the customer, in every list', async () => {
   const world = await openFoundWorld();
   const { foundId, workspaceId } = world;

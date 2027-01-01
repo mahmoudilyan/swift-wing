@@ -1,17 +1,17 @@
-import { unknownOrigin } from '@swift-wing/shared';
 import type { DetailOrigins } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import { leadChanges, leads, sheetRows } from '../schema/index.ts';
+import { hashContact } from './contact-hash.ts';
 import type { Contact } from './contact-hash.ts';
-import { findFoundContacts, markFoundContacts } from './found-contacts.ts';
-import type { FoundContact, KnownContact } from './found-contacts.ts';
+import { findByHash, markFoundContacts, wasFoundBefore } from './found-contacts.ts';
+import type { FoundContact } from './found-contacts.ts';
 import { readInternationalPhone } from './international-phone.ts';
 import type { LeadTexts } from './read-lead-values.ts';
 
 export type IndexedLead = {
   rowId: string;
-  addedAt: number;
+  phoneAddedAt: number;
   phoneKey: number | undefined;
   lead: LeadTexts;
   origins: DetailOrigins;
@@ -42,38 +42,36 @@ async function findByPhone(
   workspaceId: string,
   phones: readonly WithPhone[],
 ) {
-  const asWritten = phones.map(({ contact }) => ({ ...contact, country: null }));
-  const inFull = phones.map(({ contact, international }) => ({
-    ...contact,
-    value: international ?? '',
-  }));
-  const found = await findFoundContacts(transaction, workspaceId, [...inFull, ...asWritten]);
-  return phones.map((phone, index) => ({
+  const hashPhone = (phone: string) => hashContact(workspaceId, 'phone', phone);
+  const hashed = phones.map((phone) => ({
     phone,
-    inFull: found[index],
-    asWritten: found[phones.length + index],
+    inFull: hashPhone(phone.international ?? ''),
+    asWritten: hashPhone(phone.contact.value),
+  }));
+  const known = await findByHash(
+    transaction,
+    workspaceId,
+    hashed.flatMap(({ inFull, asWritten }) =>
+      [inFull, asWritten].flatMap((hash) =>
+        hash === undefined ? [] : [{ kind: 'phone' as const, hash }],
+      ),
+    ),
+  );
+  return hashed.map(({ phone, inFull, asWritten }) => ({
+    phone,
+    inFull: known.get(inFull ?? ''),
+    asWritten: known.get(asWritten ?? ''),
   }));
 }
 
 type KnownPhone = Awaited<ReturnType<typeof findByPhone>>[number];
-
-function readFoundAt(source: string, asWritten: KnownContact | undefined) {
-  if (asWritten !== undefined) {
-    return asWritten.foundAt;
-  }
-  return source === unknownOrigin ? undefined : null;
-}
 
 function readMissing({ phone, inFull, asWritten }: KnownPhone): FoundContact[] {
   const source = phone.origins.phone;
   const isKnown = (phone.international === null ? asWritten : inFull) !== undefined;
   return source === undefined || isKnown
     ? []
-    : [{ ...phone.contact, source, foundAt: readFoundAt(source, asWritten) }];
-}
-
-function wasFoundBefore({ foundAt }: KnownContact, { addedAt }: IndexedLead) {
-  return foundAt === null || foundAt.getTime() < addedAt;
+    : [{ ...phone.contact, source, foundAt: asWritten?.foundAt }];
 }
 
 async function askForSamePhones(
@@ -137,7 +135,7 @@ export async function rememberPhones(
   const phones = missing.length > 0 ? await findByPhone(transaction, workspaceId, written) : first;
   const adopted = phones.flatMap(({ phone, inFull, asWritten }) => {
     const known = inFull ?? asWritten;
-    return phone.origins.phone === undefined && known && wasFoundBefore(known, phone)
+    return phone.origins.phone === undefined && known && wasFoundBefore(known, phone.phoneAddedAt)
       ? [{ ...phone, source: known.source }]
       : [];
   });

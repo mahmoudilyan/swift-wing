@@ -16,6 +16,7 @@ CREATE TABLE "found_contacts" (
 	CONSTRAINT "found_contacts_workspace_id_kind_value_hash_pk" PRIMARY KEY("workspace_id","kind","value_hash")
 );
 --> statement-breakpoint
+ALTER TABLE "sheet_rows" ADD COLUMN "phone_typed_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "do_not_contact_phones" ADD CONSTRAINT "do_not_contact_phones_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "found_contacts" ADD CONSTRAINT "found_contacts_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "do_not_contact_phones_workspace_id_entry_id_index" ON "do_not_contact_phones" USING btree ("workspace_id","entry_id");--> statement-breakpoint
@@ -25,7 +26,7 @@ DECLARE
   folded text := lower(
     regexp_replace(
       normalize("value", NFC),
-      '[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+', '', 'g'
+      '[\u0009-\u000d\u0020\u0085\u00a0\u00ad\u061c\u1680\u180e\u2000-\u200f\u2028-\u202f\u205f-\u2064\u2066-\u206f\u3000\ufeff]+', '', 'g'
     ) COLLATE "pg_unicode_fast"
   );
   mailbox text;
@@ -36,7 +37,11 @@ BEGIN
       folded := mailbox || substring(folded FROM '@[^@]*$');
     END IF;
   ELSIF "kind" = 'phone' THEN
+    folded := translate(folded, '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789');
     folded := regexp_replace(regexp_replace(folded, '[^0-9]', '', 'g'), '^00', '');
+  END IF;
+  IF folded = '' THEN
+    RETURN NULL;
   END IF;
   RETURN encode(sha256(convert_to("workspace_id"::text || ' ' || "kind" || ' ' || folded, 'UTF8')), 'hex');
 END;
@@ -70,7 +75,9 @@ FROM (
     CASE
       WHEN "sheet_columns"."field"::text IN ('name', 'founder_name') THEN 'name'
       WHEN "sheet_columns"."field"::text IN ('work_email', 'personal_email') THEN 'email'
-      ELSE 'phone'
+      WHEN "sheet_columns"."field" IS NOT NULL OR "old_columns"."is_whatsapp" THEN 'phone'
+      WHEN strpos("sheet_rows"."values" ->> "sheet_columns"."key"::text, '@') > 0 THEN 'email'
+      ELSE 'name'
     END AS "kind",
     "sheet_rows"."values" ->> "sheet_columns"."key"::text AS "value",
     coalesce(
@@ -84,9 +91,13 @@ FROM (
   FROM "sheet_rows"
   JOIN "sheets" ON "sheets"."id" = "sheet_rows"."sheet_id"
   JOIN "sheet_columns" ON "sheet_columns"."sheet_id" = "sheet_rows"."sheet_id"
-    AND (
-      "sheet_columns"."field"::text IN ('name', 'work_email', 'phone', 'founder_name', 'personal_email', 'whatsapp')
-      OR ("sheet_columns"."field" IS NULL AND "sheet_columns"."kind" = 'text' AND lower(btrim("sheet_columns"."name")) = 'whatsapp')
+  CROSS JOIN LATERAL (
+    SELECT "sheet_columns"."kind" = 'text' AND lower(btrim("sheet_columns"."name")) = 'whatsapp' AS "is_whatsapp"
+  ) AS "old_columns"
+  WHERE "sheet_columns"."field"::text IN ('name', 'work_email', 'phone', 'founder_name', 'personal_email', 'whatsapp')
+    OR (
+      "sheet_columns"."field" IS NULL
+      AND ("old_columns"."is_whatsapp" OR "sheet_rows"."origins" ->> "sheet_columns"."key"::text <> 'people_search')
     )
 ) AS "detail"
 WHERE lower(btrim("detail"."value")) NOT IN ('', '-', 'n/a', 'na', 'none', 'null');--> statement-breakpoint
@@ -111,7 +122,6 @@ FROM (
   ) AS "answer"
   WHERE "answer"."kind" IS NOT NULL
     AND lower(btrim("lookups"."value")) NOT IN ('', '-', 'n/a', 'na', 'none', 'null')
-    AND ("answer"."kind" <> 'phone' OR "lookups"."value" ~ '^\s*(\+|00)[0-9 ()./-]*$')
     AND EXISTS (
       SELECT 1 FROM "attempts"
       WHERE "attempts"."lookup_id" = "lookups"."id" AND "attempts"."outcome" = 'accepted'
@@ -119,16 +129,17 @@ FROM (
   UNION ALL
   SELECT 2, "workspace_id", "kind", "source", "value_hash"
   FROM "old_contacts"
-  WHERE "source" <> 'unknown' AND ("kind" <> 'phone' OR "is_international")
+  WHERE "source" <> 'unknown'
   UNION ALL
   SELECT 3, "workspace_id", 'email', 'unknown', "hash_found_contact"("workspace_id", 'email', "email")
   FROM "email_checks"
 ) AS "found"
+WHERE "value_hash" IS NOT NULL
 ORDER BY "workspace_id", "kind", "value_hash", "rank", "source";--> statement-breakpoint
 INSERT INTO "found_contacts" ("workspace_id", "kind", "value_hash", "source")
 SELECT DISTINCT "workspace_id", "kind"::"found_contact_kind", "value_hash", 'unknown'
 FROM "old_contacts"
-WHERE "source" = 'unknown' AND ("kind" <> 'phone' OR "is_international")
+WHERE "source" = 'unknown' AND "value_hash" IS NOT NULL
 ON CONFLICT DO NOTHING;--> statement-breakpoint
 ANALYZE "old_contacts";--> statement-breakpoint
 ANALYZE "found_contacts";--> statement-breakpoint
@@ -146,13 +157,16 @@ JOIN "found_contacts" ON "found_contacts"."workspace_id" = "old_contacts"."works
   AND "found_contacts"."kind" = "old_contacts"."kind"::"found_contact_kind"
   AND "found_contacts"."value_hash" = "old_contacts"."value_hash"
   AND "found_contacts"."found_at" IS NULL
+LEFT JOIN (
+  SELECT "workspace_id", "value_hash", min("added_at") AS "added_at"
+  FROM "old_contacts"
+  WHERE "kind" = 'name' AND "source" IS NOT NULL
+  GROUP BY "workspace_id", "value_hash"
+) AS "first" ON "old_contacts"."kind" = 'name'
+  AND "first"."workspace_id" = "old_contacts"."workspace_id"
+  AND "first"."value_hash" = "old_contacts"."value_hash"
 WHERE NOT "sheet_rows"."origins" ? "old_contacts"."key" AND NOT "old_contacts"."is_deleted"
-  AND ("old_contacts"."kind" <> 'name' OR EXISTS (
-    SELECT 1 FROM "old_contacts" AS "first"
-    WHERE "first"."workspace_id" = "old_contacts"."workspace_id" AND "first"."kind" = 'name'
-      AND "first"."value_hash" = "old_contacts"."value_hash" AND "first"."source" IS NOT NULL
-      AND "first"."added_at" <= "old_contacts"."added_at"
-  ))
+  AND ("old_contacts"."kind" <> 'name' OR "first"."added_at" <= "old_contacts"."added_at")
   AND ("old_contacts"."kind" <> 'phone' OR "old_contacts"."is_international")
 GROUP BY "old_contacts"."row_id";--> statement-breakpoint
 UPDATE "sheet_rows" SET "origins" = "sheet_rows"."origins" || "new_origins"."by_key"
