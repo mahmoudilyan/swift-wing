@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { RuleValues } from './rule-values.tsx';
 
+const findCompanies = vi.fn<(technologies: readonly string[]) => void>();
 const answer = vi.fn<(...request: Parameters<typeof fetch>) => Promise<Response>>();
 const tools = [
   { name: 'Clay', companyCount: 6012 },
@@ -26,6 +27,7 @@ function Field() {
       onChange={(values) => {
         setRule({ ...rule, values });
       }}
+      onFindCompanies={findCompanies}
       onProblem={() => undefined}
     />
   );
@@ -64,6 +66,7 @@ function wait(milliseconds: number) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  Element.prototype.scrollIntoView = () => undefined;
   vi.stubGlobal('fetch', answer);
   answer.mockImplementation(() =>
     Promise.resolve(Response.json({ value: { status: 'done', tools } })),
@@ -75,6 +78,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   answer.mockReset();
+  findCompanies.mockReset();
 });
 
 test('suggests tools with their companies, and asks once for quick typing', async () => {
@@ -131,4 +135,42 @@ test.each([
   press('ArrowDown');
   press('Enter');
   expect(chips()).toEqual(['Remove Our own tool']);
+});
+
+test('offers the stores on a platform that no tool is named after', async () => {
+  answer.mockImplementation(() =>
+    Promise.resolve(Response.json({ value: { status: 'done', tools: [] } })),
+  );
+  const { chips, input, options, press, type } = open();
+  type('storeep');
+  await wait(250);
+  expect(options()).toEqual(['Stores on StoreepIn Companies']);
+  expect(screen.getByRole('status').textContent).toBe('Stores on Storeep: under Companies');
+
+  press('ArrowDown');
+  press('Enter');
+  expect(findCompanies.mock.calls).toEqual([[['storeep']]]);
+  expect(chips()).toEqual([]);
+  expect(input).toHaveProperty('value', '');
+});
+
+test('names the tools first, and then the stores', async () => {
+  answer.mockImplementation(() =>
+    Promise.resolve(
+      Response.json({
+        value: { status: 'done', tools: [{ name: 'Shopify', companyCount: 90_000 }] },
+      }),
+    ),
+  );
+  const { chips, options, press, type } = open();
+  type('shopify');
+  await wait(250);
+  expect(options()).toEqual(['Shopify90,000 companies', 'Stores on ShopifyIn Companies']);
+  expect(screen.getByRole('status').textContent).toBe(
+    '1 tool found. Stores on Shopify: under Companies',
+  );
+
+  press('Enter');
+  expect(chips()).toEqual(['Remove Shopify']);
+  expect(findCompanies).not.toHaveBeenCalled();
 });

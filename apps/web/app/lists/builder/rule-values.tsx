@@ -1,9 +1,11 @@
 import { Combobox, useCombobox } from '@mantine/core';
-import type { Rule } from '@swift-wing/shared';
+import type { Rule, TechnologySlug } from '@swift-wing/shared';
 import { Chip, VisuallyHidden } from '@swift-wing/ui';
 import { useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent } from 'react';
 import { afterPress } from './after-press.ts';
+import { suggestOwnTools } from './own-tools.ts';
+import type { OwnTools } from './own-tools.ts';
 import { addValues, findChoice, labelValue, splitValues } from './rule-choices.ts';
 import type { RuleChoices } from './rule-choices.ts';
 import { SilentOption } from './silent-option.tsx';
@@ -22,6 +24,7 @@ type RuleValuesProps = {
   describedBy: string | undefined;
   isInvalid: boolean;
   onChange: (values: string[]) => void;
+  onFindCompanies: (technologies: readonly TechnologySlug[]) => void;
   onProblem: (problem: string | undefined) => void;
 };
 
@@ -29,7 +32,7 @@ type EntryProps = Omit<RuleValuesProps, 'hasToolSearch'> & {
   text: string;
   onType: (text: string) => void;
 };
-type OfferedChoice = { value: string; label: string; note?: string };
+type OfferedChoice = { value: string; label: string; note?: string; onChoose?: () => void };
 type ListEntryProps = EntryProps & { offered: readonly OfferedChoice[]; silence: string };
 
 function useEntry({ choices, onChange, onProblem, onType, rule, text }: EntryProps) {
@@ -134,7 +137,12 @@ function ListEntry({ offered, silence, ...props }: ListEntryProps) {
         option: classes['option'],
       }}
       onOptionSubmit={(value) => {
-        entry.add([value]);
+        const { onChoose } = offered.find((choice) => choice.value === value) ?? {};
+        if (onChoose === undefined) {
+          entry.add([value]);
+        } else {
+          onChoose();
+        }
         combobox.resetSelectedOption();
       }}
     >
@@ -198,33 +206,47 @@ const toolSilence = {
   looking: 'Looking for tools',
 } as const;
 
-function describeLookup({ phase, tools }: ToolLookup) {
+function describeTools({ phase, tools }: ToolLookup) {
   if (phase === 'idle') {
     return '';
   }
   return tools.length === 0 ? toolSilence[phase] : `${formatCount(tools.length, 'tool')} found`;
 }
 
+function describeLookup(lookup: ToolLookup, ownTools: readonly OwnTools[]) {
+  const found = describeTools(lookup);
+  const own = ownTools.map(({ label }) => `${label}: under Companies`);
+  return (lookup.tools.length === 0 && own.length > 0 ? own : [found, ...own]).join('. ');
+}
+
 function ToolEntry(props: EntryProps) {
-  const { rule, text } = props;
+  const { onFindCompanies, onType, rule, text } = props;
   const lookup = useToolChoices(text);
   const choices = lookup.tools.map(({ name }) => ({ value: name, label: name }));
   const chosen = new Set(rule.values.map((value) => value.toLowerCase()));
-  const offered = lookup.tools
+  const ownTools = suggestOwnTools(text);
+  const known = lookup.tools
     .filter(({ name }) => !chosen.has(name.toLowerCase()))
     .map(({ companyCount, name }) => ({
       ...{ value: name, label: name },
       note: companyCount === 1 ? '1 company' : `${formatNumber(companyCount)} companies`,
     }));
+  const own = ownTools.map(({ label, slugs }) => ({
+    ...{ value: label, label, note: 'In Companies' },
+    onChoose: () => {
+      onType('');
+      onFindCompanies(slugs);
+    },
+  }));
   return (
     <>
       <ListEntry
         {...props}
         choices={{ choices, allowsOthers: true }}
-        offered={offered}
+        offered={[...known, ...own]}
         silence={toolSilence[lookup.phase]}
       />
-      <VisuallyHidden role="status">{describeLookup(lookup)}</VisuallyHidden>
+      <VisuallyHidden role="status">{describeLookup(lookup, ownTools)}</VisuallyHidden>
     </>
   );
 }

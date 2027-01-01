@@ -1,4 +1,4 @@
-import type { ListBuilder } from '@swift-wing/shared';
+import type { ListBuilder, TechnologySlug } from '@swift-wing/shared';
 import { useCallback, useReducer, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { readSource, writeSource } from '../read-source.ts';
@@ -11,6 +11,7 @@ import { describeAdvice } from './describe-match.ts';
 import type { Advice, Match } from './describe-match.ts';
 import { findIncompleteRules } from './edit-rules.ts';
 import type { PeopleSource } from './edit-rules.ts';
+import { findOwnTools } from './own-tools.ts';
 import { useMatch } from './use-match.ts';
 import type { MatchState } from './use-match.ts';
 
@@ -64,7 +65,9 @@ function findGuilty(matchState: MatchState, advice: Advice | null) {
     : null;
 }
 
-export function useBuilder(builder: ListBuilder) {
+type FindCompanies = (technologies: readonly TechnologySlug[]) => void;
+
+export function useBuilder(builder: ListBuilder, onFindCompanies: FindCompanies) {
   const [parameters, setParameters] = useSearchParams();
   const [state, dispatch] = useReducer(changeBuilder, undefined, startBuilder);
   const [attempt, setAttempt] = useState(0);
@@ -90,6 +93,15 @@ export function useBuilder(builder: ListBuilder) {
     [source],
   );
 
+  function chooseSource(next: LeadSource) {
+    setAttempt(0);
+    setParameters(writeSource(next), {
+      defaultShouldRevalidate: false,
+      preventScrollReset: true,
+      replace: true,
+    });
+  }
+
   return {
     advice,
     amount,
@@ -97,12 +109,18 @@ export function useBuilder(builder: ListBuilder) {
     attempt,
     builder,
     change,
+    chooseSource,
     companies,
+    findCompanies: (technologies: readonly TechnologySlug[]) => {
+      onFindCompanies(technologies);
+      chooseSource('companies');
+    },
     guilty: findGuilty(matchState, advice),
     isBlocked,
     isReady: matchState.phase === 'settled' && matchState.match.matchCount > 0,
     match,
     matchState,
+    ownTools: source === 'people' ? findOwnTools(rules) : null,
     problems,
     rules,
     shownProblems: attempt === 0 ? undefined : problems,
@@ -111,14 +129,6 @@ export function useBuilder(builder: ListBuilder) {
     },
     source,
     state,
-    chooseSource: (next: LeadSource) => {
-      setAttempt(0);
-      setParameters(writeSource(next), {
-        defaultShouldRevalidate: false,
-        preventScrollReset: true,
-        replace: true,
-      });
-    },
   };
 }
 

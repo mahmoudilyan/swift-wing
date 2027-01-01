@@ -84,9 +84,12 @@ function People({ people }: Pick<Match, 'people'>) {
   );
 }
 
-type NobodyProps = { advice: Advice; onTakeOut: (id: string) => void };
+type NobodyProps = Pick<Builder, 'findCompanies' | 'ownTools'> & {
+  advice: Advice;
+  onTakeOut: (id: string) => void;
+};
 
-function Nobody({ advice, onTakeOut }: NobodyProps) {
+function Nobody({ advice, findCompanies, onTakeOut, ownTools }: NobodyProps) {
   const { removal, text, title } = advice;
   return (
     <div className={classes['advice']}>
@@ -102,6 +105,23 @@ function Nobody({ advice, onTakeOut }: NobodyProps) {
             {removal.label}
           </Button>
         </div>
+      )}
+      {ownTools !== null && (
+        <>
+          <p>
+            {ownTools.label} can be found under Companies, with the phone and email on their
+            websites.
+          </p>
+          <div>
+            <Button
+              onClick={() => {
+                findCompanies(ownTools.slugs);
+              }}
+            >
+              Look under Companies
+            </Button>
+          </div>
+        </>
       )}
     </div>
   );
@@ -143,7 +163,7 @@ function describeSilence({ isBlocked, matchState, source }: Builder) {
 }
 
 function MatchBody({ builder }: { builder: Builder }) {
-  const { advice, change, matchState } = builder;
+  const { advice, change, findCompanies, matchState, ownTools } = builder;
   if (matchState.phase === 'counting') {
     const people = matchState.match?.people ?? null;
     return (
@@ -159,6 +179,8 @@ function MatchBody({ builder }: { builder: Builder }) {
     return (
       <Nobody
         advice={advice}
+        findCompanies={findCompanies}
+        ownTools={ownTools}
         onTakeOut={(id) => {
           change({ kind: 'take-out', id, isAdvised: true });
         }}

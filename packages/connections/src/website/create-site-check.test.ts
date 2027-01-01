@@ -122,6 +122,8 @@ test('knows Salla and Zid by their security policy, and never by their names alo
   expect(detect('', "default-src 'self' s.salla.sa")).toEqual(['salla']);
   expect(detect('', 'connect-src https://api.zid.sa')).toEqual(['zid']);
   expect(detect('<img src="https://media.zid.store/a.png">')).toEqual(['zid']);
+  expect(detect('<link href="https://cdn.storeep.com/fonts/a.woff">')).toEqual(['storeep']);
+  expect(detect('Moved from Storeep, see storeep.com')).toEqual([]);
   expect(detect('We build stores on salla and zid. tabby_widget_enabled: false')).toEqual([]);
   expect(detect('<link href="/wp-content\\/plugins\\/woocommerce\\/a.css">')).toEqual([
     'woocommerce',
@@ -142,6 +144,18 @@ test('says that an installment service is missing only when Salla lists its paym
   expect(read('cdn.salla.network "payments":["mada"] checkout.tabby.ai')).toEqual({
     technologies: ['salla', 'tabby'],
     missingTechnologies: ['tamara', 'mispay'],
+  });
+});
+
+test('leaves out the contacts of the platform a store runs on', () => {
+  const page = `
+    <a href="mailto:help@storeep.com">Help</a><a href="mailto:hi@noor.example">Write</a>
+    <a href="https://www.instagram.com/storeepcom">Storeep</a>
+    <a href="https://www.instagram.com/noor.shop">Noor</a>`;
+
+  expect(readContacts(page, null)).toMatchObject({
+    emails: ['hi@noor.example'],
+    instagram: 'https://www.instagram.com/noor.shop',
   });
 });
 

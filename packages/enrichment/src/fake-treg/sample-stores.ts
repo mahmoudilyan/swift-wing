@@ -208,11 +208,28 @@ const slowStores = uniqueStores.slice(0, 40).map((store, index): SampleStore => 
   };
 });
 
+const storeepStores = uniqueStores.slice(40, 64).map((store, index): SampleStore => {
+  const domain = `souq-${store.domain}`;
+  const country = pick(['EG', 'SA', 'AE'], index);
+  return {
+    ...describeContacts(domain, country, index),
+    domain,
+    title: readTitle(index + 40),
+    sourceCountry: index % 3 === 2 ? null : country,
+    countryHint: country,
+    links: [],
+    technologies: ['storeep'],
+    productCount: null,
+    state: 'live',
+  };
+});
+
 export const sampleStores: readonly SampleStore[] = [
   ...uniqueStores.flatMap((store, index) =>
     index % 50 === 7 ? [store, repeatStore(store)] : [store],
   ),
   ...slowStores,
+  ...storeepStores,
 ];
 
 const storesByDomain = new Map(sampleStores.map((store) => [store.domain, store]));

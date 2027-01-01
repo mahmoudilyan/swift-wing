@@ -164,6 +164,7 @@ test('says before anything is paid how long the checks take', () => {
   expect(words(500)).toBe('Takes about 21 minutes');
   expect(words(500, 10)).toBe('Takes about 2 hours');
   expect(words(500, 2, ['shopify'])).toBe('Takes about 21 minutes');
+  expect(words(500, 2, ['storeep'])).toBe('Takes about 21 minutes');
   expect(words(5000, 2, ['woocommerce'])).toBe('Takes about 10 minutes');
   expect(words(50_000, 10)).toBe('Takes about 7 days');
   expect(words(null)).toBeUndefined();

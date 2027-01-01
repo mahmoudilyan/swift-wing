@@ -126,6 +126,37 @@ test('can still take a typed name when tools cannot be looked up', async ({ page
   await expect(findMatches(page)).toHaveText(/^[\d,]+ companies match$/);
 });
 
+async function expectStoreep(page: Page) {
+  await expect(page.getByRole('combobox', { name: 'Their website uses' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Remove Storeep' })).toBeVisible();
+  await expect(findMatches(page)).toHaveText(/^\d+ stores match/, { timeout: 20_000 });
+  await expectAccessible(page);
+}
+
+test('leads to the stores on a platform that the people source does not know', async ({
+  page,
+  prepare,
+}) => {
+  await prepare.clear();
+  await page.goto('/lists/new');
+  const { rule, values } = await askForTool(page, 'storeep');
+  await expect(rule.getByRole('status')).toHaveText('Stores on Storeep: under Companies');
+  await expect(page.getByRole('option', { name: 'Stores on Storeep In Companies' })).toBeVisible();
+  expect(await findWcagViolations(page)).toEqual([]);
+  await values.press('ArrowDown');
+  await values.press('Enter');
+  await expectStoreep(page);
+
+  await page.getByText('New people', { exact: true }).click();
+  await expect(rule.getByRole('combobox', { name: 'Field' })).toHaveValue('Company uses');
+  await expect(rule.getByRole('button', { name: 'Remove Storeep' })).toHaveCount(0);
+  await editRule(page, rule, { values: ['storeep'] });
+  await expect(page.getByText(/^Stores on Storeep can be found under Companies/)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Look under Companies' }).click();
+  await expectStoreep(page);
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: phone, hasTouch: true });
 
@@ -148,5 +179,17 @@ test.describe('on a phone', () => {
     await expect(page.getByText(nobodyNote)).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Companies to look in' })).toHaveValue('20');
     await expectAccessible(page);
+  });
+
+  test('leads to the stores on a platform', async ({ page, prepare }) => {
+    await prepare.clear();
+    await page.goto('/lists/new');
+    await page.getByRole('button', { name: /^Job title/ }).tap();
+    const rule = page.getByRole('dialog');
+    await editRule(page, rule, { field: 'Company uses' });
+    await rule.getByRole('combobox', { name: 'Values' }).pressSequentially('storeep');
+    await page.getByRole('option', { name: 'Stores on Storeep In Companies' }).tap();
+    await expect(rule).toHaveCount(0);
+    await expectStoreep(page);
   });
 });

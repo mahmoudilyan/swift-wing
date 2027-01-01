@@ -1,23 +1,9 @@
 import type { SiteCheck } from '@swift-wing/shared';
+import { platformProfiles } from './platform-profiles.ts';
 import { readVisibleText } from './read-visible-text.ts';
 
 export type StoreFacts = Pick<SiteCheck, 'tiktok' | 'snapchat' | 'commercialRegistration'>;
 
-const platformProfiles: ReadonlySet<string> = new Set([
-  'salla',
-  'salla.sa',
-  'salla_sa',
-  'sallaapp',
-  'shopify',
-  'woocommerce',
-  'wordpress',
-  'youcan.shop',
-  'youcanshop',
-  'zid',
-  'zid.sa',
-  'zid_sa',
-  'zidsa',
-]);
 const firstArabicDigit = 0x06_60;
 
 function findProfile(source: string, pattern: RegExp) {

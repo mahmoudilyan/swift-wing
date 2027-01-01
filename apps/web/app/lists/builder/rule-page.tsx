@@ -15,6 +15,7 @@ export function RulePage({ builder, rule, onClose }: RulePageProps) {
     rule,
     source,
     facts: builder.builder,
+    onFindCompanies: builder.findCompanies,
     problem: findRuleMessage(builder, rule.id),
     onChange: (changed) => {
       change({ kind: 'change-rule', rule: changed });

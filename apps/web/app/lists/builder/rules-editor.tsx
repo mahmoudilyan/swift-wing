@@ -61,6 +61,7 @@ function EditedRule({ builder, joiner, rule }: EditedRuleProps) {
     rule,
     source,
     facts: builder.builder,
+    onFindCompanies: builder.findCompanies,
     problem: findRuleMessage(builder, rule.id),
     onChange: (changed) => {
       change({ kind: 'change-rule', rule: changed });

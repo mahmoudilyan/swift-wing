@@ -98,6 +98,20 @@ The people source knows few tools, and none of the people who use Clay. TheirSta
 - [x] A question about the same tools and countries is paid to the source once in 7 days, for all workspaces together. A workspace can ask 20 new ones a day.
 - [x] "Company uses is none of" works as before.
 
+## Story 3d: stores on Storeep
+
+TheirStack does not know Storeep, an online store platform. On 2027-01-01 all nine Storeep stores that were opened loaded files from `cdn.storeep.com`, and the people source had nobody at the eight that were looked up. So its stores are found under Companies, where a store comes with its phone and email, and not through "Company uses".
+
+The company source knew 58 sites that load files of Storeep on 2027-01-01, before any filter. Storeep itself is one of them, some no longer open, and none of the five that were read had a country. So a Storeep list has to keep stores whose country is not known.
+
+- [x] Storeep can be chosen under Companies, in "Their website uses" and in the filters that name tools.
+- [x] A store counts as a Storeep store only when its page loads files of Storeep. The name alone is not enough.
+- [x] The phone, email and social profiles of Storeep itself are never saved as those of a store.
+- [x] The time shown before a list is made counts with the slow pace of stores that share one host.
+- [x] When the text typed in "Company uses" names a tool that Companies knows, the suggestions also offer its stores. Choosing it opens Companies with that tool filled in, and keeps the rules for people.
+- [x] When such a rule matches nobody, the same way to the stores is offered next to the advice.
+- [x] Both work by keyboard and on a phone, and pass the WCAG 2.2 checks.
+
 ## Story 4: reach the founder
 
 - [ ] Before this story is built, 100 stores from a real list are tried. A column is built only when it is right for at least 20 of them, checked by hand. Otherwise it is dropped and the owner is told.

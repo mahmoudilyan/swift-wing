@@ -1,4 +1,5 @@
 import { readEmail } from '@swift-wing/shared';
+import { platformProfiles } from './platform-profiles.ts';
 import { readPhoneNumber } from './read-phone-number.ts';
 
 const mostContacts = 5;
@@ -25,6 +26,7 @@ const platformDomains: readonly string[] = [
   'salla.sa',
   'sentry.io',
   'shopify.com',
+  'storeep.com',
   'woocommerce.com',
   'wixpress.com',
   'wordpress.com',
@@ -74,7 +76,7 @@ function findWhatsapp(source: string) {
 function findInstagram(source: string) {
   const name = collect(source, /instagram\.com\/(?:#!\/)?([\w.]{1,30})/gi)
     .map((value) => value.toLowerCase().replace(/\.$/, ''))
-    .find((value) => value !== '' && !instagramPages.has(value));
+    .find((value) => value !== '' && !instagramPages.has(value) && !platformProfiles.has(value));
   return name === undefined ? null : `https://www.instagram.com/${name}`;
 }
 

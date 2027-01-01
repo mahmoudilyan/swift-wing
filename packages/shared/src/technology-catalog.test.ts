@@ -28,6 +28,7 @@ test('finds a technology by its slug', () => {
   expect(findTechnology('salla')).toMatchObject({ name: 'Salla', arabicName: 'سلة' });
   expect(findTechnology('zid')).toMatchObject({ arabicName: 'زد', homeCountries: ['SA'] });
   expect(findTechnology('tabby')).toMatchObject({ arabicName: 'تابي', category: 'installments' });
+  expect(findTechnology('storeep')).toMatchObject({ name: 'Storeep', category: 'store' });
   expect(findTechnology('unknown')).toBeUndefined();
   expect([findTechnologyName('zid'), findTechnologyName('unknown')]).toEqual(['Zid', 'unknown']);
   expect(technologySchema.safeParse('unknown').success).toBe(false);

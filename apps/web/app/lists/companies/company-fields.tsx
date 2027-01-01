@@ -239,7 +239,9 @@ export function CompanyFields({ builder }: FieldsProps) {
   return (
     <>
       <div className={classes['root']}>
-        <UsesField builder={builder} />
+        <div data-company-tools="">
+          <UsesField builder={builder} />
+        </div>
         <CountriesField builder={builder} />
         <NarrowFields builder={builder} />
         <WithoutField builder={builder} />
