@@ -54,12 +54,18 @@ function matchText(key: number, text: string) {
 
 type ValueOperator = Extract<LeadFilterOperator, 'contains' | 'equals' | 'less_than' | 'more_than'>;
 
-const valueConditions: Record<ValueOperator, (key: number, value: string) => SQL> = {
-  contains: matchText,
-  equals: (key, value) => sql`lower(${valueOf(key)}) = lower(btrim(${value}))`,
-  more_than: (key, value) => sql`${numberOf(key)} > ${readFilterNumber(value) ?? null}::numeric`,
-  less_than: (key, value) => sql`${numberOf(key)} < ${readFilterNumber(value) ?? null}::numeric`,
-};
+function matchValue(key: number, operator: ValueOperator, value: string) {
+  switch (operator) {
+    case 'contains':
+      return matchText(key, value);
+    case 'equals':
+      return sql`lower(${valueOf(key)}) = lower(btrim(${value}))`;
+    case 'more_than':
+      return sql`${numberOf(key)} > ${readFilterNumber(value) ?? null}::numeric`;
+    case 'less_than':
+      return sql`${numberOf(key)} < ${readFilterNumber(value) ?? null}::numeric`;
+  }
+}
 
 function cellMatches(columnId: string, condition: SQL) {
   return sql`exists (select 1 from ${enrichedCells}
@@ -100,7 +106,7 @@ function matchFilter({ key, operator, value }: LeadFilter, columns: readonly Liv
     case 'status_is':
       return isFilterStatus(value) ? statusConditions[value](column) : sql`false`;
     default:
-      return value === '' ? undefined : valueConditions[operator](key, value);
+      return value === '' ? undefined : matchValue(key, operator, value);
   }
 }
 
