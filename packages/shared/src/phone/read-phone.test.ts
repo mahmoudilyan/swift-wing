@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isPlaceholderPhone, readPhone } from './read-phone.ts';
+import { isPlaceholderPhone, readPhone, readPhoneCountries } from './read-phone.ts';
 
 const riyadh = { e164: '+966500000101', country: 'SA' };
 
@@ -59,6 +59,54 @@ describe('a number that can not be sent', () => {
   );
 });
 
+describe('more digits than one number', () => {
+  test.each([
+    ['+49 30 123456 Durchwahl 12', 'US', 'DE'],
+    ['+43 1 234567 DW 12', 'US', 'AT'],
+    ['+55 11 3265 4321 ramal 2', 'US', 'BR'],
+    ['(11) 3265-4321 ramal 2', 'BR', 'BR'],
+    ['Office 2: 050 123 4567', 'SA', 'SA'],
+    ['Office 2 050 123 4567', 'SA', 'SA'],
+    ['Phone 1 00966500000101', 'US', 'SA'],
+    ['Phone 3 966500000101', 'US', 'SA'],
+    ['2 050 123 4567', 'SA', 'SA'],
+    ['+49 30 123456 / 57', 'US', 'DE'],
+    ['+49 30 123456, 57', 'US', 'DE'],
+    ['+49 30 123456 +57', 'US', 'DE'],
+    ['+49 30 123456\n57', 'US', 'DE'],
+    ['+49 30 123456 / 57 ext 5', 'US', 'DE'],
+    ['+12125550123 / +966500000101', 'DE', 'US'],
+    ['info 24/7: +966500000101', 'US', 'SA'],
+  ])('%j in %j is no number to send, but says %j', (value, home, country) => {
+    expect(readPhone(value, home)).toEqual({ e164: null, country });
+  });
+
+  test.each([
+    ['+49 30 123456 ext. 12', 'US', '+4930123456'],
+    ['+49 30 123456 x12', 'US', '+4930123456'],
+    ['(11) 3265-4321 ext 2', 'BR', '+551132654321'],
+    ['966 050 123 4567', 'SA', '+966501234567'],
+    ['Mobile: (11) 96123-4567', 'BR', '+5511961234567'],
+    ['Mobile: 11 96123-4567', 'BR', '+5511961234567'],
+    ['49 1512 3456789', 'DE', '+4915123456789'],
+    ['383 43 201 234', 'XK', '+38343201234'],
+    ['49 211 1234567', 'DE', '+492111234567'],
+    ['(55) 99123-4567', 'BR', '+5555991234567'],
+    ['5511961234567', 'BR', '+5511961234567'],
+    ['+49 30 – 123456', 'US', '+4930123456'],
+    ['+৯৬৬ ৫০ ০০০ ০১০১', 'US', '+966500000101'],
+  ])('%j in %j is still one number', (value, home, e164) => {
+    expect(readPhone(value, home)?.e164).toBe(e164);
+  });
+});
+
+test('a very long text takes no long time', () => {
+  const start = performance.now();
+  expect(readPhone(`${'a'.repeat(50_000)} 1`, 'US')).toBeUndefined();
+  expect(readPhoneCountries(`${' '.repeat(50_000)}5a`, 'US')).toEqual([]);
+  expect(performance.now() - start).toBeLessThan(1000);
+});
+
 describe('a number without a calling code', () => {
   test.each([
     ['11987654321', 'BR', '+5511987654321', 'BR'],
@@ -91,4 +139,62 @@ test.each([
   ['+12345670189', false],
 ])('%j looks made up: %j', (e164, expected) => {
   expect(isPlaceholderPhone(e164)).toBe(expected);
+});
+
+describe('every country a text points to', () => {
+  test.each([
+    ['966500000101', 'DE', ['SA']],
+    ['201001234567', 'DE', ['EG']],
+    ['+12125550123 / +966500000101', 'US', ['US', 'SA']],
+    ['+12125550123 +966500000101', 'US', ['US', 'SA']],
+    ['Phone 1 00966500000101', 'US', ['SA']],
+    ['Phone 1 966500000101', 'US', ['SA']],
+    ['info 24/7: +966500000101', 'US', ['SA']],
+    ['Phone 2: +966500000101', 'US', ['SA']],
+    ['Phone 2: 966500000101', 'US', ['SA']],
+    ['0501234567 / +966501234567', 'US', ['SA']],
+    ['(212) 555-0123 / 00966500000101', 'US', ['US', 'SA']],
+    ['+966 50 000', 'US', ['SA']],
+    ['+٩٦٦ ٥٠ ٠٠٠', 'US', ['SA']],
+    ['0501234567', 'SA', ['SA']],
+    ['4520123456', 'US', ['DK']],
+    ['Office 2 050 123 4567', 'SA', ['SA']],
+    ['0044', 'US', ['GB']],
+  ])('%j in %j holds %j', (value, home, expected) => {
+    const found = readPhoneCountries(value, home);
+    expect(found).toEqual(expect.arrayContaining(expected));
+    expect(new Set(found).size).toBe(found.length);
+  });
+
+  test.each([
+    '+1 212 555 0123',
+    '(212) 555-0123',
+    '2125550123',
+    '212.555.0123',
+    '212/555/0044',
+    '212 555 0044',
+    '12125550123',
+    '1 (212) 555-0123',
+    '1-212-555-0123',
+    '001 212 555 0123',
+    'Cell: 212-555-0123 ext. 4420',
+  ])('%j in the United States is only American', (value) => {
+    expect(readPhoneCountries(value, 'US')).toEqual(['US']);
+  });
+
+  test('of an American number never include another calling code', () => {
+    const others = Array.from({ length: 800 }, (_, index) => String(index + 200))
+      .flatMap((area) => [`${area}5550123`, `${area} 555 0044`, `${area}-966-5000`])
+      .filter((national) => readPhone(national, 'US')?.e164?.startsWith('+1') === true)
+      .flatMap((national) => [national, `1${national}`, `1 ${national}`, `+1 ${national}`])
+      .filter((value) => {
+        const country = readPhone(value, 'US')?.country;
+        return JSON.stringify(readPhoneCountries(value, 'US')) !== JSON.stringify([country]);
+      });
+    expect(others).toEqual([]);
+  });
+
+  test.each(['', 'n/a', 'call me', '12'])('are none in %j', (value) => {
+    expect(readPhoneCountries(value, 'US')).toEqual([]);
+  });
 });

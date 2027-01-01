@@ -122,6 +122,15 @@ describe('LinkedIn details', () => {
     });
   });
 
+  test.each([
+    ['xk', 'XK'],
+    [' de ', 'DE'],
+    ['Germany', undefined],
+  ])('write the country %j as %j', (countryCode, expected) => {
+    const lead = { name: 'Ada Lovelace', company: 'Engines', countryCode };
+    expect(convert(toLinkedinDetails, lead)?.countryCode).toBe(expected);
+  });
+
   test('need an email, or a name of two words and a company', () => {
     expect(convert(toLinkedinDetails, { name: 'Ada Lovelace' })).toBeUndefined();
     expect(convert(toLinkedinDetails, { name: 'Ada', company: 'Engines' })).toBeUndefined();

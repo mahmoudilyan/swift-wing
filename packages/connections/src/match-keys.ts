@@ -1,13 +1,11 @@
 import { createHash } from 'node:crypto';
-import { countries } from '@swift-wing/shared';
-import { readPhone } from '@swift-wing/shared/phone';
+import { readCountryCode, readPhone } from '@swift-wing/shared/phone';
 import { z } from 'zod';
 import type { LeadDetails, MatchDetails } from './ad-platform.ts';
 
 export type MatchWays = { email: boolean; phone: boolean; nameAndCompany: boolean };
 
 const emailSchema = z.email();
-const countryCodes = new Set(countries.map(({ code }) => code));
 const googleMailDomains = new Set(['gmail.com', 'googlemail.com']);
 const readableEmail = /[^\s@]@[^\s@]/;
 const limits = { name: 35, company: 50, jobTitle: 100 };
@@ -30,11 +28,6 @@ function toGoogleEmail(email: string | undefined) {
   if (!email || !googleMailDomains.has(email.slice(at + 1))) return email;
   const name = email.slice(0, at).replace(/\+.*$/, '').replaceAll('.', '');
   return name === '' ? undefined : `${name}${email.slice(at)}`;
-}
-
-function readCountry(countryCode: string | undefined) {
-  const code = countryCode?.trim().toUpperCase();
-  return code !== undefined && countryCodes.has(code) ? code : undefined;
 }
 
 export function normalizePhone(value: string | undefined, countryCode: string | undefined) {
@@ -77,7 +70,7 @@ function readNameAndCompany(lead: LeadDetails) {
     ...name,
     company,
     jobTitle: shorten(cleanWithoutEmail(lead.jobTitle), limits.jobTitle) || undefined,
-    countryCode: readCountry(lead.countryCode),
+    countryCode: readCountryCode(lead.countryCode),
   };
 }
 
