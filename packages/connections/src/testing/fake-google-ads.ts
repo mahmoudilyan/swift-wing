@@ -49,6 +49,12 @@ const membersSchema = z.strictObject({
             .min(1)
             .max(10),
         }),
+        consent: z
+          .object({
+            adUserData: z.literal('CONSENT_GRANTED'),
+            adPersonalization: z.literal('CONSENT_GRANTED'),
+          })
+          .optional(),
       }),
     )
     .min(1)
@@ -57,10 +63,6 @@ const membersSchema = z.strictObject({
 });
 
 const ingestSchema = membersSchema.extend({
-  consent: z.object({
-    adUserData: z.literal('CONSENT_GRANTED'),
-    adPersonalization: z.literal('CONSENT_GRANTED'),
-  }),
   termsOfService: z.object({ customerMatchTermsOfServiceStatus: z.literal('ACCEPTED') }),
 });
 
