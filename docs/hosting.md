@@ -119,12 +119,16 @@ Stop the old version first and make a backup. Without `deploy/.version` the scri
 cat deploy/.version
 ./deploy/compose.sh stop web api worker
 ./deploy/compose.sh exec backup back-up
+./deploy/compose.sh stop backup
 rm deploy/.version
 ./deploy/deploy.sh
 ```
 
+- Note the ID of this backup, which `back-up` prints as "snapshot ... saved".
+- Without `deploy/.version` the script does not wait for a running backup, and a migration and a backup can block each other. So the service `backup` is stopped too. The script starts it again.
+- Until the new version runs, `./deploy/compose.sh` does not know the version. Put the old one in front, for example `SWIFTWING_VERSION=20261229-061234-518a237 ./deploy/compose.sh ps`.
 - When the migration fails, nothing changed. Start the old version again with its name from the first line: `./deploy/deploy.sh 20261229-061234-518a237`.
-- When the new version is not healthy, correct it and deploy again. Never start the version before on these tables. If there is no other way, [restore](#restore) the backup first.
+- When the new version is not healthy, correct it and deploy again. Never start the version before on these tables. If there is no other way, [restore](#restore) the backup first, with its ID and the old version: `./deploy/restore.sh <ID> 20261229-061234-518a237`. `latest` can be a backup that the new version made.
 
 After a change in `deploy/.env`, run `./deploy/deploy.sh "$(cat deploy/.version)"`. There is no version to go back to in this case, so correct the setting and run it again.
 

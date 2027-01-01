@@ -88,11 +88,14 @@ WITH "named" AS (
       WHEN "detail"."origin" IS NOT NULL OR NOT "detail"."is_copy" THEN "detail"."origin"
       WHEN "first"."row_id" IS NULL THEN 'unknown'
       WHEN "first"."origin" IS NOT NULL THEN "first"."origin"
-      WHEN "first"."text" IS DISTINCT FROM "detail"."text" THEN 'unknown'
+      WHEN "first"."text" IS DISTINCT FROM "detail"."text"
+        AND lower(regexp_replace("leads"."country", '[\s\u00a0\u2007\u202f\ufeff]+', '', 'g'))
+          IS DISTINCT FROM "detail"."text" THEN 'unknown'
     END AS "origin"
   FROM "named" AS "detail"
   LEFT JOIN "named" AS "first" ON "detail"."is_copy" AND NOT "first"."is_copy"
     AND "first"."lead_id" = "detail"."lead_id" AND "first"."field" = "detail"."field"
+  LEFT JOIN "leads" ON "leads"."row_id" = "first"."row_id" AND "detail"."field" = 'country'
 )
 SELECT "row_id", jsonb_object_agg("key", "origin") AS "by_key", jsonb_object_agg("field", "origin") AS "by_field"
 FROM "settled"

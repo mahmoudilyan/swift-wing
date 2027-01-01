@@ -141,6 +141,20 @@ async function openOldServer() {
     return runId;
   }
 
+  async function addToIndex(rowId: string, country: string) {
+    await client.query(
+      `with person as (
+          insert into people (workspace_id) select workspace_id from sheet_rows
+          join sheets on sheets.id = sheet_id where sheet_rows.id = $1
+          returning id, workspace_id
+        )
+        insert into leads (row_id, sheet_id, workspace_id, person_id, country)
+        select sheet_rows.id, sheet_id, workspace_id, person.id, $2
+        from sheet_rows cross join person where sheet_rows.id = $1`,
+      [rowId, country],
+    );
+  }
+
   async function readVersion(rowId: string) {
     const { rows } = await client.query(`select xmin::text as id from sheet_rows where id = $1`, [
       rowId,
@@ -157,7 +171,8 @@ async function openOldServer() {
   }
 
   return {
-    ...{ addBuild, addList, addLookup, addRow, addWorkspace, client, readOrigins, readVersion },
+    ...{ addBuild, addList, addLookup, addRow, addToIndex, addWorkspace },
+    ...{ client, readOrigins, readVersion },
     upgrade: () => migrateDatabase(connectionString),
     async indexAll() {
       const { database, close } = createDatabase(connectionString, () => undefined);
@@ -309,6 +324,39 @@ test('copies follow their lead, and count as found when it is gone', async () =>
   expect(await readOrigins(lostCopy)).toEqual(allOf('unknown'));
   expect(await readOrigins(saved)).toEqual(allOf('unknown'));
   expect(await readOrigins(addedLater)).toEqual({});
+});
+
+test('a copy with the country as the index spells it stays own', async () => {
+  const server = await openOldServer();
+  const { addBuild, addList, addRow, addToIndex, readOrigins } = server;
+  const workspaceId = await server.addWorkspace();
+  const sheetId = await addList(workspaceId);
+  const own = await addRow(sheetId, { name: 'Ada', country: 'US' });
+  await addToIndex(own, 'United States');
+  const german = await addRow(sheetId, { name: 'Bob', country: 'DE' });
+  await addToIndex(german, 'Germany');
+  const people = await addList(workspaceId, { source: 'people_search' });
+  await addBuild(people, 'people', '2026-12-01', '2026-12-03');
+  const searched = await addRow(people, { name: 'Cleo', country: 'US' });
+  await addToIndex(searched, 'United States');
+  const state = { createdAt: '2026-12-09' };
+  const savedId = await addList(workspaceId, { ...state, source: 'leads' });
+  const secondId = await addList(workspaceId, { ...state, source: 'leads' });
+  const american = { name: 'Ada', country: 'United States' };
+  const copy = await addRow(savedId, american, { ...state, copyOf: own });
+  const renamed = { name: 'United States', country: 'United States' };
+  const renamedCopy = await addRow(secondId, renamed, { ...state, copyOf: own });
+  const moved = { name: 'Bob', country: 'United States' };
+  const movedCopy = await addRow(savedId, moved, { ...state, copyOf: german });
+  const found = { name: 'Cleo', country: 'United States' };
+  const foundCopy = await addRow(savedId, found, { ...state, copyOf: searched });
+
+  await server.upgrade();
+
+  expect(await readOrigins(copy)).toEqual({});
+  expect(await readOrigins(renamedCopy)).toEqual({ name: 'unknown' });
+  expect(await readOrigins(movedCopy)).toEqual({ country: 'unknown' });
+  expect(await readOrigins(foundCopy)).toEqual({ name: 'people_search', country: 'people_search' });
 });
 
 test('members of a saved search follow their lead', async () => {
