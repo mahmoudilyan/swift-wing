@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { isPlaceholderPhone, readPhone, readPhoneCountries } from './read-phone.ts';
+import {
+  isPlaceholderPhone,
+  readPhone,
+  readPhoneCountries,
+  readPhoneDetails,
+} from './read-phone.ts';
 
 const riyadh = { e164: '+966500000101', country: 'SA' };
 
@@ -72,6 +77,15 @@ describe('more digits than one number', () => {
     ['2 050 123 4567', 'SA', 'SA'],
     ['+49 30 123456 / 57', 'US', 'DE'],
     ['+49 30 123456, 57', 'US', 'DE'],
+    ['+49 30 123456/57', 'US', 'DE'],
+    ['+49 30 123456 - 12', 'US', 'DE'],
+    ['+49 30 123456 – 12', 'US', 'DE'],
+    ['+49 30 123456 (12)', 'US', 'DE'],
+    ['+49 30 123456 [12] (office)', 'US', 'DE'],
+    ['4930123456 (12)', 'US', 'DE'],
+    ['030 123456 - 12', 'DE', 'DE'],
+    ['(11) 3265-4321 - 2', 'BR', 'BR'],
+    ['+966 50 000 0101 (WhatsApp) 2', 'US', 'SA'],
     ['+49 30 123456 +57', 'US', 'DE'],
     ['+49 30 123456\n57', 'US', 'DE'],
     ['+49 30 123456 / 57 ext 5', 'US', 'DE'],
@@ -93,6 +107,23 @@ describe('more digits than one number', () => {
     ['49 211 1234567', 'DE', '+492111234567'],
     ['(55) 99123-4567', 'BR', '+5555991234567'],
     ['5511961234567', 'BR', '+5511961234567'],
+    ['+966 50 000 0101 (WhatsApp)', 'US', '+966500000101'],
+    ['+966 50 000 0101 (KSA)', 'US', '+966500000101'],
+    ['+966 50 000 0101 📱', 'US', '+966500000101'],
+    ['050 123 4567 (mobile)', 'SA', '+966501234567'],
+    ['(11) 96123-4567 (WhatsApp)', 'BR', '+5511961234567'],
+    ['212-555-0123 (cell)', 'US', '+12125550123'],
+    ['"+966500000101"', 'US', '+966500000101'],
+    ['="+966500000101"', 'US', '+966500000101'],
+    ['+966500000101,', 'US', '+966500000101'],
+    ['+966500000101;', 'US', '+966500000101'],
+    ['212/555/0123', 'US', '+12125550123'],
+    ['030/123456', 'DE', '+4930123456'],
+    ['+966/50/0000101', 'US', '+966500000101'],
+    ['+966_50_000_0101', 'US', '+966500000101'],
+    ['[+966] 500000101', 'US', '+966500000101'],
+    ['(212) 555 - 0123', 'US', '+12125550123'],
+    ['(435) 555 - 0123', 'US', '+14355550123'],
     ['+49 30 – 123456', 'US', '+4930123456'],
     ['+৯৬৬ ৫০ ০০০ ০১০১', 'US', '+966500000101'],
   ])('%j in %j is still one number', (value, home, e164) => {
@@ -194,7 +225,24 @@ describe('every country a text points to', () => {
     expect(others).toEqual([]);
   });
 
+  test.each([
+    ['966/500000101', 'US', ['SA']],
+    ['0049/30/123456', 'US', ['DE']],
+    ['2125550123/4155552671', 'US', ['US']],
+    ['+966 50 000 0101 (WhatsApp)', 'US', ['SA']],
+  ])('%j in %j holds exactly %j', (value, home, expected) => {
+    expect(readPhoneCountries(value, home)).toEqual(expected);
+  });
+
   test.each(['', 'n/a', 'call me', '12'])('are none in %j', (value) => {
     expect(readPhoneCountries(value, 'US')).toEqual([]);
   });
+});
+
+test('one reading holds what the two others give', () => {
+  expect(readPhoneDetails('966500000101', 'DE')).toEqual({
+    ...readPhone('966500000101', 'DE'),
+    countries: readPhoneCountries('966500000101', 'DE'),
+  });
+  expect(readPhoneDetails('n/a', 'DE')).toEqual({ e164: null, country: null, countries: [] });
 });

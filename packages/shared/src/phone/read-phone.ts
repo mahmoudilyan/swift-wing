@@ -1,22 +1,20 @@
-import { getCountries, getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js';
-import type { CountryCode } from 'libphonenumber-js';
-import { isValidPhoneNumber } from 'libphonenumber-js/max';
-import metadata from 'libphonenumber-js/min/metadata';
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { cleanPhoneText } from './clean-phone-text.ts';
+import { createNumberReader, fewestDigitsWithCallingCode } from './create-number-reader.ts';
+import type { NumberReader, ReadPhone } from './create-number-reader.ts';
 
-export type ReadPhone = { e164: string | null; country: string | null };
+export { readCountryCode } from './create-number-reader.ts';
+export type { ReadPhone } from './create-number-reader.ts';
+export type PhoneDetails = ReadPhone & { countries: string[] };
 
-const homeCountries = new Map<string, CountryCode>(getCountries().map((code) => [code, code]));
-const mainCountries = new Map<string, string | undefined>(
-  Object.entries(metadata.country_calling_codes).map(([code, [country]]) => [code, country]),
-);
-const callingCodeLengths = [1, 2, 3];
-const fewestDigitsWithCallingCode = 11;
 const fewestDigitsAfterZeros = { atStart: 3, inside: 8 };
+const mostDigits = 17;
+const mostExtraDigits = 4;
 const longestRun = 7;
-const oneNumber = /^[^\d+]*(?=[\d+]|$)\+?[\d ().-]*\+?$/;
-const numberParts = /(?:\+[ ().-]*)?\d(?:[ ().-]*\d)*/g;
-const counted = /^([^\d+]*)[1-9]\d?[ .)-]+(\d.*)$/;
+const oneNumber = /^([^\d+]*)(\+[ ()[\].\-_]*)?(\d(?:(?:[ ()[\].\-_]|(?<! )\/(?! ))*\d)*)\D*$/;
+const numberParts = /(?:\+[ ()[\].\-_]*)?\d(?:[ ()[\].\-_]*\d)*/g;
+const behindCounter = /^[1-9]\d?[ .)\]\-_/]+(\d.*)$/;
+const withExtraDigits = /^(.*\d)\D*?(?: -|- |[([/])([^([/]*)$/;
 
 export function isPlaceholderPhone(e164: string) {
   const digits = parsePhoneNumberFromString(e164)?.nationalNumber ?? '';
@@ -35,38 +33,11 @@ export function isPlaceholderPhone(e164: string) {
   });
 }
 
-function findMainCountry(digits: string) {
-  return callingCodeLengths
-    .map((length) => mainCountries.get(digits.slice(0, length)))
-    .find((country) => country !== undefined);
+function toDigits(text: string) {
+  return text.replaceAll(/\D/g, '');
 }
 
-function readAbroad(digits: string): ReadPhone | undefined {
-  const phone = parsePhoneNumberFromString(`+${digits}`, { extract: false });
-  const e164 = phone?.isValid() === true ? phone.number : null;
-  const country = phone?.country ?? findMainCountry(digits) ?? null;
-  return e164 === null && country === null ? undefined : { e164, country };
-}
-
-function readWithHomeCode(digits: string, home: CountryCode) {
-  const isWithCode =
-    digits.length >= fewestDigitsWithCallingCode &&
-    digits.startsWith(getCountryCallingCode(home)) &&
-    isValidPhoneNumber(`+${digits}`);
-  return isWithCode ? readAbroad(digits) : undefined;
-}
-
-function readAtHome(digits: string, home: CountryCode | undefined): ReadPhone | undefined {
-  if (home === undefined) {
-    return undefined;
-  }
-  const phone = parsePhoneNumberFromString(digits, { defaultCountry: home, extract: false });
-  return phone?.isValid() === true
-    ? (readWithHomeCode(digits, home) ?? { e164: phone.number, country: phone.country ?? home })
-    : undefined;
-}
-
-function readBareDigits(digits: string): ReadPhone | undefined {
+function readBareDigits(digits: string, { readAbroad }: NumberReader): ReadPhone | undefined {
   const phone = readAbroad(digits);
   if (digits.length >= fewestDigitsWithCallingCode || phone === undefined) {
     return phone;
@@ -74,95 +45,106 @@ function readBareDigits(digits: string): ReadPhone | undefined {
   return phone.e164 === null ? undefined : { e164: null, country: phone.country };
 }
 
-function readDigits(digits: string, home: CountryCode | undefined) {
+function readDigits(digits: string, reader: NumberReader) {
   return digits.startsWith('00')
-    ? readAbroad(digits.slice(2))
-    : (readAtHome(digits, home) ?? readBareDigits(digits));
+    ? reader.readAbroad(digits.slice(2))
+    : (reader.readAtHome(digits) ?? readBareDigits(digits, reader));
 }
 
-function toDigits(text: string) {
-  return text.replaceAll(/\D/g, '');
-}
-
-function readInside(digits: string, home: CountryCode | undefined) {
+function readInside(digits: string, { readAbroad, readAtHome }: NumberReader) {
   if (digits.startsWith('00')) {
     const rest = digits.slice(2);
     return rest.length >= fewestDigitsAfterZeros.inside ? readAbroad(rest) : undefined;
   }
   if (digits.startsWith('0')) {
-    return digits.length >= fewestDigitsAfterZeros.inside ? readAtHome(digits, home) : undefined;
+    return digits.length >= fewestDigitsAfterZeros.inside ? readAtHome(digits) : undefined;
   }
   return digits.length >= fewestDigitsWithCallingCode ? readAbroad(digits) : undefined;
 }
 
-function readAllInside(part: string, home: CountryCode | undefined) {
+function readAllInside(part: string, reader: NumberReader) {
   const groups = part.match(/\d+/g) ?? [];
-  return groups.slice(1).map((_, index) => readInside(groups.slice(index + 1).join(''), home));
+  return groups.slice(1).map((_, index) => readInside(groups.slice(index + 1).join(''), reader));
 }
 
-function readPart(part: string, home: CountryCode | undefined) {
+function readPart(part: string, reader: NumberReader) {
   const digits = toDigits(part);
-  const isForeign = part.startsWith('+') || digits.startsWith('00');
-  if (isForeign) {
+  if (part.startsWith('+') || digits.startsWith('00')) {
     const rest = digits.replace(/^00/, '');
     const isCode = part.startsWith('+') || rest.length >= fewestDigitsAfterZeros.atStart;
-    const phone = isCode ? readAbroad(rest) : undefined;
-    return typeof phone?.e164 === 'string' ? [phone] : [phone, ...readAllInside(part, home)];
+    const phone = isCode ? reader.readAbroad(rest) : undefined;
+    return typeof phone?.e164 === 'string' ? [phone] : [phone, ...readAllInside(part, reader)];
   }
-  const local = readAtHome(digits, home);
+  const local = reader.readAtHome(digits);
   const isOnlyLocal = local !== undefined && digits.length < fewestDigitsWithCallingCode;
-  return [local, isOnlyLocal ? undefined : readBareDigits(digits), ...readAllInside(part, home)];
+  return [
+    local,
+    isOnlyLocal ? undefined : readBareDigits(digits, reader),
+    ...readAllInside(part, reader),
+  ];
 }
 
-function findCountries(text: string, home: CountryCode | undefined) {
+function readAllParts(text: string, reader: NumberReader) {
   const parts = text.match(numberParts) ?? [];
   const isSplit = parts.length > 1 && !text.includes('+');
-  const joined = isSplit ? readAtHome(toDigits(text), home) : undefined;
-  return [...parts.flatMap((part) => readPart(part, home)), joined].flatMap(
-    (phone) => phone?.country ?? [],
-  );
+  const joined = isSplit ? reader.readAtHome(toDigits(text)) : undefined;
+  return [...parts.flatMap((part) => readPart(part, reader)), joined];
 }
 
-function readBehindCounter(text: string, home: CountryCode | undefined) {
-  const [, label = '', behind = ''] = counted.exec(text) ?? [];
+function readBehindCounter(label: string, run: string, reader: NumberReader) {
+  const [, behind = ''] = behindCounter.exec(run) ?? [];
   const isCounter =
     behind.startsWith('0') ||
-    (/\p{L}/u.test(label) && readAtHome(toDigits(text), home) === undefined);
-  const phone = isCounter ? readDigits(toDigits(behind), home) : undefined;
+    (/\p{L}/u.test(label) && reader.readAtHome(toDigits(run)) === undefined);
+  const phone = isCounter ? readDigits(toDigits(behind), reader) : undefined;
   return typeof phone?.e164 === 'string' ? phone : undefined;
 }
 
-function readOneNumber(text: string, home: CountryCode | undefined): ReadPhone | undefined {
-  const digits = toDigits(text);
-  if (/^[^\d]*\+/.test(text)) {
-    return readAbroad(digits.replace(/^00/, ''));
-  }
-  const phone = readDigits(digits, home);
-  const other = readBehindCounter(text, home);
-  return other === undefined || other.e164 === phone?.e164
-    ? phone
-    : { e164: null, country: other.country };
+function hasExtraDigits(run: string, readNumber: (digits: string) => ReadPhone | undefined) {
+  const [, before = '', extra = ''] = withExtraDigits.exec(run) ?? [];
+  const { length } = toDigits(extra);
+  const isShort = length > 0 && length <= mostExtraDigits;
+  return isShort && typeof readNumber(toDigits(before).replace(/^00/, ''))?.e164 === 'string';
 }
 
-function readText(text: string, home: CountryCode | undefined): ReadPhone | undefined {
-  if (oneNumber.test(text)) {
-    return readOneNumber(text, home);
+function readRun(label: string, run: string, reader: NumberReader) {
+  const digits = toDigits(run);
+  const phone = readDigits(digits, reader);
+  const behind = readBehindCounter(label, run, reader);
+  if (behind !== undefined && behind.e164 !== phone?.e164) {
+    return { e164: null, country: behind.country };
   }
-  const [country] = findCountries(text, home);
-  return country === undefined ? undefined : { e164: null, country };
+  const isLocal = !digits.startsWith('00') && reader.readAtHome(digits) !== undefined;
+  const isUnclear = hasExtraDigits(run, isLocal ? reader.readAtHome : reader.readAbroad);
+  return phone && { e164: isUnclear ? null : phone.e164, country: phone.country };
 }
 
-export function readCountryCode(value: string | null | undefined) {
-  return homeCountries.get(value?.trim().toUpperCase() ?? '');
+function readNumber(text: string, reader: NumberReader): ReadPhone | undefined {
+  const [, label = '', plus, run = ''] = oneNumber.exec(text) ?? [];
+  const { length } = toDigits(run);
+  if (length === 0 || length > mostDigits) {
+    const phone = readAllParts(text, reader).find((part) => typeof part?.country === 'string');
+    return phone && { e164: null, country: phone.country };
+  }
+  if (plus === undefined) {
+    return readRun(label, run, reader);
+  }
+  const phone = reader.readAbroad(toDigits(run).replace(/^00/, ''));
+  return phone && hasExtraDigits(run, reader.readAbroad) ? { ...phone, e164: null } : phone;
+}
+
+export function readPhoneDetails(value: string, homeCountry?: string | null): PhoneDetails {
+  const text = cleanPhoneText(value);
+  const reader = createNumberReader(homeCountry);
+  const { e164, country } = readNumber(text, reader) ?? { e164: null, country: null };
+  const countries = [country, ...readAllParts(text, reader).map((phone) => phone?.country)];
+  return { e164, country, countries: [...new Set(countries.flatMap((found) => found ?? []))] };
 }
 
 export function readPhone(value: string, homeCountry?: string | null): ReadPhone | undefined {
-  return readText(cleanPhoneText(value), readCountryCode(homeCountry));
+  return readNumber(cleanPhoneText(value), createNumberReader(homeCountry));
 }
 
 export function readPhoneCountries(value: string, homeCountry?: string | null): string[] {
-  const text = cleanPhoneText(value);
-  const home = readCountryCode(homeCountry);
-  const found = findCountries(text, home);
-  return found.length > 0 ? [...new Set(found)] : [readText(text, home)?.country ?? []].flat();
+  return readPhoneDetails(value, homeCountry).countries;
 }
