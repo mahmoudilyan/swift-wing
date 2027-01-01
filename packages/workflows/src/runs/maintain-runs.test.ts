@@ -232,5 +232,5 @@ test('says when the report or a price cannot be read, and when a price changed',
       }),
   });
   await changed.checkPrices();
-  expect(changed.log).toHaveBeenCalledTimes(21);
+  expect(changed.log).toHaveBeenCalledTimes(28);
 });

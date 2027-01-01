@@ -76,6 +76,8 @@ for (const [name, size] of [
     }
     await page.getByText('What you track').click();
     await expect(page).toHaveURL('/signals/tracked');
+    const tracked = page.locator(`a[href="/signals/${signalId}"]`);
+    await expect(tracked.filter({ visible: true }).first()).toBeVisible();
     const found = new Set(await listLinks(page));
     for (const address of found) {
       if (opened.has(address)) {

@@ -68,6 +68,7 @@ export * from './store-pace.ts';
 export * from './site-contract.ts';
 export * from './site-script.ts';
 export * from './technology-catalog.ts';
+export * from './tool-catalog.ts';
 export * from './tool-search.ts';
 export * from './tracked-signal.ts';
 export * from './watched-companies.ts';

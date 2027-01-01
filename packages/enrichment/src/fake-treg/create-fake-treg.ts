@@ -8,6 +8,7 @@ import type { ProviderAnswer, ScriptedAnswer } from './answers.ts';
 import {
   acceptsRequest,
   isFundingSourceId,
+  isOwnerSourceId,
   isSampleEndpointId,
   isSignalSourceId,
   isStoreSourceId,
@@ -17,6 +18,7 @@ import {
 } from './endpoints.ts';
 import type {
   FundingSourceId,
+  OwnerSourceId,
   Parameters,
   SampleEndpointId,
   SignalSourceId,
@@ -27,6 +29,7 @@ import { answerCompanySearch, readCompanySearchPrice } from './handle-company-se
 import { answerFunding } from './handle-funding.ts';
 import { answerJobs, readJobSearchPrice } from './handle-jobs.ts';
 import { answerCompany, answerEmailCheck, answerPerson } from './handle-lookup.ts';
+import { answerOwner } from './handle-owner-lookup.ts';
 import { answerSearch } from './handle-search.ts';
 import { answerStore } from './handle-store-lookup.ts';
 import { answerTools, readToolSearchPrice } from './handle-tools.ts';
@@ -116,6 +119,9 @@ function answerNormally(
   if (isToolSourceId(endpointId)) {
     return answerTools(endpointId, parameters);
   }
+  if (isOwnerSourceId(endpointId)) {
+    return answerOwner(endpointId, parameters, isAlwaysMissed);
+  }
   return isStoreSourceId(endpointId)
     ? answerStore(endpointId, parameters, isAlwaysMissed)
     : answerAboutPeople({ endpointId, parameters }, isAlwaysMissed, now);
@@ -128,7 +134,7 @@ function answerAboutPeople(
   }: {
     endpointId: Exclude<
       SampleEndpointId,
-      FundingSourceId | SignalSourceId | StoreSourceId | ToolSourceId
+      FundingSourceId | OwnerSourceId | SignalSourceId | StoreSourceId | ToolSourceId
     >;
     parameters: Parameters;
   },

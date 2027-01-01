@@ -190,6 +190,7 @@ export const ruthDetail: LeadDetail = {
       columnId: emailColumnId,
       value: 'ruth@ospreytile.co',
       verification: 'verified',
+      source: 'TryKitt',
       note: null,
       lastFailed: false,
       inputs: [
@@ -213,6 +214,7 @@ export const enrichmentOptions: EnrichmentOptions = {
       isTaken: true,
       maximumMicros: 9000,
       withoutAnswerMicros: 0,
+      leftOutCount: 0,
       inputs: ['name', 'company'],
     },
     {
@@ -220,6 +222,7 @@ export const enrichmentOptions: EnrichmentOptions = {
       isTaken: true,
       maximumMicros: 15_000,
       withoutAnswerMicros: 0,
+      leftOutCount: 0,
       inputs: ['name', 'company'],
     },
     {
@@ -227,6 +230,7 @@ export const enrichmentOptions: EnrichmentOptions = {
       isTaken: false,
       maximumMicros: 6000,
       withoutAnswerMicros: 0,
+      leftOutCount: 0,
       inputs: ['company'],
     },
     {
@@ -234,15 +238,25 @@ export const enrichmentOptions: EnrichmentOptions = {
       isTaken: false,
       maximumMicros: 4000,
       withoutAnswerMicros: 0,
+      leftOutCount: 0,
       inputs: ['name', 'company'],
     },
+    {
+      output: 'personal_email',
+      isTaken: false,
+      maximumMicros: 0,
+      withoutAnswerMicros: 0,
+      leftOutCount: 1,
+      inputs: ['linkedin_url'],
+    },
     ...storeFields.map((output) => ({
-      ...{ output, isTaken: false, maximumMicros: 0, withoutAnswerMicros: 0 },
+      ...{ output, isTaken: false, maximumMicros: 0, withoutAnswerMicros: 0, leftOutCount: 0 },
       inputs: ['domain' as const],
     })),
     ...companyOutputs.map((output) => ({
       ...{ output, isTaken: false, maximumMicros: 740 },
       withoutAnswerMicros: output.endsWith('_followers') ? 0 : 740,
+      leftOutCount: 0,
       inputs: ['domain' as const],
     })),
   ],

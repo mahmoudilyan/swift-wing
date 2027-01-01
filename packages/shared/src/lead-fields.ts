@@ -49,10 +49,18 @@ export const measureFields = [
   'tiktok_followers',
   'google_rating',
   'meta_ads',
+  'monthly_visits',
+  'team_tools',
 ] as const;
 export type MeasureField = (typeof measureFields)[number];
 
-export const columnFields = [...leadFields, ...storeFields, ...measureFields] as const;
+export const founderFields = ['founder_name', 'founder_linkedin'] as const;
+export type FounderField = (typeof founderFields)[number];
+
+const ownFields = [...storeFields, ...measureFields, ...founderFields, 'personal_email'] as const;
+export type OwnField = (typeof ownFields)[number];
+
+export const columnFields = [...leadFields, ...ownFields] as const;
 export const columnFieldSchema = z.enum(columnFields);
 export type ColumnField = z.output<typeof columnFieldSchema>;
 
@@ -69,6 +77,11 @@ export const columnFieldLabels: Record<ColumnField, string> = {
   tiktok_followers: 'TikTok followers',
   google_rating: 'Google rating',
   meta_ads: 'Runs Meta ads',
+  monthly_visits: 'Monthly visits',
+  team_tools: 'Tools in job posts',
+  founder_name: 'Founder name',
+  founder_linkedin: 'Founder LinkedIn',
+  personal_email: 'Personal email',
 };
 
 export const lookupOutputs = ['work_email', 'phone_number', 'company_domain', 'job_title'] as const;
@@ -83,14 +96,19 @@ export const lookupOutputFields = {
   job_title: 'job_title',
 } as const satisfies Record<LookupOutput, LeadField>;
 
-export const companyFacts = ['industry', 'company_size'] as const;
+export const companyFacts = ['industry', 'company_size', ...founderFields] as const;
 export type CompanyFact = (typeof companyFacts)[number];
 export type CompanyFacts = Partial<Record<CompanyFact, string>>;
 
 export const companyOutputs = [...companyFacts, ...measureFields] as const;
 export type CompanyOutput = (typeof companyOutputs)[number];
 
-export const columnOutputs = [...lookupOutputs, ...storeFields, ...companyOutputs] as const;
+export const columnOutputs = [
+  ...lookupOutputs,
+  'personal_email',
+  ...storeFields,
+  ...companyOutputs,
+] as const;
 export const columnOutputSchema = z.enum(columnOutputs);
 export type ColumnOutput = z.output<typeof columnOutputSchema>;
 
@@ -110,8 +128,8 @@ export function isAboutWebsite(output: ColumnOutput): output is CompanyOutput | 
   return isStoreField(output) || isCompanyOutput(output);
 }
 
-export function isOwnField(field: ColumnField | null): field is MeasureField | StoreField {
-  return isStoreField(field) || measureFields.some((measure) => measure === field);
+export function isOwnField(field: ColumnField | null): field is OwnField {
+  return ownFields.some((own) => own === field);
 }
 
 const numberFields: ReadonlySet<ColumnField | null> = new Set([
@@ -120,6 +138,7 @@ const numberFields: ReadonlySet<ColumnField | null> = new Set([
   'instagram_followers',
   'tiktok_followers',
   'google_rating',
+  'monthly_visits',
 ]);
 
 export function holdsNumbers(field: ColumnField | null) {
@@ -131,7 +150,9 @@ export function readLookupOutput(value: string | null): LookupOutput | null {
 }
 
 export function findOutputField(output: ColumnOutput): ColumnField {
-  return isAboutWebsite(output) ? output : lookupOutputFields[output];
+  return isAboutWebsite(output) || output === 'personal_email'
+    ? output
+    : lookupOutputFields[output];
 }
 
 const earlierNames: Partial<Record<ColumnField, string>> = { tools: 'Uses' };

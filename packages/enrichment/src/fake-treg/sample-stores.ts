@@ -1,5 +1,11 @@
 import { listRuledOutTechnologies } from '@swift-wing/shared';
-import type { CheckSite, SitePace, TechnologySlug, WebsiteState } from '@swift-wing/shared';
+import type {
+  CheckSite,
+  SitePace,
+  TechnologySlug,
+  ToolSlug,
+  WebsiteState,
+} from '@swift-wing/shared';
 
 export type SampleStore = {
   domain: string;
@@ -248,10 +254,23 @@ const unread = {
   productCount: null,
 };
 
+const toolSets: readonly (readonly ToolSlug[])[] = [
+  ['meta_pixel', 'snap_pixel', 'google_analytics'],
+  ['meta_pixel', 'hubspot', 'zapier'],
+  [],
+  ['tiktok_pixel', 'zoho', 'google_workspace'],
+  ['google_ads', 'clay'],
+];
+
+function readTools({ domain }: SampleStore) {
+  return pick(toolSets, domain.length);
+}
+
 function readStore(store: SampleStore) {
   const { countryHint, email, links, phone, productCount, technologies } = store;
   return {
     technologies,
+    tools: readTools(store),
     missingTechnologies: listRuledOutTechnologies({ match: 'all', technologies }),
     countryHint,
     emails: email === null ? [] : [email],

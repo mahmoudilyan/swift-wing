@@ -25,7 +25,8 @@ function describeStore(values: Partial<SiteCheck> = {}): SiteCheck {
     ...{ state: 'live', technologies: ['zid', 'tabby'], checkedAt: new Date() },
     ...{ countryHint: null, emails: [], phones: [], whatsapp: '+966500000001' },
     ...{ instagram: 'https://instagram.com/noor', tiktok: null, snapchat: null },
-    ...{ commercialRegistration: '1010123456', productCount: 0, ...values },
+    ...{ commercialRegistration: '1010123456', productCount: 0 },
+    ...{ tools: ['meta_pixel', 'hubspot'], ...values },
   };
 }
 
@@ -38,7 +39,7 @@ test.each([
   { output: 'whatsapp', value: '+966500000001' },
   { output: 'instagram', value: 'https://instagram.com/noor' },
   { output: 'commercial_registration', value: '1010123456' },
-  { output: 'tools', value: 'Zid, Tabby' },
+  { output: 'tools', value: 'Zid, Tabby, Meta Pixel, HubSpot' },
   { output: 'product_count', value: '0' },
 ] as const)('fills $output from the website without credits', async ({ output, value }) => {
   const list = await createList({

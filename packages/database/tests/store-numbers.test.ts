@@ -96,6 +96,45 @@ test('reads the Instagram column once the list has one', async () => {
   );
 });
 
+test.each([
+  ['personal_email', ['linkedin_url'], ['founder_linkedin']],
+  [
+    'work_email',
+    ['name', 'company'],
+    ['founder_name', 'company', 'company_domain', 'founder_linkedin'],
+  ],
+] as const)(
+  'looks up a %s for the founder, not for somebody else',
+  async (output, needed, read) => {
+    const { addColumn, reference } = await openStores();
+    await addColumn('founder_name');
+    await addColumn('founder_linkedin');
+    const columns = await listLiveColumns(database, reference.sheetId);
+    const sources = { name: 'founder_name', company: 'company', linkedin_url: 'founder_linkedin' };
+    const added = await ensureEnrichmentColumn(database, {
+      ...reference,
+      output,
+      inputs: needed.map((name) => ({
+        name,
+        columnId: columns.find(({ field }) => field === sources[name])?.id ?? '',
+      })),
+    });
+    const saved = await saveWaterfallVersion(database, {
+      ...reference,
+      columnId: added.status === 'added' ? added.columnId : '',
+    });
+    const waterfall = await findWaterfall(database, {
+      workspaceId: reference.workspaceId,
+      versionId: saved?.versionId ?? '',
+    });
+
+    const fields = waterfall?.inputs.map(
+      ({ columnId }) => columns.find(({ id }) => id === columnId)?.field,
+    );
+    expect(fields?.toSorted()).toEqual([...read].toSorted());
+  },
+);
+
 test.each(['industry', 'company_size', 'meta_ads'] as const)(
   'needs only the website for %s',
   async (output) => {

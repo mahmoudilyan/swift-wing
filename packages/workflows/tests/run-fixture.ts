@@ -10,6 +10,7 @@ import {
   listLiveColumns,
   listRunCells,
   migrateDatabase,
+  saveSettings,
   startColumnRun,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
@@ -31,6 +32,7 @@ type ListOptions = {
   leads: readonly LeadValues[];
   output?: ColumnOutput;
   monthlyAllowanceMicros?: number | null;
+  leadLimitMicros?: number | null;
 };
 
 type WorkerOptions = {
@@ -41,6 +43,9 @@ type WorkerOptions = {
 };
 
 function readSecondColumn(output: ColumnOutput) {
+  if (output === 'personal_email') {
+    return { field: 'linkedin_url', input: 'linkedin_url' } as const;
+  }
   return isAboutWebsite(output)
     ? ({ field: 'company_domain', input: 'domain' } as const)
     : ({ field: 'company', input: 'company' } as const);
@@ -72,6 +77,7 @@ export async function openRunFixture(
   });
 
   async function createList({
+    leadLimitMicros,
     leads,
     monthlyAllowanceMicros = null,
     output = 'work_email',
@@ -81,6 +87,13 @@ export async function openRunFixture(
       clerkOrganizationId: `org_${randomUUID()}`,
       monthlyAllowanceMicros,
     });
+    if (leadLimitMicros !== undefined) {
+      await saveSettings(database, {
+        workspaceId,
+        clerkUserId: 'user_owner',
+        workspace: { name: 'Clinics', runLimitMicros: 1_000_000, leadLimitMicros },
+      });
+    }
     const imported = await importLeads(database, {
       workspaceId,
       requestId: randomUUID(),

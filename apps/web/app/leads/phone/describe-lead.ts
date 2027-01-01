@@ -9,6 +9,7 @@ const missingNames: Record<ColumnOutput, string> = {
   phone_number: 'phone',
   company_domain: 'domain',
   job_title: 'job title',
+  personal_email: 'personal email',
   whatsapp: 'WhatsApp',
   instagram: 'Instagram',
   tiktok: 'TikTok',
@@ -22,6 +23,10 @@ const missingNames: Record<ColumnOutput, string> = {
   tiktok_followers: 'TikTok followers',
   google_rating: 'Google rating',
   meta_ads: 'Meta ads',
+  monthly_visits: 'visits',
+  team_tools: 'tools in job posts',
+  founder_name: 'founder',
+  founder_linkedin: 'founder LinkedIn',
 };
 
 export function describeRole(lead: Pick<Lead, 'values'>, columns: readonly ListColumn[]) {

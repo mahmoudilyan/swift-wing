@@ -2,7 +2,7 @@ import { isStoreField } from '@swift-wing/shared';
 import type { ColumnOutput, CompanyOutput, LookupOutput } from '@swift-wing/shared';
 import type { EnrichmentInput } from './usable-inputs.ts';
 
-export type EnrichmentOutput = CompanyOutput | LookupOutput;
+export type EnrichmentOutput = CompanyOutput | LookupOutput | 'personal_email';
 
 export const websiteEndpointId = 'website';
 
@@ -24,6 +24,13 @@ export const lookupEndpointIds = [
   'crawl4ai.google.serp.maps',
   'dataforseo.serp-google-maps-live-advanced',
   'crawl4ai.meta-ads.library.search',
+  'quickenrich.people.search',
+  'crawl4ai.people.search',
+  'leadocean.people.search',
+  'aviato.companies.founders',
+  'forager.people.email.find.personal',
+  'forager.companies.tech_stack',
+  'jobspipe.companies.technologies',
 ] as const;
 export type LookupEndpointId = (typeof lookupEndpointIds)[number];
 
@@ -40,6 +47,28 @@ const companyStep = {
   accepts: [['domain']],
   priceWithoutAnswerMicros: 740,
 } as const satisfies ProviderStep;
+
+const founderSteps = [
+  { endpointId: 'quickenrich.people.search', priceMicros: 0, accepts: [['domain']] },
+  {
+    endpointId: 'crawl4ai.people.search',
+    priceMicros: 950,
+    accepts: [['domain']],
+    priceWithoutAnswerMicros: 950,
+  },
+  {
+    endpointId: 'leadocean.people.search',
+    priceMicros: 1000,
+    accepts: [['domain']],
+    priceWithoutAnswerMicros: 1000,
+  },
+  {
+    endpointId: 'aviato.companies.founders',
+    priceMicros: 10_000,
+    accepts: [['domain']],
+    priceWithoutAnswerMicros: 10_000,
+  },
+] as const satisfies readonly ProviderStep[];
 
 export const minimumCompanyLength = 3;
 
@@ -81,6 +110,13 @@ export const providerCatalog: Readonly<Record<EnrichmentOutput, readonly Provide
       endpointId: 'aiark.people.phone.find',
       priceMicros: 18_250,
       accepts: [['linkedin_url'], ['name', 'domain']],
+    },
+  ],
+  personal_email: [
+    {
+      endpointId: 'forager.people.email.find.personal',
+      priceMicros: 66_650,
+      accepts: [['linkedin_url']],
     },
   ],
   company_domain: [
@@ -133,10 +169,32 @@ export const providerCatalog: Readonly<Record<EnrichmentOutput, readonly Provide
       priceWithoutAnswerMicros: 1450,
     },
   ],
+  monthly_visits: [
+    {
+      endpointId: 'forager.companies.tech_stack',
+      priceMicros: 13_330,
+      accepts: [['domain']],
+      priceWithoutAnswerMicros: 13_330,
+    },
+  ],
+  team_tools: [
+    {
+      endpointId: 'jobspipe.companies.technologies',
+      priceMicros: 5880,
+      accepts: [['domain']],
+      priceWithoutAnswerMicros: 5880,
+    },
+  ],
+  founder_name: founderSteps,
+  founder_linkedin: founderSteps,
 };
 
+const sharedEndpointIds: ReadonlySet<string> = new Set(
+  [companyStep, ...founderSteps].map(({ endpointId }) => endpointId),
+);
+
 export function isSharedByColumns(endpointId: string) {
-  return endpointId === companyStep.endpointId;
+  return sharedEndpointIds.has(endpointId);
 }
 
 const knownEndpointIds: ReadonlySet<string> = new Set(lookupEndpointIds);
@@ -149,17 +207,19 @@ const websiteSteps: readonly ProviderStep<typeof websiteEndpointId>[] = [
   { endpointId: websiteEndpointId, priceMicros: 0, accepts: [['domain']] },
 ];
 
-export function listColumnSteps(output: ColumnOutput) {
+export type ColumnStep = ProviderStep<LookupEndpointId | typeof websiteEndpointId>;
+
+export function listColumnSteps(output: ColumnOutput): readonly ColumnStep[] {
   return isStoreField(output) ? websiteSteps : providerCatalog[output];
 }
 
-export function totalPriceMicros(output: ColumnOutput) {
-  const steps: readonly { priceMicros: number }[] = listColumnSteps(output);
+export function totalPriceMicros(steps: readonly Pick<ColumnStep, 'priceMicros'>[]) {
   return steps.reduce((total, { priceMicros }) => total + priceMicros, 0);
 }
 
-export function totalWithoutAnswerMicros(output: ColumnOutput) {
-  const steps: readonly { priceWithoutAnswerMicros?: number }[] = listColumnSteps(output);
+export function totalWithoutAnswerMicros(
+  steps: readonly Pick<ColumnStep, 'priceWithoutAnswerMicros'>[],
+) {
   return steps.reduce((total, step) => total + (step.priceWithoutAnswerMicros ?? 0), 0);
 }
 
