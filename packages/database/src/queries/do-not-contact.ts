@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { companyKeys, createLeadKeyIndex, leadKeys, strongKeyKinds } from '@swift-wing/shared';
+import { companyKeys, leadKeys, strongKeyKinds } from '@swift-wing/shared';
 import type { LeadKey } from '@swift-wing/shared';
 import { and, countDistinct, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
@@ -33,26 +33,19 @@ import { findSheet } from './sheets.ts';
 
 type KeyRequest = { workspaceId: string; keys: readonly LeadKey[] };
 
-async function listEntryKeys(
-  database: Pick<Database, 'select'>,
-  { workspaceId, keys }: KeyRequest,
-) {
-  const matching = database
-    .select({ entryId: doNotContact.entryId })
-    .from(doNotContact)
-    .innerJoin(
-      unnestKeys(keys),
-      sql`${doNotContact.kind} = wanted.kind and ${doNotContact.key} = wanted.key`,
-    )
-    .where(eq(doNotContact.workspaceId, workspaceId));
-  return keys.length === 0
-    ? []
-    : database
-        .select({ entryId: doNotContact.entryId, kind: doNotContact.kind, key: doNotContact.key })
-        .from(doNotContact)
-        .where(
-          and(eq(doNotContact.workspaceId, workspaceId), inArray(doNotContact.entryId, matching)),
-        );
+type EntryKey = LeadKey & Pick<typeof doNotContact.$inferSelect, 'entryId' | 'toldApartBy'>;
+
+export type DoNotContactEntries = {
+  findByStrongKey: (keys: readonly LeadKey[]) => string[];
+  find: (keys: readonly LeadKey[]) => string | undefined;
+};
+
+export function isStrongKey({ kind }: LeadKey) {
+  return strongKeyKinds.includes(kind);
+}
+
+function toText({ kind, key }: LeadKey) {
+  return `${kind} ${key}`;
 }
 
 export async function hasDoNotContact(database: Pick<Database, 'select'>, workspaceId: string) {
@@ -64,12 +57,39 @@ export async function hasDoNotContact(database: Pick<Database, 'select'>, worksp
   return found.length > 0;
 }
 
-export async function findDoNotContact(database: Pick<Database, 'select'>, request: KeyRequest) {
-  const entries = createLeadKeyIndex<string>();
-  for (const { entryId, ...key } of await listEntryKeys(database, request)) {
-    entries.add(entryId, [key]);
-  }
-  return entries;
+function readEntries(entryKeys: readonly EntryKey[]): DoNotContactEntries {
+  const byKey = new Map(entryKeys.map((entryKey) => [toText(entryKey), entryKey]));
+  const listSame = (keys: readonly LeadKey[]) =>
+    keys.flatMap((key) => byKey.get(toText(key)) ?? []);
+  const findByStrongKey = (keys: readonly LeadKey[]) => [
+    ...new Set(listSame(keys.filter(isStrongKey)).map(({ entryId }) => entryId)),
+  ];
+  return {
+    findByStrongKey,
+    find(keys) {
+      const [sameByStrongKey] = findByStrongKey(keys);
+      const sameByName = listSame(keys).find(
+        ({ toldApartBy }) => !keys.some(({ kind }) => toldApartBy.includes(kind)),
+      );
+      return sameByStrongKey ?? sameByName?.entryId;
+    },
+  };
+}
+
+export async function findDoNotContact(
+  database: Pick<Database, 'select'>,
+  { workspaceId, keys }: KeyRequest,
+): Promise<DoNotContactEntries> {
+  const { entryId, kind, key, toldApartBy } = doNotContact;
+  const found =
+    keys.length === 0
+      ? []
+      : await database
+          .select({ entryId, kind, key, toldApartBy })
+          .from(doNotContact)
+          .innerJoin(unnestKeys(keys), sql`${kind} = wanted.kind and ${key} = wanted.key`)
+          .where(eq(doNotContact.workspaceId, workspaceId));
+  return readEntries(found);
 }
 
 export async function listDoNotContactEmails(
@@ -121,6 +141,7 @@ async function joinEntries(
 type NewEntry = {
   workspaceId: string;
   leadKeys: readonly LeadKey[];
+  knownBy?: readonly LeadKey[];
   phones?: readonly string[];
 };
 
@@ -130,16 +151,40 @@ function lockDoNotContact(transaction: Transaction, workspaceId: string) {
   );
 }
 
+async function listStrongKinds(
+  transaction: Transaction,
+  { workspaceId, keys, entryId }: KeyRequest & { entryId: string },
+) {
+  const found = await transaction
+    .selectDistinct({ kind: doNotContact.kind })
+    .from(doNotContact)
+    .where(
+      and(
+        eq(doNotContact.workspaceId, workspaceId),
+        eq(doNotContact.entryId, entryId),
+        inArray(doNotContact.kind, [...strongKeyKinds]),
+      ),
+    );
+  return [...new Set([...found, ...keys.filter(isStrongKey)].map(({ kind }) => kind))];
+}
+
 async function openEntry(
   transaction: Transaction,
-  { workspaceId, keys }: KeyRequest,
+  { workspaceId, keys, knownBy }: KeyRequest & { knownBy: readonly LeadKey[] },
 ): Promise<string> {
-  const entries = await findDoNotContact(transaction, { workspaceId, keys });
-  const [into = entries.find(keys) ?? randomUUID(), ...from] = entries.findByStrongKey(keys);
+  const known = [...keys, ...knownBy];
+  const entries = await findDoNotContact(transaction, { workspaceId, keys: known });
+  const [into = entries.find(known) ?? randomUUID(), ...from] = entries.findByStrongKey(known);
   await joinEntries(transaction, { workspaceId, into, from });
+  const strongKinds = await listStrongKinds(transaction, { workspaceId, keys, entryId: into });
   await transaction
     .insert(doNotContact)
-    .values(keys.map((key) => ({ ...key, workspaceId, entryId: into })))
+    .values(
+      keys.map((key) => ({
+        ...{ ...key, workspaceId, entryId: into },
+        toldApartBy: isStrongKey(key) ? [] : strongKinds,
+      })),
+    )
     .onConflictDoNothing();
   return into;
 }
@@ -154,7 +199,7 @@ async function listNewPhones(
 
 export function addToDoNotContact(
   database: Database | Transaction,
-  { workspaceId, leadKeys: keys, phones: given = [] }: NewEntry,
+  { workspaceId, leadKeys: keys, knownBy = [], phones: given = [] }: NewEntry,
 ): Promise<boolean> {
   const phones = [...new Set(given.flatMap((phone) => readInternationalPhone(phone, null) ?? []))];
   return database.transaction(async (transaction) => {
@@ -163,7 +208,9 @@ export function addToDoNotContact(
     }
     await lockDoNotContact(transaction, workspaceId);
     const hasKeys = keys.length > 0;
-    const entryId = hasKeys ? await openEntry(transaction, { workspaceId, keys }) : randomUUID();
+    const entryId = hasKeys
+      ? await openEntry(transaction, { workspaceId, keys, knownBy })
+      : randomUUID();
     const added = hasKeys ? phones : await listNewPhones(transaction, { workspaceId, phones });
     await saveBlockedPhones(
       transaction,
@@ -203,13 +250,11 @@ export async function addPhonesOfEntries(
   await saveBlockedPhones(transaction, workspaceId, phones);
 }
 
-export function listStrongKeys(database: Pick<Database, 'select'>, personIds: readonly string[]) {
+export function listKeysOfPeople(database: Pick<Database, 'select'>, personIds: readonly string[]) {
   return database
     .select({ personId: personKeys.personId, kind: personKeys.kind, key: personKeys.key })
     .from(personKeys)
-    .where(
-      and(isOneOf(personKeys.personId, personIds), inArray(personKeys.kind, [...strongKeyKinds])),
-    );
+    .where(isOneOf(personKeys.personId, personIds));
 }
 
 async function readKnownPeople(database: Database, rowIds: readonly string[]) {
@@ -226,14 +271,16 @@ async function readKnownPeople(database: Database, rowIds: readonly string[]) {
   const people = [...indexed, ...live];
   const everyone = people.map(({ personId }) => personId);
   const [keys, phones] = await Promise.all([
-    listStrongKeys(database, everyone),
+    listKeysOfPeople(database, everyone),
     listPhonesOfPeople(database, everyone),
   ]);
   return (rowId: string) => {
     const personIds = people.filter((person) => person.rowId === rowId).map((p) => p.personId);
     const isSame = ({ personId }: { personId: string }) => personIds.includes(personId);
     return {
-      strongKeys: keys.filter(isSame).map(({ kind, key }) => ({ kind, key })),
+      strongKeys: keys
+        .filter((key) => isSame(key) && isStrongKey(key))
+        .map(({ kind, key }) => ({ kind, key })),
       phones: phones.filter(isSame).map(({ phone }) => phone),
     };
   };

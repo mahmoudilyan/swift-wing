@@ -1,5 +1,5 @@
 {
-  "id": "59c343bb-7ceb-45f5-a276-306cb050d69a",
+  "id": "ad8fca5f-e6c5-4589-bad8-89aa14559f2b",
   "prevId": "45976da4-12bf-4b75-9399-5a735c5907b5",
   "version": "7",
   "dialect": "postgresql",
@@ -5309,6 +5309,14 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "told_apart_by": {
+          "name": "told_apart_by",
+          "type": "person_key_kind[]",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "created_at": {
           "name": "created_at",

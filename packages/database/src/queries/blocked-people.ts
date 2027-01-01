@@ -6,8 +6,10 @@ import {
   addToDoNotContact,
   findDoNotContact,
   hasDoNotContact,
-  listStrongKeys,
+  isStrongKey,
+  listKeysOfPeople,
 } from './do-not-contact.ts';
+import type { DoNotContactEntries } from './do-not-contact.ts';
 import { readInternationalPhone } from './international-phone.ts';
 import type { LeadTexts } from './read-lead-values.ts';
 
@@ -17,17 +19,15 @@ type KnownLeads = {
   rows: readonly KnownLead[];
   people: ReadonlyMap<string, string>;
 };
-type Entries = Awaited<ReturnType<typeof findDoNotContact>>;
 
 function readOwnPhone({ lead: { country, phone } }: KnownLead) {
   return phone === null ? null : readInternationalPhone(phone, country);
 }
 
-function isMissingKeys(entries: Entries, keys: readonly LeadKey[]) {
-  const owners = entries.findByStrongKey(keys);
+function isMissingKeys(entries: DoNotContactEntries, strongKeys: readonly LeadKey[]) {
   return (
-    owners.length > 1 ||
-    (owners.length === 1 && keys.some((key) => entries.findByStrongKey([key]).length === 0))
+    entries.findByStrongKey(strongKeys).length > 1 ||
+    strongKeys.some((key) => entries.findByStrongKey([key]).length === 0)
   );
 }
 
@@ -38,14 +38,14 @@ export async function blockKnownPeople(
   if (!(await hasDoNotContact(transaction, workspaceId))) {
     return;
   }
-  const strongKeys = Map.groupBy(
-    await listStrongKeys(transaction, [...new Set(people.values())]),
+  const keysOfPeople = Map.groupBy(
+    await listKeysOfPeople(transaction, [...new Set(people.values())]),
     ({ personId }) => personId,
   );
   const known = rows.map((row) => {
     const personId = people.get(row.rowId) ?? '';
-    const ofPerson = (strongKeys.get(personId) ?? []).map(({ kind, key }) => ({ kind, key }));
-    return { row, personId, ofPerson, allKeys: [...row.keys, ...ofPerson] };
+    const ofPerson = (keysOfPeople.get(personId) ?? []).map(({ kind, key }) => ({ kind, key }));
+    return { row, personId, allKeys: [...row.keys, ...ofPerson] };
   });
   const entries = await findDoNotContact(transaction, {
     workspaceId,
@@ -57,14 +57,19 @@ export async function blockKnownPeople(
   if (blocked.length === 0) {
     return;
   }
-  const keysByPerson = new Map(blocked.map(({ personId, ofPerson }) => [personId, ofPerson]));
-  for (const keys of keysByPerson.values()) {
-    if (isMissingKeys(entries, keys)) {
-      await addToDoNotContact(transaction, { workspaceId, leadKeys: keys });
+  const blockedPeople = new Map(
+    blocked
+      .filter(({ allKeys }) => entries.find(allKeys) !== undefined)
+      .map(({ personId, allKeys }) => [personId, allKeys]),
+  );
+  for (const knownBy of blockedPeople.values()) {
+    const strongKeys = knownBy.filter(isStrongKey);
+    if (isMissingKeys(entries, strongKeys)) {
+      await addToDoNotContact(transaction, { workspaceId, leadKeys: strongKeys, knownBy });
     }
   }
   const phones = Map.groupBy(
-    await listPhonesOfPeople(transaction, [...keysByPerson.keys()]),
+    await listPhonesOfPeople(transaction, [...blockedPeople.keys()]),
     ({ personId }) => personId,
   );
   await addPhonesOfEntries(transaction, {

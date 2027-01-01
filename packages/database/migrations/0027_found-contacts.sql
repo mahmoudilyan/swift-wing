@@ -16,10 +16,21 @@ CREATE TABLE "found_contacts" (
 	CONSTRAINT "found_contacts_workspace_id_kind_value_hash_pk" PRIMARY KEY("workspace_id","kind","value_hash")
 );
 --> statement-breakpoint
+ALTER TABLE "do_not_contact" ADD COLUMN "told_apart_by" "person_key_kind"[] DEFAULT '{}' NOT NULL;--> statement-breakpoint
 ALTER TABLE "sheet_rows" ADD COLUMN "phone_typed_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "do_not_contact_phones" ADD CONSTRAINT "do_not_contact_phones_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "found_contacts" ADD CONSTRAINT "found_contacts_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "do_not_contact_phones_workspace_id_entry_id_index" ON "do_not_contact_phones" USING btree ("workspace_id","entry_id");--> statement-breakpoint
+UPDATE "do_not_contact" SET "told_apart_by" = "entries"."kinds"
+FROM (
+  SELECT "workspace_id", "entry_id", array_agg(DISTINCT "kind") AS "kinds"
+  FROM "do_not_contact"
+  WHERE "kind"::text IN ('linkedin', 'email', 'company_domain')
+  GROUP BY "workspace_id", "entry_id"
+) AS "entries"
+WHERE "do_not_contact"."workspace_id" = "entries"."workspace_id"
+  AND "do_not_contact"."entry_id" = "entries"."entry_id"
+  AND "do_not_contact"."kind"::text IN ('name_domain', 'name_company');--> statement-breakpoint
 CREATE FUNCTION "hash_found_contact"("workspace_id" uuid, "kind" text, "value" text) RETURNS text
 LANGUAGE plpgsql IMMUTABLE STRICT PARALLEL SAFE AS $$
 DECLARE

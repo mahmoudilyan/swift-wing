@@ -1,5 +1,7 @@
+import { leadKeys } from '@swift-wing/shared';
+import type { LeadValues } from '@swift-wing/shared';
 import { expect, onTestFinished, test } from 'vitest';
-import { createDatabase } from '../src/index.ts';
+import { createDatabase, isDoNotContact } from '../src/index.ts';
 import { foundContacts } from '../src/schema/index.ts';
 import { findFoundContacts } from '../src/queries/found-contacts.ts';
 import type { Contact } from '../src/queries/contact-hash.ts';
@@ -206,6 +208,30 @@ test('an entry on do not contact gets the phone of its lead after the upgrade', 
 
   const { rows } = await client.query('select phone from do_not_contact_phones');
   expect(rows).toEqual([{ phone: '+966500000101' }]);
+});
+
+test('a name on do not contact is told apart by what its entry knew before the upgrade', async () => {
+  const server = await openServer(beforeFoundContacts);
+  await server.client.query(
+    `insert into do_not_contact (workspace_id, entry_id, kind, key)
+      select $1, entry_id::uuid, kind::person_key_kind, key
+      from (values
+        ('00000000-0000-4000-8000-000000000001', 'name_company', 'ada|acme'),
+        ('00000000-0000-4000-8000-000000000001', 'email', 'ada@acme.com'),
+        ('00000000-0000-4000-8000-000000000002', 'name_company', 'bob|acme')
+      ) as old(entry_id, kind, key)`,
+    [server.workspaceId],
+  );
+
+  await server.upgrade();
+
+  const isBlocked = (lead: LeadValues) =>
+    isDoNotContact(server.database, {
+      ...{ workspaceId: server.workspaceId, leadKeys: leadKeys({ company: 'Acme', ...lead }) },
+    });
+  expect(await isBlocked({ name: 'Ada', work_email: 'other@acme.com' })).toBe(false);
+  expect(await isBlocked({ name: 'Ada', linkedin_url: 'linkedin.com/in/ada' })).toBe(true);
+  expect(await isBlocked({ name: 'Bob', work_email: 'bob@acme.com' })).toBe(true);
 });
 
 test('a phone in national spelling is known after the upgrade, also from a deleted list', async () => {

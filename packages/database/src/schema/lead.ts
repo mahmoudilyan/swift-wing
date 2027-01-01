@@ -62,6 +62,7 @@ export const doNotContact = pgTable(
     entryId: uuid().notNull(),
     kind: personKeyKind().notNull(),
     key: text().notNull(),
+    toldApartBy: personKeyKind().array().notNull().default([]),
     createdAt: now(),
   },
   (t) => [

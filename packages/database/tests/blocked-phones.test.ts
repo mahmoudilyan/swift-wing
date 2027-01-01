@@ -141,7 +141,7 @@ test.each(['before', 'after'])(
   },
 );
 
-test('a namesake with another email stays blocked by name, and keeps that to one lead', async () => {
+test('everybody with a name that was blocked alone is blocked, in all their leads', async () => {
   const workspaceId = await createWorkspace(database);
   const names = { name: 'Ada', company: 'Acme' };
   const first = await addList(workspaceId, [names]);
@@ -153,7 +153,7 @@ test('a namesake with another email stays blocked by name, and keeps that to one
   expect(await listPhones(workspaceId)).toEqual([phone]);
   for (const email of ['ada.one@acme.com', 'ada.two@acme.com']) {
     expect(await isListed(workspaceId, { ...names, work_email: email })).toBe(true);
-    expect(await isListed(workspaceId, { work_email: email })).toBe(false);
+    expect(await isListed(workspaceId, { work_email: email })).toBe(true);
   }
 });
 
