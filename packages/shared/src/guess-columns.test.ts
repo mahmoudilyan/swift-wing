@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { findMappingProblems } from './find-mapping-problems.ts';
 import { guessColumns } from './guess-columns.ts';
 
 const columnId = '0193b4c0-0000-7000-8000-000000000001';
@@ -170,5 +171,35 @@ test('suggests the agreement for no other name that the list gave its column', (
     { kind: 'new', name: 'Newsletter opt-in date' },
     { kind: 'new', name: 'Source' },
     { kind: 'field', field: 'ads_agreement' },
+  ]);
+});
+
+test('guesses nothing from the values of a column that holds the agreement in the list', () => {
+  const existingColumns = [
+    { id: columnId, name: 'Agreement source', field: 'ads_agreement' },
+  ] as const;
+  const headers = ['Name', 'Company', 'agreement-source', 'Agreement source'];
+  const rows = ['ada', 'bob', 'cleo'].map((name) => [
+    name,
+    'Acme',
+    `https://${name}.example/terms`,
+    `https://${name}.example/terms`,
+  ]);
+  const targets = guessColumns({ headers, rows, existingColumns });
+
+  expect(targets).toEqual([
+    { kind: 'field', field: 'name' },
+    { kind: 'field', field: 'company' },
+    { kind: 'new', name: 'Agreement source' },
+    { kind: 'new', name: 'Agreement source' },
+  ]);
+  expect(
+    findMappingProblems({
+      columns: targets.flatMap((target, index) => (target === null ? [] : [{ index, target }])),
+      existingColumns,
+    }),
+  ).toEqual([
+    { index: 2, message: 'Agreement source is used twice.' },
+    { index: 3, message: 'Agreement source is used twice.' },
   ]);
 });

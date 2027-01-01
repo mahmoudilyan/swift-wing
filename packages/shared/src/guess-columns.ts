@@ -81,7 +81,7 @@ function createClaims(columnCount: number) {
         const target = targets.has(index) ? undefined : guess(index);
         if (target === null) {
           targets.set(index, null);
-        } else if (target !== undefined && !taken.has(JSON.stringify(target))) {
+        } else if (target?.kind === 'new' || (target && !taken.has(JSON.stringify(target)))) {
           targets.set(index, target);
           taken.add(JSON.stringify(target));
         }
@@ -110,7 +110,7 @@ function findExistingColumn(header: string, columns: readonly ExistingColumn[]) 
     return { kind: 'column', columnId: column.id } as const;
   }
   return field === 'agreed_to_ads_on' || field === 'ads_agreement'
-    ? undefined
+    ? ({ kind: 'new', name: column.name } as const)
     : ({ kind: 'field', field } as const);
 }
 
