@@ -61,6 +61,7 @@ export {
   findAudience,
   findAudienceState,
   findEmailColumn,
+  hasAudience,
   listAudienceLists,
   listAudienceNames,
   listAudiences,

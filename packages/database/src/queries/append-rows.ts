@@ -94,12 +94,10 @@ export async function appendRows(
     columns,
     rows,
     origins,
-    hasFoundContacts = false,
   }: {
     columns: readonly ListColumn[];
     rows: readonly (readonly string[])[];
     origins: readonly RowOrigins[] | 'own';
-    hasFoundContacts?: boolean;
   },
 ): Promise<string[]> {
   const [last] = await transaction
@@ -124,7 +122,6 @@ export async function appendRows(
                   cells,
                   origins[start + index] ?? columns.map(() => unknownOrigin),
                 ),
-          hasFoundContacts,
         })),
       )
       .returning({ id: sheetRows.id });

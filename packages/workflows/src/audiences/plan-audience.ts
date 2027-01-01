@@ -1,10 +1,11 @@
-import { describeLead, matchingRules } from '@swift-wing/connections';
+import { choosePeople, describeEveryWay } from '@swift-wing/connections';
 import {
   listDoNotContactEmails,
   planMembers,
   planOptOuts,
   readAudienceLeads,
   readClock,
+  readCompanyCountries,
   readOptOutMark,
   savePlan,
 } from '@swift-wing/database';
@@ -19,27 +20,20 @@ import { listEmailIdentifiers, planMember } from './member-details.ts';
 const pageSize = 2000;
 const identifiersAtOnce = 5000;
 const dayMs = 86_400_000;
-const everyWay = { name: true, email: true, phone: true };
 
-const progressSchema = z.object({
-  after: z.string().nullable(),
-  leadCount: z.number(),
-  withoutDetailsCount: z.number(),
+const startSchema = z.object({
   listReadAt: z.string(),
   optOutMark: z.string(),
 });
-type Progress = z.output<typeof progressSchema>;
+type PlanStart = z.output<typeof startSchema>;
 
-async function startPlan({ database }: AudienceTools, target: OpenTarget): Promise<Progress> {
-  const earlier = progressSchema.safeParse(activityInfo().heartbeatDetails);
+async function startPlan({ database }: AudienceTools, target: OpenTarget): Promise<PlanStart> {
+  const earlier = startSchema.safeParse(activityInfo().heartbeatDetails);
   if (earlier.success) {
     return earlier.data;
   }
   const listReadAt = await readClock(database);
   return {
-    after: null,
-    leadCount: 0,
-    withoutDetailsCount: 0,
     listReadAt: listReadAt.toISOString(),
     optOutMark: await readOptOutMark(database, target.workspaceId),
   };
@@ -52,33 +46,42 @@ function chooseResendTime({ access }: AudienceTools, { adapter }: OpenTarget) {
     : new Date(access.now().getTime() - resendAfterDays * dayMs);
 }
 
-function readPage({ database }: AudienceTools, target: OpenTarget, after: string | null) {
-  const { audience, adapter, workspaceId } = target;
-  return readAudienceLeads(database, {
-    workspaceId,
-    audienceId: audience.id,
-    sheetId: audience.sheetId,
-    after,
-    limit: pageSize,
-    findsOwnDetails: !adapter.limits.acceptsFoundDetails,
-  });
+async function readEveryLead(
+  { database }: AudienceTools,
+  { audience, workspaceId }: OpenTarget,
+  { onPage, includesDeleted = false }: { onPage: () => void; includesDeleted?: boolean },
+) {
+  const leads: AudienceLead[] = [];
+  let after: string | null = null;
+  do {
+    const page: Awaited<ReturnType<typeof readAudienceLeads>> = await readAudienceLeads(database, {
+      workspaceId,
+      audienceId: audience.id,
+      sheetId: audience.sheetId,
+      after,
+      limit: pageSize,
+      includesDeleted,
+    });
+    leads.push(...page.leads);
+    after = page.next;
+    onPage();
+  } while (after !== null);
+  return leads;
 }
 
-function describePage(
-  { access }: AudienceTools,
-  target: OpenTarget,
-  leads: readonly AudienceLead[],
-) {
+async function chooseMembers(tools: AudienceTools, target: OpenTarget, onPage: () => void) {
   const { matchesName, matchesEmail, matchesPhone } = target.audience;
-  const ways = { name: matchesName, email: matchesEmail, phone: matchesPhone };
-  const wanted = leads.filter(({ isOptedOut }) => !isOptedOut);
-  const rules = matchingRules[target.platform];
-  const usable = wanted.flatMap((lead) => describeLead(lead, rules, ways) ?? []);
-  return {
-    members: usable.flatMap((details) => planMember(access, target, details)),
-    leadCount: wanted.length,
-    withoutDetailsCount: wanted.length - usable.length,
-  };
+  const leads = await readEveryLead(tools, target, { onPage });
+  const { people, leadCount, leftOut } = choosePeople(leads, {
+    platform: target.platform,
+    match: { name: matchesName, email: matchesEmail, phone: matchesPhone },
+    companyCountries: (await readCompanyCountries(tools.database, target.workspaceId)) ?? [],
+    confirmed: 'assumed',
+  });
+  const withoutDetailsCount = leftOut
+    .filter(({ reason }) => reason !== 'do_not_contact' && reason !== 'same_person')
+    .reduce((total, { count }) => total + count, 0);
+  return { people, leadCount, withoutDetailsCount };
 }
 
 export function createPlanAudienceSync(
@@ -89,61 +92,48 @@ export function createPlanAudienceSync(
     if (target === undefined || !isAwake(target)) {
       return { status: 'stopped' };
     }
-    const { database } = tools;
+    const { access, database } = tools;
     const resendBefore = chooseResendTime(tools, target);
-    let progress = await startPlan(tools, target);
-    let hasMore = true;
-    while (hasMore) {
-      const { leads, next } = await readPage(tools, target, progress.after);
-      const page = describePage(tools, target, leads);
-      await planMembers(database, { targetId, planId, resendBefore, members: page.members });
-      progress = {
-        ...progress,
-        after: next ?? progress.after,
-        leadCount: progress.leadCount + page.leadCount,
-        withoutDetailsCount: progress.withoutDetailsCount + page.withoutDetailsCount,
-      };
-      hasMore = next !== null;
-      if (hasMore) {
-        heartbeat(progress);
-      }
+    const planStart = await startPlan(tools, target);
+    const beat = () => {
+      heartbeat(planStart);
+    };
+    beat();
+    const { people, leadCount, withoutDetailsCount } = await chooseMembers(tools, target, beat);
+    for (let start = 0; start < people.length; start += pageSize) {
+      const page = people.slice(start, start + pageSize);
+      const members = page.flatMap((details) => planMember(access, target, details));
+      await planMembers(database, { targetId, planId, resendBefore, members });
+      beat();
     }
     const isSaved = await savePlan(database, {
       targetId,
       syncId,
       planId,
-      leadCount: progress.leadCount,
-      withoutDetailsCount: progress.withoutDetailsCount,
-      listReadAt: new Date(progress.listReadAt),
+      leadCount,
+      withoutDetailsCount,
+      listReadAt: new Date(planStart.listReadAt),
     });
-    return isSaved ? { status: 'planned', optOutMark: progress.optOutMark } : { status: 'stopped' };
+    return isSaved
+      ? { status: 'planned', optOutMark: planStart.optOutMark }
+      : { status: 'stopped' };
   };
 }
 
 async function listOptedOutIdentifiers(tools: AudienceTools, target: OpenTarget) {
-  const { database } = tools;
-  const { adapter, audience, workspaceId } = target;
+  const { access, database } = tools;
+  const { adapter, platform, workspaceId } = target;
   const emails = await listDoNotContactEmails(database, workspaceId);
   const identifiers = new Set(emails.flatMap((email) => listEmailIdentifiers(adapter, email)));
-  let after: string | null = null;
-  do {
-    const page: Awaited<ReturnType<typeof readAudienceLeads>> = await readAudienceLeads(database, {
-      workspaceId,
-      audienceId: audience.id,
-      sheetId: audience.sheetId,
-      after,
-      limit: pageSize,
-      findsOwnDetails: !adapter.limits.acceptsFoundDetails,
-      includesDeleted: true,
-    });
-    for (const lead of page.leads.filter(({ isOptedOut }) => isOptedOut)) {
-      const details = describeLead(lead, matchingRules[target.platform], everyWay);
-      const [member] = details === undefined ? [] : planMember(tools.access, target, details);
-      member?.identifiers.forEach((identifier) => identifiers.add(identifier));
-    }
-    after = page.next;
+  const onPage = () => {
     heartbeat();
-  } while (after !== null);
+  };
+  const leads = await readEveryLead(tools, target, { onPage, includesDeleted: true });
+  for (const lead of leads.filter(({ isOptedOut }) => isOptedOut)) {
+    const details = describeEveryWay(lead, platform);
+    const [member] = details === undefined ? [] : planMember(access, target, details);
+    member?.identifiers.forEach((identifier) => identifiers.add(identifier));
+  }
   return [...identifiers];
 }
 

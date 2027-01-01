@@ -1,18 +1,28 @@
-import { createMatchCounter, matchingRules } from '@swift-wing/connections';
-import type { MatchCounts } from '@swift-wing/connections';
+import { createPeopleChooser } from '@swift-wing/connections';
 import {
   findDefaultLimits,
   findEmailColumn,
   findListKind,
+  hasAudience,
   mostForOneLead,
   readAudienceLeads,
+  readCompanyCountries,
   sumMatches,
 } from '@swift-wing/database';
-import type { Database } from '@swift-wing/database';
+import type { AudienceLead, Database } from '@swift-wing/database';
 import { roundCreditsUp, roundToTwoDigits } from '@swift-wing/shared';
-import type { Estimate, EstimateInput } from '@swift-wing/shared';
+import type {
+  AdPlatform,
+  AudienceMatch,
+  Estimate,
+  EstimateInput,
+  LeftOutGroup,
+  LeftOutReason,
+  NobodyReason,
+} from '@swift-wing/shared';
 import { HttpError } from '../http-error.ts';
 import { noList } from '../leads/list-request.ts';
+import { noAudience } from './change-audiences.ts';
 
 type Options = { database: Database; isEnrichmentAvailable: () => Promise<boolean> };
 type Request = EstimateInput & { workspaceId: string };
@@ -20,23 +30,57 @@ type Request = EstimateInput & { workspaceId: string };
 const leadsAtOnce = 10_000;
 const enoughResults = 300;
 
-async function countMatches(database: Database, request: Request): Promise<MatchCounts> {
-  const { workspaceId, listId: sheetId, platforms } = request;
-  const counter = createMatchCounter(request);
-  const findsOwnDetails = platforms.some((name) => !matchingRules[name].acceptsFoundDetails);
+async function readLeads(database: Database, request: Request): Promise<AudienceLead[]> {
+  const { workspaceId, listId: sheetId, audienceId } = request;
+  const leads: AudienceLead[] = [];
   let after: string | null = null;
   do {
     const page: Awaited<ReturnType<typeof readAudienceLeads>> = await readAudienceLeads(database, {
       workspaceId,
       sheetId,
       after,
-      findsOwnDetails,
       limit: leadsAtOnce,
+      ...(audienceId === undefined ? {} : { audienceId }),
     });
-    page.leads.forEach(counter.add);
+    leads.push(...page.leads);
     after = page.next;
   } while (after !== null);
-  return counter.read();
+  return leads;
+}
+
+function findMissingDetail(platform: AdPlatform, match: AudienceMatch): NobodyReason {
+  if (platform === 'linkedin') {
+    return match.name && !match.email ? 'no_names' : 'no_emails';
+  }
+  if (match.phone) {
+    return match.email ? 'no_emails_or_phones' : 'no_phones';
+  }
+  return match.email ? 'no_emails' : 'no_emails_or_phones';
+}
+
+const reasonsWithoutDetails: readonly LeftOutReason[] = [
+  'do_not_contact',
+  'found_details',
+  'no_details',
+  'same_person',
+];
+
+function explainNobody(
+  platform: AdPlatform,
+  match: AudienceMatch,
+  leftOut: readonly LeftOutGroup[],
+): NobodyReason | null {
+  const reasons = new Set(leftOut.map(({ reason }) => reason));
+  if ([...reasons].some((reason) => !reasonsWithoutDetails.includes(reason))) {
+    return null;
+  }
+  return reasons.has('found_details') ? 'found_details' : findMissingDetail(platform, match);
+}
+
+async function requireAudience(database: Database, { audienceId, workspaceId }: Request) {
+  if (audienceId !== undefined && !(await hasAudience(database, { workspaceId, audienceId }))) {
+    throw new HttpError(404, noAudience);
+  }
 }
 
 async function readRates(database: Database, workspaceId: string) {
@@ -68,22 +112,36 @@ async function describeSearch(
 
 export async function estimateAudience(options: Options, request: Request): Promise<Estimate> {
   const { database } = options;
-  const { workspaceId, listId: sheetId } = request;
+  const { workspaceId, listId: sheetId, match } = request;
   const list = await findListKind(database, { workspaceId, sheetId });
   if (list === undefined) {
     throw new HttpError(404, noList);
   }
-  const { platforms, ...counts } = await countMatches(database, request);
-  const estimateMatches = await readRates(database, workspaceId);
-  const withoutEmail = list.isLive ? 0 : counts.leadCount - counts.withEmail;
-  return {
-    ...counts,
-    platforms: platforms.map(({ platform, usable, nobodyBecause }) => ({
+  await requireAudience(database, request);
+  const [leads, storedCountries, estimateMatches] = await Promise.all([
+    readLeads(database, request),
+    readCompanyCountries(database, workspaceId),
+    readRates(database, workspaceId),
+  ]);
+  const companyCountries = storedCountries ?? request.companyCountries ?? [];
+  const { counts, choose } = createPeopleChooser(leads);
+  const { reachable, ...shownCounts } = counts;
+  const platforms = request.platforms.map((platform) => {
+    const { people, leftOut } = choose({
       platform,
-      upTo: usable,
-      about: estimateMatches(platform, usable),
-      nobodyBecause,
-    })),
+      match,
+      companyCountries,
+      confirmed: 'assumed',
+    });
+    const upTo = people.length;
+    const nobodyBecause = upTo > 0 ? null : explainNobody(platform, match, leftOut);
+    return { platform, upTo, about: estimateMatches(platform, upTo), nobodyBecause, leftOut };
+  });
+  const withoutEmail = list.isLive ? 0 : reachable - counts.withEmail;
+  return {
+    leadCount: leads.length,
+    ...shownCounts,
+    platforms,
     findEmails: await describeSearch(options, request, withoutEmail),
   };
 }

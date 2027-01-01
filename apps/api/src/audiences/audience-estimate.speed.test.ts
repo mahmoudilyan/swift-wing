@@ -1,47 +1,51 @@
+import { addFoundPeople, addOwnPeople, addSavedSearch } from '@swift-wing/database-testing';
 import { estimateSchema } from '@swift-wing/shared';
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import { openAdsApi } from '../../tests/open-ads-api.ts';
+import type { AdsWorkspace } from '../../tests/open-ads-api.ts';
 
 const { openWorkspace, query } = await openAdsApi();
+const platforms = ['linkedin', 'meta', 'google_ads'];
+const lists = { own: '', found: '', saved: '' };
+let workspace: AdsWorkspace;
 
-test('counts 50,000 leads within two seconds', async () => {
-  const { createList, send } = await openWorkspace();
-  const listId = await createList([]);
-  const [columns] = await query<Record<'name' | 'company' | 'email' | 'phone' | 'country', string>>(
-    `select max(key::text) filter (where field = 'name') as name,
-       max(key::text) filter (where field = 'company') as company,
-       max(key::text) filter (where field = 'work_email') as email,
-       max(key::text) filter (where field = 'phone') as phone,
-       max(key::text) filter (where field = 'country') as country
-     from sheet_columns where sheet_id = $1`,
-    [listId],
-  );
-  await query(
-    `insert into sheet_rows (sheet_id, position, values)
-     select $1::uuid, n, jsonb_build_object(
-       $2::text, 'Person Number' || n, $3::text, 'Company ' || n, $4::text, 'person' || n || '@big.example',
-       $5::text, '+49 30 ' || (1000000 + n), $6::text, 'Germany')
-     from generate_series(1, 50000) n`,
-    [listId, columns?.name, columns?.company, columns?.email, columns?.phone, columns?.country],
-  );
-  const durations: number[] = [];
-  const measure = async () => {
-    const startedAt = performance.now();
-    const { body } = await send('POST', '/audiences/estimate', {
-      listId,
-      platforms: ['linkedin', 'meta', 'google_ads'],
-      match: { name: true, email: true, phone: true },
-    });
-    durations.push(performance.now() - startedAt);
-    return estimateSchema.parse(body);
-  };
+beforeAll(async () => {
+  workspace = await openWorkspace();
+  const { createList, workspaceId } = workspace;
+  lists.own = await createList([]);
+  await addOwnPeople(query, { sheetId: lists.own });
+  lists.found = await addFoundPeople(query, workspaceId);
+  lists.saved = await addSavedSearch(query, { workspaceId, foundSheetId: lists.found });
+});
 
-  const counted = await measure();
-  for (let round = 1; round < 5; round += 1) {
-    await measure();
-  }
+async function measure(listId: string) {
+  const startedAt = performance.now();
+  const { body } = await workspace.send('POST', '/audiences/estimate', {
+    listId,
+    platforms,
+    match: { name: true, email: true, phone: true },
+  });
+  return { duration: performance.now() - startedAt, counted: estimateSchema.parse(body) };
+}
 
-  expect(Math.min(...durations)).toBeLessThan(2000);
-  expect(counted.leadCount).toBe(50_000);
-  expect(counted.platforms.map(({ upTo }) => upTo)).toEqual([50_000, 50_000, 50_000]);
+test.each(['own', 'saved'] as const)(
+  'counts 50,000 leads of the %s list within two seconds next to 100,000 found emails and phones',
+  async (list) => {
+    const { counted, duration } = await measure(lists[list]);
+    const durations = [duration];
+    for (let round = 1; round < 5; round += 1) {
+      durations.push((await measure(lists[list])).duration);
+    }
+
+    expect(Math.min(...durations)).toBeLessThan(2000);
+    expect(counted.leadCount).toBe(50_000);
+    expect(counted.platforms.map(({ upTo }) => upTo)).toEqual([50_000, 50_000, 50_000]);
+  },
+);
+
+test('leaves out everybody Swiftwing found the details of', async () => {
+  const { counted } = await measure(lists.found);
+
+  expect(counted.leadCount).toBe(100_000);
+  expect(counted.platforms.map(({ upTo }) => upTo)).toEqual([100_000, 0, 0]);
 });

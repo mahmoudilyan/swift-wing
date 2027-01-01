@@ -8,6 +8,7 @@ import {
   ensureWorkspace,
   importLeads,
   migrateDatabase,
+  saveCompanyCountries,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
 import { leadKeys } from '@swift-wing/shared';
@@ -26,8 +27,17 @@ import type { AreaContext } from '../src/index.ts';
 import { audienceRemove, audienceResult, audienceSync, connectionClose } from '../src/workflows.ts';
 import { createAreaContext } from './area-context.ts';
 
-const fields = ['name', 'company', 'work_email', 'phone'] as const satisfies readonly LeadField[];
+const fields = [
+  'name',
+  'company',
+  'work_email',
+  'phone',
+  'country',
+  'agreed_to_ads_on',
+  'ads_agreement',
+] as const satisfies readonly LeadField[];
 export type AudienceLead = Partial<Record<(typeof fields)[number], string>>;
+const usualLead: AudienceLead = { country: 'United States' };
 type Change = (activities: AudienceActivities) => Partial<AudienceActivities>;
 
 const workflows = { audienceSync, audienceResult, audienceRemove, connectionClose };
@@ -117,11 +127,20 @@ export async function openAudiences() {
     return rows;
   }
 
-  function createWorkspace() {
-    return ensureWorkspace(database, {
+  function saveCountries(workspaceId: string, countries: readonly string[]) {
+    const person = { userId: 'user_ada', userName: 'Ada' };
+    return database.transaction((transaction) =>
+      saveCompanyCountries(transaction, { workspaceId, countries, person, at: now() }),
+    );
+  }
+
+  async function createWorkspace() {
+    const workspaceId = await ensureWorkspace(database, {
       clerkOrganizationId: `org_${randomUUID()}`,
       monthlyAllowanceMicros: null,
     });
+    await saveCountries(workspaceId, ['US']);
+    return workspaceId;
   }
 
   async function createList(workspaceId: string, leads: readonly AudienceLead[]) {
@@ -133,7 +152,7 @@ export async function openAudiences() {
       fileColumns: fields,
       targets: fields.map((field) => ({ kind: 'field', field })),
       rows: leads.map((lead, index) => {
-        const cells = fields.map((field) => lead[field] ?? '');
+        const cells = fields.map((field) => ({ ...usualLead, ...lead })[field] ?? '');
         return { lineNumber: index + 2, cells, original: cells, summary: '' };
       }),
       rejections: [],
@@ -154,6 +173,13 @@ export async function openAudiences() {
              (select key::text from sheet_columns where sheet_id = $1 and field = 'work_email'), $3::text)
            where id = ${rowAt}`,
           [sheetId, index, email],
+        ),
+      setFound: (index: number, field: LeadField) =>
+        query(
+          `update sheet_rows set origins = origins || jsonb_build_object(
+             (select key::text from sheet_columns where sheet_id = $1 and field = $3), 'finder')
+           where id = ${rowAt}`,
+          [sheetId, index, field],
         ),
       setDeleted: (index: number, isDeleted: boolean) =>
         query(
@@ -294,6 +320,7 @@ export async function openAudiences() {
     query,
     readHistory,
     run,
+    saveCountries,
     settings,
     signalWithStart,
     sync: (targetId: string, options?: Parameters<typeof run>[2]) =>

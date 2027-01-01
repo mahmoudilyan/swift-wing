@@ -1,0 +1,373 @@
+import type { AudienceLead } from '@swift-wing/database';
+import { adCountryRules, adPlatforms } from '@swift-wing/shared';
+import type { AdPlatform, LeadField } from '@swift-wing/shared';
+import { readPhoneDetails } from '@swift-wing/shared/phone';
+import { describe, expect, test } from 'vitest';
+import { choosePeople, createPeopleChooser, describeEveryWay } from './choose-people.ts';
+import { hashDetail } from './match-keys.ts';
+
+type Texts = Partial<Record<LeadField, string>>;
+type Facts = Partial<Omit<AudienceLead, 'lead' | 'phone'>>;
+type Audience = Parameters<typeof choosePeople>[1];
+
+const how = 'Tick box in our plugin';
+const agreement = { on: '2026-04-03', how };
+const everyWay = { name: true, email: true, phone: true };
+const everything = { platform: 'meta', match: everyWay, confirmed: 'assumed' } as const;
+const withSaudiOn = adCountryRules.map((rule) =>
+  rule.countries.includes('SA') ? { ...rule, isOff: false } : rule,
+);
+
+function lead(texts: Texts, facts: Facts = {}): AudienceLead {
+  const values: AudienceLead['lead'] = {
+    ...{ name: null, company: null, company_domain: null, job_title: null, industry: null },
+    ...{ company_size: null, work_email: null, phone: null, linkedin_url: null, country: null },
+    ...{ agreed_to_ads_on: null, ads_agreement: null },
+    ...texts,
+  };
+  const { country, phone } = values;
+  const home = country === 'United States' ? 'US' : country === 'Germany' ? 'DE' : null;
+  return {
+    ...{ rowId: 'row', lead: values, origins: {}, agreement: null },
+    ...{ other: { countries: [], websites: [] } },
+    ...{ isOptedOut: false, isNameBlocked: false, isPhoneBlocked: false },
+    phone: phone === null ? null : readPhoneDetails(phone, home),
+    ...facts,
+  };
+}
+
+const us = { country: 'United States' };
+const germany = { country: 'Germany' };
+const saudi = { country: 'Saudi Arabia' };
+const ada = { name: 'Ada Lovelace', company: 'Engines', work_email: 'ada@engines.example' };
+const grace = { name: 'Grace Hopper', company: 'Compilers', work_email: 'grace@compilers.example' };
+const berlin = '+49 30 123456';
+const newYork = '+1 212 736 5000';
+const email = (value: string) => ({ emailHash: hashDetail(value) });
+
+function choose(leads: readonly AudienceLead[], audience: Partial<Audience> = {}) {
+  const chosen = choosePeople(leads, { ...everything, companyCountries: ['US'], ...audience });
+  const leftOutCount = chosen.leftOut.reduce((total, { count }) => total + count, 0);
+  expect(chosen.leadCount).toBe(leads.length);
+  expect(chosen.people.length + leftOutCount).toBe(leads.length);
+  return chosen;
+}
+
+function sent(leads: readonly AudienceLead[], audience: Partial<Audience> = {}) {
+  return choose(leads, audience).people.map((person) =>
+    Object.fromEntries(
+      Object.entries(person).filter(([key, value]) => key !== 'memberId' && value !== undefined),
+    ),
+  );
+}
+
+function groups(leads: readonly AudienceLead[], audience: Partial<Audience> = {}) {
+  return choose(leads, audience).leftOut.map(({ country, reason, count }) => [
+    country,
+    reason,
+    count,
+  ]);
+}
+
+describe('who may be sent', () => {
+  test.each(adPlatforms)('no Saudi lead to %s while it is off, also with a date', (platform) => {
+    const leads = [lead({ ...ada, ...saudi }), lead({ ...grace, ...saudi }, { agreement })];
+    expect(groups(leads, { platform })).toEqual([['SA', 'closed', 2]]);
+  });
+
+  test('a Saudi lead with a date goes to Meta only, once it is on', () => {
+    const leads = [lead({ ...ada, ...saudi }, { agreement }), lead({ ...grace, ...saudi })];
+    const reached = (platform: AdPlatform) => sent(leads, { platform, rules: withSaudiOn });
+    expect(reached('meta')).toEqual([email(ada.work_email)]);
+    expect([reached('linkedin'), reached('google_ads')]).toEqual([[], []]);
+  });
+
+  test.each(adPlatforms)('no found email in Germany to %s, also with a date', (platform) => {
+    const facts = { agreement, origins: { work_email: 'finder' } };
+    expect(groups([lead({ ...ada, ...germany }, facts)], { platform })).toEqual([
+      ['DE', 'found_details', 1],
+    ]);
+  });
+
+  test('only the imported phone when the email was found', () => {
+    const facts = { agreement, origins: { work_email: 'unknown' } };
+    const leads = [lead({ ...ada, ...germany, phone: berlin }, facts)];
+    expect(sent(leads)).toEqual([{ phoneHash: hashDetail('4930123456') }]);
+    expect(sent(leads, { platform: 'google_ads' })).toEqual([
+      { phoneHash: hashDetail('+4930123456') },
+    ]);
+  });
+
+  test('a US lead without a date, only for a company that works only there', () => {
+    const leads = [lead({ ...ada, ...us })];
+    expect(sent(leads)).toEqual([email(ada.work_email)]);
+    expect(groups(leads, { companyCountries: ['US', 'DE'] })).toEqual([['US', 'no_agreement', 1]]);
+    expect(groups(leads, { companyCountries: [] })).toEqual([['US', 'no_agreement', 1]]);
+    for (const closed of ['SA', 'EG']) {
+      expect(groups(leads, { companyCountries: ['US', closed] })).toEqual([['US', 'closed', 1]]);
+    }
+  });
+
+  test.each([
+    ['a Saudi phone', { ...us, phone: '00966500000101' }, {}, ['SA', 'closed', 1]],
+    ['a German phone', { ...us, phone: berlin }, {}, ['DE', 'no_agreement', 1]],
+    ['a Saudi website', { ...us, company_domain: 'shop.com.sa' }, {}, ['SA', 'closed', 1]],
+    ['a .eu website', { ...us, company_domain: 'shop.eu' }, {}, ['EU', 'no_agreement', 1]],
+    ['no country and a US phone', { phone: newYork }, {}, [null, 'no_agreement', 1]],
+    ['a country nobody knows', { country: 'Narnia' }, {}, [null, 'no_agreement', 1]],
+    ['a found country', us, { origins: { country: 'store_website' } }, ['US', 'no_agreement', 1]],
+    [
+      'another lead of the person in Egypt',
+      us,
+      { other: { countries: ['EG'], websites: [] } },
+      ['EG', 'closed', 1],
+    ],
+    [
+      'another lead of the person with a Saudi website',
+      us,
+      { other: { countries: [], websites: ['https://shop.sa/'] } },
+      ['SA', 'closed', 1],
+    ],
+  ] as const)('%s makes the rule stricter', (_, texts, facts, expected) => {
+    expect(groups([lead({ ...ada, ...texts }, facts)])).toEqual([expected]);
+  });
+
+  test.each(['shop.com', 'shop.io', 'shop.co', 'no website'])('%s changes nothing', (website) => {
+    expect(sent([lead({ ...ada, ...us, company_domain: website, phone: newYork })])).toHaveLength(
+      1,
+    );
+  });
+
+  test('nobody in Egypt, also with a date', () => {
+    expect(groups([lead({ ...ada, country: 'Egypt' }, { agreement })])).toEqual([
+      ['EG', 'closed', 1],
+    ]);
+  });
+});
+
+describe('LinkedIn', () => {
+  const platform = 'linkedin';
+  const names = { firstName: 'Ada', lastName: 'Lovelace', company: 'Engines', countryCode: 'US' };
+
+  test('gets the hashed email only at the agreement level', () => {
+    const texts = { ...ada, ...germany, job_title: 'Founder' };
+    expect(sent([lead(texts, { agreement })], { platform })).toEqual([email(ada.work_email)]);
+    expect(
+      sent([lead({ ...ada, ...us, job_title: 'Founder' })], {
+        platform,
+        companyCountries: ['DE', 'US'],
+      }),
+    ).toEqual([]);
+  });
+
+  test('gets name, company and title in the United States', () => {
+    const texts = { ...ada, ...us, job_title: 'Founder' };
+    expect(sent([lead(texts)], { platform })).toEqual([
+      { ...email(ada.work_email), ...names, jobTitle: 'Founder' },
+    ]);
+  });
+
+  test.each([
+    ['found', { origins: { name: 'people_search' } }, 'found_details'],
+    ['blocked', { isNameBlocked: true }, 'no_details'],
+  ] as const)('gets no name that is %s', (_, facts, reason) => {
+    expect(sent([lead({ ...ada, ...us }, facts)], { platform })).toEqual([email(ada.work_email)]);
+    const nameOnly = { name: ada.name, company: ada.company, ...us };
+    expect(groups([lead(nameOnly, facts)], { platform })).toEqual([['US', reason, 1]]);
+  });
+
+  test('cannot use a name without a company', () => {
+    expect(groups([lead({ name: 'Ada Lovelace', ...us })], { platform })).toEqual([
+      ['US', 'no_details', 1],
+    ]);
+  });
+});
+
+describe('leads that are one person', () => {
+  test('share an email in the form of Google, or a phone, and the stricter country counts', () => {
+    const gmail = { ...us, work_email: 'ada.l+work@gmail.com' };
+    expect(groups([lead(gmail), lead({ work_email: 'adal@gmail.com', country: 'Egypt' })])).toEqual(
+      [['EG', 'closed', 2]],
+    );
+    const leads = [
+      lead({ ...ada, ...us, phone: '(212) 736-5000' }),
+      lead({ ...germany, phone: '001 212 736 5000' }),
+    ];
+    expect(groups(leads)).toEqual([['DE', 'no_agreement', 2]]);
+  });
+
+  test('a date on one of them is enough, and only that one gives the details', () => {
+    const leads = [
+      lead({ ...ada, ...germany, phone: berlin }),
+      lead({ ...grace, ...germany, phone: '030 123456' }, { agreement }),
+    ];
+    const { people, leftOut } = choose(leads);
+    expect(people).toMatchObject([
+      { ...email(grace.work_email), phoneHash: hashDetail('4930123456') },
+    ]);
+    expect(leftOut).toEqual([{ country: 'DE', reason: 'same_person', count: 1 }]);
+  });
+
+  test('share name and company, only when they have no email', () => {
+    const names = { name: 'ADA  Lovelace', company: 'engines' };
+    const withoutEmail = [
+      lead({ ...names, ...us, phone: newYork }),
+      lead({ name: 'Ada Lovelace', company: 'Engines', country: 'Egypt' }),
+    ];
+    expect(groups(withoutEmail)).toEqual([['EG', 'closed', 2]]);
+    expect(groups([lead({ ...ada, ...us }), lead({ ...names, country: 'Egypt' })])).toEqual([
+      ['EG', 'closed', 1],
+    ]);
+    const oneWord = { name: 'Ada', company: 'Engines' };
+    expect(
+      groups([lead({ ...oneWord, ...us, phone: newYork }), lead({ ...oneWord, ...saudi })]),
+    ).toEqual([['SA', 'closed', 2]]);
+  });
+
+  test('are one along a chain, in every order', () => {
+    const chain = [
+      lead({ work_email: 'a@engines.example', ...us }),
+      lead({ work_email: 'b@engines.example', phone: newYork, ...us }),
+      lead({ work_email: 'b@engines.example', phone: '+1 212 736 5001', country: 'Egypt' }),
+      lead({ work_email: 'a@engines.example', phone: newYork, ...us }),
+    ];
+    const orders = [chain, chain.toReversed(), [1, 3, 0, 2].flatMap((at) => chain[at] ?? [])];
+    for (const leads of orders) {
+      expect(groups(leads)).toEqual([['EG', 'closed', 4]]);
+    }
+  });
+
+  test('keep their own reasons when none may be sent', () => {
+    const facts = { agreement, origins: { work_email: 'finder' } };
+    const leads = [lead({ ...ada, ...germany }), lead({ ...ada, ...germany }, facts)];
+    expect(groups(leads)).toEqual([
+      ['DE', 'no_agreement', 1],
+      ['DE', 'found_details', 1],
+    ]);
+  });
+
+  test('are never sent twice by name', () => {
+    const found = { origins: { work_email: 'finder' } };
+    const leads = [
+      lead({ ...ada, ...us }, found),
+      lead({ ...ada, ...us, work_email: 'ada.two@engines.example' }, found),
+      lead({ name: 'Ada Lovelace', company: 'Engines', ...us }),
+    ];
+    const { people, leftOut } = choose(leads, { platform: 'linkedin' });
+    expect(people).toHaveLength(1);
+    expect(leftOut).toEqual([{ country: 'US', reason: 'same_person', count: 2 }]);
+  });
+});
+
+describe('do not contact', () => {
+  test('leaves a person out completely, and a colleague only loses the phone', () => {
+    const leads = [
+      lead({ ...ada, ...us, phone: newYork }, { isOptedOut: true }),
+      lead({ ...grace, ...us, phone: newYork }, { isPhoneBlocked: true }),
+      lead({ name: 'Alan Turing', company: 'Bletchley', ...us, phone: newYork }),
+    ];
+    const { people, leftOut } = choose(leads);
+    expect(people).toMatchObject([{ ...email(grace.work_email), phoneHash: undefined }]);
+    expect(leftOut).toEqual([
+      { country: 'US', reason: 'do_not_contact', count: 1 },
+      { country: 'US', reason: 'same_person', count: 1 },
+    ]);
+    expect(groups([leads[0], leads[2]].flatMap((one) => one ?? []))).toEqual([
+      ['US', 'do_not_contact', 1],
+      ['US', 'no_details', 1],
+    ]);
+  });
+
+  test('comes before every other reason, and joins no leads', () => {
+    const leads = [
+      lead({ ...ada, country: 'Egypt' }, { isOptedOut: true }),
+      lead({ ...ada, ...us }),
+    ];
+    expect(groups(leads)).toEqual([['EG', 'do_not_contact', 1]]);
+  });
+
+  test('gives every detail of a person to take out, also found ones', () => {
+    const facts = { isOptedOut: true, origins: { work_email: 'finder', phone: 'dialer' } };
+    const details = describeEveryWay(lead({ ...ada, ...saudi, phone: berlin }, facts), 'meta');
+    expect(details).toMatchObject({
+      ...email(ada.work_email),
+      phoneHash: hashDetail('4930123456'),
+    });
+    expect(describeEveryWay(lead({ name: 'Ada' }), 'google_ads')).toBeUndefined();
+  });
+});
+
+describe('who needs a confirmation', () => {
+  const confirmed = { answers: new Set<string>(), hasUsNotice: false };
+
+  test('is named only when they then have a way to be sent', () => {
+    const leads = [
+      lead({ ...ada, ...us }),
+      lead({ ...grace, ...germany }, { agreement }),
+      lead({ name: 'Alan Turing', ...us }),
+      lead({ ...germany, work_email: 'found@engines.example' }),
+    ];
+    const { people, unconfirmed, leftOut } = choose(leads, { confirmed });
+    expect(people).toEqual([]);
+    expect(unconfirmed).toMatchObject([email(ada.work_email), email(grace.work_email)]);
+    expect(leftOut).toEqual([
+      { country: 'US', reason: 'not_confirmed', count: 2 },
+      { country: 'DE', reason: 'not_confirmed', count: 1 },
+      { country: 'DE', reason: 'no_agreement', count: 1 },
+    ]);
+  });
+
+  test('is nobody once the answer and the notice are given', () => {
+    const leads = [lead({ ...ada, ...us }), lead({ ...grace, ...germany }, { agreement })];
+    const given = { answers: new Set([how]), hasUsNotice: true };
+    const { people, unconfirmed } = choose(leads, { confirmed: given });
+    expect([people.length, unconfirmed.length]).toEqual([2, 0]);
+  });
+});
+
+test('uses only the ticked ways', () => {
+  const leads = [lead({ ...ada, ...us, phone: newYork }), lead({ ...us, phone: '+12127365001' })];
+  const emailOnly = { name: false, email: true, phone: false };
+  expect(sent(leads, { match: emailOnly })).toEqual([email(ada.work_email)]);
+  expect(groups(leads, { match: emailOnly })).toEqual([['US', 'no_details', 1]]);
+});
+
+test('takes the number that was read with the lead, and never reads the text again', () => {
+  const read = { ...lead({ ...us, phone: 'not a phone' }), phone: readPhoneDetails(newYork) };
+  expect(sent([read])).toEqual([{ phoneHash: hashDetail('12127365000') }]);
+  const unread = { ...lead({ ...us, phone: newYork }), phone: null };
+  expect(groups([unread])).toEqual([['US', 'no_details', 1]]);
+});
+
+test('names no text of a customer in the groups, the largest first', () => {
+  const leads = [
+    lead({ ...ada, country: 'Call Ada' }),
+    lead({ ...grace, country: 'Egypt' }),
+    lead({ work_email: 'c@x.example', country: 'مصر' }),
+  ];
+  expect(groups(leads)).toEqual([
+    ['EG', 'closed', 2],
+    [null, 'no_agreement', 1],
+  ]);
+});
+
+test('counts the details of the leads that may be contacted', () => {
+  const { counts } = createPeopleChooser([
+    lead(ada),
+    lead({ ...ada, work_email: 'ADA@engines.example ' }),
+    lead({ name: 'Grace Hopper', company: 'Compilers' }),
+    lead({ name: 'Cher', company: 'Songs', phone: '030 123456', country: 'Germany' }),
+    lead({ phone: '123' }),
+    lead(grace, { isOptedOut: true }),
+  ]);
+  expect(counts).toEqual({
+    reachable: 5,
+    withNameAndCompany: 3,
+    withEmail: 2,
+    withPhone: 1,
+  });
+});
+
+test('says for a list of nobody that nobody is sent', () => {
+  expect(choose([])).toEqual({ people: [], unconfirmed: [], leadCount: 0, leftOut: [] });
+});

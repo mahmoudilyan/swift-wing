@@ -49,7 +49,6 @@ async function createRows(database: Database, sheetId: string, rowCount: number)
         position: sql`series.position`.as('position'),
         values: sql`jsonb_build_object('2', 'example-' || series.position || '.com')`.as('values'),
         origins: sql`'{}'::jsonb`.as('origins'),
-        hasFoundContacts: sql`false`.as('has_found_contacts'),
         deletedAgreementOn: sql`null::date`.as('deleted_agreement_on'),
         phoneTypedAt: sql`null::timestamptz`.as('phone_typed_at'),
         createdAt: sql`now()`.as('created_at'),

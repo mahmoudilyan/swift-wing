@@ -74,9 +74,8 @@ export type {
   ConnectionLog,
   SealedRecord,
 } from './connection-access.ts';
-export { describeLead } from './describe-lead.ts';
-export { createMatchCounter } from './count-matches.ts';
-export type { MatchCounts } from './count-matches.ts';
+export { choosePeople, createPeopleChooser, describeEveryWay } from './choose-people.ts';
+export type { AudienceRequest, ChosenPeople } from './choose-people.ts';
 export { matchingRules } from './matching-rules.ts';
 export type { MatchingRules } from './matching-rules.ts';
 export { revokeGrant, revokeSignIn } from './revoke-grant.ts';
@@ -85,14 +84,12 @@ export { withAccessToken } from './with-access-token.ts';
 export type { ConnectionStore, StoredConnection } from './with-access-token.ts';
 export { chooseWaitMs, splitIntoBatches } from './sending-limits.ts';
 export {
-  keepMatchWays,
   normalizeEmail,
   normalizePhone,
   readIdentifiers,
   readMemberKey,
   splitPersonName,
 } from './match-keys.ts';
-export type { MatchWays } from './match-keys.ts';
 export { isPublicAddress } from './webhook/is-public-address.ts';
 export { createSigningSecret, signWebhook } from './webhook/sign-webhook.ts';
 export { postWebhook } from './webhook/post-webhook.ts';

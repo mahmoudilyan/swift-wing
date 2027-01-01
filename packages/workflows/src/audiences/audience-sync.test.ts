@@ -127,7 +127,7 @@ test.each([11, 29, 83])(
       const unique = [...new Set(expected.map(({ work_email }) => work_email))];
       expect(audience.readPeople()).toEqual([hashEmails(unique)]);
       expect(await audience.readTargetRow()).toMatchObject({
-        lead_count: expected.length,
+        lead_count: people.filter(({ isDeleted }) => !isDeleted).length,
         usable_count: unique.length,
       });
     }
@@ -391,23 +391,6 @@ test('pausing stops before the next batch, and resuming continues the same sync'
   expect(await audience.listSyncs()).toEqual([
     expect.objectContaining({ kind: 'first', status: 'finished' }),
   ]);
-});
-
-test('Google Ads never receives an email Swiftwing found', async () => {
-  const audience = await createSynced({
-    platform: 'google_ads',
-    leads: [ada, grace],
-    match: { name: false, email: true, phone: true },
-  });
-  await audiences.query(
-    `insert into email_checks (workspace_id, email, verification) values ($1, $2, 'verified')`,
-    [audience.workspaceId, ada.work_email],
-  );
-
-  await sync(audience.targetId);
-
-  expect(audience.readPeople()).toEqual([[hash(grace.work_email)]]);
-  expect(fake.requests.some(({ body }) => body.includes(hash(ada.work_email)))).toBe(false);
 });
 
 test('sample data never leaves the server', async () => {

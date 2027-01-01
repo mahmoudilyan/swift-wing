@@ -51,7 +51,6 @@ export type AdPlatformLimits = {
   matchingHours: number;
   resendAfterDays: number | undefined;
   firstResultMs: number;
-  acceptsFoundDetails: boolean;
 };
 
 export type SendInput = AdAccountAccess & {

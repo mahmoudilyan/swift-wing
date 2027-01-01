@@ -147,6 +147,12 @@ describe('Meta', () => {
     });
   });
 
+  test('says that only the customer collected the people of an audience', async () => {
+    await setUp('meta', 'Own people');
+    const form = new URLSearchParams(readLastRequest().body);
+    expect(form.get('customer_file_source')).toBe('USER_PROVIDED_ONLY');
+  });
+
   test('finds its audience beyond the first page', async () => {
     const { access, audienceId, platform } = await setUp('meta');
     for (let number = 0; number < 200; number += 1) {
@@ -250,12 +256,6 @@ describe('Google Ads', () => {
       await expect(ingest({ ...person, consent })).resolves.toBe(400);
     }
     await expect(ingest(person, { consent: granted })).resolves.toBe(400);
-  });
-
-  test('never receives found details by default', () => {
-    expect(session.google_ads.limits.acceptsFoundDetails).toBe(false);
-    expect(session.linkedin.limits.acceptsFoundDetails).toBe(true);
-    expect(session.meta.limits.acceptsFoundDetails).toBe(true);
   });
 
   test('checks people first, because one bad member fails a whole request', async () => {

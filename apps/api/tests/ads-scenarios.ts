@@ -10,6 +10,7 @@ import {
   listPurgeableWorkspaces,
   purgeWorkspaceRecord,
   purgeWorkspaceSheets,
+  saveCompanyCountries,
   startWorkspacePurge,
 } from '@swift-wing/database';
 import type { Database } from '@swift-wing/database';
@@ -55,7 +56,8 @@ type ExampleAudience = {
   targets: Partial<Record<AdPlatform, Target>>;
 };
 
-const fields = ['name', 'company', 'work_email'] as const;
+const fields = ['name', 'company', 'work_email', 'country'] as const;
+const person = { userId: 'user_example', userName: 'Ines Falk' };
 const byEmail = { name: false, email: true, phone: false };
 const byEmailAndName = { name: true, email: true, phone: false };
 const minute = 60_000;
@@ -197,7 +199,7 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       targets: fields.map((field) => ({ kind: 'field', field })),
       rows: Array.from({ length: leadCount }, (_, index) => {
         const email = index < withEmail ? `lead${index}@company${index}.example` : '';
-        const cells = [`Ada Lovelace ${index}`, `Company ${index}`, email];
+        const cells = [`Ada Lovelace ${index}`, `Company ${index}`, email, 'United States'];
         return { lineNumber: index + 2, cells, original: cells, summary: '' };
       }),
       rejections: [],
@@ -263,7 +265,7 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       hasGooglePermission: true,
       dailyMinute: 1000,
       nextCheckAt: new Date(Date.now() + day),
-      person: { userId: 'user_example', userName: 'Ines Falk' },
+      person,
     });
     if (created.status !== 'created') {
       throw new Error(created.status);
@@ -288,6 +290,9 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       clerkOrganizationId: organizationId,
       monthlyAllowanceMicros: null,
     });
+    await database.transaction((transaction) =>
+      saveCompanyCountries(transaction, { workspaceId, countries: ['US'], person, at: new Date() }),
+    );
     const listIds: Record<string, string> = {};
     for (const list of hasLists ? lists : []) {
       listIds[list.name] = await makeList(workspaceId, list);

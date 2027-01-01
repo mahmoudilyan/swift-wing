@@ -10,7 +10,12 @@ function toPlainDigit(character: string) {
   return String(steps % 10);
 }
 
+const plainNumber = /^[\d +().-]*$/;
+
 export function cleanPhoneText(value: string) {
+  if (plainNumber.test(value)) {
+    return value.trim();
+  }
   return value
     .replaceAll(/(?!\d)\p{Nd}/gu, toPlainDigit)
     .replaceAll(/\p{Cf}/gu, '')

@@ -1,32 +1,28 @@
-import { leadKeys, readEmail } from '@swift-wing/shared';
-import type { LeadField } from '@swift-wing/shared';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import type { DetailOrigins, LeadField } from '@swift-wing/shared';
+import type { PhoneDetails } from '@swift-wing/shared/phone';
+import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
-import {
-  audienceAdditions,
-  emailChecks,
-  enrichedCells,
-  leads,
-  lookups,
-  runs,
-  sheetRows,
-  sheets,
-} from '../schema/index.ts';
-import { findDoNotContact, hasDoNotContact } from './do-not-contact.ts';
-import { isOneOf } from './id-lists.ts';
+import { audienceAdditions, sheetRows, sheets } from '../schema/index.ts';
+import { addAudienceBlocks } from './audience-blocks.ts';
+import type { LeadBlocks } from './audience-blocks.ts';
 import { listColumns, readFieldKeys } from './list-columns.ts';
-import type { ListColumn } from './list-columns.ts';
-import { readLeadValues } from './read-lead-values.ts';
+import type { FieldKeys } from './list-columns.ts';
+import { createPhoneReader } from './lead-phone.ts';
+import type { PhoneReader } from './lead-phone.ts';
+import { groupOtherPlaces, listOtherLeads } from './other-places.ts';
+import type { OtherPlaces } from './other-places.ts';
+import { readLeadOrigins, readLeadValues } from './read-lead-values.ts';
 import type { LeadTexts } from './read-lead-values.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
 
-export type AudienceLead = {
+export type AudienceLead = LeadBlocks & {
   rowId: string;
   lead: LeadTexts;
-  isOptedOut: boolean;
-  isEmailOwn: boolean;
-  isPhoneOwn: boolean;
+  origins: DetailOrigins;
+  agreement: { on: string; how: string } | null;
+  phone: PhoneDetails | null;
+  other: OtherPlaces;
 };
 
 export type AudienceLeadsRequest = {
@@ -35,13 +31,19 @@ export type AudienceLeadsRequest = {
   audienceId?: string;
   after: string | null;
   limit: number;
-  findsOwnDetails: boolean;
   includesDeleted?: boolean;
 };
 
-type Row = { id: string; sheetId: string; values: Record<string, string> };
+type Row = Pick<typeof sheetRows.$inferSelect, 'id' | 'origins' | 'sheetId' | 'values'> &
+  Pick<typeof sheets.$inferSelect, 'source'>;
 
-const rowFields = { id: sheetRows.id, sheetId: sheetRows.sheetId, values: sheetRows.values };
+const rowFields = {
+  id: sheetRows.id,
+  sheetId: sheetRows.sheetId,
+  values: sheetRows.values,
+  origins: sheetRows.origins,
+  source: sheets.source,
+};
 
 function listOwnRows(database: Reader, request: AudienceLeadsRequest): Promise<Row[]> {
   const { sheetId, after, limit, includesDeleted = false } = request;
@@ -51,6 +53,7 @@ function listOwnRows(database: Reader, request: AudienceLeadsRequest): Promise<R
   return database
     .select(rowFields)
     .from(sheetRows)
+    .innerJoin(sheets, eq(sheets.id, sheetRows.sheetId))
     .where(
       and(
         eq(sheetRows.sheetId, sheetId),
@@ -97,183 +100,55 @@ async function listRows(database: Reader, request: AudienceLeadsRequest) {
     .slice(0, request.limit);
 }
 
-async function readColumns(database: Reader, sheetIds: readonly string[]) {
-  const columns = new Map<string, ListColumn[]>();
+async function readKeysBySheet(database: Reader, sheetIds: readonly string[]) {
+  const keys = new Map<string, FieldKeys>();
   for (const sheetId of new Set(sheetIds)) {
-    columns.set(sheetId, await listColumns(database, sheetId));
+    keys.set(sheetId, readFieldKeys(await listColumns(database, sheetId)));
   }
-  return columns;
+  return keys;
 }
 
-async function listFoundCells(
+function readAgreement({ agreed_to_ads_on: on, ads_agreement: how }: LeadTexts) {
+  return on === null || how === null ? null : { on, how };
+}
+
+async function readKnownLeads(
   database: Reader,
-  rows: readonly Row[],
-  columns: ReadonlyMap<string, readonly ListColumn[]>,
-  field: LeadField,
+  { workspaceId, rows, readPhone }: { workspaceId: string; rows: Row[]; readPhone: PhoneReader },
 ) {
-  const columnIds = [...columns.values()].flatMap((list) =>
-    list.filter((column) => column.field === field).map(({ id }) => id),
+  const fieldKeys = await readKeysBySheet(
+    database,
+    rows.map(({ sheetId }) => sheetId),
   );
-  const found = await database
-    .select({ rowId: enrichedCells.rowId })
-    .from(enrichedCells)
-    .where(
-      and(
-        isOneOf(
-          enrichedCells.rowId,
-          rows.map(({ id }) => id),
-        ),
-        isOneOf(enrichedCells.columnId, columnIds),
-        isNotNull(enrichedCells.valueRunId),
-      ),
-    );
-  return new Set(found.map(({ rowId }) => rowId));
-}
-
-async function listFoundTexts(
-  database: Reader,
-  { workspaceId, emails, phones }: { workspaceId: string; emails: string[]; phones: string[] },
-) {
-  const checked = await database
-    .select({ text: emailChecks.email })
-    .from(emailChecks)
-    .where(
-      and(
-        eq(emailChecks.workspaceId, workspaceId),
-        sql`${emailChecks.email} = any(${sql.param(emails)}::text[])`,
-      ),
-    );
-  const value = sql<string>`lower(btrim(${lookups.value}))`;
-  const digits = sql<string>`regexp_replace(${lookups.value}, '\\D', '', 'g')`;
-  const found = await database
-    .selectDistinct({ value, digits })
-    .from(lookups)
-    .innerJoin(runs, eq(runs.id, lookups.runId))
-    .innerJoin(sheets, and(eq(sheets.id, runs.sheetId), eq(sheets.workspaceId, workspaceId)))
-    .where(
-      sql`${lookups.value} is not null and (${value} = any(${sql.param(emails)}::text[])
-        or ${digits} = any(${sql.param(phones)}::text[]))`,
-    );
-  const phone = sql<string>`regexp_replace(${leads.phone}, '\\D', '', 'g')`;
-  const fromStores = await database
-    .selectDistinct({ email: leads.workEmail, phone })
-    .from(leads)
-    .innerJoin(sheetRows, and(eq(sheetRows.id, leads.rowId), sheetRows.hasFoundContacts))
-    .where(
-      and(
-        eq(leads.workspaceId, workspaceId),
-        sql`(${leads.workEmail} = any(${sql.param(emails)}::text[])
-          or ${phone} = any(${sql.param(phones)}::text[]))`,
-      ),
-    );
-  return new Set([
-    ...checked.map(({ text }) => text),
-    ...found.flatMap((row) => [row.value, row.digits]),
-    ...fromStores.flatMap((row) => [row.email, row.phone]),
-  ]);
-}
-
-async function listImportedEmails(
-  database: Reader,
-  { workspaceId, emails }: { workspaceId: string; emails: string[] },
-) {
-  const found = await database
-    .selectDistinct({ email: leads.workEmail })
-    .from(leads)
-    .innerJoin(sheets, eq(sheets.id, leads.sheetId))
-    .where(
-      and(
-        eq(leads.workspaceId, workspaceId),
-        eq(sheets.source, 'csv'),
-        isNull(sheets.deletedAt),
-        sql`${leads.workEmail} = any(${sql.param(emails)}::text[])`,
-      ),
-    );
-  return new Set(found.map(({ email }) => email));
-}
-
-async function listImportedSheets(database: Reader, sheetIds: readonly string[]) {
-  const found = await database
-    .select({ id: sheets.id })
-    .from(sheets)
-    .where(and(isOneOf(sheets.id, sheetIds), eq(sheets.source, 'csv')));
-  return new Set(found.map(({ id }) => id));
-}
-
-type KnownLead = Row & { lead: LeadTexts };
-type OwnDetails = (known: KnownLead) => Pick<AudienceLead, 'isEmailOwn' | 'isPhoneOwn'>;
-
-function readEmailKey({ work_email: email }: LeadTexts) {
-  return email === null ? undefined : readEmail(email);
-}
-
-function readPhoneKey({ phone }: LeadTexts) {
-  return phone?.replaceAll(/\D/g, '') ?? '';
-}
-
-async function findOwnDetails(
-  database: Reader,
-  workspaceId: string,
-  known: readonly KnownLead[],
-  columns: ReadonlyMap<string, readonly ListColumn[]>,
-): Promise<OwnDetails> {
-  const emails = known.flatMap(({ lead }) => readEmailKey(lead) ?? []);
-  const phones = known.map(({ lead }) => readPhoneKey(lead)).filter((phone) => phone !== '');
-  const [foundEmailCells, foundPhoneCells, foundTexts, importedEmails, importedSheets] =
-    await Promise.all([
-      listFoundCells(database, known, columns, 'work_email'),
-      listFoundCells(database, known, columns, 'phone'),
-      listFoundTexts(database, { workspaceId, emails, phones }),
-      listImportedEmails(database, { workspaceId, emails }),
-      listImportedSheets(database, [...columns.keys()]),
-    ]);
-  return ({ id, sheetId, lead }) => {
-    const email = readEmailKey(lead);
-    const isImported = importedSheets.has(sheetId);
+  const leads = rows.map(({ id, sheetId, values, origins }) => {
+    const keys: FieldKeys = fieldKeys.get(sheetId) ?? new Map<LeadField, number>();
+    const lead = readLeadValues(values, keys);
     return {
-      isEmailOwn:
-        email !== undefined &&
-        !foundEmailCells.has(id) &&
-        !foundTexts.has(email) &&
-        (isImported || importedEmails.has(email)),
-      isPhoneOwn: isImported && !foundPhoneCells.has(id) && !foundTexts.has(readPhoneKey(lead)),
+      rowId: id,
+      lead,
+      origins: readLeadOrigins(origins, lead, keys),
+      agreement: readAgreement(lead),
+      phone: readPhone(lead),
     };
-  };
+  });
+  return addAudienceBlocks(database, { workspaceId, leads });
 }
 
 export async function readAudienceLeads(
   database: Reader,
   request: AudienceLeadsRequest,
 ): Promise<{ leads: AudienceLead[]; next: string | null }> {
-  const { workspaceId, limit, findsOwnDetails } = request;
+  const { workspaceId, limit } = request;
   const rows = await listRows(database, request);
-  const columns = await readColumns(
-    database,
-    rows.map(({ sheetId }) => sheetId),
-  );
-  const fieldKeys = new Map(
-    [...columns].map(([sheetId, list]) => [sheetId, readFieldKeys(list)] as const),
-  );
-  const known = rows.map((row) => {
-    const lead = readLeadValues(row.values, fieldKeys.get(row.sheetId) ?? new Map());
-    return { ...row, lead };
-  });
-  const keys = (await hasDoNotContact(database, workspaceId))
-    ? known.map(({ lead }) => leadKeys(lead))
-    : [];
-  const [optedOut, readOwnDetails] = await Promise.all([
-    findDoNotContact(database, { workspaceId, keys: keys.flat() }),
-    findsOwnDetails
-      ? findOwnDetails(database, workspaceId, known, columns)
-      : () => ({ isEmailOwn: false, isPhoneOwn: false }),
+  const readPhone = createPhoneReader();
+  const followed = rows.filter(({ source }) => source === 'leads').map(({ id }) => id);
+  const [leads, otherLeads] = await Promise.all([
+    readKnownLeads(database, { workspaceId, rows, readPhone }),
+    listOtherLeads(database, followed),
   ]);
+  const readOtherPlaces = groupOtherPlaces(otherLeads, readPhone);
   return {
-    leads: known.map((row, index) => ({
-      rowId: row.id,
-      lead: row.lead,
-      isOptedOut: optedOut.find(keys[index] ?? []) !== undefined,
-      ...readOwnDetails(row),
-    })),
+    leads: leads.map((lead) => ({ ...lead, other: readOtherPlaces(lead.rowId) })),
     next: rows.length < limit ? null : (rows.at(-1)?.id ?? null),
   };
 }

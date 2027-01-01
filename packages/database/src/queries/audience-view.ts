@@ -276,7 +276,6 @@ async function countWithoutEmail(
       ...request,
       after,
       limit: 10_000,
-      findsOwnDetails: false,
     });
     total += page.leads.filter(
       ({ isOptedOut, lead }) => !isOptedOut && isBlank(lead.work_email ?? ''),
@@ -296,6 +295,23 @@ export async function findAudienceState(
   }
   const { pausedAt, deletedAt } = found.record.audience;
   return { ...found.shown, isPaused: pausedAt !== null, isDeleted: deletedAt !== null };
+}
+
+export async function hasAudience(
+  database: Pick<Database, 'select'>,
+  { workspaceId, audienceId }: { workspaceId: string; audienceId: string },
+): Promise<boolean> {
+  const found = await database
+    .select({ id: audiences.id })
+    .from(audiences)
+    .where(
+      and(
+        eq(audiences.id, audienceId),
+        eq(audiences.workspaceId, workspaceId),
+        isNull(audiences.deletedAt),
+      ),
+    );
+  return found.length > 0;
 }
 
 export type AudiencePage = ShownAudience & {

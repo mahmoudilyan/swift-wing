@@ -181,7 +181,7 @@ export function createMetaRequests({
           name,
           subtype: 'CUSTOM',
           description: describe(reference),
-          customer_file_source: 'BOTH_USER_AND_PARTNER_PROVIDED',
+          customer_file_source: 'USER_PROVIDED_ONLY',
         },
         schema: createdSchema,
       });

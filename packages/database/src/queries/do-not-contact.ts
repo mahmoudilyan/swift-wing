@@ -38,6 +38,7 @@ type EntryKey = LeadKey & Pick<typeof doNotContact.$inferSelect, 'entryId' | 'to
 export type DoNotContactEntries = {
   findByStrongKey: (keys: readonly LeadKey[]) => string[];
   find: (keys: readonly LeadKey[]) => string | undefined;
+  isListed: (key: LeadKey) => boolean;
 };
 
 export function isStrongKey({ kind }: LeadKey) {
@@ -73,6 +74,7 @@ function readEntries(entryKeys: readonly EntryKey[]): DoNotContactEntries {
       );
       return sameByStrongKey ?? sameByName?.entryId;
     },
+    isListed: (key) => byKey.has(toText(key)),
   };
 }
 

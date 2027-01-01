@@ -193,10 +193,7 @@ async function addRows(
     columns.map((column) => readCellOrigin(company, column)),
   );
   await markFoundContacts(transaction, workspaceId, companies.flatMap(listContacts));
-  const rowIds = await appendRows(transaction, sheetId, {
-    ...{ columns, rows, origins },
-    hasFoundContacts: true,
-  });
+  const rowIds = await appendRows(transaction, sheetId, { columns, rows, origins });
   await indexRows(transaction, { workspaceId, rowIds });
   await recordEvents(transaction, [{ kind: 'lead_joined_list', workspaceId, sheetId, rowIds }]);
   await refreshSheetStats(transaction, { sheetId });

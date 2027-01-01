@@ -113,6 +113,7 @@ The old version normally keeps running during the migrations, and comes back whe
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0025_detail-origins` | The version before does not store where a detail came from. An email or phone that it finds after the migration counts for good as the customer's own, and could be sent to ad platforms.             |
 | `0027_found-contacts` | The version before does not remember what it finds. An email or phone that it finds after the migration counts as the customer's own when it comes back in a file, and could be sent to ad platforms. |
+| `0028_one-origin`     | The migration drops the column `has_found_contacts`, which the version before still reads and writes. On these tables it can neither read nor add a lead.                                             |
 
 Stop the old version first and make a backup. Without `deploy/.version` the script has nothing to go back to. The app is away until the new version runs.
 

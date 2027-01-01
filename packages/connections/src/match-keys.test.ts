@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import type { LeadDetails } from './ad-platform.ts';
 import {
   hashDetail,
-  keepMatchWays,
   normalizeEmail,
   normalizeGoogleEmail,
   normalizePhone,
@@ -183,19 +182,6 @@ test('Meta and Google get nothing but hashes', () => {
     ]);
     expect(Object.values(rest).filter((value) => value !== undefined)).toEqual([]);
   }
-});
-
-test('keeps only the ticked ways of matching', () => {
-  const emailOnly = keepMatchWays(ada, { email: true, phone: false, nameAndCompany: false });
-  expect(toLinkedinDetails({ lead: emailOnly, memberId: 'member-1' })).toMatchObject({
-    emailHash: hashDetail('ada.l+work@gmail.com'),
-    firstName: undefined,
-    company: undefined,
-    jobTitle: undefined,
-    countryCode: undefined,
-  });
-  const nameOnly = keepMatchWays(ada, { email: false, phone: false, nameAndCompany: true });
-  expect(toMetaDetails({ lead: nameOnly, memberId: 'member-1' })).toBeUndefined();
 });
 
 describe('member keys', () => {
