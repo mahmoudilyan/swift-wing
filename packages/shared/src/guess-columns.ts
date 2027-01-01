@@ -44,7 +44,7 @@ const fieldNames: Record<LeadField, readonly string[]> = {
     'ads consent date',
     'ads opt in date',
   ],
-  ads_agreement: ['how they agreed to ads', 'how agreed to ads', 'ads agreement'],
+  ads_agreement: ['how they agreed to ads', 'how agreed to ads'],
 };
 
 const nameParts = {
@@ -106,8 +106,11 @@ function findExistingColumn(header: string, columns: readonly ExistingColumn[]) 
     return undefined;
   }
   const field = readLeadField(column.field);
-  return field === null
-    ? ({ kind: 'column', columnId: column.id } as const)
+  if (field === null) {
+    return { kind: 'column', columnId: column.id } as const;
+  }
+  return field === 'agreed_to_ads_on' || field === 'ads_agreement'
+    ? undefined
     : ({ kind: 'field', field } as const);
 }
 

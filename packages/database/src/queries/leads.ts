@@ -1,11 +1,4 @@
-import {
-  leadKeys,
-  readAgreementDate,
-  readCompanySize,
-  readCountry,
-  readDomain,
-  readEmail,
-} from '@swift-wing/shared';
+import { leadKeys, readCompanySize, readCountry, readDomain, readEmail } from '@swift-wing/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import { leads, sheetRows, sheets } from '../schema/index.ts';
@@ -29,11 +22,6 @@ export async function lockWorkspaceLeads(transaction: Transaction, workspaceId: 
   await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${workspaceId}, 0))`);
 }
 
-function readClearDay(text: string) {
-  const day = readAgreementDate(text, { order: null, now: new Date() });
-  return 'on' in day ? day.on : null;
-}
-
 function describeLead(lead: LeadTexts) {
   const { name, company, industry, phone } = lead;
   const read = <Value>(value: string | null, reader: (text: string) => Value) =>
@@ -44,7 +32,7 @@ function describeLead(lead: LeadTexts) {
     industry,
     phone,
     jobTitle: lead.job_title,
-    agreedToAdsOn: read(lead.agreed_to_ads_on, readClearDay),
+    agreedToAdsOn: lead.agreed_to_ads_on,
     adsAgreement: lead.ads_agreement,
     linkedinUrl: lead.linkedin_url,
     companyDomain: read(lead.company_domain, (text) => readDomain(text) ?? text),

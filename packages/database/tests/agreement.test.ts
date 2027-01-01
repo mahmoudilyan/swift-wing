@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { decideBranch } from '@swift-wing/shared';
 import type { LeadField, RuleGroup } from '@swift-wing/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import { expect, test } from 'vitest';
@@ -8,6 +9,7 @@ import {
   emptyDeletedValues,
   indexLeadChanges,
   listColumns,
+  readWorkflowLeads,
 } from '../src/index.ts';
 import { createLeadList as createListOfLeads } from '../src/queries/live-lists.ts';
 import { addLeadToList } from '../src/queries/move-lead.ts';
@@ -97,6 +99,56 @@ test('an imported day counts only when it can be read in one way', async () => {
     ...['2026-04-03', '2026-04-13', '2026-04-03', '2026-04-03'].map((day) => [day, how]),
     ...unclear.map(() => [null, how]),
   ]);
+});
+
+test('an answer that names no way is no answer', async () => {
+  const workspaceId = await createWorkspace(database);
+  const answers = ['No', 'false', 'Yes', 'لا', '\u200F', '\u200B', '-', how];
+  const { listId } = await importTestFile(database, {
+    workspaceId,
+    targets: fields.map(toField),
+    rows: toRows(answers.map((answer, index) => [`Person ${index}`, '2026-04-03', answer])),
+  });
+  await indexAll();
+
+  expect(await readAgreements(listId)).toEqual([
+    ...answers.slice(0, -1).map(() => ['2026-04-03', null]),
+    ['2026-04-03', how],
+  ]);
+});
+
+test('a rule of a workflow reads the day and the answer as a saved search does', async () => {
+  const workspaceId = await createWorkspace(database);
+  const { rowIds, sheetId } = await createLeadList(database, {
+    ...{ workspaceId, fields },
+    leads: [
+      { ...ada, agreed_to_ads_on: '3 April 2026' },
+      ...unclear.map((day) => ({ name: 'Bob', agreed_to_ads_on: day, ads_agreement: 'No' })),
+    ],
+  });
+  const isFilled = (field: LeadField) => ({
+    join: 'and' as const,
+    rules: [
+      {
+        ...{ id: field, field: { kind: 'field' as const, field } },
+        ...{
+          operator: 'is_not' as const,
+          value: { kind: 'state' as const, state: 'empty' as const },
+        },
+      },
+    ],
+  });
+
+  const found = await readWorkflowLeads(database, { workspaceId, sheetId, rowIds });
+  const facts = found?.leads.map((lead) => lead.facts) ?? [];
+
+  expect(facts[0]?.fields).toMatchObject({ agreed_to_ads_on: '2026-04-03', ads_agreement: how });
+  for (const field of agreement) {
+    expect(facts.map((lead) => decideBranch(isFilled(field), lead).branch)).toEqual([
+      'yes',
+      ...unclear.map(() => 'no'),
+    ]);
+  }
 });
 
 test('a typed day counts in the same way, and is gone when the cell is emptied', async () => {

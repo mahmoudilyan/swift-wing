@@ -146,3 +146,29 @@ test('leaves the consent date of a list a column of its own', () => {
     { kind: 'column', columnId },
   ]);
 });
+
+test('never takes a yes or no about ads for the way they agreed', () => {
+  expect(guess(['Ads consent date', 'Ads agreement'], [['2026-04-03', 'No']])).toEqual([
+    { kind: 'field', field: 'agreed_to_ads_on' },
+    { kind: 'new', name: 'Ads agreement' },
+  ]);
+});
+
+test('suggests the agreement for no other name that the list gave its column', () => {
+  const existingColumns = [
+    { id: columnId, name: 'Newsletter opt-in date', field: 'agreed_to_ads_on' },
+    { id: columnId, name: 'Source', field: 'ads_agreement' },
+  ] as const;
+
+  expect(
+    guessColumns({
+      headers: ['Newsletter opt-in date', 'Source', 'How they agreed to ads'],
+      rows: [],
+      existingColumns,
+    }),
+  ).toEqual([
+    { kind: 'new', name: 'Newsletter opt-in date' },
+    { kind: 'new', name: 'Source' },
+    { kind: 'field', field: 'ads_agreement' },
+  ]);
+});

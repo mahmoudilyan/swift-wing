@@ -1,8 +1,19 @@
-import { isBlank, leadFields, originFields } from '@swift-wing/shared';
+import {
+  isBlank,
+  leadFields,
+  originFields,
+  readAgreementAnswer,
+  readAgreementDate,
+} from '@swift-wing/shared';
 import type { DetailOrigins, LeadField } from '@swift-wing/shared';
 import type { FieldKeys } from './list-columns.ts';
 
 export type LeadTexts = Record<LeadField, string | null>;
+
+function readClearDay(text: string) {
+  const day = readAgreementDate(text, { order: null, now: new Date() });
+  return 'on' in day ? day.on : null;
+}
 
 export function readLeadValues(
   values: Readonly<Record<string, string>>,
@@ -27,6 +38,9 @@ export function readLeadValues(
     const value = key === undefined ? undefined : values[key];
     lead[field] = value === undefined || isBlank(value) ? null : value.trim();
   }
+  const { agreed_to_ads_on: day, ads_agreement: answer } = lead;
+  lead.agreed_to_ads_on = day === null ? null : readClearDay(day);
+  lead.ads_agreement = answer === null ? null : readAgreementAnswer(answer);
   return lead;
 }
 

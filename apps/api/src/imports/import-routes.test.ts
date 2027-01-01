@@ -304,6 +304,11 @@ test('the agreement to ads stays after an export and a new import', async () => 
     'Name,Company,Agreed to ads on,How they agreed to ads',
     'Ada,Acme,2026-04-03,"Tick box in our plugin, with a link"',
     'Bob,Birch,,',
+    'Cleo,Cedar,2026-04-04,@shop form on Instagram',
+    'Dan,Dune,2026-04-05,- Tick box',
+    'Eve,Elm,2026-04-06,=ok',
+    'Fay,Fir,2026-04-07,+ tick',
+    "Gus,Gum,2026-04-08,'Yes' ticked at checkout",
   ].join('\n');
   const importAsGuessed = async (content: string, name: string) => {
     const check = await workspace.read(

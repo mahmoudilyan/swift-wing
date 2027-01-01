@@ -4,6 +4,7 @@ import type { ImportColumn, LeadField } from '@swift-wing/shared';
 import type { CsvFile, CsvRow } from './read-csv.ts';
 
 const longestSummary = 200;
+const disarmedStart = /^'(?=[=@+-])/;
 
 type Reader = { target: ImportTarget; read: (values: readonly string[]) => string };
 
@@ -13,6 +14,9 @@ function readText(value: string | undefined) {
 
 function readField(field: LeadField, value: string | undefined) {
   const text = readText(value);
+  if (field === 'ads_agreement') {
+    return text.replace(disarmedStart, '');
+  }
   return field === 'company_domain' ? (readDomain(text) ?? '') : text;
 }
 
