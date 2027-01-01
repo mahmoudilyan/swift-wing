@@ -255,6 +255,54 @@ test('knows a founder name and a personal email that a lookup found, in name and
   }
 });
 
+test('the founder columns get their source, also in a copy whose lead is gone', async () => {
+  const server = await openOldServer();
+  const { addList, addLookup, addRow, addToIndex, client } = server;
+  const workspaceId = await server.addWorkspace();
+  async function addStores() {
+    const sheetId = await addList(workspaceId);
+    await client.query(
+      `insert into sheet_columns (sheet_id, key, name, kind, position, field)
+        values ($1, 6, 'Founder name', 'text', 6, 'founder_name'),
+          ($1, 7, 'Personal email', 'text', 7, 'personal_email')`,
+      [sheetId],
+    );
+    return sheetId;
+  }
+  async function addStore(sheetId: string, copyOf?: string) {
+    const rowId = await addRow(sheetId, {}, copyOf === undefined ? {} : { copyOf });
+    await client.query(`update sheet_rows set "values" = $2 where id = $1`, [
+      rowId,
+      JSON.stringify({ 6: 'Ada Lane', 7: 'ada@gmail.com' }),
+    ]);
+    await addToIndex(rowId, 'Oman');
+    return rowId;
+  }
+  const storesId = await addStores();
+  const found = await addStore(storesId);
+  const named = { ...finder, value: 'Ada Lane', endpointId: 'namer' };
+  await addLookup(found, { ...named, field: 'founder_name', output: 'founder_name' }, true);
+  const lost = await addStore(storesId);
+  const copiesId = await addStores();
+  const copy = await addStore(copiesId, found);
+  const lostCopy = await addStore(copiesId, lost);
+  await client.query('delete from sheet_rows where id = $1', [lost]);
+
+  await server.upgrade();
+
+  const readKeys = async (rowId: string) => {
+    const { rows } = await client.query(
+      `select sheet_rows.origins from sheet_rows where id = $1
+        union all select leads.origins from leads where row_id = $1`,
+      [rowId],
+    );
+    return originsSchema.parse(rows).map(({ origins }) => origins);
+  };
+  expect(await readKeys(found)).toEqual([{ 6: 'namer' }, {}]);
+  expect(await readKeys(copy)).toEqual([{ 6: 'namer' }, {}]);
+  expect(await readKeys(lostCopy)).toEqual([{ 6: 'unknown', 7: 'unknown' }, {}]);
+});
+
 test('counts what a store search or a people search added as found', async () => {
   const server = await openOldServer();
   const { addBuild, addList, addRow, readOrigins } = server;

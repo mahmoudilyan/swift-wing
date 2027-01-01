@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { peopleSearchOrigin } from '@swift-wing/shared';
 import type { ColumnOutput, RuleGroup } from '@swift-wing/shared';
 import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
@@ -7,6 +8,7 @@ import {
   ensureEnrichmentColumn,
   indexLeadChanges,
   listLiveColumns,
+  purgeLists,
   readAudienceLeads,
   renameColumn,
   saveAttemptOutcome,
@@ -17,7 +19,7 @@ import {
 import { addColumns } from '../src/queries/list-columns.ts';
 import { createLeadList as createListOfLeads } from '../src/queries/live-lists.ts';
 import { addLeadToList } from '../src/queries/move-lead.ts';
-import { leads, runs, sheetRows } from '../src/schema/index.ts';
+import { leads, lookups, runs, sheetRows, sheets } from '../src/schema/index.ts';
 import { createWorkspace, noGroups, openRun, reserveFirst } from './enriched-list.ts';
 import { importTestFile, toField, toRows } from './import-file.ts';
 import { openTestDatabase } from './open-test-database.ts';
@@ -140,6 +142,21 @@ async function openTarget(workspaceId: string) {
   return targetSheetId;
 }
 
+async function purgeList(workspaceId: string, sheetId: string) {
+  await database
+    .update(sheets)
+    .set({ deletedAt: new Date('2020-01-01') })
+    .where(eq(sheets.id, sheetId));
+  await purgeLists(database, { before: new Date('2021-01-01') });
+  const left = await database
+    .select({ id: lookups.id })
+    .from(lookups)
+    .innerJoin(runs, eq(runs.id, lookups.runId))
+    .innerJoin(sheets, eq(sheets.id, runs.sheetId))
+    .where(eq(sheets.workspaceId, workspaceId));
+  expect(left).toEqual([]);
+}
+
 test('a workflow copies the founder into no name and no email, and keeps the sources', async () => {
   const workspaceId = await createWorkspace(database);
   const source = await findFounder(workspaceId);
@@ -232,6 +249,72 @@ test('an answer that was refused is no source', async () => {
   await findFounder(workspaceId, { personal_email: 'rejected' });
 
   const listId = await importPeople(workspaceId, [['Bob', 'ada@gmail.com', 'Noor']]);
+
+  expect((await readCells(listId)).map(({ origins }) => origins)).toEqual([{}]);
+});
+
+test.each([
+  {
+    kind: 'founder columns',
+    columns: [
+      { name: 'Founder name', field: 'founder_name' },
+      { name: 'Personal email', field: 'personal_email' },
+    ] as const,
+  },
+  {
+    kind: 'columns of its own with the same names',
+    columns: [
+      { name: 'Founder name', field: null },
+      { name: 'Personal email', field: null },
+    ] as const,
+  },
+])('a copy in $kind keeps the source after the list of the lookup is gone', async ({ columns }) => {
+  const workspaceId = await createWorkspace(database);
+  const source = await findFounder(workspaceId);
+  const targetSheetId = await openTarget(workspaceId);
+  await database.transaction((transaction) => addColumns(transaction, targetSheetId, columns));
+  await database.transaction((transaction) =>
+    addLeadToList(transaction, { ...source, targetSheetId }),
+  );
+  await purgeList(workspaceId, source.sheetId);
+  const people = [
+    ['ADA  lane', 'Ada@gmail.com', 'Noor'],
+    ['Bob', 'bob@gmail.com', 'Birch'],
+  ];
+
+  const listId = await importPeople(workspaceId, people);
+
+  const read = async (sheetId: string) => (await readCells(sheetId)).map(({ origins }) => origins);
+  expect(await read(listId)).toEqual([{ name: nameSource, work_email: emailSource }, {}]);
+  const stranger = await importPeople(await createWorkspace(database), people);
+  expect(await read(stranger)).toEqual([{}, {}]);
+});
+
+test('a founder that came back in a file keeps the source in the next file too', async () => {
+  const workspaceId = await createWorkspace(database);
+  const { sheetId } = await findFounder(workspaceId);
+  const people = [['Ada Lane', 'ada@gmail.com', 'Noor']];
+  await importPeople(workspaceId, people);
+  await purgeList(workspaceId, sheetId);
+
+  const listId = await importPeople(workspaceId, people);
+
+  expect((await readCells(listId)).map(({ origins }) => origins)).toEqual([
+    { name: nameSource, work_email: emailSource },
+  ]);
+});
+
+test('a name from a people search is no founder name', async () => {
+  const workspaceId = await createWorkspace(database);
+  const people = [['Ada Lane', 'ada@lane.example', 'Noor']];
+  const searchedId = await importPeople(workspaceId, people);
+  const name = (await listLiveColumns(database, searchedId)).find(({ field }) => field === 'name');
+  await database
+    .update(sheetRows)
+    .set({ origins: { [String(name?.key)]: peopleSearchOrigin } })
+    .where(eq(sheetRows.sheetId, searchedId));
+
+  const listId = await importPeople(workspaceId, people);
 
   expect((await readCells(listId)).map(({ origins }) => origins)).toEqual([{}]);
 });

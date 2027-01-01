@@ -35,7 +35,7 @@ FROM (
   FROM "sheet_rows"
   JOIN "sheets" ON "sheets"."id" = "sheet_rows"."sheet_id"
   JOIN "sheet_columns" ON "sheet_columns"."sheet_id" = "sheet_rows"."sheet_id"
-    AND "sheet_columns"."field" IN ('name', 'country', 'work_email', 'phone')
+    AND "sheet_columns"."field"::text IN ('name', 'country', 'work_email', 'phone', 'founder_name', 'personal_email')
 ) AS "detail"
 LEFT JOIN "enriched_cells" ON "enriched_cells"."row_id" = "detail"."row_id"
   AND "enriched_cells"."column_id" = "detail"."column_id"
@@ -101,7 +101,11 @@ WITH "named" AS (
     AND "first"."lead_id" = "detail"."lead_id" AND "first"."field" = "detail"."field"
   LEFT JOIN "leads" ON "leads"."row_id" = "first"."row_id" AND "detail"."field" = 'country'
 )
-SELECT "row_id", jsonb_object_agg("key", "origin") AS "by_key", jsonb_object_agg("field", "origin") AS "by_field"
+SELECT "row_id", jsonb_object_agg("key", "origin") AS "by_key",
+  coalesce(
+    jsonb_object_agg("field", "origin") FILTER (WHERE "field" IN ('name', 'country', 'work_email', 'phone')),
+    '{}'
+  ) AS "by_field"
 FROM "settled"
 WHERE "origin" IS NOT NULL
 GROUP BY "row_id";--> statement-breakpoint
