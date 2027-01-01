@@ -1,6 +1,6 @@
 # Country rules for ad audiences
 
-Status: waiting for approval, written on 2026-12-30. Nothing in here is legal advice. A lawyer has to confirm the rules before customers use them.
+Status: approved by the owner on 2027-01-01. Written on 2026-12-30, corrected on 2027-01-01 after a second legal check. Nothing in here is legal advice. A lawyer has to confirm the rules before customers use them.
 
 ## Intent
 
@@ -26,23 +26,28 @@ The owner asked for this with one example: advertise a plugin on Instagram to al
 | **Agreement** | People with a date on which they agreed to ads, and only with details they gave themselves |
 | **Closed**    | Nobody                                                                                     |
 
-| Country                                             | Level     | Why                                                                                                                                                                             | Certainty          |
-| --------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| United States                                       | Opt-out   | We found no federal law that asks for consent before such an ad. Many states let people opt out. California protects business contacts too, and asks more of larger companies.  | Our reading        |
-| Saudi Arabia                                        | Agreement | The data law allows marketing with details taken from the person directly and with their consent (Articles 25 and 26). No decision about matched ads was found.                 | Our careful choice |
-| European Union, Iceland, Liechtenstein, Norway      | Agreement | Consent is the safe ground. European guidance leaves a narrow way for existing customers, which we do not use. France fined a company for such an upload without valid consent. | Our careful choice |
-| Qatar, Oman                                         | Agreement | Both ask for consent before marketing. Whether matched ads count is not decided.                                                                                                | Our careful choice |
-| United Kingdom, United Arab Emirates, Jordan        | Agreement | The law has exceptions, which we do not use until a lawyer confirms them.                                                                                                       | Our careful choice |
-| Bahrain, Kuwait, every other country, and not known | Agreement | We have not read the law.                                                                                                                                                       | Not checked        |
-| Egypt                                               | Closed    | Besides consent it asks for a licence for direct marketing, and one for sending data abroad.                                                                                    | Our careful choice |
+| Country                                         | Level                      | Why                                                                                                                                                                                                                                                                                                                                                 | Certainty          |
+| ----------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| United States                                   | Opt-out                    | We found no federal law that asks for consent before such an ad. Outside California, people addressed in their job are mostly left out of the state privacy laws. We follow every opt-out anyway. California asks more of larger companies.                                                                                                         | Our reading        |
+| Saudi Arabia                                    | Agreement, and off for now | The data law allows marketing with details taken from the person directly and with their consent (Articles 25 and 26). Sending details abroad needs its own ground (Article 29), and consent is not one of those listed. It is not settled that the standard contract covers a daily upload. Meta only, and only after a Saudi lawyer confirmed it. | Not settled        |
+| European Union, Iceland, Liechtenstein, Norway  | Agreement                  | Consent is the safe ground. European guidance leaves a narrow way for existing customers, which we do not use. France fined a company for such an upload without valid consent.                                                                                                                                                                     | Our careful choice |
+| Qatar, Oman, Morocco                            | Agreement                  | All three ask for consent before marketing. Whether matched ads count is not decided.                                                                                                                                                                                                                                                               | Our careful choice |
+| United Kingdom, United Arab Emirates, Jordan    | Agreement                  | The law has exceptions, which we do not use until a lawyer confirms them.                                                                                                                                                                                                                                                                           | Our careful choice |
+| Bahrain, Kuwait                                 | Agreement                  | Bahrain allows other grounds, but its authority is reported to ask for consent. In Kuwait an older law forbids some uses without consent, and its reach is unclear.                                                                                                                                                                                 | Not settled        |
+| Switzerland, every other country, and not known | Agreement                  | We have not read the law.                                                                                                                                                                                                                                                                                                                           | Not checked        |
+| Egypt                                           | Closed                     | Besides consent it asks for a licence for direct marketing, and one for sending data abroad. The law also follows Egyptian citizens who live abroad.                                                                                                                                                                                                | Our careful choice |
 
-**The strictest level wins.** It is taken from the country of the person and from every country the company works in, because the law at home can bind a company for people abroad: European and British law bind a company that is established there, and Saudi law covers all use of personal data inside the Kingdom. So the opt-out level counts only when a company that works only in the United States advertises to people in the United States.
+**The strictest level wins.** It is taken from the country of the person and from every country the company works in, because the law at home can bind a company for people abroad: European and British law bind a company that is established there, and Saudi law covers all use of personal data inside the Kingdom, and the use of data about people who live there by anybody abroad. So the opt-out level counts only when a company that works only in the United States advertises to people in the United States.
 
 **Only the country field of a lead can make the rule looser.** A phone number or a website ending from another country can make it stricter, never looser. A country that is empty or can't be read counts as not known.
 
 **Found means that Swiftwing found it**, by a search, a paid lookup or on a website. Being public or hashed changes nothing.
 
-The rule is the same for Meta, LinkedIn and Google Ads, and Google's own rule stays on top of it.
+The country rule is the same for Meta, LinkedIn and Google Ads. Each platform adds its own:
+
+- **Meta** comes first.
+- **LinkedIn** forbids apps that hold content scraped from LinkedIn, also when it was bought from somebody else. It is not connected until it is known for each stored field whether it can come from LinkedIn.
+- **Google** takes only details the customer collected itself, never bought ones. Aiming ads at a list needs 90 days of history and more than $50,000 spent, so it is of little use to small stores. It comes last.
 
 ## What the marketer sees
 
@@ -50,10 +55,10 @@ The rule is the same for Meta, LinkedIn and Google Ads, and Google's own rule st
 New audience                                   Up to 214 people on Meta
 
 List      Zid stores, 2,100 leads              1,886 leads are left out
-Send to   [x] Meta   [ ] LinkedIn              Saudi Arabia   1,702  No date when they agreed
+Send to   [x] Meta   [ ] LinkedIn              Saudi Arabia   1,702  Can't be sent for now
 Match by  [x] Email  [x] Phone                 Not known        120  No date when they agreed
                                                Germany           40  No date when they agreed
-Your company works in  [ Saudi Arabia  v ]     Egypt             24  Can't be sent for now
+Your company works in  [ United States v ]     Egypt             24  Can't be sent for now
                                                Why these rules?
 Permission
 How did they agree?                            Reach them without a list
@@ -65,11 +70,11 @@ How did they agree?                            Reach them without a list
 
 ## Story 1: leave out people who can't be sent
 
-- [ ] A Saudi lead with an imported email and no date of agreement is not sent to Meta, LinkedIn or Google Ads. With a date it is sent.
-- [ ] A Saudi lead with a date, whose only email was found by Swiftwing, is not sent to any platform. When it also has an imported phone, only the phone is sent.
+- [ ] A Saudi lead with an imported email and no date of agreement is not sent to Meta, LinkedIn or Google Ads. With a date it is still not sent while Saudi Arabia is off. Once it is on, it is sent to Meta only.
+- [ ] A lead in Germany with a date, whose only email was found by Swiftwing, is not sent to any platform. When it also has an imported phone, only the phone is sent.
 - [ ] A US lead with an imported email is sent without a date when the company works only in the United States, and not when it also works in Saudi Arabia.
 - [ ] A lead with the country United States and a phone number from Saudi Arabia needs a date. A lead without a country and with a US phone number needs one too.
-- [ ] No lead in Egypt is sent, and a company that works in Egypt can send nobody.
+- [ ] No lead in Egypt is sent, and a company that works in Egypt can send nobody. The same holds for Saudi Arabia while it is off, because the customer there would send the details abroad.
 - [ ] Two leads in one audience with the same email or phone are one person: the stricter country counts, and a date on one of them is enough.
 - [ ] At the agreement level LinkedIn gets the hashed email only, never the name, company or job title.
 - [ ] A found email stays found after a workflow or a saved search copies the lead. It stops being found when a person types another email.
@@ -82,6 +87,7 @@ How did they agree?                            Reach them without a list
 - [ ] A person whose date is deleted, whose country changes, or whose country gets a stricter level is taken out at the platform within a day.
 - [ ] This also holds for a paused audience and for one whose list was deleted. Both add nobody.
 - [ ] A missing tick, answer or company country stops additions, never removals.
+- [ ] After somebody withdrew, the app says that the customer also has to ask the platform to delete the details, and gives the text for it.
 - [ ] While a platform is signed out, the page of the audience says how many people still have to be taken out there, and how to stop the ads by hand. After the next sign-in they are taken out first.
 
 ## Story 3: record who agreed, and how
@@ -91,11 +97,12 @@ How did they agree?                            Reach them without a list
 - [ ] Only a real date that is not in the future counts. "Yes", "true" and an empty cell do not. The import asks how to read a date such as 03/04/2026.
 - [ ] A date typed into a list is checked the same way. A workflow can read the field and never write it.
 - [ ] The import result says how many leads have a date, and how many dates could not be read.
+- [ ] The import asks "How did they agree?" and stores the answer with each lead, next to the date. A date without it does not count. Saudi law asks for proof of the time and the way for each person.
 - [ ] The date stays when a lead is copied to another list, exported and imported again. Saved searches from before this change show it after their next update.
 - [ ] Deleting the date changes that list only. The app says so, and offers do not contact for people who withdrew.
-- [ ] An imported email or phone that Swiftwing found earlier in this workspace counts as found, unless its row has a date.
-- [ ] When an audience has people who need an agreement, the form asks "How did they agree?" (10 to 500 characters) and shows the tick from the picture above, with the chosen platforms.
-- [ ] When it has people in the United States at the opt-out level, it shows this tick instead: "Our privacy notice says that we share contact details with ad platforms. We follow opt-outs, including 'Do not sell or share' requests, and put them on do not contact. The list has no health data and nobody under 16."
+- [ ] An imported email or phone that Swiftwing found earlier in this workspace counts as found. A date does not change that. It stops being found when the person confirms it in a form of the customer.
+- [ ] When an audience has people who need an agreement, the form shows the stored answers to "How did they agree?" and the tick from the picture above, with the chosen platforms.
+- [ ] When it has people in the United States at the opt-out level, it shows this tick instead: "Our privacy notice says that we share contact details with ad platforms. We follow opt-outs, including 'Do not sell or share' requests, and put them on do not contact. The list has no sensitive details, such as health, religion, race or exact location, and nobody under 16."
 - [ ] Answer, wording, platforms, person and time are stored, and stay when the audience is deleted. A new platform or a new answer asks for the tick again.
 - [ ] When somebody joins the list later and needs a tick nobody gave, they are left out as "Needs your confirmation", and the page asks for it.
 
@@ -116,7 +123,8 @@ How did they agree?                            Reach them without a list
 ## Story 6: reach them without a list
 
 - [ ] When more than half of the leads are left out, the form shows "Reach them without a list" with the country most of them are in.
-- [ ] The steps say: choose the country, suggest business owners and page admins as audience, name the customer in the ad, for example "Do you sell on Zid?", and later advertise again to people who reacted to the ad or the page on Meta.
+- [ ] The steps say: choose the country, suggest business owners and page admins as audience, say in the ad who it is for, for example "An app for stores on Zid", and later advertise again to people who reacted to the ad or the page on Meta.
+- [ ] They say: use no logo of another company, ask that company before you use its name, and put your own company and contact details in the ad.
 - [ ] They say that Meta decides which suggestions exist in a country, that such ads also reach other people, and that ads to visitors of a website need their consent first at the agreement level.
 - [ ] Swiftwing does not make the ad and does not promise a number.
 
@@ -124,22 +132,31 @@ How did they agree?                            Reach them without a list
 
 Built last, and switched on only when a source allows it.
 
-- [ ] Each source of contacts is marked "may be used for ads" or not, with a link to its terms and the day they were checked. Not marked means no.
-- [ ] A found email is sent at the opt-out level when its source is marked, and left out as "Swiftwing found these details" when it is not.
+- [ ] Each source of contacts has an answer to three questions: may we sell its data and through which account, may it be used for ads, and can it hold data from Meta or LinkedIn. Each has a link to its terms and the day they were checked. No answer means no.
+- [ ] A found email is sent at the opt-out level when all three answers allow it, and left out as "Swiftwing found these details" when it is not.
 - [ ] The tick then also says that found contacts are in the list.
 
-On 2026-12-30 no source is marked. None of the terms we read clearly allows ads.
+On 2027-01-01 no source clearly allows ads to people it found. TheirStack promotes ads to its companies, which are not people.
 
 ## Story 8: before the first customer
 
 `docs/go-live.md` gets these points:
 
 - [ ] Get written permission from every data provider, not only for ads. BlitzAPI forbids passing its data on to customers of a product without a separate contract. QuickEnrich, Tomba and AI Ark limit it too, no licence for results was found for trykitt, and treg says that each provider's terms count.
+- [ ] Register the company first. Meta checks the business before other companies may connect, LinkedIn asks for a registered one, and an agreement to ads has to name the company.
+- [ ] TheirStack allows selling its data only to the holder of a paid account, not to a customer of treg as we read it, and results may not be shared between customers. MillionPhones forbids resale. MillionVerifier allows it with an own account.
+- [ ] Turn off the columns that read Instagram and the Meta Ad Library before the Meta app is handed in. Meta forbids collecting or buying such data and may close the app and the ad account.
 - [ ] Ask a lawyer to confirm the table, with the questions below.
-- [ ] Ask a lawyer whether Swiftwing has to register as a data broker because it sells contacts: in California, Texas, Oregon, Vermont, Connecticut and New Jersey. In California the registration is due on 31 January for the year before, costs about $9,500, and a missing one costs $200 a day. A registered broker also has to delete people on request through a state service, and that has to work first.
-- [ ] Put into the terms for customers: Swiftwing uploads for them and on their order, they accept the platform's terms for customer lists, they answer for the consent they state, they tell people whose contacts were found (within 30 days in Saudi Arabia, a month in Europe), and they write a risk assessment before the first upload where the law asks for one.
+- [ ] Sell no found contacts of people in the United States until this is solved:
+  - Oregon asks for registration before the first one, whatever the size of the company.
+  - California asks for it when half of the revenue comes from details of Californians, or at 100,000 of them in a year. A new broker needs an account and a fee before it starts. Nothing is due on 31 January 2027 when nobody outside got found contacts in 2026.
+  - Connecticut, Vermont and New Jersey have exceptions for people addressed in their job. They are not certain.
+  - Texas counts only people who live there, so it most likely does not apply at first.
+  - Colorado forbids listing a mobile number in a directory for business without consent. Whether a lookup counts is not settled, and sellers of contacts are being sued.
+- [ ] Put into the terms for customers: Swiftwing uploads for them and on their order, they accept the platform's terms for customer lists, they answer for the consent they state, the product acts on their order for lists they import, and as a seller of its own for contacts it finds. For those the company tells people itself where the law asks for it (within 30 days in Saudi Arabia, in Europe at the latest when the contact is first passed on), and customers have their own duty. They also agree that they write a risk assessment before the first upload where the law asks for one.
 - [ ] The agreement on data processing names Meta, LinkedIn and Google as recipients.
-- [ ] Check the table every three months. Expected changes: the Saudi draft on marketing consent, the Saudi consumer law around May 2027, and California from 1 January 2027.
+- [ ] Keep one list of people who objected to Swiftwing itself. It holds for all workspaces, searches and lookups.
+- [ ] Check the Saudi gazette every month, because the draft on marketing starts 60 days after it is published. Check the rest of the table every three months. The Saudi consumer law starts around 26 May 2027.
 
 ## For every story
 
@@ -162,6 +179,7 @@ On 2026-12-30 no source is marked. None of the terms we read clearly allows ads.
 - An exception for company addresses such as info@. Many stores belong to one person, and then the address can be theirs.
 - Asking people for consent, and telling people that their contacts were found.
 - A list of each person left out. The groups have to be enough at first.
+- Which people may be searched, looked up and refreshed. That needs its own design: Europe and the United Kingdom are left out at first.
 - Email, SMS, calls and WhatsApp. Agreement to ads allows none of them.
 - Connecting to Zid. Its partner terms could not be read without a partner account.
 
@@ -179,6 +197,7 @@ On 2026-12-30 no source is marked. None of the terms we read clearly allows ads.
 
 ## Order
 
+0. Google is told that a person agreed only when a date is stored. This is wrong in the code today and is corrected first, on its own.
 1. Story 1 and 2, with the stored origin.
 2. Story 3 and 4.
 3. Story 5 and 6.
@@ -201,6 +220,12 @@ Read on 2026-12-29 and 2026-12-30, and compared with the originals a second time
 | Saudi law, Articles 2, 25 and 26                 | [Law and regulation in one document](https://qadha.org.sa/files/shares/نظام%20حماية%20البيانات%20الشخصية%20ولوائحه%20التنفيذية.pdf), from a legal society                                                                                                         |
 | Saudi regulation, Articles 11, 28 and 29         | [Umm Al-Qura](https://www.uqn.gov.sa/details?p=23595)                                                                                                                                                                                                             |
 | Saudi cases about marketing without consent      | [IAPP](https://iapp.org/news/a/saudi-arabia-s-data-protection-authority-steps-up-enforcement)                                                                                                                                                                     |
+| Saudi rules for sending data abroad, August 2024 | [Transfer regulation](https://www.wadiraksa.com/docs/transfer-regulation.pdf), Articles 2, 4 and 7, a copy                                                                                                                                                        |
+| Saudi consumer law of November 2026              | [Umm Al-Qura](https://www.uqn.gov.sa/decisions-and-regulations/4002491)                                                                                                                                                                                           |
+| Google, who may use customer lists               | [Google](https://support.google.com/adspolicy/answer/6299717?hl=en)                                                                                                                                                                                               |
+| LinkedIn, rules for apps                         | [LinkedIn](https://www.linkedin.com/legal/l/api-terms-of-use), section 3.1                                                                                                                                                                                        |
+| TheirStack, selling its data                     | [TheirStack](https://theirstack.com/en/docs/legal/terms-and-conditions), section 4.12                                                                                                                                                                             |
+| Colorado, mobile numbers                         | [Section 6-1-304](https://colorado.public.law/statutes/crs_6-1-304)                                                                                                                                                                                               |
 | Saudi draft changes                              | [Clyde & Co](https://www.clydeco.com/en/insights/2026/10/sdaia-publishes-draft-amendments-to-the-pdpl)                                                                                                                                                            |
 | Meta's terms for customer lists                  | [Meta](https://www.facebook.com/legal/terms/customaudience?locale=en_US)                                                                                                                                                                                          |
 | Hashing does not make data anonymous             | [FTC](https://www.ftc.gov/policy/advocacy-research/tech-at-ftc/2024/07/no-hashing-still-doesnt-make-your-data-anonymous)                                                                                                                                          |
@@ -216,13 +241,18 @@ Read on 2026-12-29 and 2026-12-30, and compared with the originals a second time
 | Data providers                                   | [treg](https://treg.to/terms), [BlitzAPI](https://www.blitz-api.ai/legal/terms), [QuickEnrich](https://www.quickenrich.io/terms), [Tomba](https://tomba.io/legal/terms-of-service), [AI Ark](https://ai-ark.com/terms), [trykitt](https://trykitt.ai/legal/terms) |
 | Same limit for found contacts in another product | [Clay](https://university.clay.com/docs/clay-ads-compliance-best-practices)                                                                                                                                                                                       |
 
-Questions for the lawyer:
+Questions for a lawyer in Saudi Arabia, the first one matters most:
 
-- Is an ad shown to a matched person direct marketing in Saudi Arabia? The rule assumes yes.
-- The Saudi law also allows some use of public data. Does that ever cover marketing?
-- Is the general address of a store with one owner personal data?
-- Do details that reach a plugin through Zid count as given by the person directly?
-- Which contract covers sending hashed details from Saudi Arabia to Meta, does Meta sign it, and who assesses the risk?
-- Do the terms of Meta, LinkedIn and Google contain the contract that California asks for?
-- From where is Swiftwing run, and does the law there cover the lists of all customers? Is a rented server in Germany or Finland enough for European law?
-- Is Swiftwing itself responsible for the contacts it finds, and who has to tell those people?
+1. When a person agreed to ads, may a company send their hashed email and mobile to Meta in the United States every day? Which purpose of Article 29(1) covers it, and is the standard contract enough when Article 4(2) of the transfer regulation speaks of a limited period and a limited number of people?
+2. May a company in the United States find business contacts of people in the Kingdom and sell them, without their consent? Does it have to tell each person within 30 days?
+3. Does this company have to register with the data authority, and does it need a data protection officer?
+4. May a Saudi customer keep its leads on a server in Germany or Finland with a company in the United States, and with which contract?
+5. Is the general address of a store with one owner personal data? Is our wording for the agreement right, in Arabic and English?
+
+Questions for a lawyer in the United States, only before found US contacts are sold:
+
+1. How do credits count towards the California test of half the revenue?
+2. Is the exception for work contacts safe in Connecticut and Vermont?
+3. Is a single lookup a directory in Colorado?
+
+Answered by our own reading, without a lawyer: a rented server in Germany does not put all lists under European law, the advertiser writes the risk assessment, details that reach a plugin from Zid do not count as given directly, and the terms of Meta and Google largely contain the contract California asks for, while LinkedIn's are doubtful.
