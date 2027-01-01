@@ -1,11 +1,11 @@
-import { leadFields } from './lead-fields.ts';
-import type { LeadField } from './lead-fields.ts';
+import { leadFields, readLeadField } from './lead-fields.ts';
+import type { ColumnField, LeadField } from './lead-fields.ts';
 import { foldText, isBlank, readDomain, readEmail, readLinkedinSlug } from './lead-values.ts';
 import { leftOutColumn } from './list-contract.ts';
 import type { ColumnTarget } from './list-contract.ts';
 import { maximumNameLength } from './sheet-contract.ts';
 
-export type ExistingColumn = { id: string; name: string; field: LeadField | null };
+export type ExistingColumn = { id: string; name: string; field: ColumnField | null };
 
 type ImportedFile = {
   headers: readonly string[];
@@ -96,9 +96,10 @@ function findExistingColumn(header: string, columns: readonly ExistingColumn[]) 
   if (column === undefined) {
     return undefined;
   }
-  return column.field === null
+  const field = readLeadField(column.field);
+  return field === null
     ? ({ kind: 'column', columnId: column.id } as const)
-    : ({ kind: 'field', field: column.field } as const);
+    : ({ kind: 'field', field } as const);
 }
 
 function guessFromValues(values: readonly string[]) {

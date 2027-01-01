@@ -1,4 +1,4 @@
-import { formatCredits, formatLookupTime } from '@swift-wing/shared';
+import { formatCredits, formatLookupTime, isStoreField } from '@swift-wing/shared';
 import type { Lead, LeadCell, LeadDetail, LeadLookup, ListColumn } from '@swift-wing/shared';
 import { describeStatus, isLookingUp, readCell, readValue } from '../describe-cell.ts';
 
@@ -26,27 +26,33 @@ const plainStatuses: Partial<Record<LeadCell['status'], StatusWords>> = {
   not_run: { value: 'Not run', note: 'This lead has not been looked up.' },
 };
 
-function describeNoValue(cell: LeadCell, lookup: LeadLookup | undefined): StatusWords {
+type Notes = Partial<Record<LeadCell['status'], string>>;
+
+const lookupNotes: Notes = {
+  no_match: 'Nobody we asked had an answer.',
+  failed: 'We did not get an answer.',
+  missing_input: 'Fill it in, then run this lead again.',
+};
+
+const websiteNotes: Notes = {
+  no_match: 'It is not on the website.',
+  failed: 'We could not read the website.',
+  missing_input: 'Fill in the website, then run this lead again.',
+};
+
+function describeNoValue(
+  cell: LeadCell,
+  { lookup, output }: { lookup: LeadLookup | undefined; output: ListColumn['output'] },
+): StatusWords {
   const value = describeStatus(cell)?.words ?? 'Not run';
   if (isLookingUp(cell)) {
     return { value, note: 'The answer appears here.' };
   }
-  switch (cell.status) {
-    case 'no_match':
-      return {
-        value,
-        note:
-          lookup?.note === 'opted_out'
-            ? 'This person asked not to be looked up.'
-            : 'Nobody we asked had an answer.',
-      };
-    case 'failed':
-      return { value, note: 'We did not get an answer.' };
-    case 'missing_input':
-      return { value, note: 'Fill it in, then run this lead again.' };
-    default:
-      return plainStatuses[cell.status] ?? { value, note: '' };
+  if (cell.status === 'no_match' && lookup?.note === 'opted_out') {
+    return { value, note: 'This person asked not to be looked up.' };
   }
+  const note = (isStoreField(output) ? websiteNotes : lookupNotes)[cell.status];
+  return note === undefined ? (plainStatuses[cell.status] ?? { value, note: '' }) : { value, note };
 }
 
 function describeFound(cell: LeadCell, lookup: LeadLookup | undefined) {
@@ -74,7 +80,12 @@ export function describeLookup({ lead, lookups }: LeadDetail, column: ListColumn
       lookup,
     };
   }
-  return { ...describeNoValue(cell, lookup), canRetry: cell.status === 'failed', canEdit, lookup };
+  return {
+    ...describeNoValue(cell, { lookup, output: column.output }),
+    canRetry: cell.status === 'failed',
+    canEdit,
+    lookup,
+  };
 }
 
 export function listFacts(lookup: LeadLookup | undefined) {

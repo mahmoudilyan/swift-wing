@@ -5,43 +5,78 @@ type AmountEdit = {
   next: string;
   caret: number;
   isForwardDelete: boolean;
+  hasTenths?: boolean;
 };
 
-const countDigits = (text: string) => text.replaceAll(/\D/g, '').length;
+export type AmountParts = { value: number | null; ending: '' | '.' | '.0' };
+
+const typedPoints = [',', '٫'];
 
 export function formatAmount(value: number | null) {
   return value === null ? '' : new Intl.NumberFormat('en-US').format(value);
 }
 
-function removeDigitBesideComma({ next, caret, isForwardDelete }: AmountEdit) {
-  const digits = next.replaceAll(/\D/g, '');
-  const before = countDigits(next.slice(0, caret));
+function keepSigns(text: string, hasTenths: boolean) {
+  return text.replaceAll(hasTenths ? /[^\d.]/g : /\D/g, '');
+}
+
+function readTypedPoint(edit: AmountEdit): AmountEdit {
+  const { caret, hasTenths, next, previous } = edit;
+  const isPoint =
+    hasTenths === true &&
+    next.length === previous.length + 1 &&
+    typedPoints.includes(next.charAt(caret - 1));
+  return isPoint ? { ...edit, next: `${next.slice(0, caret - 1)}.${next.slice(caret)}` } : edit;
+}
+
+function removeSignBesideComma({ next, caret, isForwardDelete, hasTenths = false }: AmountEdit) {
+  const signs = keepSigns(next, hasTenths);
+  const before = keepSigns(next.slice(0, caret), hasTenths).length;
   const removed = isForwardDelete ? before : before - 1;
   return {
-    digits: digits.slice(0, Math.max(0, removed)) + digits.slice(removed + 1),
-    digitsBeforeCaret: Math.max(0, removed),
+    signs: signs.slice(0, Math.max(0, removed)) + signs.slice(removed + 1),
+    signsBeforeCaret: Math.max(0, removed),
   };
 }
 
-export function editAmount(edit: AmountEdit) {
-  const { previous, next, caret } = edit;
-  const digits = next.replaceAll(/\D/g, '');
+function shorten(signs: string) {
+  const [whole = '', ...rest] = signs.split('.');
+  const kept = whole.slice(0, longestAmount);
+  return rest.length === 0 ? kept : `${kept}.${rest.join('').slice(0, 1)}`;
+}
+
+function readParts(signs: string): AmountParts {
+  if (signs === '') {
+    return { value: null, ending: '' };
+  }
+  const [whole = '', tenth] = signs.split('.');
+  const value = Number(`${whole === '' ? '0' : whole}.${tenth ?? ''}`);
+  if (tenth === undefined || Number(tenth) > 0) {
+    return { value, ending: '' };
+  }
+  return { value, ending: tenth === '' ? '.' : '.0' };
+}
+
+export function editAmount(given: AmountEdit) {
+  const edit = readTypedPoint(given);
+  const { previous, next, caret, hasTenths = false } = edit;
+  const signs = keepSigns(next, hasTenths);
   const lostOnlyComma =
-    next.length === previous.length - 1 && digits === previous.replaceAll(/\D/g, '');
+    next.length === previous.length - 1 && signs === keepSigns(previous, hasTenths);
   const changed = lostOnlyComma
-    ? removeDigitBesideComma(edit)
-    : { digits, digitsBeforeCaret: countDigits(next.slice(0, caret)) };
-  const kept = changed.digits.slice(0, longestAmount);
+    ? removeSignBesideComma(edit)
+    : { signs, signsBeforeCaret: keepSigns(next.slice(0, caret), hasTenths).length };
+  const kept = shorten(changed.signs);
   return {
-    value: kept === '' ? null : Number(kept),
-    digitsAfterCaret: Math.max(0, kept.length - changed.digitsBeforeCaret),
+    ...readParts(kept),
+    signsAfterCaret: Math.max(0, kept.length - changed.signsBeforeCaret),
   };
 }
 
-export function findCaret(text: string, digitsAfterCaret: number) {
+export function findCaret(text: string, signsAfterCaret: number) {
   let caret = text.length;
   let passed = 0;
-  while (passed < digitsAfterCaret && caret > 0) {
+  while (passed < signsAfterCaret && caret > 0) {
     caret -= 1;
     if (text.charAt(caret) !== ',') {
       passed += 1;

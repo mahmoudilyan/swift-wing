@@ -10,7 +10,7 @@ import { createScenarios, scenarioSchema } from './billing-scenarios.ts';
 import { fakeBilling, planExamples } from './fake-billing.ts';
 import { offlineTemporal } from './offline-temporal.ts';
 
-const monthlyAllowanceMicros = 1_000_000;
+const monthlyAllowanceMicros = 10_000_000;
 const { connectionString, stop } = await startPostgres();
 const { APP_URL, CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, HOST, PORT } = parseEnvironment(
   environmentSchema.extend({ APP_URL: z.url() }),

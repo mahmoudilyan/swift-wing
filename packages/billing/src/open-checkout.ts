@@ -1,11 +1,10 @@
-import { monthAfter, monthOf } from '@swift-wing/shared';
+import { creditsPerPack, monthAfter, monthOf } from '@swift-wing/shared';
 import type Stripe from 'stripe';
 import type { BillingContext } from './billing-context.ts';
 import { BillingError } from './billing-error.ts';
 import { isRefusedByStripe, reachStripe } from './create-stripe.ts';
 
 const checkoutIdentifier = 'swiftwing-qhvtzkpw';
-const creditsPerPack = 1000;
 
 function describeSession(
   { appUrl, isTaxOn }: BillingContext,

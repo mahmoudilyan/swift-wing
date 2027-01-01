@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { companyQuerySchema, maximumCompaniesAdded } from './company-search.ts';
+import { creditAmountSchema } from './credits.ts';
 import { leadFieldSchema } from './lead-fields.ts';
 import { leadRulesSchema, peopleRulesSchema } from './list-rules.ts';
 import { nameSchema } from './sheet-contract.ts';
@@ -232,7 +233,7 @@ export const listBuilderSchema = z.object({
   doNotContactCount: count,
   lists: z.array(listName),
   industries: z.array(z.string()),
-  creditsLeft: count.nullable(),
+  creditsLeft: creditAmountSchema.nullable(),
   storeSeconds: z.number().positive().default(defaultStoreSeconds),
   into: listName.nullable(),
 });

@@ -3,6 +3,7 @@ import { and, eq, gt, isNotNull, ne, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { siteChecks } from '../schema/index.ts';
 
+const currentReading = 2;
 const hourMs = 60 * 60 * 1000;
 const readLastsMs = 7 * 24 * hourMs;
 const blockedLastsMs = 24 * hourMs;
@@ -22,6 +23,7 @@ export async function findKnownSiteCheck(
     .where(
       and(
         eq(siteChecks.domain, readName(domain)),
+        eq(siteChecks.reading, currentReading),
         isNotNull(siteChecks.technologies),
         isWithin(readLastsMs),
         or(ne(siteChecks.state, 'blocked'), isWithin(blockedLastsMs)),
@@ -31,8 +33,10 @@ export async function findKnownSiteCheck(
     return undefined;
   }
   const { checkedAt, countryHint, emails, instagram, phones, state, whatsapp } = found;
+  const { commercialRegistration, snapchat, tiktok } = found;
   return {
     ...{ checkedAt, countryHint, emails, instagram, phones, state, whatsapp },
+    ...{ commercialRegistration, snapchat, tiktok },
     technologies: found.technologies ?? [],
     missingTechnologies: found.missingTechnologies ?? [],
   };
@@ -45,6 +49,8 @@ export async function keepSiteCheck(
   const found = {
     ...{ checkedAt: check.checkedAt, state: check.state },
     ...{ countryHint: check.countryHint, whatsapp: check.whatsapp, instagram: check.instagram },
+    ...{ tiktok: check.tiktok, snapchat: check.snapchat, reading: currentReading },
+    commercialRegistration: check.commercialRegistration,
     ...{ emails: [...check.emails], phones: [...check.phones] },
     technologies: [...check.technologies],
     missingTechnologies: [...(check.missingTechnologies ?? [])],

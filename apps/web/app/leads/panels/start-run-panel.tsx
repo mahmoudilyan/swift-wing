@@ -3,6 +3,7 @@ import {
   formatCredits,
   maximumRunLimitMicros,
   microsPerCredit,
+  minimumRunLimitMicros,
   toCredits,
   toMicros,
 } from '@swift-wing/shared';
@@ -109,6 +110,13 @@ function LeadsPart({ estimate, include, scope, onInclude }: LeadsPartProps) {
 
 function CostPart({ estimate }: { estimate: RunEstimate }) {
   const { mostMicros, perLeadMicros, runCount } = estimate;
+  if (perLeadMicros === 0) {
+    return (
+      <PanelSection title="Cost">
+        <p className={classes['note']}>This column is free. It takes no credits.</p>
+      </PanelSection>
+    );
+  }
   return (
     <PanelSection title="Cost">
       <FactList>
@@ -137,11 +145,12 @@ function LimitPart({ limit, usage, isWrong, onChange }: LimitPartProps) {
         label="Spending limit"
         isLabelHidden
         unit="credits"
+        hasTenths
         max={maximumRunLimitMicros / microsPerCredit}
         value={limit}
         onChange={onChange}
         note="The run pauses before it would go over."
-        {...(isWrong ? { error: 'Enter a whole number of credits, 1 or more.' } : {})}
+        {...(isWrong ? { error: `Enter ${formatCredits(minimumRunLimitMicros)} or more.` } : {})}
       />
       {left !== null && usage.allowanceMicros !== null && (
         <FactList>
@@ -173,6 +182,10 @@ function findBlock({ estimate, isAvailable }: BlockInput): Block | null {
     : null;
 }
 
+function isTooLow(credits: number | null) {
+  return credits === null || toMicros(credits) < minimumRunLimitMicros;
+}
+
 function useStart(column: ListColumn) {
   const { listId, store, state } = useList();
   const close = useClosing();
@@ -192,7 +205,7 @@ function useStart(column: ListColumn) {
   const usual = estimate === undefined ? null : estimate.defaultLimitMicros / microsPerCredit;
   const limit = typedLimit === undefined ? usual : typedLimit;
   const isFree = estimate?.perLeadMicros === 0;
-  const isWrong = isChecked && !isFree && (limit === null || limit < 1);
+  const isWrong = isChecked && !isFree && isTooLow(limit);
 
   useEffect(
     () => () => {
@@ -205,7 +218,7 @@ function useStart(column: ListColumn) {
 
   async function start() {
     setIsChecked(true);
-    if (!isFree && (limit === null || limit < 1)) {
+    if (!isFree && isTooLow(limit)) {
       return false;
     }
     setIsBusy(true);

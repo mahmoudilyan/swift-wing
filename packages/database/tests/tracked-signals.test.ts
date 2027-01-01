@@ -40,7 +40,7 @@ async function openPlace() {
   const describe = (change: Partial<CreateTrackedSignal> = {}): CreateTrackedSignal => ({
     ...{ requestId: randomUUID(), name: 'Pricing', sheetId, restDays: 7, mostPerDay: 50 },
     settings: { kind: 'form_sent', siteId, pathContains: '' },
-    ...{ creditsPerMonth: null, leaveOutCustomers: false, leaveOutSheetIds: [] },
+    ...{ monthlyLimitMicros: null, leaveOutCustomers: false, leaveOutSheetIds: [] },
     actions: [{ type: 'find_email' }, slack],
     ...change,
   });
@@ -160,7 +160,7 @@ test('leaves out customers only once HubSpot may be read, and keeps that choice 
     (
       await changeTrackedSignal(database, {
         ...{ ...owner, signalId },
-        signal: { ...signal, leaveOutCustomers: true, creditsPerMonth: null },
+        signal: { ...signal, leaveOutCustomers: true, monthlyLimitMicros: null },
       })
     ).status;
   expect(await save(plain)).toBe('hubspot_not_ready');
@@ -257,20 +257,24 @@ test('counts from now when what it watches changes, and keeps its kind', async (
 test('keeps the limit of credits a month that was chosen', async () => {
   const { create, owner, sheetId } = await openPlace();
   const { signal, signalId } = await create({
-    ...{ creditsPerMonth: 40, actions: [] },
+    ...{ monthlyLimitMicros: 40_000, actions: [] },
     settings: { kind: 'job_posted', sheetId, words: ['Buyer'], lookIn: 'title' },
   });
   const before = await readSignal(signalId);
-  expect(before.signal).toMatchObject({ kind: 'job_posted', siteId: null, creditsPerMonth: 40 });
+  expect(before.signal).toMatchObject({
+    kind: 'job_posted',
+    siteId: null,
+    monthlyLimitMicros: 40_000,
+  });
 
   await changeTrackedSignal(database, {
     ...{ ...owner, signalId },
-    signal: { ...signal, creditsPerMonth: 250 },
+    signal: { ...signal, monthlyLimitMicros: 250_000 },
   });
 
   const after = await readSignal(signalId);
   expect(after.signal).toMatchObject({
-    creditsPerMonth: 250,
+    monthlyLimitMicros: 250_000,
     enabledSince: before.signal.enabledSince,
   });
 });

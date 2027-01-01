@@ -7,7 +7,7 @@ import {
   migrateDatabase,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
-import { monthOf } from '@swift-wing/shared';
+import { monthOf, roundCreditsDown } from '@swift-wing/shared';
 import { afterAll, vi } from 'vitest';
 import {
   buyCredits,
@@ -85,7 +85,7 @@ export async function openBilling(options: FixtureOptions = {}) {
     await handle(fake.store.events.splice(0));
   }
 
-  async function createWorkspace(monthlyAllowanceMicros: number | null = 1_000_000) {
+  async function createWorkspace(monthlyAllowanceMicros: number | null = 10_000_000) {
     const workspaceId = await ensureWorkspace(database, {
       clerkOrganizationId: `org_${randomUUID()}`,
       monthlyAllowanceMicros,
@@ -118,7 +118,7 @@ export async function openBilling(options: FixtureOptions = {}) {
       readCredits: async () => {
         const month = monthOf(clock.at);
         const credits = await findCredits(database, { workspaceId, month });
-        return (credits?.allowanceMicros ?? 0) / 1000;
+        return roundCreditsDown(credits?.allowanceMicros ?? 0);
       },
       startPlan: async (planKey: string, card = {}) => {
         const answer = await change(planKey);

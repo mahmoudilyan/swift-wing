@@ -47,11 +47,11 @@ export async function listTrackedSignals(
   const readCheck = await createCheckReader(database, { workspaceId, at, names, readStop });
   const listNames = new Map(names.lists.map(({ id, name }) => [id, name]));
   const signals = found.map(({ signal, workflow }) => {
-    const { actions, creditsPerMonth, id, kind, mostPerDay, name } = signal;
+    const { actions, monthlyLimitMicros, id, kind, mostPerDay, name } = signal;
     const { restDays, settings, sheetId } = signal;
     const month = months.get(id) ?? { wentIn: 0, leftOut: 0 };
     return {
-      ...{ actions, creditsPerMonth, id, kind, mostPerDay, name, restDays, settings, sheetId },
+      ...{ actions, monthlyLimitMicros, id, kind, mostPerDay, name, restDays, settings, sheetId },
       watches: describeWatch(settings, names),
       listName: listNames.get(sheetId) ?? null,
       leaveOutSheetIds: signal.leaveOutSheetIds.filter((leftOutId) => listNames.has(leftOutId)),

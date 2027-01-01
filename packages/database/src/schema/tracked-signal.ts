@@ -34,7 +34,7 @@ export const trackedSignals = pgTable(
     sheetId: uuid().notNull(),
     restDays: integer().notNull().default(7),
     mostPerDay: integer().notNull().default(50),
-    creditsPerMonth: integer(),
+    monthlyLimitMicros: micros(),
     leaveOutSheetIds: uuid()
       .array()
       .notNull()
@@ -85,7 +85,7 @@ export const trackedSignals = pgTable(
     ),
     check(
       'tracked_signals_credits',
-      sql`(${t.kind}::text in ('job_posted', 'funding_raised')) = (${t.creditsPerMonth} is not null) and coalesce(${t.creditsPerMonth}, 1) between 1 and 100000`,
+      sql`(${t.kind}::text in ('job_posted', 'funding_raised')) = (${t.monthlyLimitMicros} is not null) and coalesce(${t.monthlyLimitMicros}, 1000) between 1000 and 100000000`,
     ),
     check('tracked_signals_deleted', sql`${t.deletedAt} is null or ${t.enabledSince} is null`),
   ],

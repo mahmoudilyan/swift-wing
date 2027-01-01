@@ -76,7 +76,8 @@ const sallaPage = `<html><head><title>متجر الورد</title>
 <a href="mailto:sales@shop.example?subject=hi">x</a> <a href="mailto:help@salla.sa">y</a>
 <a href="tel:0500000101">call</a><a href="https:\\/\\/wa.me\\/966500000102">chat</a>
 <a href="https://www.instagram.com/p/abc">post</a><a href="https://instagram.com/Rose.Shop/">us</a>
-<p>التوصيل داخل المملكة العربية السعودية</p>
+<a href="https://www.tiktok.com/@Rose.Shop?lang=ar">us</a><a href="https://tiktok.com/@salla">y</a>
+<p>التوصيل داخل المملكة العربية السعودية</p><p>السجل التجاري: 1010123456</p>
 <script>salla.config = {&quot;payments&quot;:[&quot;mada&quot;,&quot;tabby_installment&quot;,&quot;cod&quot;]}</script>
 <script>const words = { mispay_installment: 'Pay later' };</script></body></html>`;
 
@@ -90,6 +91,9 @@ test('reads what a store on Salla shows', async () => {
     phones: ['+966500000101'],
     whatsapp: '+966500000102',
     instagram: 'https://www.instagram.com/rose.shop',
+    tiktok: 'https://www.tiktok.com/@rose.shop',
+    snapchat: null,
+    commercialRegistration: '1010123456',
     checkedAt,
     network: '127.0.0.1',
   });

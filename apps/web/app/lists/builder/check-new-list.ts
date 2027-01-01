@@ -1,4 +1,9 @@
-import { maximumListLeads, maximumPeopleAdded } from '@swift-wing/shared';
+import {
+  countPayable,
+  maximumListLeads,
+  maximumPeopleAdded,
+  personPriceMicros,
+} from '@swift-wing/shared';
 import { formatCount, formatNumber } from '../../format-count.ts';
 import type { Match } from './describe-match.ts';
 
@@ -6,12 +11,16 @@ type Wish = { match: Pick<Match, 'isExact' | 'matchCount'>; creditsLeft: number 
 
 const startingAmount = 500;
 
+function countAffordable(creditsLeft: number | null) {
+  return creditsLeft === null ? maximumPeopleAdded : countPayable(creditsLeft, personPriceMicros);
+}
+
 export function suggestAmount({ match, creditsLeft }: Wish) {
-  return Math.min(startingAmount, match.matchCount, creditsLeft ?? startingAmount);
+  return Math.min(startingAmount, match.matchCount, countAffordable(creditsLeft));
 }
 
 export function hasTooFewCredits(amount: number | null, creditsLeft: number | null) {
-  return creditsLeft !== null && (creditsLeft === 0 || (amount ?? 0) > creditsLeft);
+  return creditsLeft !== null && Math.max(1, amount ?? 0) > countAffordable(creditsLeft);
 }
 
 function describeTooFew(matchCount: number) {
@@ -20,9 +29,18 @@ function describeTooFew(matchCount: number) {
     : `Only ${formatNumber(matchCount)} people match.`;
 }
 
+function describeShortage(creditsLeft: number) {
+  const left = `You have ${formatCount(creditsLeft, 'credit')} left`;
+  const people = countAffordable(creditsLeft);
+  if (people === 0) {
+    return `${left}.`;
+  }
+  return `${left}, enough for ${formatNumber(people)} ${people === 1 ? 'person' : 'people'}.`;
+}
+
 export function findAmountProblem(amount: number | null, { match, creditsLeft }: Wish) {
   if (hasTooFewCredits(amount, creditsLeft)) {
-    return `You have ${formatCount(creditsLeft ?? 0, 'credit')} left.`;
+    return describeShortage(creditsLeft ?? 0);
   }
   if (amount === null || amount === 0) {
     return 'Enter how many people to add.';

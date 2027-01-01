@@ -267,7 +267,7 @@ async function insertSignal(
   { requestId: id, name, settings, sheetId, actions, ...input }: CreateTrackedSignal,
 ) {
   const { workspaceId } = owner;
-  const { creditsPerMonth, leaveOutCustomers, leaveOutSheetIds, mostPerDay, restDays } = input;
+  const { monthlyLimitMicros, leaveOutCustomers, leaveOutSheetIds, mostPerDay, restDays } = input;
   await requireSite(transaction, workspaceId, readSiteId(settings));
   await requireAccount(transaction, { workspaceId, kind: settings.kind });
   await requireCustomerCheck(transaction, { workspaceId, isNew: leaveOutCustomers });
@@ -278,7 +278,7 @@ async function insertSignal(
   const own = { signalId: id, name, actions, isOn: true };
   await transaction.insert(trackedSignals).values({
     ...{ id, workspaceId, name, settings, sheetId, actions, mostPerDay, restDays },
-    ...{ creditsPerMonth, kind: settings.kind, leaveOutCustomers },
+    ...{ monthlyLimitMicros, kind: settings.kind, leaveOutCustomers },
     siteId: readSiteId(settings),
     leaveOutSheetIds: leftOut,
     workflowId: hasSteps ? await createOwnWorkflow(transaction, owner, own) : null,
@@ -368,7 +368,7 @@ async function saveChange(
   { before, change }: { before: Signal; change: TrackedSignalInput },
 ) {
   const { workspaceId } = owner;
-  const { creditsPerMonth, mostPerDay, name, restDays, settings, sheetId } = change;
+  const { monthlyLimitMicros, mostPerDay, name, restDays, settings, sheetId } = change;
   const { leaveOutCustomers, leaveOutSheetIds: sheetIds } = change;
   await requireCustomerCheck(transaction, {
     workspaceId,
@@ -390,7 +390,7 @@ async function saveChange(
   await transaction
     .update(trackedSignals)
     .set({
-      ...{ actions, creditsPerMonth, leaveOutSheetIds, mostPerDay, name },
+      ...{ actions, monthlyLimitMicros, leaveOutSheetIds, mostPerDay, name },
       ...{ leaveOutCustomers, restDays, settings, sheetId },
       siteId: readSiteId(settings),
       workflowId: isDetached

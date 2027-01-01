@@ -216,6 +216,9 @@ const unread = {
   phones: [],
   whatsapp: null,
   instagram: null,
+  tiktok: null,
+  snapchat: null,
+  commercialRegistration: null,
 };
 
 function readStore({ technologies, countryHint, email, phone, links }: SampleStore) {
@@ -227,6 +230,9 @@ function readStore({ technologies, countryHint, email, phone, links }: SampleSto
     phones: phone === null ? [] : [phone],
     whatsapp: phone,
     instagram: links[0] ?? null,
+    tiktok: links[0]?.replace('instagram.com/', 'tiktok.com/@') ?? null,
+    snapchat: null,
+    commercialRegistration: phone === null ? null : `1010${phone.slice(-6)}`,
   };
 }
 

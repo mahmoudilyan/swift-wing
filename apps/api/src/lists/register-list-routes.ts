@@ -23,8 +23,8 @@ import {
   defaultStoreSeconds,
   doNotContactRequestSchema,
   listQuerySchema,
-  microsPerCredit,
   nameSchema,
+  roundCreditsDown,
 } from '@swift-wing/shared';
 import type {
   AddCompanies,
@@ -169,8 +169,7 @@ function registerReadingRoutes(
       allowanceMicros === null ? null : allowanceMicros - spentMicros - reservedMicros;
     return {
       ...facts,
-      creditsLeft:
-        leftMicros === null ? null : Math.max(0, Math.floor(leftMicros / microsPerCredit)),
+      creditsLeft: leftMicros === null ? null : Math.max(0, roundCreditsDown(leftMicros)),
       storeSeconds,
       into: destination,
     };

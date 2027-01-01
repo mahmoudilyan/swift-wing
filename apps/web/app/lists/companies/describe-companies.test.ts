@@ -128,15 +128,15 @@ test('tells what to change when nothing matches', () => {
 test('asks for no more companies than match, fit and can be paid', () => {
   const total = countMatch(query, match);
   expect(suggestAmount({ total, creditsLeft: null })).toBe(500);
-  expect(suggestAmount({ total, creditsLeft: 101 })).toBe(50);
+  expect(suggestAmount({ total, creditsLeft: 10.1 })).toBe(50);
   expect(suggestAmount({ total: { ...total, count: 7 }, creditsLeft: null })).toBe(7);
   const check = (amount: number | null, creditsLeft: number | null = null) =>
     findAmountProblem(amount, { total, creditsLeft });
   expect(check(500)).toBeUndefined();
   expect(check(null)).toBe('Enter how many companies to add.');
   expect(check(9046)).toBe('Only 9,045 stores match.');
-  expect(check(51, 101)).toBe('You have 101 credits left, enough for 50 companies.');
-  expect(hasTooFewCredits(null, 1)).toBe(true);
+  expect(check(51, 10.1)).toBe('You have 10.1 credits left, enough for 50 companies.');
+  expect(hasTooFewCredits(null, 0.1)).toBe(true);
   expect(findAmountProblem(50_001, { total: { ...total, count: 90_000 }, creditsLeft: null })).toBe(
     'Add at most 50,000 companies at a time.',
   );

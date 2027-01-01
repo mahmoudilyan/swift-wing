@@ -1,0 +1,4 @@
+ALTER TABLE "tracked_signals" RENAME COLUMN "credits_per_month" TO "monthly_limit_micros";--> statement-breakpoint
+ALTER TABLE "tracked_signals" DROP CONSTRAINT "tracked_signals_credits";--> statement-breakpoint
+ALTER TABLE "tracked_signals" ALTER COLUMN "monthly_limit_micros" SET DATA TYPE bigint USING "monthly_limit_micros"::bigint * 1000;--> statement-breakpoint
+ALTER TABLE "tracked_signals" ADD CONSTRAINT "tracked_signals_credits" CHECK (("tracked_signals"."kind"::text in ('job_posted', 'funding_raised')) = ("tracked_signals"."monthly_limit_micros" is not null) and coalesce("tracked_signals"."monthly_limit_micros", 1000) between 1000 and 100000000);

@@ -1,6 +1,7 @@
 import { readUsableInputs } from './usable-inputs.ts';
 import type { EnrichmentInput, EnrichmentInputs } from './usable-inputs.ts';
-import type { EnrichmentOutput } from './provider-catalog.ts';
+import { isStoreField } from '@swift-wing/shared';
+import type { ColumnOutput } from '@swift-wing/shared';
 
 export type RowAttempt = { outcome: string | null; reason: string | null };
 export type RowStatus = 'found' | 'not_found' | 'error' | 'skipped';
@@ -26,10 +27,10 @@ export function decideRowStatus(attempts: readonly RowAttempt[]): RowStatus {
   return failures.length > 0 ? 'error' : 'skipped';
 }
 
-export function findMissingInput(
-  output: EnrichmentOutput,
-  inputs: EnrichmentInputs,
-): EnrichmentInput {
+export function findMissingInput(output: ColumnOutput, inputs: EnrichmentInputs): EnrichmentInput {
+  if (isStoreField(output)) {
+    return 'domain';
+  }
   const usable = readUsableInputs(inputs);
   if (output !== 'company_domain' && usable.name === undefined) {
     return 'name';

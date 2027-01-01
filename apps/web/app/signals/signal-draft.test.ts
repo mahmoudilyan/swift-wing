@@ -101,13 +101,13 @@ test('a saved signal opens and saves the same, whatever its kind', () => {
       ],
     }),
   ]) {
-    const { actions, creditsPerMonth, leaveOutSheetIds, mostPerDay } = signal;
+    const { actions, leaveOutSheetIds, monthlyLimitMicros, mostPerDay } = signal;
     const { leaveOutCustomers, name, restDays, settings, sheetId } = signal;
     expect(checkDraft(readSignalDraft(signal, options)).input).toEqual({
       actions,
-      creditsPerMonth,
       leaveOutCustomers,
       leaveOutSheetIds,
+      monthlyLimitMicros,
       mostPerDay,
       name,
       restDays,
@@ -120,12 +120,12 @@ test('a saved signal opens and saves the same, whatever its kind', () => {
 test('only a paid signal needs a limit, of at least one signal', () => {
   const limited = (signal: TrackedSignal, creditsPerMonth: number | null) =>
     checkDraft({ ...readSignalDraft(signal, options), creditsPerMonth }).errors.creditsPerMonth;
-  expect(startSignalDraft('job_posted', options).creditsPerMonth).toBe(100);
+  expect(startSignalDraft('job_posted', options).creditsPerMonth).toBe(10);
   expect(limited(createTracked(), null)).toBeUndefined();
-  expect(limited(hiringTracked, 1)).toBeUndefined();
-  expect(limited(hiringTracked, null)).toBe('Enter 1 to 100,000 credits.');
-  expect(limited(fundingTracked, 9)).toBe('Enter 10 to 100,000 credits.');
-  expect(limited(fundingTracked, 100_001)).toBe('Enter 10 to 100,000 credits.');
+  expect(limited(hiringTracked, 0.1)).toBeUndefined();
+  expect(limited(hiringTracked, null)).toBe('Enter 0.1 to 10,000 credits.');
+  expect(limited(fundingTracked, 0.9)).toBe('Enter 1 to 10,000 credits.');
+  expect(limited(fundingTracked, 10_001)).toBe('Enter 1 to 10,000 credits.');
 });
 
 test('a round from an amount up needs the amount, and any round needs none', () => {

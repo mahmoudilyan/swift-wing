@@ -14,7 +14,7 @@ function mainNavigation(page: Page) {
 
 async function openMore(page: Page) {
   await page.goto('/more');
-  await expect(page.getByRole('heading', { name: /^[\d,]+ credits left$/u })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^[\d,.]+ credits left$/u })).toBeVisible();
 }
 
 async function openAccountMenu(page: Page, isMobile: boolean) {

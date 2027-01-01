@@ -23,6 +23,9 @@ export function createUnread(checkedAt: Date): SiteCheck {
     phones: [],
     whatsapp: null,
     instagram: null,
+    tiktok: null,
+    snapchat: null,
+    commercialRegistration: null,
     checkedAt,
   };
 }

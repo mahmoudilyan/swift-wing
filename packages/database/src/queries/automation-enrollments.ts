@@ -1,7 +1,7 @@
 import { and, asc, eq, exists, inArray, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { findLatestTime, findNextTime } from '@swift-wing/shared';
-import type { WorkflowDefinition } from '@swift-wing/shared';
+import { findLatestTime, findNextTime, readLookupOutput } from '@swift-wing/shared';
+import type { ColumnOutput, WorkflowDefinition } from '@swift-wing/shared';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   events,
@@ -168,6 +168,11 @@ async function isMarkedWrong(transaction: Transaction, eventId: string) {
   return (hit?.wrongAt ?? null) !== null;
 }
 
+function listensToOutput(output: ColumnOutput) {
+  const lookupOutput = readLookupOutput(output);
+  return lookupOutput === null ? sql`false` : eq(workflows.startOutput, lookupOutput);
+}
+
 async function lockListeners(transaction: Transaction, event: EventRow, startKind: StartKind) {
   const { workspaceId, sheetId, output, signalId, workflowId } = event;
   return transaction
@@ -180,7 +185,7 @@ async function lockListeners(transaction: Transaction, event: EventRow, startKin
         isNull(workflows.deletedAt),
         lte(workflows.enabledSince, sql`(select occurred_at from events where id = ${event.id})`),
         or(isNull(workflows.startSheetId), eq(workflows.startSheetId, sheetId ?? '')),
-        output === null ? undefined : eq(workflows.startOutput, output),
+        output === null ? undefined : listensToOutput(output),
         signalId === null ? undefined : listensToSignal(transaction, signalId),
         workflowId === null ? undefined : ne(workflows.id, workflowId),
       ),

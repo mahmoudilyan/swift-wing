@@ -1,5 +1,5 @@
 import type { RuleGroup } from '@swift-wing/shared';
-import { leadFields, listSources } from '@swift-wing/shared';
+import { columnFields, listSources } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -20,7 +20,7 @@ import { id, instant, now } from './columns.ts';
 import { workspaces } from './workspace.ts';
 
 export const columnKind = pgEnum('column_kind', ['text', 'waterfall']);
-export const leadField = pgEnum('lead_field', leadFields);
+export const leadField = pgEnum('lead_field', columnFields);
 export const listSource = pgEnum('list_source', listSources);
 
 export const sheets = pgTable(

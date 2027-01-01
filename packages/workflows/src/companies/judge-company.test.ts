@@ -29,6 +29,9 @@ function describeCheck(change: Partial<SiteCheck> = {}): SiteCheck {
     phones: [],
     whatsapp: null,
     instagram: null,
+    tiktok: null,
+    snapchat: null,
+    commercialRegistration: null,
     checkedAt,
     ...change,
   };

@@ -173,16 +173,16 @@ Do this once for each environment. Use a separate [sandbox](https://docs.stripe.
 | `STRIPE_AUTOMATIC_TAX`        | `apps/api`                | `true` lets Stripe Tax add tax. Defaults to `false`.  |
 
 ```sh
-STRIPE_PLANS='{"plans":[{"key":"basic","name":"Basic","monthlyCredits":5000,"priceId":"price_...","creditPriceId":"price_..."}],"creditPriceWithoutPlanId":null}'
+STRIPE_PLANS='{"plans":[{"key":"basic","name":"Basic","monthlyCredits":1000,"priceId":"price_...","creditPriceId":"price_..."}],"creditPriceWithoutPlanId":null}'
 ```
 
 `creditPriceWithoutPlanId` is a price for 1,000 credits for workspaces without a plan. With `null` they have to choose a plan first. Never remove a plan that somebody has: add `"retired": true` to hide it from everybody else.
 
-A plan replaces the free allowance. The API refuses to start when `DEFAULT_MONTHLY_ALLOWANCE_MICROS` is missing or gives as many credits as the smallest plan. One credit is 1,000 micros. Workspaces that exist already keep their allowance until you change it:
+A plan replaces the free allowance. The API refuses to start when `DEFAULT_MONTHLY_ALLOWANCE_MICROS` is missing or gives as many credits as the smallest plan. One credit is 10,000 micros, which is $0.01 of data. Workspaces that exist already keep their allowance until you change it:
 
 ```sh
-pnpm --filter @swift-wing/api run set-allowance --workspace <id> --to 5000
-pnpm --filter @swift-wing/api run set-allowance --every-workspace-with 10000 --to 1000
+pnpm --filter @swift-wing/api run set-allowance --workspace <id> --to 500
+pnpm --filter @swift-wing/api run set-allowance --every-workspace-with 1000 --to 100
 ```
 
 Stripe Tax collects nothing until you [register](https://docs.stripe.com/tax/registering) in the country of your customer. Leave `STRIPE_AUTOMATIC_TAX` off until then. With it, prices say that tax is added, and credits are always paid on the page of Stripe.
@@ -193,13 +193,20 @@ In Clerk, do not let admins delete their organization. Deleting a workspace in S
 
 Under New list, Companies, people choose tools and countries, for example every store on Salla and Zid in the Gulf. They see the number of matches, examples, the price and the time it takes before they pay. The search runs through treg, so it needs `TREG_TOKEN` or the sample mode.
 
-- The worker opens the website of every company before it is added. A company that is gone, moved to another platform or turns out to be in another country is left out and costs the customer nothing. Each added company costs 2 credits.
+- The worker opens the website of every company before it is added. A company that is gone, moved to another platform or turns out to be in another country is left out and costs the customer nothing. Each added company costs 0.2 credits.
 - The treg account pays for every company the search returns, also for those that are left out: $0.012 for a page and $0.0012 for each company on it. A page holds about as many companies as the list needs, 100 at most, so a small list does not pay for companies it cannot use. A search gives up when too little of what it reads can be added, after about $1.32 when nothing can. Counting before a list is made is paid by you too. Answers are shared for 24 hours, and a workspace can start 60 new counts a day.
 - The country is often unknown at the source. The page shows both numbers, and a country is written only when the source, a phone number, the domain or the website says so.
 - The worker visits the stores of one platform one after another, `STORE_PACE_SECONDS` apart, so 1,000 stores on one platform take about 40 minutes. When a platform asks to slow down, the list waits, says so, and goes on by itself. It gives up after 24 hours.
 - The worker follows `robots.txt`, also on careers pages and after a redirect, never opens addresses in private networks, and calls itself `SwiftwingBot/1.0` with your `APP_URL`, so that website owners can reach you. It needs access to the internet on ports 80 and 443.
 
 A check is kept for 7 days and shared by all workspaces, because it holds only what the website shows everybody.
+
+## Columns read from websites
+
+In a list with company domains, Add enrichment column offers WhatsApp, Instagram, TikTok, Snapchat, commercial registration and the tools a store uses. The worker reads them from the website of each lead, without treg, so they cost nobody anything.
+
+- The rules for visiting websites are the same as for lists of companies, and so is the check that is kept for 7 days. A second column of the same list opens no website again.
+- A link that belongs to the store platform, such as the TikTok page of Zid, is left out.
 
 ## Connected accounts
 
@@ -312,7 +319,7 @@ A signal watches for one thing and starts actions when it happens: a company vie
 - A finished visit becomes a signal about 5 minutes after its last page.
 - A company acts at most once in the rest time of the signal, 7 days unless changed, and a signal acts at most 50 times a day unless changed. Everything else is shown as held back, with the reason, and starts nothing.
 - Signals are kept for 365 days, also after the website was removed.
-- A job post costs 1 credit and a round 10, paid only when the signal arrives. Each paid signal has a limit of credits a month, 100 unless changed. The other signals cost no credits.
+- A job post costs 0.1 credits and a round 1, paid only when the signal arrives. Each paid signal has a limit of credits a month, 10 unless changed. The other signals cost no credits.
 - A signal for hiring or for rounds watches at most 1,000 companies of its list, and only those with a website address. The page says how many that are. New posts are looked for once a day, and rounds in the news once a week. A round counts only when a second source confirms it.
 - The treg account pays $0.00175 for each job post it returns, also for those that start nothing, and nothing when there are none. For a company the job source does not know, the worker reads its careers page once a week and pays up to $0.002 only when it finds no jobs there itself. For rounds it pays $0.00014 for each company with news, once a week, twice for a company in an Arab country, and $0.04 for each story it asks the second source about, at most two times. `SIGNAL_DAILY_LIMIT_MICROS` limits all of these.
 

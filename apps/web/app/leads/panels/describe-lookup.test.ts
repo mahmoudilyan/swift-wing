@@ -84,7 +84,7 @@ test('says when somebody asked not to be looked up', () => {
 test('lists the time and the cost that are known', () => {
   expect(listFacts(lookup)).toEqual([
     { name: 'Time', value: '2.9 s', isTotal: false },
-    { name: 'Total', value: '9 credits', isTotal: true },
+    { name: 'Total', value: '0.9 credits', isTotal: true },
   ]);
   expect(listFacts({ ...lookup, milliseconds: null, costMicros: 0 })).toEqual([
     { name: 'Total', value: '0 credits', isTotal: true },
@@ -97,4 +97,20 @@ test('a lead waits while one of its cells does', () => {
 
   expect(isWaiting(makeLead(0, { cells: { 3: { ...cell, status: 'queued' } } }))).toBe(true);
   expect(isWaiting(makeLead(0, { cells: { 3: { ...cell, status: 'failed' } } }))).toBe(false);
+});
+
+test.each([
+  ['no_match', 'It is not on the website.'],
+  ['failed', 'We could not read the website.'],
+  ['missing_input', 'Fill in the website, then run this lead again.'],
+] as const)('says for a column from the website what %s means', (status, note) => {
+  const whatsapp = makeColumn(3, { name: 'WhatsApp', kind: 'waterfall', output: 'whatsapp' });
+  const cell = { status, reason: null, tryNumber: null, isTyped: false };
+  const detail = {
+    lead: makeLead(4, { values: {}, cells: { 3: cell } }),
+    leadCount: 1,
+    lookups: [],
+  };
+
+  expect(describeLookup(detail, whatsapp).note).toBe(note);
 });

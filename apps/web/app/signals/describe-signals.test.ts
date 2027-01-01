@@ -142,7 +142,7 @@ test('says how many companies of a list are watched, how many are not and why', 
 test('each kind says what one signal costs', () => {
   expect(signalKinds.map(describePrice)).toEqual([
     ...['No credits', 'No credits', 'No credits'],
-    ...['1 credit a job post', '10 credits a round', 'No credits'],
+    ...['0.1 credits a job post', '1 credit a round', 'No credits'],
   ]);
 });
 

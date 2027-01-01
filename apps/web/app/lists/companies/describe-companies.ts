@@ -1,12 +1,12 @@
 import {
   companyPriceMicros,
   countCompanies,
+  countPayable,
   countries,
   estimateCheckSeconds,
   isCountedBeforeChecks,
   maximumCompaniesAdded,
   maximumListLeads,
-  microsPerCredit,
 } from '@swift-wing/shared';
 import type {
   CompanyContact,
@@ -27,7 +27,6 @@ export type CompanyMatch = Extract<CompanyPreview, { status: 'done' }>;
 export type CompanyCount = { count: number; isUpTo: boolean; noun: Noun };
 type Noun = { one: string; many: string };
 
-export const creditsForEach = companyPriceMicros / microsPerCredit;
 export const contactLabels: Record<CompanyContact, string> = {
   any: 'With or without a contact',
   email: 'Only with an email address',
@@ -179,21 +178,21 @@ export function describeCheckTime(
 
 type Wish = { total: CompanyCount; creditsLeft: number | null };
 
-function countPayable(creditsLeft: number | null) {
-  return creditsLeft === null ? mostAdded : Math.floor(creditsLeft / creditsForEach);
+function countAffordable(creditsLeft: number | null) {
+  return creditsLeft === null ? mostAdded : countPayable(creditsLeft, companyPriceMicros);
 }
 
 export function suggestAmount({ total, creditsLeft }: Wish) {
-  return Math.min(startingAmount, total.count, countPayable(creditsLeft));
+  return Math.min(startingAmount, total.count, countAffordable(creditsLeft));
 }
 
 export function hasTooFewCredits(amount: number | null, creditsLeft: number | null) {
-  return creditsLeft !== null && Math.max(1, amount ?? 0) > countPayable(creditsLeft);
+  return creditsLeft !== null && Math.max(1, amount ?? 0) > countAffordable(creditsLeft);
 }
 
 export function findAmountProblem(amount: number | null, { total, creditsLeft }: Wish) {
   if (hasTooFewCredits(amount, creditsLeft)) {
-    return `You have ${formatCount(creditsLeft ?? 0, 'credit')} left, enough for ${formatCompanies(countPayable(creditsLeft))}.`;
+    return `You have ${formatCount(creditsLeft ?? 0, 'credit')} left, enough for ${formatCompanies(countAffordable(creditsLeft))}.`;
   }
   if (amount === null || amount === 0) {
     return 'Enter how many companies to add.';

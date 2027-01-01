@@ -95,7 +95,7 @@ const screens: Screen[] = [
   {
     name: 'paid signals that stopped',
     address: '/signals/tracked',
-    shows: 'Stopped at 100 credits',
+    shows: 'Stopped at 10 credits',
     answers: { 'GET /signals/tracked': { body: createTrackedList(stoppedTracked) } },
   },
   {

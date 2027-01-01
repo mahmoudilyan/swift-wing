@@ -53,7 +53,7 @@ function describeSettings(kind: Paid['kind'], sheetId: string): Paid {
 function watch({ workspaceId, sheetId }: Place, { kind = 'job_posted', ...change }: Watch = {}) {
   return createSignal(database, {
     ...{ workspaceId, sheetId, kind, name: 'Hiring', createdBy: 'user_1', enabledSince: start },
-    ...{ settings: describeSettings(kind, sheetId), restDays: 0, creditsPerMonth: 100 },
+    ...{ settings: describeSettings(kind, sheetId), restDays: 0, monthlyLimitMicros: 100_000 },
     ...change,
   });
 }
@@ -178,7 +178,7 @@ test('a signal of the workspace itself costs nothing', async () => {
 test('stops at the limit of the month, and goes on in the next one or after it is raised', async () => {
   const place = await openPlace(null);
   const { workspaceId } = place;
-  const signalId = await watch(place, { kind: 'funding_raised', creditsPerMonth: 25 });
+  const signalId = await watch(place, { kind: 'funding_raised', monthlyLimitMicros: 25_000 });
   const round = { workspaceId, signalId, kind: 'funding_raised' } as const;
   const reasons = [];
   for (const at of [1, 2, 3, 4].map((ms) => after(ms))) {
@@ -196,7 +196,7 @@ test('stops at the limit of the month, and goes on in the next one or after it i
   expect(await readMoney(workspaceId, '2027-01-01')).toMatchObject({ signalSpentMicros: 10_000 });
   await database
     .update(trackedSignals)
-    .set({ creditsPerMonth: 30 })
+    .set({ monthlyLimitMicros: 30_000 })
     .where(eq(trackedSignals.id, signalId));
   expect(await find({ ...round, at: after(5) })).toMatchObject({ holdReason: null });
 });
@@ -221,7 +221,7 @@ test('many workers never spend more than the limit or the credits', async () => 
   const limited = await openPlace(null, 30);
   const poor = await openPlace(7500, 30);
   const signals = [
-    { ...limited, signalId: await watch(limited, { creditsPerMonth: 5 }) },
+    { ...limited, signalId: await watch(limited, { monthlyLimitMicros: 5000 }) },
     { ...poor, signalId: await watch(poor) },
     { ...poor, signalId: await watch(poor) },
   ];
@@ -302,7 +302,7 @@ test('lists the signals that may be checked now', async () => {
   const poor = await openPlace(900);
   const running = await watch(rich);
   const off = await watch(rich, { enabledSince: null });
-  const full = await watch(rich, { creditsPerMonth: 1 });
+  const full = await watch(rich, { monthlyLimitMicros: 1000 });
   const broke = await watch(poor);
   await find({ workspaceId: rich.workspaceId, signalId: full });
   const list = async (kind: Paid['kind'] | 'page_viewed', at = start) =>
@@ -328,7 +328,7 @@ test('lists the signals that may be checked now', async () => {
 test('checks no signal whose hits that wait for HubSpot need all it has left', async () => {
   const rich = await openPlace(null);
   const poor = await openPlace(1999);
-  const asking = { leaveOutCustomers: true, creditsPerMonth: 2 };
+  const asking = { leaveOutCustomers: true, monthlyLimitMicros: 2000 };
   const full = await watch(rich, asking);
   const half = await watch(rich, asking);
   const broke = await watch(poor, asking);
@@ -362,7 +362,7 @@ test('a free signal may be checked without credits', async () => {
 test('says in the list whether a signal watches, reached its limit or has no credits', async () => {
   const place = await openPlace(3000);
   const { workspaceId } = place;
-  const signalId = await watch(place, { creditsPerMonth: 2 });
+  const signalId = await watch(place, { monthlyLimitMicros: 2000 });
   const read = async (at = start) => {
     const list = trackedSignalsSchema.parse(
       await listTrackedSignals(database, { workspaceId, at }),
@@ -370,7 +370,7 @@ test('says in the list whether a signal watches, reached its limit or has no cre
     return takeFirst(list.signals);
   };
   expect(await read()).toMatchObject({
-    creditsPerMonth: 2,
+    monthlyLimitMicros: 2000,
     creditMicros: 0,
     check: { state: 'watching', checkedAt: null },
   });
@@ -379,12 +379,12 @@ test('says in the list whether a signal watches, reached its limit or has no cre
   await find({ workspaceId, signalId });
   expect(await read()).toMatchObject({
     creditMicros: 2000,
-    check: { state: 'limit_reached', credits: 2 },
+    check: { state: 'limit_reached', credits: 0.2 },
   });
   expect(await read(nextMonth)).toMatchObject({ creditMicros: 0, check: { state: 'watching' } });
 
   await setMonthlyAllowance(database, { workspaceId, micros: 2500, at: start });
-  const other = await watch(place, { creditsPerMonth: 100 });
+  const other = await watch(place, { monthlyLimitMicros: 100_000 });
   expect(await read()).toMatchObject({ id: other, check: { state: 'no_credits' } });
   await database
     .update(trackedSignals)

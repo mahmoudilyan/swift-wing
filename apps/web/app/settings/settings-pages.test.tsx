@@ -167,7 +167,7 @@ test('a wrong name and limit are explained, and the first one gets the focus', a
   });
   expect(screen.getByText('Enter a name.')).toBeDefined();
   const message = document.getElementById(limit.getAttribute('aria-describedby') ?? '');
-  expect(message?.textContent).toBe('Enter a whole number from 1 to 1,000,000.');
+  expect(message?.textContent).toBe('Enter 0.1 to 100,000 credits.');
   expect(action).not.toHaveBeenCalled();
 });
 

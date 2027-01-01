@@ -25,7 +25,7 @@ async function watch(allowanceMicros: number | null = null, enabledSince: Date |
   const { sheetId } = await createLeadList(database, { workspaceId, leads: [] });
   const signalId = await createSignal(database, {
     ...{ workspaceId, sheetId, name: 'Hiring', createdBy: 'user_1', enabledSince },
-    ...{ kind: 'job_posted', creditsPerMonth: 100 },
+    ...{ kind: 'job_posted', monthlyLimitMicros: 100_000 },
     settings: { kind: 'job_posted', sheetId, words: ['Buyer'], lookIn: 'title' },
   });
   return { workspaceId, sheetId, signalId };

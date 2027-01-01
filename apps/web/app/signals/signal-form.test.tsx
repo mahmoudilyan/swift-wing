@@ -45,8 +45,8 @@ test('only the kinds that work are offered, each with its price', async () => {
   ).toEqual([
     'Visits a pagePricing, a product, or any page you pick1 in use',
     'Sends a formNames the person, by the email they typeNo credits',
-    'Hires for a roleFrom job posts, by title or by words1 credit a job post',
-    'Raises moneyAny round, or from an amount up10 credits a round',
+    'Hires for a roleFrom job posts, by title or by words0.1 credits a job post',
+    'Raises moneyAny round, or from an amount up1 credit a round',
     'Starts or stops using a toolSuch as a rival, or one you work withNo credits',
     'Books or cancels a meetingIn your Calendly accountNo credits',
   ]);
@@ -216,7 +216,7 @@ test('a page signal counts the last 30 days and is saved once', async () => {
         },
         restDays: 7,
         mostPerDay: 50,
-        creditsPerMonth: null,
+        monthlyLimitMicros: null,
         leaveOutSheetIds: [],
         leaveOutCustomers: false,
         actions: [{ type: 'find_email' }],

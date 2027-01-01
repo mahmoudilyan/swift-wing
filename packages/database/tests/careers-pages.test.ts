@@ -35,7 +35,7 @@ async function watch(words: string[] = ['Buyer'], enabledSince = start) {
   await indexWorkspaceChanges(database, { workspaceId });
   return createSignal(database, {
     ...{ workspaceId, sheetId, name: 'Hiring', createdBy: 'user_1', enabledSince },
-    ...{ kind: 'job_posted', creditsPerMonth: 100, restDays: 0 },
+    ...{ kind: 'job_posted', monthlyLimitMicros: 100_000, restDays: 0 },
     settings: { kind: 'job_posted', sheetId, words, lookIn: 'title' },
   });
 }

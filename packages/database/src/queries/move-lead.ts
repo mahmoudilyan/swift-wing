@@ -1,5 +1,5 @@
-import { maximumListLeads } from '@swift-wing/shared';
-import type { LeadField } from '@swift-wing/shared';
+import { maximumListLeads, readLeadField } from '@swift-wing/shared';
+import type { ColumnField, LeadField } from '@swift-wing/shared';
 import { and, eq, isNull, max, sql } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import { enrichedCells, sheetRows } from '../schema/index.ts';
@@ -49,20 +49,31 @@ function readFilled(columns: readonly ListColumn[], values: Readonly<Record<stri
   });
 }
 
+type FilledCell = { field: ColumnField | null; name: string; value: string };
+
+function findSource(filled: readonly FilledCell[], column: ListColumn) {
+  const sameField = filled.find(({ field }) => field !== null && field === column.field);
+  if (sameField !== undefined || readLeadField(column.field) !== null) {
+    return sameField;
+  }
+  return filled.find(
+    ({ field, name }) => readLeadField(field) === null && name === column.name.trim().toLowerCase(),
+  );
+}
+
 async function mapValues(
   transaction: Transaction,
   { sheetId, targetSheetId }: LeadMove,
   values: Readonly<Record<string, string>>,
 ) {
   const filled = readFilled(await listColumns(transaction, sheetId), values);
-  const fields = filled.flatMap(({ field }): LeadField[] => (field === null ? [] : [field]));
+  const fields = filled.flatMap(({ field }): LeadField[] => {
+    const leadField = readLeadField(field);
+    return leadField === null ? [] : [leadField];
+  });
   const columns = await ensureFieldColumns(transaction, targetSheetId, fields);
   const mapped = columns.flatMap((column) => {
-    const source = filled.find(({ field, name }) =>
-      column.field === null
-        ? field === null && name === column.name.trim().toLowerCase()
-        : field === column.field,
-    );
+    const source = findSource(filled, column);
     return source === undefined ? [] : [{ column, value: source.value }];
   });
   return mapped;

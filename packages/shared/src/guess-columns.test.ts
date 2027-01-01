@@ -45,6 +45,13 @@ test('prefers a full name to its parts', () => {
   ]);
 });
 
+test('takes an enriched store column for a column of its own', () => {
+  const whatsapp = { id: 'whatsapp', name: 'WhatsApp', field: 'whatsapp' } as const;
+  expect(guessColumns({ headers: ['whatsapp'], rows: [], existingColumns: [whatsapp] })).toEqual([
+    { kind: 'column', columnId: 'whatsapp' },
+  ]);
+});
+
 test('finds the columns of an existing list by name', () => {
   expect(
     guessColumns({

@@ -1,4 +1,4 @@
-import { formatCreditCount, maximumListLeads, microsPerCredit } from '@swift-wing/shared';
+import { maximumListLeads, nameCredits, roundCreditsDown } from '@swift-wing/shared';
 import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
 
@@ -44,14 +44,10 @@ export function describeRefusal(refusal: Refusal, added: 'companies' | 'people' 
     return new HttpError(422, `This list has room for ${leads}. Split the file into smaller ones.`);
   }
   if (refusal.status === 'not_enough_credits') {
-    const left = formatCreditCount(
-      Math.floor(refusal.leftMicros / microsPerCredit) * microsPerCredit,
-    );
-    return new HttpError(
-      409,
-      `You have ${left} ${left === '1' ? 'credit' : 'credits'} left. Add fewer ${added}, or get more credits.`,
-      { code: 'not_enough_credits' },
-    );
+    const left = nameCredits(count.format(roundCreditsDown(refusal.leftMicros)));
+    return new HttpError(409, `You have ${left} left. Add fewer ${added}, or get more credits.`, {
+      code: 'not_enough_credits',
+    });
   }
   return refusals[refusal.status];
 }

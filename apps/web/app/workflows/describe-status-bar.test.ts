@@ -104,5 +104,5 @@ test('a workflow that is off says so, and still says what is on its way', () => 
 });
 
 test('sums the month up', () => {
-  expect(describeMonth(statistics)).toBe('120 leads and 897 credits this month');
+  expect(describeMonth(statistics)).toBe('120 leads and 89.7 credits this month');
 });

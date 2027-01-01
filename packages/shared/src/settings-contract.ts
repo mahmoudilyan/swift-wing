@@ -1,16 +1,12 @@
 import { z } from 'zod';
+import { creditAmountSchema, creditStepMicros, toMicros } from './credits.ts';
 import { nameSchema } from './sheet-contract.ts';
 
-export const largestRunLimit = 1_000_000;
-export const largestLeadLimit = 10_000;
+export const largestRunLimit = 100_000;
+export const largestLeadLimit = 1000;
 
-const wholeCredits = (largest: number) =>
-  z
-    .number()
-    .int()
-    .min(1000)
-    .max(largest * 1000)
-    .multipleOf(1000);
+const creditLimit = (largest: number) =>
+  z.number().int().min(creditStepMicros).max(toMicros(largest)).multipleOf(creditStepMicros);
 
 export const emailChoicesSchema = z.object({
   runFinished: z.boolean(),
@@ -24,8 +20,8 @@ export type EmailChoices = z.output<typeof emailChoicesSchema>;
 
 export const workspaceSettingsSchema = z.object({
   name: nameSchema,
-  runLimitMicros: wholeCredits(largestRunLimit),
-  leadLimitMicros: wholeCredits(largestLeadLimit).nullable(),
+  runLimitMicros: creditLimit(largestRunLimit),
+  leadLimitMicros: creditLimit(largestLeadLimit).nullable(),
 });
 
 export type WorkspaceSettings = z.output<typeof workspaceSettingsSchema>;
@@ -57,7 +53,7 @@ export const deletionPreviewSchema = z.object({
   restorableUntil: z.iso.date(),
   planName: z.string().nullable(),
   planEndsOn: z.iso.date().nullable(),
-  boughtLeft: count,
+  boughtLeft: creditAmountSchema,
 });
 
 export type DeletionPreview = z.output<typeof deletionPreviewSchema>;

@@ -36,7 +36,7 @@ test('the canvas shows every step with its month', async ({ open, page }) => {
   await open(answerWorkflow(), `${workflowAddress}?step=${steps.fork}`);
 
   await expect(page.getByText('All leads through')).toBeVisible();
-  await expect(page.getByText('897 credits used this month')).toBeVisible();
+  await expect(page.getByText('89.7 credits used this month')).toBeVisible();
   await expect(findStepButton(page, steps.fork)).toHaveAccessibleName(
     'If / else. Verified email and a job title. 120 leads this month.',
   );

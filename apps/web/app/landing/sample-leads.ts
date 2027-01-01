@@ -1,4 +1,4 @@
-export const sourceCredits = [2, 3, 4] as const;
+export const sourceCredits = [0.2, 0.3, 0.4] as const;
 
 export const sourceNames = ['First source', 'Second source', 'Third source'] as const;
 

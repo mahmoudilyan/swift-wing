@@ -22,7 +22,7 @@ test('introduces the product in the first response', async ({ page }) => {
   await expect(page).toHaveTitle(`${title} | Swiftwing`);
   await expect(page.getByRole('heading', { level: 1, name: `${title}.` })).toBeVisible();
   await expect(page.getByText('Bring a CSV. Your first run can start today.')).toBeVisible();
-  await expect(page.getByText('one treg.io token')).toBeVisible();
+  await expect(page.getByText('Host it yourself, and keep every lead')).toBeVisible();
 });
 
 test('serves no invented customers, suppliers or scores', async ({ page, baseURL }) => {

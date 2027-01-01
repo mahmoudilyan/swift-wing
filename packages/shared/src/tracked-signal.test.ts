@@ -79,10 +79,10 @@ test.each([
   { settings: { ...rounds, amountFrom: 0 } },
   { settings: { ...rounds, amountFrom: 1.5 } },
   { settings: { kind: 'meeting', change: 'moved' } },
-  { settings: jobs, creditsPerMonth: 0 },
-  { settings: jobs, creditsPerMonth: 100_001 },
-  { settings: jobs, creditsPerMonth: null },
-  { settings: rounds, creditsPerMonth: 9 },
+  { settings: jobs, monthlyLimitMicros: 0 },
+  { settings: jobs, monthlyLimitMicros: 100_001_000 },
+  { settings: jobs, monthlyLimitMicros: null },
+  { settings: rounds, monthlyLimitMicros: 9000 },
 ])('refuses a signal with %j', (change) => {
   expect(accepts(change)).toBe(false);
 });
@@ -116,23 +116,23 @@ test('a meeting signal has neither a website nor a watched list', () => {
 
 test('only what costs credits has a limit of credits a month', () => {
   const read = (change: object) =>
-    trackedSignalInputSchema.parse({ ...input, ...change }).creditsPerMonth;
-  expect(read({ settings: jobs })).toBe(100);
-  expect(read({ settings: jobs, creditsPerMonth: 1 })).toBe(1);
-  expect(read({ settings: rounds, creditsPerMonth: 100_000 })).toBe(100_000);
+    trackedSignalInputSchema.parse({ ...input, ...change }).monthlyLimitMicros;
+  expect(read({ settings: jobs })).toBe(100_000);
+  expect(read({ settings: jobs, monthlyLimitMicros: 1000 })).toBe(1000);
+  expect(read({ settings: rounds, monthlyLimitMicros: 100_000_000 })).toBe(100_000_000);
   expect(read({})).toBeNull();
-  expect(read({ creditsPerMonth: 20 })).toBeNull();
-  expect(read({ creditsPerMonth: null })).toBeNull();
+  expect(read({ monthlyLimitMicros: 20_000 })).toBeNull();
+  expect(read({ monthlyLimitMicros: null })).toBeNull();
 });
 
 test('a limit that no signal fits under is refused with its reason', () => {
   const { error } = trackedSignalInputSchema.safeParse({
     ...input,
     settings: rounds,
-    creditsPerMonth: 9,
+    monthlyLimitMicros: 9000,
   });
   expect(error?.issues).toMatchObject([
-    { path: ['creditsPerMonth'], message: 'One signal costs 10 credits. Enter at least that.' },
+    { path: ['monthlyLimitMicros'], message: 'One signal costs 1 credit. Enter at least that.' },
   ]);
 });
 

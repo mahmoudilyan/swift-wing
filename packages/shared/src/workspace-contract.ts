@@ -1,6 +1,5 @@
 import { z } from 'zod';
-
-const creditCount = z.number().int().min(0);
+import { creditAmountSchema } from './credits.ts';
 
 export const buyingBlocks = ['not_set_up', 'not_admin', 'no_limit', 'unavailable'] as const;
 
@@ -9,11 +8,11 @@ export const workspaceSummarySchema = z.object({
   name: z.string(),
   plan: z.object({ name: z.string() }).nullable(),
   credits: z.object({
-    monthly: creditCount.nullable(),
-    total: creditCount.nullable(),
-    left: creditCount.nullable(),
-    used: creditCount,
-    next: creditCount.nullable(),
+    monthly: creditAmountSchema.nullable(),
+    total: creditAmountSchema.nullable(),
+    left: creditAmountSchema.nullable(),
+    used: creditAmountSchema,
+    next: creditAmountSchema.nullable(),
     renewsOn: z.iso.date(),
   }),
   hasActiveRun: z.boolean(),
