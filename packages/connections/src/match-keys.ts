@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { toGoogleEmail } from '@swift-wing/shared';
 import { readCountryCode, readPhone } from '@swift-wing/shared/phone';
 import { z } from 'zod';
 import type { LeadDetails, MatchDetails } from './ad-platform.ts';
@@ -6,7 +7,6 @@ import type { LeadDetails, MatchDetails } from './ad-platform.ts';
 export type MatchWays = { email: boolean; phone: boolean; nameAndCompany: boolean };
 
 const emailSchema = z.email();
-const googleMailDomains = new Set(['gmail.com', 'googlemail.com']);
 const readableEmail = /[^\s@]@[^\s@]/;
 const limits = { name: 35, company: 50, jobTitle: 100 };
 
@@ -19,15 +19,12 @@ export function normalizeEmail(value: string | undefined) {
   return parsed.success ? parsed.data : undefined;
 }
 
-export function normalizeGoogleEmail(value: string | undefined) {
-  return toGoogleEmail(normalizeEmail(value));
+function readGoogleEmail(email: string | undefined) {
+  return email === undefined ? undefined : toGoogleEmail(email);
 }
 
-function toGoogleEmail(email: string | undefined) {
-  const at = email?.lastIndexOf('@') ?? -1;
-  if (!email || !googleMailDomains.has(email.slice(at + 1))) return email;
-  const name = email.slice(0, at).replace(/\+.*$/, '').replaceAll('.', '');
-  return name === '' ? undefined : `${name}${email.slice(at)}`;
+export function normalizeGoogleEmail(value: string | undefined) {
+  return readGoogleEmail(normalizeEmail(value));
 }
 
 export function normalizePhone(value: string | undefined, countryCode: string | undefined) {
@@ -95,7 +92,7 @@ export function readPlainDetails(lead: LeadDetails): PlainDetails {
   const email = normalizeEmail(lead.email);
   return {
     email,
-    googleEmail: toGoogleEmail(email),
+    googleEmail: readGoogleEmail(email),
     phone: normalizePhone(lead.phone, lead.countryCode),
     nameAndCompany: readNameAndCompany(lead),
   };

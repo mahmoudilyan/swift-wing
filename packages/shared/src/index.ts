@@ -10,6 +10,7 @@ export * from './connection-contract.ts';
 export * from './connection-words.ts';
 export * from './billing-contract.ts';
 export { formatPrice } from './format-price.ts';
+export { toGoogleEmail } from './google-email.ts';
 export { lastDayOf, monthAfter, monthOf } from './next-month.ts';
 export * from './settings-contract.ts';
 export {

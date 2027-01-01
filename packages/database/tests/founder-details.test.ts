@@ -23,6 +23,7 @@ import { leads, lookups, runs, sheetRows, sheets } from '../src/schema/index.ts'
 import { createWorkspace, noGroups, openRun, reserveFirst } from './enriched-list.ts';
 import { importTestFile, toField, toRows } from './import-file.ts';
 import { openTestDatabase } from './open-test-database.ts';
+import { describePeople, savePage, startTestBuild } from './people-build.ts';
 import { takeFirst } from './take-first.ts';
 
 const database = await openTestDatabase();
@@ -304,17 +305,14 @@ test('a founder that came back in a file keeps the source in the next file too',
   ]);
 });
 
-test('a name from a people search is no founder name', async () => {
+test('a name from a people search comes back with its source too', async () => {
   const workspaceId = await createWorkspace(database);
-  const people = [['Ada Lane', 'ada@lane.example', 'Noor']];
-  const searchedId = await importPeople(workspaceId, people);
-  const name = (await listLiveColumns(database, searchedId)).find(({ field }) => field === 'name');
-  await database
-    .update(sheetRows)
-    .set({ origins: { [String(name?.key)]: peopleSearchOrigin } })
-    .where(eq(sheetRows.sheetId, searchedId));
+  const people = await startTestBuild(database, { workspaceId });
+  await savePage(database, people.buildId, describePeople(1, 1));
 
-  const listId = await importPeople(workspaceId, people);
+  const listId = await importPeople(workspaceId, [['person 1', 'one@lane.example', 'Noor']]);
 
-  expect((await readCells(listId)).map(({ origins }) => origins)).toEqual([{}]);
+  expect((await readCells(listId)).map(({ origins }) => origins)).toEqual([
+    { name: peopleSearchOrigin },
+  ]);
 });

@@ -1,6 +1,7 @@
 import { isAdPlatform, platformLabels } from '@swift-wing/shared';
 import type { Platform } from '@swift-wing/shared';
-import { and, arrayContains, eq, exists, gt, sql } from 'drizzle-orm';
+import { and, arrayContains, eq, exists, gt, or, sql } from 'drizzle-orm';
+import { unionAll } from 'drizzle-orm/pg-core';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../create-database.ts';
 import {
@@ -10,6 +11,7 @@ import {
   audienceTargets,
   connections,
   doNotContact,
+  doNotContactPhones,
   sheets,
   workspaces,
 } from '../schema/index.ts';
@@ -104,29 +106,41 @@ export async function mayReachPlatform(
 }
 
 export async function readOptOutMark(database: Reader, workspaceId: string): Promise<string> {
+  const entries = unionAll(
+    database
+      .select({ createdAt: doNotContact.createdAt })
+      .from(doNotContact)
+      .where(eq(doNotContact.workspaceId, workspaceId)),
+    database
+      .select({ createdAt: doNotContactPhones.createdAt })
+      .from(doNotContactPhones)
+      .where(eq(doNotContactPhones.workspaceId, workspaceId)),
+  ).as('entries');
   const [found] = await database
     .select({
-      mark: sql<string>`count(*) || ' ' || coalesce(extract(epoch from max(${doNotContact.createdAt})), 0)`,
+      mark: sql<string>`count(*) || ' ' || coalesce(extract(epoch from max(${entries.createdAt})), 0)`,
     })
-    .from(doNotContact)
-    .where(eq(doNotContact.workspaceId, workspaceId));
+    .from(entries);
   return found?.mark ?? '';
 }
 
 const optOutMargin = sql`interval '1 minute'`;
 
 export function hasNewOptOuts(database: Reader) {
-  return exists(
-    database
-      .select({ key: doNotContact.key })
-      .from(doNotContact)
-      .where(
-        and(
-          eq(doNotContact.workspaceId, audienceTargets.workspaceId),
-          gt(doNotContact.createdAt, sql`${audienceTargets.listReadAt} - ${optOutMargin}`),
+  const entries = [doNotContact, doNotContactPhones].map((table) =>
+    exists(
+      database
+        .select({ entryId: table.entryId })
+        .from(table)
+        .where(
+          and(
+            eq(table.workspaceId, audienceTargets.workspaceId),
+            gt(table.createdAt, sql`${audienceTargets.listReadAt} - ${optOutMargin}`),
+          ),
         ),
-      ),
+    ),
   );
+  return or(...entries);
 }
 
 export type SyncStart =

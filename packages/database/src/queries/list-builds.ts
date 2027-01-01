@@ -12,6 +12,7 @@ import { listBuilds, sheets, workspaces } from '../schema/index.ts';
 import { closeBuild } from './build-status.ts';
 import { settleSearchCredits } from './credits.ts';
 import { recordEvents } from './events.ts';
+import { markFoundContacts } from './found-contacts.ts';
 import { leaveOutPeople, readPersonKeys } from './known-people.ts';
 import { indexRows, lockWorkspaceLeads } from './leads.ts';
 import { listColumns } from './list-columns.ts';
@@ -155,6 +156,10 @@ async function addPeople(
     field === 'name' || field === 'country' ? peopleSearchOrigin : null,
   );
   const origins = rows.map(() => found);
+  const names = chosen.map(({ name: value }) => ({
+    ...{ kind: 'name' as const, value, source: peopleSearchOrigin },
+  }));
+  await markFoundContacts(transaction, workspaceId, names);
   const rowIds = await appendRows(transaction, sheetId, { columns, rows, origins });
   await indexRows(transaction, { workspaceId, rowIds });
   await recordEvents(transaction, [{ kind: 'lead_joined_list', workspaceId, sheetId, rowIds }]);

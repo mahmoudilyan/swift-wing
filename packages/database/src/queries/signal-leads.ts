@@ -5,6 +5,7 @@ import type { Transaction } from '../create-database.ts';
 import { sheetRows } from '../schema/index.ts';
 import { appendRows, countRows } from './append-rows.ts';
 import { recordEvents } from './events.ts';
+import { readFoundOrigins } from './found-contacts.ts';
 import { ensureFieldColumns, listColumns, readFieldKeys } from './list-columns.ts';
 import type { FieldKeys } from './list-columns.ts';
 import { readLeadValues } from './read-lead-values.ts';
@@ -118,7 +119,11 @@ export async function findSignalLead(
 export async function addSignalLead(
   transaction: Transaction,
   { workspaceId, sheetId }: Place,
-  { lead, isHeld }: { lead: SignalLead; isHeld: boolean },
+  {
+    lead,
+    isHeld,
+    isConfirmed = false,
+  }: { lead: SignalLead; isHeld: boolean; isConfirmed?: boolean },
 ): Promise<string | undefined> {
   if ((await countRows(transaction, sheetId)) >= maximumListLeads) {
     return undefined;
@@ -130,11 +135,11 @@ export async function addSignalLead(
   );
   const columns = await ensureFieldColumns(transaction, sheetId, fields);
   const cells = columns.map(({ field }) => fields.find((name) => name === field));
-  const [rowId] = await appendRows(transaction, sheetId, {
-    columns,
-    rows: [cells.map((field) => (field === undefined ? '' : (values[field] ?? '')))],
-    origins: 'own',
-  });
+  const rows = [cells.map((field) => (field === undefined ? '' : (values[field] ?? '')))];
+  const origins = isConfirmed
+    ? 'own'
+    : await readFoundOrigins(transaction, { workspaceId, columns, rows });
+  const [rowId] = await appendRows(transaction, sheetId, { columns, rows, origins });
   if (rowId !== undefined && !isHeld) {
     await recordEvents(transaction, [
       { kind: 'lead_joined_list', workspaceId, sheetId, rowIds: [rowId] },

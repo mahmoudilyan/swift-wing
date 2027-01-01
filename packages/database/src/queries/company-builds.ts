@@ -9,7 +9,7 @@ import {
   notConfirmed,
   unknownOrigin,
 } from '@swift-wing/shared';
-import type { CheckedCompany, CompanyTextColumn, LeadField } from '@swift-wing/shared';
+import type { CheckedCompany, CompanyTextColumn, LeadField, StoreOrigin } from '@swift-wing/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { leads, listBuilds } from '../schema/index.ts';
@@ -19,6 +19,8 @@ import { closeBuild } from './build-status.ts';
 import { hasMorePages } from './company-pages.ts';
 import { findDoNotContact } from './do-not-contact.ts';
 import { recordEvents } from './events.ts';
+import { markFoundContacts } from './found-contacts.ts';
+import type { FoundContact } from './found-contacts.ts';
 import { indexRows, lockWorkspaceLeads } from './leads.ts';
 import { chargeLeads, lockBuild } from './list-builds.ts';
 import type { Build, BuildStatus } from './list-builds.ts';
@@ -27,6 +29,7 @@ import type { ListColumn } from './list-columns.ts';
 import { refreshSheetStats } from './list-stats.ts';
 import { listUnindexedCompanies } from './unindexed-companies.ts';
 
+const whatsappOrigin: StoreOrigin = 'store_website';
 const longestRefusalMs = 24 * 60 * 60 * 1000;
 const countryNames = new Map(countries.map(({ code, name }) => [code, name]));
 
@@ -164,6 +167,17 @@ function readCellOrigin(company: CheckedCompany, { field }: ListColumn) {
   return field === null || isOwnField(field) ? null : (originReaders[field]?.(company) ?? null);
 }
 
+function listContacts({ countryCode: country, email, origins, phone, whatsapp }: CheckedCompany) {
+  const contacts: (Omit<FoundContact, 'value'> & { value: string | null })[] = [
+    { kind: 'email', value: email, source: origins.email ?? unknownOrigin },
+    { kind: 'phone', value: phone, source: origins.phone ?? unknownOrigin },
+    { kind: 'phone', value: whatsapp, source: whatsappOrigin },
+  ];
+  return contacts.flatMap(({ value, ...contact }): FoundContact[] =>
+    value === null ? [] : [{ ...contact, value, country }],
+  );
+}
+
 async function addRows(
   transaction: Transaction,
   { workspaceId, sheetId }: Build,
@@ -178,6 +192,7 @@ async function addRows(
   const origins = companies.map((company) =>
     columns.map((column) => readCellOrigin(company, column)),
   );
+  await markFoundContacts(transaction, workspaceId, companies.flatMap(listContacts));
   const rowIds = await appendRows(transaction, sheetId, {
     ...{ columns, rows, origins },
     hasFoundContacts: true,

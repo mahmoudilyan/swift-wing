@@ -14,6 +14,7 @@ import {
 } from '../schema/index.ts';
 import { isDoNotContact } from './do-not-contact.ts';
 import { recordEvents } from './events.ts';
+import { forgetFoundContact } from './found-contacts.ts';
 import { isOneOf } from './id-lists.ts';
 import { lockList } from './lock-list.ts';
 import { addSignalLead, findSignalLead, listSignalKeys } from './signal-leads.ts';
@@ -231,6 +232,10 @@ const neverAdded: readonly (SignalHoldReason | null)[] = [
   'waiting_for_hubspot',
 ];
 
+function isConfirmed({ facts, source }: NewHit) {
+  return source === 'form' || (facts.kind === 'meeting' && facts.change === 'booked');
+}
+
 async function placeLead(
   transaction: Transaction,
   signal: Signal,
@@ -240,7 +245,11 @@ async function placeLead(
   if (listed !== undefined || neverAdded.includes(reason)) {
     return { reason, rowId: listed?.rowId ?? null };
   }
-  const rowId = await addSignalLead(transaction, signal, { lead: hit, isHeld: reason !== null });
+  const rowId = await addSignalLead(transaction, signal, {
+    lead: hit,
+    isHeld: reason !== null,
+    isConfirmed: isConfirmed(hit),
+  });
   return { reason: reason ?? (rowId === undefined ? 'list_full' : null), rowId: rowId ?? null };
 }
 
@@ -348,6 +357,10 @@ export async function recordHit(transaction: Transaction, hit: NewHit): Promise<
   }
   if (await isRepeated(transaction, hit)) {
     return { status: 'repeated' };
+  }
+  const email = hit.person?.email ?? null;
+  if (email !== null && isConfirmed(hit)) {
+    await forgetFoundContact(transaction, hit.workspaceId, [email]);
   }
   const place = await findPlace(transaction, signal, hit);
   if (place.status !== 'found') {

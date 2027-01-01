@@ -1,8 +1,10 @@
 import { leadKeys, readCompanySize, readCountry, readDomain, readEmail } from '@swift-wing/shared';
+import type { LeadField } from '@swift-wing/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import { leads, sheetRows, sheets } from '../schema/index.ts';
-import { addToDoNotContact } from './do-not-contact.ts';
+import { listPhonesOfPeople } from './blocked-phones.ts';
+import { addPhonesOfEntries, addToDoNotContact } from './do-not-contact.ts';
 import {
   listOptedOutRows,
   listVerifiedEmails,
@@ -10,6 +12,8 @@ import {
   saveEmailChecks,
 } from './email-checks.ts';
 import { isOneOf } from './id-lists.ts';
+import { rememberCheckedEmails, rememberPhones } from './index-contacts.ts';
+import { readInternationalPhone } from './international-phone.ts';
 import { listColumns, readFieldKeys } from './list-columns.ts';
 import type { FieldKeys } from './list-columns.ts';
 import { resolvePeople } from './people.ts';
@@ -49,6 +53,9 @@ async function listIndexedRows(transaction: Transaction, { workspaceId, rowIds }
       sheetId: sheetRows.sheetId,
       values: sheetRows.values,
       origins: sheetRows.origins,
+      addedAt: sql`extract(epoch from uuid_extract_timestamp(${sheetRows.leadId})) * 1000`.mapWith(
+        Number,
+      ),
     })
     .from(sheetRows)
     .innerJoin(sheets, eq(sheets.id, sheetRows.sheetId))
@@ -64,12 +71,14 @@ async function listIndexedRows(transaction: Transaction, { workspaceId, rowIds }
   for (const sheetId of new Set(rows.map((row) => row.sheetId))) {
     keysBySheet.set(sheetId, readFieldKeys(await listColumns(transaction, sheetId)));
   }
-  return rows.map(({ id, sheetId, values, origins }) => {
-    const fieldKeys = keysBySheet.get(sheetId) ?? new Map();
+  return rows.map(({ id, sheetId, values, origins, addedAt }) => {
+    const fieldKeys: FieldKeys = keysBySheet.get(sheetId) ?? new Map<LeadField, number>();
     const lead = readLeadValues(values, fieldKeys);
     return {
       rowId: id,
       sheetId,
+      addedAt,
+      phoneKey: fieldKeys.get('phone'),
       lead,
       origins: readLeadOrigins(origins, lead, fieldKeys),
       keys: leadKeys(lead),
@@ -150,14 +159,56 @@ async function saveRecords(transaction: Transaction, records: readonly LeadRecor
     });
 }
 
+type IndexedRow = Awaited<ReturnType<typeof listIndexedRows>>[number];
+
+async function rememberContacts(
+  transaction: Transaction,
+  { workspaceId, read, emails }: { workspaceId: string; read: IndexedRow[]; emails: string[] },
+): Promise<IndexedRow[]> {
+  await rememberCheckedEmails(transaction, { workspaceId, rows: read, emails });
+  const phones = await rememberPhones(transaction, { workspaceId, rows: read });
+  return read.map((row) => {
+    const phone = phones.get(row.rowId);
+    return phone === undefined ? row : { ...row, origins: { ...row.origins, phone } };
+  });
+}
+
+type BlockRequest = {
+  workspaceId: string;
+  rows: readonly IndexedRow[];
+  people: ReadonlyMap<string, string>;
+};
+
+async function blockOptedOut(transaction: Transaction, request: BlockRequest) {
+  const { workspaceId, rows, people } = request;
+  const rowIds = rows.map(({ rowId }) => rowId);
+  const optedOut = new Set(await listOptedOutRows(transaction, { rowIds }));
+  const leaving = rows.filter(({ rowId }) => optedOut.has(rowId));
+  const personIds = leaving.flatMap(({ rowId }) => people.get(rowId) ?? []);
+  const known = personIds.length === 0 ? [] : await listPhonesOfPeople(transaction, personIds);
+  for (const { keys, rowId } of leaving) {
+    const isSame = ({ personId }: { personId: string }) => personId === people.get(rowId);
+    const phones = known.filter(isSame).map(({ phone }) => phone);
+    await addToDoNotContact(transaction, { workspaceId, leadKeys: keys, phones });
+  }
+}
+
+function addPhonesOfBlocked(transaction: Transaction, { workspaceId, rows }: BlockRequest) {
+  const reachable = rows.flatMap(({ keys, lead: { phone, country } }) =>
+    phone === null ? [] : [{ keys, phone: readInternationalPhone(phone, country) }],
+  );
+  return addPhonesOfEntries(transaction, { workspaceId, leads: reachable });
+}
+
 export async function indexRows(transaction: Transaction, request: RowsRequest): Promise<void> {
   const { workspaceId, rowIds } = request;
-  const rows = await listIndexedRows(transaction, request);
-  await removeMissingRows(transaction, request, new Set(rows.map(({ rowId }) => rowId)));
-  if (rows.length === 0) {
+  const read = await listIndexedRows(transaction, request);
+  await removeMissingRows(transaction, request, new Set(read.map(({ rowId }) => rowId)));
+  if (read.length === 0) {
     return;
   }
   const checkedEmails = await saveEmailChecks(transaction, { workspaceId, rowIds });
+  const rows = await rememberContacts(transaction, { workspaceId, read, emails: checkedEmails });
   const people = await resolvePeople(transaction, { workspaceId, keyedLeads: rows });
   const records = rows.flatMap(({ rowId, sheetId, lead, origins }) => {
     const personId = people.get(rowId);
@@ -177,8 +228,6 @@ export async function indexRows(transaction: Transaction, request: RowsRequest):
     })),
   );
   await markCheckedLeads(transaction, { workspaceId, emails: checkedEmails });
-  const optedOut = new Set(await listOptedOutRows(transaction, { rowIds }));
-  for (const { keys } of rows.filter(({ rowId }) => optedOut.has(rowId))) {
-    await addToDoNotContact(transaction, { workspaceId, leadKeys: keys });
-  }
+  await blockOptedOut(transaction, { workspaceId, rows, people });
+  await addPhonesOfBlocked(transaction, { workspaceId, rows, people });
 }

@@ -70,6 +70,38 @@ export const doNotContact = pgTable(
   ],
 );
 
+export const doNotContactPhones = pgTable(
+  'do_not_contact_phones',
+  {
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    entryId: uuid().notNull(),
+    phone: text().notNull(),
+    createdAt: now(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.phone, t.entryId] }),
+    index().on(t.workspaceId, t.entryId),
+  ],
+);
+
+export const foundContactKind = pgEnum('found_contact_kind', ['email', 'phone', 'name']);
+
+export const foundContacts = pgTable(
+  'found_contacts',
+  {
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    kind: foundContactKind().notNull(),
+    valueHash: text().notNull(),
+    source: text().notNull(),
+    foundAt: instant().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.kind, t.valueHash] })],
+);
+
 export const leads = pgTable(
   'leads',
   {

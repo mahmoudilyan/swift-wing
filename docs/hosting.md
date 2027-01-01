@@ -109,9 +109,10 @@ Going back changes the program, never the tables. That is why **a migration must
 
 The old version normally keeps running during the migrations, and comes back when the new one is not healthy. That is wrong for the versions in this table, because the old program writes data that the new one reads wrongly, and nothing corrects it later. A server whose first version already holds the migration needs nothing of this.
 
-| Migration             | Why                                                                                                                                                                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0025_detail-origins` | The version before does not store where a detail came from. An email or phone that it finds after the migration counts for good as the customer's own, and could be sent to ad platforms. |
+| Migration             | Why                                                                                                                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0025_detail-origins` | The version before does not store where a detail came from. An email or phone that it finds after the migration counts for good as the customer's own, and could be sent to ad platforms.             |
+| `0027_found-contacts` | The version before does not remember what it finds. An email or phone that it finds after the migration counts as the customer's own when it comes back in a file, and could be sent to ad platforms. |
 
 Stop the old version first and make a backup. Without `deploy/.version` the script has nothing to go back to. The app is away until the new version runs.
 
