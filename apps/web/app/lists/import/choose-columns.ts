@@ -15,7 +15,7 @@ import type {
 } from '@swift-wing/shared';
 
 export type ImportList = { id: string; name: string; columns: readonly ExistingColumn[] };
-export type FileColumn = Pick<ImportCheck['columns'][number], 'example' | 'header' | 'index'>;
+export type FileColumn = ImportCheck['columns'][number];
 export type ImportChoices = { name: string; keys: readonly string[] };
 export type ImportProblems = {
   name: string | undefined;
@@ -40,14 +40,14 @@ function offerField(field: LeadField): Option {
 }
 
 export function listTargets(
-  { header, index }: Pick<FileColumn, 'header' | 'index'>,
+  { header, index, target }: Pick<FileColumn, 'header' | 'index' | 'target'>,
   existingColumns: readonly ExistingColumn[],
 ): Option[] {
   const owned = new Set(existingColumns.map(({ field }) => field));
   const ownedFirst = leadFields.toSorted(
     (left, right) => Number(owned.has(right)) - Number(owned.has(left)),
   );
-  const newName = nameNewColumn(header, index);
+  const newName = target?.kind === 'new' ? target.name : nameNewColumn(header, index);
   return [
     ...ownedFirst.map(offerField),
     ...nameParts,
