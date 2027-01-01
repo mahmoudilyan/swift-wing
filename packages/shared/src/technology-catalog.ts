@@ -75,6 +75,17 @@ const catalog = [
     homeCountries: ['MA'],
   },
   {
+    slug: 'storeep',
+    name: 'Storeep',
+    arabicName: null,
+    category: 'store',
+    searchTerms: ['cdn.storeep.com'],
+    searchMode: 'entry',
+    revealedByPlatforms: [],
+    isPopularInMena: true,
+    homeCountries: [],
+  },
+  {
     slug: 'shopify',
     name: 'Shopify',
     arabicName: null,

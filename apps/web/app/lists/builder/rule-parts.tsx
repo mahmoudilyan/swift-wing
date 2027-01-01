@@ -1,5 +1,5 @@
 import { ruleFieldLabels, ruleOperatorLabels, ruleFields, ruleOperators } from '@swift-wing/shared';
-import type { Rule } from '@swift-wing/shared';
+import type { Rule, TechnologySlug } from '@swift-wing/shared';
 import { SelectField } from '@swift-wing/ui';
 import { useState } from 'react';
 import { hasRange, needsNoValue } from './describe-rule.ts';
@@ -18,10 +18,12 @@ type RulePartsProps = {
   facts: RuleFacts;
   problem: RuleProblem | undefined;
   onChange: (rule: Rule) => void;
+  onFindCompanies: (technologies: readonly TechnologySlug[]) => void;
   size: 'form' | 'toolbar';
 };
 
-export function useRuleParts({ rule, source, facts, problem, onChange, size }: RulePartsProps) {
+export function useRuleParts(props: RulePartsProps) {
+  const { rule, source, facts, problem, onChange, onFindCompanies, size } = props;
   const [entryProblem, setEntryProblem] = useState<string>();
   const shown = entryProblem === undefined ? problem : { message: entryProblem, isShown: true };
   const messageId = `rule-${rule.id}-${size}`;
@@ -56,6 +58,7 @@ export function useRuleParts({ rule, source, facts, problem, onChange, size }: R
         onChange={(values) => {
           onChange({ ...rule, values });
         }}
+        onFindCompanies={onFindCompanies}
         onProblem={setEntryProblem}
       />
     );

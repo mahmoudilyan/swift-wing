@@ -1,0 +1,17 @@
+export const platformProfiles: ReadonlySet<string> = new Set([
+  'salla',
+  'salla.sa',
+  'salla_sa',
+  'sallaapp',
+  'shopify',
+  'storeep',
+  'storeepcom',
+  'woocommerce',
+  'wordpress',
+  'youcan.shop',
+  'youcanshop',
+  'zid',
+  'zid.sa',
+  'zid_sa',
+  'zidsa',
+]);

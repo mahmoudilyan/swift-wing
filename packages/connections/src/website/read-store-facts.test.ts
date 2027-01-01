@@ -32,6 +32,7 @@ test.each([
   'https://nottiktok.com/@somebody',
   'https://www.tiktok.com/@salla',
   'https://www.tiktok.com/@zid_sa',
+  'https://www.tiktok.com/@storeepcom',
   'https://www.snapchat.com/add/zid.sa',
 ])('leaves out %s, which is not a profile of the store', (address) => {
   expect(readStoreFacts(`<a href="${address}">Follow</a>`)).toEqual(nothing);

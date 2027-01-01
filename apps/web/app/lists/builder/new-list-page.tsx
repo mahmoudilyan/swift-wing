@@ -21,7 +21,7 @@ import { PhoneRules } from './phone-rules.tsx';
 import { RulePage } from './rule-page.tsx';
 import { RulesEditor } from './rules-editor.tsx';
 import { ChoicePart, SourceLine } from './source-parts.tsx';
-import { useBuilderFocus, useInvalidFocus } from './use-builder-focus.ts';
+import { useArrivalFocus, useBuilderFocus, useInvalidFocus } from './use-builder-focus.ts';
 import { useBuilder } from './use-builder.ts';
 import { useNewList } from './use-new-list.ts';
 import { useOpenRule } from './use-open-rule.ts';
@@ -140,14 +140,18 @@ function nameTitle({ into }: ListBuilder, isCompanies: boolean) {
 
 export function NewListPage({ facts }: { facts: ListBuilder }) {
   const [parameters] = useSearchParams();
-  const builder = useBuilder(facts);
-  const request = useNewList(builder);
+  const page = useRef<HTMLDivElement>(null);
+  const isCompanies = readSource(parameters, facts.into !== null) === 'companies';
+  const expectArrival = useArrivalFocus(page, isCompanies);
   const companies = useCompanyBuilder(facts);
+  const builder = useBuilder(facts, (technologies) => {
+    companies.change({ technologies: [...technologies] });
+    expectArrival();
+  });
+  const request = useNewList(builder);
   const companyRequest = useNewCompanies(companies);
   const [isEmptyOpen, setIsEmptyOpen] = useState(false);
   const { close, open, ruleId } = useOpenRule();
-  const page = useRef<HTMLDivElement>(null);
-  const isCompanies = readSource(parameters, facts.into !== null) === 'companies';
   const openRule = isCompanies ? undefined : findRule(builder.rules, ruleId);
   const { attempt, state } = builder;
   useBuilderFocus(page, { attempt, focus: state.focus, onOpen: open });

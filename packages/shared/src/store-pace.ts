@@ -10,6 +10,7 @@ const hostedTogether = [
   'salla',
   'zid',
   'youcan',
+  'storeep',
   'shopify',
   'tabby',
   'tamara',
