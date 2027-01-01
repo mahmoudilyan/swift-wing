@@ -1,11 +1,12 @@
 import { listColumnSteps } from '@swift-wing/enrichment';
+import type { EnrichmentInput } from '@swift-wing/enrichment';
 import {
   columnFieldLabels,
   findColumnOfOutput,
   findOutputField,
-  isStoreField,
+  isAboutWebsite,
 } from '@swift-wing/shared';
-import type { ColumnOutput, InputChoice, LeadField } from '@swift-wing/shared';
+import type { ColumnField, ColumnOutput, InputChoice } from '@swift-wing/shared';
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
@@ -41,10 +42,23 @@ type SavedVersion = {
   rowLimitMicros: number | null;
 };
 
-const addedInputs = [
+type AddedInput = { name: EnrichmentInput; field: ColumnField };
+
+const inputsAboutPeople: readonly AddedInput[] = [
   { name: 'domain', field: 'company_domain' },
   { name: 'linkedin_url', field: 'linkedin_url' },
-] as const satisfies readonly { name: string; field: LeadField }[];
+];
+const addedInputs: Partial<Record<ColumnOutput, readonly AddedInput[]>> = {
+  work_email: inputsAboutPeople,
+  phone_number: inputsAboutPeople,
+  job_title: inputsAboutPeople,
+  instagram_followers: [{ name: 'instagram', field: 'instagram' }],
+  tiktok_followers: [{ name: 'tiktok', field: 'tiktok' }],
+  google_rating: [
+    { name: 'company', field: 'company' },
+    { name: 'country', field: 'country' },
+  ],
+};
 
 export async function lockSheet(
   transaction: Transaction,
@@ -133,10 +147,7 @@ export function completeInputs(
     readers: ReadonlyMap<string, readonly string[]>;
   },
 ): ColumnInput[] {
-  if (output === 'company_domain' || isStoreField(output)) {
-    return [...chosen];
-  }
-  const added = addedInputs.flatMap(({ field, name }) => {
+  const added = (addedInputs[output] ?? []).flatMap(({ field, name }) => {
     const column = columns.find((candidate) => candidate.field === field);
     return column === undefined || dependsOn(readers, column.id, columnId)
       ? []
@@ -146,12 +157,14 @@ export function completeInputs(
 }
 
 function listCatalogSteps(output: ColumnOutput) {
-  return listColumnSteps(output).map(({ endpointId, priceMicros }, index) => ({
-    position: index + 1,
-    endpointId,
-    priceMicros,
-    chargeBasis: 'result' as const,
-  }));
+  return listColumnSteps(output).map(
+    ({ endpointId, priceMicros, priceWithoutAnswerMicros = 0 }, index) => ({
+      position: index + 1,
+      endpointId,
+      priceMicros,
+      chargeBasis: priceWithoutAnswerMicros > 0 ? ('lookup' as const) : ('result' as const),
+    }),
+  );
 }
 
 export async function insertVersion(
@@ -272,7 +285,7 @@ async function convertColumn(
 }
 
 export function listNeededInputs(output: ColumnOutput): readonly InputChoice[] {
-  if (isStoreField(output)) {
+  if (isAboutWebsite(output)) {
     return ['domain'];
   }
   return output === 'company_domain' ? ['company'] : ['name', 'company'];
@@ -409,7 +422,7 @@ export function saveWaterfallVersion(
     const savedInputs = await listInputs(transaction, current.id);
     const chosen = savedInputs.filter(
       (input) =>
-        (isStoreField(output) || !addedInputs.some(({ name }) => name === input.name)) &&
+        !(addedInputs[output] ?? []).some(({ name }) => name === input.name) &&
         columns.some(({ id }) => id === input.columnId),
     );
     const readers = await listReaders(transaction, sheetId);

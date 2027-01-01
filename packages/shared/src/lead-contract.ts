@@ -26,7 +26,9 @@ export const cellStatuses = [
 
 export const cellSchema = z.object({
   status: z.enum(cellStatuses),
-  reason: z.enum(['timed_out', 'failed', 'name', 'company', 'domain']).nullable(),
+  reason: z
+    .enum(['timed_out', 'failed', 'name', 'company', 'domain', 'instagram', 'tiktok'])
+    .nullable(),
   tryNumber: z.number().int().nullable(),
   isTyped: z.boolean(),
 });
@@ -126,6 +128,7 @@ export const enrichmentOptionsSchema = z.object({
       output: columnOutputSchema,
       isTaken: z.boolean(),
       maximumMicros: micros,
+      withoutAnswerMicros: micros,
       inputs: z.array(z.enum(inputChoices)),
     }),
   ),
@@ -159,6 +162,7 @@ export const runEstimateSchema = z.object({
   heldCount: count,
   counts: z.object({ failed: count, notFound: count, found: count, typed: count }),
   perLeadMicros: micros,
+  withoutAnswerMicros: micros,
   mostMicros: micros,
   defaultLimitMicros: micros,
   usage: usageSchema,

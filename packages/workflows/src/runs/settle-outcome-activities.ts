@@ -38,14 +38,22 @@ function referTo({ lookupId, rowId, runId, workspaceId }: SentLookup) {
 
 function describeValue(
   outcome: Outcome<AnsweredKind>,
-): Pick<LookupAnswer, 'status' | 'value' | 'verification' | 'failureReason'> {
+): Pick<LookupAnswer, 'status' | 'value' | 'verification' | 'facts' | 'failureReason'> {
   switch (outcome.kind) {
     case 'found': {
-      const { value, verification } = outcome.value;
-      return { status: 'found', value, ...(verification === null ? {} : { verification }) };
+      const { facts, value, verification } = outcome.value;
+      return {
+        status: 'found',
+        value,
+        ...(verification === null ? {} : { verification }),
+        ...(facts === undefined ? {} : { facts }),
+      };
     }
     case 'not_found':
-      return { status: 'not_found' };
+      return {
+        status: 'not_found',
+        ...(outcome.facts === undefined ? {} : { facts: outcome.facts }),
+      };
     case 'failed_final':
       return {
         status: outcome.reason === 'rejected' ? 'not_found' : 'failed',

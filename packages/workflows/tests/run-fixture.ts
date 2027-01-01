@@ -13,7 +13,7 @@ import {
   startColumnRun,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
-import { isStoreField } from '@swift-wing/shared';
+import { isAboutWebsite } from '@swift-wing/shared';
 import type { ColumnOutput } from '@swift-wing/shared';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
@@ -41,7 +41,7 @@ type WorkerOptions = {
 };
 
 function readSecondColumn(output: ColumnOutput) {
-  return isStoreField(output)
+  return isAboutWebsite(output)
     ? ({ field: 'company_domain', input: 'domain' } as const)
     : ({ field: 'company', input: 'company' } as const);
 }
@@ -104,51 +104,59 @@ export async function openRunFixture(
     }
     const sheetId = imported.listId;
     const [name, other] = await listLiveColumns(database, sheetId);
-    const added = await ensureEnrichmentColumn(database, {
-      workspaceId,
-      sheetId,
-      output,
-      inputs: [
-        { name: 'name', columnId: name?.id ?? '' },
-        { name: second.input, columnId: other?.id ?? '' },
-      ],
-    });
-    if (added.status !== 'added') {
-      throw new Error(`The column was not added: ${added.status}`);
-    }
     const reference = { workspaceId, sheetId };
-    const { columnId } = added;
 
-    async function readLeads() {
-      const page = await listLeads(database, {
+    async function addColumn(wanted: ColumnOutput) {
+      const added = await ensureEnrichmentColumn(database, {
         ...reference,
-        view: { search: '', filters: [], sort: null },
-        offset: 0,
-        limit: 200,
+        output: wanted,
+        inputs: [
+          { name: 'name', columnId: name?.id ?? '' },
+          { name: second.input, columnId: other?.id ?? '' },
+        ],
       });
-      return (page?.leads ?? []).map(({ cells, costMicros, id, values }) => ({
-        id,
-        value: values['3'],
-        costMicros,
-        ...cells['3'],
-      }));
-    }
-
-    async function startRun(limitMicros: number | null = 1_000_000) {
-      const started = await startColumnRun(database, {
-        ...reference,
-        columnId,
-        selection: { kind: 'all' },
-        include: { failed: false, notFound: false, found: false, typed: false },
-        limitMicros,
-      });
-      if (started.status !== 'started') {
-        throw new Error(`The run did not start: ${started.status}`);
+      if (added.status !== 'added') {
+        throw new Error(`The column was not added: ${added.status}`);
       }
-      return { workspaceId, runId: started.runId };
+      const { columnId } = added;
+      const columns = await listLiveColumns(database, sheetId);
+      const key = String(columns.find(({ id }) => id === columnId)?.key);
+      return { columnId, ...describeColumn(columnId, key) };
     }
 
-    return { ...reference, columnId, readLeads, startRun };
+    function describeColumn(columnId: string, key: string) {
+      return {
+        readLeads: async () => {
+          const page = await listLeads(database, {
+            ...reference,
+            view: { search: '', filters: [], sort: null },
+            offset: 0,
+            limit: 200,
+          });
+          return (page?.leads ?? []).map(({ cells, costMicros, id, values }) => ({
+            id,
+            value: values[key],
+            costMicros,
+            ...cells[key],
+          }));
+        },
+        startRun: async (limitMicros: number | null = 1_000_000) => {
+          const started = await startColumnRun(database, {
+            ...reference,
+            columnId,
+            selection: { kind: 'all' },
+            include: { failed: false, notFound: false, found: false, typed: false },
+            limitMicros,
+          });
+          if (started.status !== 'started') {
+            throw new Error(`The run did not start: ${started.status}`);
+          }
+          return { workspaceId, runId: started.runId };
+        },
+      };
+    }
+
+    return { ...reference, addColumn, ...(await addColumn(output)) };
   }
 
   async function withWorker<Result>(

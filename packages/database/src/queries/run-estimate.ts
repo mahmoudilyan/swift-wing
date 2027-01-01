@@ -1,4 +1,4 @@
-import { totalPriceMicros } from '@swift-wing/enrichment';
+import { totalPriceMicros, totalWithoutAnswerMicros } from '@swift-wing/enrichment';
 import type { ColumnOutput, LeadSelection, RunGroups } from '@swift-wing/shared';
 import { and, asc, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
@@ -115,9 +115,16 @@ export async function findDefaultLimits(database: Pick<Database, 'select'>, work
   return limits;
 }
 
+function keepWithin(micros: number, leadLimitMicros: number | null) {
+  return leadLimitMicros === null ? micros : Math.min(micros, leadLimitMicros);
+}
+
 export function mostForOneLead(output: ColumnOutput, leadLimitMicros: number | null) {
-  const total = totalPriceMicros(output);
-  return leadLimitMicros === null ? total : Math.min(total, leadLimitMicros);
+  return keepWithin(totalPriceMicros(output), leadLimitMicros);
+}
+
+export function mostWithoutAnswer(output: ColumnOutput, leadLimitMicros: number | null) {
+  return keepWithin(totalWithoutAnswerMicros(output), leadLimitMicros);
 }
 
 export type StartColumnRunResult = StartRunResult | { status: 'live_list' | 'limit_required' };

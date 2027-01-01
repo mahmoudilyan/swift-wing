@@ -1,3 +1,4 @@
+import type { CompanyFacts } from '@swift-wing/shared';
 import { and, asc, desc, eq, getTableColumns, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
@@ -7,6 +8,7 @@ import { hasCell } from './cells.ts';
 import type { Lookup } from './cells.ts';
 import { addUsage, fitsAllowance, lockCredits } from './credits.ts';
 import type { Credits } from './credits.ts';
+import { findKnownFact } from './known-facts.ts';
 import { lockRun } from './run-status.ts';
 import { lockUsage, usageMonth } from './usage.ts';
 
@@ -35,6 +37,7 @@ export type LookupAnswer = {
   costSource?: 'treg' | 'assumed';
   value?: string;
   verification?: 'verified' | 'unverified' | 'no_status';
+  facts?: CompanyFacts;
   failureReason?: string;
   servedVia?: string;
   tregCallId?: string;
@@ -187,8 +190,65 @@ async function addMoney(
     .where(eq(runs.id, runId));
 }
 
+type Place = { waitingId: string | undefined; isTried: boolean };
+
+async function openAttempt(
+  transaction: Transaction,
+  request: LookupRequest,
+  { isTried, waitingId }: Place,
+) {
+  const lookupId = await openLookup(transaction, request, waitingId);
+  if (!isTried) {
+    await saveAttempt(transaction, request, { lookupId, reused: false });
+  }
+  return lookupId;
+}
+
+async function closeWithKnownFact(
+  transaction: Transaction,
+  request: LookupRequest,
+  place: Place,
+): Promise<Reservation | undefined> {
+  const known = await findKnownFact(transaction, request);
+  if (known?.kind !== 'known') {
+    return known;
+  }
+  const { value } = known;
+  const lookupId = await openAttempt(transaction, { ...request, priceMicros: 0 }, place);
+  await transaction
+    .update(lookups)
+    .set({
+      status: value === null ? 'not_found' : 'found',
+      value,
+      costMicros: 0,
+      costSource: 'treg',
+      finishedAt: sql`clock_timestamp()`,
+    })
+    .where(eq(lookups.id, lookupId));
+  return { kind: 'closed', lookupId };
+}
+
+async function reserveMoney(
+  transaction: Transaction,
+  request: LookupRequest,
+  { credits, place }: { credits: Credits; place: Place },
+): Promise<Reservation> {
+  const refusal = await findRefusal(transaction, request, credits);
+  if (refusal !== undefined) {
+    return { kind: refusal };
+  }
+  const { at, priceMicros, runId, workspaceId } = request;
+  const lookupId = await openAttempt(transaction, request, place);
+  await addMoney(
+    transaction,
+    { workspaceId, runId, month: usageMonth(at) },
+    { reservedMicros: priceMicros, spentMicros: 0 },
+  );
+  return { kind: 'send', lookupId };
+}
+
 export function reserveLookup(database: Database, request: LookupRequest): Promise<Reservation> {
-  const { workspaceId, runId, priceMicros } = request;
+  const { workspaceId, runId } = request;
   const month = usageMonth(request.at);
   return database.transaction(async (transaction): Promise<Reservation> => {
     if (!(await hasCell(transaction, request))) {
@@ -205,20 +265,11 @@ export function reserveLookup(database: Database, request: LookupRequest): Promi
       }
       return saved;
     }
-    const refusal = await findRefusal(transaction, request, credits);
-    if (refusal !== undefined) {
-      return { kind: refusal };
-    }
-    const lookupId = await openLookup(transaction, request, lookup?.id);
-    if (tried === undefined) {
-      await saveAttempt(transaction, request, { lookupId, reused: false });
-    }
-    await addMoney(
-      transaction,
-      { workspaceId, runId, month },
-      { reservedMicros: priceMicros, spentMicros: 0 },
+    const place = { waitingId: lookup?.id, isTried: tried !== undefined };
+    return (
+      (await closeWithKnownFact(transaction, request, place)) ??
+      (await reserveMoney(transaction, request, { credits, place }))
     );
-    return { kind: 'send', lookupId };
   });
 }
 

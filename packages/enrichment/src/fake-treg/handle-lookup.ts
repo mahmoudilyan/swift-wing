@@ -2,7 +2,7 @@ import { providerCatalog } from '../provider-catalog.ts';
 import type { LookupEndpointId } from '../provider-catalog.ts';
 import type { ProviderAnswer } from './answers.ts';
 import { readSamplePrice } from './endpoints.ts';
-import type { EmailCheckId, Parameters } from './endpoints.ts';
+import type { EmailCheckId, Parameters, StoreSourceId } from './endpoints.ts';
 import {
   findSampleCompany,
   findSamplePerson,
@@ -13,7 +13,7 @@ import {
 import type { FoundSample } from './sample-person.ts';
 
 type CompanyEndpointId = 'hunter.domain-finder' | 'getleadsio.companies.enrich';
-type PersonEndpointId = Exclude<LookupEndpointId, CompanyEndpointId>;
+type PersonEndpointId = Exclude<LookupEndpointId, CompanyEndpointId | StoreSourceId>;
 type Reply = { status?: number; body: unknown };
 type Replies = { found: (person: FoundSample) => unknown; miss: Reply };
 

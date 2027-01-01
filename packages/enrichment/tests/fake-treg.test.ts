@@ -1,5 +1,6 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
+import { columnOutputs, isStoreField } from '@swift-wing/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createFakeTreg, sampleCompanies, samplePeople } from '../src/fake-treg/index.ts';
 import { lookupEndpointIds, providerCatalog, readListPriceMicros } from '../src/index.ts';
@@ -30,6 +31,7 @@ async function runSteps(client: TregClient, output: EnrichmentOutput, index: num
   for (const { endpointId, priceMicros } of providerCatalog[output]) {
     const outcome = await client.lookUp({
       endpointId,
+      output,
       inputs: { linkedin_url: linkedinPrefix + (person?.slug ?? '') },
       workspaceId: 'workspace-1',
       lookupId: `${endpointId}-${index}`,
@@ -40,6 +42,18 @@ async function runSteps(client: TregClient, output: EnrichmentOutput, index: num
     }
   }
   return null;
+}
+
+function findOutput(endpointId: LookupEndpointId) {
+  const output = columnOutputs.find(
+    (candidate): candidate is EnrichmentOutput =>
+      !isStoreField(candidate) &&
+      providerCatalog[candidate].some((step) => step.endpointId === endpointId),
+  );
+  if (output === undefined) {
+    throw new Error(`${endpointId} fills no column.`);
+  }
+  return output;
 }
 
 test('knows 2,000 different people in 200 companies', () => {
@@ -91,11 +105,15 @@ test('answers every endpoint in a form the client can read', async () => {
       samplePeople.slice(0, 24).map(({ company, name, slug }) =>
         client.lookUp({
           endpointId,
+          output: findOutput(endpointId),
           inputs: {
             name,
             company: company.name,
             domain: company.domain,
             linkedin_url: linkedinPrefix + slug,
+            country: 'SA',
+            instagram: slug.replaceAll('-', '.'),
+            tiktok: slug.replaceAll('-', '_'),
           },
           workspaceId: 'workspace-1',
           lookupId: `${endpointId}-${slug}`,
@@ -195,6 +213,7 @@ test('times out although nothing else holds on to the request', async () => {
   void client
     .lookUp({
       endpointId: crawlEmail,
+      output: 'work_email',
       inputs: { ...ada, domain: 'timeout.example' },
       workspaceId: 'workspace-1',
       lookupId: 'lookup-1',
@@ -318,6 +337,7 @@ test('looks a person up by name and company too', async () => {
     samplePeople.slice(0, 20).map(({ company, name, slug }) =>
       client.lookUp({
         endpointId: 'dropleads.people.enrich',
+        output: 'job_title',
         inputs: { name, company: company.name },
         workspaceId: 'workspace-1',
         lookupId: slug,

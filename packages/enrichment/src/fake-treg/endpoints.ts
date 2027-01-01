@@ -8,11 +8,21 @@ import { newsSearchId } from '../treg/funding-news.ts';
 import { jobCountId, jobSearchId } from '../treg/job-posts.ts';
 import { pageReaderId } from '../treg/web-page.ts';
 
+export const placeSearchId = 'dataforseo.serp-google-maps-live-advanced';
 export type EmailCheckId =
   'millionphones.people.email.verify' | 'millionverifier.people.email.verify';
 export type SearchId = 'dropleads.people.search' | 'dropleads.people.search.count';
 export type SignalSourceId = typeof jobSearchId | typeof jobCountId | typeof pageReaderId;
 export type FundingSourceId = typeof newsSearchId | typeof fundingEventsId;
+const storeSourceIds = [
+  'crawl4ai.companies.enrich',
+  'crawl4ai.instagram.user.profile',
+  'crawl4ai.tiktok.user.profile',
+  'crawl4ai.google.serp.maps',
+  placeSearchId,
+  'crawl4ai.meta-ads.library.search',
+] as const;
+export type StoreSourceId = (typeof storeSourceIds)[number];
 export type SampleEndpointId =
   | LookupEndpointId
   | EmailCheckId
@@ -58,6 +68,15 @@ const endpoints: Readonly<Record<SampleEndpointId, Endpoint>> = {
       ['name', 'organization_name', 'domain'],
     ],
   },
+  'crawl4ai.companies.enrich': { method: 'GET', accepts: [['domain']] },
+  'crawl4ai.instagram.user.profile': { method: 'POST', accepts: [['username']] },
+  'crawl4ai.tiktok.user.profile': { method: 'POST', accepts: [['username']] },
+  'crawl4ai.google.serp.maps': { method: 'POST', accepts: [['query']], optional: ['location'] },
+  [placeSearchId]: {
+    method: 'POST',
+    accepts: [['keyword', 'depth', 'location_code', 'language_code']],
+  },
+  'crawl4ai.meta-ads.library.search': { method: 'POST', accepts: [['query', 'limit']] },
   'millionphones.people.email.verify': { method: 'GET', accepts: [['email']] },
   'millionverifier.people.email.verify': {
     method: 'GET',
@@ -96,6 +115,10 @@ const otherPrices: Readonly<Partial<Record<string, number>>> = {
 
 export function isSignalSourceId(value: string): value is SignalSourceId {
   return value === jobSearchId || value === jobCountId || value === pageReaderId;
+}
+
+export function isStoreSourceId(value: string): value is StoreSourceId {
+  return storeSourceIds.some((id) => id === value);
 }
 
 export function isFundingSourceId(value: string): value is FundingSourceId {

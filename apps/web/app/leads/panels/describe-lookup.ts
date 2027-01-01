@@ -1,6 +1,13 @@
 import { formatCredits, formatLookupTime, isStoreField } from '@swift-wing/shared';
-import type { Lead, LeadCell, LeadDetail, LeadLookup, ListColumn } from '@swift-wing/shared';
-import { describeStatus, isLookingUp, readCell, readValue } from '../describe-cell.ts';
+import type {
+  ColumnOutput,
+  Lead,
+  LeadCell,
+  LeadDetail,
+  LeadLookup,
+  ListColumn,
+} from '@swift-wing/shared';
+import { describeStatus, isLookingUp, readCell, readValue, showValue } from '../describe-cell.ts';
 
 export type LookupView = {
   value: string | null;
@@ -34,24 +41,58 @@ const lookupNotes: Notes = {
   missing_input: 'Fill it in, then run this lead again.',
 };
 
+const companyNotes: Notes = {
+  no_match: 'No source knew this company.',
+  failed: 'We did not get an answer.',
+  missing_input: 'Fill in the website, then run this lead again.',
+};
+
+const profileNotes: Notes = {
+  no_match: 'The page has no public follower count.',
+  failed: 'We did not get an answer.',
+  missing_input: 'We read the page of the store from its website.',
+};
+
+const measureNotes: Partial<Record<ColumnOutput, Notes>> = {
+  industry: companyNotes,
+  company_size: companyNotes,
+  instagram_followers: profileNotes,
+  tiktok_followers: profileNotes,
+  google_rating: {
+    ...companyNotes,
+    no_match: 'No place on Google Maps names this website.',
+  },
+  meta_ads: {
+    ...companyNotes,
+    no_match: 'No running Meta ad that we saw leads to this website.',
+  },
+};
+
 const websiteNotes: Notes = {
   no_match: 'It is not on the website.',
   failed: 'We could not read the website.',
   missing_input: 'Fill in the website, then run this lead again.',
 };
 
+function findNotes(output: ListColumn['output']) {
+  if (isStoreField(output)) {
+    return websiteNotes;
+  }
+  return (output === null ? undefined : measureNotes[output]) ?? lookupNotes;
+}
+
 function describeNoValue(
   cell: LeadCell,
   { lookup, output }: { lookup: LeadLookup | undefined; output: ListColumn['output'] },
 ): StatusWords {
-  const value = describeStatus(cell)?.words ?? 'Not run';
+  const value = describeStatus(cell, output)?.words ?? 'Not run';
   if (isLookingUp(cell)) {
     return { value, note: 'The answer appears here.' };
   }
   if (cell.status === 'no_match' && lookup?.note === 'opted_out') {
     return { value, note: 'This person asked not to be looked up.' };
   }
-  const note = (isStoreField(output) ? websiteNotes : lookupNotes)[cell.status];
+  const note = findNotes(output)[cell.status];
   return note === undefined ? (plainStatuses[cell.status] ?? { value, note: '' }) : { value, note };
 }
 
@@ -72,8 +113,9 @@ export function describeLookup({ lead, lookups }: LeadDetail, column: ListColumn
   const value = readValue(lead, column);
   const canEdit = !isLookingUp(cell);
   if (value !== '') {
+    const shown = showValue(value, column.field);
     return {
-      value,
+      value: shown.note === undefined ? shown.text : `${shown.text}, ${shown.note}`,
       note: describeFound(cell, lookup),
       canRetry: canEdit && !cell.isTyped && lookup?.lastFailed === true,
       canEdit,

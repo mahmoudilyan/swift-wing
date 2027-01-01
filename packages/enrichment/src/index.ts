@@ -1,8 +1,13 @@
 export * from './company-query.ts';
 export { readCompanyName } from './read-company-name.ts';
 export { runWaterfall } from './run-waterfall.ts';
-export { decideRowStatus, findMissingInput, sourceUnavailable } from './decide-row-result.ts';
-export type { RowAttempt, RowStatus } from './decide-row-result.ts';
+export {
+  decideRowStatus,
+  findInputToPrepare,
+  findMissingInput,
+  sourceUnavailable,
+} from './decide-row-result.ts';
+export type { PreparedInput, RowAttempt, RowStatus } from './decide-row-result.ts';
 export * from './data-source-settings.ts';
 export * from './funding-query.ts';
 export * from './job-query.ts';

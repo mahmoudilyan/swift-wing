@@ -1,3 +1,4 @@
+import { holdsNumbers, readFilterNumber } from '@swift-wing/shared';
 import type {
   LeadFilter,
   LeadFilterOperator,
@@ -11,10 +12,25 @@ export type DraftRule = { id: number; key: number; operator: LeadFilterOperator;
 export const operatorLabels: Record<LeadFilterOperator, string> = {
   contains: 'contains',
   equals: 'is',
+  more_than: 'more than',
+  less_than: 'less than',
   is_empty: 'is empty',
   is_not_empty: 'is not empty',
   status_is: 'status is',
 };
+
+const letterOrder = {
+  asc: { label: 'A to Z', action: 'Sort A to Z' },
+  desc: { label: 'Z to A', action: 'Sort Z to A' },
+} as const;
+const numberOrder = {
+  asc: { label: 'Smallest first', action: 'Sort smallest first' },
+  desc: { label: 'Largest first', action: 'Sort largest first' },
+} as const;
+
+export function describeOrder(field: ListColumn['field']) {
+  return holdsNumbers(field) ? numberOrder : letterOrder;
+}
 
 export const statusLabels: Record<LeadFilterStatus, string> = {
   found: 'Found',
@@ -24,19 +40,39 @@ export const statusLabels: Record<LeadFilterStatus, string> = {
   typed: 'Filled in without a lookup',
 };
 
-const importedOperators = ['contains', 'equals', 'is_empty', 'is_not_empty'] as const;
-const enrichedOperators = [...importedOperators, 'status_is'] as const;
+type RuleColumn = Pick<ListColumn, 'field' | 'kind'>;
+const numberOperators: readonly LeadFilterOperator[] = ['more_than', 'less_than'];
 
-export function listOperators({ kind }: Pick<ListColumn, 'kind'>): readonly LeadFilterOperator[] {
-  return kind === 'waterfall' ? enrichedOperators : importedOperators;
+export function listOperators({ field, kind }: RuleColumn): readonly LeadFilterOperator[] {
+  return [
+    ...(holdsNumbers(field) ? numberOperators : []),
+    'contains',
+    'equals',
+    'is_empty',
+    'is_not_empty',
+    ...(kind === 'waterfall' ? (['status_is'] as const) : []),
+  ];
+}
+
+export function startRule(id: number, column: Pick<ListColumn, 'key'> & RuleColumn): DraftRule {
+  return { id, key: column.key, operator: listOperators(column)[0] ?? 'contains', value: '' };
+}
+
+export function describeValueProblem({ operator, value }: DraftRule) {
+  const isWrong =
+    numberOperators.includes(operator) &&
+    value.trim() !== '' &&
+    readFilterNumber(value) === undefined;
+  return isWrong ? 'Enter a number.' : undefined;
 }
 
 export function needsValue(operator: LeadFilterOperator) {
   return operator !== 'is_empty' && operator !== 'is_not_empty';
 }
 
-function isWhole({ operator, value }: Pick<DraftRule, 'operator' | 'value'>) {
-  return !needsValue(operator) || value.trim() !== '';
+function isWhole(rule: DraftRule) {
+  const isFilled = !needsValue(rule.operator) || rule.value.trim() !== '';
+  return isFilled && describeValueProblem(rule) === undefined;
 }
 
 export function changeOperator(rule: DraftRule, operator: LeadFilterOperator): DraftRule {
@@ -46,7 +82,7 @@ export function changeOperator(rule: DraftRule, operator: LeadFilterOperator): D
   return { ...rule, operator, value: keepsValue ? rule.value : value };
 }
 
-export function changeColumn(rule: DraftRule, column: Pick<ListColumn, 'key' | 'kind'>) {
+export function changeColumn(rule: DraftRule, column: Pick<ListColumn, 'key'> & RuleColumn) {
   const changed = { ...rule, key: column.key };
   return listOperators(column).includes(rule.operator)
     ? changed

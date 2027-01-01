@@ -63,11 +63,11 @@ Tried on 25 Zid stores on 2026-12-31: Instagram followers answered for all 20 lo
 
 ## Story 3: columns about the store
 
-- [ ] A follower count is stored as a number, so that a list can be filtered with "more than" and sorted.
-- [ ] A Google place counts only when its website is the website of the store. A name alone is never enough.
-- [ ] "Runs Meta ads now" says Yes only when a running ad leads to the website of the store. Otherwise it says "None found", never "No".
-- [ ] Industry and company size are paid once, even when both columns run.
-- [ ] A lookup without an answer costs nothing, unless its source charges for it. Then the price is named before the run.
+- [x] A follower count is stored as a number, so that a list can be filtered with "more than" and sorted.
+- [x] A Google place counts only when its website is the website of the store. A name alone is never enough.
+- [x] "Runs Meta ads now" says Yes only when a running ad leads to the website of the store. Otherwise it says "None found", never "No".
+- [x] Industry and company size are paid once, even when both columns run.
+- [x] A lookup without an answer costs nothing, unless its source charges for it. Then the price is named before the run.
 
 ## Story 4: reach the founder
 

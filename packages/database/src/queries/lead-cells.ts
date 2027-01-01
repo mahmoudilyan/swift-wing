@@ -13,7 +13,7 @@ type HeldCell = { status: string; sendCount: number };
 type EnrichedState = { status: string | null; isEdited: boolean; tried: readonly Tried[] };
 
 const repeatedSend = 2;
-const inputReasons = ['name', 'company', 'domain'] as const;
+const inputReasons = ['name', 'company', 'domain', 'instagram', 'tiktok'] as const;
 const notRun: LeadCell = { status: 'not_run', reason: null, tryNumber: null, isTyped: false };
 
 function describeHeld({ sendCount, status }: HeldCell): Partial<LeadCell> | undefined {

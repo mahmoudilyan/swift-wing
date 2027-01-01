@@ -20,7 +20,7 @@ import {
   requeueRow,
   reserveLookup,
   saveCellResult,
-  saveResolvedDomain,
+  saveRowInput,
   settleLookup,
   skipEndpoint,
   takeRows,
@@ -64,8 +64,8 @@ test('takes rows in list order and freezes what they are looked up with', async 
     kind: 'rows',
     positions: [1, 2, 3, 4],
     rows: [
-      { rowId: rowAt(list, 0), pass: 1, needsDomain: true },
-      { rowId: rowAt(list, 1), pass: 1, needsDomain: true },
+      { rowId: rowAt(list, 0), pass: 1, needed: 'domain' },
+      { rowId: rowAt(list, 1), pass: 1, needed: 'domain' },
     ],
   });
   expect(await findRowInputs(database, { ...run, rowId: rowAt(list, 0) })).toEqual({
@@ -224,7 +224,7 @@ test('reads one step with the inputs, the price and what the row has cost', asyn
   const run = await list.startRun();
   await openRun(database, run);
   const rowId = rowAt(list, 0);
-  await saveResolvedDomain(database, { ...run, rowId, domain: 'example.com' });
+  await saveRowInput(database, { ...run, rowId, name: 'domain', value: 'example.com' });
   await finishRow(database, { ...run, rowId }, 'not_found');
   const key = { ...run, rowId, pass: 1, position: 2 };
 
@@ -265,7 +265,7 @@ test('hides a run from another workspace', async () => {
   expect(await findRowAttempts(database, { ...row, pass: 1 })).toBeUndefined();
   expect(await skipEndpoint(database, { ...foreign, endpointId: firstEndpointId })).toBe(0);
   await requeueRow(database, { ...row, neededMicros: 1 });
-  await saveResolvedDomain(database, { ...row, domain: 'example.com' });
+  await saveRowInput(database, { ...row, name: 'domain', value: 'example.com' });
   const lookupId = await reserveFirst(database, { ...run, rowId: row.rowId });
   expect(await findLookup(database, { ...foreign, lookupId })).toBeUndefined();
   expect(await listLookups(database, { ...foreign, status: 'in_progress' })).toEqual([]);

@@ -164,3 +164,15 @@ test('cells hold logos, switches and choices with names', () => {
     'No match',
   );
 });
+
+test('a number stands at the end of a cell, and its status at the start', () => {
+  renderCells(
+    <>
+      <EnrichedCell align="end" value="24,310" />
+      <EnrichedCell align="end" status="none" words="No match" />
+    </>,
+  );
+  const [count, status] = screen.getAllByRole('cell');
+  expect(count?.dataset['align']).toBe('end');
+  expect(status?.dataset['align']).toBe('start');
+});

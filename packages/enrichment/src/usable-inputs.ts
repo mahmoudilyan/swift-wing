@@ -1,6 +1,20 @@
-import { foldText, isBlank, readDomain, readLinkedinSlug } from '@swift-wing/shared';
+import {
+  findCountryCode,
+  foldText,
+  isBlank,
+  readDomain,
+  readLinkedinSlug,
+} from '@swift-wing/shared';
 
-export const enrichmentInputs = ['name', 'company', 'domain', 'linkedin_url'] as const;
+export const enrichmentInputs = [
+  'name',
+  'company',
+  'domain',
+  'linkedin_url',
+  'country',
+  'instagram',
+  'tiktok',
+] as const;
 export type EnrichmentInput = (typeof enrichmentInputs)[number];
 export type EnrichmentInputs = Partial<Record<EnrichmentInput, string>>;
 
@@ -10,6 +24,9 @@ export type UsableInputs = {
   company: string | undefined;
   domain: string | undefined;
   linkedin_url: string | undefined;
+  country: string | undefined;
+  instagram: string | undefined;
+  tiktok: string | undefined;
 };
 
 const titles = new Set(['dr', 'prof', 'mr', 'mrs', 'ms']);
@@ -25,6 +42,20 @@ function readPersonName(value: string): PersonName | undefined {
     : { full: words.join(' '), first, last };
 }
 
+const profileHosts = { instagram: 'instagram.com', tiktok: 'tiktok.com' } as const;
+
+function readProfileName(inputs: EnrichmentInputs, network: keyof typeof profileHosts) {
+  const text = inputs[network]?.trim() ?? '';
+  const host = readDomain(text);
+  const isLink = text.includes('/') || host === profileHosts[network];
+  const isOwnLink = host?.split('.').slice(-2).join('.') === profileHosts[network];
+  if (isLink && !isOwnLink) {
+    return undefined;
+  }
+  const name = isLink ? text.replace(/^(?:https?:\/\/)?[^/]*\/?/i, '') : text;
+  return /^@?([\w.]{1,30})(?:[/?#]|$)/.exec(name)?.[1]?.toLowerCase();
+}
+
 export function readUsableInputs(inputs: EnrichmentInputs): UsableInputs {
   const company = inputs.company?.trim() ?? '';
   const slug = readLinkedinSlug(inputs.linkedin_url ?? '');
@@ -34,6 +65,9 @@ export function readUsableInputs(inputs: EnrichmentInputs): UsableInputs {
     domain: readDomain(inputs.domain ?? ''),
     linkedin_url:
       slug === undefined ? undefined : `https://www.linkedin.com/in/${encodeURIComponent(slug)}`,
+    country: findCountryCode(inputs.country ?? ''),
+    instagram: readProfileName(inputs, 'instagram'),
+    tiktok: readProfileName(inputs, 'tiktok'),
   };
 }
 

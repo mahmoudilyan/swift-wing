@@ -1,6 +1,6 @@
 import type { LeadView, ListColumn } from '@swift-wing/shared';
 import { ColumnHeader, SelectAllHeader } from '@swift-wing/ui';
-import { describeProgress, outputIcons } from '../describe-cell.ts';
+import { describeProgress, isCountColumn, outputIcons } from '../describe-cell.ts';
 import { headerRow } from './find-move.ts';
 import type { Cursor } from './use-grid-places.ts';
 import classes from './grid.module.css';
@@ -53,6 +53,7 @@ export function GridHeader({
           <ColumnHeader
             key={column.id}
             aria-colindex={position + 2}
+            align={isCountColumn(column) ? 'end' : 'start'}
             icon={column.output === null ? undefined : outputIcons[column.output]}
             progress={describeProgress(column)}
             sort={readSort(view, column.key)}

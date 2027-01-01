@@ -1,4 +1,4 @@
-import { storeFields, toMicros } from '@swift-wing/shared';
+import { companyOutputs, storeFields, toMicros } from '@swift-wing/shared';
 import type {
   DataSourceStatus,
   EnrichmentOptions,
@@ -208,12 +208,42 @@ function never(name: string): never {
 
 export const enrichmentOptions: EnrichmentOptions = {
   options: [
-    { output: 'work_email', isTaken: true, maximumMicros: 9000, inputs: ['name', 'company'] },
-    { output: 'phone_number', isTaken: true, maximumMicros: 15_000, inputs: ['name', 'company'] },
-    { output: 'company_domain', isTaken: false, maximumMicros: 6000, inputs: ['company'] },
-    { output: 'job_title', isTaken: false, maximumMicros: 4000, inputs: ['name', 'company'] },
+    {
+      output: 'work_email',
+      isTaken: true,
+      maximumMicros: 9000,
+      withoutAnswerMicros: 0,
+      inputs: ['name', 'company'],
+    },
+    {
+      output: 'phone_number',
+      isTaken: true,
+      maximumMicros: 15_000,
+      withoutAnswerMicros: 0,
+      inputs: ['name', 'company'],
+    },
+    {
+      output: 'company_domain',
+      isTaken: false,
+      maximumMicros: 6000,
+      withoutAnswerMicros: 0,
+      inputs: ['company'],
+    },
+    {
+      output: 'job_title',
+      isTaken: false,
+      maximumMicros: 4000,
+      withoutAnswerMicros: 0,
+      inputs: ['name', 'company'],
+    },
     ...storeFields.map((output) => ({
-      ...{ output, isTaken: false, maximumMicros: 0, inputs: ['domain' as const] },
+      ...{ output, isTaken: false, maximumMicros: 0, withoutAnswerMicros: 0 },
+      inputs: ['domain' as const],
+    })),
+    ...companyOutputs.map((output) => ({
+      ...{ output, isTaken: false, maximumMicros: 740 },
+      withoutAnswerMicros: output.endsWith('_followers') ? 0 : 740,
+      inputs: ['domain' as const],
     })),
   ],
   columns: textColumns.map(({ field, id, name }) => ({ id, name, field })),
@@ -225,6 +255,7 @@ export const estimate: RunEstimate = {
   heldCount: 0,
   counts: { failed: 1, notFound: 1, found: 13, typed: 2 },
   perLeadMicros: 9000,
+  withoutAnswerMicros: 0,
   mostMicros: 936_000,
   defaultLimitMicros: 500_000,
   usage,

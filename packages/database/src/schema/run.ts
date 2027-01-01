@@ -1,3 +1,4 @@
+import type { CompanyFacts } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -189,6 +190,7 @@ export const lookups = pgTable(
     tregCallId: text(),
     value: text(),
     verification: verification(),
+    facts: jsonb().$type<CompanyFacts>(),
     failureReason: text(),
     createdAt: now(),
     finishedAt: instant(),

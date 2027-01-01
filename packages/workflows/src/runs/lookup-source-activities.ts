@@ -22,12 +22,12 @@ export function findLookupSource(
       ask: () => askWebsite(checkSite, { address: address ?? '', field: output }),
     };
   }
-  if (!isLookupEndpointId(endpointId)) {
+  if (!isLookupEndpointId(endpointId) || isStoreField(output)) {
     return undefined;
   }
   return {
     inputHash: hashLookupInput(endpointId, inputs),
     ask: (lookup) =>
-      source.treg.lookUp({ ...lookup, endpointId, inputs, maximumMicros: priceMicros }),
+      source.treg.lookUp({ ...lookup, endpointId, output, inputs, maximumMicros: priceMicros }),
   };
 }

@@ -3,8 +3,15 @@ import type { RunStatusChange, TakenRows } from '@swift-wing/database';
 import type { LookupContext } from './lookup-context.ts';
 import { closeStep, lookUpStep } from './lookup-provider-activities.ts';
 import { closeOpenLookups, finishOpenLookups, recoverLookups } from './open-lookups-activities.ts';
-import { createDomainFinder } from './prepare-row-activities.ts';
-import type { PreparedRow, RowInput, RunInput, StepInput, StepResult } from './run-steps.ts';
+import { createRowPreparer } from './prepare-row-activities.ts';
+import type {
+  PreparedRow,
+  RowInput,
+  RunInput,
+  StepInput,
+  StepResult,
+  UnpreparedRow,
+} from './run-steps.ts';
 import { settleRow } from './settle-row.ts';
 
 type RunState = Awaited<ReturnType<typeof readRun>>;
@@ -24,7 +31,7 @@ export type RunRecordActivities = {
 };
 
 export type LookupActivities = {
-  prepareRow: (row: RowInput) => Promise<PreparedRow>;
+  prepareRow: (row: UnpreparedRow) => Promise<PreparedRow>;
   lookupProvider: (step: StepInput) => Promise<StepResult>;
   finishOpenLookups: (run: RunInput) => Promise<void>;
   recoverLookups: (run: RunInput) => Promise<void>;
@@ -43,7 +50,7 @@ export function createEnrichmentRunActivities(context: LookupContext): Enrichmen
     closeLookup: (step) => closeStep(context, step),
     closeOpenLookups: (run) => closeOpenLookups(context, run),
     settleCell: (request) => settleRow(database, request),
-    prepareRow: createDomainFinder(context),
+    prepareRow: createRowPreparer(context),
     lookupProvider: (step) => lookUpStep(context, step),
     finishOpenLookups: (run) => finishOpenLookups(context, run),
     recoverLookups: (run) => recoverLookups(context, run),

@@ -1,5 +1,8 @@
+import type { PreparedInput } from '@swift-wing/enrichment';
+
 export type RunInput = { workspaceId: string; runId: string };
 export type RowInput = RunInput & { rowId: string; pass: number };
+export type UnpreparedRow = RowInput & { needed: PreparedInput };
 export type StepInput = RowInput & { position: number };
 
 export type BlockReason = 'service_unavailable' | 'workspace_allowance';

@@ -148,6 +148,13 @@
       "when": 1798735802834,
       "tag": "0020_store-columns",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798750546378,
+      "tag": "0021_store-numbers",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,7 @@ import { formatNumber } from '../../format-count.ts';
 import { useWorkspaceSummary } from '../../shell/workspace-summary.tsx';
 import { useList } from '../list-context.tsx';
 import type { ListPage } from '../list-context.tsx';
+import { describeOrder } from '../view-rules.ts';
 import { AnchoredMenu } from './anchored-menu.tsx';
 import type { MenuSpot } from './anchored-menu.tsx';
 
@@ -80,7 +81,8 @@ function RunItems({ column }: { column: ListColumn }) {
 export function ColumnMenu({ column, spot, onFilter, onClose }: ColumnMenuProps) {
   const { ask, changeView, state } = useList();
   const { isLive } = state.head;
-  const { key, kind, name } = column;
+  const { field, key, kind, name } = column;
+  const order = describeOrder(field);
   const sortBy = (direction: 'asc' | 'desc') => {
     changeView((view) => ({ ...view, sort: { key, direction } }));
   };
@@ -92,14 +94,14 @@ export function ColumnMenu({ column, spot, onFilter, onClose }: ColumnMenuProps)
           sortBy('asc');
         }}
       >
-        Sort A to Z
+        {order.asc.action}
       </Menu.Item>
       <Menu.Item
         onClick={() => {
           sortBy('desc');
         }}
       >
-        Sort Z to A
+        {order.desc.action}
       </Menu.Item>
       <Menu.Item
         onClick={() => {

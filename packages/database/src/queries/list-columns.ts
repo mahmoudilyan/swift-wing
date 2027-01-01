@@ -1,4 +1,4 @@
-import { isStoreField, leadFieldLabels, readLeadField } from '@swift-wing/shared';
+import { isOwnField, leadFieldLabels, readLeadField } from '@swift-wing/shared';
 import type { ColumnField, LeadField } from '@swift-wing/shared';
 import { and, asc, eq, isNull, max, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
@@ -126,7 +126,7 @@ export function findTextColumn<Column extends Pick<ListColumn, 'field' | 'kind' 
 ) {
   return columns.find(
     (column) =>
-      (isStoreField(column.field) || (column.field === null && column.kind === 'text')) &&
+      (isOwnField(column.field) || (column.field === null && column.kind === 'text')) &&
       column.name.trim().toLowerCase() === name.toLowerCase(),
   );
 }

@@ -38,6 +38,7 @@ function openClient(fetch: TregSettings['fetch'], url = 'https://treg.example') 
 function lookUpWith(fetch: TregSettings['fetch'], url?: string) {
   return openClient(fetch, url).lookUp({
     endpointId: crawlEmail,
+    output: 'work_email',
     inputs: ada,
     workspaceId,
     lookupId: 'lookup-1',
@@ -241,7 +242,7 @@ test('drops characters the database cannot store', async () => {
       body: { data: { leads: [{ fullName: 'Ada\0 Example', title: '\0' }], total: 1 } },
     },
   ]);
-  const title = await lookUp({ endpointId: 'crawl4ai.people.enrich' });
+  const title = await lookUp({ endpointId: 'crawl4ai.people.enrich', output: 'job_title' });
   const page = await client.searchPeople({
     workspaceId,
     filters: { countries: ['Germany'] },

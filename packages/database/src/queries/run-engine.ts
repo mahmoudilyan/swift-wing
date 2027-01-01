@@ -1,3 +1,4 @@
+import type { PreparedInput } from '@swift-wing/enrichment';
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
@@ -166,15 +167,15 @@ async function changeOpenCell(
   });
 }
 
-export function saveResolvedDomain(
+export function saveRowInput(
   database: Database,
-  { domain, ...row }: RowReference & { domain: string },
+  { name, value, ...row }: RowReference & { name: PreparedInput; value: string },
 ): Promise<void> {
   return changeOpenCell(database, row, (transaction, cell) =>
     transaction
       .update(runCells)
       .set({
-        inputs: sql`coalesce(${runCells.inputs}, '{}'::jsonb) || jsonb_build_object('domain', ${domain}::text)`,
+        inputs: sql`coalesce(${runCells.inputs}, '{}'::jsonb) || jsonb_build_object(${name}::text, ${value}::text)`,
       })
       .where(cell),
   );

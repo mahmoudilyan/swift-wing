@@ -1,4 +1,11 @@
-import type { LeadFilter, LeadFilterStatus, LeadSelection, LeadView } from '@swift-wing/shared';
+import { readFilterNumber } from '@swift-wing/shared';
+import type {
+  LeadFilter,
+  LeadFilterOperator,
+  LeadFilterStatus,
+  LeadSelection,
+  LeadView,
+} from '@swift-wing/shared';
 import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
@@ -30,6 +37,10 @@ export function valueOf(key: number) {
   return sql`nullif(btrim(${sheetRows.values} ->> ${String(key)}), '')`;
 }
 
+export function numberOf(key: number) {
+  return sql`substring(replace(${valueOf(key)}, ',', '') from '^([0-9]{1,15}(?:[.][0-9]{1,6})?)')::numeric`;
+}
+
 export const currentStatus = sql`case when ${enrichedCells.editedAt} is null
   or ${enrichedCells.editedAt} is not distinct from (
     select ${runCells.editedAt} from ${runCells}
@@ -40,6 +51,15 @@ function matchText(key: number, text: string) {
   const pattern = `%${text.replaceAll(/[\\%_]/g, String.raw`\$&`)}%`;
   return sql`${sheetRows.values} ->> ${String(key)} ilike ${pattern}`;
 }
+
+type ValueOperator = Extract<LeadFilterOperator, 'contains' | 'equals' | 'less_than' | 'more_than'>;
+
+const valueConditions: Record<ValueOperator, (key: number, value: string) => SQL> = {
+  contains: matchText,
+  equals: (key, value) => sql`lower(${valueOf(key)}) = lower(btrim(${value}))`,
+  more_than: (key, value) => sql`${numberOf(key)} > ${readFilterNumber(value) ?? null}::numeric`,
+  less_than: (key, value) => sql`${numberOf(key)} < ${readFilterNumber(value) ?? null}::numeric`,
+};
 
 function cellMatches(columnId: string, condition: SQL) {
   return sql`exists (select 1 from ${enrichedCells}
@@ -73,16 +93,14 @@ function matchFilter({ key, operator, value }: LeadFilter, columns: readonly Liv
     return sql`false`;
   }
   switch (operator) {
-    case 'contains':
-      return value === '' ? undefined : matchText(key, value);
-    case 'equals':
-      return value === '' ? undefined : sql`lower(${valueOf(key)}) = lower(btrim(${value}))`;
     case 'is_empty':
       return isNull(valueOf(key));
     case 'is_not_empty':
       return isNotNull(valueOf(key));
     case 'status_is':
       return isFilterStatus(value) ? statusConditions[value](column) : sql`false`;
+    default:
+      return value === '' ? undefined : valueConditions[operator](key, value);
   }
 }
 

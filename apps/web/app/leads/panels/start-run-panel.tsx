@@ -27,6 +27,7 @@ import { focusRunTitle } from '../../runs/focus-run-title.ts';
 import { useWorkspaceSummary } from '../../shell/workspace-summary.tsx';
 import { useList } from '../list-context.tsx';
 import { sendListCommand } from '../store/list-api.ts';
+import { describeWithoutAnswer } from './describe-options.ts';
 import { listScopes, writeScope } from './describe-scope.ts';
 import classes from './panel.module.css';
 import { useClosing } from './use-closing.ts';
@@ -109,7 +110,8 @@ function LeadsPart({ estimate, include, scope, onInclude }: LeadsPartProps) {
 }
 
 function CostPart({ estimate }: { estimate: RunEstimate }) {
-  const { mostMicros, perLeadMicros, runCount } = estimate;
+  const { mostMicros, perLeadMicros, runCount, withoutAnswerMicros } = estimate;
+  const withoutAnswer = describeWithoutAnswer(withoutAnswerMicros);
   if (perLeadMicros === 0) {
     return (
       <PanelSection title="Cost">
@@ -125,7 +127,9 @@ function CostPart({ estimate }: { estimate: RunEstimate }) {
           {formatCredits(mostMicros, 'most')}
         </FactRow>
       </FactList>
-      <p className={classes['note']}>Most leads take less. You only use what the run needs.</p>
+      <p className={classes['note']}>
+        {withoutAnswer ?? 'Most leads take less. You only use what the run needs.'}
+      </p>
     </PanelSection>
   );
 }

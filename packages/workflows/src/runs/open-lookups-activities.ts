@@ -10,9 +10,10 @@ import {
 } from '@swift-wing/database';
 import type { SavedLookup } from '@swift-wing/database';
 import { isLookupEndpointId } from '@swift-wing/enrichment';
-import type { LookupEndpointId } from '@swift-wing/enrichment';
+import type { EnrichmentOutput, LookupEndpointId } from '@swift-wing/enrichment';
 import { hashLookupInput } from '@swift-wing/enrichment/treg';
 import type { FoundValue, TregOutcome } from '@swift-wing/enrichment/treg';
+import { isStoreField } from '@swift-wing/shared';
 import { concludeLookup } from './conclude-lookup.ts';
 import { keepAlive } from './keep-alive.ts';
 import type { LookupContext } from './lookup-context.ts';
@@ -25,14 +26,21 @@ import {
 } from './settle-outcome-activities.ts';
 import { settleRow } from './settle-row.ts';
 
-type RepeatableLookup = SavedLookup & { endpointId: LookupEndpointId };
+type RepeatableLookup = SavedLookup & {
+  endpointId: LookupEndpointId;
+  output: EnrichmentOutput;
+};
 
 const batchSize = 25;
 const longestWaitMs = 5000;
 
 function isRepeatable(lookup: SavedLookup): lookup is RepeatableLookup {
-  const { endpointId, inputHash, inputs } = lookup;
-  return isLookupEndpointId(endpointId) && hashLookupInput(endpointId, inputs) === inputHash;
+  const { endpointId, inputHash, inputs, output } = lookup;
+  return (
+    isLookupEndpointId(endpointId) &&
+    !isStoreField(output) &&
+    hashLookupInput(endpointId, inputs) === inputHash
+  );
 }
 
 async function inBatches<Item>(items: readonly Item[], work: (item: Item) => Promise<void>) {
@@ -59,11 +67,12 @@ function waitFor(milliseconds: number) {
 }
 
 function repeat({ source }: LookupContext, { workspaceId }: RunInput, lookup: RepeatableLookup) {
-  const { endpointId, inputs, lookupId, reservedMicros, costMicros } = lookup;
+  const { endpointId, inputs, lookupId, output, reservedMicros, costMicros } = lookup;
   return source.treg.lookUp({
     workspaceId,
     lookupId,
     endpointId,
+    output,
     inputs,
     maximumMicros: Math.max(reservedMicros, costMicros ?? 0),
   });
@@ -129,9 +138,9 @@ async function askAgain(
   lookup: RepeatableLookup,
 ): Promise<TregOutcome<FoundValue> | undefined> {
   const { database, now, source } = context;
-  const { endpointId, inputs, lookupId, tregCallId } = lookup;
+  const { endpointId, inputs, lookupId, output, tregCallId } = lookup;
   if (tregCallId !== null) {
-    return source.treg.recoverCall({ tregCallId, endpointId, inputs });
+    return source.treg.recoverCall({ tregCallId, endpointId, output, inputs });
   }
   const { tokenFingerprint } = source;
   const isAllowed = await recordRecoverySend(database, {

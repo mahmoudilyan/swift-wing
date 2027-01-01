@@ -5,6 +5,10 @@
   gap: var(--sw-space-s);
 }
 
+.root[data-align='end'] {
+  justify-content: flex-end;
+}
+
 .value {
   overflow: hidden;
   text-overflow: ellipsis;
