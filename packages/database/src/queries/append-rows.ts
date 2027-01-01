@@ -1,4 +1,4 @@
-import { leadKeys } from '@swift-wing/shared';
+import { leadKeys, unknownOrigin } from '@swift-wing/shared';
 import type { LeadKey } from '@swift-wing/shared';
 import { and, eq, gte, isNull, max, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
@@ -9,6 +9,8 @@ import type { ListColumn } from './list-columns.ts';
 import { readLeadValues } from './read-lead-values.ts';
 
 const batchSize = 5000;
+
+type RowOrigins = readonly (string | null)[];
 
 export async function listRowKeys(
   transaction: Transaction,
@@ -35,6 +37,19 @@ function toStoredValues(columns: readonly ListColumn[], cells: readonly string[]
     columns.flatMap(({ key }, index) => {
       const value = cells[index] ?? '';
       return value === '' ? [] : [[String(key), value]];
+    }),
+  );
+}
+
+function toStoredOrigins(
+  columns: readonly ListColumn[],
+  cells: readonly string[],
+  origins: RowOrigins,
+) {
+  return Object.fromEntries(
+    columns.flatMap(({ key }, index) => {
+      const origin = origins[index] ?? null;
+      return origin === null || (cells[index] ?? '') === '' ? [] : [[String(key), origin]];
     }),
   );
 }
@@ -78,10 +93,12 @@ export async function appendRows(
   {
     columns,
     rows,
+    origins,
     hasFoundContacts = false,
   }: {
     columns: readonly ListColumn[];
     rows: readonly (readonly string[])[];
+    origins: readonly RowOrigins[] | 'own';
     hasFoundContacts?: boolean;
   },
 ): Promise<string[]> {
@@ -99,6 +116,14 @@ export async function appendRows(
           sheetId,
           position: firstPosition + start + index,
           values: toStoredValues(columns, cells),
+          origins:
+            origins === 'own'
+              ? {}
+              : toStoredOrigins(
+                  columns,
+                  cells,
+                  origins[start + index] ?? columns.map(() => unknownOrigin),
+                ),
           hasFoundContacts,
         })),
       )

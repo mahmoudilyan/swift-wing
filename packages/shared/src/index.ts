@@ -17,6 +17,7 @@ export {
   readPageKey,
 } from './page-path.ts';
 export * from './decide-ad-lead.ts';
+export * from './detail-origins.ts';
 export { createReadiness } from './create-readiness.ts';
 export * from './health-paths.ts';
 export { parseEnvironment } from './parse-environment.ts';

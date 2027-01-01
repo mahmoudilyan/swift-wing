@@ -1,4 +1,5 @@
 import { leadKeyKinds } from '@swift-wing/shared';
+import type { DetailOrigins } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -6,6 +7,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -84,6 +86,7 @@ export const leads = pgTable(
     linkedinUrl: text(),
     workEmail: text(),
     phone: text(),
+    origins: jsonb().$type<DetailOrigins>().notNull().default({}),
     isEmailVerified: boolean().notNull().default(false),
     indexedAt: now(),
   },

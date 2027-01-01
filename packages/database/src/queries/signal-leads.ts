@@ -133,6 +133,7 @@ export async function addSignalLead(
   const [rowId] = await appendRows(transaction, sheetId, {
     columns,
     rows: [cells.map((field) => (field === undefined ? '' : (values[field] ?? '')))],
+    origins: 'own',
   });
   if (rowId !== undefined && !isHeld) {
     await recordEvents(transaction, [

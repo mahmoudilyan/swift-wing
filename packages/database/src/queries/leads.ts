@@ -13,7 +13,7 @@ import { isOneOf } from './id-lists.ts';
 import { listColumns, readFieldKeys } from './list-columns.ts';
 import type { FieldKeys } from './list-columns.ts';
 import { resolvePeople } from './people.ts';
-import { readLeadValues } from './read-lead-values.ts';
+import { readLeadOrigins, readLeadValues } from './read-lead-values.ts';
 import type { LeadTexts } from './read-lead-values.ts';
 
 type RowsRequest = { workspaceId: string; rowIds: readonly string[] };
@@ -42,7 +42,12 @@ function describeLead(lead: LeadTexts) {
 
 async function listIndexedRows(transaction: Transaction, { workspaceId, rowIds }: RowsRequest) {
   const rows = await transaction
-    .select({ id: sheetRows.id, sheetId: sheetRows.sheetId, values: sheetRows.values })
+    .select({
+      id: sheetRows.id,
+      sheetId: sheetRows.sheetId,
+      values: sheetRows.values,
+      origins: sheetRows.origins,
+    })
     .from(sheetRows)
     .innerJoin(sheets, eq(sheets.id, sheetRows.sheetId))
     .where(
@@ -57,9 +62,16 @@ async function listIndexedRows(transaction: Transaction, { workspaceId, rowIds }
   for (const sheetId of new Set(rows.map((row) => row.sheetId))) {
     keysBySheet.set(sheetId, readFieldKeys(await listColumns(transaction, sheetId)));
   }
-  return rows.map(({ id, sheetId, values }) => {
-    const lead = readLeadValues(values, keysBySheet.get(sheetId) ?? new Map());
-    return { rowId: id, sheetId, lead, keys: leadKeys(lead) };
+  return rows.map(({ id, sheetId, values, origins }) => {
+    const fieldKeys = keysBySheet.get(sheetId) ?? new Map();
+    const lead = readLeadValues(values, fieldKeys);
+    return {
+      rowId: id,
+      sheetId,
+      lead,
+      origins: readLeadOrigins(origins, lead, fieldKeys),
+      keys: leadKeys(lead),
+    };
   });
 }
 
@@ -83,7 +95,7 @@ async function saveRecords(transaction: Transaction, records: readonly LeadRecor
     "rowId" uuid, "sheetId" uuid, "workspaceId" uuid, "personId" uuid, "name" text,
     "company" text, "jobTitle" text, "companyDomain" text, "country" text, "industry" text,
     "companySize" integer, "linkedinUrl" text, "workEmail" text, "phone" text,
-    "isEmailVerified" boolean
+    "origins" jsonb, "isEmailVerified" boolean
   )`;
   await transaction
     .insert(leads)
@@ -104,6 +116,7 @@ async function saveRecords(transaction: Transaction, records: readonly LeadRecor
           linkedinUrl: sql`sent."linkedinUrl"`.as('linkedin_url'),
           workEmail: sql`sent."workEmail"`.as('work_email'),
           phone: sql`sent."phone"`.as('phone'),
+          origins: sql`sent."origins"`.as('origins'),
           isEmailVerified: sql`sent."isEmailVerified"`.as('is_email_verified'),
           indexedAt: sql`now()`.as('indexed_at'),
         })
@@ -123,6 +136,7 @@ async function saveRecords(transaction: Transaction, records: readonly LeadRecor
         linkedinUrl: sql`excluded.linkedin_url`,
         workEmail: sql`excluded.work_email`,
         phone: sql`excluded.phone`,
+        origins: sql`excluded.origins`,
         isEmailVerified: sql`excluded.is_email_verified`,
         indexedAt: sql`now()`,
       },
@@ -138,11 +152,11 @@ export async function indexRows(transaction: Transaction, request: RowsRequest):
   }
   const checkedEmails = await saveEmailChecks(transaction, { workspaceId, rowIds });
   const people = await resolvePeople(transaction, { workspaceId, keyedLeads: rows });
-  const records = rows.flatMap(({ rowId, sheetId, lead }) => {
+  const records = rows.flatMap(({ rowId, sheetId, lead, origins }) => {
     const personId = people.get(rowId);
     return personId === undefined
       ? []
-      : [{ rowId, sheetId, workspaceId, personId, ...describeLead(lead) }];
+      : [{ rowId, sheetId, workspaceId, personId, origins, ...describeLead(lead) }];
   });
   const verified = await listVerifiedEmails(transaction, {
     workspaceId,

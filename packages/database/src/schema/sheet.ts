@@ -86,6 +86,7 @@ export const sheetRows = pgTable(
       .default(sql`uuidv7()`),
     position: bigint({ mode: 'number' }).notNull(),
     values: jsonb().$type<Record<string, string>>().notNull().default({}),
+    origins: jsonb().$type<Record<string, string>>().notNull().default({}),
     hasFoundContacts: boolean().notNull().default(false),
     createdAt: now(),
     updatedAt: now(),

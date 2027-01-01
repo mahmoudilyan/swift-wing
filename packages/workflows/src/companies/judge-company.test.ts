@@ -1,6 +1,12 @@
 import type { PendingCompany } from '@swift-wing/database';
 import type { SourceCompany } from '@swift-wing/enrichment';
-import type { CompanyQuery, SiteCheck, SiteWait, TechnologySlug } from '@swift-wing/shared';
+import type {
+  CheckedCompany,
+  CompanyQuery,
+  SiteCheck,
+  SiteWait,
+  TechnologySlug,
+} from '@swift-wing/shared';
 import { expect, test, vi } from 'vitest';
 import { checkCompanies } from './check-companies.ts';
 import { judgeCompany } from './judge-company.ts';
@@ -92,7 +98,41 @@ test('describes a store the way it is saved', () => {
     checkedOn: '2026-12-15',
     whatsapp: '+966500000102',
     instagram: 'https://www.instagram.com/rose.example',
+    origins: { country: 'store_catalog', email: 'store_catalog', phone: 'store_website' },
   });
+});
+
+const email = 'hello@rose.example';
+const phone = '+966500000101';
+test.each<[string, Example, Partial<CheckedCompany['origins']>]>([
+  ['no details', {}, { country: null, email: null, phone: null }],
+  ['an email of the website', { check: { emails: [email] } }, { email: 'store_website' }],
+  ['an email of the catalog', { source: { emails: [email] } }, { email: 'store_catalog' }],
+  [
+    'the email of its domain before another one of the website',
+    { source: { emails: [email] }, check: { emails: ['rose@other.example'] } },
+    { email: 'store_catalog' },
+  ],
+  [
+    'the same email in both places',
+    { source: { emails: [email] }, check: { emails: [email] } },
+    { email: 'store_website' },
+  ],
+  [
+    'a phone of the website',
+    { check: { phones: [phone] } },
+    { phone: 'store_website', country: 'store_website' },
+  ],
+  [
+    'a phone of the catalog',
+    { source: { phones: [phone] }, check: { whatsapp: '+966500000102' } },
+    { phone: 'store_catalog', country: 'store_catalog' },
+  ],
+  ['only a WhatsApp number', { check: { whatsapp: phone } }, { phone: 'store_website' }],
+  ['a country of the catalog', { source: { country: 'SA' } }, { country: 'store_catalog' }],
+  ['a hint on the page', { check: { countryHint: 'SA' } }, { country: 'store_website' }],
+])('says where a detail of a store is from: %s', (_place, example, origins) => {
+  expect(readUsable(example).origins).toMatchObject(origins);
 });
 
 test.each<[string, Example, string | null]>([

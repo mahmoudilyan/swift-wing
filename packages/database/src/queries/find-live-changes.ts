@@ -1,4 +1,4 @@
-import { maximumListLeads } from '@swift-wing/shared';
+import { maximumListLeads, originFields } from '@swift-wing/shared';
 import type { LeadField, RuleGroup } from '@swift-wing/shared';
 import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
@@ -30,6 +30,18 @@ function buildValues(fieldKeys: FieldKeys) {
   const pairs = [...fieldKeys].map(
     ([field, key]) => sql`${String(key)}::text, ${fieldValues[field]}`,
   );
+  return sql<
+    Record<string, string>
+  >`jsonb_strip_nulls(jsonb_build_object(${sql.join(pairs, sql`, `)}))`;
+}
+
+function buildOrigins(fieldKeys: FieldKeys) {
+  const pairs = originFields.flatMap((field) => {
+    const key = fieldKeys.get(field);
+    return key === undefined
+      ? []
+      : [sql`${String(key)}::text, ${leads.origins} ->> ${field}::text`];
+  });
   return sql<
     Record<string, string>
   >`jsonb_strip_nulls(jsonb_build_object(${sql.join(pairs, sql`, `)}))`;
@@ -69,6 +81,7 @@ function selectWanted(
       sourceRowId: sql<string>`${chosen.rowId}`.as('wanted_row_id'),
       leadId: sheetRows.leadId,
       values: buildValues(fieldKeys).as('wanted_values'),
+      origins: buildOrigins(fieldKeys).as('wanted_origins'),
     })
     .from(chosen)
     .innerJoin(leads, eq(leads.rowId, chosen.rowId))
@@ -103,6 +116,7 @@ export async function findLiveChanges(database: Reader, list: LiveList, fieldKey
       sourceRowId: sql<string | null>`${wanted.sourceRowId}`,
       leadId: sql<string | null>`${wanted.leadId}`,
       values: sql<Record<string, string> | null>`${wanted.values}`,
+      origins: sql<Record<string, string> | null>`${wanted.origins}`,
     })
     .from(wanted)
     .fullJoin(members, eq(members.personId, wanted.personId))
@@ -113,15 +127,16 @@ export async function findLiveChanges(database: Reader, list: LiveList, fieldKey
         isNull(wanted.personId),
         sql`${members.sourceRowId} is distinct from ${wanted.sourceRowId}`,
         sql`${rows.values} is distinct from ${wanted.values}`,
+        sql`${rows.origins} is distinct from ${wanted.origins}`,
       ),
     )
     .orderBy(asc(wanted.sourceRowId));
-  return changes.map(({ memberRowId, personId, sourceRowId, leadId, values }) => ({
+  return changes.map(({ memberRowId, personId, sourceRowId, leadId, values, origins }) => ({
     memberRowId,
     lead:
       personId === null || sourceRowId === null || leadId === null || values === null
         ? null
-        : { personId, sourceRowId, leadId, values },
+        : { personId, sourceRowId, leadId, values, origins: origins ?? {} },
   }));
 }
 

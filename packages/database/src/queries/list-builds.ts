@@ -1,4 +1,9 @@
-import { createLeadKeyIndex, maximumListLeads, readLeadField } from '@swift-wing/shared';
+import {
+  createLeadKeyIndex,
+  maximumListLeads,
+  peopleSearchOrigin,
+  readLeadField,
+} from '@swift-wing/shared';
 import type { FoundPerson, LeadField } from '@swift-wing/shared';
 import { asc, eq, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
@@ -146,7 +151,11 @@ async function addPeople(
   const rows = chosen.map((person) =>
     columns.map(({ field }) => readCell(person, readLeadField(field), country)),
   );
-  const rowIds = await appendRows(transaction, sheetId, { columns, rows });
+  const found = columns.map(({ field }) =>
+    field === 'name' || field === 'country' ? peopleSearchOrigin : null,
+  );
+  const origins = rows.map(() => found);
+  const rowIds = await appendRows(transaction, sheetId, { columns, rows, origins });
   await indexRows(transaction, { workspaceId, rowIds });
   await recordEvents(transaction, [{ kind: 'lead_joined_list', workspaceId, sheetId, rowIds }]);
   await refreshSheetStats(transaction, { sheetId });

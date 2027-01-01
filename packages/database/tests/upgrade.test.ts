@@ -1,50 +1,18 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createEmptyDatabase } from '@swift-wing/database-testing';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Client } from 'pg';
 import { expect, onTestFinished, test } from 'vitest';
-import { z } from 'zod';
 import { createDatabase, indexLeadChanges, migrateDatabase } from '../src/index.ts';
+import { createReleasedServer, journal, migrationsFolder } from './released-server.ts';
 
 const releasedCount = 3;
 const nameOldColumns = '0009_name-old-columns';
-const migrationsFolder = join(import.meta.dirname, '../migrations');
-const journalSchema = z.looseObject({
-  entries: z.array(z.looseObject({ tag: z.string(), when: z.number() })),
-});
-const journal = journalSchema.parse(
-  JSON.parse(await readFile(join(migrationsFolder, 'meta/_journal.json'), 'utf8')),
-);
 
 const beforeSignals = 10;
 const beforeCompanySources = 17;
 const beforeSignalCredits = 18;
 const beforeCreditSize = 19;
-
-async function createReleasedServer(count = releasedCount) {
-  const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
-  const client = new Client({ connectionString });
-  await client.connect();
-  onTestFinished(() => client.end());
-  await migrateToRelease(client, count);
-  return { client, connectionString };
-}
-
-async function migrateToRelease(client: Client, count: number) {
-  const folder = await mkdtemp(join(tmpdir(), 'released-migrations-'));
-  try {
-    await cp(migrationsFolder, folder, { recursive: true });
-    const entries = journal.entries.slice(0, count);
-    await writeFile(join(folder, 'meta/_journal.json'), JSON.stringify({ ...journal, entries }));
-    await migrate(drizzle({ client }), { migrationsFolder: folder });
-  } finally {
-    await rm(folder, { recursive: true });
-  }
-}
 
 test('gives every migration a later time than the one before, or servers would skip it', () => {
   const times = journal.entries.map(({ when }) => when);
@@ -53,7 +21,7 @@ test('gives every migration a later time than the one before, or servers would s
 });
 
 test('keeps the data of a server that has lists, imports, runs and usage', async () => {
-  const { client, connectionString } = await createReleasedServer();
+  const { client, connectionString } = await createReleasedServer(releasedCount);
   await client.query(`
     with workspace as (
       insert into workspaces (name, monthly_allowance_micros) values ('Mine', 7000000) returning id
@@ -123,7 +91,7 @@ test('keeps the data of a server that has lists, imports, runs and usage', async
 });
 
 test('recognises the people of lists imported before columns had a meaning', async () => {
-  const { client, connectionString } = await createReleasedServer();
+  const { client, connectionString } = await createReleasedServer(releasedCount);
   await client.query(`
     with workspace as (
       insert into workspaces (name) values ('Mine') returning id
@@ -165,7 +133,7 @@ test('recognises the people of lists imported before columns had a meaning', asy
 });
 
 test('leaves the columns alone whose meaning a person chose', async () => {
-  const { client, connectionString } = await createReleasedServer();
+  const { client, connectionString } = await createReleasedServer(releasedCount);
   await migrateDatabase(connectionString);
   await client.query(`
     with workspace as (

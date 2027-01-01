@@ -53,17 +53,24 @@ async function updateMembers(transaction: Transaction, kept: readonly Kept[]) {
   for (const { items } of splitIntoBatches(kept, batchSize)) {
     const rowIds = items.map(({ rowId }) => rowId);
     const values = items.map(({ lead }) => JSON.stringify(lead.values));
+    const origins = items.map(({ lead }) => JSON.stringify(lead.origins));
     const sourceRowIds = items.map(({ lead }) => lead.sourceRowId);
     await transaction
       .update(sheetRows)
-      .set({ values: sql`changed.new_values`, updatedAt: sql`clock_timestamp()` })
+      .set({
+        values: sql`changed.new_values`,
+        origins: sql`changed.new_origins`,
+        updatedAt: sql`clock_timestamp()`,
+      })
       .from(
-        sql`unnest(${sql.param(rowIds)}::uuid[], ${sql.param(values)}::jsonb[]) as changed(row_id, new_values)`,
+        sql`unnest(${sql.param(rowIds)}::uuid[], ${sql.param(values)}::jsonb[], ${sql.param(origins)}::jsonb[])
+          as changed(row_id, new_values, new_origins)`,
       )
       .where(
         and(
           eq(sheetRows.id, sql`changed.row_id`),
-          sql`${sheetRows.values} is distinct from changed.new_values`,
+          sql`(${sheetRows.values}, ${sheetRows.origins})
+            is distinct from (changed.new_values, changed.new_origins)`,
         ),
       );
     await transaction
@@ -123,10 +130,11 @@ async function addMembers(
     const added = await transaction
       .insert(sheetRows)
       .values(
-        items.map(({ values }, index) => ({
+        items.map(({ origins, values }, index) => ({
           sheetId,
           position: firstPosition + start + index,
           values,
+          origins,
           ...leadIds[start + index],
         })),
       )

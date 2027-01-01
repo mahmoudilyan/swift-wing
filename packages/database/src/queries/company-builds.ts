@@ -7,6 +7,7 @@ import {
   leadKeys,
   maximumListLeads,
   notConfirmed,
+  unknownOrigin,
 } from '@swift-wing/shared';
 import type { CheckedCompany, CompanyTextColumn, LeadField } from '@swift-wing/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -137,6 +138,11 @@ const fieldReaders: Partial<Record<LeadField, (company: CheckedCompany) => strin
   work_email: ({ email }) => email,
   phone: ({ phone }) => phone,
 };
+const originReaders: Partial<Record<LeadField, (company: CheckedCompany) => string | null>> = {
+  country: ({ origins }) => origins.country ?? unknownOrigin,
+  work_email: ({ origins }) => origins.email ?? unknownOrigin,
+  phone: ({ origins }) => origins.phone ?? unknownOrigin,
+};
 const textReaders: Record<CompanyTextColumn, (company: CheckedCompany) => string | null> = {
   Uses: ({ technologies }) => technologies.join(', '),
   Checked: ({ checkedOn }) => checkedOn ?? notConfirmed,
@@ -154,6 +160,10 @@ function createCellReader(columns: readonly ListColumn[]) {
   };
 }
 
+function readCellOrigin(company: CheckedCompany, { field }: ListColumn) {
+  return field === null || isOwnField(field) ? null : (originReaders[field]?.(company) ?? null);
+}
+
 async function addRows(
   transaction: Transaction,
   { workspaceId, sheetId }: Build,
@@ -165,7 +175,13 @@ async function addRows(
   const columns = await listColumns(transaction, sheetId);
   const readCell = createCellReader(columns);
   const rows = companies.map((company) => columns.map((column) => readCell(company, column)));
-  const rowIds = await appendRows(transaction, sheetId, { columns, rows, hasFoundContacts: true });
+  const origins = companies.map((company) =>
+    columns.map((column) => readCellOrigin(company, column)),
+  );
+  const rowIds = await appendRows(transaction, sheetId, {
+    ...{ columns, rows, origins },
+    hasFoundContacts: true,
+  });
   await indexRows(transaction, { workspaceId, rowIds });
   await recordEvents(transaction, [{ kind: 'lead_joined_list', workspaceId, sheetId, rowIds }]);
   await refreshSheetStats(transaction, { sheetId });

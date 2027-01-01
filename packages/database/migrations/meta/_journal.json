@@ -169,6 +169,13 @@
       "when": 1798788816263,
       "tag": "0023_tool-companies",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798831259746,
+      "tag": "0024_detail-origins",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ import {
   notInArray,
   sql,
 } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import {
   attemptOutcome,
@@ -175,20 +176,34 @@ async function lockRow(transaction: Transaction, rowId: string) {
     .for('no key update');
 }
 
+function foldCell(text: SQL) {
+  return sql`lower(regexp_replace(${text}, '\\s+', '', 'g'))`;
+}
+
 async function writeValue(
   transaction: Transaction,
   rowId: string,
-  { key, value }: { key: number; value: string | null },
+  { key, value, origin }: { key: number; value: string | null; origin: string | null },
 ) {
   const name = sql`${String(key)}::text`;
+  const isSameText = sql`${foldCell(sql`${sheetRows.values} ->> ${name}`)} = ${foldCell(sql`${value}::text`)}`;
+  const origins =
+    origin === null
+      ? sql`case when ${isSameText} then ${sheetRows.origins} else ${sheetRows.origins} - ${name} end`
+      : sql`${sheetRows.origins} || jsonb_build_object(${name}, ${origin}::text)`;
   const values =
     value === null
       ? sql`${sheetRows.values} - ${name}`
       : sql`${sheetRows.values} || jsonb_build_object(${name}, ${value}::text)`;
   await transaction
     .update(sheetRows)
-    .set({ values, updatedAt: sql`clock_timestamp()` })
-    .where(and(eq(sheetRows.id, rowId), sql`${sheetRows.values} is distinct from ${values}`));
+    .set({ values, origins, updatedAt: sql`clock_timestamp()` })
+    .where(
+      and(
+        eq(sheetRows.id, rowId),
+        sql`(${sheetRows.values}, ${sheetRows.origins}) is distinct from (${values}, ${origins})`,
+      ),
+    );
 }
 
 async function findHeldCell(transaction: Transaction, { workspaceId, runId, rowId }: CellKey) {
@@ -285,7 +300,8 @@ export function saveCellResult(
       return 'kept_edit';
     }
     if (result.status === 'found') {
-      await writeValue(transaction, rowId, { key: cell.column.key, value: result.value });
+      const { endpointId: origin, value } = result;
+      await writeValue(transaction, rowId, { key: cell.column.key, value, origin });
     }
     await updateEnrichedCell(transaction, request, {
       sheetId: cell.sheetId,
@@ -344,7 +360,7 @@ export function editCell(database: Database, edit: CellEdit): Promise<boolean> {
     if (column === undefined) {
       return false;
     }
-    await writeValue(transaction, edit.rowId, { key: column.key, value: edit.value });
+    await writeValue(transaction, edit.rowId, { key: column.key, value: edit.value, origin: null });
     if (column.kind === 'waterfall') {
       await markEdited(transaction, edit, column.sheetId);
     }

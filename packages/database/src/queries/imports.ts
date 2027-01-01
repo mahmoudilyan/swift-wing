@@ -211,6 +211,7 @@ async function saveLeads(
   const rowIds = await appendRows(transaction, listId, {
     columns,
     rows: accepted.map(({ cells }) => cells),
+    origins: 'own',
   });
   await recordEvents(transaction, [
     { kind: 'lead_joined_list', workspaceId, sheetId: listId, rowIds },
