@@ -1,3 +1,4 @@
+export * from './ad-country-rules.ts';
 export * from './audience-contract.ts';
 export * from './audience-words.ts';
 export { findCompanyDomain, findCompanyOfEmail } from './company-of-email.ts';
@@ -15,6 +16,7 @@ export {
   isPrivatePage,
   readPageKey,
 } from './page-path.ts';
+export * from './decide-ad-lead.ts';
 export { createReadiness } from './create-readiness.ts';
 export * from './health-paths.ts';
 export { parseEnvironment } from './parse-environment.ts';

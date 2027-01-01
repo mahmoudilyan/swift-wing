@@ -121,6 +121,39 @@ test('finds the code of a country in any spelling', () => {
   expect(findCountryCode('Narnia')).toBeUndefined();
 });
 
+test.each([
+  ['SA', ['KSA', 'ksa', 'K.S.A.', 'Kingdom of Saudi Arabia', 'السعودية', 'السعوديه']],
+  ['SA', ['المملكة العربية السعودية', 'Saudi']],
+  ['AE', ['UAE', 'U.A.E.', 'الإمارات', 'الامارات', 'الإمارات العربية المتحدة']],
+  ['BH', ['البحرين']],
+  ['DZ', ['الجزائر']],
+  ['EG', ['مصر', 'جمهورية مصر العربية', 'Arab Republic of Egypt']],
+  ['IQ', ['العراق']],
+  ['JO', ['الأردن', 'الاردن']],
+  ['KW', ['الكويت']],
+  ['LB', ['لبنان']],
+  ['LY', ['ليبيا']],
+  ['MA', ['المغرب']],
+  ['OM', ['سلطنة عمان', 'سلطنة عُمان', 'عُمان', 'عمان']],
+  ['PS', ['فلسطين']],
+  ['QA', ['قطر', 'دولة قطر']],
+  ['SD', ['السودان']],
+  ['SY', ['سوريا']],
+  ['TN', ['تونس']],
+  ['YE', ['اليمن']],
+  ['US', ['United States (US)']],
+  ['GB', ['United Kingdom (UK)']],
+])('knows the country %s by its other names', (code, names) => {
+  expect(names.map(findCountryCode)).toEqual(names.map(() => code));
+});
+
+test.each(['America', 'Texas', 'US / Saudi Arabia', 'United States Minor'])(
+  'does not take %j for the United States',
+  (value) => {
+    expect(findCountryCode(value)).toBeUndefined();
+  },
+);
+
 test('lists every country once, and reads each spelling back', () => {
   expect(countries).toHaveLength(249);
   for (const { code, alpha3, name } of countries) {
