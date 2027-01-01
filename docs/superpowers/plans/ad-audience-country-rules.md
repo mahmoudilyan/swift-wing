@@ -30,7 +30,7 @@ The code raised questions the design leaves open. Approving the plan approves th
 - kebab-case names, no comments, complexity of at most 10, files of at most 600 lines, no type assertions except `as const`, no skipped tests, `type` instead of `interface`.
 - Tests first. Database tests run against a real Postgres. No test calls a real ad account.
 - SQL only in `packages/database`. A new Postgres enum value is not used in the migration that adds it.
-- Migrations are made with `pnpm --filter @swift-wing/database run generate`. Take the next free number when you build. The last one on `main` was `0023`. Add and drop columns of one table in two runs, because one run asks a question that needs a terminal.
+- Migrations are made with `pnpm --filter @swift-wing/database run generate`. Take the next free number when you build. The last one on `main` was `0024`. Add and drop columns of one table in two runs, because one run asks a question that needs a terminal.
 - No name, email or phone in Temporal history, heartbeats or results of activities.
 - A new table is filled in `packages/database/tests/purge-workspace.test.ts`. A new or changed route is in `apps/api/tests/route-cases.ts`.
 - treg is never named to customers.

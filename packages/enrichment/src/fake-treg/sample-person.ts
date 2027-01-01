@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { foldCompany, foldText, readDomain, readLinkedinSlug } from '@swift-wing/shared';
+import { z } from 'zod';
 import {
   buildAddress,
   readSamplePhone,
@@ -40,10 +41,24 @@ export function readParameter(parameters: Parameters, ...names: string[]) {
   return names.map((name) => parameters[name]).find((value) => typeof value === 'string');
 }
 
+const domainParameters = ['domain', 'company_url', 'query', 'keyword', 'company', 'website', 'key'];
+const nestedSchema = z.union([
+  z
+    .object({ company_url: z.object({ include: z.tuple([z.string()]) }) })
+    .transform(({ company_url }) => company_url.include[0]),
+  z
+    .object({ where: z.object({ company: z.object({ domain: z.string() }) }) })
+    .transform(({ where }) => where.company.domain),
+]);
+
+function readNestedDomain(parameters: Parameters) {
+  return nestedSchema.safeParse(parameters).data ?? '';
+}
+
 export function readAskedDomain(parameters: Parameters) {
   const email = readParameter(parameters, 'email');
   return email === undefined
-    ? readDomain(readParameter(parameters, 'domain', 'company_url', 'query', 'keyword') ?? '')
+    ? readDomain(readParameter(parameters, ...domainParameters) ?? readNestedDomain(parameters))
     : email.split('@').at(-1)?.toLowerCase();
 }
 
@@ -113,15 +128,17 @@ function invent(
 }
 
 export function findSamplePerson(parameters: Parameters): FoundSample {
-  const slug = readLinkedinSlug(
-    readParameter(
-      parameters,
-      'linkedin',
-      'linkedin_url',
-      'person_linkedin_url',
-      'linkedinStandardProfileURL',
-    ) ?? '',
-  );
+  const slug =
+    readParameter(parameters, 'linkedin_public_identifier') ??
+    readLinkedinSlug(
+      readParameter(
+        parameters,
+        'linkedin',
+        'linkedin_url',
+        'person_linkedin_url',
+        'linkedinStandardProfileURL',
+      ) ?? '',
+    );
   const name = readName(parameters, slug);
   const domain = readAskedDomain(parameters);
   const company = readParameter(parameters, 'organization_name');

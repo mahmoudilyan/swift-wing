@@ -242,7 +242,7 @@ export const attempts = pgTable(
     index().on(t.lookupId),
     check(
       'attempts_lookup',
-      sql`coalesce(${t.outcome} in ('missing_input', 'over_row_limit'), false) = (${t.lookupId} is null)`,
+      sql`coalesce(${t.outcome} = 'opted_out', false) or coalesce(${t.outcome} in ('missing_input', 'over_row_limit'), false) = (${t.lookupId} is null)`,
     ),
   ],
 );

@@ -4,7 +4,7 @@ import { createDatabase, indexLeadChanges, migrateDatabase } from '../src/index.
 import { createReleasedServer } from './released-server.ts';
 import { takeFirst } from './take-first.ts';
 
-const beforeAgreement = 25;
+const beforeAgreement = 26;
 const idSchema = z.array(z.object({ id: z.string() }));
 const permissionSchema = z.array(z.object({ kind: z.string(), answers: z.array(z.string()) }));
 const columnSchema = z.array(z.object({ name: z.string() }));

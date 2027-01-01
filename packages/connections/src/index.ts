@@ -104,6 +104,8 @@ export { createCareersReader } from './website/create-careers-reader.ts';
 export { findJobs } from './website/find-jobs.ts';
 export { createSiteCheck } from './website/create-site-check.ts';
 export type { SiteCheckOptions } from './website/create-site-check.ts';
+export { createToolSources } from './website/tool-sources.ts';
+export type { DomainRecords, ToolSources } from './website/tool-sources.ts';
 export {
   isPlatformDomain,
   readCompanyEmail,

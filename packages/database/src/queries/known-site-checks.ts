@@ -3,7 +3,7 @@ import { and, eq, gt, isNotNull, ne, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { siteChecks } from '../schema/index.ts';
 
-const currentReading = 3;
+const currentReading = 4;
 const hourMs = 60 * 60 * 1000;
 const readLastsMs = 7 * 24 * hourMs;
 const blockedLastsMs = 24 * hourMs;
@@ -39,6 +39,7 @@ export async function findKnownSiteCheck(
     ...{ commercialRegistration, productCount, snapchat, tiktok },
     technologies: found.technologies ?? [],
     missingTechnologies: found.missingTechnologies ?? [],
+    tools: found.tools ?? [],
   };
 }
 
@@ -54,6 +55,7 @@ export async function keepSiteCheck(
     ...{ emails: [...check.emails], phones: [...check.phones] },
     technologies: [...check.technologies],
     missingTechnologies: [...(check.missingTechnologies ?? [])],
+    tools: [...(check.tools ?? [])],
   };
   await database
     .insert(siteChecks)

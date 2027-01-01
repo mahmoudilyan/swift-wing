@@ -4,7 +4,7 @@ import { createDatabase, indexLeadChanges, migrateDatabase } from '../src/index.
 import { createReleasedServer } from './released-server.ts';
 import { takeFirst } from './take-first.ts';
 
-const beforeOrigins = 24;
+const beforeOrigins = 25;
 const fields = ['name', 'country', 'work_email', 'phone', null] as const;
 const allOf = (origin: string) =>
   Object.fromEntries(fields.flatMap((field) => (field === null ? [] : [[field, origin]])));

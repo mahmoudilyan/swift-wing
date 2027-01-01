@@ -147,8 +147,13 @@ export function completeInputs(
     readers: ReadonlyMap<string, readonly string[]>;
   },
 ): ColumnInput[] {
+  const nameColumnId = chosen.find(({ name }) => name === 'name')?.columnId;
+  const isFounder = columns.some(
+    ({ field, id }) => id === nameColumnId && field === 'founder_name',
+  );
   const added = (addedInputs[output] ?? []).flatMap(({ field, name }) => {
-    const column = columns.find((candidate) => candidate.field === field);
+    const wanted = isFounder && field === 'linkedin_url' ? 'founder_linkedin' : field;
+    const column = columns.find((candidate) => candidate.field === wanted);
     return column === undefined || dependsOn(readers, column.id, columnId)
       ? []
       : [{ name, columnId: column.id }];
@@ -287,6 +292,9 @@ async function convertColumn(
 export function listNeededInputs(output: ColumnOutput): readonly InputChoice[] {
   if (isAboutWebsite(output)) {
     return ['domain'];
+  }
+  if (output === 'personal_email') {
+    return ['linkedin_url'];
   }
   return output === 'company_domain' ? ['company'] : ['name', 'company'];
 }

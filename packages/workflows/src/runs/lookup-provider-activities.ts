@@ -1,6 +1,8 @@
 import {
+  doNotContactReason,
   findLookup,
   findLookupInput,
+  isRunLeadDoNotContact,
   recordSend,
   releaseLookup,
   reserveLookup,
@@ -33,6 +35,22 @@ async function passOver(
   return leftCount === 0 ? { kind: 'blocked', reason: 'service_unavailable' } : { kind: 'next' };
 }
 
+async function holdBackPerson(
+  database: LookupContext['database'],
+  step: StepInput,
+): Promise<StepResult | undefined> {
+  const { rowId, runId, workspaceId } = step;
+  if (!(await isRunLeadDoNotContact(database, { workspaceId, runId, rowId }))) {
+    return undefined;
+  }
+  await saveAttemptOutcome(database, {
+    ...step,
+    outcome: 'opted_out',
+    reason: doNotContactReason,
+  });
+  return { kind: 'ended' };
+}
+
 async function refuseStep(
   { database }: LookupContext,
   step: StepInput,
@@ -48,7 +66,7 @@ async function refuseStep(
     await saveAttemptOutcome(database, { ...step, outcome: 'over_row_limit' });
     return { kind: 'next' };
   }
-  return undefined;
+  return output === 'personal_email' ? holdBackPerson(database, step) : undefined;
 }
 
 async function checkNewStep(

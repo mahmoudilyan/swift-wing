@@ -1,6 +1,6 @@
 {
-  "id": "1e69bc9c-b57f-4ba2-9acf-b98443ed4876",
-  "prevId": "15b07d34-525f-4317-85a9-c51e5f9459d7",
+  "id": "b4f998db-6597-4f3d-a265-d529ab27cd1b",
+  "prevId": "066c4e47-806e-4324-8767-420502a7eb56",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -281,13 +281,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "answers": {
-          "name": "answers",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
         },
         "platforms": {
           "name": "platforms",
@@ -5569,18 +5562,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "agreed_to_ads_on": {
-          "name": "agreed_to_ads_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ads_agreement": {
-          "name": "ads_agreement",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "origins": {
           "name": "origins",
           "type": "jsonb",
@@ -6794,7 +6775,7 @@
       "checkConstraints": {
         "attempts_lookup": {
           "name": "attempts_lookup",
-          "value": "coalesce(\"attempts\".\"outcome\" in ('missing_input', 'over_row_limit'), false) = (\"attempts\".\"lookup_id\" is null)"
+          "value": "coalesce(\"attempts\".\"outcome\" = 'opted_out', false) or coalesce(\"attempts\".\"outcome\" in ('missing_input', 'over_row_limit'), false) = (\"attempts\".\"lookup_id\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -8142,12 +8123,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "deleted_agreement_on": {
-          "name": "deleted_agreement_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -9790,6 +9765,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "tools": {
+          "name": "tools",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
         "round": {
           "name": "round",
           "type": "uuid",
@@ -11380,97 +11361,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.company_countries": {
-      "name": "company_countries",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "countries": {
-          "name": "countries",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "given_by": {
-          "name": "given_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "given_by_name": {
-          "name": "given_by_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "given_at": {
-          "name": "given_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "company_countries_workspace_id_given_at_index": {
-          "name": "company_countries_workspace_id_given_at_index",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "given_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "company_countries_workspace_id_workspaces_id_fk": {
-          "name": "company_countries_workspace_id_workspaces_id_fk",
-          "tableFrom": "company_countries",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "company_countries_some": {
-          "name": "company_countries_some",
-          "value": "cardinality(\"company_countries\".\"countries\") > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.workspace_usage": {
       "name": "workspace_usage",
       "schema": "",
@@ -11582,7 +11472,7 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": false,
-          "default": 25000
+          "default": 100000
         },
         "created_at": {
           "name": "created_at",
@@ -11668,9 +11558,7 @@
       "schema": "public",
       "values": [
         "ads_use",
-        "google_first_party",
-        "agreement",
-        "us_notice"
+        "google_first_party"
       ]
     },
     "public.audience_sync_failure": {
@@ -12048,8 +11936,6 @@
         "linkedin_url",
         "work_email",
         "phone",
-        "agreed_to_ads_on",
-        "ads_agreement",
         "whatsapp",
         "instagram",
         "tiktok",
@@ -12060,7 +11946,12 @@
         "instagram_followers",
         "tiktok_followers",
         "google_rating",
-        "meta_ads"
+        "meta_ads",
+        "monthly_visits",
+        "team_tools",
+        "founder_name",
+        "founder_linkedin",
+        "personal_email"
       ]
     },
     "public.list_source": {
@@ -12184,6 +12075,7 @@
         "phone_number",
         "company_domain",
         "job_title",
+        "personal_email",
         "whatsapp",
         "instagram",
         "tiktok",
@@ -12193,10 +12085,14 @@
         "product_count",
         "industry",
         "company_size",
+        "founder_name",
+        "founder_linkedin",
         "instagram_followers",
         "tiktok_followers",
         "google_rating",
-        "meta_ads"
+        "meta_ads",
+        "monthly_visits",
+        "team_tools"
       ]
     }
   },

@@ -266,6 +266,7 @@ test('shows what a lead was looked up with, how long it took and what it cost', 
         columnId: list.columnId,
         value: 'ada@example.com',
         verification: 'verified',
+        source: 'Crawl4AI',
         note: null,
         lastFailed: false,
         inputs: [

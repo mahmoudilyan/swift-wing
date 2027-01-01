@@ -9,6 +9,7 @@ import {
   technologySchema,
   technologySlugs,
 } from './technology-catalog.ts';
+import { findToolName, toolSlugs } from './tool-catalog.ts';
 
 const codes = new Set(countries.map(({ code }) => code));
 
@@ -38,4 +39,9 @@ test('the Gulf is a part of MENA, and all of it exists', () => {
   expect(menaCountries).toHaveLength(18);
   expect(gulfCountries.filter((code) => !menaCountries.includes(code))).toEqual([]);
   expect(menaCountries.filter((code) => !codes.has(code))).toEqual([]);
+});
+
+test('no tool has the name of a technology, so that a website never lists one twice', () => {
+  const names = new Set(technologySlugs.map(findTechnologyName));
+  expect(toolSlugs.map(findToolName).filter((name) => names.has(name))).toEqual([]);
 });

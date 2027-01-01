@@ -6,7 +6,7 @@ const { ask, directory, fake } = await startBillingServer();
 const admin = { organizationId: 'org_settings' };
 const member = { ...admin, role: 'member', userId: 'user_member' } as const;
 const url = '/workspace/settings';
-const workspace = { name: 'Kestrel Robotics', runLimitMicros: 500_000, leadLimitMicros: 25_000 };
+const workspace = { name: 'Kestrel Robotics', runLimitMicros: 500_000, leadLimitMicros: 100_000 };
 const emails = {
   runFinished: false,
   runPaused: true,

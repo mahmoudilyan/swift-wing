@@ -233,7 +233,7 @@ test('reads one step with the inputs, the price and what the row has cost', asyn
     output: 'work_email',
     endpointId: 'trykitt.people.email.find',
     priceMicros: 5000,
-    rowLimitMicros: 25_000,
+    rowLimitMicros: 100_000,
     spentMicros: 0,
     isDeleted: false,
     isSkipped: false,

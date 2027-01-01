@@ -10,7 +10,7 @@ export const workspaces = pgTable(
     name: text().notNull(),
     monthlyAllowanceMicros: micros(),
     defaultRunLimitMicros: micros().notNull().default(500_000),
-    defaultLeadLimitMicros: micros().default(25_000),
+    defaultLeadLimitMicros: micros().default(100_000),
     createdAt: now(),
     deletedAt: instant(),
     purgeStartedAt: instant(),

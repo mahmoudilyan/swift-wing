@@ -18,3 +18,4 @@ export * from './search-values.ts';
 export * from './tool-query.ts';
 export { enrichmentInputs, isSamePerson } from './usable-inputs.ts';
 export type { EnrichmentInput, EnrichmentInputs } from './usable-inputs.ts';
+export { nameSource } from './name-source.ts';

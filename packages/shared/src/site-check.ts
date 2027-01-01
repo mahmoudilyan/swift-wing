@@ -1,4 +1,5 @@
 import type { TechnologySlug } from './technology-catalog.ts';
+import type { ToolSlug } from './tool-catalog.ts';
 
 export const websiteStates = ['live', 'gone', 'blocked'] as const;
 export type WebsiteState = (typeof websiteStates)[number];
@@ -7,6 +8,7 @@ export type SiteCheck = {
   state: WebsiteState;
   technologies: readonly TechnologySlug[];
   missingTechnologies?: readonly TechnologySlug[];
+  tools?: readonly ToolSlug[];
   countryHint: string | null;
   emails: readonly string[];
   phones: readonly string[];

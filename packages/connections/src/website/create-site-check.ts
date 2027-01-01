@@ -3,14 +3,16 @@ import { countProducts } from './count-products.ts';
 import { detectByAddress, detectTechnologies } from './detect-technologies.ts';
 import type { Page } from './fetch-page.ts';
 import { findCountryHint } from './find-country-hint.ts';
+import { findTools } from './find-tools.ts';
 import { isChallenge, isParked } from './judge-page.ts';
 import { openTurns } from './open-turns.ts';
 import { readContacts } from './read-contacts.ts';
 import { readStoreFacts } from './read-store-facts.ts';
+import type { ToolSources } from './tool-sources.ts';
 import { createVisitor, noteVisits } from './visit-page.ts';
 import type { SiteOptions, Visit } from './visit-page.ts';
 
-export type SiteCheckOptions = SiteOptions;
+export type SiteCheckOptions = SiteOptions & { toolSources?: ToolSources };
 
 const defaultTimeoutMs = 15_000;
 const goneStatuses: readonly number[] = [404, 410];
@@ -23,6 +25,7 @@ export function createSiteCheck({
   now,
   pace,
   timeoutMs = defaultTimeoutMs,
+  toolSources,
   ...options
 }: SiteCheckOptions): CheckSite {
   function close(
@@ -101,9 +104,11 @@ export function createSiteCheck({
       if (answer.kind !== 'page' || check.state !== 'live') {
         return found;
       }
-      return countsProducts(check)
-        ? { ...found, productCount: await countProducts(answer, { now, turns, visit }) }
-        : found;
+      const [tools, productCount] = await Promise.all([
+        findTools(answer, toolSources),
+        countsProducts(check) ? countProducts(answer, { now, turns, visit }) : check.productCount,
+      ]);
+      return { ...found, productCount, tools };
     } finally {
       turns.close();
     }

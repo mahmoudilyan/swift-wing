@@ -146,7 +146,7 @@ test('saves a new version only when something changed', async () => {
   const first = await readVersion(list);
 
   expect((await readVersion(list)).version.id).toBe(first.version.id);
-  expect(first.version).toMatchObject({ number: 1, rowLimitMicros: 25_000 });
+  expect(first.version).toMatchObject({ number: 1, rowLimitMicros: 100_000 });
 
   await setLeadLimit(database, list.workspaceId, 12_000);
   const second = await readVersion(list);

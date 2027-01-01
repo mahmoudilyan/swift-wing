@@ -1,4 +1,3 @@
-import { formatCredits } from '@swift-wing/shared';
 import type { EnrichmentOptions, InputChoice } from '@swift-wing/shared';
 import {
   Button,
@@ -11,6 +10,9 @@ import {
 } from '@swift-wing/ui';
 import { useList } from '../list-context.tsx';
 import {
+  describeHandling,
+  describeLeftOut,
+  describeMost,
   describeNameSource,
   describeOutput,
   describeWithoutAnswer,
@@ -26,6 +28,7 @@ const inputLabels: Record<InputChoice, string> = {
   name: 'Take the name from',
   company: 'Take the company from',
   domain: 'Take the website from',
+  linkedin_url: 'Take the LinkedIn profile from',
 };
 
 type SetUpColumnProps = {
@@ -75,9 +78,11 @@ function InputFields({
 export function SetUpColumn({ options, option, column, onBack, onClose }: SetUpColumnProps) {
   const { isLive } = useList().state.head;
   const { isBusy, problem } = column;
-  const { maximumMicros, output, withoutAnswerMicros } = option;
+  const { output, withoutAnswerMicros } = option;
+  const leftOut = describeLeftOut(option);
   const withoutAnswer = describeWithoutAnswer(withoutAnswerMicros);
-  const isFree = maximumMicros === 0;
+  const handling = describeHandling(output);
+  const most = describeMost(option);
 
   return (
     <SidePanel title={nameOutput(output)} note={describeOutput(output)} onClose={onClose}>
@@ -97,7 +102,7 @@ export function SetUpColumn({ options, option, column, onBack, onClose }: SetUpC
         <PanelSection>
           <FactList>
             <FactRow name="Most for one lead" isTotal>
-              {isFree ? 'Free' : formatCredits(maximumMicros, 'most')}
+              {most}
             </FactRow>
           </FactList>
         </PanelSection>
@@ -107,9 +112,11 @@ export function SetUpColumn({ options, option, column, onBack, onClose }: SetUpC
               <Notice isAnnounced title={problem} />
             </div>
           )}
+          {leftOut !== null && <p className={classes['note']}>{leftOut}</p>}
           {withoutAnswer !== null && <p className={classes['note']}>{withoutAnswer}</p>}
+          {handling !== null && <p className={classes['note']}>{handling}</p>}
           <p className={classes['note']}>
-            {isFree
+            {most === 'Free'
               ? 'Adding the column and running it are both free.'
               : 'Adding the column is free. Credits are used when you run it.'}
           </p>

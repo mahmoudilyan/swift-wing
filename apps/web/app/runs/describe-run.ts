@@ -52,6 +52,7 @@ const nouns: Record<ColumnOutput, string> = {
   phone_number: 'phone',
   company_domain: 'domain',
   job_title: 'job title',
+  personal_email: 'personal email',
   whatsapp: 'WhatsApp number',
   instagram: 'Instagram page',
   tiktok: 'TikTok page',
@@ -65,6 +66,10 @@ const nouns: Record<ColumnOutput, string> = {
   tiktok_followers: 'follower count',
   google_rating: 'Google rating',
   meta_ads: 'store with Meta ads',
+  monthly_visits: 'visit count',
+  team_tools: 'list of tools',
+  founder_name: 'founder',
+  founder_linkedin: 'founder profile',
 };
 
 export function listRunResults({ failed, found, noMatch, skipped }: RunRecord) {

@@ -24,8 +24,18 @@ const storeSourceIds = [
   'crawl4ai.google.serp.maps',
   placeSearchId,
   'crawl4ai.meta-ads.library.search',
+  'forager.companies.tech_stack',
+  'jobspipe.companies.technologies',
+] as const;
+const ownerSourceIds = [
+  'quickenrich.people.search',
+  'crawl4ai.people.search',
+  'leadocean.people.search',
+  'aviato.companies.founders',
+  'forager.people.email.find.personal',
 ] as const;
 export type StoreSourceId = (typeof storeSourceIds)[number];
+export type OwnerSourceId = (typeof ownerSourceIds)[number];
 export type SampleEndpointId =
   | LookupEndpointId
   | EmailCheckId
@@ -81,6 +91,19 @@ const endpoints: Readonly<Record<SampleEndpointId, Endpoint>> = {
     accepts: [['keyword', 'depth', 'location_code', 'language_code']],
   },
   'crawl4ai.meta-ads.library.search': { method: 'POST', accepts: [['query', 'limit']] },
+  'forager.companies.tech_stack': { method: 'POST', accepts: [['domain']] },
+  'jobspipe.companies.technologies': { method: 'GET', accepts: [['key', 'tier_min']] },
+  'quickenrich.people.search': {
+    method: 'POST',
+    accepts: [['company_url', 'title', 'per_page']],
+  },
+  'crawl4ai.people.search': { method: 'POST', accepts: [['where', 'limit']] },
+  'leadocean.people.search': { method: 'GET', accepts: [['domain', 'title', 'limit']] },
+  'aviato.companies.founders': { method: 'GET', accepts: [['website', 'perPage', 'page']] },
+  'forager.people.email.find.personal': {
+    method: 'POST',
+    accepts: [['linkedin_public_identifier']],
+  },
   'millionphones.people.email.verify': { method: 'GET', accepts: [['email']] },
   'millionverifier.people.email.verify': {
     method: 'GET',
@@ -135,6 +158,10 @@ export function isSignalSourceId(value: string): value is SignalSourceId {
 
 export function isStoreSourceId(value: string): value is StoreSourceId {
   return storeSourceIds.some((id) => id === value);
+}
+
+export function isOwnerSourceId(value: string): value is OwnerSourceId {
+  return ownerSourceIds.some((id) => id === value);
 }
 
 export function isFundingSourceId(value: string): value is FundingSourceId {

@@ -173,15 +173,22 @@
     {
       "idx": 24,
       "version": "7",
-      "when": 1798831259746,
-      "tag": "0024_detail-origins",
+      "when": 1798826953641,
+      "tag": "0024_owner-columns",
       "breakpoints": true
     },
     {
       "idx": 25,
       "version": "7",
-      "when": 1798836894101,
-      "tag": "0025_agreement",
+      "when": 1798838283826,
+      "tag": "0025_detail-origins",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798838284853,
+      "tag": "0026_agreement",
       "breakpoints": true
     }
   ]
