@@ -15,6 +15,7 @@ const indexSchema = z.array(
 const originsSchema = z.array(z.object({ origins: z.record(z.string(), z.string()) }));
 
 type Values = Partial<Record<'country' | 'name' | 'notes' | 'phone' | 'work_email', string>>;
+type ListState = { createdAt?: string; isLive?: boolean; source?: string };
 type RowState = {
   foundContacts?: boolean;
   createdAt?: string;
@@ -22,6 +23,7 @@ type RowState = {
   isDeleted?: boolean;
 };
 
+const wideSpaces = ['\u00a0', '\u2007', '\u202f', '\u3000', '\ufeff'];
 const ada = { name: 'Ada', country: 'Germany', work_email: 'ada@acme.com', phone: '+49 30 1' };
 
 async function openOldServer() {
@@ -37,12 +39,13 @@ async function openOldServer() {
 
   async function addList(
     workspaceId: string,
-    { createdAt = '2026-12-01', source = 'csv' }: { createdAt?: string; source?: string } = {},
+    { createdAt = '2026-12-01', isLive = false, source = 'csv' }: ListState = {},
   ) {
     const sheetId = await insert(
-      `insert into sheets (workspace_id, name, source, next_column_key, created_at)
-        values ($1, 'Leads', $2::list_source, 6, $3) returning id`,
-      [workspaceId, source, createdAt],
+      `insert into sheets (workspace_id, name, source, next_column_key, created_at, is_live, rules)
+        values ($1, 'Leads', $2::list_source, 6, $3, $4, case when $4 then '{}'::jsonb end)
+        returning id`,
+      [workspaceId, source, createdAt, isLive],
     );
     await client.query(
       `insert into sheet_columns (sheet_id, key, name, kind, position, field)
@@ -135,6 +138,7 @@ async function openOldServer() {
         [runId, rowId, endpointId, field],
       );
     }
+    return runId;
   }
 
   async function readVersion(rowId: string) {
@@ -274,6 +278,11 @@ test('copies follow their lead, and count as found when it is gone', async () =>
     { ...ada, work_email: 'new@acme.com' },
     { copyOf: own },
   );
+  const movedCopy = await addRow(
+    await addList(workspaceId),
+    { ...ada, name: 'Ada Lane', country: 'United States' },
+    { copyOf: own },
+  );
   const searchedCopy = await addRow(
     targetId,
     { name: 'Bobby', country: 'Egypt', phone: '030333' },
@@ -291,6 +300,7 @@ test('copies follow their lead, and count as found when it is gone', async () =>
   expect(await readOrigins(own)).toEqual({});
   expect(await readOrigins(ownCopy)).toEqual({});
   expect(await readOrigins(changedCopy)).toEqual({ work_email: 'unknown' });
+  expect(await readOrigins(movedCopy)).toEqual({ name: 'unknown', country: 'unknown' });
   expect(await readOrigins(searchedCopy)).toEqual({
     ...{ name: 'people_search', country: 'people_search' },
     phone: 'unknown',
@@ -299,6 +309,107 @@ test('copies follow their lead, and count as found when it is gone', async () =>
   expect(await readOrigins(lostCopy)).toEqual(allOf('unknown'));
   expect(await readOrigins(saved)).toEqual(allOf('unknown'));
   expect(await readOrigins(addedLater)).toEqual({});
+});
+
+test('members of a saved search follow their lead', async () => {
+  const server = await openOldServer();
+  const { addList, addRow, readOrigins } = server;
+  const workspaceId = await server.addWorkspace();
+  const own = await addRow(await addList(workspaceId), ada);
+  const store = { country: 'Oman', work_email: 'shop@acme.com', phone: '+968 1' };
+  const found = await addRow(await addList(workspaceId), store, { foundContacts: true });
+  const liveId = await addList(workspaceId, { source: 'leads', isLive: true });
+  const ownMember = await addRow(liveId, ada, { copyOf: own });
+  const foundMember = await addRow(liveId, store, { copyOf: found });
+  const lostMember = await addRow(liveId, { name: 'Bob', work_email: 'bob@acme.com' });
+
+  await server.upgrade();
+
+  expect(await readOrigins(ownMember)).toEqual({});
+  expect(await readOrigins(foundMember)).toEqual(await readOrigins(found));
+  expect(await readOrigins(foundMember)).toMatchObject({ work_email: 'store_catalog' });
+  expect(await readOrigins(lostMember)).toEqual({ name: 'unknown', work_email: 'unknown' });
+});
+
+test('remembers the details of a deleted column, and leaves its own rows alone', async () => {
+  const server = await openOldServer();
+  const { addList, addRow, client, readOrigins } = server;
+  const workspaceId = await server.addWorkspace();
+  const storesId = await addList(workspaceId);
+  const shop = { name: 'Shop', work_email: 'shop@acme.com', phone: '+968 1' };
+  const store = await addRow(storesId, shop, { foundContacts: true });
+  await client.query(
+    `update sheet_columns set deleted_at = now() where sheet_id = $1 and field = 'work_email'`,
+    [storesId],
+  );
+  await client.query(
+    `insert into sheet_columns (sheet_id, key, name, kind, position, field)
+      values ($1, 6, 'Email', 'text', 6, 'work_email')`,
+    [storesId],
+  );
+  const imported = await addRow(await addList(workspaceId), shop);
+  const copy = await addRow(await addList(workspaceId), shop, { copyOf: store });
+
+  await server.upgrade();
+
+  expect(await readOrigins(store)).toEqual({ phone: 'store_catalog' });
+  for (const rowId of [imported, copy]) {
+    expect(await readOrigins(rowId)).toMatchObject({
+      ...{ work_email: 'store_catalog', phone: 'store_catalog' },
+    });
+  }
+});
+
+test('a cell keeps its source after a run that found nothing, and loses it when it is typed', async () => {
+  const server = await openOldServer();
+  const { addList, addLookup, addRow, client, readOrigins } = server;
+  const sheetId = await addList(await server.addWorkspace());
+  const again = await addRow(sheetId, { ...ada, work_email: 'odd@acme.com' });
+  await addLookup(again, finder, true);
+  const emptyRunId = await addLookup(again, { ...dialer, outcome: 'rejected' });
+  await client.query(
+    `update enriched_cells set status = 'not_found', run_id = $2 where row_id = $1`,
+    [again, emptyRunId],
+  );
+  const typed = await addRow(sheetId, { ...ada, work_email: 'typed@acme.com' });
+  await addLookup(typed, finder, true);
+  await client.query(
+    `update enriched_cells set value_run_id = null, value_endpoint_id = null, edited_at = now()
+      where row_id = $1`,
+    [typed],
+  );
+
+  await server.upgrade();
+
+  expect(await readOrigins(again)).toEqual({ work_email: 'finder' });
+  expect(await readOrigins(typed)).toEqual({});
+});
+
+test('spaces that the index removes do not hide a found email, and are no detail', async () => {
+  const server = await openOldServer();
+  const { addList, addRow, client, readOrigins } = server;
+  const workspaceId = await server.addWorkspace();
+  await client.query(
+    `insert into email_checks (workspace_id, email, verification) values ($1, 'ada@acme.com', 'verified')`,
+    [workspaceId],
+  );
+  const sheetId = await addList(workspaceId);
+  const rowIds = [];
+  for (const space of wideSpaces) {
+    const values = { work_email: `${space}ada@acme.com${space}` };
+    const blanks = { country: space, phone: `${space}n/a` };
+    rowIds.push({
+      typed: await addRow(sheetId, values),
+      store: await addRow(sheetId, blanks, { foundContacts: true }),
+    });
+  }
+
+  await server.upgrade();
+
+  for (const { store, typed } of rowIds) {
+    expect(await readOrigins(typed)).toEqual({ work_email: 'unknown' });
+    expect(await readOrigins(store)).toEqual({});
+  }
 });
 
 test('fills the index, asks for all lists again and rewrites no row that stays', async () => {

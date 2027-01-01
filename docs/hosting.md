@@ -105,6 +105,27 @@ To go back to an older version whose images are still there, name it: `./deploy/
 
 Going back changes the program, never the tables. That is why **a migration must suit the version before it**. Add a column in one release and remove the old one in a later release. When a release changes or deletes data, make a backup right before it.
 
+### A version that must not run next to the one before
+
+The old version normally keeps running during the migrations, and comes back when the new one is not healthy. That is wrong for the versions in this table, because the old program writes data that the new one reads wrongly, and nothing corrects it later. A server whose first version already holds the migration needs nothing of this.
+
+| Migration             | Why                                                                                                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0024_detail-origins` | The version before does not store where a detail came from. An email or phone that it finds after the migration counts for good as the customer's own, and could be sent to ad platforms. |
+
+Stop the old version first and make a backup. Without `deploy/.version` the script has nothing to go back to. The app is away until the new version runs.
+
+```sh
+cat deploy/.version
+./deploy/compose.sh stop web api worker
+./deploy/compose.sh exec backup back-up
+rm deploy/.version
+./deploy/deploy.sh
+```
+
+- When the migration fails, nothing changed. Start the old version again with its name from the first line: `./deploy/deploy.sh 20261229-061234-518a237`.
+- When the new version is not healthy, correct it and deploy again. Never start the version before on these tables. If there is no other way, [restore](#restore) the backup first.
+
 After a change in `deploy/.env`, run `./deploy/deploy.sh "$(cat deploy/.version)"`. There is no version to go back to in this case, so correct the setting and run it again.
 
 ### Build somewhere else

@@ -200,6 +200,7 @@ test('says so when the version before is not healthy either, or when there is no
   expect(both.output).toContain('Version current is not healthy either');
   expect(first.status).toBe(1);
   expect(first.output).toContain('there is no other version to go back to');
+  expect(findStarts(first.calls)).toEqual(startAll('next'));
   expect(first.version).toBeNull();
 });
 

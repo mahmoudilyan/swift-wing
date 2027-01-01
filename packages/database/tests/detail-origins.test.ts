@@ -185,6 +185,18 @@ test('a detail stays found when the same text is typed, and not when another one
   expect(await readOrigins(sheetId)).toEqual([{}]);
 });
 
+test('spaces that the index removes do not turn a found detail into an own one', async () => {
+  const { columns, edit, sheetId } = await createFoundList(await createWorkspace(database));
+  for (const space of ['\u00a0', '\u2007', '\u202f', '\u3000', '\ufeff']) {
+    await edit(columns.email?.id, `${space}ada@acme.com${space}`);
+    await edit(columns.name?.id, `Ada${space}`);
+    expect(await readOrigins(sheetId)).toEqual([found]);
+  }
+  await indexAll();
+
+  expect(await readLeadOrigins(sheetId)).toEqual([found]);
+});
+
 test('imported details are the own ones of the customer', async () => {
   const workspaceId = await createWorkspace(database);
   const { listId } = await importTestFile(database, {

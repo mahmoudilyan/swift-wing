@@ -4,9 +4,9 @@ CREATE TEMPORARY TABLE "old_details" ON COMMIT DROP AS
 SELECT "detail"."row_id", "detail"."lead_id", "detail"."workspace_id", "detail"."key", "detail"."field",
   CASE "detail"."field"
     WHEN 'phone' THEN nullif(regexp_replace("detail"."value", '\D', '', 'g'), '')
-    ELSE lower(regexp_replace("detail"."value", '\s+', '', 'g'))
+    ELSE lower(regexp_replace("detail"."value", '[\s\u00a0\u2007\u202f\ufeff]+', '', 'g'))
   END AS "text",
-  "detail"."is_copy",
+  "detail"."is_copy", "detail"."is_deleted",
   CASE
     WHEN "enriched_cells"."value_run_id" IS NOT NULL
       THEN coalesce("enriched_cells"."value_endpoint_id", 'unknown')
@@ -20,6 +20,7 @@ SELECT "detail"."row_id", "detail"."lead_id", "detail"."workspace_id", "detail".
 FROM (
   SELECT "sheet_rows"."id" AS "row_id", "sheet_rows"."lead_id", "sheets"."workspace_id",
     "sheet_columns"."id" AS "column_id", "sheet_columns"."key"::text AS "key", "sheet_columns"."field",
+    "sheet_columns"."deleted_at" IS NOT NULL AS "is_deleted",
     "sheet_rows"."values" ->> "sheet_columns"."key"::text AS "value",
     "sheet_rows"."has_found_contacts",
     "sheet_rows"."lead_id" < "sheet_rows"."id" OR "sheets"."is_live"
@@ -34,12 +35,11 @@ FROM (
   FROM "sheet_rows"
   JOIN "sheets" ON "sheets"."id" = "sheet_rows"."sheet_id"
   JOIN "sheet_columns" ON "sheet_columns"."sheet_id" = "sheet_rows"."sheet_id"
-    AND "sheet_columns"."deleted_at" IS NULL
     AND "sheet_columns"."field" IN ('name', 'country', 'work_email', 'phone')
 ) AS "detail"
 LEFT JOIN "enriched_cells" ON "enriched_cells"."row_id" = "detail"."row_id"
   AND "enriched_cells"."column_id" = "detail"."column_id"
-WHERE lower(regexp_replace("detail"."value", '^\s+|\s+$', '', 'g'))
+WHERE lower(regexp_replace("detail"."value", '^[\s\u00a0\u2007\u202f\ufeff]+|[\s\u00a0\u2007\u202f\ufeff]+$', '', 'g'))
   NOT IN ('', '-', 'n/a', 'na', 'none', 'null');--> statement-breakpoint
 CREATE TEMPORARY TABLE "found_texts" ON COMMIT DROP AS
 SELECT DISTINCT ON ("workspace_id", "field", "text") "workspace_id", "field", "text", "origin"
@@ -51,7 +51,7 @@ FROM (
   JOIN "waterfall_versions" ON "waterfall_versions"."id" = "runs"."version_id"
   CROSS JOIN LATERAL (
     SELECT 'work_email'::"lead_field" AS "field",
-      lower(regexp_replace("lookups"."value", '\s+', '', 'g')) AS "text"
+      lower(regexp_replace("lookups"."value", '[\s\u00a0\u2007\u202f\ufeff]+', '', 'g')) AS "text"
     WHERE "waterfall_versions"."output" = 'work_email'
     UNION ALL
     SELECT 'phone'::"lead_field", regexp_replace("lookups"."value", '\D', '', 'g')
@@ -81,14 +81,14 @@ WITH "named" AS (
   LEFT JOIN "found_texts" ON "found_texts"."workspace_id" = "old_details"."workspace_id"
     AND "found_texts"."field" = "old_details"."field"
     AND "found_texts"."text" = "old_details"."text"
+  WHERE NOT "old_details"."is_deleted"
 ), "settled" AS (
   SELECT "detail"."row_id", "detail"."key", "detail"."field",
     CASE
       WHEN "detail"."origin" IS NOT NULL OR NOT "detail"."is_copy" THEN "detail"."origin"
       WHEN "first"."row_id" IS NULL THEN 'unknown'
       WHEN "first"."origin" IS NOT NULL THEN "first"."origin"
-      WHEN "detail"."field" IN ('work_email', 'phone')
-        AND "first"."text" IS DISTINCT FROM "detail"."text" THEN 'unknown'
+      WHEN "first"."text" IS DISTINCT FROM "detail"."text" THEN 'unknown'
     END AS "origin"
   FROM "named" AS "detail"
   LEFT JOIN "named" AS "first" ON "detail"."is_copy" AND NOT "first"."is_copy"

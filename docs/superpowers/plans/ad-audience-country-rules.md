@@ -59,6 +59,8 @@ The code raised questions the design leaves open. Approving the plan approves th
 
 `feat/audience-country-rules` goes into `main` only when all four are finished.
 
+A server that already runs an older version has to stop it before this release, and can't go back to it: see "A version that must not run next to the one before" in [hosting.md](../../hosting.md). The old version fills in found details without their origin, and it still writes `has_found_contacts`, which task 7 drops. All migrations of this branch run in one go while the old version would still be running, so a later migration can't repair what it writes.
+
 ## Part 1: Google is told the truth
 
 ### Task 1: No agreement is claimed for anybody
@@ -203,7 +205,7 @@ function decideAdLead(request: {
 
 ### Task 7: Choose the people once, for the form and the sync
 
-**Files:** new `packages/connections/src/choose-people.ts`, which replaces `count-matches.ts` and the choice in `describe-lead.ts`. `packages/connections/src/{index,ad-platform,matching-rules,google-ads/create-google-ads,linkedin/create-linkedin,meta/create-meta,meta/requests,testing/fake-meta}.ts`, `packages/database/src/queries/{audience-leads,audience-view}.ts`, `packages/workflows/src/audiences/plan-audience.ts`, a migration that drops `has_found_contacts`, `apps/api/src/audiences/estimate-audience.ts`, `packages/shared/src/audience-contract.ts`
+**Files:** new `packages/connections/src/choose-people.ts`, which replaces `count-matches.ts` and the choice in `describe-lead.ts`. `packages/connections/src/{index,ad-platform,matching-rules,google-ads/create-google-ads,linkedin/create-linkedin,meta/create-meta,meta/requests,testing/fake-meta}.ts`, `packages/database/src/queries/{audience-leads,audience-view}.ts`, `packages/workflows/src/audiences/plan-audience.ts`, a migration that drops `has_found_contacts` (name it in the table of `docs/hosting.md`), `apps/api/src/audiences/estimate-audience.ts`, `packages/shared/src/audience-contract.ts`
 
 **Produces:**
 
