@@ -61,7 +61,7 @@ The code raised questions the design leaves open. Approving the plan approves th
 
 ## Part 1: Google is told the truth
 
-### 1. No agreement is claimed for anybody
+### Task 1: No agreement is claimed for anybody
 
 **Files:** `packages/connections/src/google-ads/requests.ts:231-261`, `packages/connections/src/testing/fake-google-ads.ts:59-65`, `packages/connections/src/platform-requests.test.ts:190-213`
 
@@ -73,7 +73,7 @@ By Google's documentation a request without consent is accepted, and people in E
 
 ## Part 2: leave people out (stories 1 and 2)
 
-### 2. Room, and one way to read a phone
+### Task 2: Room, and one way to read a phone
 
 **Files:** `packages/database/src/index.ts`, new `packages/database/src/audience-exports.ts`, new `packages/shared/src/phone/read-phone.ts`, `packages/shared/package.json`, `packages/connections/src/match-keys.ts:39-47`, `packages/connections/src/website/read-phone-number.ts`
 
@@ -84,7 +84,7 @@ By Google's documentation a request without consent is accepted, and people in E
 - [ ] `normalizePhone` and `readPhoneNumber` both use `readPhone`. Hashes of some phones change. No real account was ever connected, so nothing has to be sent again.
 - [ ] `pnpm vitest run packages/connections packages/shared` and `pnpm check:lint` pass. Commit.
 
-### 3. The table and the decision
+### Task 3: The table and the decision
 
 **Files:** new `packages/shared/src/ad-country-rules.ts`, new `packages/shared/src/decide-ad-lead.ts`, `packages/shared/src/countries.ts:255-272`, and their tests
 
@@ -145,7 +145,7 @@ function decideAdLead(request: {
   - `KSA`, `K.S.A.`, `Kingdom of Saudi Arabia`, `السعودية`, `UAE`, `الإمارات` and the Arabic names of the other 16 countries in `find-country-hint.ts` are read as their country.
 - [ ] `pnpm vitest run --project node packages/shared` passes. Commit.
 
-### 4. Store where a detail came from
+### Task 4: Store where a detail came from
 
 **Files:** `packages/database/src/schema/{sheet,lead}.ts`, a new migration, and in `packages/database/src/queries/`: `append-rows.ts`, `list-builds.ts`, `company-builds.ts`, `cells.ts`, `move-lead.ts`, `find-live-changes.ts`, `live-lists.ts`, `purge-lists.ts`, `leads.ts`. Also `packages/workflows/src/companies/judge-company.ts` and `packages/shared/src/company-search.ts:109`
 
@@ -165,7 +165,7 @@ function decideAdLead(request: {
 - [ ] Test the migration over old data as in `packages/database/tests/upgrade.test.ts`.
 - [ ] `pnpm vitest run --project database packages/database` passes. Commit.
 
-### 5. Store the agreement and the company's countries
+### Task 5: Store the agreement and the company's countries
 
 **Files:** `packages/shared/src/lead-fields.ts`, new `packages/shared/src/agreement-date.ts`, `packages/shared/src/{guess-columns,list-rules}.ts`, `packages/database/src/schema/{sheet,lead,workspace,audience}.ts`, `packages/database/src/queries/{leads,read-lead-values,find-live-changes,live-lists,lead-rules}.ts`, new `packages/database/src/queries/company-countries.ts`, a new migration
 
@@ -185,7 +185,7 @@ function decideAdLead(request: {
   - No workflow step can write either field. The people search does not offer them.
 - [ ] `pnpm vitest run packages/shared packages/database` passes. Commit.
 
-### 6. Remember found contacts and blocked phones
+### Task 6: Remember found contacts and blocked phones
 
 **Files:** `packages/database/src/schema/lead.ts`, new `packages/database/src/queries/{found-contacts,blocked-phones}.ts`, `packages/database/src/queries/{do-not-contact,imports,cells,leads,signal-leads,signal-hits,audience-syncs}.ts`, a new migration
 
@@ -201,7 +201,7 @@ function decideAdLead(request: {
 - [ ] `found_contacts` is filled where a detail is written. For the past, the migration takes all emails from `email_checks` and accepted `lookups`, and all phones there that start with `+`. Other old phones are added in `indexRows`, because Postgres can't bring them into the international form.
 - [ ] `pnpm vitest run --project database packages/database` passes. Commit.
 
-### 7. Choose the people once, for the form and the sync
+### Task 7: Choose the people once, for the form and the sync
 
 **Files:** new `packages/connections/src/choose-people.ts`, which replaces `count-matches.ts` and the choice in `describe-lead.ts`. `packages/connections/src/{index,ad-platform,matching-rules,google-ads/create-google-ads,linkedin/create-linkedin,meta/create-meta,meta/requests,testing/fake-meta}.ts`, `packages/database/src/queries/{audience-leads,audience-view}.ts`, `packages/workflows/src/audiences/plan-audience.ts`, a migration that drops `has_found_contacts`, `apps/api/src/audiences/estimate-audience.ts`, `packages/shared/src/audience-contract.ts`
 
@@ -236,7 +236,7 @@ function choosePeople(
 - [ ] Extend both speed tests to 100,000 found emails and phones in the workspace. 50,000 leads stay under 2,000 ms. Each phone is read once, not once for each platform.
 - [ ] `pnpm vitest run packages/connections apps/api/src/audiences` and `pnpm vitest run --project speed` pass. Commit.
 
-### 8. The sync sends only those people
+### Task 8: The sync sends only those people
 
 **Files:** `packages/workflows/src/audiences/{plan-audience,member-details,send-audience,audience-tools,ensure-audience}.ts`, `packages/database/src/queries/{audience-syncs,audience-members}.ts`, `packages/database/src/schema/audience.ts`, `packages/connections/src/google-ads/requests.ts`, a new migration, and the test helpers below
 
@@ -251,7 +251,7 @@ function choosePeople(
 - [ ] Change `audiences.test.ts:148`, which today expects that a missing tick also stops removals.
 - [ ] `pnpm vitest run --project database packages/workflows packages/database` passes. Commit.
 
-### 9. Take people out again
+### Task 9: Take people out again
 
 **Files:** `packages/database/src/queries/{audience-syncs,audience-schedule,audience-view,audience-members}.ts`, `packages/workflows/src/audiences/{plan-audience,audience-workflows,send-audience,audience-tools,audience-maintenance,audience-activity-types}.ts`, `packages/shared/src/{audience-words,audience-contract}.ts`, `apps/web/e2e/ads/other-areas.spec.ts:30`, `apps/web/app/connect/describe-accounts.ts`, `apps/web/app/ads/audience-notices.tsx`, `apps/web/app/lists/describe-list.ts:109`, `apps/web/app/leads/dialogs/list-dialogs.tsx:134-173`
 
@@ -269,7 +269,7 @@ function choosePeople(
 
 ## Part 3: record who agreed, and where the company works (stories 3 and 4)
 
-### 10. The import asks
+### Task 10: The import asks
 
 **Files:** `packages/shared/src/{guess-columns,list-contract,find-mapping-problems}.ts`, `apps/api/src/imports/{read-import-form,prepare-rows,register-import-routes}.ts`, `packages/database/src/queries/{imports,choose-import-rows}.ts`, `apps/web/app/lists/import/`, new `apps/web/app/lists/import/agreement-questions.tsx`, a new migration with `imports.dated_count`, `unread_date_count` and `updated_count`
 
@@ -284,7 +284,7 @@ function choosePeople(
   - The result says, for example, "40 leads have a date when they agreed. 3 dates could not be read. 12 people were already in the list and got their date."
 - [ ] Build, run `pnpm vitest run` and `pnpm --filter @swift-wing/web run e2e e2e/lists/import.spec.ts`. Commit.
 
-### 11. Typing and deleting a date
+### Task 11: Typing and deleting a date
 
 **Files:** `packages/database/src/queries/cells.ts:301-353`, `apps/api/src/leads/register-lead-routes.ts:111-134`, `apps/web/app/leads/store/create-list-store.ts:162-184`, `apps/web/app/leads/grid/use-editing.ts`, `apps/web/app/leads/phone/edit-values.tsx`, `apps/web/app/leads/dialogs/list-dialogs.tsx:48-76`
 
@@ -294,7 +294,7 @@ function choosePeople(
   - Deleting a date, by key, by edit or with its column, says that it changes this list only and offers do not contact. It does not stop somebody from emptying several cells in a row.
 - [ ] Build, run `pnpm vitest run` and `pnpm --filter @swift-wing/web run e2e e2e/edit-leads.spec.ts`. Commit.
 
-### 12. Where the company works
+### Task 12: Where the company works
 
 **Files:** `packages/shared/src/{settings-contract,audience-contract}.ts`, `apps/api/src/settings/register-settings-routes.ts`, `apps/api/src/audiences/{change-audiences,register-audience-routes}.ts`, `apps/web/app/settings/`, `apps/web/app/ads/`, `apps/web/app/lists/companies/chip-field.tsx`
 
@@ -305,7 +305,7 @@ function choosePeople(
   - It is a separate part of the settings request, because the part `workspace` also renames the workspace at Clerk.
 - [ ] Build, run `pnpm vitest run` and `pnpm --filter @swift-wing/web run e2e e2e/settings.spec.ts e2e/ads`. Commit.
 
-### 13. The two ticks
+### Task 13: The two ticks
 
 **Files:** `packages/shared/src/{audience-words,audience-contract}.ts`, `packages/database/src/queries/audiences.ts:115-146`, new `packages/database/src/queries/audience-permissions.ts`, `apps/web/app/ads/{audience-draft,audience-fields}.ts(x)`, `apps/web/app/routes/ads/audience.tsx`
 
@@ -319,7 +319,7 @@ function choosePeople(
 
 ## Part 4: say how many, and what to do instead (stories 5, 6 and 8)
 
-### 14. How many are left out, and why
+### Task 14: How many are left out, and why
 
 **Files:** `apps/web/app/ads/{estimate-panel,describe-estimate,use-estimate,sync-history}.ts(x)`, new `apps/web/app/ads/left-out-groups.tsx`, new `apps/web/app/routes/ads/rules.tsx`, `apps/web/app/routes.ts`, `packages/database/src/queries/audience-view.ts`, `packages/shared/src/audience-words.ts`
 
@@ -331,7 +331,7 @@ function choosePeople(
   - The offers to find emails are gone from both ads pages.
 - [ ] Build, run `pnpm vitest run` and `pnpm --filter @swift-wing/web run e2e e2e/ads`. Commit.
 
-### 15. Reach them without a list
+### Task 15: Reach them without a list
 
 **Files:** new `apps/web/app/ads/{reach-without-list.tsx,describe-reach.ts}` and a test
 
@@ -339,7 +339,7 @@ function choosePeople(
 - [ ] The steps use the sentences of Story 6. Nothing is sent to Meta and no number is promised.
 - [ ] Commit.
 
-### 16. Before the first customer
+### Task 16: Before the first customer
 
 **Files:** `docs/go-live.md`, `docs/glossary.md`, `docs/background-work.md:80-85`, `README.md:274`, `apps/web/e2e/ads/screens.spec.ts`
 
