@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { failCompanyPreview, findOpenPreview, saveCompanyCount } from '@swift-wing/database';
 import type { Database } from '@swift-wing/database';
 import {
@@ -13,7 +14,7 @@ import type { CheckSite, CompanyQuery, FoundCompany, SiteCheck } from '@swift-wi
 import { readSearchOutcome } from '../read-search-outcome.ts';
 import { checkInPace } from '../websites/check-in-pace.ts';
 import { createUnread } from './check-companies.ts';
-import { canBeCompany, judgeCompany } from './judge-company.ts';
+import { canBeCompany, hasFewProducts, judgeCompany } from './judge-company.ts';
 
 export type PreviewReference = { queryHash: string; attempt: number };
 type SearchContext = {
@@ -54,7 +55,7 @@ export function createCompanySearchActivities({ checkSite, database, now, treg }
     check: SiteCheck,
   ): FoundCompany[] {
     const verdict = judgeCompany(source, check, {
-      query: { ...query, without: [], contact: 'any' },
+      query: { ...query, without: [], contact: 'any', needsProducts: false },
       searched: branch.technologies,
     });
     if (verdict.kind !== 'usable') {
@@ -70,13 +71,20 @@ export function createCompanySearchActivities({ checkSite, database, now, treg }
         technologies: [...new Set([...branch.technologies, ...check.technologies])],
         hasEmail: email !== null,
         hasPhone: phone !== null,
+        hasFewProducts: hasFewProducts(check, branch.technologies),
       },
     ];
   }
 
   async function checkExamples(examples: readonly Example[], query: CompanyQuery) {
     const checked = new Map<string, FoundCompany[]>();
-    const safeCheck: CheckSite = (domain) => checkSite(domain).catch(() => createUnread(now()));
+    const ending = new AbortController();
+    const end = sleep(checkingMs, undefined, { signal: ending.signal }).catch(() => undefined);
+    const safeCheck: CheckSite = (domain) =>
+      Promise.race([
+        checkSite(domain).catch(() => createUnread(now())),
+        end.then(() => createUnread(now())),
+      ]);
     const left = await checkInPace(
       examples.map((example) => ({ example, domain: example.source.domain, network: null })),
       {
@@ -86,6 +94,7 @@ export function createCompanySearchActivities({ checkSite, database, now, treg }
         },
       },
     );
+    ending.abort();
     const unread = createUnread(now());
     return [
       ...examples.flatMap(({ source }) => checked.get(source.domain) ?? []),

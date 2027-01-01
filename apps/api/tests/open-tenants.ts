@@ -54,6 +54,7 @@ export const companyQuery: CompanyQuery = {
   includeUnknownCountry: true,
   seenWithinDays: 180,
   contact: 'any',
+  needsProducts: false,
 };
 
 export async function openTenants() {

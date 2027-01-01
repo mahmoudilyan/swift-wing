@@ -9,6 +9,7 @@ export type Match = {
   matchCount: number;
   isExact: boolean;
   totalCount: number | null;
+  companyCount: number | null;
   people: readonly Person[];
   advice: SearchAdvice | null;
 };
@@ -25,9 +26,14 @@ const lastWords: Partial<Record<RuleField, string>> = {
 const nouns = {
   people: { one: 'person', many: 'people' },
   leads: { one: 'lead', many: 'leads' },
+  companies: { one: 'company', many: 'companies' },
 } as const;
 
-function countMatches(count: number, source: PeopleSource) {
+function findNoun({ companyCount }: Match, source: PeopleSource) {
+  return companyCount === null ? source : 'companies';
+}
+
+function countMatches(count: number, source: keyof typeof nouns) {
   return count === 1
     ? `1 ${nouns[source].one} matches`
     : `${formatNumber(count)} ${nouns[source].many} match`;
@@ -37,9 +43,14 @@ export function describeCount({ matchCount, isExact }: Match) {
   return isExact ? formatNumber(matchCount) : `About ${formatNumber(matchCount)}`;
 }
 
-function describeShown({ matchCount, people }: Match) {
+function describeShown({ companyCount, matchCount, people }: Match) {
   if (people.length === 0) {
     return '';
+  }
+  if (companyCount !== null) {
+    return people.length === 1
+      ? ' One person at the first one is below.'
+      : ` ${people.length} people at the first one are below.`;
   }
   if (people.length === matchCount) {
     return matchCount === 1 ? '' : ' All of them are below.';
@@ -51,16 +62,17 @@ function describeShown({ matchCount, people }: Match) {
 
 export function describeWords(match: Match, source: PeopleSource) {
   const { matchCount, totalCount } = match;
+  const noun = findNoun(match, source);
   const subject =
     totalCount === null || matchCount === 0
-      ? nouns[source][matchCount === 1 ? 'one' : 'many']
+      ? nouns[noun][matchCount === 1 ? 'one' : 'many']
       : `of ${formatNumber(totalCount)} ${nouns[source][totalCount === 1 ? 'one' : 'many']}`;
   const verb = matchCount === 1 ? 'matches' : 'match';
   return matchCount === 0 ? `${subject} ${verb}` : `${subject} ${verb}.${describeShown(match)}`;
 }
 
 export function describeMatchCount(match: Match, source: PeopleSource) {
-  const words = countMatches(match.matchCount, source);
+  const words = countMatches(match.matchCount, findNoun(match, source));
   return match.isExact ? words : `About ${words}`;
 }
 

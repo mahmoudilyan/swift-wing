@@ -1,4 +1,4 @@
-import { companyPriceMicros, formatCreditCount, formatCredits } from '@swift-wing/shared';
+import { formatCreditCount, formatCredits } from '@swift-wing/shared';
 import { CreateForm } from '../builder/create-part.tsx';
 import { PhoneCreateBar } from '../builder/phone-create.tsx';
 import type { NewListRequest } from '../builder/use-new-list.ts';
@@ -8,30 +8,33 @@ import type { CompanyBuilder } from './use-company-builder.ts';
 
 export type CompanyCreateProps = { builder: CompanyBuilder; request: NewListRequest };
 
-function describeCost({ amount, facts, isReady }: CompanyBuilder) {
+function describeCost({ amount, facts, isReady, priceMicros }: CompanyBuilder) {
   if (!isReady) {
     return { credits: 'No credits', note: 'There is nothing to add yet.' };
   }
-  const each = `${formatCreditCount(companyPriceMicros)} for each company that is added.`;
+  const each = `${formatCreditCount(priceMicros)} for each company that is added.`;
   return {
-    credits: formatCredits((amount ?? 0) * companyPriceMicros),
+    credits: formatCredits((amount ?? 0) * priceMicros),
     note: facts.creditsLeft === null ? each : `${each} ${formatNumber(facts.creditsLeft)} left.`,
   };
 }
 
 export function CompanyCreate({ builder, request }: CompanyCreateProps) {
-  const { amount, change, facts, isReady, name, query, shownProblems } = builder;
+  const { amount, change, facts, isReady, name, priceMicros, query, shownProblems } = builder;
+  const { creditsLeft } = facts;
   return (
     <CreateForm
-      amount={{
-        label: 'Companies to add',
-        value: amount,
-        error: shownProblems?.amount,
-        hasTooFewCredits: hasTooFewCredits(amount, facts.creditsLeft),
-        onChange: (typedAmount) => {
-          change({ typedAmount });
+      amounts={[
+        {
+          label: 'Companies to add',
+          value: amount,
+          error: shownProblems?.amount,
+          hasTooFewCredits: hasTooFewCredits(amount, { creditsLeft, priceMicros }),
+          onChange: (typedAmount) => {
+            change({ typedAmount });
+          },
         },
-      }}
+      ]}
       cost={describeCost(builder)}
       hasName={facts.into === null}
       isReady={isReady}
@@ -44,7 +47,7 @@ export function CompanyCreate({ builder, request }: CompanyCreateProps) {
       }}
       request={request}
       sizeProblem={undefined}
-      time={
+      note={
         isReady ? describeCheckTime(query, { amount, storeSeconds: facts.storeSeconds }) : undefined
       }
     />

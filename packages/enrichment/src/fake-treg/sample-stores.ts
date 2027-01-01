@@ -12,6 +12,7 @@ export type SampleStore = {
   email: string | null;
   links: readonly string[];
   technologies: readonly TechnologySlug[];
+  productCount: number | null;
   state: WebsiteState;
 };
 
@@ -139,6 +140,12 @@ function writePhone(phone: string, index: number) {
   return pick([phone, phone.replace('+', '00'), phone.slice(1)], index);
 }
 
+function countProducts(index: number) {
+  return readTechnologies(index).includes('woocommerce')
+    ? pick([48, 2, 130, 0], Math.floor(index / 20))
+    : null;
+}
+
 function chooseState(index: number): WebsiteState {
   if (index % 11 === 10) {
     return 'gone';
@@ -174,6 +181,7 @@ function buildStore(index: number): SampleStore {
     countryHint: isKnown || index % 6 === 5 ? country : null,
     links: index % 4 === 1 ? [`https://www.instagram.com/${style}.${thing}.example`] : [],
     technologies: readTechnologies(index),
+    productCount: countProducts(index),
     state: chooseState(index),
   };
 }
@@ -195,6 +203,7 @@ const slowStores = uniqueStores.slice(0, 40).map((store, index): SampleStore => 
     countryHint: country,
     links: [],
     technologies: ['youcan'],
+    productCount: null,
     state: 'live',
   };
 });
@@ -219,9 +228,11 @@ const unread = {
   tiktok: null,
   snapchat: null,
   commercialRegistration: null,
+  productCount: null,
 };
 
-function readStore({ technologies, countryHint, email, phone, links }: SampleStore) {
+function readStore(store: SampleStore) {
+  const { countryHint, email, links, phone, productCount, technologies } = store;
   return {
     technologies,
     missingTechnologies: listRuledOutTechnologies({ match: 'all', technologies }),
@@ -232,6 +243,7 @@ function readStore({ technologies, countryHint, email, phone, links }: SampleSto
     instagram: links[0] ?? null,
     tiktok: links[0]?.replace('instagram.com/', 'tiktok.com/@') ?? null,
     snapchat: null,
+    productCount,
     commercialRegistration: phone === null ? null : `1010${phone.slice(-6)}`,
   };
 }

@@ -20,7 +20,8 @@ function askFor(title: string, source: 'leads' | 'people' = 'people'): MatchQues
 }
 
 function found(matchCount: number) {
-  const value = { status: 'done', id, matchCount, isExact: true, people: [], advice: null };
+  const count = { matchCount, companyCount: null, isExact: true };
+  const value = { status: 'done', id, ...count, people: [], advice: null };
   return Response.json({ value });
 }
 
@@ -171,4 +172,13 @@ test('says which rule was refused, and hides every other reason', async () => {
   });
   await wait(600);
   expect(readCount(hook)).toEqual(['settled', 214]);
+});
+
+test('says that too many tools were asked about today', async () => {
+  const message = 'This workspace asked about many different tools today.';
+  answer.mockResolvedValueOnce(refuse('too_many_tools', message));
+  const hook = show(askFor('Owner'));
+  await wait(600);
+
+  expect(hook.result.current.state).toEqual({ phase: 'failed', message, ruleId: null });
 });

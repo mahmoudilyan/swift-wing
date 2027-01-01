@@ -20,7 +20,7 @@ const answerSchema = z.union([
   errorSchema,
 ]);
 
-const shownProblems = ['rule_refused', 'search_not_set_up'];
+const shownProblems = ['rule_refused', 'search_not_set_up', 'too_many_tools'];
 const busyPause = 5000;
 
 function wait(milliseconds: number, signal: AbortSignal) {
@@ -46,7 +46,7 @@ async function send(parameters: URLSearchParams, init: RequestInit) {
 
 function readPreview(value: LeadPreview | SearchPreview): MatchAnswer {
   if ('totalCount' in value) {
-    return { match: value };
+    return { match: { ...value, companyCount: null } };
   }
   return value.status === 'done' ? { match: { ...value, totalCount: null } } : { problem: null };
 }

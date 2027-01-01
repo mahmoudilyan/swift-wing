@@ -1,12 +1,8 @@
 import { Button, EmptyState, Page, PageBar } from '@swift-wing/ui';
 import { Link } from 'react-router';
-import { useDataSource } from '../shell/data-source.tsx';
-import { storeStartLabel } from './companies/store-start.tsx';
-import { storeStart } from './read-source.ts';
 import classes from './lists-page.module.css';
 
 export function ListsEmpty() {
-  const isOff = useDataSource().mode === 'off';
   return (
     <Page>
       <PageBar title="Lists" />
@@ -21,11 +17,6 @@ export function ListsEmpty() {
               <Button icon="import" component={Link} to="/lists/import">
                 Import a CSV
               </Button>
-              {!isOff && (
-                <Button icon="search" component={Link} to={`/lists/new${storeStart}`}>
-                  {storeStartLabel}
-                </Button>
-              )}
             </>
           }
         >

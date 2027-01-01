@@ -85,6 +85,7 @@ function readingCases(tenant: Tenant): [string, Details?][] {
     ['GET /runs/:runId'],
     ['GET /people-searches/:searchId'],
     ['GET /companies/search/:companySearchId'],
+    ['GET /tools', { owner: 503, stranger: 503, query: '?text=clay' }],
     ['POST /leads/preview', { ...open, body: { rules: listRules(listId) } }],
     ['GET /connections', open],
     ['GET /integrations', open],

@@ -159,7 +159,7 @@ test('does not take the tools of an earlier check for those of a page that broke
     check: {
       ...{ state: 'live', technologies: ['zid'], checkedAt: start, countryHint: null },
       ...{ emails: [], phones: [], whatsapp: null, instagram: null },
-      ...{ tiktok: null, snapchat: null, commercialRegistration: null },
+      ...{ tiktok: null, snapchat: null, commercialRegistration: null, productCount: null },
     },
   });
   expect(await findKnownSiteCheck(database, { domain, at: after(dayMs) })).toMatchObject({

@@ -17,6 +17,7 @@ const readers: Record<StoreField, (check: SiteCheck) => string | null> = {
   snapchat: ({ snapchat }) => snapchat,
   commercial_registration: ({ commercialRegistration }) => commercialRegistration,
   tools: ({ technologies }) => technologies.map(findTechnologyName).join(', '),
+  product_count: ({ productCount }) => productCount?.toString() ?? null,
 };
 
 export function readWebsiteInput({ domain }: EnrichmentInputs): string | null {

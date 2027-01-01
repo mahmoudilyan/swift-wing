@@ -7,7 +7,7 @@ import {
 } from '@swift-wing/connections';
 import { readCompanyName } from '@swift-wing/enrichment';
 import type { SourceCompany } from '@swift-wing/enrichment';
-import { findTechnology, findTechnologyName } from '@swift-wing/shared';
+import { fewestProducts, findTechnology, findTechnologyName } from '@swift-wing/shared';
 import type {
   CheckedCompany,
   CompanyContact,
@@ -99,9 +99,17 @@ function lacksEvery({ missingTechnologies = [] }: SiteCheck, slugs: readonly Tec
   return slugs.every((slug) => missingTechnologies.includes(slug));
 }
 
-function describeUses(check: SiteCheck, searched: readonly TechnologySlug[]) {
-  const seen = check.state === 'live' ? check.technologies : [...searched, ...check.technologies];
-  return [...new Set(seen)].map(findTechnologyName);
+function listUses({ state, technologies }: SiteCheck, searched: readonly TechnologySlug[]) {
+  return [...new Set(state === 'live' ? technologies : [...searched, ...technologies])];
+}
+
+export function hasFewProducts(check: SiteCheck, searched: readonly TechnologySlug[]) {
+  const platforms = listUses(check, searched).filter(isStorePlatform);
+  return (
+    platforms.length > 0 &&
+    platforms.every((slug) => slug === 'woocommerce') &&
+    (check.productCount ?? 0) < fewestProducts
+  );
 }
 
 export function judgeCompany(
@@ -121,7 +129,11 @@ export function judgeCompany(
   }
   const email = chooseEmail(source, check);
   const phone = choosePhone(source, check, country);
-  if (!lacksEvery(check, query.without) || !contactTests[query.contact]({ email, phone })) {
+  if (
+    !lacksEvery(check, query.without) ||
+    !contactTests[query.contact]({ email, phone }) ||
+    (query.needsProducts && hasFewProducts(check, searched))
+  ) {
     return { kind: 'unfit' };
   }
   return {
@@ -132,7 +144,7 @@ export function judgeCompany(
       countryCode: country,
       email,
       phone,
-      technologies: describeUses(check, searched),
+      technologies: listUses(check, searched).map(findTechnologyName),
       checkedOn: check.state === 'live' ? check.checkedAt.toISOString().slice(0, 10) : null,
       whatsapp: check.whatsapp,
       instagram: check.instagram ?? readFirst(source.links, readInstagramAddress),

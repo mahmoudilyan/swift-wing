@@ -40,6 +40,7 @@ export const storeFields = [
   'snapchat',
   'commercial_registration',
   'tools',
+  'product_count',
 ] as const;
 export type StoreField = (typeof storeFields)[number];
 
@@ -63,6 +64,7 @@ export const columnFieldLabels: Record<ColumnField, string> = {
   snapchat: 'Snapchat',
   commercial_registration: 'Commercial registration',
   tools: 'Tools it uses',
+  product_count: 'Products for sale',
   instagram_followers: 'Instagram followers',
   tiktok_followers: 'TikTok followers',
   google_rating: 'Google rating',
@@ -114,6 +116,7 @@ export function isOwnField(field: ColumnField | null): field is MeasureField | S
 
 const numberFields: ReadonlySet<ColumnField | null> = new Set([
   'company_size',
+  'product_count',
   'instagram_followers',
   'tiktok_followers',
   'google_rating',

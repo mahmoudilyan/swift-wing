@@ -25,6 +25,7 @@ test('the same search is written the same way', () => {
     includeUnknownCountry: true,
     seenWithinDays: 180,
     contact: 'any',
+    needsProducts: false,
   });
   const other = companyQuerySchema.parse({
     ...query,
@@ -40,6 +41,8 @@ test('what the source is not asked for does not make another search', () => {
   const parsed = companyQuerySchema.parse({ ...query, technologies: ['salla'] });
   const other = { ...parsed, contact: 'email', without: ['tabby'], includeUnknownCountry: false };
   expect(writeCompanyQuery(companyQuerySchema.parse(other))).toBe(writeCompanyQuery(parsed));
+  const shops = companyQuerySchema.parse({ ...query, technologies: ['woocommerce'] });
+  expect(writeCompanyQuery({ ...shops, needsProducts: true })).toBe(writeCompanyQuery(shops));
 });
 
 test('leaves out only what a home page would show', () => {
@@ -66,6 +69,15 @@ test('a count is a limit when the websites decide', () => {
   expect(read({})).toBe(false);
   expect(read({ contact: 'phone' })).toBe(true);
   expect(read({ technologies: ['salla'], without: ['tabby'] })).toBe(true);
+  expect(read({ technologies: ['woocommerce'], needsProducts: true })).toBe(true);
+});
+
+test('asks for products only where WooCommerce is searched', () => {
+  const read = (technologies: string[]) =>
+    companyQuerySchema.parse({ ...query, technologies, needsProducts: true }).needsProducts;
+  expect(read(['woocommerce'])).toBe(true);
+  expect(read(['salla', 'woocommerce'])).toBe(true);
+  expect(read(['salla', 'zid'])).toBe(false);
 });
 
 test('one technology leaves nothing to match', () => {

@@ -73,6 +73,31 @@ Tried on 80 WooCommerce sites in 14 Arab countries on 2027-01-01, through the wh
 - [x] A follower column never says that a store has no Instagram or TikTok when its website could not be read. The cell says "Failed", and can be tried again.
 - [x] A website that keeps asking to slow down is left after 3 refusals, so that it does not hold the run open.
 
+## Story 3b: tell real stores from other websites
+
+WooCommerce is also installed on websites that sell nothing. Of 66 WooCommerce websites in Arab countries that opened on 2027-01-01, about 20 had 5 or more products with a price.
+
+- [x] "Products for sale" counts the products with a price on a WooCommerce website. It is a number, so that a list can be filtered with "more than" before a paid column runs.
+- [x] The column is free, and asks no paid source. It uses the public product list of the website, and obeys its robots.txt.
+- [x] A website whose product list cannot be read shows the number of products with a price on its first page. When there is none either, the cell stays empty instead of saying 0.
+- [x] A new company list with WooCommerce can leave out WooCommerce websites with fewer than 5 products for sale, at no cost to the customer. A website that does not show its products is left out too. The other platforms are made for stores alone, so the choice does not touch them.
+- [x] With that choice on, a company costs 1 credit instead of 0.2, because only about one in three found websites is kept. The price is on the screen before the list is made.
+- [x] A slow website gets 15 seconds to answer, and the first 2 MB of a page are read. The examples of a new company list still appear within about 8 seconds of checking.
+
+## Story 3c: people at companies that use a tool
+
+The people source knows few tools, and none of the people who use Clay. TheirStack reads tools from job posts and knows 32,765 of them. On 2027-01-01 it knew 115 companies in the Middle East and North Africa that use Clay. Of ten of them, the people source had 98 people, at no cost.
+
+- [x] "Company uses is any of" suggests tools while the user types, from every tool TheirStack knows, each with the number of companies that use it. The suggestions work by keyboard and on a phone.
+- [x] A search with this rule finds the companies first, and then the people at those companies who fit the other rules. The countries and the company size of the other rules narrow the companies too.
+- [x] Before the list is made, the user sees how many companies use the tool, and some of the people at the first one. Seeing this is free for the user.
+- [x] The user chooses how many companies to look in. Each company found costs 5 credits, and each person added costs 0.1. Both are on the screen before anything is spent, and nothing above the chosen numbers is charged.
+- [x] Companies are fetched a few at a time. When enough people are found, no more companies are fetched or charged.
+- [x] A company is charged even when nobody there fits the other rules. The screen says so.
+- [x] The rule has to count for everyone in the search. Inside an "any" group it is refused, with the reason shown at the rule.
+- [x] A question about the same tools and countries is paid to the source once in 7 days, for all workspaces together. A workspace can ask 20 new ones a day.
+- [x] "Company uses is none of" works as before.
+
 ## Story 4: reach the founder
 
 - [ ] Before this story is built, 100 stores from a real list are tried. A column is built only when it is right for at least 20 of them, checked by hand. Otherwise it is dropped and the owner is told.

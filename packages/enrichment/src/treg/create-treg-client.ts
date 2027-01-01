@@ -1,5 +1,5 @@
 import { isCompanyFact, readDomain, readEmail } from '@swift-wing/shared';
-import type { FundingEvent, NewsArticle } from '@swift-wing/shared';
+import type { FoundTool, FundingEvent, NewsArticle } from '@swift-wing/shared';
 import { readCompanyPagePrice } from '../company-query.ts';
 import type { CompanyPage } from '../company-query.ts';
 import type { CompanyFilters } from '../company-query.ts';
@@ -10,6 +10,8 @@ import type { JobPostPage, JobPostQuery } from '../job-query.ts';
 import type { PeopleFilters } from '../people-query.ts';
 import { readListPriceMicros } from '../provider-catalog.ts';
 import type { EnrichmentOutput, LookupEndpointId } from '../provider-catalog.ts';
+import { readToolPagePrice } from '../tool-query.ts';
+import type { ToolCompanyPage, ToolCompanyQuery } from '../tool-query.ts';
 import type { EnrichmentInputs } from '../usable-inputs.ts';
 import { lookupAdapters } from './adapters/index.ts';
 import { describeRequest } from './adapters/lookup-adapter.ts';
@@ -42,6 +44,14 @@ import { createRateGate } from './rate-gate.ts';
 import { recoverAnswer } from './recover-answer.ts';
 import { sendRequest } from './send-request.ts';
 import type { TregRequest } from './send-request.ts';
+import {
+  createToolCompanyReader,
+  describeToolCompanies,
+  shownTools,
+  toolCompaniesId,
+  toolNamesId,
+  toolNamesReader,
+} from './tool-companies.ts';
 import { readCatalogPrice, readSpendReport, signalChecksTag } from './usage-report.ts';
 import type { PriceReading, SpendReport } from './usage-report.ts';
 import { emailCheckReader, mainEmailCheck, spareEmailCheck } from './verify-email.ts';
@@ -72,6 +82,14 @@ export type CompanySearchRequest = {
   purpose: 'preview' | 'build';
   idempotencyKey: string;
 };
+export type ToolCompanyRequest = {
+  workspaceId: string;
+  query: ToolCompanyQuery;
+  limit: number;
+  page: number;
+  purpose: 'preview' | 'build';
+  idempotencyKey: string;
+};
 export type JobPostRequest = JobPostQuery & { idempotencyKey: string };
 export type WebPageRequest = { url: string; idempotencyKey: string };
 export type NewsRequest = NewsQuery & { idempotencyKey: string };
@@ -94,6 +112,8 @@ export type TregClient = {
   searchPeople: (request: SearchRequest) => Promise<TregOutcome<PeoplePage>>;
   countPeople: (request: CountRequest) => Promise<TregOutcome<number>>;
   searchCompanies: (request: CompanySearchRequest) => Promise<TregOutcome<CompanyPage>>;
+  findTools: (request: { workspaceId: string; text: string }) => Promise<TregOutcome<FoundTool[]>>;
+  searchToolCompanies: (request: ToolCompanyRequest) => Promise<TregOutcome<ToolCompanyPage>>;
   findJobPosts: (request: JobPostRequest) => Promise<TregOutcome<JobPostPage>>;
   countJobPosts: (companyDomain: string) => Promise<TregOutcome<number>>;
   readWebPage: (request: WebPageRequest) => Promise<TregOutcome<string>>;
@@ -295,6 +315,29 @@ export function createTregClient(settings: TregSettings): TregClient {
         reader: createCompanyReader(seenBefore),
       });
     },
+    findTools: async ({ text, workspaceId }) =>
+      callEndpoint(settings, gate, {
+        endpointId: toolNamesId,
+        method: 'GET',
+        parameters: { q: text, limit: shownTools, keyword_type: 'technology' },
+        workspaceId,
+        maximumMicros: 0,
+        timeoutMs: otherTimeoutMs,
+        isBackground: false,
+        reader: toolNamesReader,
+      }),
+    searchToolCompanies: async ({ idempotencyKey, limit, page, purpose, query, workspaceId }) =>
+      callEndpoint(settings, gate, {
+        endpointId: toolCompaniesId,
+        method: 'POST',
+        parameters: describeToolCompanies(query, { limit, page }),
+        workspaceId,
+        idempotencyKey,
+        maximumMicros: readToolPagePrice(limit),
+        timeoutMs: searchTimeoutMs,
+        isBackground: purpose === 'build',
+        reader: createToolCompanyReader({ limit, page }),
+      }),
     findJobPosts: async ({ idempotencyKey, ...query }) =>
       callEndpoint(settings, gate, {
         endpointId: jobSearchId,

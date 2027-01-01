@@ -6,14 +6,6 @@
   padding: var(--sw-space-s) var(--sw-space-l) var(--sw-space-l);
 }
 
-.start {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sw-space-s) var(--sw-space-m);
-  padding: 0 var(--sw-space-l) var(--sw-space-m);
-}
-
 .field {
   display: flex;
   flex-direction: column;
@@ -83,12 +75,6 @@
 @media (max-width: 47.99em) {
   .root {
     max-width: none;
-    padding: 0;
-  }
-
-  .start {
-    align-items: stretch;
-    flex-direction: column;
     padding: 0;
   }
 

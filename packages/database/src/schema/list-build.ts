@@ -2,6 +2,7 @@ import type { SourceCompany } from '@swift-wing/enrichment';
 import type {
   CompanyQuery,
   FoundPerson,
+  FoundTool,
   RuleGroup,
   SearchAdvice,
   TechnologySlug,
@@ -37,6 +38,7 @@ export const peopleSearches = pgTable(
     rules: jsonb().$type<RuleGroup>().notNull(),
     status: searchStatus().notNull().default('counting'),
     matchCount: integer(),
+    companyCount: integer(),
     isExact: boolean(),
     sample: jsonb().$type<FoundPerson[]>(),
     advice: jsonb().$type<SearchAdvice>(),
@@ -50,6 +52,27 @@ export const peopleSearches = pgTable(
       sql`${t.status} <> 'done' or (${t.matchCount} is not null and ${t.sample} is not null)`,
     ),
   ],
+);
+
+export const toolSearches = pgTable('tool_searches', {
+  text: text().primaryKey(),
+  status: searchStatus().notNull().default('counting'),
+  tools: jsonb().$type<FoundTool[]>().notNull().default([]),
+  attempt: integer().notNull().default(1),
+  askedAt: now(),
+});
+
+export const toolCompanyCounts = pgTable(
+  'tool_company_counts',
+  {
+    questionHash: text().primaryKey(),
+    workspaceId: uuid().references(() => workspaces.id, { onDelete: 'set null' }),
+    total: integer().notNull(),
+    domains: text().array().notNull(),
+    costMicros: micros().notNull(),
+    askedAt: now(),
+  },
+  (t) => [index().on(t.workspaceId, t.askedAt)],
 );
 
 export type PendingCompany = {
@@ -99,6 +122,11 @@ export const listBuilds = pgTable(
     waitingUntil: instant(),
     refusedSince: instant(),
     priceMicros: micros().notNull(),
+    companyLimit: integer(),
+    companyPriceMicros: micros().notNull().default(0),
+    companyCount: integer().notNull().default(0),
+    companyPages: jsonb().$type<string[][]>().notNull().default([]),
+    hasAllCompanies: boolean().notNull().default(false),
     usageMonth: date().notNull(),
     reservedMicros: micros().notNull(),
     spentMicros: micros().notNull().default(0),
@@ -132,7 +160,11 @@ export const listBuilds = pgTable(
     ),
     check(
       'list_builds_money',
-      sql`${t.spentMicros} = ${t.addedCount} * ${t.priceMicros} and ${t.reservedMicros} >= 0 and ${t.costMicros} >= 0`,
+      sql`${t.spentMicros} = ${t.addedCount} * ${t.priceMicros} + ${t.companyCount} * ${t.companyPriceMicros} and ${t.reservedMicros} >= 0 and ${t.costMicros} >= 0`,
+    ),
+    check(
+      'list_builds_companies',
+      sql`${t.companyCount} between 0 and coalesce(${t.companyLimit}, 0) and (${t.companyLimit} is null or (${t.kind} = 'people' and ${t.companyLimit} between 1 and 1000))`,
     ),
     check('list_builds_month', sql`extract(day from ${t.usageMonth}) = 1`),
     check('list_builds_closed', sql`${t.status} = 'running' or ${t.reservedMicros} = 0`),

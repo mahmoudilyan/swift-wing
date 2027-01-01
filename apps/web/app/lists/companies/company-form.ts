@@ -56,6 +56,7 @@ export function startCompanyForm(parameters: URLSearchParams): CompanyForm {
     includesUnknown: undefined,
     seenWithinDays: 180,
     contact: 'any',
+    needsProducts: false,
     leaveOutKnown: true,
     leaveOutDoNotContact: true,
     name: undefined,

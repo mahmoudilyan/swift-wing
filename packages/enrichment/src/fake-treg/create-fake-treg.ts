@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { companySearchId } from '../treg/company-search.ts';
 import { jobSearchId } from '../treg/job-posts.ts';
+import { toolCompaniesId } from '../treg/tool-companies.ts';
 import { answer, refuse, refuseParameters } from './answers.ts';
 import type { ProviderAnswer, ScriptedAnswer } from './answers.ts';
 import {
@@ -10,6 +11,7 @@ import {
   isSampleEndpointId,
   isSignalSourceId,
   isStoreSourceId,
+  isToolSourceId,
   placeSearchId,
   readSamplePrice,
 } from './endpoints.ts';
@@ -19,6 +21,7 @@ import type {
   SampleEndpointId,
   SignalSourceId,
   StoreSourceId,
+  ToolSourceId,
 } from './endpoints.ts';
 import { answerCompanySearch, readCompanySearchPrice } from './handle-company-search.ts';
 import { answerFunding } from './handle-funding.ts';
@@ -26,6 +29,7 @@ import { answerJobs, readJobSearchPrice } from './handle-jobs.ts';
 import { answerCompany, answerEmailCheck, answerPerson } from './handle-lookup.ts';
 import { answerSearch } from './handle-search.ts';
 import { answerStore } from './handle-store-lookup.ts';
+import { answerTools, readToolSearchPrice } from './handle-tools.ts';
 import { createIdempotencyStore } from './idempotency.ts';
 import { readAskedDomain } from './sample-person.ts';
 import { createSpecialDomains } from './special-domains.ts';
@@ -109,6 +113,9 @@ function answerNormally(
   if (isFundingSourceId(endpointId)) {
     return answerFunding(endpointId, parameters, now);
   }
+  if (isToolSourceId(endpointId)) {
+    return answerTools(endpointId, parameters);
+  }
   return isStoreSourceId(endpointId)
     ? answerStore(endpointId, parameters, isAlwaysMissed)
     : answerAboutPeople({ endpointId, parameters }, isAlwaysMissed, now);
@@ -119,7 +126,10 @@ function answerAboutPeople(
     endpointId,
     parameters,
   }: {
-    endpointId: Exclude<SampleEndpointId, FundingSourceId | SignalSourceId | StoreSourceId>;
+    endpointId: Exclude<
+      SampleEndpointId,
+      FundingSourceId | SignalSourceId | StoreSourceId | ToolSourceId
+    >;
     parameters: Parameters;
   },
   isAlwaysMissed: boolean,
@@ -145,6 +155,9 @@ function answerAboutPeople(
 function readHighestPrice(endpointId: SampleEndpointId, parameters: Parameters) {
   if (endpointId === companySearchId) {
     return readCompanySearchPrice(parameters);
+  }
+  if (endpointId === toolCompaniesId) {
+    return readToolSearchPrice(parameters);
   }
   return endpointId === jobSearchId ? readJobSearchPrice(parameters) : readSamplePrice(endpointId);
 }

@@ -50,6 +50,9 @@ export function useRuleParts({ rule, source, facts, problem, onChange, size }: R
         key={rule.field}
         {...shared}
         choices={listChoices(source, rule.field, facts)}
+        hasToolSearch={
+          source === 'people' && rule.field === 'company_uses' && rule.operator === 'any_of'
+        }
         onChange={(values) => {
           onChange({ ...rule, values });
         }}

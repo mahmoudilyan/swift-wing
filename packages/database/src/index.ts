@@ -249,6 +249,18 @@ export {
   savePeopleCount,
   savePeopleSearch,
 } from './queries/people-searches.ts';
+export { saveToolCompanies } from './queries/tool-builds.ts';
+export {
+  closeToolSearch,
+  findKnownTools,
+  findToolCompanyCount,
+  mayAskAboutTools,
+  openToolSearch,
+  purgeToolSearches,
+  readToolSearch,
+  saveToolCompanyCount,
+} from './queries/tool-searches.ts';
+export type { ToolAttempt, ToolCompanyCount } from './queries/tool-searches.ts';
 export { emptyDeletedValues, purgeLists, purgePeople } from './queries/purge-lists.ts';
 export { findRun, findWaterfall, listRunCells } from './queries/runs.ts';
 export type {

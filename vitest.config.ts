@@ -12,7 +12,7 @@ const databaseTests = [
   'apps/api/src/{columns,data-source,runs}/**/*.test.ts',
   'apps/api/src/leads/lead-routes.test.ts',
   'apps/api/src/imports/import-{files,routes}.test.ts',
-  'apps/api/src/lists/list-routes.test.ts',
+  'apps/api/src/lists/{list,tool}-routes.test.ts',
   'apps/api/src/people/**/*.test.ts',
   'apps/api/src/sites/*-routes.test.ts',
   'apps/api/src/workspaces/**/*.test.ts',
@@ -23,6 +23,7 @@ const databaseTests = [
   'packages/workflows/src/areas/{lists,sites}-activities.test.ts',
   'packages/workflows/src/companies/{add-companies,company-search}.test.ts',
   'apps/api/src/companies/**/*.test.ts',
+  'packages/workflows/src/tools/**/*.test.ts',
   'packages/workflows/src/billing/**/*.test.ts',
 ];
 

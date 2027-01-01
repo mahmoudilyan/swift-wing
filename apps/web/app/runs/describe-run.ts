@@ -58,6 +58,7 @@ const nouns: Record<ColumnOutput, string> = {
   snapchat: 'Snapchat page',
   commercial_registration: 'commercial registration',
   tools: 'list of tools',
+  product_count: 'product count',
   industry: 'industry',
   company_size: 'company size',
   instagram_followers: 'follower count',

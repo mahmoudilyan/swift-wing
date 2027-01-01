@@ -1,7 +1,7 @@
 import { listRules, maximumGroups, maximumRules, maximumRulesInGroup } from '@swift-wing/shared';
 import type { Rule, RuleGroup } from '@swift-wing/shared';
 import type { MatchQuestion } from './ask-match.ts';
-import { suggestAmount } from './check-new-list.ts';
+import { suggestAmount, suggestCompanies } from './check-new-list.ts';
 import type { Match } from './describe-match.ts';
 import {
   addGroup,
@@ -23,6 +23,7 @@ export type BuilderState = {
   isLive: boolean;
   name: string;
   typedAmount: number | null | undefined;
+  typedCompanies: number | null | undefined;
   focus: FocusRequest | null;
 };
 export type BuilderAction = { source: PeopleSource } & (
@@ -42,6 +43,7 @@ export function startBuilder(): BuilderState {
     isLive: true,
     name: '',
     typedAmount: undefined,
+    typedCompanies: undefined,
     focus: null,
   };
 }
@@ -98,15 +100,22 @@ export function askAbout(state: BuilderState, source: PeopleSource): MatchQuesti
     : { source, rules, leaveOutDoNotContact, leaveOutKnown };
 }
 
-export function readAmount(
-  { typedAmount }: Pick<BuilderState, 'typedAmount'>,
+type Typed = Pick<BuilderState, 'typedAmount' | 'typedCompanies'>;
+
+export function readAmounts(
+  { typedAmount, typedCompanies }: Typed,
   match: Match | null,
   creditsLeft: number | null,
 ) {
-  if (typedAmount !== undefined) {
-    return typedAmount;
+  if (match === null) {
+    return { amount: typedAmount ?? null, companies: null };
   }
-  return match === null ? null : suggestAmount({ match, creditsLeft });
+  const wish = { match, creditsLeft };
+  const companies = typedCompanies === undefined ? suggestCompanies(wish) : typedCompanies;
+  return {
+    amount: typedAmount === undefined ? suggestAmount({ ...wish, companies }) : typedAmount,
+    companies: match.companyCount === null ? null : companies,
+  };
 }
 
 export function findRoom(group: RuleGroup) {

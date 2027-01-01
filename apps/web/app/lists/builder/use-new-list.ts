@@ -9,7 +9,7 @@ import type { createList } from './new-list.server.ts';
 import { hasProblem } from './use-builder.ts';
 import type { Builder } from './use-builder.ts';
 
-function describeList({ amount, rules, source, state }: Builder, requestId: string) {
+function describeList({ amount, companies, rules, source, state }: Builder, requestId: string) {
   const complete = keepCompleteRules(rules, source);
   if (complete === null) {
     return null;
@@ -25,6 +25,7 @@ function describeList({ amount, rules, source, state }: Builder, requestId: stri
         leaveOutKnown,
         leaveOutDoNotContact,
         peopleCount: amount,
+        companyLimit: companies,
       };
 }
 

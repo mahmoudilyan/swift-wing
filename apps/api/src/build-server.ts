@@ -33,6 +33,7 @@ import { registerImportRoutes } from './imports/register-import-routes.ts';
 import { registerIntegrationRoutes } from './integrations/register-integration-routes.ts';
 import { registerLeadRoutes } from './leads/register-lead-routes.ts';
 import { registerListRoutes } from './lists/register-list-routes.ts';
+import { registerToolRoutes } from './lists/register-tool-routes.ts';
 import { registerSearchRoutes } from './people/register-search-routes.ts';
 import { registerHealthRoutes } from './register-health-routes.ts';
 import { createRequireWorkspace } from './require-workspace.ts';
@@ -161,6 +162,7 @@ export function buildServer({
     registerListRoutes(authenticated, areaOptions);
     registerImportRoutes(authenticated, areaOptions);
     registerSearchRoutes(authenticated, areaOptions);
+    registerToolRoutes(authenticated, areaOptions);
     registerCompanySearchRoutes(authenticated, areaOptions);
     registerConnectionRoutes(authenticated, areaOptions);
     registerAudienceRoutes(authenticated, areaOptions);

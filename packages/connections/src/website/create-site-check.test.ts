@@ -24,21 +24,35 @@ type Shop = {
   robots?: string;
   robotsStatus?: number;
   robotsHeaders?: Record<string, string>;
+  products?: { status?: number; headers?: Record<string, string> };
 };
 
 const checkedAt = new Date('2026-12-28T10:00:00Z');
 const shops = new Map<string, Shop>();
 const asked: string[] = [];
-const server = createServer(({ headers, url = '' }, response) => {
-  const [host = ''] = String(headers.host).split(':');
-  asked.push(`${host}${url}`);
-  const shop = shops.get(host) ?? {};
+
+function describeRobots({ robots, robotsHeaders = {}, robotsStatus }: Shop) {
+  const status = robotsStatus ?? (robots === undefined ? 404 : 200);
+  return { status, headers: robotsHeaders, body: robots };
+}
+
+function findPart(shop: Shop, url: string) {
   if (url === '/robots.txt') {
-    const { robots, robotsHeaders = {}, robotsStatus = robots === undefined ? 404 : 200 } = shop;
-    response.writeHead(robotsStatus, robotsHeaders).end(robots);
-    return;
+    return describeRobots(shop);
   }
-  response.writeHead(shop.status ?? 200, shop.headers ?? {}).end(shop.page);
+  if (url.startsWith('/wp-json/')) {
+    const { headers = {}, status = 200 } = shop.products ?? { status: 404 };
+    return { status, headers, body: '[]' };
+  }
+  const { headers = {}, page, status = 200 } = shop;
+  return { status, headers, body: page };
+}
+
+const server = createServer(({ headers: { host }, url = '' }, response) => {
+  const [name = ''] = String(host).split(':');
+  asked.push(`${name}${url}`);
+  const { body, headers, status } = findPart(shops.get(name) ?? {}, url);
+  response.writeHead(status, headers).end(body);
 });
 await new Promise<void>((resolve) => {
   server.listen(0, '127.0.0.1', resolve);
@@ -94,6 +108,7 @@ test('reads what a store on Salla shows', async () => {
     tiktok: 'https://www.tiktok.com/@rose.shop',
     snapchat: null,
     commercialRegistration: '1010123456',
+    productCount: null,
     checkedAt,
     network: '127.0.0.1',
   });
@@ -147,10 +162,47 @@ test('calls a store gone when its domain, its page or its owner is gone', async 
 });
 
 test('says when a page broke off, for what it shows is not everything', async () => {
-  const large = `<link href="https://cdn.salla.network/a.css">${'x'.repeat(1024 * 1024)}tabby_installment`;
+  const large = `<link href="https://cdn.salla.network/a.css">${'x'.repeat(2 * 1024 * 1024)}tabby_installment`;
   expect(await check({ page: large })).toMatchObject({
     ...{ state: 'live', technologies: ['salla'], isCut: true },
   });
+});
+
+const shopPage = `<link href="/wp-content/plugins/woocommerce/a.css">
+<li class="product type-product post-11 status-publish product-type-simple">
+<span class="woocommerce-Price-amount amount"><bdi><span>&#36;</span>10.00</bdi></span></li>
+<li class="product type-product post-12 status-publish product-type-simple">
+<span class="woocommerce-Price-amount amount"><bdi>٢٥ <span>ر.س</span></bdi></span></li>`;
+
+test('asks a WooCommerce website how many products have a price', async () => {
+  const products = { headers: { 'x-wp-total': '48' } };
+  expect(await check({ page: shopPage, products })).toMatchObject({
+    ...{ state: 'live', technologies: ['woocommerce'], productCount: 48 },
+  });
+  expect(asked).toEqual([
+    'shop.example/robots.txt',
+    'shop.example/',
+    'shop.example/wp-json/wc/store/v1/products?per_page=1&min_price=1',
+  ]);
+  const empty = { page: shopPage, products: { headers: { 'x-wp-total': '0' } } };
+  expect(await check(empty)).toMatchObject({ productCount: 0 });
+});
+
+test.each([
+  ['refuses', { products: { status: 401 } }],
+  ['breaks', { products: { status: 500 } }],
+  ['asks to slow down', { products: { status: 429 } }],
+  ['does not count', { products: {} }],
+  ['is closed to robots', { robots: 'User-agent: *\nDisallow: /wp-json/' }],
+])('counts the products of the first page when the product list %s', async (_case, shop) => {
+  expect(await check({ page: shopPage, ...shop })).toMatchObject({
+    ...{ state: 'live', technologies: ['woocommerce'], productCount: 2 },
+  });
+});
+
+test('does not say that a website sells nothing when nobody knows', async () => {
+  const page = '<link href="/wp-content/plugins/woocommerce/a.css">';
+  expect(await check({ page })).toMatchObject({ state: 'live', productCount: null });
 });
 
 test('looks at the address with www when the short one does not exist', async () => {

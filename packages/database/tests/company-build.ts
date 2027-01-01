@@ -48,6 +48,7 @@ export function describeCompanyBuild(
       includeUnknownCountry: true,
       seenWithinDays: 180,
       contact: 'any',
+      needsProducts: false,
     },
     leaveOutKnown: true,
     leaveOutDoNotContact: true,

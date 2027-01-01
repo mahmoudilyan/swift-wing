@@ -102,6 +102,8 @@ test('offers the people search only with a data source', () => {
     'failCompanySearch',
     'addPeoplePage',
     'stopBuild',
+    'findTools',
+    'failToolSearch',
   ]);
 });
 
@@ -181,6 +183,7 @@ test('forgets a company search after a week', async () => {
       includeUnknownCountry: true,
       seenWithinDays: 180,
       contact: 'any',
+      needsProducts: false,
     },
   });
   const searchId = saved.status === 'saved' ? saved.searchId : '';

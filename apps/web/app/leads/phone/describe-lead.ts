@@ -15,6 +15,7 @@ const missingNames: Record<ColumnOutput, string> = {
   snapchat: 'Snapchat',
   commercial_registration: 'commercial registration',
   tools: 'tools',
+  product_count: 'product count',
   industry: 'industry',
   company_size: 'company size',
   instagram_followers: 'Instagram followers',

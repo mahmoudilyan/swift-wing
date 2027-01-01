@@ -118,6 +118,7 @@ export const outputIcons: Record<ColumnOutput, IconName> = {
   snapchat: 'website',
   commercial_registration: 'file',
   tools: 'tool',
+  product_count: 'tool',
   industry: 'company',
   company_size: 'account',
   instagram_followers: 'account',

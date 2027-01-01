@@ -139,6 +139,7 @@ test('waits for the advice when nobody matches', async () => {
     status: 'done',
     id: searchId,
     matchCount: 0,
+    companyCount: null,
     isExact: true,
     people: [],
     advice: { kind: 'only_rule' },

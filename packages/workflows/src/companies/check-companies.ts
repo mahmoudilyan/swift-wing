@@ -26,6 +26,7 @@ export function createUnread(checkedAt: Date): SiteCheck {
     tiktok: null,
     snapchat: null,
     commercialRegistration: null,
+    productCount: null,
     checkedAt,
   };
 }

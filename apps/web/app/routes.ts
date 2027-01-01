@@ -50,6 +50,7 @@ export default [
       route('lists/live', 'routes/lists/live.ts'),
       route('lists/new', 'routes/lists/new.tsx'),
       route('lists/new/preview', 'routes/lists/preview.ts'),
+      route('lists/new/tools', 'routes/lists/tools.ts'),
       route('lists/:listId', 'routes/leads/list.tsx', [
         route('add-column', 'routes/leads/add-column.tsx'),
         route('delete', 'routes/lists/delete.tsx'),

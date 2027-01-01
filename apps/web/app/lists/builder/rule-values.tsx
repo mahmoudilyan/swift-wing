@@ -1,11 +1,15 @@
 import { Combobox, useCombobox } from '@mantine/core';
 import type { Rule } from '@swift-wing/shared';
-import { Chip } from '@swift-wing/ui';
+import { Chip, VisuallyHidden } from '@swift-wing/ui';
 import { useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent } from 'react';
 import { afterPress } from './after-press.ts';
 import { addValues, findChoice, labelValue, splitValues } from './rule-choices.ts';
 import type { RuleChoices } from './rule-choices.ts';
+import { SilentOption } from './silent-option.tsx';
+import { useToolChoices } from './use-tool-choices.ts';
+import type { ToolLookup } from './use-tool-choices.ts';
+import { formatCount, formatNumber } from '../../format-count.ts';
 import classes from './rule-values.module.css';
 
 const shownChoices = 300;
@@ -14,13 +18,19 @@ const unknownValue = 'Choose a value from the list.';
 type RuleValuesProps = {
   rule: Rule;
   choices: RuleChoices;
+  hasToolSearch: boolean;
   describedBy: string | undefined;
   isInvalid: boolean;
   onChange: (values: string[]) => void;
   onProblem: (problem: string | undefined) => void;
 };
 
-type EntryProps = RuleValuesProps & { text: string; onType: (text: string) => void };
+type EntryProps = Omit<RuleValuesProps, 'hasToolSearch'> & {
+  text: string;
+  onType: (text: string) => void;
+};
+type OfferedChoice = { value: string; label: string; note?: string };
+type ListEntryProps = EntryProps & { offered: readonly OfferedChoice[]; silence: string };
 
 function useEntry({ choices, onChange, onProblem, onType, rule, text }: EntryProps) {
   function add(typed: readonly string[]) {
@@ -92,25 +102,21 @@ function PlainEntry(props: EntryProps) {
   );
 }
 
-function ChoiceEntry(props: EntryProps) {
-  const { choices, describedBy, isInvalid, rule, text } = props;
+function ListEntry({ offered, silence, ...props }: ListEntryProps) {
+  const { describedBy, isInvalid, text } = props;
   const entry = useEntry(props);
   const combobox = useCombobox({
     onDropdownClose: () => {
       combobox.resetSelectedOption();
     },
   });
-  const wanted = text.trim().toLowerCase();
-  const offered = choices.choices
-    .filter(
-      ({ label, value }) => !rule.values.includes(value) && label.toLowerCase().includes(wanted),
-    )
-    .slice(0, shownChoices);
+
+  const hasSelection = () => offered.length > 0 && combobox.getSelectedOptionIndex() !== -1;
 
   function press(event: KeyboardEvent) {
     if (event.key === 'Backspace') {
       entry.removeLast();
-    } else if (event.key === 'Enter' && combobox.getSelectedOptionIndex() === -1) {
+    } else if (event.key === 'Enter' && !hasSelection()) {
       event.preventDefault();
       entry.commit();
     }
@@ -125,7 +131,6 @@ function ChoiceEntry(props: EntryProps) {
       transitionProps={{ duration: 0 }}
       classNames={{
         dropdown: classes['dropdown'],
-        empty: classes['empty'],
         option: classes['option'],
       }}
       onOptionSubmit={(value) => {
@@ -160,11 +165,12 @@ function ChoiceEntry(props: EntryProps) {
       <Combobox.Dropdown>
         <Combobox.Options mah={256} className={classes['options']} aria-label="Values">
           {offered.length === 0 ? (
-            <Combobox.Empty>Nothing matches</Combobox.Empty>
+            <SilentOption>{silence}</SilentOption>
           ) : (
-            offered.map(({ label, value }) => (
+            offered.map(({ label, note, value }) => (
               <Combobox.Option key={value} value={value}>
                 {label}
+                {note !== undefined && <span className={classes['note']}>{note}</span>}
               </Combobox.Option>
             ))
           )}
@@ -174,11 +180,66 @@ function ChoiceEntry(props: EntryProps) {
   );
 }
 
+function ChoiceEntry(props: EntryProps) {
+  const { choices, rule, text } = props;
+  const wanted = text.trim().toLowerCase();
+  const offered = choices.choices
+    .filter(
+      ({ label, value }) => !rule.values.includes(value) && label.toLowerCase().includes(wanted),
+    )
+    .slice(0, shownChoices);
+  return <ListEntry {...props} offered={offered} silence="Nothing matches" />;
+}
+
+const toolSilence = {
+  failed: 'We could not look up tools. You can still type the full name.',
+  found: 'No tool has that name',
+  idle: 'Type the name of a tool, such as Clay',
+  looking: 'Looking for tools',
+} as const;
+
+function describeLookup({ phase, tools }: ToolLookup) {
+  if (phase === 'idle') {
+    return '';
+  }
+  return tools.length === 0 ? toolSilence[phase] : `${formatCount(tools.length, 'tool')} found`;
+}
+
+function ToolEntry(props: EntryProps) {
+  const { rule, text } = props;
+  const lookup = useToolChoices(text);
+  const choices = lookup.tools.map(({ name }) => ({ value: name, label: name }));
+  const chosen = new Set(rule.values.map((value) => value.toLowerCase()));
+  const offered = lookup.tools
+    .filter(({ name }) => !chosen.has(name.toLowerCase()))
+    .map(({ companyCount, name }) => ({
+      ...{ value: name, label: name },
+      note: companyCount === 1 ? '1 company' : `${formatNumber(companyCount)} companies`,
+    }));
+  return (
+    <>
+      <ListEntry
+        {...props}
+        choices={{ choices, allowsOthers: true }}
+        offered={offered}
+        silence={toolSilence[lookup.phase]}
+      />
+      <VisuallyHidden role="status">{describeLookup(lookup)}</VisuallyHidden>
+    </>
+  );
+}
+
+function Entry({ hasToolSearch, ...props }: EntryProps & { hasToolSearch: boolean }) {
+  if (hasToolSearch) {
+    return <ToolEntry {...props} />;
+  }
+  return props.choices.choices.length > 0 ? <ChoiceEntry {...props} /> : <PlainEntry {...props} />;
+}
+
 export function RuleValues(props: RuleValuesProps) {
   const { choices, onChange, rule } = props;
   const [text, setText] = useState('');
   const marker = useRef<HTMLSpanElement>(null);
-  const Entry = choices.choices.length > 0 ? ChoiceEntry : PlainEntry;
 
   function remove(value: string) {
     onChange(rule.values.filter((other) => other !== value));
