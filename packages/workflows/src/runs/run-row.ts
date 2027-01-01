@@ -19,7 +19,9 @@ const { prepareRow } = optionalActivities;
 
 const requeued = { kind: 'requeue', neededMicros: null } as const;
 const settled = { kind: 'settle', isBroken: false } as const;
+const broken = { kind: 'settle', isBroken: true } as const;
 const maximumPrepareWaits = 10;
+const maximumRefusals = 3;
 const shortestWaitMs = 500;
 const longestBackoffMs = 5000;
 
@@ -28,16 +30,21 @@ async function pause(control: RowControl, waits: number, milliseconds: number) {
   await condition(() => !control.canGoOn(), Math.max(milliseconds, backoffMs));
 }
 
+function giveUpPreparing({ needed }: UnpreparedRow) {
+  return needed === 'domain' ? 'ready' : 'unreadable';
+}
+
 async function askToPrepare(row: UnpreparedRow): Promise<PreparedRow> {
   try {
     return await prepareRow(row);
   } catch {
-    return { kind: 'ready' };
+    return { kind: giveUpPreparing(row) };
   }
 }
 
 async function prepare(row: UnpreparedRow, control: RowControl): Promise<RowEnd | null> {
-  for (let waits = 0; waits < maximumPrepareWaits; waits += 1) {
+  let refusals = 0;
+  for (let waits = 0; waits < maximumPrepareWaits && refusals < maximumRefusals; waits += 1) {
     if (!control.canGoOn()) {
       return requeued;
     }
@@ -45,14 +52,19 @@ async function prepare(row: UnpreparedRow, control: RowControl): Promise<RowEnd 
     switch (prepared.kind) {
       case 'ready':
         return null;
+      case 'unreadable':
+        return broken;
       case 'blocked':
         control.block(prepared.reason);
         return requeued;
       case 'wait':
-        await pause(control, waits, prepared.milliseconds);
+        refusals += Number(prepared.wasRefused);
+        if (refusals < maximumRefusals) {
+          await pause(control, waits, prepared.milliseconds);
+        }
     }
   }
-  return null;
+  return giveUpPreparing(row) === 'ready' ? null : broken;
 }
 
 async function lookUp(step: StepInput) {
@@ -72,7 +84,7 @@ async function tryStep(step: StepInput, control: RowControl): Promise<RowEnd | n
       case 'ended':
         return settled;
       case 'broken':
-        return { kind: 'settle', isBroken: true };
+        return broken;
       case 'no_room':
         return { kind: 'requeue', neededMicros: result.neededMicros };
       case 'run_not_running':

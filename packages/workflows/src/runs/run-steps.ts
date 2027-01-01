@@ -13,4 +13,7 @@ export type StepResult =
   | { kind: 'no_room'; neededMicros: number }
   | { kind: 'blocked'; reason: BlockReason };
 
-export type PreparedRow = Extract<StepResult, { kind: 'wait' | 'blocked' }> | { kind: 'ready' };
+export type PreparedRow =
+  | Extract<StepResult, { kind: 'blocked' }>
+  | { kind: 'wait'; milliseconds: number; wasRefused: boolean }
+  | { kind: 'ready' | 'unreadable' };

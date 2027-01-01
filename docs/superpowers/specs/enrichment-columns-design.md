@@ -46,6 +46,8 @@ The names of the sources may be shown to customers. The name of treg, which we r
 
 Tried on 25 Zid stores on 2026-12-31: Instagram followers answered for all 20 lookups that went through, Google Maps knew 14 of 22 by the same website address, and 3 of 20 had a running Meta ad that leads to their own website. Founder name, personal email and "Ask the website" were not tried enough to promise anything.
 
+Tried on 80 WooCommerce sites in 14 Arab countries on 2027-01-01, through the whole run: industry answered for 47, Instagram followers for 41, the Google rating for 34, TikTok followers for 12, and 5 ran a Meta ad that we could find. The columns cost $0.15 together. 17 websites could not be read. Many of the sites were not stores, because WooCommerce is installed on other websites too. Company size was not tried.
+
 ## Story 1: a credit that buys more
 
 - [x] One credit is $0.01 of data. It was $0.001.
@@ -68,6 +70,8 @@ Tried on 25 Zid stores on 2026-12-31: Instagram followers answered for all 20 lo
 - [x] "Runs Meta ads now" says Yes only when a running ad leads to the website of the store. Otherwise it says "None found", never "No".
 - [x] Industry and company size are paid once, even when both columns run.
 - [x] A lookup without an answer costs nothing, unless its source charges for it. Then the price is named before the run.
+- [x] A follower column never says that a store has no Instagram or TikTok when its website could not be read. The cell says "Failed", and can be tried again.
+- [x] A website that keeps asking to slow down is left after 3 refusals, so that it does not hold the run open.
 
 ## Story 4: reach the founder
 

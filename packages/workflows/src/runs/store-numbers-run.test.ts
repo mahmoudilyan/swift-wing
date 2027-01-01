@@ -23,14 +23,14 @@ function openSource() {
   } as const;
 }
 
+const site = {
+  ...{ state: 'live', technologies: ['zid'], checkedAt: new Date(), countryHint: null },
+  ...{ emails: [], phones: [], whatsapp: null, instagram: null, tiktok: null, snapchat: null },
+  ...{ missingTechnologies: [], commercialRegistration: null },
+} satisfies SiteAnswer;
+
 function openSite(instagram: string | null) {
-  return vi.fn((): Promise<SiteAnswer> =>
-    Promise.resolve({
-      ...{ state: 'live', technologies: ['zid'], checkedAt: new Date(), countryHint: null },
-      ...{ emails: [], phones: [], whatsapp: null, instagram, tiktok: null, snapchat: null },
-      commercialRegistration: null,
-    }),
-  );
+  return vi.fn((): Promise<SiteAnswer> => Promise.resolve({ ...site, instagram }));
 }
 
 const answer = (costMicros: number, body: unknown) =>
@@ -108,4 +108,60 @@ test('says a store runs no ads that we can find, and names what that cost', asyn
 
   expect(run).toMatchObject({ status: 'finished', spentMicros: 1450 });
   expect(await list.readLeads()).toMatchObject([{ status: 'no_match', costMicros: 1450 }]);
+});
+
+test('never says a store has no Instagram when its website could not be read', async () => {
+  const { fake, source } = openSource();
+  const list = await createList({
+    leads: [
+      ['Noor', 'blocked.example'],
+      ['Lina', 'broken.example'],
+    ],
+    output: 'instagram_followers',
+  });
+  const checkSite = (domain: string): Promise<SiteAnswer> =>
+    domain === 'broken.example'
+      ? Promise.reject(new Error('The page broke'))
+      : Promise.resolve({ ...site, state: 'blocked' });
+
+  const { run } = await withWorker({ checkSite, source }, async () =>
+    runToRest(await list.startRun()),
+  );
+
+  expect(run).toMatchObject({ status: 'finished', spentMicros: 0 });
+  expect(await list.readLeads()).toMatchObject([{ status: 'failed' }, { status: 'failed' }]);
+  expect(fake.calls).toEqual([]);
+});
+
+test('one website that keeps asking to slow down does not hold the run open', async () => {
+  const { fake, source } = openSource();
+  fake.script(instagramProfile, [
+    answer(940, { rows: [{ username: 'noor.shop', followers: 24310 }] }),
+  ]);
+  const list = await createList({
+    leads: [
+      ['Lina', 'busy.example'],
+      ['Noor', 'noor.example'],
+    ],
+    output: 'instagram_followers',
+  });
+  const askBusySite = vi.fn((): Promise<SiteAnswer> =>
+    Promise.resolve({
+      ...{ state: 'waiting', network: 'busy', waitMs: 180_000 },
+      ...{ isPaused: true, wasRefused: true, hasAnsweredOthers: false },
+    }),
+  );
+  const readSite = openSite('https://instagram.com/noor.shop');
+  const checkSite = (domain: string) => (domain === 'busy.example' ? askBusySite() : readSite());
+
+  const { run } = await withWorker({ checkSite, source }, async () =>
+    runToRest(await list.startRun()),
+  );
+
+  expect(run).toMatchObject({ status: 'finished', spentMicros: 940 });
+  expect(askBusySite).toHaveBeenCalledTimes(3);
+  expect(await list.readLeads()).toMatchObject([
+    { status: 'failed' },
+    { status: 'found', value: '24310' },
+  ]);
 });

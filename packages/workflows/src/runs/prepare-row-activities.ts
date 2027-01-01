@@ -22,7 +22,7 @@ function readDomainAnswer(outcome: TregOutcome<FoundValue>): Resolved | Unavaila
     case 'failed_final':
       return { kind: outcome.reason === sourceUnavailable ? 'unavailable' : 'ready' };
     case 'failed_retryable':
-      return { kind: 'wait', milliseconds: outcome.retryAfterMs };
+      return { kind: 'wait', milliseconds: outcome.retryAfterMs, wasRefused: false };
     case 'unknown_charge':
       throw ApplicationFailure.retryable('A company got no answer', 'NoAnswer');
     case 'account_problem':
@@ -92,12 +92,13 @@ async function findProfile(
   }
   const outcome = await keepAlive(askWebsite(checkSite, { address, field: network }));
   if (outcome.kind === 'failed_retryable') {
-    return { kind: 'wait', milliseconds: outcome.retryAfterMs };
+    const { countsAsSend, retryAfterMs } = outcome;
+    return { kind: 'wait', milliseconds: retryAfterMs, wasRefused: countsAsSend };
   }
   if (outcome.kind === 'found') {
     await saveRowInput(database, { ...row, name: network, value: outcome.value.value });
   }
-  return { kind: 'ready' };
+  return { kind: outcome.kind === 'failed_final' ? 'unreadable' : 'ready' };
 }
 
 export function createRowPreparer(context: LookupContext) {
