@@ -10,6 +10,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./phone": {
+      "types": "./dist/phone/read-phone.d.ts",
+      "default": "./dist/phone/read-phone.js"
     }
   },
   "files": [
@@ -21,6 +25,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "libphonenumber-js": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

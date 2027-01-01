@@ -41,8 +41,11 @@ describe('hashes', () => {
     expect(convert(toMetaDetails, { email: ' Mary@Example.com ' })?.emailHash).toBe(
       'f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79',
     );
-    expect(convert(toMetaDetails, { phone: '+1 (555) 987-6543' })?.phoneHash).toBe(
+    expect(hashDetail('15559876543')).toBe(
       '1ef970831d7963307784fa8688e8fce101a15685d62aa765fed23f3a2c576a4e',
+    );
+    expect(convert(toMetaDetails, { phone: '+1 (212) 555-0123' })?.phoneHash).toBe(
+      hashDetail('12125550123'),
     );
   });
 
@@ -80,6 +83,13 @@ describe('phones', () => {
     ['(800) 555-0100', 'US', '+18005550100'],
     ['+49 30 123456', undefined, '+4930123456'],
     ['0049 30 123456', 'DE', '+4930123456'],
+    ['00966500000101', 'US', '+966500000101'],
+    ['966500000101', 'US', '+966500000101'],
+    ['٠٥٠٠٠٠٠١٠١', 'SA', '+966500000101'],
+    ['11987654321', 'BR', '+5511987654321'],
+    ['+1 (555) 987-6543', undefined, undefined],
+    ['+966 50 000', 'SA', undefined],
+    ['0500000101', 'US', undefined],
     ['030 123456', undefined, undefined],
     ['030 123456', 'Germany', undefined],
     ['12', 'DE', undefined],

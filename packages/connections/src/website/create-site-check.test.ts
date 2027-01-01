@@ -399,6 +399,7 @@ test.each([
   ['+966 50 000 0101', '+966500000101', 'SA'],
   ['00966500000101', '+966500000101', 'SA'],
   ['966500000101', '+966500000101', 'SA'],
+  ['+٩٦٦٥٠٠٠٠٠١٠١', '+966500000101', 'SA'],
   ['+٩٦٦', undefined, undefined],
   ['966123456789', undefined, undefined],
   ['+966500000000', undefined, undefined],
@@ -409,6 +410,7 @@ test.each([
 
 test('reads a local number with the country of the store', () => {
   expect(readPhoneNumber('0500000101', 'SA')?.text).toBe('+966500000101');
+  expect(readPhoneNumber('11961230145', 'BR')?.text).toBe('+5511961230145');
   expect(readContacts('<a href="tel:0500000101">', null).phones).toEqual([]);
 });
 

@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
-import { getCountries, parsePhoneNumberFromString } from 'libphonenumber-js';
-import type { CountryCode } from 'libphonenumber-js';
+import { countries } from '@swift-wing/shared';
+import { readPhone } from '@swift-wing/shared/phone';
 import { z } from 'zod';
 import type { LeadDetails, MatchDetails } from './ad-platform.ts';
 
 export type MatchWays = { email: boolean; phone: boolean; nameAndCompany: boolean };
 
 const emailSchema = z.email();
-const countryCodes = new Map<string, CountryCode>(getCountries().map((code) => [code, code]));
+const countryCodes = new Set(countries.map(({ code }) => code));
 const googleMailDomains = new Set(['gmail.com', 'googlemail.com']);
 const readableEmail = /[^\s@]@[^\s@]/;
 const limits = { name: 35, company: 50, jobTitle: 100 };
@@ -32,18 +32,13 @@ function toGoogleEmail(email: string | undefined) {
   return name === '' ? undefined : `${name}${email.slice(at)}`;
 }
 
-function readCountry(countryCode: string | undefined): CountryCode | undefined {
-  return countryCodes.get(countryCode?.trim().toUpperCase() ?? '');
+function readCountry(countryCode: string | undefined) {
+  const code = countryCode?.trim().toUpperCase();
+  return code !== undefined && countryCodes.has(code) ? code : undefined;
 }
 
 export function normalizePhone(value: string | undefined, countryCode: string | undefined) {
-  if (value === undefined) return undefined;
-  const country = readCountry(countryCode);
-  const phone = parsePhoneNumberFromString(
-    value,
-    country ? { defaultCountry: country, extract: false } : { extract: false },
-  );
-  return phone?.isPossible() ? phone.number : undefined;
+  return value === undefined ? undefined : (readPhone(value, countryCode)?.e164 ?? undefined);
 }
 
 function clean(value: string | undefined) {

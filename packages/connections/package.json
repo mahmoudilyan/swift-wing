@@ -26,7 +26,6 @@
   "dependencies": {
     "@swift-wing/database": "workspace:*",
     "@swift-wing/shared": "workspace:*",
-    "libphonenumber-js": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
