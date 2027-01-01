@@ -213,7 +213,7 @@ Until 1 to 3 are finished, nothing of it is released.
 
 ## Sources and what is not settled
 
-Read on 2026-12-29 and 2026-12-30, and compared with the originals a second time. Some originals could not be opened, which the table says.
+Read on 2026-12-29 and 2026-12-30, those for Qatar, Oman, Morocco, Bahrain and Kuwait again on 2027-01-01, and compared with the originals a second time. Some originals could not be opened, which the table says.
 
 | Topic                                            | Source                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

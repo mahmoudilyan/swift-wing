@@ -127,7 +127,7 @@ export const adCountryRules: readonly AdCountryRule[] = [
         url: 'https://www.cndp.ma/wp-content/uploads/2023/11/Loi-09-08-Fr.pdf',
       },
     ],
-    checkedOn: '2026-12-30',
+    checkedOn: '2027-01-01',
   },
   {
     ...openToAll,
@@ -173,7 +173,7 @@ export const adCountryRules: readonly AdCountryRule[] = [
         url: 'https://kdipa.gov.kw/wp-content/uploads/2022/08/%D9%82%D8%A7%D9%86%D9%88%D9%86-%D8%A7%D9%84%D9%85%D8%B9%D8%A7%D9%85%D9%84%D8%A7%D8%AA-%D8%A7%D9%84%D8%A7%D9%84%D9%83%D8%AA%D8%B1%D9%88%D9%86%D9%8A%D8%A9-20-%D9%84%D8%B3%D9%86%D8%A9-2014-%D9%85%D8%AA%D8%B1%D8%AC%D9%85-%D8%A8%D8%A7%D9%84%D9%84%D8%BA%D8%A9-%D8%A7%D9%84%D8%A7%D9%86%D8%AC%D9%84%D9%8A%D8%B2%D9%8A%D8%A9.pdf',
       },
     ],
-    checkedOn: '2026-12-30',
+    checkedOn: '2027-01-01',
   },
   otherCountriesRule,
   {
