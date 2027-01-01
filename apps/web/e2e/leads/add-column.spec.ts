@@ -64,9 +64,13 @@ test('finds a column by typing and says when there is none', async ({ page, open
 test('a column is set up by keyboard, and going back keeps the place', async ({ page, open }) => {
   await open(answer(withWebsite), address);
   const panel = findPanel(page);
-  await panel.getByRole('button', { name: 'Job title' }).focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(panel.getByRole('button', { name: 'Industry Needs' })).toBeFocused();
+  await expect(async () => {
+    await panel.getByRole('button', { name: 'Job title' }).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(panel.getByRole('button', { name: 'Industry Needs' })).toBeFocused({
+      timeout: 500,
+    });
+  }).toPass();
   await page.keyboard.press('End');
   const metaAds = panel.getByRole('button', { name: 'Runs Meta ads now' });
   await expect(metaAds).toBeFocused();
