@@ -16,6 +16,7 @@ export function hashLookupInput(endpointId: LookupEndpointId, inputs: Enrichment
   if (request === null) {
     return null;
   }
-  const pairs = Object.entries(request).sort(([left], [right]) => (left < right ? -1 : 1));
+  const [parameters] = Array.isArray(request) ? request : [request];
+  const pairs = Object.entries(parameters).sort(([left], [right]) => (left < right ? -1 : 1));
   return hash(JSON.stringify([endpointId, pairs]));
 }

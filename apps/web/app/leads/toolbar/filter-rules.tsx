@@ -6,10 +6,12 @@ import { useList } from '../list-context.tsx';
 import {
   changeColumn,
   changeOperator,
+  describeValueProblem,
   listOperators,
   needsValue,
   operatorLabels,
   readRules,
+  startRule,
   statusLabels,
   writeRules,
 } from '../view-rules.ts';
@@ -30,6 +32,7 @@ function RuleValueField({ rule, onChange }: Pick<RuleProps, 'onChange' | 'rule'>
   if (!needsValue(rule.operator)) {
     return <span className={classes['value']} />;
   }
+  const problem = describeValueProblem(rule);
   return (
     <div className={classes['value']}>
       {rule.operator === 'status_is' ? (
@@ -48,6 +51,7 @@ function RuleValueField({ rule, onChange }: Pick<RuleProps, 'onChange' | 'rule'>
           aria-label="Value"
           placeholder="Value"
           value={rule.value}
+          {...(problem === undefined ? {} : { error: problem })}
           onChange={(event) => {
             onChange({ ...rule, value: event.currentTarget.value });
           }}
@@ -80,7 +84,7 @@ function Rule({ rule, position, columns, onChange, onRemove }: RuleProps) {
         <SelectField
           label="Comparison"
           isLabelHidden
-          options={listOperators(column ?? { kind: 'text' }).map((value) => ({
+          options={listOperators(column ?? { kind: 'text', field: null }).map((value) => ({
             value,
             label: operatorLabels[value],
           }))}
@@ -109,7 +113,7 @@ function useDraftRules(startColumn: ListColumn | null) {
     const saved = readRules(view.filters);
     const isNeeded = saved.length === 0 || startColumn !== null;
     return isNeeded && first !== undefined && saved.length < maximumFilters
-      ? [...saved, { id: saved.length, key: first.key, operator: 'contains', value: '' }]
+      ? [...saved, startRule(saved.length, first)]
       : saved;
   });
 
@@ -136,7 +140,7 @@ function useDraftRules(startColumn: ListColumn | null) {
     add: () => {
       if (first !== undefined) {
         const id = Math.max(-1, ...rules.map((rule) => rule.id)) + 1;
-        setRules([...rules, { id, key: first.key, operator: 'contains', value: '' }]);
+        setRules([...rules, startRule(id, first)]);
       }
     },
     clear: () => {

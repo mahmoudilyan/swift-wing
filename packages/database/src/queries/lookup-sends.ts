@@ -1,6 +1,6 @@
 import { and, asc, eq, exists, gt, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
-import { attempts, lookups, runCells, runs, sheets } from '../schema/index.ts';
+import { attempts, lookups, runCells, runs, sheets, waterfallVersions } from '../schema/index.ts';
 import type { Lookup } from './cells.ts';
 import { isOpenFor } from './lookups.ts';
 import type { LookupReference } from './lookups.ts';
@@ -134,10 +134,12 @@ export async function listLookups(
       costMicros: lookups.costMicros,
       unansweredSends: lookups.unansweredSends,
       inputs: runCells.inputs,
+      output: waterfallVersions.output,
     })
     .from(lookups)
     .innerJoin(runs, eq(runs.id, lookups.runId))
     .innerJoin(sheets, eq(sheets.id, runs.sheetId))
+    .innerJoin(waterfallVersions, eq(waterfallVersions.id, runs.versionId))
     .innerJoin(
       runCells,
       and(eq(runCells.runId, lookups.runId), eq(runCells.rowId, lookups.ownerRowId)),

@@ -14,6 +14,7 @@ test('a view survives the address bar', () => {
       { key: 5, operator: 'contains', value: 'acme.example' },
       { key: 6, operator: 'is_empty', value: '' },
       { key: 7, operator: 'status_is', value: 'no_match' },
+      { key: 8, operator: 'more_than', value: '10,000.5' },
     ],
   };
 
@@ -29,6 +30,8 @@ test.each([
   'sort=name.asc',
   'filter=5.starts.a',
   'filter=5.status_is.lost',
+  'filter=5.more_than.many',
+  'filter=5.less_than.1.2.3',
   `q=${'a'.repeat(201)}`,
   Array.from({ length: 11 }, () => 'filter=1.is_empty').join('&'),
 ])('refuses %s', (query) => {

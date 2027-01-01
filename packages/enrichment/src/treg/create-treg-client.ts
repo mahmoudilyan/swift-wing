@@ -1,4 +1,4 @@
-import { readDomain, readEmail } from '@swift-wing/shared';
+import { isCompanyFact, readDomain, readEmail } from '@swift-wing/shared';
 import type { FundingEvent, NewsArticle } from '@swift-wing/shared';
 import { readCompanyPagePrice } from '../company-query.ts';
 import type { CompanyPage } from '../company-query.ts';
@@ -9,9 +9,10 @@ import { readJobPagePrice, webPagePriceMicros } from '../job-query.ts';
 import type { JobPostPage, JobPostQuery } from '../job-query.ts';
 import type { PeopleFilters } from '../people-query.ts';
 import { readListPriceMicros } from '../provider-catalog.ts';
-import type { LookupEndpointId } from '../provider-catalog.ts';
+import type { EnrichmentOutput, LookupEndpointId } from '../provider-catalog.ts';
 import type { EnrichmentInputs } from '../usable-inputs.ts';
 import { lookupAdapters } from './adapters/index.ts';
+import { describeRequest } from './adapters/lookup-adapter.ts';
 import { callEndpoint } from './call-endpoint.ts';
 import { companySearchId, createCompanyReader, describeCompanyTask } from './company-search.ts';
 import { createEventsReader, describeEventsQuery, fundingEventsId } from './funding-events.ts';
@@ -26,7 +27,9 @@ import {
 } from './job-posts.ts';
 import { noCharge, noTrace } from './outcomes.ts';
 import type {
+  AnswerReading,
   CallReader,
+  CompanyFacts,
   FinalReason,
   FoundValue,
   TregOutcome,
@@ -46,6 +49,7 @@ import { pageReaderId, webPageReader } from './web-page.ts';
 
 export type LookUpRequest = {
   endpointId: LookupEndpointId;
+  output: EnrichmentOutput;
   inputs: EnrichmentInputs;
   workspaceId: string;
   lookupId: string;
@@ -76,6 +80,7 @@ export type CountRequest = { workspaceId: string; filters: PeopleFilters };
 export type RecoverCallRequest = {
   tregCallId: string;
   endpointId: LookupEndpointId;
+  output: EnrichmentOutput;
   inputs: EnrichmentInputs;
 };
 
@@ -109,9 +114,15 @@ const companyEndpointIds: ReadonlySet<string> = new Set([
 ]);
 const skippedChecks: ReadonlySet<FinalReason> = new Set(['source_unavailable', 'provider_failed']);
 
+function readFacts(facts: CompanyFacts, output: EnrichmentOutput): AnswerReading<FoundValue> {
+  const value = isCompanyFact(output) ? facts[output] : undefined;
+  return value === undefined
+    ? { kind: 'not_found', facts }
+    : { kind: 'found', value: { value, verification: null, facts } };
+}
+
 function createLookupReader(
-  endpointId: LookupEndpointId,
-  inputs: EnrichmentInputs,
+  { endpointId, inputs, output }: Pick<LookUpRequest, 'endpointId' | 'inputs' | 'output'>,
   isFree: boolean,
 ): CallReader<FoundValue> {
   const { missStatuses, readAnswer, throttleStatuses } = lookupAdapters[endpointId];
@@ -121,6 +132,9 @@ function createLookupReader(
     throttleStatuses,
     read: (body) => {
       const answer = readAnswer(body, inputs);
+      if (answer.kind === 'facts') {
+        return readFacts(answer.facts, output);
+      }
       return answer.kind === 'found'
         ? { kind: 'found', value: { value: answer.value, verification: answer.verification } }
         : answer;
@@ -153,9 +167,8 @@ export function createTregClient(settings: TregSettings): TregClient {
       const value = { value: domain, verification: null };
       return { kind: 'found', value, charge: noCharge, trace: noTrace };
     }
-    const adapter = lookupAdapters[endpointId];
-    const parameters = adapter.toRequest(inputs);
-    if (parameters === null) {
+    const described = describeRequest(lookupAdapters[endpointId], inputs);
+    if (described === null) {
       return {
         kind: 'failed_final',
         reason: 'missing_input',
@@ -164,15 +177,14 @@ export function createTregClient(settings: TregSettings): TregClient {
       };
     }
     return callEndpoint(settings, gate, {
+      ...described,
       endpointId,
-      method: adapter.method,
-      parameters,
       workspaceId,
       idempotencyKey: lookupId,
       maximumMicros,
       timeoutMs: lookupTimeoutMs,
       isBackground: true,
-      reader: createLookupReader(endpointId, inputs, lookupId === undefined),
+      reader: createLookupReader(request, lookupId === undefined),
     });
   }
 
@@ -212,7 +224,13 @@ export function createTregClient(settings: TregSettings): TregClient {
     lookUp: ({ lookupId, ...request }) => lookUp(request, lookupId),
     findCompanyDomain: ({ workspaceId, company }) =>
       lookUp(
-        { endpointId: domainFinderId, inputs: { company }, workspaceId, maximumMicros: 0 },
+        {
+          endpointId: domainFinderId,
+          output: 'company_domain',
+          inputs: { company },
+          workspaceId,
+          maximumMicros: 0,
+        },
         undefined,
       ),
     verifyEmail: async (request) => {
@@ -339,11 +357,11 @@ export function createTregClient(settings: TregSettings): TregClient {
         isFresh: true,
         reader: createEventsReader(companyDomain),
       }),
-    recoverCall: ({ endpointId, inputs, tregCallId }) =>
+    recoverCall: ({ tregCallId, ...lookup }) =>
       recoverAnswer(settings, {
         tregCallId,
-        reader: createLookupReader(endpointId, inputs, false),
-        priceMicros: readListPriceMicros(endpointId),
+        reader: createLookupReader(lookup, false),
+        priceMicros: readListPriceMicros(lookup.endpointId),
         timeoutMs: lookupTimeoutMs,
       }),
     readSpendByWorkspace: async (day) => {

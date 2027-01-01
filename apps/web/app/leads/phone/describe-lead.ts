@@ -15,6 +15,12 @@ const missingNames: Record<ColumnOutput, string> = {
   snapchat: 'Snapchat',
   commercial_registration: 'commercial registration',
   tools: 'tools',
+  industry: 'industry',
+  company_size: 'company size',
+  instagram_followers: 'Instagram followers',
+  tiktok_followers: 'TikTok followers',
+  google_rating: 'Google rating',
+  meta_ads: 'Meta ads',
 };
 
 export function describeRole(lead: Pick<Lead, 'values'>, columns: readonly ListColumn[]) {
@@ -50,7 +56,7 @@ export function describeLine(
   }
   const states = columns
     .filter(({ kind }) => kind === 'waterfall')
-    .flatMap((column) => describeStatus(readCell(lead, column)) ?? []);
+    .flatMap((column) => describeStatus(readCell(lead, column), column.output) ?? []);
   const wanted: readonly BadgeStatus[] = ['running', 'retrying', 'failed', 'queued'];
   const first = wanted
     .map((status) => states.find((state) => state.status === status))

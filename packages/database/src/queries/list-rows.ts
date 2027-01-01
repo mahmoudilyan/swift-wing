@@ -1,3 +1,4 @@
+import { holdsNumbers } from '@swift-wing/shared';
 import type { Lead, LeadSelection, LeadView } from '@swift-wing/shared';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
@@ -5,8 +6,15 @@ import { sheetRows } from '../schema/index.ts';
 import { recordEvents } from './events.ts';
 import { describeLeads } from './lead-cells.ts';
 import type { NumberedRow } from './lead-cells.ts';
-import { listLiveColumns, liveRowsOf, matchSelection, matchView, valueOf } from './lead-filters.ts';
-import type { SheetReference } from './lead-filters.ts';
+import {
+  listLiveColumns,
+  liveRowsOf,
+  matchSelection,
+  matchView,
+  numberOf,
+  valueOf,
+} from './lead-filters.ts';
+import type { LiveColumn, SheetReference } from './lead-filters.ts';
 import { findSheet } from './sheets.ts';
 
 type Page = { offset: number; limit: number };
@@ -38,11 +46,14 @@ async function listPlainRows(database: Database, sheetId: string, { limit, offse
   return rows.map((row, index) => ({ ...row, number: offset + index + 1 }));
 }
 
-function orderBy(sort: LeadView['sort']) {
-  if (sort === null) {
+function orderBy(sort: LeadView['sort'], columns: readonly LiveColumn[]) {
+  const column = columns.find(({ key }) => key === sort?.key);
+  if (sort === null || column === undefined) {
     return listOrder;
   }
-  const value = sql`${valueOf(sort.key)} collate "unicode"`;
+  const value = holdsNumbers(column.field)
+    ? numberOf(sort.key)
+    : sql`${valueOf(sort.key)} collate "unicode"`;
   const direction = sort.direction === 'asc' ? asc(value) : desc(value);
   return [sql`${direction} nulls last`, ...listOrder];
 }
@@ -59,7 +70,6 @@ export async function listLeads(
   const { filters, search, sort } = view;
   const isPlain = search === '' && filters.length === 0 && sort === null;
   const matching = and(liveRowsOf(sheet.id), matchView(view, columns));
-  const isSortable = sort !== null && columns.some(({ key }) => key === sort.key);
   const numbered = numberRows(database, sheet.id);
   const [rows, matchCount] = await Promise.all([
     isPlain
@@ -69,7 +79,7 @@ export async function listLeads(
           .from(sheetRows)
           .innerJoin(numbered, eq(numbered.id, sheetRows.id))
           .where(matching)
-          .orderBy(...orderBy(isSortable ? sort : null))
+          .orderBy(...orderBy(sort, columns))
           .limit(limit)
           .offset(offset),
     database.$count(sheetRows, matching),

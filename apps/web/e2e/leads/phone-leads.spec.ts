@@ -4,6 +4,7 @@ import {
   answerList,
   answerRuns,
   exampleRuns,
+  historyDay,
   listAddress,
   makeHead,
   ruthDetail,
@@ -89,6 +90,7 @@ test('edits the values of a lead', async ({ page, open }) => {
 });
 
 test('shows the run history and opens a run as its own page', async ({ page, open }) => {
+  await page.clock.setFixedTime(historyDay);
   await open(answerRuns(), '/runs');
   await expect(
     page.getByRole('link', { name: 'Work email, Clinic owners, north west' }),

@@ -1,16 +1,13 @@
 import { Button, SelectField } from '@swift-wing/ui';
 import { useList } from '../list-context.tsx';
+import { describeOrder } from '../view-rules.ts';
 import classes from './view-rules.module.css';
-
-const directions = [
-  { value: 'asc', label: 'A to Z' },
-  { value: 'desc', label: 'Z to A' },
-];
 
 export function SortRule() {
   const { changeView, state, view } = useList();
   const { sort } = view;
   const { columns } = state.head;
+  const order = describeOrder(columns.find(({ key }) => key === sort?.key)?.field ?? null);
   return (
     <div className={classes['root']}>
       <div className={classes['rule']}>
@@ -34,7 +31,10 @@ export function SortRule() {
             label="Order"
             isLabelHidden
             disabled={sort === null}
-            options={directions}
+            options={[
+              { value: 'asc', label: order.asc.label },
+              { value: 'desc', label: order.desc.label },
+            ]}
             value={sort?.direction ?? 'asc'}
             onChange={(value) => {
               changeView((current) => ({

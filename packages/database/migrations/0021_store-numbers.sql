@@ -1,0 +1,11 @@
+ALTER TYPE "public"."lead_field" ADD VALUE 'instagram_followers';--> statement-breakpoint
+ALTER TYPE "public"."lead_field" ADD VALUE 'tiktok_followers';--> statement-breakpoint
+ALTER TYPE "public"."lead_field" ADD VALUE 'google_rating';--> statement-breakpoint
+ALTER TYPE "public"."lead_field" ADD VALUE 'meta_ads';--> statement-breakpoint
+ALTER TYPE "public"."output_kind" ADD VALUE 'industry';--> statement-breakpoint
+ALTER TYPE "public"."output_kind" ADD VALUE 'company_size';--> statement-breakpoint
+ALTER TYPE "public"."output_kind" ADD VALUE 'instagram_followers';--> statement-breakpoint
+ALTER TYPE "public"."output_kind" ADD VALUE 'tiktok_followers';--> statement-breakpoint
+ALTER TYPE "public"."output_kind" ADD VALUE 'google_rating';--> statement-breakpoint
+ALTER TYPE "public"."output_kind" ADD VALUE 'meta_ads';--> statement-breakpoint
+ALTER TABLE "lookups" ADD COLUMN "facts" jsonb;

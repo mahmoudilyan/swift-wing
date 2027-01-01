@@ -100,6 +100,7 @@ test.each([
     client.recoverCall({
       tregCallId: paid.trace.tregCallId ?? '',
       endpointId: crawlEmail,
+      output: 'work_email',
       inputs: { name: 'Ada Example', domain: 'acme.example' },
     }),
   ).resolves.toMatchObject(expected);

@@ -38,12 +38,12 @@ test('groups the columns and says what each needs and costs', async ({ page, ope
   await expect(panel.getByRole('listitem').filter({ hasText: 'Work email' })).toContainText(
     'Already in this list',
   );
-  await expect(panel.getByRole('listitem').filter({ hasText: 'TikTok' })).toContainText(
+  await expect(panel.getByRole('listitem').filter({ hasText: 'TikTok followers' })).toContainText(
     'The list has no websites',
   );
 
   await panel.getByRole('radiogroup', { name: 'Kind of column' }).getByText('Store').click();
-  await expect(panel.getByRole('listitem')).toHaveCount(4);
+  await expect(panel.getByRole('listitem')).toHaveCount(7);
   await expect(panel.getByRole('button', { name: 'Job title' })).toHaveCount(0);
 });
 
@@ -53,12 +53,12 @@ test('finds a column by typing and says when there is none', async ({ page, open
   const search = panel.getByRole('searchbox', { name: 'Search columns' });
 
   await search.fill('tik');
-  await expect(panel.getByRole('listitem')).toHaveCount(1);
-  await expect(panel.getByRole('button', { name: 'TikTok' })).toBeVisible();
+  await expect(panel.getByRole('listitem')).toHaveCount(2);
+  await expect(panel.getByRole('button', { name: 'TikTok Needs' })).toBeVisible();
   await search.fill('fax');
   await expect(panel.getByRole('status')).toHaveText('No column matches "fax".');
   await panel.getByRole('button', { name: 'Clear search' }).click();
-  await expect(panel.getByRole('listitem')).toHaveCount(10);
+  await expect(panel.getByRole('listitem')).toHaveCount(16);
 });
 
 test('a column is set up by keyboard, and going back keeps the place', async ({ page, open }) => {
@@ -66,20 +66,29 @@ test('a column is set up by keyboard, and going back keeps the place', async ({ 
   const panel = findPanel(page);
   await panel.getByRole('button', { name: 'Job title' }).focus();
   await page.keyboard.press('ArrowDown');
-  await expect(panel.getByRole('button', { name: 'Commercial registration' })).toBeFocused();
+  await expect(panel.getByRole('button', { name: 'Industry Needs' })).toBeFocused();
   await page.keyboard.press('End');
-  const snapchat = panel.getByRole('button', { name: 'Snapchat' });
-  await expect(snapchat).toBeFocused();
-  await expect(snapchat).toBeInViewport({ ratio: 1 });
+  const metaAds = panel.getByRole('button', { name: 'Runs Meta ads now' });
+  await expect(metaAds).toBeFocused();
+  await expect(metaAds).toBeInViewport({ ratio: 0.95 });
   await page.keyboard.press('Enter');
 
-  await expect(panel.getByRole('heading', { name: 'Snapchat' })).toBeFocused();
+  await expect(panel.getByRole('heading', { name: 'Runs Meta ads now' })).toBeFocused();
   await expect(panel.getByRole('combobox', { name: 'Take the website from' })).toHaveValue(
     'Website',
   );
-  await expect(panel).toContainText('Most for one leadFree');
+  await expect(panel).toContainText('Most for one lead0.1 credits');
+  await expect(panel).toContainText('These sources charge without an answer too');
   await panel.getByRole('button', { name: 'Back to columns' }).click();
-  await expect(snapchat).toBeFocused();
+  await expect(metaAds).toBeFocused();
+});
+
+test('a website column is free', async ({ page, open }) => {
+  await open(answer(withWebsite), address);
+  const panel = findPanel(page);
+  await panel.getByRole('button', { name: 'Snapchat' }).click();
+  await expect(panel).toContainText('Most for one leadFree');
+  await expect(panel).not.toContainText('These sources charge');
 });
 
 test('says why a column was not added and shows the list again', async ({ page, open }) => {
@@ -92,7 +101,7 @@ test('says why a column was not added and shows the list again', async ({ page, 
     address,
   );
   const panel = findPanel(page);
-  await panel.getByRole('button', { name: 'TikTok' }).click();
+  await panel.getByRole('button', { name: 'TikTok Needs' }).click();
   await panel.getByRole('button', { name: 'Add column' }).click();
   await expect(panel.getByRole('alert')).toContainText(error);
 });

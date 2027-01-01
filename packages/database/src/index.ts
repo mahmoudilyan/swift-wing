@@ -356,7 +356,7 @@ export {
   findRowInputs,
   readRun,
   requeueRow,
-  saveResolvedDomain,
+  saveRowInput,
   skipEndpoint,
 } from './queries/run-engine.ts';
 export type { LookupInput } from './queries/run-engine.ts';
@@ -366,6 +366,7 @@ export {
   findEnrichedOutput,
   listRunnableRows,
   mostForOneLead,
+  mostWithoutAnswer,
   startColumnRun,
 } from './queries/run-estimate.ts';
 export type { RunScope, StartColumnRunResult } from './queries/run-estimate.ts';

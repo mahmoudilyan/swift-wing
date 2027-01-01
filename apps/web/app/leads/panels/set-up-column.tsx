@@ -13,6 +13,7 @@ import { useList } from '../list-context.tsx';
 import {
   describeNameSource,
   describeOutput,
+  describeWithoutAnswer,
   findFilledColumn,
   listInputColumns,
   nameOutput,
@@ -74,7 +75,8 @@ function InputFields({
 export function SetUpColumn({ options, option, column, onBack, onClose }: SetUpColumnProps) {
   const { isLive } = useList().state.head;
   const { isBusy, problem } = column;
-  const { maximumMicros, output } = option;
+  const { maximumMicros, output, withoutAnswerMicros } = option;
+  const withoutAnswer = describeWithoutAnswer(withoutAnswerMicros);
   const isFree = maximumMicros === 0;
 
   return (
@@ -105,6 +107,7 @@ export function SetUpColumn({ options, option, column, onBack, onClose }: SetUpC
               <Notice isAnnounced title={problem} />
             </div>
           )}
+          {withoutAnswer !== null && <p className={classes['note']}>{withoutAnswer}</p>}
           <p className={classes['note']}>
             {isFree
               ? 'Adding the column and running it are both free.'

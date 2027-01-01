@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { decideRowStatus, findMissingInput } from './decide-row-result.ts';
+import { decideRowStatus, findInputToPrepare, findMissingInput } from './decide-row-result.ts';
 
 const attempt = (outcome: string, reason: string | null = null) => ({ outcome, reason });
 const unavailable = attempt('failed', 'source_unavailable');
@@ -34,6 +34,29 @@ test.each([
   { output: 'company_domain', inputs: person, missing: 'company' },
   { output: 'whatsapp', inputs: {}, missing: 'domain' },
   { output: 'tools', inputs: person, missing: 'domain' },
+  { output: 'industry', inputs: {}, missing: 'domain' },
+  { output: 'meta_ads', inputs: person, missing: 'domain' },
+  { output: 'instagram_followers', inputs: {}, missing: 'domain' },
+  { output: 'instagram_followers', inputs: person, missing: 'instagram' },
+  { output: 'tiktok_followers', inputs: person, missing: 'tiktok' },
+  { output: 'google_rating', inputs: person, missing: 'country' },
 ] as const)('names $missing as missing for $output', ({ inputs, missing, output }) => {
   expect(findMissingInput(output, inputs)).toBe(missing);
+});
+
+const { company, domain } = person;
+
+test.each([
+  { output: 'work_email', inputs: { company }, needed: 'domain' },
+  { output: 'work_email', inputs: person, needed: null },
+  { output: 'job_title', inputs: {}, needed: null },
+  { output: 'company_domain', inputs: { company }, needed: null },
+  { output: 'whatsapp', inputs: { company }, needed: null },
+  { output: 'google_rating', inputs: { company }, needed: null },
+  { output: 'instagram_followers', inputs: { domain }, needed: 'instagram' },
+  { output: 'instagram_followers', inputs: { domain, instagram: '@noor' }, needed: null },
+  { output: 'tiktok_followers', inputs: { domain, instagram: '@noor' }, needed: 'tiktok' },
+  { output: 'tiktok_followers', inputs: {}, needed: null },
+] as const)('prepares $needed for $output', ({ inputs, needed, output }) => {
+  expect(findInputToPrepare(output, inputs)).toBe(needed);
 });

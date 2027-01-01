@@ -1,10 +1,11 @@
 import { columnOutputs } from '@swift-wing/shared';
-import type { EnrichmentOptions } from '@swift-wing/shared';
+import type { ColumnOutput, EnrichmentOptions } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import { idOf } from '../store/list-fixture.ts';
 import {
   describeNameSource,
   describeOption,
+  describeWithoutAnswer,
   findFilledColumn,
   guessInput,
   listGroups,
@@ -15,6 +16,7 @@ const option = {
   output: 'work_email',
   isTaken: false,
   maximumMicros: 14_200,
+  withoutAnswerMicros: 0,
   inputs: ['name', 'company'],
 } as const satisfies EnrichmentOptions['options'][number];
 const company = { id: idOf(2, 2), name: 'Company', field: 'company' } as const;
@@ -25,6 +27,7 @@ const website = {
   output: 'whatsapp',
   isTaken: false,
   maximumMicros: 0,
+  withoutAnswerMicros: 0,
   inputs: ['domain'],
 } as const satisfies EnrichmentOptions['options'][number];
 const name = { id: idOf(2, 5), name: 'Contact', field: 'name' } as const;
@@ -50,6 +53,21 @@ test('says what a column needs and the most it can cost', () => {
     note: 'Needs a website',
     price: 'Free',
   });
+});
+
+test('names the panel choices and prices of columns about the store', () => {
+  const paid = { ...website, maximumMicros: 740, withoutAnswerMicros: 740 };
+  const options = open([domain], paid);
+  const describe = (output: ColumnOutput) => describeOption(options, { ...paid, output });
+
+  expect(describe('google_rating').name).toBe('Google rating and reviews');
+  expect(describe('meta_ads').name).toBe('Runs Meta ads now');
+  expect(describe('industry').price).toBe('Up to 0.1 credits');
+  expect(describe('company_size').price).toBe('0.1, or free with Industry');
+  expect(describeWithoutAnswer(740)).toBe(
+    'These sources charge without an answer too: up to 0.1 credits for one lead.',
+  );
+  expect(describeWithoutAnswer(0)).toBeNull();
 });
 
 test('a column that is there cannot be chosen again and has no price', () => {

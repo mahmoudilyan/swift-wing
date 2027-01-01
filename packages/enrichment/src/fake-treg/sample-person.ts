@@ -43,7 +43,7 @@ export function readParameter(parameters: Parameters, ...names: string[]) {
 export function readAskedDomain(parameters: Parameters) {
   const email = readParameter(parameters, 'email');
   return email === undefined
-    ? readDomain(readParameter(parameters, 'domain', 'company_url') ?? '')
+    ? readDomain(readParameter(parameters, 'domain', 'company_url', 'query', 'keyword') ?? '')
     : email.split('@').at(-1)?.toLowerCase();
 }
 

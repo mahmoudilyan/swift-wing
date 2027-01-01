@@ -7,6 +7,7 @@ import {
   listLiveColumns,
   listNeededInputs,
   mostForOneLead,
+  mostWithoutAnswer,
   renameColumn,
 } from '@swift-wing/database';
 import {
@@ -56,6 +57,7 @@ function registerCreateRoutes(server: FastifyInstance, options: AreaOptions) {
           output,
           isTaken: findColumnOfOutput(columns, output)?.kind === 'waterfall',
           maximumMicros: mostForOneLead(output, leadMicros),
+          withoutAnswerMicros: mostWithoutAnswer(output, leadMicros),
           inputs: [...listNeededInputs(output)],
         })),
         columns: columns.map(({ field, id, name }) => ({ id, name, field })),
@@ -171,6 +173,7 @@ export function registerColumnRoutes(server: FastifyInstance, options: AreaOptio
       return {
         ...estimate,
         perLeadMicros,
+        withoutAnswerMicros: mostWithoutAnswer(output, leadMicros),
         mostMicros: perLeadMicros * estimate.runCount,
         defaultLimitMicros: runMicros,
         usage,

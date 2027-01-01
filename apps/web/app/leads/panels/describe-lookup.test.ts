@@ -114,3 +114,28 @@ test.each([
 
   expect(describeLookup(detail, whatsapp).note).toBe(note);
 });
+
+test.each([
+  ['google_rating', '4.6 (212)', '4.6, 212 reviews'],
+  ['instagram_followers', '24310', '24,310'],
+] as const)('shows the value of %s for reading', (output, value, shown) => {
+  const measure = makeColumn(3, { kind: 'waterfall', field: output, output });
+  const cell = { status: 'found', reason: null, tryNumber: null, isTyped: false } as const;
+  const lead = makeLead(4, { values: { 3: value }, cells: { 3: cell } });
+
+  expect(describeLookup({ lead, leadCount: 1, lookups: [] }, measure).value).toBe(shown);
+});
+
+test('says why no ad or rating was found', () => {
+  const noteOf = (output: 'google_rating' | 'meta_ads') => {
+    const measure = makeColumn(3, { kind: 'waterfall', field: output, output });
+    const cell = { status: 'no_match', reason: null, tryNumber: null, isTyped: false } as const;
+    const lead = makeLead(4, { values: {}, cells: { 3: cell } });
+    return describeLookup({ lead, leadCount: 1, lookups: [] }, measure);
+  };
+  expect(noteOf('meta_ads')).toMatchObject({
+    value: 'None found',
+    note: 'No running Meta ad that we saw leads to this website.',
+  });
+  expect(noteOf('google_rating').note).toBe('No place on Google Maps names this website.');
+});

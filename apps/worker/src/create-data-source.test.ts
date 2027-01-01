@@ -4,6 +4,7 @@ import { createDataSource } from './create-data-source.ts';
 const log = vi.fn();
 const lookup = {
   endpointId: 'crawl4ai.people.email.find',
+  output: 'work_email',
   inputs: { name: 'Ada Example', domain: 'acme.example' },
   workspaceId: 'workspace',
   lookupId: 'lookup',

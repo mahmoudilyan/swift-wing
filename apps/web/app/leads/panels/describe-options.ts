@@ -2,6 +2,7 @@ import {
   columnFieldLabels,
   findColumnOfOutput,
   findOutputField,
+  formatCreditCount,
   formatCredits,
   isStoreField,
 } from '@swift-wing/shared';
@@ -10,7 +11,7 @@ import type {
   EnrichmentOptions,
   InputChoice,
   LeadField,
-  LookupOutput,
+  StoreField,
 } from '@swift-wing/shared';
 import type { ColumnChoice, ColumnGroup } from '@swift-wing/ui';
 
@@ -22,9 +23,28 @@ const groups = [
   {
     value: 'store',
     name: 'Store',
-    outputs: ['commercial_registration', 'tools', 'whatsapp', 'company_domain'],
+    outputs: [
+      'industry',
+      'company_size',
+      'commercial_registration',
+      'tools',
+      'whatsapp',
+      'company_domain',
+      'google_rating',
+    ],
   },
-  { value: 'social', name: 'Social and Ads', outputs: ['instagram', 'tiktok', 'snapchat'] },
+  {
+    value: 'social',
+    name: 'Social and Ads',
+    outputs: [
+      'instagram',
+      'tiktok',
+      'snapchat',
+      'instagram_followers',
+      'tiktok_followers',
+      'meta_ads',
+    ],
+  },
 ] as const satisfies readonly {
   value: string;
   name: string;
@@ -48,15 +68,26 @@ const missingInputs: Record<InputChoice, string> = {
   domain: 'The list has no websites',
 };
 
-const aboutLookups: Record<LookupOutput, string> = {
+const aboutLookups: Record<Exclude<ColumnOutput, StoreField>, string> = {
   work_email: 'The address of the person at the company',
   phone_number: 'The number of the person',
   job_title: 'What the person does at the company',
   company_domain: 'The website of the company',
+  industry: 'What the company does',
+  company_size: 'How many people a source knows at the company',
+  instagram_followers: 'Of the Instagram page on the website',
+  tiktok_followers: 'Of the TikTok page on the website',
+  google_rating: 'Of the place on Google Maps that names the website',
+  meta_ads: 'Yes when a running ad leads to the website',
+};
+
+const panelNames: Partial<Record<ColumnOutput, string>> = {
+  google_rating: 'Google rating and reviews',
+  meta_ads: 'Runs Meta ads now',
 };
 
 export function nameOutput(output: ColumnOutput) {
-  return columnFieldLabels[findOutputField(output)];
+  return panelNames[output] ?? columnFieldLabels[findOutputField(output)];
 }
 
 export function describeOutput(output: ColumnOutput) {
@@ -67,6 +98,18 @@ export function describePrice(maximumMicros: number) {
   return maximumMicros === 0 ? 'Free' : `Up to ${formatCredits(maximumMicros, 'most')}`;
 }
 
+export function describeWithoutAnswer(micros: number) {
+  return micros === 0
+    ? null
+    : `These sources charge without an answer too: up to ${formatCredits(micros, 'most')} for one lead.`;
+}
+
+function describeOptionPrice({ maximumMicros, output }: ColumnOption) {
+  return output === 'company_size' && maximumMicros > 0
+    ? `${formatCreditCount(maximumMicros, 'most')}, or free with Industry`
+    : describePrice(maximumMicros);
+}
+
 function describeNeed(inputs: readonly InputChoice[]) {
   if (inputs.includes('domain')) {
     return 'Needs a website';
@@ -75,14 +118,14 @@ function describeNeed(inputs: readonly InputChoice[]) {
 }
 
 export function describeOption(options: EnrichmentOptions, option: ColumnOption): ColumnChoice {
-  const { inputs, isTaken, maximumMicros, output } = option;
+  const { inputs, isTaken, output } = option;
   const shared = { value: output, name: nameOutput(output) };
   if (isTaken) {
     return { ...shared, note: 'Already in this list', price: null };
   }
   const missing = inputs.find((input) => listInputColumns(options, output, input).length === 0);
   return missing === undefined
-    ? { ...shared, note: describeNeed(inputs), price: describePrice(maximumMicros) }
+    ? { ...shared, note: describeNeed(inputs), price: describeOptionPrice(option) }
     : { ...shared, note: missingInputs[missing], price: null };
 }
 

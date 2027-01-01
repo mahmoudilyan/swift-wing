@@ -9,14 +9,23 @@ import {
   isFundingSourceId,
   isSampleEndpointId,
   isSignalSourceId,
+  isStoreSourceId,
+  placeSearchId,
   readSamplePrice,
 } from './endpoints.ts';
-import type { Parameters, SampleEndpointId } from './endpoints.ts';
+import type {
+  FundingSourceId,
+  Parameters,
+  SampleEndpointId,
+  SignalSourceId,
+  StoreSourceId,
+} from './endpoints.ts';
 import { answerCompanySearch, readCompanySearchPrice } from './handle-company-search.ts';
 import { answerFunding } from './handle-funding.ts';
 import { answerJobs, readJobSearchPrice } from './handle-jobs.ts';
 import { answerCompany, answerEmailCheck, answerPerson } from './handle-lookup.ts';
 import { answerSearch } from './handle-search.ts';
+import { answerStore } from './handle-store-lookup.ts';
 import { createIdempotencyStore } from './idempotency.ts';
 import { readAskedDomain } from './sample-person.ts';
 import { createSpecialDomains } from './special-domains.ts';
@@ -81,7 +90,8 @@ function parseParameters(
     return Object.fromEntries(new URL(request.url).searchParams);
   }
   try {
-    const schema = endpointId === companySearchId ? taskSchema : parametersSchema;
+    const isTask = endpointId === companySearchId || endpointId === placeSearchId;
+    const schema = isTask ? taskSchema : parametersSchema;
     return schema.safeParse(JSON.parse(body)).data;
   } catch {
     return undefined;
@@ -99,6 +109,22 @@ function answerNormally(
   if (isFundingSourceId(endpointId)) {
     return answerFunding(endpointId, parameters, now);
   }
+  return isStoreSourceId(endpointId)
+    ? answerStore(endpointId, parameters, isAlwaysMissed)
+    : answerAboutPeople({ endpointId, parameters }, isAlwaysMissed, now);
+}
+
+function answerAboutPeople(
+  {
+    endpointId,
+    parameters,
+  }: {
+    endpointId: Exclude<SampleEndpointId, FundingSourceId | SignalSourceId | StoreSourceId>;
+    parameters: Parameters;
+  },
+  isAlwaysMissed: boolean,
+  now: Date,
+): ProviderAnswer | null {
   switch (endpointId) {
     case companySearchId:
       return answerCompanySearch(parameters, now);

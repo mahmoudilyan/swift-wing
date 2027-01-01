@@ -43,7 +43,15 @@ export const storeFields = [
 ] as const;
 export type StoreField = (typeof storeFields)[number];
 
-export const columnFields = [...leadFields, ...storeFields] as const;
+export const measureFields = [
+  'instagram_followers',
+  'tiktok_followers',
+  'google_rating',
+  'meta_ads',
+] as const;
+export type MeasureField = (typeof measureFields)[number];
+
+export const columnFields = [...leadFields, ...storeFields, ...measureFields] as const;
 export const columnFieldSchema = z.enum(columnFields);
 export type ColumnField = z.output<typeof columnFieldSchema>;
 
@@ -55,6 +63,10 @@ export const columnFieldLabels: Record<ColumnField, string> = {
   snapchat: 'Snapchat',
   commercial_registration: 'Commercial registration',
   tools: 'Tools it uses',
+  instagram_followers: 'Instagram followers',
+  tiktok_followers: 'TikTok followers',
+  google_rating: 'Google rating',
+  meta_ads: 'Runs Meta ads',
 };
 
 export const lookupOutputs = ['work_email', 'phone_number', 'company_domain', 'job_title'] as const;
@@ -69,7 +81,14 @@ export const lookupOutputFields = {
   job_title: 'job_title',
 } as const satisfies Record<LookupOutput, LeadField>;
 
-export const columnOutputs = [...lookupOutputs, ...storeFields] as const;
+export const companyFacts = ['industry', 'company_size'] as const;
+export type CompanyFact = (typeof companyFacts)[number];
+export type CompanyFacts = Partial<Record<CompanyFact, string>>;
+
+export const companyOutputs = [...companyFacts, ...measureFields] as const;
+export type CompanyOutput = (typeof companyOutputs)[number];
+
+export const columnOutputs = [...lookupOutputs, ...storeFields, ...companyOutputs] as const;
 export const columnOutputSchema = z.enum(columnOutputs);
 export type ColumnOutput = z.output<typeof columnOutputSchema>;
 
@@ -77,15 +96,42 @@ export function isStoreField(value: string | null): value is StoreField {
   return storeFields.some((field) => field === value);
 }
 
+export function isCompanyOutput(value: string | null): value is CompanyOutput {
+  return companyOutputs.some((output) => output === value);
+}
+
+export function isCompanyFact(value: string | null): value is CompanyFact {
+  return companyFacts.some((fact) => fact === value);
+}
+
+export function isAboutWebsite(output: ColumnOutput): output is CompanyOutput | StoreField {
+  return isStoreField(output) || isCompanyOutput(output);
+}
+
+export function isOwnField(field: ColumnField | null): field is MeasureField | StoreField {
+  return isStoreField(field) || measureFields.some((measure) => measure === field);
+}
+
+const numberFields: ReadonlySet<ColumnField | null> = new Set([
+  'company_size',
+  'instagram_followers',
+  'tiktok_followers',
+  'google_rating',
+]);
+
+export function holdsNumbers(field: ColumnField | null) {
+  return numberFields.has(field);
+}
+
 export function readLookupOutput(value: string | null): LookupOutput | null {
   return lookupOutputs.find((output) => output === value) ?? null;
 }
 
 export function findOutputField(output: ColumnOutput): ColumnField {
-  return isStoreField(output) ? output : lookupOutputFields[output];
+  return isAboutWebsite(output) ? output : lookupOutputFields[output];
 }
 
-const earlierNames: Partial<Record<StoreField, string>> = { tools: 'Uses' };
+const earlierNames: Partial<Record<ColumnField, string>> = { tools: 'Uses' };
 
 export function findColumnOfOutput<Column extends { field: ColumnField | null; name: string }>(
   columns: readonly Column[],
@@ -93,7 +139,7 @@ export function findColumnOfOutput<Column extends { field: ColumnField | null; n
 ): Column | undefined {
   const field = findOutputField(output);
   const known = columns.find((column) => column.field === field);
-  if (known !== undefined || !isStoreField(field)) {
+  if (known !== undefined || !isOwnField(field)) {
     return known;
   }
   const names = [columnFieldLabels[field], earlierNames[field]].map((name) => name?.toLowerCase());

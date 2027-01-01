@@ -1,11 +1,12 @@
-import { findRowInputs, isRunWaitingForAnswer, saveResolvedDomain } from '@swift-wing/database';
+import { findRowInputs, isRunWaitingForAnswer, saveRowInput } from '@swift-wing/database';
 import { sourceUnavailable } from '@swift-wing/enrichment';
 import { foldText } from '@swift-wing/shared';
 import type { FoundValue, TregOutcome } from '@swift-wing/enrichment/treg';
 import { ApplicationFailure } from '@temporalio/activity';
-import type { LookupContext } from './lookup-context.ts';
+import { askWebsite, readWebsiteInput } from './ask-website-activities.ts';
 import { keepAlive } from './keep-alive.ts';
-import type { PreparedRow, RowInput } from './run-steps.ts';
+import type { LookupContext } from './lookup-context.ts';
+import type { PreparedRow, RowInput, UnpreparedRow } from './run-steps.ts';
 
 const rememberedCompanies = 5000;
 
@@ -21,7 +22,7 @@ function readDomainAnswer(outcome: TregOutcome<FoundValue>): Resolved | Unavaila
     case 'failed_final':
       return { kind: outcome.reason === sourceUnavailable ? 'unavailable' : 'ready' };
     case 'failed_retryable':
-      return { kind: 'wait', milliseconds: outcome.retryAfterMs };
+      return { kind: 'wait', milliseconds: outcome.retryAfterMs, wasRefused: false };
     case 'unknown_charge':
       throw ApplicationFailure.retryable('A company got no answer', 'NoAnswer');
     case 'account_problem':
@@ -31,7 +32,7 @@ function readDomainAnswer(outcome: TregOutcome<FoundValue>): Resolved | Unavaila
   }
 }
 
-export function createDomainFinder({ database, source }: LookupContext) {
+function createDomainFinder({ database, source }: LookupContext) {
   const known = new Map<string, string | null>();
 
   function remember(company: string, domain: string | null) {
@@ -73,8 +74,35 @@ export function createDomainFinder({ database, source }: LookupContext) {
       return answer;
     }
     if (answer.domain !== null) {
-      await saveResolvedDomain(database, { ...row, domain: answer.domain });
+      await saveRowInput(database, { ...row, name: 'domain', value: answer.domain });
     }
     return { kind: 'ready' };
   };
+}
+
+async function findProfile(
+  { checkSite, database }: LookupContext,
+  { rowId, runId, workspaceId }: RowInput,
+  network: 'instagram' | 'tiktok',
+): Promise<PreparedRow> {
+  const row = { workspaceId, runId, rowId };
+  const address = readWebsiteInput((await findRowInputs(database, row)) ?? {});
+  if (address === null) {
+    return { kind: 'ready' };
+  }
+  const outcome = await keepAlive(askWebsite(checkSite, { address, field: network }));
+  if (outcome.kind === 'failed_retryable') {
+    const { countsAsSend, retryAfterMs } = outcome;
+    return { kind: 'wait', milliseconds: retryAfterMs, wasRefused: countsAsSend };
+  }
+  if (outcome.kind === 'found') {
+    await saveRowInput(database, { ...row, name: network, value: outcome.value.value });
+  }
+  return { kind: outcome.kind === 'failed_final' ? 'unreadable' : 'ready' };
+}
+
+export function createRowPreparer(context: LookupContext) {
+  const findDomain = createDomainFinder(context);
+  return ({ needed, ...row }: UnpreparedRow): Promise<PreparedRow> =>
+    needed === 'domain' ? findDomain(row) : findProfile(context, row, needed);
 }

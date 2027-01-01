@@ -58,6 +58,12 @@ const nouns: Record<ColumnOutput, string> = {
   snapchat: 'Snapchat page',
   commercial_registration: 'commercial registration',
   tools: 'list of tools',
+  industry: 'industry',
+  company_size: 'company size',
+  instagram_followers: 'follower count',
+  tiktok_followers: 'follower count',
+  google_rating: 'Google rating',
+  meta_ads: 'store with Meta ads',
 };
 
 export function listRunResults({ failed, found, noMatch, skipped }: RunRecord) {

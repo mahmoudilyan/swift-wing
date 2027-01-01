@@ -4,7 +4,14 @@ import { EnrichedCell, IconButton, NumberCell, TableCell, TableRow } from '@swif
 import { memo } from 'react';
 import { Link } from 'react-router';
 import { formatNumber } from '../../format-count.ts';
-import { describeStatus, nameLead, readCell, readValue } from '../describe-cell.ts';
+import {
+  describeStatus,
+  isCountColumn,
+  nameLead,
+  readCell,
+  readValue,
+  showValue,
+} from '../describe-cell.ts';
 import { draftKey } from '../store/list-state.ts';
 import type { Draft } from '../store/list-state.ts';
 import { CellEditor } from './cell-editor.tsx';
@@ -67,7 +74,8 @@ function describeTry(row: LeadRowProps, column: ListColumn) {
 function LookupCell({ row, column, columnIndex }: CellProps) {
   const { actions, canRetry, columns, index, lead } = row;
   const value = readShown(row, column);
-  const described = value === '' ? describeStatus(readCell(lead, column)) : null;
+  const described = value === '' ? describeStatus(readCell(lead, column), column.output) : null;
+  const shown = showValue(value, column.field);
   const retry = () => {
     actions.retry({ lead, column, index });
   };
@@ -76,10 +84,11 @@ function LookupCell({ row, column, columnIndex }: CellProps) {
       {...describePlace(row, columnIndex)}
       role="gridcell"
       className={columnIndex === 1 ? classes['first'] : undefined}
-      value={value}
+      align={isCountColumn(column) ? ('end' as const) : undefined}
+      value={shown.text}
       status={described?.status}
       words={described?.words}
-      note={value === '' ? describeTry(row, column) : undefined}
+      note={value === '' ? describeTry(row, column) : shown.note}
       retryTabIndex={-1}
       retryLabel={`Retry ${column.name} for ${nameLead(lead, columns)}`}
       onRetry={described?.status === 'failed' && canRetry ? retry : undefined}

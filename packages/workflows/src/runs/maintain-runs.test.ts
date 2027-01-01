@@ -93,6 +93,7 @@ test('names a workspace whose spending at treg we do not know', async () => {
     workspaceId,
     lookupId: randomUUID(),
     endpointId: 'dropleads.people.enrich',
+    output: 'job_title',
     inputs: { linkedin_url: 'https://www.linkedin.com/in/ada-lovelace' },
     maximumMicros: 3600,
   });
@@ -178,6 +179,7 @@ test('takes the checks of signals for our own cost, not for that of a workspace'
     workspaceId: signalChecksTag,
     lookupId: randomUUID(),
     endpointId: 'dropleads.people.enrich',
+    output: 'job_title',
     inputs: { linkedin_url: 'https://www.linkedin.com/in/ada-lovelace' },
     maximumMicros: 3600,
   });
@@ -229,5 +231,5 @@ test('says when the report or a price cannot be read, and when a price changed',
       }),
   });
   await changed.checkPrices();
-  expect(changed.log).toHaveBeenCalledTimes(13);
+  expect(changed.log).toHaveBeenCalledTimes(19);
 });

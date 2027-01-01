@@ -14,6 +14,7 @@ type OwnProps = Optional<{
   onRetry: () => void;
   retryTabIndex: number;
   retryLabel: string;
+  align: 'start' | 'end';
   state: CellState;
 }>;
 
@@ -42,12 +43,15 @@ export function EnrichedCell({
   onRetry,
   retryTabIndex,
   retryLabel,
+  align,
   state,
   ...rest
 }: EnrichedCellProps) {
+  const isFilled = value !== undefined && value !== '';
+  const side = isFilled && align !== undefined ? { align } : {};
   return (
-    <TableCell {...rest} state={state} title={value}>
-      <span className={classes['root']}>
+    <TableCell {...rest} state={state} {...side} title={value}>
+      <span className={classes['root']} data-align={isFilled ? align : undefined}>
         <CellAnswer value={value} status={status} words={words} />
         {note !== undefined && <span className={classes['note']}>{note}</span>}
         {onRetry !== undefined && (

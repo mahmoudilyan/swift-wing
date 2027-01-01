@@ -23,6 +23,7 @@ export type {
   AccountReason,
   CallTrace,
   Charge,
+  CompanyFacts,
   FinalReason,
   FoundValue,
   RetryReason,

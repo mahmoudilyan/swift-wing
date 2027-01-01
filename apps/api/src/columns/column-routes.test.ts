@@ -27,12 +27,48 @@ test('offers what is not looked up yet, with its highest price', async () => {
   const { body } = await list.send('GET', `${list.url}/enrichment-options`);
 
   expect(enrichmentOptionsSchema.parse(body).options).toEqual([
-    { output: 'work_email', isTaken: true, maximumMicros: 19_724, inputs: ['name', 'company'] },
-    { output: 'phone_number', isTaken: false, maximumMicros: 24_084, inputs: ['name', 'company'] },
-    { output: 'company_domain', isTaken: false, maximumMicros: 900, inputs: ['company'] },
-    { output: 'job_title', isTaken: false, maximumMicros: 4550, inputs: ['name', 'company'] },
+    {
+      output: 'work_email',
+      isTaken: true,
+      maximumMicros: 19_724,
+      withoutAnswerMicros: 0,
+      inputs: ['name', 'company'],
+    },
+    {
+      output: 'phone_number',
+      isTaken: false,
+      maximumMicros: 24_084,
+      withoutAnswerMicros: 0,
+      inputs: ['name', 'company'],
+    },
+    {
+      output: 'company_domain',
+      isTaken: false,
+      maximumMicros: 900,
+      withoutAnswerMicros: 0,
+      inputs: ['company'],
+    },
+    {
+      output: 'job_title',
+      isTaken: false,
+      maximumMicros: 4550,
+      withoutAnswerMicros: 0,
+      inputs: ['name', 'company'],
+    },
     ...storeFields.map((output) => ({
-      ...{ output, isTaken: false, maximumMicros: 0, inputs: ['domain'] },
+      ...{ output, isTaken: false, maximumMicros: 0, withoutAnswerMicros: 0, inputs: ['domain'] },
+    })),
+    ...(
+      [
+        ['industry', 740, 740],
+        ['company_size', 740, 740],
+        ['instagram_followers', 940, 0],
+        ['tiktok_followers', 950, 0],
+        ['google_rating', 2280, 2280],
+        ['meta_ads', 1450, 1450],
+      ] as const
+    ).map(([output, maximumMicros, withoutAnswerMicros]) => ({
+      ...{ output, isTaken: false, maximumMicros, withoutAnswerMicros, inputs: ['domain'] },
     })),
   ]);
 });
@@ -133,6 +169,7 @@ test('estimates, starts and signals a run', async () => {
     heldCount: 0,
     counts: { failed: 0, notFound: 0, found: 0, typed: 0 },
     perLeadMicros: 19_724,
+    withoutAnswerMicros: 0,
     mostMicros: 59_172,
     defaultLimitMicros: 500_000,
     usage: { spentMicros: 0, allowanceMicros: null },
