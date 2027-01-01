@@ -27,7 +27,16 @@ export const cellStatuses = [
 export const cellSchema = z.object({
   status: z.enum(cellStatuses),
   reason: z
-    .enum(['timed_out', 'failed', 'name', 'company', 'domain', 'instagram', 'tiktok'])
+    .enum([
+      'timed_out',
+      'failed',
+      'name',
+      'company',
+      'domain',
+      'instagram',
+      'tiktok',
+      'linkedin_url',
+    ])
     .nullable(),
   tryNumber: z.number().int().nullable(),
   isTyped: z.boolean(),
@@ -93,7 +102,8 @@ export const leadLookupSchema = z.object({
   columnId: z.uuid(),
   value: z.string().nullable(),
   verification: z.enum(['verified', 'unverified', 'no_status']).nullable(),
-  note: z.literal('opted_out').nullable(),
+  source: z.string().nullable(),
+  note: z.enum(['opted_out', 'do_not_contact']).nullable(),
   lastFailed: z.boolean(),
   inputs: z.array(z.object({ label: z.string(), value: z.string() })),
   milliseconds: count.nullable(),
@@ -119,7 +129,7 @@ export const editedLeadSchema = z.object({ lead: leadSchema });
 export const selectionRequestSchema = z.object({ selection: leadSelectionSchema });
 export const deletedLeadsSchema = z.object({ deletedCount: count });
 
-export const inputChoices = ['name', 'company', 'domain'] as const;
+export const inputChoices = ['name', 'company', 'domain', 'linkedin_url'] as const;
 export type InputChoice = (typeof inputChoices)[number];
 
 export const enrichmentOptionsSchema = z.object({
@@ -129,6 +139,7 @@ export const enrichmentOptionsSchema = z.object({
       isTaken: z.boolean(),
       maximumMicros: micros,
       withoutAnswerMicros: micros,
+      leftOutCount: count,
       inputs: z.array(z.enum(inputChoices)),
     }),
   ),

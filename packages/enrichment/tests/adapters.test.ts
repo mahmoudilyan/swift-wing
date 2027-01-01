@@ -1,8 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import { enrichmentInputs, lookupEndpointIds, providerCatalog } from '../src/index.ts';
 import type { EnrichmentInputs, LookupEndpointId } from '../src/index.ts';
 import { lookupAdapters } from '../src/treg/adapters/index.ts';
 import { ada } from './open-test-client.ts';
+import { companyExamples, profileExamples } from './owner-examples.ts';
 import { storeExamples, storeInputs } from './store-examples.ts';
 import type { Examples } from './store-examples.ts';
 
@@ -271,8 +273,11 @@ const examples: Readonly<Record<LookupEndpointId, Examples>> = {
     ],
   },
   ...storeExamples,
+  ...companyExamples,
+  ...profileExamples,
 };
-const isAboutStore = (endpointId: LookupEndpointId) => endpointId in storeExamples;
+const isAboutStore = (endpointId: LookupEndpointId) =>
+  endpointId in storeExamples || endpointId in companyExamples;
 
 describe.each(lookupEndpointIds)('%s', (endpointId) => {
   const adapter = lookupAdapters[endpointId];
@@ -332,7 +337,9 @@ describe.each(lookupEndpointIds)('%s', (endpointId) => {
   });
 
   test('never throws on an unreadable answer', () => {
-    for (const body of [undefined, null, 'busy', [], {}, { data: 1, person: 1, email: 1 }]) {
+    const bodies = [undefined, null, 'busy', [], {}, { data: 1, person: 1, email: 1 }];
+    const isMiss = (body: unknown) => missed.some((known) => isDeepStrictEqual(known.body, body));
+    for (const body of bodies.filter((candidate) => !isMiss(candidate))) {
       expect(adapter.readAnswer(body, asked)).toEqual({ kind: 'unreadable' });
     }
   });

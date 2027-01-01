@@ -1,6 +1,11 @@
 import type { EnrichmentInputs } from '@swift-wing/enrichment';
 import type { FoundValue, TregOutcome } from '@swift-wing/enrichment/treg';
-import { findTechnologyName, readCompanyAddress, sharedStoreHosts } from '@swift-wing/shared';
+import {
+  findTechnologyName,
+  findToolName,
+  readCompanyAddress,
+  sharedStoreHosts,
+} from '@swift-wing/shared';
 import type { CheckSite, SiteAnswer, SiteCheck, SiteWait, StoreField } from '@swift-wing/shared';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -16,7 +21,8 @@ const readers: Record<StoreField, (check: SiteCheck) => string | null> = {
   tiktok: ({ tiktok }) => tiktok,
   snapchat: ({ snapchat }) => snapchat,
   commercial_registration: ({ commercialRegistration }) => commercialRegistration,
-  tools: ({ technologies }) => technologies.map(findTechnologyName).join(', '),
+  tools: ({ technologies, tools = [] }) =>
+    [...technologies.map(findTechnologyName), ...tools.map(findToolName)].join(', '),
   product_count: ({ productCount }) => productCount?.toString() ?? null,
 };
 

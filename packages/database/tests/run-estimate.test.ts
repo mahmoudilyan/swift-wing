@@ -8,6 +8,7 @@ import {
   findRun,
   listRunCells,
   listRunnableRows,
+  countLeftOutSources,
   mostForOneLead,
   startColumnRun,
 } from '../src/index.ts';
@@ -172,6 +173,11 @@ test('refuses to read a column that another run still fills', async () => {
 test('caps the price of one lead at the limit for one lead', async () => {
   expect(mostForOneLead('work_email', null)).toBe(19_724);
   expect(mostForOneLead('work_email', 12_000)).toBe(12_000);
+  expect(mostForOneLead('phone_number', 10_000)).toBe(5834);
+  expect(countLeftOutSources('phone_number', 10_000)).toBe(1);
+  expect(countLeftOutSources('phone_number', null)).toBe(0);
+  expect(mostForOneLead('personal_email', 25_000)).toBe(0);
+  expect(countLeftOutSources('personal_email', 25_000)).toBe(1);
   const list = await createEnrichedList(database);
   await setLeadLimit(database, list.workspaceId, null);
   expect(await list.start()).toMatchObject({ status: 'started' });

@@ -45,6 +45,8 @@ type CellResultRequest = CellKey & { result: CellResult };
 
 type CellEdit = { workspaceId: string; rowId: string; columnId: string; value: string | null };
 
+export const doNotContactReason = 'do_not_contact';
+
 const skippedOutcomes: readonly AttemptOutcome[] = ['missing_input', 'over_row_limit'];
 
 export function listEnrichedCells(
@@ -153,7 +155,7 @@ export function saveAttemptOutcome(
   database: Database,
   { outcome, reason, ...attempt }: AttemptKey & { outcome: AttemptOutcome; reason?: string },
 ) {
-  const isSkipped = skippedOutcomes.includes(outcome);
+  const isSkipped = skippedOutcomes.includes(outcome) || reason === doNotContactReason;
   const saveStep = isSkipped ? saveSkippedStep : saveTriedStep;
   return database.transaction(async (transaction) => {
     if (isSkipped) {

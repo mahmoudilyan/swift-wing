@@ -1,4 +1,5 @@
 import {
+  countLeftOutSources,
   deleteColumn,
   ensureEnrichmentColumn,
   estimateRun,
@@ -58,6 +59,7 @@ function registerCreateRoutes(server: FastifyInstance, options: AreaOptions) {
           isTaken: findColumnOfOutput(columns, output)?.kind === 'waterfall',
           maximumMicros: mostForOneLead(output, leadMicros),
           withoutAnswerMicros: mostWithoutAnswer(output, leadMicros),
+          leftOutCount: countLeftOutSources(output, leadMicros),
           inputs: [...listNeededInputs(output)],
         })),
         columns: columns.map(({ field, id, name }) => ({ id, name, field })),

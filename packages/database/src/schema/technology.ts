@@ -1,5 +1,5 @@
 import { websiteStates } from '@swift-wing/shared';
-import type { CompanyQuery, FoundCompany, TechnologySlug } from '@swift-wing/shared';
+import type { CompanyQuery, FoundCompany, TechnologySlug, ToolSlug } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -93,6 +93,7 @@ export const siteChecks = pgTable(
     reading: integer().notNull().default(1),
     technologies: text().array().$type<TechnologySlug[]>(),
     missingTechnologies: text().array().$type<TechnologySlug[]>(),
+    tools: text().array().$type<ToolSlug[]>(),
     round: uuid(),
     checkedAt: instant(),
     firstSucceededAt: instant(),

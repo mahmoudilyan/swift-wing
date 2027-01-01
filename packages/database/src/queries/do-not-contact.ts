@@ -190,10 +190,9 @@ export async function addLeadsToDoNotContact(
   return total;
 }
 
-export async function addRunLeadToDoNotContact(
-  database: Database,
-  { rowId, ...reference }: RunReference & { rowId: string },
-): Promise<boolean> {
+type RunLead = RunReference & { rowId: string };
+
+async function listRunLeadKeys(database: Database, { rowId, ...reference }: RunLead) {
   const [lead] = await database
     .select({ sheetId: runCells.sheetId, inputs: runCells.inputs, values: sheetRows.values })
     .from(runCells)
@@ -202,19 +201,33 @@ export async function addRunLeadToDoNotContact(
     .innerJoin(sheets, eq(sheets.id, runs.sheetId))
     .where(and(ownsRun(reference), eq(runCells.rowId, rowId)));
   if (lead === undefined) {
-    return false;
+    return [];
   }
   const [columns, strongKeysOf] = await Promise.all([
     listColumns(database, lead.sheetId),
     listStrongKeys(database, [rowId]),
   ]);
   const { domain, ...inputs } = lead.inputs ?? {};
+  return [
+    ...leadKeys({ ...inputs, company_domain: domain ?? null }),
+    ...leadKeys(readLeadValues(lead.values, readFieldKeys(columns))),
+    ...strongKeysOf(rowId),
+  ];
+}
+
+export async function addRunLeadToDoNotContact(
+  database: Database,
+  lead: RunLead,
+): Promise<boolean> {
   return addToDoNotContact(database, {
-    workspaceId: reference.workspaceId,
-    leadKeys: [
-      ...leadKeys({ ...inputs, company_domain: domain ?? null }),
-      ...leadKeys(readLeadValues(lead.values, readFieldKeys(columns))),
-      ...strongKeysOf(rowId),
-    ],
+    workspaceId: lead.workspaceId,
+    leadKeys: await listRunLeadKeys(database, lead),
+  });
+}
+
+export async function isRunLeadDoNotContact(database: Database, lead: RunLead): Promise<boolean> {
+  return isDoNotContact(database, {
+    workspaceId: lead.workspaceId,
+    leadKeys: await listRunLeadKeys(database, lead),
   });
 }

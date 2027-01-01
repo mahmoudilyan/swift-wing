@@ -33,6 +33,11 @@ const plainStatuses: Partial<Record<LeadCell['status'], StatusWords>> = {
   not_run: { value: 'Not run', note: 'This lead has not been looked up.' },
 };
 
+const refusalNotes = {
+  opted_out: 'This person asked not to be looked up.',
+  do_not_contact: 'This person is on Do not contact.',
+} as const;
+
 type Notes = Partial<Record<LeadCell['status'], string>>;
 
 const lookupNotes: Notes = {
@@ -53,9 +58,16 @@ const profileNotes: Notes = {
   missing_input: 'We read the page of the store from its website.',
 };
 
+const founderNotes: Notes = {
+  ...companyNotes,
+  no_match: 'No source names a founder or owner. A manager does not count.',
+};
+
 const measureNotes: Partial<Record<ColumnOutput, Notes>> = {
   industry: companyNotes,
   company_size: companyNotes,
+  founder_name: founderNotes,
+  founder_linkedin: founderNotes,
   instagram_followers: profileNotes,
   tiktok_followers: profileNotes,
   google_rating: {
@@ -65,6 +77,14 @@ const measureNotes: Partial<Record<ColumnOutput, Notes>> = {
   meta_ads: {
     ...companyNotes,
     no_match: 'No running Meta ad that we saw leads to this website.',
+  },
+  monthly_visits: {
+    ...companyNotes,
+    no_match: 'No source has an estimate for this website.',
+  },
+  team_tools: {
+    ...companyNotes,
+    no_match: 'No source knows job posts of this company that name software.',
   },
 };
 
@@ -89,8 +109,9 @@ function describeNoValue(
   if (isLookingUp(cell)) {
     return { value, note: 'The answer appears here.' };
   }
-  if (cell.status === 'no_match' && lookup?.note === 'opted_out') {
-    return { value, note: 'This person asked not to be looked up.' };
+  const refusal = lookup?.note ?? null;
+  if (cell.status === 'no_match' && refusal !== null) {
+    return { value, note: refusalNotes[refusal] };
   }
   const note = findNotes(output)[cell.status];
   return note === undefined ? (plainStatuses[cell.status] ?? { value, note: '' }) : { value, note };
@@ -134,8 +155,9 @@ export function listFacts(lookup: LeadLookup | undefined) {
   if (lookup === undefined) {
     return [];
   }
-  const { costMicros, milliseconds } = lookup;
+  const { costMicros, milliseconds, source } = lookup;
   return [
+    ...(source === null ? [] : [{ name: 'Source', value: source, isTotal: false }]),
     ...(milliseconds === null
       ? []
       : [{ name: 'Time', value: formatLookupTime(milliseconds), isTotal: false }]),

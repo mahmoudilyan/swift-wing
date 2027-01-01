@@ -43,7 +43,11 @@ export function findInputToPrepare(
   if (profile !== undefined) {
     return usable[profile] === undefined && usable.domain !== undefined ? profile : null;
   }
-  const isFixed = output === 'company_domain' || isStoreField(output) || isCompanyOutput(output);
+  const isFixed =
+    output === 'company_domain' ||
+    output === 'personal_email' ||
+    isStoreField(output) ||
+    isCompanyOutput(output);
   return !isFixed && inputs.company !== undefined && usable.domain === undefined ? 'domain' : null;
 }
 
@@ -59,6 +63,9 @@ export function findMissingInput(output: ColumnOutput, inputs: EnrichmentInputs)
   }
   if (isCompanyOutput(output)) {
     return findMissingCompanyInput(output, inputs);
+  }
+  if (output === 'personal_email') {
+    return 'linkedin_url';
   }
   const usable = readUsableInputs(inputs);
   if (output !== 'company_domain' && usable.name === undefined) {

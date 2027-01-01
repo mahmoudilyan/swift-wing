@@ -41,7 +41,7 @@ test('gives a new workspace the default limits and refuses limits out of range',
   const own = eq(workspaces.id, workspaceId);
 
   expect(await database.select().from(workspaces).where(own)).toMatchObject([
-    { defaultRunLimitMicros: 500_000, defaultLeadLimitMicros: 25_000, deletedAt: null },
+    { defaultRunLimitMicros: 500_000, defaultLeadLimitMicros: 100_000, deletedAt: null },
   ]);
   await expectRefusal(
     database.update(workspaces).set({ defaultRunLimitMicros: 0 }).where(own),

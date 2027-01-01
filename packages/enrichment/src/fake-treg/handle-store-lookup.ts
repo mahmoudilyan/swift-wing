@@ -71,9 +71,34 @@ function describeRows(endpointId: StoreSourceId, asked: string, isFound: boolean
   }
 }
 
+const sampleTools = ['HubSpot', 'Zapier', 'Clay', 'Zoho CRM', 'Salesforce', 'Slack', 'Notion'];
+
+function describeTools(domain: string) {
+  return {
+    company: { domain },
+    data: sampleTools
+      .filter((name) => readNumber(domain + name, 2) === 0)
+      .concat('Excel')
+      .map((name, index) => ({
+        technology: { name, parent_category: 'Software and tools' },
+        jobs: 20 - index,
+      })),
+  };
+}
+
+const listings: Partial<Record<StoreSourceId, (domain: string) => unknown>> = {
+  'crawl4ai.companies.enrich': describeCompany,
+  'forager.companies.tech_stack': (domain) => ({
+    domain,
+    similarweb_traffic: 400 + readNumber(`${domain} visits`, 90_000),
+  }),
+  'jobspipe.companies.technologies': describeTools,
+};
+
 function describeAnswer(endpointId: StoreSourceId, asked: string, isFound: boolean) {
-  if (endpointId === 'crawl4ai.companies.enrich') {
-    return { status: isFound ? 200 : 404, body: isFound ? describeCompany(asked) : {} };
+  const describe = listings[endpointId];
+  if (describe !== undefined) {
+    return { status: isFound ? 200 : 404, body: isFound ? describe(asked) : {} };
   }
   const domain = readDomain(asked) ?? domainsByName.get(asked);
   if (endpointId === placeSearchId) {
@@ -88,10 +113,11 @@ export function answerStore(
   parameters: Parameters,
   isAlwaysMissed: boolean,
 ): ProviderAnswer {
-  const asked = readParameter(parameters, 'domain', 'username', 'keyword', 'query') ?? '';
+  const asked =
+    readParameter(parameters, 'domain', 'username', 'keyword', 'query', 'company', 'key') ?? '';
   const isFound = !isAlwaysMissed && isAnswered(endpointId, asked);
   const isMiss =
-    !isFound && (endpointId === 'crawl4ai.companies.enrich' || endpointId.endsWith('.profile'));
+    !isFound && (listings[endpointId] !== undefined || endpointId.endsWith('.profile'));
   return {
     ...describeAnswer(endpointId, asked, isFound),
     costMicros: isMiss ? 0 : readSamplePrice(endpointId),

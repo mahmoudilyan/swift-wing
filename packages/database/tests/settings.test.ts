@@ -26,7 +26,7 @@ test('starts with the defaults, and saves limits and one person’s emails', asy
   const defaults = {
     name: 'Workspace',
     runLimitMicros: 500_000,
-    leadLimitMicros: 25_000,
+    leadLimitMicros: 100_000,
     emails: {
       runFinished: false,
       runPaused: true,

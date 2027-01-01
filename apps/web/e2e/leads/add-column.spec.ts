@@ -43,7 +43,7 @@ test('groups the columns and says what each needs and costs', async ({ page, ope
   );
 
   await panel.getByRole('radiogroup', { name: 'Kind of column' }).getByText('Store').click();
-  await expect(panel.getByRole('listitem')).toHaveCount(8);
+  await expect(panel.getByRole('listitem')).toHaveCount(10);
   await expect(panel.getByRole('button', { name: 'Job title' })).toHaveCount(0);
 });
 
@@ -58,7 +58,7 @@ test('finds a column by typing and says when there is none', async ({ page, open
   await search.fill('fax');
   await expect(panel.getByRole('status')).toHaveText('No column matches "fax".');
   await panel.getByRole('button', { name: 'Clear search' }).click();
-  await expect(panel.getByRole('listitem')).toHaveCount(17);
+  await expect(panel.getByRole('listitem')).toHaveCount(22);
 });
 
 test('a column is set up by keyboard, and going back keeps the place', async ({ page, open }) => {
@@ -89,6 +89,30 @@ test('a website column is free', async ({ page, open }) => {
   await panel.getByRole('button', { name: 'Snapchat' }).click();
   await expect(panel).toContainText('Most for one leadFree');
   await expect(panel).not.toContainText('These sources charge');
+});
+
+test('a personal email is taken from the founder, and says how it is used', async ({
+  page,
+  open,
+}) => {
+  const founder = makeColumn(7, { name: 'Founder LinkedIn', field: 'founder_linkedin' });
+  const body = {
+    ...withWebsite,
+    columns: [
+      ...withWebsite.columns.filter(({ field }) => field !== 'linkedin_url'),
+      { id: founder.id, name: founder.name, field: founder.field },
+    ],
+  };
+  await open(answer(body), address);
+  const panel = findPanel(page);
+  await panel.getByRole('button', { name: 'Personal email Needs a LinkedIn profile' }).click();
+
+  await expect(panel.getByRole('combobox', { name: 'Take the LinkedIn profile from' })).toHaveValue(
+    'Founder LinkedIn',
+  );
+  await expect(panel).toContainText('People on Do not contact are not looked up.');
+  await expect(panel).toContainText('so none will be asked. Raise the limit in Settings first.');
+  await expectAccessible(page);
 });
 
 test('says why a column was not added and shows the list again', async ({ page, open }) => {
