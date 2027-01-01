@@ -174,20 +174,57 @@ test('the way of a run stores the phone', async () => {
   expect(await listPhones(workspaceId)).toEqual([phone]);
 });
 
-test('the way of the index stores the phone', async () => {
-  const { run, workspaceId } = await openRunOfAda();
+async function optOutAtProvider(run: Awaited<ReturnType<typeof openRunOfAda>>['run']) {
   await reserveFirst(database, run);
   await saveAttemptOutcome(database, { ...run, pass: 1, position: 1, outcome: 'opted_out' });
   await database
     .update(sheetRows)
     .set({ updatedAt: new Date(), values: { 1: 'Ada', 2: 'Acme', 9: 'changed' } })
     .where(eq(sheetRows.id, run.rowId));
-
   await indexAll(database);
+}
+
+test('the way of the index stores the phone', async () => {
+  const { run, workspaceId } = await openRunOfAda();
+
+  await optOutAtProvider(run);
 
   expect(await isListed(workspaceId, { name: 'Ada', company: 'Acme' })).toBe(true);
   expect(await listPhones(workspaceId)).toEqual([phone]);
 });
+
+test.each(['list', 'run', 'index'])(
+  'the way of the %s leaves somebody with the same name and another known email free',
+  async (way) => {
+    const { run, sheetId, workspaceId } = await openRunOfAda();
+    const [one, two] = ['ada.one@acme.com', 'ada.two@acme.com'];
+    const names = { name: 'Ada', company: 'Acme' };
+    await addList(workspaceId, [{ ...names, work_email: one }]);
+    await addList(workspaceId, [{ ...names, work_email: two }]);
+    await addList(workspaceId, [{ work_email: two, phone: '+966500000109' }]);
+
+    if (way === 'list') {
+      await addLeadsToDoNotContact(database, { workspaceId, sheetId, rowIds: [run.rowId] });
+    } else if (way === 'run') {
+      await addRunLeadToDoNotContact(database, run);
+    } else {
+      await optOutAtProvider(run);
+    }
+    const last = await addList(workspaceId, [
+      { ...names, work_email: two },
+      { ...names, work_email: one },
+    ]);
+
+    expect(await isListed(workspaceId, names)).toBe(true);
+    expect(await isListed(workspaceId, { work_email: one })).toBe(true);
+    expect(await isListed(workspaceId, { work_email: two })).toBe(false);
+    expect(await listPhones(workspaceId)).toEqual([phone]);
+    const { leads } = await readAudienceLeads(database, {
+      ...{ workspaceId, sheetId: last.sheetId, after: null, limit: 10, findsOwnDetails: false },
+    });
+    expect(leads.map(({ isOptedOut }) => isOptedOut)).toEqual([false, true]);
+  },
+);
 
 test('an entry from before gets the phone when its lead is indexed', async () => {
   const workspaceId = await createWorkspace(database);

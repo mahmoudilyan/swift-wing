@@ -5,7 +5,7 @@ import type { Transaction } from '../create-database.ts';
 import { leads, sheetRows, sheets } from '../schema/index.ts';
 import { listPhonesOfPeople } from './blocked-phones.ts';
 import { blockKnownPeople } from './blocked-people.ts';
-import { addToDoNotContact } from './do-not-contact.ts';
+import { addToDoNotContact, isStrongKey, listKeysOfPeople } from './do-not-contact.ts';
 import {
   listOptedOutRows,
   listVerifiedEmails,
@@ -183,12 +183,20 @@ async function blockOptedOut(transaction: Transaction, request: BlockRequest) {
   const rowIds = rows.map(({ rowId }) => rowId);
   const optedOut = new Set(await listOptedOutRows(transaction, { rowIds }));
   const leaving = rows.filter(({ rowId }) => optedOut.has(rowId));
+  if (leaving.length === 0) {
+    return;
+  }
   const personIds = leaving.flatMap(({ rowId }) => people.get(rowId) ?? []);
-  const known = personIds.length === 0 ? [] : await listPhonesOfPeople(transaction, personIds);
+  const knownPhones = await listPhonesOfPeople(transaction, personIds);
+  const knownKeys = (await listKeysOfPeople(transaction, personIds)).filter(isStrongKey);
   for (const { keys, rowId } of leaving) {
     const isSame = ({ personId }: { personId: string }) => personId === people.get(rowId);
-    const phones = known.filter(isSame).map(({ phone }) => phone);
-    await addToDoNotContact(transaction, { workspaceId, leadKeys: keys, phones });
+    const strongKeys = knownKeys.filter(isSame).map(({ kind, key }) => ({ kind, key }));
+    await addToDoNotContact(transaction, {
+      workspaceId,
+      leadKeys: [...keys, ...strongKeys],
+      phones: knownPhones.filter(isSame).map(({ phone }) => phone),
+    });
   }
 }
 
