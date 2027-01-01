@@ -1,4 +1,9 @@
-import { adCountryRules, adLevels, findAdCountryRule } from './ad-country-rules.ts';
+import {
+  adCountryRules,
+  adLevels,
+  cleanCountryCode,
+  findAdCountryRule,
+} from './ad-country-rules.ts';
 import type { AdCountryRule, AdLevel } from './ad-country-rules.ts';
 import type { AudienceMatch } from './audience-contract.ts';
 import type { AdPlatform } from './workflow-context.ts';
@@ -61,13 +66,13 @@ export function findAdLevel({
     return isOff || (platforms !== null && !platforms.includes(platform)) ? 'closed' : level;
   };
   const own = people.map(({ lead, isLeadFound }) => ({
-    country: lead,
+    country: cleanCountryCode(lead),
     level: isLeadFound ? findStrictest(['agreement', levelOf(lead)]) : levelOf(lead),
   }));
   const known = own.filter(({ country }) => country !== null);
   const unknown = own.filter(({ country }) => country === null);
   const hinted = people.flatMap(({ hints }) =>
-    hints.map((country) => ({ country, level: levelOf(country) })),
+    hints.map((country) => ({ country: cleanCountryCode(country), level: levelOf(country) })),
   );
   const ofPerson = [...known, ...hinted, ...unknown];
   const level = findStrictest([

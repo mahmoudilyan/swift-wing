@@ -45,14 +45,35 @@ test.each(['CH', 'BR', 'PR', 'XK', null])('has not read the law of %j', (code) =
   expect(adCountryRules).toContain(otherCountriesRule);
 });
 
-test('has a readable name, a day and working links in each row', () => {
-  for (const { name, why, sources, checkedOn } of adCountryRules) {
+test.each(['sa', ' SA ', 'Sa\n'])('finds the rule of the code %j', (code) => {
+  expect(findAdCountryRule(code)).toBe(findAdCountryRule('SA'));
+  expect(findAdCountryRule(code).name).toBe('Saudi Arabia');
+});
+
+test.each(['Bahrain', 'Kuwait', 'Morocco', 'Qatar', 'Oman', 'Jordan'])(
+  'names a source for %s in a shared row',
+  (name) => {
+    const labels = adCountryRules.flatMap(({ sources }) => sources.map(({ label }) => label));
+    expect(labels.some((label) => label.startsWith(`${name}: `))).toBe(true);
+  },
+);
+
+test('has a readable name, and a source and a day in each row whose law was read', () => {
+  for (const { name, why, certainty, sources, checkedOn } of adCountryRules) {
     expect(name).not.toBe('');
     expect(why).toMatch(/\.$/);
-    expect(checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(sources.filter(({ url }) => new URL(url).protocol !== 'https:')).toEqual([]);
+    if (certainty === 'Not checked') {
+      expect({ sources, checkedOn }).toEqual({ sources: [], checkedOn: null });
+    } else {
+      expect(sources).not.toEqual([]);
+      expect(checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
     expect(new Set(sources.map(({ label }) => label)).size).toBe(sources.length);
   }
+  expect(adCountryRules.filter(({ certainty }) => certainty === 'Not checked')).toEqual([
+    otherCountriesRule,
+  ]);
   const checkedLater = adCountryRules.filter(({ checkedOn }) => checkedOn === '2027-01-01');
   expect(checkedLater.map(({ name }) => name)).toEqual(['United States', 'Saudi Arabia']);
 });

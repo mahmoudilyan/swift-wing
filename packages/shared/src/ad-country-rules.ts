@@ -12,7 +12,7 @@ export type AdCountryRule = {
   why: string;
   certainty: 'Our reading' | 'Our careful choice' | 'Not settled' | 'Not checked';
   sources: readonly { label: string; url: string }[];
-  checkedOn: string;
+  checkedOn: string | null;
 };
 
 const openToAll = { isOff: false, platforms: null };
@@ -25,7 +25,7 @@ export const otherCountriesRule: AdCountryRule = {
   why: 'We have not read the law.',
   certainty: 'Not checked',
   sources: [],
-  checkedOn: '2026-12-30',
+  checkedOn: null,
 };
 
 export const adCountryRules: readonly AdCountryRule[] = [
@@ -115,8 +115,16 @@ export const adCountryRules: readonly AdCountryRule[] = [
     certainty: 'Our careful choice',
     sources: [
       {
+        label: 'Qatar: guideline on electronic marketing',
+        url: 'https://ncsa.gov.qa/shared/document_library/94787172324409/33000/8860/1.0~41288b9d-9fd0-474b-9e8c-7eca3eedf743?mimetype=application/pdf&filename=Electronic%20Communications%20for%20Direct%20Marketing%20-%20Guideline%20for%20Regulated%20Entities%20(4).pdf',
+      },
+      {
         label: 'Oman: Royal Decree 68/2026, a copy of the gazette',
         url: 'https://qanoon.om/p/2026/rd2026068/',
+      },
+      {
+        label: 'Morocco: Law 09-08, in French',
+        url: 'https://www.cndp.ma/wp-content/uploads/2023/11/Loi-09-08-Fr.pdf',
       },
     ],
     checkedOn: '2026-12-30',
@@ -151,7 +159,20 @@ export const adCountryRules: readonly AdCountryRule[] = [
     level: 'agreement',
     why: 'Bahrain allows other grounds, but its authority is reported to ask for consent. In Kuwait an older law forbids some uses without consent, and its reach is unclear.',
     certainty: 'Not settled',
-    sources: [],
+    sources: [
+      {
+        label: 'Bahrain: Law 30 of 2018 on personal data',
+        url: 'https://www.bahrain.bh/wps/wcm/connect/9956c467-1dd4-4bc6-a117-f88ca8f6f473/LAW+NO.+(30)+OF+2018+WITH+RESPECT+TO+PERSONAL+DATA+PROTECTION+LAW.pdf?MOD=AJPERES&CVID=o8-89-X',
+      },
+      {
+        label: 'News of Bahrain: businesses warned over unwanted marketing messages',
+        url: 'https://www.newsofbahrain.com/en/article/businesses-warned-over-unwanted-marketing-messages',
+      },
+      {
+        label: 'Kuwait: Law 20 of 2014 on electronic transactions, a translation',
+        url: 'https://kdipa.gov.kw/wp-content/uploads/2022/08/%D9%82%D8%A7%D9%86%D9%88%D9%86-%D8%A7%D9%84%D9%85%D8%B9%D8%A7%D9%85%D9%84%D8%A7%D8%AA-%D8%A7%D9%84%D8%A7%D9%84%D9%83%D8%AA%D8%B1%D9%88%D9%86%D9%8A%D8%A9-20-%D9%84%D8%B3%D9%86%D8%A9-2014-%D9%85%D8%AA%D8%B1%D8%AC%D9%85-%D8%A8%D8%A7%D9%84%D9%84%D8%BA%D8%A9-%D8%A7%D9%84%D8%A7%D9%86%D8%AC%D9%84%D9%8A%D8%B2%D9%8A%D8%A9.pdf',
+      },
+    ],
     checkedOn: '2026-12-30',
   },
   otherCountriesRule,
@@ -172,12 +193,17 @@ export const adCountryRules: readonly AdCountryRule[] = [
   },
 ];
 
+export function cleanCountryCode(country: string | null) {
+  const code = country?.trim().toUpperCase() ?? '';
+  return code === '' ? null : code;
+}
+
 export function findAdCountryRule(
   country: string | null,
   rules: readonly AdCountryRule[] = adCountryRules,
 ): AdCountryRule {
+  const code = cleanCountryCode(country);
   return (
-    rules.find(({ countries }) => country !== null && countries.includes(country)) ??
-    otherCountriesRule
+    rules.find(({ countries }) => code !== null && countries.includes(code)) ?? otherCountriesRule
   );
 }

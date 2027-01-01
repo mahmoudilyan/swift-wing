@@ -50,6 +50,11 @@ describe('the level of a person', () => {
     ['a US lead and a found US one', [from('US'), foundIn('US')], ['US'], 'agreement', 'US'],
     ['an own country before a hint', [from('US', 'FR'), from('DE')], ['US'], 'agreement', 'DE'],
     ['nobody', [], ['US'], 'agreement', null],
+    ['small letters', [from('sa', ' eg ')], ['us'], 'closed', 'SA'],
+    ['small letters in a hint', [from('us', ' eg ')], ['us'], 'closed', 'EG'],
+    ['small letters of the company', [from('US')], ['us', 'eg'], 'closed', 'US'],
+    ['small letters for the United States', [from(' us', 'us')], ['us '], 'opt_out', 'US'],
+    ['an empty text as country', [from(' ')], ['US'], 'agreement', null],
   ])('%s', (_, people, companyCountries, level, country) => {
     for (const platform of adPlatforms) {
       expect(findAdLevel({ platform, people, companyCountries })).toEqual({ level, country });
@@ -136,6 +141,18 @@ describe('what may be sent of a lead', () => {
       ways: { name: true, email: false, phone: false },
     });
     expect(decide({ platform: 'linkedin', lead })).toEqual({ reason: 'no_details' });
+  });
+});
+
+describe('a name that is not their own, to LinkedIn at opt-out', () => {
+  const request = { platform: 'linkedin', level: 'opt_out' } as const;
+
+  test.each([
+    ['found', found, 'found_details'],
+    ['blocked', blocked, 'no_details'],
+  ] as const)('%s', (_, name, reason) => {
+    expect(decide({ ...request, lead: { ...agreed, name } })).toEqual({ ways: emailOnly });
+    expect(decide({ ...request, lead: { ...agreed, name, email: missing } })).toEqual({ reason });
   });
 });
 
