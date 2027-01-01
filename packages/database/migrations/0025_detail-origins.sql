@@ -56,6 +56,10 @@ FROM (
     UNION ALL
     SELECT 'phone'::"lead_field", regexp_replace("lookups"."value", '\D', '', 'g')
     WHERE "waterfall_versions"."output" = 'phone_number'
+    UNION ALL
+    SELECT CASE "waterfall_versions"."output"::text WHEN 'founder_name' THEN 'name' ELSE 'work_email' END::"lead_field",
+      lower(regexp_replace("lookups"."value", '[\s\u00a0\u2007\u202f\ufeff]+', '', 'g'))
+    WHERE "waterfall_versions"."output"::text IN ('founder_name', 'personal_email')
   ) AS "answer"
   WHERE EXISTS (
     SELECT 1 FROM "attempts"

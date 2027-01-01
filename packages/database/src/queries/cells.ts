@@ -178,7 +178,7 @@ async function lockRow(transaction: Transaction, rowId: string) {
     .for('no key update');
 }
 
-function foldCell(text: SQL) {
+export function foldCell(text: SQL) {
   return sql`lower(regexp_replace(${text}, '[\\s\\u00a0\\u2007\\u202f\\ufeff]+', '', 'g'))`;
 }
 

@@ -6,6 +6,7 @@ import { importRejections, imports, sheets } from '../schema/index.ts';
 import { chooseImportRows } from './choose-import-rows.ts';
 import type { ImportRejection, ImportRow } from './choose-import-rows.ts';
 import { recordEvents } from './events.ts';
+import { readFounderSources } from './founder-sources.ts';
 import { splitIntoBatches } from './id-lists.ts';
 import { addColumns, describeFieldColumns, listColumns } from './list-columns.ts';
 import type { ListColumn, NewColumn } from './list-columns.ts';
@@ -208,11 +209,9 @@ async function saveLeads(
   },
 ): Promise<LeadImportResult> {
   const { workspaceId } = request;
-  const rowIds = await appendRows(transaction, listId, {
-    columns,
-    rows: accepted.map(({ cells }) => cells),
-    origins: 'own',
-  });
+  const rows = accepted.map(({ cells }) => cells);
+  const origins = await readFounderSources(transaction, { workspaceId, columns, rows });
+  const rowIds = await appendRows(transaction, listId, { columns, rows, origins });
   await recordEvents(transaction, [
     { kind: 'lead_joined_list', workspaceId, sheetId: listId, rowIds },
   ]);

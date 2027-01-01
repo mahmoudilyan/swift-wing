@@ -10,7 +10,7 @@ import { readLeadValues } from './read-lead-values.ts';
 
 const batchSize = 5000;
 
-type RowOrigins = readonly (string | null)[];
+export type RowOrigins = readonly (string | null)[];
 
 export async function listRowKeys(
   transaction: Transaction,

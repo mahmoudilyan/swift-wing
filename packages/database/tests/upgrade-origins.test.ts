@@ -229,6 +229,32 @@ test('knows the details that a lookup found, also in other lists of the workspac
   expect(await readOrigins(noted)).toEqual({});
 });
 
+test('knows a founder name and a personal email that a lookup found, in name and email', async () => {
+  const server = await openOldServer();
+  const { addList, addLookup, addRow, readOrigins } = server;
+  const workspaceId = await server.addWorkspace();
+  const sheetId = await addList(workspaceId);
+  const store = await addRow(sheetId, { notes: 'Noor' });
+  const named = { ...finder, output: 'founder_name', value: 'Ada Lane', endpointId: 'namer' };
+  const mailbox = { ...finder, output: 'personal_email', value: 'ada@gmail.com' };
+  await addLookup(store, named);
+  await addLookup(store, { ...named, value: 'Bob', outcome: 'rejected' });
+  await addLookup(store, { ...mailbox, endpointId: 'mailbox' });
+  const people = await addList(workspaceId);
+  const imported = await addRow(people, { name: 'ADA Lane', work_email: 'Ada@gmail.com' });
+  const other = await addRow(people, { name: 'Bob', work_email: 'Ada Lane' });
+  const stranger = await addRow(await addList(await server.addWorkspace()), {
+    ...{ name: 'Ada Lane', work_email: 'ada@gmail.com' },
+  });
+
+  await server.upgrade();
+
+  expect(await readOrigins(imported)).toEqual({ name: 'namer', work_email: 'mailbox' });
+  for (const rowId of [store, other, stranger]) {
+    expect(await readOrigins(rowId)).toEqual({});
+  }
+});
+
 test('counts what a store search or a people search added as found', async () => {
   const server = await openOldServer();
   const { addBuild, addList, addRow, readOrigins } = server;
