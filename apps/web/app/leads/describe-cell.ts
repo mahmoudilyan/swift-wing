@@ -12,6 +12,7 @@ const missing = {
   domain: 'No company website found',
   instagram: 'No Instagram on the website',
   tiktok: 'No TikTok on the website',
+  linkedin_url: 'No LinkedIn profile',
 } as const;
 
 function describeMissing(reason: LeadCell['reason']) {
@@ -112,6 +113,7 @@ export const outputIcons: Record<ColumnOutput, IconName> = {
   phone_number: 'phone',
   company_domain: 'company',
   job_title: 'account',
+  personal_email: 'mail',
   whatsapp: 'talk',
   instagram: 'website',
   tiktok: 'website',
@@ -125,6 +127,10 @@ export const outputIcons: Record<ColumnOutput, IconName> = {
   tiktok_followers: 'account',
   google_rating: 'website',
   meta_ads: 'signals',
+  monthly_visits: 'signals',
+  team_tools: 'tool',
+  founder_name: 'account',
+  founder_linkedin: 'account',
 };
 
 const widths: Partial<Record<NonNullable<ListColumn['field']>, number>> = {
@@ -133,6 +139,7 @@ const widths: Partial<Record<NonNullable<ListColumn['field']>, number>> = {
   job_title: 208,
   work_email: 304,
   phone: 252,
+  personal_email: 304,
 };
 
 export function readWidth({ field, width }: Pick<ListColumn, 'field' | 'width'>) {

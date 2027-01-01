@@ -109,6 +109,7 @@ test('reads what a store on Salla shows', async () => {
     snapchat: null,
     commercialRegistration: '1010123456',
     productCount: null,
+    tools: [],
     checkedAt,
     network: '127.0.0.1',
   });

@@ -12,7 +12,10 @@ export type AdapterAnswer =
   | { kind: 'unreadable' };
 
 type ParameterValues = Record<string, string | number | boolean>;
-export type LookupParameters = ParameterValues | [ParameterValues];
+type BodyValue =
+  string | number | boolean | readonly BodyValue[] | { readonly [name: string]: BodyValue };
+type BodyValues = Record<string, BodyValue>;
+export type LookupParameters = BodyValues | [ParameterValues];
 
 type RequestBuilder =
   | { method: 'GET'; toRequest: (inputs: EnrichmentInputs) => ParameterValues | null }

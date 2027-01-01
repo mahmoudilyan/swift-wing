@@ -1,5 +1,6 @@
 import {
   addRunLeadToDoNotContact,
+  doNotContactReason,
   findRowAttempts,
   holdBackRow,
   saveCellResult,
@@ -32,8 +33,9 @@ export async function settleRow(
   if (found === undefined) {
     return;
   }
-  const isOptedOut = found.attempts.some(({ outcome }) => outcome === 'opted_out');
-  if (isOptedOut) {
+  const optedOut = found.attempts.find(({ outcome }) => outcome === 'opted_out');
+  const isOptedOut = optedOut !== undefined;
+  if (isOptedOut && optedOut.reason !== doNotContactReason) {
     await addRunLeadToDoNotContact(database, reference);
   }
   const result = decideResult(found, isBroken);

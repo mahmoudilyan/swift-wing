@@ -8,6 +8,7 @@ const lookup: LeadLookup = {
   columnId: idOf(2, 3),
   value: 'ruth@ospreytile.co',
   verification: 'verified',
+  source: 'TryKitt',
   note: null,
   lastFailed: false,
   inputs: [],
@@ -79,14 +80,18 @@ test('says when somebody asked not to be looked up', () => {
   expect(show({ status: 'no_match' }, '', { note: 'opted_out' }).note).toBe(
     'This person asked not to be looked up.',
   );
+  expect(show({ status: 'no_match' }, '', { note: 'do_not_contact' }).note).toBe(
+    'This person is on Do not contact.',
+  );
 });
 
 test('lists the time and the cost that are known', () => {
   expect(listFacts(lookup)).toEqual([
+    { name: 'Source', value: 'TryKitt', isTotal: false },
     { name: 'Time', value: '2.9 s', isTotal: false },
     { name: 'Total', value: '0.9 credits', isTotal: true },
   ]);
-  expect(listFacts({ ...lookup, milliseconds: null, costMicros: 0 })).toEqual([
+  expect(listFacts({ ...lookup, source: null, milliseconds: null, costMicros: 0 })).toEqual([
     { name: 'Total', value: '0 credits', isTotal: true },
   ]);
   expect(listFacts(undefined)).toEqual([]);

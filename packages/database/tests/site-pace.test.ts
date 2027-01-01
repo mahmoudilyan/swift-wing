@@ -125,6 +125,7 @@ const live: SiteCheck = {
     snapchat: null,
     commercialRegistration: null,
     productCount: null,
+    tools: ['meta_pixel', 'hubspot'],
     checkedAt,
   },
 };

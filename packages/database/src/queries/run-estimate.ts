@@ -1,4 +1,9 @@
-import { totalPriceMicros, totalWithoutAnswerMicros } from '@swift-wing/enrichment';
+import {
+  listColumnSteps,
+  totalPriceMicros,
+  totalWithoutAnswerMicros,
+} from '@swift-wing/enrichment';
+import type { ColumnStep } from '@swift-wing/enrichment';
 import type { ColumnOutput, LeadSelection, RunGroups } from '@swift-wing/shared';
 import { and, asc, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
@@ -115,16 +120,23 @@ export async function findDefaultLimits(database: Pick<Database, 'select'>, work
   return limits;
 }
 
-function keepWithin(micros: number, leadLimitMicros: number | null) {
-  return leadLimitMicros === null ? micros : Math.min(micros, leadLimitMicros);
+function listAffordableSteps(output: ColumnOutput, mostMicros: number): readonly ColumnStep[] {
+  return listColumnSteps(output).filter(({ priceMicros }) => priceMicros <= mostMicros);
 }
 
 export function mostForOneLead(output: ColumnOutput, leadLimitMicros: number | null) {
-  return keepWithin(totalPriceMicros(output), leadLimitMicros);
+  const most = leadLimitMicros ?? Infinity;
+  return Math.min(totalPriceMicros(listAffordableSteps(output, most)), most);
 }
 
 export function mostWithoutAnswer(output: ColumnOutput, leadLimitMicros: number | null) {
-  return keepWithin(totalWithoutAnswerMicros(output), leadLimitMicros);
+  const most = leadLimitMicros ?? Infinity;
+  return Math.min(totalWithoutAnswerMicros(listAffordableSteps(output, most)), most);
+}
+
+export function countLeftOutSources(output: ColumnOutput, leadLimitMicros: number | null) {
+  const all = listColumnSteps(output);
+  return all.length - listAffordableSteps(output, leadLimitMicros ?? Infinity).length;
 }
 
 export type StartColumnRunResult = StartRunResult | { status: 'live_list' | 'limit_required' };

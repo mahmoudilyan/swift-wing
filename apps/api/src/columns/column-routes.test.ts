@@ -32,6 +32,7 @@ test('offers what is not looked up yet, with its highest price', async () => {
       isTaken: true,
       maximumMicros: 19_724,
       withoutAnswerMicros: 0,
+      leftOutCount: 0,
       inputs: ['name', 'company'],
     },
     {
@@ -39,6 +40,7 @@ test('offers what is not looked up yet, with its highest price', async () => {
       isTaken: false,
       maximumMicros: 24_084,
       withoutAnswerMicros: 0,
+      leftOutCount: 0,
       inputs: ['name', 'company'],
     },
     {
@@ -46,6 +48,7 @@ test('offers what is not looked up yet, with its highest price', async () => {
       isTaken: false,
       maximumMicros: 900,
       withoutAnswerMicros: 0,
+      leftOutCount: 0,
       inputs: ['company'],
     },
     {
@@ -53,22 +56,37 @@ test('offers what is not looked up yet, with its highest price', async () => {
       isTaken: false,
       maximumMicros: 4550,
       withoutAnswerMicros: 0,
+      leftOutCount: 0,
       inputs: ['name', 'company'],
     },
+    {
+      output: 'personal_email',
+      isTaken: false,
+      maximumMicros: 66_650,
+      withoutAnswerMicros: 0,
+      leftOutCount: 0,
+      inputs: ['linkedin_url'],
+    },
     ...storeFields.map((output) => ({
-      ...{ output, isTaken: false, maximumMicros: 0, withoutAnswerMicros: 0, inputs: ['domain'] },
+      ...{ output, isTaken: false, maximumMicros: 0, withoutAnswerMicros: 0 },
+      ...{ leftOutCount: 0, inputs: ['domain'] },
     })),
     ...(
       [
-        ['industry', 740, 740],
-        ['company_size', 740, 740],
-        ['instagram_followers', 940, 0],
-        ['tiktok_followers', 950, 0],
-        ['google_rating', 2280, 2280],
-        ['meta_ads', 1450, 1450],
+        ['industry', 740, 740, 0],
+        ['company_size', 740, 740, 0],
+        ['founder_name', 11_950, 11_950, 0],
+        ['founder_linkedin', 11_950, 11_950, 0],
+        ['instagram_followers', 940, 0, 0],
+        ['tiktok_followers', 950, 0, 0],
+        ['google_rating', 2280, 2280, 0],
+        ['meta_ads', 1450, 1450, 0],
+        ['monthly_visits', 13_330, 13_330, 0],
+        ['team_tools', 5880, 5880, 0],
       ] as const
-    ).map(([output, maximumMicros, withoutAnswerMicros]) => ({
-      ...{ output, isTaken: false, maximumMicros, withoutAnswerMicros, inputs: ['domain'] },
+    ).map(([output, maximumMicros, withoutAnswerMicros, leftOutCount]) => ({
+      ...{ output, isTaken: false, maximumMicros, withoutAnswerMicros },
+      ...{ leftOutCount, inputs: ['domain'] },
     })),
   ]);
 });

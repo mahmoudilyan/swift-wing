@@ -1,7 +1,9 @@
+import { nameSource } from '@swift-wing/enrichment';
 import type { Lead, LeadCell, LeadDetail, LeadLookup } from '@swift-wing/shared';
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { attempts, enrichedCells, lookups, runCells, runs, sheetRows } from '../schema/index.ts';
+import { doNotContactReason } from './cells.ts';
 import { listLiveColumns, liveRowsOf } from './lead-filters.ts';
 import type { LiveColumn, SheetReference } from './lead-filters.ts';
 import { listLeadsById } from './list-rows.ts';
@@ -34,7 +36,9 @@ function listRowAnswers(database: Database, rowId: string) {
     .select({
       runId: attempts.runId,
       outcome: attempts.outcome,
+      reason: attempts.reason,
       value: lookups.value,
+      endpointId: lookups.endpointId,
       verification: lookups.verification,
       isCurrent: sql`${attempts.pass} = ${runCells.pass}`.mapWith(Boolean),
     })
@@ -43,8 +47,14 @@ function listRowAnswers(database: Database, rowId: string) {
       runCells,
       and(eq(runCells.runId, attempts.runId), eq(runCells.rowId, attempts.rowId)),
     )
-    .innerJoin(lookups, eq(lookups.id, attempts.lookupId))
-    .where(and(eq(attempts.rowId, rowId), isNotNull(attempts.outcome)))
+    .leftJoin(lookups, eq(lookups.id, attempts.lookupId))
+    .where(
+      and(
+        eq(attempts.rowId, rowId),
+        isNotNull(attempts.outcome),
+        or(isNotNull(attempts.lookupId), eq(attempts.outcome, 'opted_out')),
+      ),
+    )
     .orderBy(desc(attempts.pass), attempts.position);
 }
 
@@ -94,17 +104,20 @@ function describeInputs(inputs: Record<string, string> | null) {
   });
 }
 
+function describeOptedOut({ reason }: Pick<RowHistory['answers'][number], 'reason'>) {
+  return reason === doNotContactReason ? 'do_not_contact' : 'opted_out';
+}
+
 function describeAnswers(
   answers: RowHistory['answers'],
-): Pick<LeadLookup, 'value' | 'verification' | 'note'> {
+): Pick<LeadLookup, 'value' | 'verification' | 'source' | 'note'> {
   const accepted = answers.find(({ outcome }) => outcome === 'accepted');
-  const hasOptedOut = answers.some(
-    ({ isCurrent, outcome }) => isCurrent && outcome === 'opted_out',
-  );
+  const optedOut = answers.find(({ isCurrent, outcome }) => isCurrent && outcome === 'opted_out');
   return {
     value: accepted?.value ?? null,
     verification: accepted?.verification ?? null,
-    note: hasOptedOut ? 'opted_out' : null,
+    source: nameSource(accepted?.endpointId ?? null),
+    note: optedOut === undefined ? null : describeOptedOut(optedOut),
   };
 }
 

@@ -52,13 +52,13 @@ export function isPlatformDomain(domain: string) {
   return platformDomains.includes(domain.toLowerCase().replace(/^www\./, ''));
 }
 
+export function belongsToPlatform(domain: string) {
+  return platformDomains.some((platform) => domain === platform || domain.endsWith(`.${platform}`));
+}
+
 export function readCompanyEmail(value: string) {
   const email = readEmail(value);
-  const domain = email?.split('@').at(-1) ?? '';
-  const isPlatform = platformDomains.some(
-    (platform) => domain === platform || domain.endsWith(`.${platform}`),
-  );
-  return isPlatform ? undefined : email;
+  return belongsToPlatform(email?.split('@').at(-1) ?? '') ? undefined : email;
 }
 
 function keepFirst(values: readonly (string | undefined)[]) {

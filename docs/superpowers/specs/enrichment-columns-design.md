@@ -1,6 +1,6 @@
 # More enrichment columns
 
-Status: the owner chose the columns on 2026-12-31. Stories 1 and 2 are built, and so is the grouped panel of story 6. It continues [lead-enrichment-database-design.md](lead-enrichment-database-design.md). Words are explained in [glossary.md](../../glossary.md).
+Status: the owner chose the columns on 2026-12-31. Stories 1, 2 and 3 are built, and so is the grouped panel of story 6. Story 4 is built on the owner's request of 2027-01-01, although the trial found a founder for fewer than 20 of 100 stores. It continues [lead-enrichment-database-design.md](lead-enrichment-database-design.md). Words are explained in [glossary.md](../../glossary.md).
 
 ## Intent
 
@@ -33,20 +33,32 @@ The names of the sources may be shown to customers. The name of treg, which we r
 | TikTok                    | Website                                                           | Free                         |
 | Snapchat                  | Website                                                           | Free                         |
 | Commercial registration   | Website                                                           | Free                         |
-| Tools it uses             | Website, only tools in our catalog                                | Free                         |
+| Tools it uses             | Website, its Google tag container and the records of its domain   | Free                         |
+| Tools in job posts        | JobsPipe                                                          | $0.006                       |
+| Monthly visits            | Forager                                                           | $0.013                       |
 | Instagram followers       | Crawl4AI                                                          | $0.0009                      |
 | TikTok followers          | Crawl4AI                                                          | $0.001                       |
 | Google rating and reviews | Crawl4AI, then DataForSEO                                         | $0.0003, or $0.002           |
 | Runs Meta ads now         | Crawl4AI, by website address                                      | $0.0015                      |
 | Industry, company size    | Crawl4AI, one lookup fills both                                   | $0.0007                      |
-| Founder name              | Website, Crawl4AI, LeadOcean, then Aviato                         | Free to $0.01                |
+| Founder name              | QuickEnrich, Crawl4AI, LeadOcean, then Aviato                     | Free to $0.01                |
 | Founder LinkedIn          | Comes with the founder name                                       | Free                         |
-| Personal email            | LeadOcean, then Fiber                                             | $0.005, or $0.04             |
+| Personal email            | Forager                                                           | $0.067                       |
 | Ask the website           | One question in the user's words, answered by AI from the website | About $0.002, at most $0.009 |
 
-Tried on 25 Zid stores on 2026-12-31: Instagram followers answered for all 20 lookups that went through, Google Maps knew 14 of 22 by the same website address, and 3 of 20 had a running Meta ad that leads to their own website. Founder name, personal email and "Ask the website" were not tried enough to promise anything.
+Tried on 25 Zid stores on 2026-12-31: Instagram followers answered for all 20 lookups that went through, Google Maps knew 14 of 22 by the same website address, and 3 of 20 had a running Meta ad that leads to their own website. "Ask the website" was not tried enough to promise anything.
 
 Tried on 80 WooCommerce sites in 14 Arab countries on 2027-01-01, through the whole run: industry answered for 47, Instagram followers for 41, the Google rating for 34, TikTok followers for 12, and 5 ran a Meta ad that we could find. The columns cost $0.15 together. 17 websites could not be read. Many of the sites were not stores, because WooCommerce is installed on other websites too. Company size was not tried.
+
+Tools were tried on 100 Zid stores on 2027-01-01, for free. All 100 opened. Google Analytics was found on 89, Snap Pixel and Google Tag Manager on 79 each, the Meta Pixel and the TikTok Pixel on 68 each, Google Ads on 60 and Google Workspace on 35. A tool counts only when the website carries an account number for it, because Zid writes empty code for several tools on every store. What a company uses only inside, such as most of Zapier and Clay, leaves no trace on a website. "Tools in job posts" covers a part of that.
+
+Founders were tried on the same 100 stores. The free source, QuickEnrich, named a founder or owner for 5 or 6, and the paid ones add a few more. That is below the 20 of 100 that story 4 asks for. The column was built all the same, because the owner asked for it by name on 2027-01-01. Apollo would add about 3, at $0.026 for each name, and was left out. A Google search for the owner of a store mostly returned other people.
+
+Monthly visits were tried on 20 of the same Zid stores on 2027-01-01. Forager knew 9, and charged once more without a number. Akta knew 8, far fewer than the 90 of 100 it claims, and only 1 that Forager did not know. Where both answered, they differed by up to 38 times, so Akta was left out: numbers from two sources in one column cannot be compared. The number is an estimate, and says more about the order of stores than about the exact visits.
+
+Personal emails were tried for 10 founders on 2027-01-01: 2 of Zid stores and 8 of other Saudi retailers. Forager found 4, both Zid founders among them, and 2 of the 4 addresses clearly match the name of the person. LeadOcean, Aviato, Limadata and LeadMagic found none, and neither did Fiber for the 5 it was asked about. They were left out. Ten people are few, so the true rate can be well below or above 4 of 10.
+
+A personal email costs 6.7 credits, and the limit for one lead was 2.5. The owner raised it to 10 credits for new workspaces on 2027-01-01. A workspace that exists keeps its own limit. When every source of a column costs more than that limit, the panel says so instead of calling the column free.
 
 ## Story 1: a credit that buys more
 
@@ -115,10 +127,11 @@ The company source knew 58 sites that load files of Storeep on 2027-01-01, befor
 ## Story 4: reach the founder
 
 - [ ] Before this story is built, 100 stores from a real list are tried. A column is built only when it is right for at least 20 of them, checked by hand. Otherwise it is dropped and the owner is told.
-- [ ] A person counts as founder only when the source names them founder, co-founder or owner. A manager is never shown as founder.
-- [ ] Every founder and every personal email shows its source.
-- [ ] A personal email is stored apart from the work email, is marked as found by Swiftwing, and is left out of ad audiences until the country rules allow it.
-- [ ] A person on "do not contact" is not looked up.
+- [x] A person counts as founder only when the source names them founder, co-founder or owner. A manager is never shown as founder.
+- [x] Every founder and every personal email shows its source, and so does every other answer of a lookup.
+- [x] A personal email is stored apart from the work email, is marked as found by Swiftwing, and is left out of ad audiences until the country rules allow it.
+- [x] For a personal email, a person on "do not contact" is not looked up, and nothing is paid.
+- [x] A work email for a founder is never looked up with the LinkedIn profile of somebody else in the same row.
 
 ## Story 5: ask the website
 

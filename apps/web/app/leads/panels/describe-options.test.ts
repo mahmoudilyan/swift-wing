@@ -3,6 +3,9 @@ import type { ColumnOutput, EnrichmentOptions } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import { idOf } from '../store/list-fixture.ts';
 import {
+  describeHandling,
+  describeLeftOut,
+  describeMost,
   describeNameSource,
   describeOption,
   describeWithoutAnswer,
@@ -17,6 +20,7 @@ const option = {
   isTaken: false,
   maximumMicros: 14_200,
   withoutAnswerMicros: 0,
+  leftOutCount: 0,
   inputs: ['name', 'company'],
 } as const satisfies EnrichmentOptions['options'][number];
 const company = { id: idOf(2, 2), name: 'Company', field: 'company' } as const;
@@ -28,6 +32,7 @@ const website = {
   isTaken: false,
   maximumMicros: 0,
   withoutAnswerMicros: 0,
+  leftOutCount: 0,
   inputs: ['domain'],
 } as const satisfies EnrichmentOptions['options'][number];
 const name = { id: idOf(2, 5), name: 'Contact', field: 'name' } as const;
@@ -68,6 +73,52 @@ test('names the panel choices and prices of columns about the store', () => {
     'These sources charge without an answer too: up to 0.1 credits for one lead.',
   );
   expect(describeWithoutAnswer(0)).toBeNull();
+  expect(describe('founder_linkedin').price).toBe('0.1, or free with Founder name');
+});
+
+test('takes a personal email from a profile, and says how it is used', () => {
+  const personal = {
+    ...option,
+    output: 'personal_email',
+    inputs: ['linkedin_url'],
+  } as const satisfies EnrichmentOptions['options'][number];
+  const own = { id: idOf(2, 7), name: 'Profile', field: 'linkedin_url' } as const;
+  const founder = { id: idOf(2, 8), name: 'Founder', field: 'founder_linkedin' } as const;
+
+  expect(describeOption(open([founder], personal), personal).note).toBe('Needs a LinkedIn profile');
+  expect(describeOption(open([name], personal), personal)).toMatchObject({
+    note: 'The list has no LinkedIn profiles',
+    price: null,
+  });
+  expect(guessInput([founder, own], 'linkedin_url')).toBe(own.id);
+  expect(guessInput([founder], 'linkedin_url')).toBe(founder.id);
+  expect(describeHandling('personal_email')).toContain('stays out of ad audiences');
+  expect(describeHandling('work_email')).toBeNull();
+});
+
+test('a founder can be the person a work email is looked up for', () => {
+  const founder = { id: idOf(2, 9), name: 'Founder name', field: 'founder_name' } as const;
+  expect(describeOption(open([founder, company], option), option).price).toBe('Up to 1.5 credits');
+  expect(guessInput([company, founder], 'name')).toBe(founder.id);
+  expect(describeNameSource([founder])).toBeUndefined();
+});
+
+test('says that a source costs more than the limit for one lead', () => {
+  const some = { maximumMicros: 5000 };
+  expect(describeLeftOut({ ...some, leftOutCount: 0 })).toBeNull();
+  expect(describeLeftOut({ ...some, leftOutCount: 1 })).toBe(
+    'One source costs more than your limit for one lead and will not be asked. The limit is in Settings.',
+  );
+  expect(describeLeftOut({ ...some, leftOutCount: 2 })).toContain('2 sources cost more');
+});
+
+test('never calls a column free when every source costs more than the limit', () => {
+  const over = { ...option, maximumMicros: 0, leftOutCount: 1 };
+  expect(describeOption(open([name, company], over), over).price).toBe('Over your limit');
+  expect(describeMost(over)).toBe('Over your limit');
+  expect(describeLeftOut(over)).toContain('none will be asked. Raise the limit in Settings');
+  expect(describeMost({ maximumMicros: 0, leftOutCount: 0 })).toBe('Free');
+  expect(describeMost({ maximumMicros: 66_650, leftOutCount: 0 })).toBe('6.7 credits');
 });
 
 test('a column that is there cannot be chosen again and has no price', () => {
