@@ -199,9 +199,6 @@ export function describeMatched({
     : `About ${numbers.format(roundToTwoDigits(matched.count))}, ${share}`;
 }
 
-export const permissionLabel = "We are allowed to use these people's details for ads";
-export const googlePermissionLabel =
-  "These people gave us their details directly, those in Europe agreed to ads, and we accept Google's Customer Match policy";
 const hashedNote =
   'Emails and phones are hashed before they leave Swiftwing. People who asked not to be contacted are never sent.';
 const linkedinNote = 'Names, companies and job titles go to LinkedIn as they are.';
@@ -219,17 +216,9 @@ export function findUnusablePlatforms({
   );
 }
 
-export type AudienceProblem = {
-  field: 'match' | 'permission' | 'googlePermission' | 'platforms';
-  message: string;
-};
+export type AudienceProblem = { field: 'match' | 'platforms'; message: string };
 
-type AudienceChoices = Pick<
-  AudienceInput,
-  'hasGooglePermission' | 'hasPermission' | 'match' | 'platforms'
->;
-
-const permissionMessage = 'Tick this to go on. You need their permission, or another legal reason.';
+type AudienceChoices = Pick<AudienceInput, 'match' | 'platforms'>;
 
 function findMatchProblems(input: AudienceChoices): AudienceProblem[] {
   const { email, name, phone } = input.match;
@@ -244,13 +233,10 @@ function findMatchProblems(input: AudienceChoices): AudienceProblem[] {
 }
 
 export function findAudienceProblems(input: AudienceChoices): AudienceProblem[] {
-  const { platforms, hasPermission, hasGooglePermission } = input;
-  const needsGoogle = platforms.includes('google_ads') && !hasGooglePermission;
-  const found: (AudienceProblem | false)[] = [
-    platforms.length === 0 && { field: 'platforms', message: 'Choose where to send it.' },
+  return [
+    ...(input.platforms.length === 0
+      ? [{ field: 'platforms' as const, message: 'Choose where to send it.' }]
+      : []),
     ...findMatchProblems(input),
-    !hasPermission && { field: 'permission', message: permissionMessage },
-    needsGoogle && { field: 'googlePermission', message: permissionMessage },
   ];
-  return found.filter((problem) => problem !== false);
 }

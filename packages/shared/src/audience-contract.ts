@@ -3,12 +3,15 @@ import { chosenCountriesSchema, companyCountriesSchema } from './company-countri
 import { adPlatformSchema, platformConnectionSchema } from './connection-contract.ts';
 import { creditAmountSchema } from './credits.ts';
 import { leftOutReasons } from './decide-ad-lead.ts';
+import { isBlank } from './lead-values.ts';
+import { longestAgreementAnswer } from './list-contract.ts';
 
 const count = z.number().int().min(0);
 const time = z.iso.datetime();
 
 export const longestAudienceName = 100;
 export const syncPageSize = 50;
+export const mostAnswers = 500;
 
 export const targetStates = [
   'list_deleted',
@@ -78,6 +81,7 @@ export const audienceDetailSchema = audienceSummarySchema.extend({
   withoutEmailCount: count,
   emailColumnId: z.uuid().nullable(),
   hasCompanyCountries: z.boolean(),
+  unconfirmed: z.array(z.object({ platform: adPlatformSchema, leftOut: count, kept: count })),
 });
 export type AudienceDetail = z.output<typeof audienceDetailSchema>;
 
@@ -89,18 +93,32 @@ export const audienceOptionsSchema = z.object({
 });
 export type AudienceOptions = z.output<typeof audienceOptionsSchema>;
 
-function hasNoRepeats(platforms: readonly string[]) {
-  return new Set(platforms).size === platforms.length;
+function hasNoRepeats(texts: readonly string[]) {
+  return new Set(texts).size === texts.length;
 }
 
 const adPlatformsSchema = z.array(adPlatformSchema).max(3).refine(hasNoRepeats);
+
+export function canConfirmAnswer(answer: string) {
+  return !isBlank(answer) && !answer.includes('\0') && answer.length <= longestAgreementAnswer;
+}
+
+const ticksSchema = z.object({
+  answers: z
+    .array(z.string().refine(canConfirmAnswer))
+    .max(mostAnswers)
+    .refine(hasNoRepeats)
+    .default([]),
+  usNotice: z.boolean().default(false),
+  google: z.boolean().default(false),
+});
+export type AudienceTicks = z.output<typeof ticksSchema>;
 
 export const audienceInputSchema = z.object({
   name: z.string().trim().min(1).max(longestAudienceName),
   platforms: adPlatformsSchema.min(1),
   match: matchSchema,
-  hasPermission: z.boolean(),
-  hasGooglePermission: z.boolean(),
+  ticks: ticksSchema.prefault({}),
   companyCountries: chosenCountriesSchema.optional(),
 });
 export type AudienceInput = z.output<typeof audienceInputSchema>;
@@ -113,13 +131,15 @@ export type CreateAudience = z.output<typeof createAudienceSchema>;
 
 export const createdAudienceSchema = z.object({ id: z.uuid() });
 
-export const estimateInputSchema = z.object({
-  listId: z.uuid(),
-  platforms: adPlatformsSchema,
-  match: matchSchema,
-  companyCountries: companyCountriesSchema.optional(),
-  audienceId: z.uuid().optional(),
-});
+export const estimateInputSchema = z
+  .object({
+    listId: z.uuid().nullable(),
+    platforms: adPlatformsSchema,
+    match: matchSchema,
+    companyCountries: companyCountriesSchema.optional(),
+    audienceId: z.uuid().optional(),
+  })
+  .refine(({ audienceId, listId }) => listId !== null || audienceId !== undefined);
 export type EstimateInput = z.output<typeof estimateInputSchema>;
 
 export const nobodyReasons = [
@@ -141,6 +161,30 @@ export const leftOutGroupSchema = z.object({
 });
 export type LeftOutGroup = z.output<typeof leftOutGroupSchema>;
 
+const tickStateSchema = z.object({
+  waiting: count,
+  given: z
+    .object({
+      byName: z.string(),
+      at: time,
+      platforms: z.array(adPlatformSchema),
+      ways: z.array(matchSchema.keyof()),
+    })
+    .nullable(),
+});
+export type TickState = z.output<typeof tickStateSchema>;
+
+export const tickNeedsSchema = z.object({
+  answers: z.array(z.object({ how: z.string(), count, isNew: z.boolean() })).max(mostAnswers),
+  otherAnswers: count,
+  hasUsPeople: z.boolean(),
+  hasGooglePeople: z.boolean(),
+  agreement: tickStateSchema,
+  usNotice: tickStateSchema,
+  google: tickStateSchema,
+});
+export type TickNeeds = z.output<typeof tickNeedsSchema>;
+
 export const estimateSchema = z.object({
   leadCount: count,
   withNameAndCompany: count,
@@ -155,6 +199,7 @@ export const estimateSchema = z.object({
       leftOut: z.array(leftOutGroupSchema),
     }),
   ),
+  needs: tickNeedsSchema,
   findEmails: z
     .object({ leadCount: count, maxCreditsEach: creditAmountSchema, columnId: z.uuid().nullable() })
     .nullable(),

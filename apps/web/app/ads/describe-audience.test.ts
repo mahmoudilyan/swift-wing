@@ -43,6 +43,7 @@ const audience: AudienceDetail = {
   withoutEmailCount: 242,
   emailColumnId: null,
   hasCompanyCountries: true,
+  unconfirmed: [],
 };
 
 test('a bar shows the people matched, or why there is no number', () => {

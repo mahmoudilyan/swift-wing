@@ -6,7 +6,7 @@ import type { AdsWorkspace } from '../../tests/open-ads-api.ts';
 
 const { openWorkspace, query } = await openAdsApi();
 const platforms = ['linkedin', 'meta', 'google_ads'];
-const lists = { own: '', found: '', saved: '' };
+const lists = { own: '', found: '', saved: '', answers: '' };
 let workspace: AdsWorkspace;
 
 beforeAll(async () => {
@@ -14,6 +14,18 @@ beforeAll(async () => {
   const { createList, workspaceId } = workspace;
   lists.own = await createList([]);
   await addOwnPeople(query, { sheetId: lists.own });
+  lists.answers = await createList([], 'Agreed');
+  await addOwnPeople(query, { sheetId: lists.answers });
+  await query(
+    `with keys as (select jsonb_object_agg(field, key::text) as of from sheet_columns
+       where sheet_id = $1 and field is not null)
+     update sheet_rows set values = values || jsonb_build_object(of->>'country', 'Germany',
+       of->>'agreed_to_ads_on', '2026-04-03', of->>'ads_agreement',
+       case when position % 10 = 0 then 'Tick box in our plugin'
+         else rpad('Form of shop ' || position || ' ', 300, 'x') end)
+     from keys where sheet_id = $1`,
+    [lists.answers],
+  );
   lists.found = await addFoundPeople(query, workspaceId);
   lists.saved = await addSavedSearch(query, { workspaceId, foundSheetId: lists.found });
 });
@@ -42,6 +54,19 @@ test.each(['own', 'saved'] as const)(
     expect(counted.platforms.map(({ upTo }) => upTo)).toEqual([50_000, 50_000, 50_000]);
   },
 );
+
+test('counts 50,000 leads with 45,000 different answers within two seconds', async () => {
+  const measured = [await measure(lists.answers)];
+  for (let round = 1; round < 5; round += 1) {
+    measured.push(await measure(lists.answers));
+  }
+
+  expect(Math.min(...measured.map(({ duration }) => duration))).toBeLessThan(2000);
+  const needs = measured[0]?.counted.needs;
+  expect(needs?.answers).toHaveLength(500);
+  expect(needs?.answers[0]).toMatchObject({ how: 'Tick box in our plugin', count: 5000 });
+  expect(needs?.otherAnswers).toBe(45_000 - 499);
+});
 
 test('leaves out everybody Swiftwing found the details of', async () => {
   const { counted } = await measure(lists.found);

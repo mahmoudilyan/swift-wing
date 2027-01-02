@@ -82,6 +82,7 @@ export default function AudienceSettings({ actionData, loaderData }: Route.Compo
   const moments = useMoments(loadedAt);
   const form = useAudienceForm({
     answer: actionData,
+    audienceId: id,
     context: {
       accounts: platforms,
       companyCountries,

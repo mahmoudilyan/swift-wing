@@ -5,7 +5,7 @@ import {
   readAudienceLeads,
   readClock,
   readCompanyCountries,
-  readConfirmed,
+  readGivenTicksOf,
   savePlan,
   saveRemovalPlan,
   startPlan,
@@ -23,6 +23,7 @@ import {
   readPlanMark,
 } from './audience-tools.ts';
 import type { AudienceTools, OpenTarget } from './audience-tools.ts';
+import { countTickNeeds } from './count-tick-needs.ts';
 import { keepSentPeople } from './keep-people.ts';
 import { planMember } from './member-details.ts';
 
@@ -42,12 +43,6 @@ function chooseResendTime({ access }: AudienceTools, { adapter }: OpenTarget) {
   return resendAfterDays === undefined
     ? null
     : new Date(access.now().getTime() - resendAfterDays * dayMs);
-}
-
-async function readConfirmedPeople(tools: AudienceTools, target: TargetRecord) {
-  return (await mayAddPeople(tools, target))
-    ? readConfirmed(tools.database, target)
-    : nobodyConfirmed;
 }
 
 async function chooseMembers(
@@ -108,8 +103,9 @@ export function createPlanAudienceSync(
     const listReadAt = await readClock(database);
     const mark = await readPlanMark(tools, target);
     reportPage();
-    const { people, unconfirmed, leadCount, leftOut } = await chooseMembers(tools, target, {
-      confirmed: await readConfirmedPeople(tools, target),
+    const given = await readGivenTicksOf(database, target);
+    const { going, people, unconfirmed, leadCount, leftOut } = await chooseMembers(tools, target, {
+      confirmed: (await mayAddPeople(tools, target)) ? given : nobodyConfirmed,
       sheetId: target.audience.sheetId,
     });
     await planPeople(tools, target, { ...reference, people });
@@ -123,6 +119,7 @@ export function createPlanAudienceSync(
       leadCount,
       listReadAt,
       leftOut: countAsSent(leftOut, kept),
+      tickNeeds: countTickNeeds({ going, unconfirmed, kept }, target.platform, given),
     });
     return isSaved
       ? { status: 'planned', plan: { mark, madeAt: access.now().toISOString() } }

@@ -128,8 +128,7 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     name: 'New',
     platforms,
     match,
-    hasPermission: true,
-    hasGooglePermission: false,
+    ticks: { answers: ['Tick box'], usNotice: true },
   };
   const purchase = { credits: 1000, amount: 1000, requestId, useSavedMethod: false };
   return [

@@ -125,6 +125,10 @@ test('without a tick nobody is sent, and the groups say why', async () => {
       { country: 'DE', reason: 'not_confirmed', count: 1 },
       { country: 'DE', reason: 'no_agreement', count: 1 },
     ],
+    tick_needs: [
+      { kind: 'agreement', needed: 1, leftOut: 1, kept: 0 },
+      { kind: 'us_notice', needed: 1, leftOut: 1, kept: 0 },
+    ],
   });
   expect(await audience.listSyncs()).toMatchObject([{ status: 'finished', left_out_count: 3 }]);
 
@@ -153,6 +157,7 @@ test('an answer that nobody ticked sends nobody, and the newest tick counts', as
   expect(await audience.readTargetRow()).toMatchObject({
     ...{ lead_count: 3, usable_count: 2 },
     left_out: [{ country: 'DE', reason: 'not_confirmed', count: 1 }],
+    tick_needs: [{ kind: 'agreement', needed: 3, leftOut: 1, kept: 1 }],
   });
 });
 
@@ -176,6 +181,7 @@ test('a phone switched on without a new tick is not sent, and nobody is taken ou
   expect(await audience.readTargetRow()).toMatchObject({
     ...{ lead_count: 4, usable_count: 3 },
     left_out: [{ country: 'US', reason: 'not_confirmed', count: 1 }],
+    tick_needs: [{ kind: 'us_notice', needed: 4, leftOut: 1, kept: 3 }],
   });
 
   await audience.leads.setEmail(1, at('grace-new'));
@@ -229,10 +235,18 @@ test('without the tick for Google nothing is made or sent there', async () => {
       { country: 'US', reason: 'not_confirmed', count: 1 },
       { country: 'DE', reason: 'not_confirmed', count: 1 },
     ],
+    tick_needs: [
+      { kind: 'agreement', needed: 1, leftOut: 0, kept: 0 },
+      { kind: 'us_notice', needed: 1, leftOut: 0, kept: 0 },
+      { kind: 'google_first_party', needed: 2, leftOut: 2, kept: 0 },
+    ],
   });
 
   await audience.tick({ kind: 'google_first_party' });
   await syncAgain(audience);
+  expect(await audience.readTargetRow()).toMatchObject({
+    tick_needs: [{ leftOut: 0 }, { leftOut: 0 }, { needed: 2, leftOut: 0, kept: 0 }],
+  });
   expect(audience.readPeople()).toEqual([hashEmails([at('ada'), at('dated')])]);
 });
 

@@ -296,18 +296,8 @@ export async function openTenants() {
       name: `${name} audience`,
       platforms: ['linkedin'],
       match: { name: true, email: true, phone: false },
-      hasPermission: true,
-      hasGooglePermission: false,
+      ticks: { answers: [`${name} tick box`], usNotice: true },
     });
-    await database.$client.query(
-      `insert into audience_permissions (workspace_id, audience_id, audience_name, kind, wording,
-         answers, platforms, matched_by, given_by, given_by_name)
-       select workspace_id, id, name, kind::audience_permission_kind, 'Example', answers, '{linkedin}',
-         '{name,email}', created_by, created_by_name
-       from audiences, (values ('agreement', array[$2]), ('us_notice', '{}'::text[])) as ticks(kind, answers)
-       where id = $1`,
-      [audienceId, `${name} tick box`],
-    );
     const step = waitADay();
     const definition = describeWorkflow({ type: 'by_hand', sheetId: listId }, [step]);
     const workflowId = randomUUID();

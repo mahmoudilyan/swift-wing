@@ -24,9 +24,11 @@ const changeNames = [
   'in_use',
   'linkedin_ends_soon',
   'list_deleted',
+  'many_answers',
   'meta_disconnected',
   'meta_signed_out',
   'no_answer',
+  'not_confirmed',
   'paused',
   'people_to_take_out',
   'platform_in_use',
@@ -34,6 +36,7 @@ const changeNames = [
   'sample_data',
   'sending',
   'terms_not_accepted',
+  'workflow_fills',
 ] as const;
 
 export const adsScenarioSchema = z.object({
@@ -59,13 +62,17 @@ type ExampleAudience = {
   targets: Partial<Record<AdPlatform, Target>>;
 };
 
-const fields = ['name', 'company', 'work_email', 'country'] as const;
+const fields = [
+  'name',
+  'company',
+  'work_email',
+  'country',
+  'agreed_to_ads_on',
+  'ads_agreement',
+] as const;
 const person = { userId: 'user_example', userName: 'Ines Falk' };
 const forgetAnswer = 'delete from company_countries where workspace_id = $1';
-const ticks = [
-  { kind: 'agreement', answers: ['Tick box on our website'] },
-  { kind: 'us_notice', answers: [] },
-] as const;
+const ticks = { answers: ['Tick box on our website'], usNotice: true, google: true };
 const byEmail = { name: false, email: true, phone: false };
 const byEmailAndName = { name: true, email: true, phone: false };
 const minute = 60_000;
@@ -77,6 +84,24 @@ const lists = [
   { name: 'Freight buyers', leadCount: 400, withEmail: 158 },
   { name: 'Food producers, DACH', leadCount: 2100, withEmail: 0 },
 ];
+
+const fairList = { name: 'Fair visitors', leadCount: 400, withEmail: 400 };
+const fairAnswers = [
+  'Tick box in our plugin',
+  'Form on our website, https://shop.example/terms',
+  'Signed paper at the fair in Berlin',
+  'x'.repeat(300),
+  'نموذج على موقعنا',
+  'Webinar sign-up',
+  'Phone call, written down by us',
+  'Tick box in our shop',
+];
+
+function readAgreement(name: string, index: number) {
+  const isGerman = name === fairList.name && index % 2 === 0;
+  const answer = fairAnswers[Math.floor(Math.sqrt(index / 2)) % fairAnswers.length] ?? '';
+  return isGerman ? ['Germany', '2026-04-03', answer] : ['United States', '', ''];
+}
 
 const exampleAudiences: ExampleAudience[] = [
   {
@@ -150,6 +175,7 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
   list_deleted: [
     `update sheets set deleted_at = now() where workspace_id = $1 and name = 'Freight buyers'`,
   ],
+  many_answers: [],
   meta_signed_out: [
     signedOutTwoDaysAgo,
     `update audience_targets set last_synced_at = now() - interval '2 days'
@@ -158,6 +184,12 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
   meta_disconnected: [
     `update connections set status = 'closed', closed_at = now() - interval '2 days',
       access_token = null, refresh_token = null where workspace_id = $1 and platform = 'meta'`,
+  ],
+  not_confirmed: [
+    'delete from audience_permissions where workspace_id = $1',
+    `update audience_targets set list_read_at = clock_timestamp(), tick_needs = jsonb_build_array(
+      jsonb_build_object('kind', 'us_notice', 'needed', lead_count, 'leftOut', lead_count, 'kept', 0))
+      where workspace_id = $1`,
   ],
   paused: [`update audiences set paused_at = now() where workspace_id = $1`],
   people_to_take_out: [
@@ -177,6 +209,13 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
       where workspace_id = $1 and platform = 'meta'`,
   ],
   sample_data: [],
+  workflow_fills: [
+    `insert into audience_additions (audience_id, row_id, workflow_id)
+      select audiences.id, sheet_rows.id, audiences.id from audiences, sheet_rows
+        join sheets on sheets.id = sheet_id
+      where audiences.workspace_id = $1 and sheets.workspace_id = $1 and position <= 3
+        and audiences.name = 'Freight buyers' and sheets.name = 'Verified emails, every list'`,
+  ],
   sending: [
     `update audience_targets set requested_revision = requested_revision + 1
       where workspace_id = $1 and platform = 'linkedin'`,
@@ -187,6 +226,11 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
 };
 
 type AdsScenarioOptions = { access: ConnectionAccess; database: Database };
+
+function chooseLists({ changes, hasLists }: AdsScenario) {
+  const wanted = changes.includes('many_answers') ? [...lists, fairList] : lists;
+  return hasLists ? wanted : [];
+}
 
 function listStatements({ changes, companyCountries }: AdsScenario) {
   return [
@@ -225,7 +269,12 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       targets: fields.map((field) => ({ kind: 'field', field })),
       rows: Array.from({ length: leadCount }, (_, index) => {
         const email = index < withEmail ? `lead${index}@company${index}.example` : '';
-        const cells = [`Ada Lovelace ${index}`, `Company ${index}`, email, 'United States'];
+        const cells = [
+          `Ada Lovelace ${index}`,
+          `Company ${index}`,
+          email,
+          ...readAgreement(name, index),
+        ];
         return { lineNumber: index + 2, cells, original: cells, summary: '' };
       }),
       rejections: [],
@@ -287,8 +336,7 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       name,
       platforms,
       match,
-      hasPermission: true,
-      hasGooglePermission: true,
+      ticks,
       dailyMinute: 1000,
       nextCheckAt: new Date(Date.now() + day),
       at: new Date(),
@@ -296,18 +344,6 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
     });
     if (created.status !== 'created') {
       throw new Error(created.status);
-    }
-    for (const { kind, answers } of ticks) {
-      await query(
-        `insert into audience_permissions (workspace_id, audience_id, audience_name, kind, wording,
-           answers, platforms, matched_by, given_by, given_by_name)
-         values ($1, $2, $3, $4, 'Example', $5, $6, $7, $8, $9)`,
-        [
-          ...[workspaceId, created.audienceId, name, kind, answers, platforms],
-          Object.entries(match).flatMap(([way, isUsed]) => (isUsed ? [way] : [])),
-          ...[person.userId, person.userName],
-        ],
-      );
     }
     await query('update audiences set created_at = $2 where id = $1', [
       created.audienceId,
@@ -329,7 +365,7 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
   }
 
   async function prepare(organizationId: string, scenario: AdsScenario) {
-    const { accounts, changes, companyCountries, hasAudiences, hasLists } = scenario;
+    const { accounts, changes, companyCountries, hasAudiences } = scenario;
     await removeWorkspace(organizationId);
     const workspaceId = await ensureWorkspace(database, {
       clerkOrganizationId: organizationId,
@@ -337,7 +373,7 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
     });
     await saveAnswer(workspaceId, companyCountries.length === 0 ? ['US'] : companyCountries);
     const listIds: Record<string, string> = {};
-    for (const list of hasLists ? lists : []) {
+    for (const list of chooseLists(scenario)) {
       listIds[list.name] = await makeList(workspaceId, list);
     }
     for (const platform of accounts) {

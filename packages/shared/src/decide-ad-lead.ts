@@ -164,8 +164,8 @@ export function decideAdLead({
   if (!hasOwn && details.some((detail) => used[detail] && isOnlyFound(lead[detail]))) {
     return { reason: 'found_details' };
   }
-  if (!isConfirmed(confirmed, level, lead)) {
-    return { reason: 'not_confirmed' };
+  if (!hasOwn) {
+    return { reason: 'no_details' };
   }
-  return hasOwn ? { ways } : { reason: 'no_details' };
+  return isConfirmed(confirmed, level, lead) ? { ways } : { reason: 'not_confirmed' };
 }

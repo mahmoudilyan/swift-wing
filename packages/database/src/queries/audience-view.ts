@@ -3,6 +3,7 @@ import type { AdPlatform, AudienceMatch, Platform, TargetState } from '@swift-wi
 import { and, count, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
+  audienceAdditions,
   audienceMembers,
   audiences,
   audienceSyncs,
@@ -14,6 +15,8 @@ import {
 import { isKeptTarget } from './audience-targets.ts';
 import type { SyncFailure } from './audience-targets.ts';
 import { readAudienceLeads } from './audience-leads.ts';
+import { listNewestTicks, listUnconfirmed, readMatch } from './audience-ticks.ts';
+import type { UnconfirmedPlatform } from './audience-ticks.ts';
 import { readDataSource } from './data-source.ts';
 import { byName } from './by-name.ts';
 import { isLiveConnection } from './live-connection.ts';
@@ -21,6 +24,7 @@ import { readCompanyCountries } from './company-countries.ts';
 import { listColumns } from './list-columns.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
+type PageReader = Pick<Database, 'select' | 'selectDistinct' | 'selectDistinctOn'>;
 type AudienceRequest = {
   workspaceId: string;
   platformsSetUp: readonly Platform[];
@@ -227,6 +231,17 @@ function selectAudiences(
     .orderBy(desc(audiences.createdAt), desc(audiences.id));
 }
 
+function listLiveTargets(
+  targets: readonly StoredTarget[],
+  { deletedAt, id }: typeof audiences.$inferSelect,
+) {
+  return targets
+    .filter(
+      ({ audienceId, removedAt }) => audienceId === id && removedAt === null && deletedAt === null,
+    )
+    .toSorted((left, right) => adOrder.indexOf(left.platform) - adOrder.indexOf(right.platform));
+}
+
 type StoredAudience = Awaited<ReturnType<typeof selectAudiences>>[number];
 
 async function readAudiences(database: Reader, request: AudienceRequest & { audienceId?: string }) {
@@ -267,7 +282,11 @@ async function readAudiences(database: Reader, request: AudienceRequest & { audi
   }
 
   return stored
-    .map((record) => ({ record, shown: show(record) }))
+    .map((record) => ({
+      record,
+      shown: show(record),
+      live: listLiveTargets(targets, record.audience),
+    }))
     .filter(({ record, shown }) => record.audience.deletedAt === null || shown.targets.length > 0);
 }
 
@@ -335,10 +354,20 @@ export type AudiencePage = ShownAudience & {
   withoutEmailCount: number;
   emailColumnId: string | null;
   hasCompanyCountries: boolean;
+  unconfirmed: UnconfirmedPlatform[];
 };
 
+async function hasAdditions(database: Reader, audienceId: string) {
+  const found = await database
+    .select({ rowId: audienceAdditions.rowId })
+    .from(audienceAdditions)
+    .where(eq(audienceAdditions.audienceId, audienceId))
+    .limit(1);
+  return found.length > 0;
+}
+
 export async function findAudience(
-  database: Reader,
+  database: PageReader,
   request: AudienceRequest & { audienceId: string },
 ): Promise<AudiencePage | undefined> {
   const { workspaceId, audienceId } = request;
@@ -349,18 +378,17 @@ export async function findAudience(
   const { audience } = found.record;
   const { sheetId } = audience;
   const hasList = found.shown.list?.isDeleted === false;
-  const [withoutEmailCount, emailColumnId, companyCountries] = await Promise.all([
+  const match = readMatch(audience);
+  const [withoutEmailCount, emailColumnId, companyCountries, newest, canFill] = await Promise.all([
     hasList ? countWithoutEmail(database, { workspaceId, audienceId, sheetId }) : 0,
     findEmailColumn(database, hasList ? sheetId : null),
     readCompanyCountries(database, workspaceId),
+    listNewestTicks(database, { workspaceId, audienceId }),
+    hasList || hasAdditions(database, audienceId),
   ]);
   return {
     ...found.shown,
-    match: {
-      name: audience.matchesName,
-      email: audience.matchesEmail,
-      phone: audience.matchesPhone,
-    },
+    match,
     isPaused: audience.pausedAt !== null,
     isDeleted: audience.deletedAt !== null,
     dailyMinute: audience.dailyMinute,
@@ -369,6 +397,7 @@ export async function findAudience(
     withoutEmailCount,
     emailColumnId,
     hasCompanyCountries: companyCountries !== null,
+    unconfirmed: canFill ? listUnconfirmed({ newest, match }, found.live) : [],
   };
 }
 

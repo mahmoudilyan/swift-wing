@@ -1,5 +1,5 @@
 import { isAdPlatform, platformLabels } from '@swift-wing/shared';
-import type { LeftOutGroup, Platform } from '@swift-wing/shared';
+import type { LeftOutGroup, Platform, TickNeed } from '@swift-wing/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
@@ -239,12 +239,13 @@ export type FinishedPlan = {
   planId: string;
   leadCount: number;
   leftOut: LeftOutGroup[];
+  tickNeeds: TickNeed[];
   listReadAt: Date;
 };
 
 export function savePlan(
   database: Database,
-  { leadCount, leftOut, listReadAt, ...reference }: SyncReference & FinishedPlan,
+  { leadCount, leftOut, listReadAt, tickNeeds, ...reference }: SyncReference & FinishedPlan,
 ): Promise<boolean> {
   const { targetId, syncId, planId } = reference;
   return whileRunning(database, reference, async (transaction) => {
@@ -254,6 +255,7 @@ export function savePlan(
       leadCount,
       usableCount: Math.min(usable, leadCount),
       leftOut,
+      tickNeeds,
       listReadAt,
       changeSeenAt: null,
     });

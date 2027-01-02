@@ -74,6 +74,8 @@ export {
   startMaking,
 } from './queries/audience-syncs.ts';
 export type { FinishedPlan, SyncStart, TargetRecord } from './queries/audience-syncs.ts';
+export { listNewestTicks, readGivenTicksOf } from './queries/audience-ticks.ts';
+export type { NewestTick, UnconfirmedPlatform } from './queries/audience-ticks.ts';
 export type { SyncFailure, SyncKind } from './queries/audience-targets.ts';
 export {
   findAudience,

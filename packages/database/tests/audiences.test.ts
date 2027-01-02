@@ -66,8 +66,7 @@ function describeAudience(
     name: 'Freight buyers',
     platforms: ['linkedin'],
     match: { name: true, email: true, phone: false },
-    hasPermission: true,
-    hasGooglePermission: false,
+    ticks: { answers: ['Tick box'], usNotice: true, google: false },
     companyCountries: ['US'],
     dailyMinute: 1060,
     nextCheckAt: at,
@@ -95,7 +94,7 @@ test('makes one audience for the same request sent ten times at once', async () 
   const list = await createList();
   const request = describeAudience(list, {
     platforms: ['linkedin', 'google_ads'],
-    hasGooglePermission: true,
+    ticks: { answers: ['Tick box'], usNotice: true, google: true },
   });
   const created = await Promise.all(
     Array.from({ length: 10 }, () => createAudience(database, request)),
@@ -112,14 +111,9 @@ test('makes one audience for the same request sent ten times at once', async () 
     .select()
     .from(audiencePermissions)
     .where(eq(audiencePermissions.audienceId, audienceId));
-  expect(permissions.map(({ kind }) => kind).toSorted()).toEqual(['ads_use', 'google_first_party']);
-  const permission = permissions.find(({ kind }) => kind === 'ads_use');
-  expect(permission).toMatchObject({
-    platforms: ['linkedin', 'google_ads'],
-    matchedBy: ['name', 'email'],
-    givenByName: 'Ines Falk',
-  });
-  expect(permission?.wording).toContain('We are allowed to use these people');
+  expect(permissions.map(({ kind }) => kind).toSorted()).toEqual([
+    ...['agreement', 'google_first_party', 'us_notice'],
+  ]);
 });
 
 test('stores nothing when a platform is not connected, the name is taken or the list is not there', async () => {
@@ -256,7 +250,6 @@ test('changing the platforms removes one target and makes another', async () => 
   const { audienceId, targetId } = await make(list);
   const change = {
     ...describeAudience(list, { name: 'Buyers', platforms: ['google_ads'] }),
-    hasGooglePermission: true,
     audienceId,
     at,
   };
@@ -284,10 +277,9 @@ test('changing the platforms removes one target and makes another', async () => 
 async function makeStuck(list: { workspaceId: string; sheetId: string }) {
   const { audienceId, targetId } = await make(list, {
     platforms: ['linkedin', 'google_ads'],
-    hasGooglePermission: true,
   });
   const change = {
-    ...describeAudience(list, { platforms: ['google_ads'], hasGooglePermission: true }),
+    ...describeAudience(list, { platforms: ['google_ads'] }),
     audienceId,
     at,
   };

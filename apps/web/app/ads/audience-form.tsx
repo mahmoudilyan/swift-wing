@@ -3,16 +3,12 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Form, useNavigation } from 'react-router';
 import type { Moments } from '../describe-time.ts';
-import {
-  CountriesPart,
-  MatchFields,
-  PermissionFields,
-  PlatformFields,
-} from './audience-fields.tsx';
+import { CountriesPart, MatchFields, PlatformFields } from './audience-fields.tsx';
 import classes from './audience-form.module.css';
 import { describeWait } from './describe-estimate.ts';
 import { EstimatePanel } from './estimate-panel.tsx';
 import { FormNote } from './form-part.tsx';
+import { PermissionPart } from './permission-part.tsx';
 import type { AudienceForm } from './use-audience-form.ts';
 
 function useInvalidFocus(focusKey: string | null) {
@@ -79,7 +75,7 @@ export function AudienceFormPage({
           <PlatformFields form={form} moments={moments} returnTo={returnTo} />
           <MatchFields form={form} />
           <CountriesPart form={form} />
-          <PermissionFields form={form} />
+          <PermissionPart form={form} moments={moments} />
         </div>
         <div className={classes['right']}>
           <EstimatePanel form={form} />

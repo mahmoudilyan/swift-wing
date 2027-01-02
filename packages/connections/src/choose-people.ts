@@ -5,6 +5,7 @@ import type {
   AdLead,
   AdLevel,
   AdPlatform,
+  AskedPerson,
   AudienceMatch,
   Confirmed,
   LeftOutGroup,
@@ -27,7 +28,8 @@ export type AudienceRequest = {
   rules?: readonly AdCountryRule[];
 };
 
-export type UnconfirmedPerson = {
+export type GoingPerson = AskedPerson & { person: number };
+export type UnconfirmedPerson = GoingPerson & {
   waiting: readonly MatchDetails[];
   hasAgreed: boolean;
   country: string | null;
@@ -36,6 +38,7 @@ export type UnconfirmedPerson = {
 
 export type ChosenPeople = {
   people: MatchDetails[];
+  going: GoingPerson[];
   unconfirmed: UnconfirmedPerson[];
   leadCount: number;
   leftOut: LeftOutGroup[];
@@ -172,6 +175,18 @@ function listDetails(answers: readonly Answer[]) {
   return answers.flatMap((answer) => ('details' in answer ? [answer.details] : []));
 }
 
+function listAnswers(
+  candidates: readonly Candidate[],
+  decisions: readonly Answer[],
+  level: AdLevel,
+): string[] {
+  const answers = candidates.flatMap(({ lead }, index) => {
+    const decision = decisions[index];
+    return decision !== undefined && 'details' in decision ? (lead.agreement?.how ?? []) : [];
+  });
+  return level === 'agreement' ? [...new Set(answers)] : [];
+}
+
 function decidePerson(
   leads: readonly KnownLead[],
   request: AudienceRequest,
@@ -184,13 +199,16 @@ function decidePerson(
   const reasons = answers.flatMap((answer) => ('reason' in answer ? [answer.reason] : []));
   const isWaiting = reasons.length === leads.length && reasons.includes('not_confirmed');
   const assumed = { ...request, confirmed: 'assumed' as const };
+  const possible = isWaiting
+    ? candidates.map((candidate) => decide(candidate, assumed, tools))
+    : answers;
   return {
     country,
+    level,
     reasons,
+    answers: listAnswers(candidates, possible, level),
     details: listDetails(answers)[0],
-    waiting: isWaiting
-      ? listDetails(candidates.map((candidate) => decide(candidate, assumed, tools)))
-      : [],
+    waiting: isWaiting ? listDetails(possible) : [],
     hasAgreed: candidates.some(({ lead }) => hasAgreed(lead)),
   };
 }
@@ -211,25 +229,27 @@ function choose(
   const tools = { blocked, findLevel, hash };
   const groups = createGroups();
   const chosen = new Map<string, MatchDetails>();
+  const going: GoingPerson[] = [];
   const unconfirmed: UnconfirmedPerson[] = [];
   for (const lead of optedOut) {
     groups.add(findLevel([lead]).country, 'do_not_contact');
   }
-  for (const leads of people) {
-    const { details, ...person } = decidePerson(leads, request, tools);
-    const { country, reasons } = person;
+  for (const [person, leads] of people.entries()) {
+    const { details, ...decided } = decidePerson(leads, request, tools);
+    const { answers, country, level, reasons, waiting } = decided;
     const key = details && readMemberKey(details);
     if (details === undefined || key === undefined) {
       reasons.forEach((reason) => {
         groups.add(country, reason);
       });
-      unconfirmed.push(...(person.waiting.length === 0 ? [] : [person]));
+      unconfirmed.push(...(waiting.length === 0 ? [] : [{ ...decided, person }]));
     } else {
       groups.add(country, 'same_person', leads.length - Number(!chosen.has(key)));
       chosen.set(key, chosen.get(key) ?? details);
+      going.push({ person, level, answers });
     }
   }
-  return { people: [...chosen.values()], unconfirmed, leadCount, leftOut: groups.list() };
+  return { people: [...chosen.values()], going, unconfirmed, leadCount, leftOut: groups.list() };
 }
 
 export function createPeopleChooser(

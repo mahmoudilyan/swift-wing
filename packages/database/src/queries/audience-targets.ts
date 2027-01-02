@@ -44,6 +44,7 @@ const startedOver = {
   leadCount: 0,
   usableCount: 0,
   leftOut: [],
+  tickNeeds: [],
   matchedCount: null,
   isMatchedExact: null,
   waitingSince: null,

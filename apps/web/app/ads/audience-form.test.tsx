@@ -1,5 +1,5 @@
-import { permissionLabel } from '@swift-wing/shared';
-import type { Estimate } from '@swift-wing/shared';
+import { describeTick } from '@swift-wing/shared';
+import type { Estimate, TickNeeds } from '@swift-wing/shared';
 import { SwiftwingProvider } from '@swift-wing/ui';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createRoutesStub } from 'react-router';
@@ -11,12 +11,24 @@ import { readSentAudience } from './read-sent-audience.server.ts';
 import { useAudienceForm } from './use-audience-form.ts';
 
 const listId = '0193b4c0-0000-7000-8000-000000000001';
+const nobody = { waiting: 0, given: null };
+const needs: TickNeeds = {
+  answers: ['Tick box', 'On paper', 'By phone', 'At a fair', 'Webinar', 'Form ', 'form'].map(
+    (how, index) => ({ how, count: 20 - index, isNew: false }),
+  ),
+  ...{ otherAnswers: 0, hasUsPeople: true, hasGooglePeople: false },
+  ...{ agreement: { waiting: 90, given: null }, usNotice: { waiting: 3, given: null } },
+  google: nobody,
+};
+const agreementWords = describeTick('agreement', ['linkedin']);
+const noticeWords = describeTick('us_notice', ['linkedin']);
 const estimate: Estimate = {
   leadCount: 400,
   withNameAndCompany: 400,
   withEmail: 400,
   withPhone: 0,
   platforms: [],
+  needs,
   findEmails: null,
 };
 
@@ -106,7 +118,6 @@ test.each([
   const { field, save, sent, type } = openForm();
   type('united states');
   fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
-  fireEvent.click(screen.getByRole('checkbox', { name: permissionLabel }));
   type('Germ');
   if (isLeft) {
     fireEvent.blur(field);
@@ -128,4 +139,47 @@ test.each([
     expect(sent).toHaveBeenCalledTimes(1);
   });
   expect(sent).toHaveBeenCalledWith(expect.objectContaining({ companyCountries: ['US'] }));
+});
+
+function openAnswered() {
+  const opened = openForm();
+  opened.type('united states');
+  fireEvent.keyDown(opened.field, { key: 'Enter', code: 'Enter' });
+  return opened;
+}
+
+test('both ticks are shown once the leads are counted, and are sent with every answer', async () => {
+  const { save, sent } = openAnswered();
+  const agreement = await screen.findByRole('checkbox', { name: agreementWords });
+  const answers = screen.getByRole('region', { name: 'How they agreed' });
+  expect(answers.querySelectorAll('li')).toHaveLength(5);
+  expect(answers.textContent).toContain('Tick box, 20 people');
+  const more = screen.getByRole('button', { name: 'and 2 more' });
+  expect(more.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(more);
+  expect(answers.querySelectorAll('li')).toHaveLength(7);
+  expect(screen.getByRole('button', { name: 'Show fewer' })).toBe(more);
+
+  await screen.findByText('90 people are left out until you tick this.');
+  fireEvent.click(agreement);
+  fireEvent.click(screen.getByRole('checkbox', { name: noticeWords }));
+  expect(screen.queryByText(/are left out until/)).toBeNull();
+  save();
+
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+  const ticks = { answers: needs.answers.map(({ how }) => how), usNotice: true, google: false };
+  expect(sent).toHaveBeenCalledWith(expect.objectContaining({ ticks }));
+});
+
+test('an audience is saved without a tick too', async () => {
+  const { save, sent } = openAnswered();
+  await screen.findByRole('checkbox', { name: agreementWords });
+  save();
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+  const ticks = { answers: [], usNotice: false, google: false };
+  expect(sent).toHaveBeenCalledWith(expect.objectContaining({ ticks }));
 });

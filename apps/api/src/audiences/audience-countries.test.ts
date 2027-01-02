@@ -22,7 +22,7 @@ async function openAds(companyCountries: readonly string[] = []) {
   const listId = await workspace.createList(buyers);
   const input = (change: Record<string, unknown> = {}) => ({
     ...{ requestId: randomUUID(), listId, name: `Buyers ${randomUUID()}`, match },
-    ...{ platforms: ['linkedin'], hasPermission: true, hasGooglePermission: false },
+    ...{ platforms: ['linkedin'], ticks: { usNotice: true } },
     ...change,
   });
   return { ...workspace, input, listId };

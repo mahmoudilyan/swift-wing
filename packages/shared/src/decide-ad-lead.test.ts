@@ -169,18 +169,29 @@ describe('why a lead is left out', () => {
       ['closed', { level: 'closed', lead: silent }],
       ['no_agreement', { lead: { ...silent, email: found, phone: missing } }],
       ['found_details', { lead: { ...agreed, email: found, phone: missing } }],
-      ['not_confirmed', { lead: { ...agreed, email: missing, phone: missing } }],
+      ['not_confirmed', { lead: agreed }],
+      ['no_details', { lead: { ...agreed, email: missing, phone: missing } }],
     ];
     const reasons = steps.map(([, request]) => decide({ ...request, confirmed: nobodyConfirmed }));
     expect(reasons).toEqual(steps.map(([reason]) => ({ reason })));
     expect(decide({ lead: { ...agreed, email: missing, phone: missing } })).toEqual({
       reason: 'no_details',
     });
-    expect(leftOutReasons).toEqual([
-      ...steps.map(([reason]) => reason),
-      'no_details',
-      'same_person',
-    ]);
+    expect(leftOutReasons).toEqual([...steps.map(([reason]) => reason), 'same_person']);
+  });
+
+  test('a lead without anything to send needs no confirmation, because it would not help', () => {
+    for (const level of ['opt_out', 'agreement'] as const) {
+      const request = { level, confirmed: nobodyConfirmed };
+      for (const detail of [missing, blocked]) {
+        expect(decide({ ...request, lead: { ...agreed, email: detail, phone: detail } })).toEqual({
+          reason: 'no_details',
+        });
+      }
+      expect(decide({ ...request, lead: { ...agreed, phone: missing } })).toEqual({
+        reason: 'not_confirmed',
+      });
+    }
   });
 
   test.each([

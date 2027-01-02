@@ -20,7 +20,7 @@ type Problem = Extract<ChangedAudience, { status: 'refused' }>['problem'];
 
 export const noAudience = 'This audience does not exist.';
 
-function requirePermission(input: AudienceInput) {
+function requireChoices(input: AudienceInput) {
   const [problem] = findAudienceProblems(input);
   if (problem !== undefined) {
     throw new HttpError(422, problem.message, { field: problem.field });
@@ -62,7 +62,7 @@ export async function addAudience(
   { isAdmin, workspaceId, userId }: Owner,
   { listId: sheetId, ...input }: CreateAudience,
 ): Promise<{ id: string; isNew: boolean }> {
-  requirePermission(input);
+  requireChoices(input);
   const at = access.now();
   const created = await createAudience(database, {
     ...input,
@@ -90,7 +90,7 @@ export async function saveAudience(
   { isAdmin, workspaceId, userId }: Owner,
   { audienceId, ...input }: AudienceInput & { audienceId: string },
 ): Promise<void> {
-  requirePermission(input);
+  requireChoices(input);
   const changed = await changeAudience(database, {
     ...input,
     workspaceId,

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { findWcagViolations } from '../wcag-violations.ts';
 import { expect, findRow, phone, test, wide } from './open-ads.ts';
 
-const permission = "We are allowed to use these people's details for ads";
+const notice = /^Our privacy notice says that we share contact details/;
 
 test('every audience shows what each platform matched', async ({ page, openScenario }) => {
   await page.setViewportSize(wide);
@@ -70,12 +70,12 @@ test('an audience is made after its estimate and its checks', async ({ page, ope
   await page.getByRole('checkbox', { name: 'Meta' }).press('Space');
   await page.getByRole('checkbox', { name: 'Google Ads' }).press('Space');
   await expect(page.getByText('Nobody, there are no emails')).toHaveCount(0);
-  await page.getByRole('checkbox', { name: permission }).press('Space');
-  await expect(page.getByRole('checkbox', { name: permission })).toBeChecked();
+  await page.getByRole('checkbox', { name: notice }).press('Space');
+  await expect(page.getByRole('checkbox', { name: notice })).toBeChecked();
   await page.getByRole('checkbox', { name: 'Meta' }).press('Space');
-  await expect(page.getByRole('checkbox', { name: permission })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: notice })).not.toBeChecked();
   await page.getByRole('checkbox', { name: 'Meta' }).press('Space');
-  await page.getByRole('checkbox', { name: permission }).press('Space');
+  await page.getByRole('checkbox', { name: notice }).press('Space');
 
   await name.fill('freight BUYERS');
   await page.getByRole('button', { name: 'Create audience' }).click();
@@ -168,7 +168,7 @@ test('a phone keeps every action of an audience', async ({ page, openScenario })
   await expect(page.getByRole('button', { name: 'Syncing' })).toBeVisible();
 });
 
-test('settings are saved after new permission, and say what is deleted', async ({
+test('settings show who confirmed, and ask again only for something new', async ({
   page,
   openScenario,
 }) => {
@@ -178,17 +178,22 @@ test('settings are saved after new permission, and say what is deleted', async (
   await page.goto(address);
   await page.getByRole('link', { name: 'Change settings' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Audience settings' })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: permission })).toBeChecked();
+  await expect(page.getByText(/^Confirmed by Ines Falk, /)).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: notice })).toHaveCount(0);
 
   await page.getByRole('checkbox', { name: 'Meta' }).press('Space');
   await expect(page.getByText("Meta's audience is deleted when you save.")).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: permission })).toBeChecked();
   await page.getByRole('checkbox', { name: 'Phone' }).press('Space');
-  await expect(page.getByRole('checkbox', { name: permission })).not.toBeChecked();
   await expect(page.getByText("LinkedIn can't match by phone.")).toBeVisible();
-  await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('checkbox', { name: permission })).toBeFocused();
-  await page.getByRole('checkbox', { name: permission }).press('Space');
+  await expect(page.getByText(/^Confirmed by Ines Falk, /)).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Meta' }).press('Space');
+  await expect(page.getByText('Confirm again. New: phone.')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: notice })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: notice })).toHaveAccessibleDescription(
+    '158 people are left out until you tick this. Anybody who was sent before stays as they are.',
+  );
+  await page.getByRole('checkbox', { name: notice }).press('Space');
+  await page.getByRole('checkbox', { name: 'Meta' }).press('Space');
   await page.getByRole('textbox', { name: 'Audience name' }).fill('Freight buyers, EMEA');
   await page.getByRole('button', { name: 'Save changes' }).click();
 
@@ -261,7 +266,7 @@ test('an audience is deleted after saying what stops', async ({ page, openScenar
   await expect(page.getByText('4 on 3 platforms')).toBeVisible();
 });
 
-test('an audience that is being deleted is not loaded again once its leads are counted', async ({
+test('an audience that is being deleted is not loaded again when its count comes back', async ({
   page,
   openScenario,
 }) => {
@@ -282,7 +287,7 @@ test('an audience that is being deleted is not loaded again once its leads are c
     }
     const response = await route.fetch({ maxRedirects: 0 });
     count(undefined);
-    await expect(page.getByText(/^(?:About|Up to) \d+ people$/)).toBeAttached();
+    await expect(page.getByText('We could not count these leads. Try again.')).toBeAttached();
     await route.fulfill({ response });
   });
   await page.goto(address);
@@ -370,13 +375,13 @@ test('a platform that kept its audience is unticked and can be asked again', asy
   await expect(page.getByRole('checkbox', { name: 'Meta' })).not.toBeChecked();
 
   await page.goto(address);
-  const notice = page.getByText(
+  const inUse = page.getByText(
     'Meta is using this in an ad. Stop the ad there, then delete it again.',
   );
-  await expect(notice).toBeVisible();
+  await expect(inUse).toBeVisible();
   expect(await findWcagViolations(page)).toEqual([]);
   await page.getByRole('button', { name: 'Delete again' }).click();
-  await expect(notice).toHaveCount(0);
+  await expect(inUse).toHaveCount(0);
   await expect(page).toHaveURL(address);
   await expect(page.getByRole('button', { name: 'Sync now' })).toBeVisible();
 });

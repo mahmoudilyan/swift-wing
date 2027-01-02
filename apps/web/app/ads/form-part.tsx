@@ -27,11 +27,17 @@ export function FormRows({ children }: { children: ReactNode }) {
   return <div className={classes['rows']}>{children}</div>;
 }
 
-export function FormPart({ children, title }: { children: ReactNode; title?: string }) {
+type FormPartProps = {
+  children: ReactNode;
+  id?: string;
+  title?: string;
+};
+
+export function FormPart({ children, id, title }: FormPartProps) {
   return title === undefined ? (
     <div className={classes['root']}>{children}</div>
   ) : (
-    <fieldset className={classes['root']}>
+    <fieldset id={id} tabIndex={id === undefined ? undefined : -1} className={classes['root']}>
       <legend className={classes['title']}>{title}</legend>
       {children}
     </fieldset>

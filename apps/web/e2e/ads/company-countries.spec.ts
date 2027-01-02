@@ -4,7 +4,8 @@ import { findWcagViolations } from '../wcag-violations.ts';
 import { expect, phone, test, wide } from './open-ads.ts';
 
 const question = 'Where does your company work?';
-const permission = "We are allowed to use these people's details for ads";
+const notice = /^Our privacy notice says that we share contact details/;
+const counting = 'What you have to confirm shows here once the leads are counted.';
 const wholePage = 1800;
 const longest = [
   'South Georgia and the South Sandwich Islands',
@@ -38,7 +39,8 @@ test('the first audience asks where the company works, and the next one does not
   await expect(findCountries(page)).toHaveAccessibleDescription(
     'Every country where it is registered, has an office, or has people working on these ads',
   );
-  await page.getByRole('checkbox', { name: permission }).press('Space');
+  await expect(page.getByText(counting)).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: notice })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Create audience' }).press('Enter');
   await expect(findCountries(page)).toBeFocused();
@@ -54,6 +56,8 @@ test('the first audience asks where the company works, and the next one does not
   await expect(page.getByRole('button', { name: 'Remove Saudi Arabia' })).toHaveCount(0);
   await chooseCountry(page, 'united states');
   await expect(page.getByRole('heading', { name: 'Up to 400 people' })).toBeVisible();
+
+  await page.getByRole('checkbox', { name: notice }).press('Space');
 
   await findCountries(page).pressSequentially('Germ');
   await page.getByRole('button', { name: 'Create audience' }).click();
@@ -89,7 +93,6 @@ test('whoever answers second reads what was stored, and looks again', async ({
     await form.goto(`/ads/new?list=${listIds['Freight buyers']}`);
     await chooseCountry(form, country);
     await form.getByRole('textbox', { name: 'Audience name' }).fill(`For ${country}`);
-    await form.getByRole('checkbox', { name: permission }).press('Space');
   }
   await page.getByRole('button', { name: 'Create audience' }).click();
   await expect(page).toHaveURL('/ads');

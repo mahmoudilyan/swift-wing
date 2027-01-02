@@ -96,7 +96,7 @@ function FailedNumbers({ form: { counting } }: { form: AudienceForm }) {
 export function EstimatePanel({ form }: { form: AudienceForm }) {
   const { counting, values } = form;
   const { estimate, isCounting } = counting;
-  if (values.listId === null) {
+  if (values.listId === null && form.context.kept === null) {
     return (
       <NoNumbers title="No list yet">Choose a list to see how many people it can reach.</NoNumbers>
     );

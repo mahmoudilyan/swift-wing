@@ -86,6 +86,19 @@ const screens: Screen[] = [
     shows: 'Where does your company work?',
   },
   {
+    name: 'a new audience with people who agreed in many ways',
+    scenario: { changes: ['many_answers'] },
+    address: ({ listIds }) => `/ads/new?list=${listIds['Fair visitors']}`,
+    shows: 'How they agreed',
+    isLong: true,
+  },
+  {
+    name: 'an audience with people who need a confirmation',
+    scenario: { hasAudiences: true, changes: ['not_confirmed', 'paused'] },
+    address: freight,
+    shows: 'Some people need your confirmation',
+  },
+  {
     name: 'no lists',
     scenario: { hasLists: false },
     address: () => '/ads/new',

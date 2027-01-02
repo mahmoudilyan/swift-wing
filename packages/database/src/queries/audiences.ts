@@ -1,15 +1,9 @@
-import type { AdPlatform, AudienceInput, AudienceMatch } from '@swift-wing/shared';
-import { describePermission, googlePermissionLabel, permissionLabel } from '@swift-wing/shared';
+import type { AdPlatform, AudienceInput } from '@swift-wing/shared';
 import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
-import {
-  audiencePermissions,
-  audiences,
-  audienceTargets,
-  connections,
-  sheets,
-} from '../schema/index.ts';
+import { audiences, audienceTargets, connections, sheets } from '../schema/index.ts';
 import { raiseRevision } from './audience-targets.ts';
+import { giveTicks } from './audience-ticks.ts';
 import { hasAudience } from './audience-view.ts';
 import { findOtherAnswer, saveFirstAnswer } from './company-countries.ts';
 import type { FirstAnswerProblem } from './company-countries.ts';
@@ -110,43 +104,6 @@ async function addTargets(
     )
     .returning({ id: audienceTargets.id });
   return { targetIds: added.map(({ id }) => id) };
-}
-
-function listWays({ name, email, phone }: AudienceMatch) {
-  return [...(name ? ['name'] : []), ...(email ? ['email'] : []), ...(phone ? ['phone'] : [])];
-}
-
-async function givePermission(
-  transaction: Transaction,
-  {
-    workspaceId,
-    audienceId,
-    name,
-    platforms,
-    match,
-    hasGooglePermission,
-    person,
-  }: AudienceReference & AudienceInput & { person: Person },
-) {
-  const record = {
-    workspaceId,
-    audienceId,
-    audienceName: name,
-    platforms,
-    matchedBy: listWays(match),
-    givenBy: person.userId,
-    givenByName: person.userName,
-  };
-  const wording = `${permissionLabel}. ${describePermission(platforms)}`;
-  const isForGoogle = hasGooglePermission && platforms.includes('google_ads');
-  await transaction
-    .insert(audiencePermissions)
-    .values([
-      { ...record, kind: 'ads_use', wording },
-      ...(isForGoogle
-        ? [{ ...record, kind: 'google_first_party' as const, wording: `${googlePermissionLabel}.` }]
-        : []),
-    ]);
 }
 
 async function findRequest(
@@ -272,7 +229,7 @@ export function createAudience(
     }
     const reference = { workspaceId, audienceId: audience.id };
     const targetIds = await takeTargets(transaction, { ...reference, platforms });
-    await givePermission(transaction, { ...request, ...reference });
+    await giveTicks(transaction, { ...request, ...reference });
     return { status: 'created', audienceId: audience.id, targetIds };
   });
   return answerRefusal(created);
@@ -390,7 +347,7 @@ export async function changeAudience(
       })
       .where(eq(audiences.id, audienceId));
     const targets = await changeTargets(transaction, { workspaceId, audienceId, platforms, at });
-    await givePermission(transaction, request);
+    await giveTicks(transaction, request);
     return { status: 'changed', ...targets };
   });
   try {

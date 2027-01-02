@@ -1,13 +1,12 @@
 import type { AudienceLead } from '@swift-wing/database';
 import { adCountryRules, adPlatforms } from '@swift-wing/shared';
-import type { AdPlatform, LeadField } from '@swift-wing/shared';
+import type { AdPlatform } from '@swift-wing/shared';
 import { readPhoneDetails } from '@swift-wing/shared/phone';
 import { describe, expect, test } from 'vitest';
 import { choosePeople, countAsSent, createPeopleChooser } from './choose-people.ts';
 import { hashDetail } from './match-keys.ts';
+import { lead } from './testing/audience-lead.ts';
 
-type Texts = Partial<Record<LeadField, string>>;
-type Facts = Partial<Omit<AudienceLead, 'lead' | 'phone'>>;
 type Audience = Parameters<typeof choosePeople>[1];
 
 const how = 'Tick box in our plugin';
@@ -17,24 +16,6 @@ const everything = { platform: 'meta', match: everyWay, confirmed: 'assumed' } a
 const withSaudiOn = adCountryRules.map((rule) =>
   rule.countries.includes('SA') ? { ...rule, isOff: false } : rule,
 );
-
-function lead(texts: Texts, facts: Facts = {}): AudienceLead {
-  const values: AudienceLead['lead'] = {
-    ...{ name: null, company: null, company_domain: null, job_title: null, industry: null },
-    ...{ company_size: null, work_email: null, phone: null, linkedin_url: null, country: null },
-    ...{ agreed_to_ads_on: null, ads_agreement: null },
-    ...texts,
-  };
-  const { country, phone } = values;
-  const home = country === 'United States' ? 'US' : country === 'Germany' ? 'DE' : null;
-  return {
-    ...{ rowId: 'row', lead: values, origins: {}, agreement: null },
-    ...{ other: [], isPersonLost: false },
-    ...{ isOptedOut: false, isNameBlocked: false, isPhoneBlocked: false },
-    phone: phone === null ? null : readPhoneDetails(phone, home),
-    ...facts,
-  };
-}
 
 const sameLead = { country: 'US', isCountryFound: false, phoneCountries: [], website: null };
 const us = { country: 'United States' };
@@ -430,8 +411,9 @@ describe('who needs a confirmation', () => {
       ['not_confirmed'],
     ]);
     expect(leftOut).toEqual([
-      { country: 'US', reason: 'not_confirmed', count: 2 },
+      { country: 'US', reason: 'not_confirmed', count: 1 },
       { country: 'DE', reason: 'not_confirmed', count: 1 },
+      { country: 'US', reason: 'no_details', count: 1 },
       { country: 'DE', reason: 'no_agreement', count: 1 },
     ]);
   });
@@ -469,6 +451,57 @@ describe('who needs a confirmation', () => {
       { country: 'US', reason: 'not_confirmed', count: 1 },
       { country: 'DE', reason: 'same_person', count: 1 },
     ]);
+  });
+});
+
+describe('what somebody has to confirm', () => {
+  const nobody = { answers: new Set<string>(), hasUsNotice: false };
+  const onPaper = { ...agreement, how: 'On paper' };
+  const leads = [
+    lead({ ...ada, ...us }, { agreement }),
+    lead({ ...grace, ...germany, phone: berlin }, { agreement }),
+    lead(
+      { ...germany, work_email: 'other@engines.example', phone: berlin },
+      { agreement: onPaper },
+    ),
+    lead({ ...germany, work_email: 'no-date@engines.example' }),
+    lead(
+      { ...germany, work_email: 'found@engines.example' },
+      {
+        agreement: { ...agreement, how: 'Found' },
+        origins: { work_email: 'finder' },
+      },
+    ),
+    lead(
+      { ...germany, name: 'Alan Turing' },
+      { agreement: { ...agreement, how: 'Nothing to send' } },
+    ),
+  ];
+  const asked = [
+    { person: 0, level: 'opt_out', answers: [] },
+    { person: 1, level: 'agreement', answers: [how, 'On paper'] },
+  ];
+
+  test('comes from the people who go, or who would go with a tick', () => {
+    expect(choose(leads).going).toEqual(asked);
+    const { going, unconfirmed } = choose(leads, { confirmed: nobody });
+    expect(going).toEqual([]);
+    expect(unconfirmed).toMatchObject(asked);
+    const given = { ...nobody, answers: new Set(['On paper']) };
+    const mixed = choose(leads, { confirmed: given });
+    expect(mixed.going).toEqual([{ person: 1, level: 'agreement', answers: ['On paper'] }]);
+    expect(mixed.unconfirmed).toMatchObject([asked[0]]);
+  });
+
+  test.each(adPlatforms)('leaves nobody to confirm once it is ticked (%s)', (platform) => {
+    const people = choose(leads, { platform }).going;
+    const confirmed = {
+      answers: new Set(people.flatMap(({ answers }) => answers)),
+      hasUsNotice: people.some(({ level }) => level === 'opt_out'),
+    };
+    const { leftOut, people: sentPeople } = choose(leads, { platform, confirmed });
+    expect(leftOut.map(({ reason }) => reason)).not.toContain('not_confirmed');
+    expect(sentPeople).toHaveLength(people.length);
   });
 });
 
@@ -554,5 +587,7 @@ test('counts the details of the leads that may be contacted', () => {
 });
 
 test('says for a list of nobody that nobody is sent', () => {
-  expect(choose([])).toEqual({ people: [], unconfirmed: [], leadCount: 0, leftOut: [] });
+  expect(choose([])).toEqual({
+    ...{ people: [], going: [], unconfirmed: [], leadCount: 0, leftOut: [] },
+  });
 });

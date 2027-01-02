@@ -75,7 +75,12 @@ export type {
   SealedRecord,
 } from './connection-access.ts';
 export { choosePeople, countAsSent, createPeopleChooser } from './choose-people.ts';
-export type { AudienceRequest, ChosenPeople, UnconfirmedPerson } from './choose-people.ts';
+export type {
+  AudienceRequest,
+  ChosenPeople,
+  GoingPerson,
+  UnconfirmedPerson,
+} from './choose-people.ts';
 export { matchingRules } from './matching-rules.ts';
 export type { MatchingRules } from './matching-rules.ts';
 export { revokeGrant, revokeSignIn } from './revoke-grant.ts';
