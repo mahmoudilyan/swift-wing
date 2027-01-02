@@ -64,8 +64,8 @@ Permission
 How did they agree?                            Reach them without a list
 [ Tick box in our plugin, link to it     ]     Make an ad in Meta for people in Saudi
 [x] They gave us these details themselves      Arabia who run a business or a page, and
-    and agreed to ads on Meta. It was          name your customer in the ad.
-    their choice, not a condition.             [ Show the steps ]
+    and agreed to ads on Meta. It was          say in the ad what kind of business it is
+    their choice, not a condition.             for.  [ Show the steps ]
 ```
 
 ## Story 1: leave out people who can't be sent
