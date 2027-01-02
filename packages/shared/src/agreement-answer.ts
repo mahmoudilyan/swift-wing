@@ -11,7 +11,7 @@ const noes = matchWords(
 );
 const crosses = /[✗✘✖✕×☒☐⬜❌⛔🚫👎]/u;
 const filledBox = '☒';
-const zero = /(?:^|\s|[^\p{N}][:=])[0٠]+(?![\p{N}.:/-])/u;
+const zero = /(?:^|\s|[^\p{N}][:=])([0٠]+)(?![\p{N}.:/-])/u;
 
 export function readCell(value: string) {
   const text = foldDigits(value)
@@ -35,10 +35,10 @@ export function isOnlyCross(value: string) {
 }
 
 export function findNo(value: string) {
-  const sign = crosses.exec(value) ?? /[0٠]+$/.exec(zero.exec(value)?.[0] ?? '');
+  const sign = crosses.exec(value)?.[0] ?? zero.exec(value)?.[1];
   const words = value.match(/[\p{L}\p{M}\p{N}'’]+/gu) ?? [];
   const word = words.find((one) => noes.test(foldText(one)));
-  return word ?? noes.exec(foldText(value))?.[0].trim() ?? sign?.[0];
+  return word ?? noes.exec(foldText(value))?.[0].trim() ?? sign;
 }
 
 export function saysOnlyYesOrNo(value: string) {
