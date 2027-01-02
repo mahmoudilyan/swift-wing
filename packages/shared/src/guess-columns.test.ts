@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { findMappingProblems } from './find-mapping-problems.ts';
 import { guessColumns } from './guess-columns.ts';
 
 const columnId = '0193b4c0-0000-7000-8000-000000000001';
@@ -123,4 +124,82 @@ test('leaves out empty columns and the reasons of an earlier import', () => {
 test('makes a readable name that fits', () => {
   expect(guess(['lead_source'])).toEqual([{ kind: 'new', name: 'Lead source' }]);
   expect(guess(['x'.repeat(300)])).toEqual([{ kind: 'new', name: `X${'x'.repeat(199)}` }]);
+});
+
+test('suggests the agreement only for columns whose name says ads', () => {
+  expect(guess(['Agreed to ads on', 'How they agreed to ads'])).toEqual([
+    { kind: 'field', field: 'agreed_to_ads_on' },
+    { kind: 'field', field: 'ads_agreement' },
+  ]);
+  expect(guess(['ads_consent_date'])).toEqual([{ kind: 'field', field: 'agreed_to_ads_on' }]);
+  expect(guess(['Consent date', 'Opt-in date', 'Agreed on', 'Date'], [['2026-04-03']])).toEqual([
+    { kind: 'new', name: 'Consent date' },
+    { kind: 'new', name: 'Opt-in date' },
+    { kind: 'new', name: 'Agreed on' },
+    { kind: 'new', name: 'Date' },
+  ]);
+});
+
+test('leaves the consent date of a list a column of its own', () => {
+  const existingColumns = [{ id: columnId, name: 'Consent date', field: null }];
+
+  expect(guessColumns({ headers: ['Consent date'], rows: [], existingColumns })).toEqual([
+    { kind: 'column', columnId },
+  ]);
+});
+
+test('never takes a yes or no about ads for the way they agreed', () => {
+  expect(guess(['Ads consent date', 'Ads agreement'], [['2026-04-03', 'No']])).toEqual([
+    { kind: 'field', field: 'agreed_to_ads_on' },
+    { kind: 'new', name: 'Ads agreement' },
+  ]);
+});
+
+test('suggests the agreement for no other name that the list gave its column', () => {
+  const existingColumns = [
+    { id: columnId, name: 'Newsletter opt-in date', field: 'agreed_to_ads_on' },
+    { id: columnId, name: 'Source', field: 'ads_agreement' },
+  ] as const;
+
+  expect(
+    guessColumns({
+      headers: ['Newsletter opt-in date', 'Source', 'How they agreed to ads'],
+      rows: [],
+      existingColumns,
+    }),
+  ).toEqual([
+    { kind: 'new', name: 'Newsletter opt-in date' },
+    { kind: 'new', name: 'Source' },
+    { kind: 'field', field: 'ads_agreement' },
+  ]);
+});
+
+test('guesses nothing from the values of a column that holds the agreement in the list', () => {
+  const existingColumns = [
+    { id: columnId, name: 'Agreement source', field: 'ads_agreement' },
+  ] as const;
+  const headers = ['Name', 'Company', 'agreement-source', 'Agreement source'];
+  const rows = ['ada', 'bob', 'cleo'].map((name) => [
+    name,
+    'Acme',
+    `https://${name}.example/terms`,
+    `https://${name}.example/terms`,
+  ]);
+  const targets = guessColumns({ headers, rows, existingColumns });
+
+  expect(targets).toEqual([
+    { kind: 'field', field: 'name' },
+    { kind: 'field', field: 'company' },
+    { kind: 'new', name: 'Agreement source' },
+    { kind: 'new', name: 'Agreement source' },
+  ]);
+  expect(
+    findMappingProblems({
+      columns: targets.flatMap((target, index) => (target === null ? [] : [{ index, target }])),
+      existingColumns,
+    }),
+  ).toEqual([
+    { index: 2, message: 'Agreement source is used twice.' },
+    { index: 3, message: 'Agreement source is used twice.' },
+  ]);
 });

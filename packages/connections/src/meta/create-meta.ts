@@ -19,7 +19,6 @@ export function createMeta(settings: MetaSettings, dependencies: PlatformDepende
       matchingHours: 24,
       resendAfterDays: undefined,
       firstResultMs: 5 * 60_000,
-      acceptsFoundDetails: matchingRules.meta.acceptsFoundDetails,
     },
     toMatchDetails: matchingRules.meta.toMatchDetails,
     requests: createMetaRequests({ settings, dependencies, send }),

@@ -5,6 +5,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -86,7 +87,9 @@ export const sheetRows = pgTable(
       .default(sql`uuidv7()`),
     position: bigint({ mode: 'number' }).notNull(),
     values: jsonb().$type<Record<string, string>>().notNull().default({}),
-    hasFoundContacts: boolean().notNull().default(false),
+    origins: jsonb().$type<Record<string, string>>().notNull().default({}),
+    deletedAgreementOn: date(),
+    phoneTypedAt: instant(),
     createdAt: now(),
     updatedAt: now(),
     deletedAt: instant(),
@@ -99,9 +102,6 @@ export const sheetRows = pgTable(
     index('sheet_rows_live')
       .on(t.sheetId, t.position, t.id)
       .where(sql`${t.deletedAt} is null`),
-    index('sheet_rows_found_contacts')
-      .on(t.sheetId, t.id)
-      .where(sql`${t.hasFoundContacts}`),
   ],
 );
 

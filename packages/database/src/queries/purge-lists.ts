@@ -14,6 +14,9 @@ import { purgeSheet } from './sheets.ts';
 
 type Old = { before: Date };
 
+const hasContents = sql`(${sheetRows.values} <> '{}'::jsonb or ${sheetRows.origins} <> '{}'::jsonb
+  or ${sheetRows.deletedAgreementOn} is not null)`;
+
 export async function purgeLists(database: Database, { before }: Old): Promise<number> {
   const old = await database
     .select({ sheetId: sheets.id, workspaceId: sheets.workspaceId })
@@ -65,14 +68,8 @@ function emptyRows(database: Database, sheetId: string, { before }: Old) {
   return database.transaction(async (transaction) => {
     const { rowCount } = await transaction
       .update(sheetRows)
-      .set({ values: {} })
-      .where(
-        and(
-          eq(sheetRows.sheetId, sheetId),
-          lt(sheetRows.deletedAt, before),
-          sql`${sheetRows.values} <> '{}'::jsonb`,
-        ),
-      );
+      .set({ values: {}, origins: {}, deletedAgreementOn: null })
+      .where(and(eq(sheetRows.sheetId, sheetId), lt(sheetRows.deletedAt, before), hasContents));
     await forgetOwnChanges(transaction);
     return rowCount ?? 0;
   });
@@ -87,8 +84,16 @@ function emptyColumns(database: Database, sheetId: string, { before }: Old) {
     const keys = sql`${sql.param(columns.map(({ key }) => String(key)))}::text[]`;
     const { rowCount } = await transaction
       .update(sheetRows)
-      .set({ values: sql`${sheetRows.values} - ${keys}` })
-      .where(and(eq(sheetRows.sheetId, sheetId), sql`${sheetRows.values} ?| ${keys}`));
+      .set({
+        values: sql`${sheetRows.values} - ${keys}`,
+        origins: sql`${sheetRows.origins} - ${keys}`,
+      })
+      .where(
+        and(
+          eq(sheetRows.sheetId, sheetId),
+          sql`(${sheetRows.values} ?| ${keys} or ${sheetRows.origins} ?| ${keys})`,
+        ),
+      );
     await forgetOwnChanges(transaction);
     return rowCount ?? 0;
   });
@@ -99,7 +104,7 @@ export async function emptyDeletedValues(database: Database, old: Old): Promise<
     database
       .selectDistinct({ sheetId: sheetRows.sheetId })
       .from(sheetRows)
-      .where(and(lt(sheetRows.deletedAt, old.before), sql`${sheetRows.values} <> '{}'::jsonb`)),
+      .where(and(lt(sheetRows.deletedAt, old.before), hasContents)),
     database
       .selectDistinct({ sheetId: sheetColumns.sheetId })
       .from(sheetColumns)

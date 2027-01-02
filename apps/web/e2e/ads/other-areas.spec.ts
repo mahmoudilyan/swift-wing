@@ -27,7 +27,7 @@ test('a list names its audiences before it is deleted, and they say it is gone',
   await page.goto(`/lists/${listIds['Freight buyers']}/delete`);
   const dialog = page.getByRole('dialog', { name: 'Delete Freight buyers?' });
   await expect(dialog).toContainText(
-    'The audience Freight buyers stops updating. People already in it stay there.',
+    'The audience Freight buyers stops updating. It adds nobody, and still takes out people who may not be sent any more.',
   );
   expect(await findWcagViolations(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Delete list' }).click();

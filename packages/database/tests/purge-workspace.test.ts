@@ -12,13 +12,16 @@ import {
   audiencePermissions,
   billingAccounts,
   collectCounters,
+  companyCountries,
   companyPreviews,
   companySearches,
   connections,
   connectionSignIns,
   creditMonths,
   doNotContact,
+  doNotContactPhones,
   emailChecks,
+  foundContacts,
   emailChoices,
   events,
   siteOtherHosts,
@@ -62,7 +65,14 @@ async function createPerson({ workspaceId, sheetId, rowId }: Fixture) {
   );
   const key = { workspaceId, kind: 'email' as const, key: 'ada@example.com' };
   await database.insert(personKeys).values({ ...key, personId });
-  await database.insert(doNotContact).values({ ...key, entryId: randomUUID() });
+  const entryId = randomUUID();
+  await database.insert(doNotContact).values({ ...key, entryId });
+  await database
+    .insert(doNotContactPhones)
+    .values({ workspaceId, entryId, phone: '+966500000101' });
+  await database
+    .insert(foundContacts)
+    .values({ workspaceId, kind: 'email', valueHash: 'hash', source: 'finder' });
   await database.insert(leads).values({ workspaceId, sheetId, rowId, personId });
   await database.insert(liveListLeads).values({ sheetId, rowId, personId, sourceRowId: rowId });
   await database
@@ -100,6 +110,16 @@ async function createAccounts({ workspaceId, sheetId, rowId, workflowId }: Fixtu
     matchedBy: ['email'],
     givenBy: 'user_1',
     givenByName: 'Ada',
+  });
+}
+
+async function createCompany({ workspaceId }: Fixture) {
+  await database.insert(companyCountries).values({
+    workspaceId,
+    countries: ['DE', 'US'],
+    givenBy: 'user_1',
+    givenByName: 'Ada',
+    givenAt: new Date(),
   });
 }
 
@@ -203,6 +223,7 @@ async function fillEverything() {
   const fixture = await createEnrollmentFixture(database);
   await createPerson(fixture);
   await createAccounts(fixture);
+  await createCompany(fixture);
   await createMoney(fixture);
   await createActivity(fixture);
   await createSignals(fixture);
@@ -234,7 +255,7 @@ test('leaves nothing of a workspace once its lists and the workspace are deleted
   const { workspaceId, sheetId } = await fillEverything();
   const neighbour = await createEnrollmentFixture(database);
   const neighbourTables = await listFilledTables(neighbour.workspaceId);
-  expect(await listFilledTables(workspaceId)).toHaveLength(31);
+  expect(await listFilledTables(workspaceId)).toHaveLength(34);
 
   await database.delete(waterfallVersions).where(eq(waterfallVersions.sheetId, sheetId));
   await database.delete(sheets).where(eq(sheets.id, sheetId));

@@ -1,6 +1,5 @@
 import type {
   AudienceInput,
-  AudienceMatch,
   AudienceSync,
   AudienceTarget,
   SyncFailureKind,
@@ -94,41 +93,60 @@ export function describeFailureNotice(notice: FailureNotice): string {
   return texts[notice.failure];
 }
 
-function listMissingDetails(platform: AdPlatform, match: AudienceMatch) {
-  const name = platform === 'linkedin' && match.name;
-  const phone = platform !== 'linkedin' && match.phone;
-  if (name) {
-    return match.email ? 'email, or name and company' : 'name and company';
+const adsManagers: Record<AdPlatform, string> = {
+  linkedin: 'LinkedIn Campaign Manager',
+  meta: 'Meta Ads Manager',
+  google_ads: 'Google Ads',
+};
+
+function describeWaiting(platform: AdPlatform, leavingCount: number, next: string) {
+  if (leavingCount === 0) {
+    return null;
   }
-  if (phone) {
-    return match.email ? 'email or phone' : 'phone';
-  }
-  return 'email';
+  const people = leavingCount === 1 ? 'person still has' : 'people still have';
+  return [
+    `${numbers.format(leavingCount)} ${people} to be taken out at ${platformLabels[platform]}.`,
+    next,
+    `Until then, pause the ads that use this audience in ${adsManagers[platform]}.`,
+  ].join(' ');
 }
 
-function describeMissing(count: number, platform: AdPlatform, match: AudienceMatch) {
-  const details = listMissingDetails(platform, match);
-  const limit = platform === 'google_ads' ? ' Google Ads takes' : '';
-  return `${numbers.format(count)} had no ${details}${limit}`;
+export function describeLeaving(platform: AdPlatform, leavingCount: number): string | null {
+  return describeWaiting(platform, leavingCount, 'Sign in again, and we take them out first.');
 }
 
-function describeProgress({ planned, added, removed, refused }: AudienceSync) {
+export function describeStillThere(platform: AdPlatform, leavingCount: number): string | null {
+  return describeWaiting(platform, leavingCount, 'We keep trying.');
+}
+
+export function describeDeletionRequest(day: string): string {
+  return `On ${day} we removed people from the customer list audience [name] in the ad account [number], because they withdrew their agreement. Please delete every copy of their contact details that you still hold, and confirm this in writing.`;
+}
+
+function describeLeftOut(count: number) {
+  return `${numbers.format(count)} ${count === 1 ? 'was' : 'were'} left out`;
+}
+
+function describeProgress({ planned, added, removed, refused, notRemoved }: AudienceSync) {
   if (planned === null || planned === 0) {
     return 'Sending';
   }
-  const done = Math.min(added + removed + refused, planned);
+  const done = Math.min(added + removed + refused + notRemoved, planned);
   return `Sending, ${numbers.format(done)} of ${numbers.format(planned)}`;
 }
 
 function describeFinished(sync: AudienceSync) {
+  if (sync.notRemoved > 0) {
+    return 'Updated';
+  }
   if (sync.kind === 'first') {
-    return 'Audience made';
+    return sync.added === 0 ? 'Nobody was sent' : 'Audience made';
   }
   const isSame = sync.kind !== 'repair' && sync.added + sync.removed + sync.refused === 0;
   return isSame ? 'Nothing had changed' : 'Up to date';
 }
 
-export function describeSync(sync: AudienceSync, match: AudienceMatch): StatusWords {
+export function describeSync(sync: AudienceSync): StatusWords {
   if (sync.status === 'running') {
     return { badge: 'running', words: describeProgress(sync) };
   }
@@ -141,12 +159,12 @@ export function describeSync(sync: AudienceSync, match: AudienceMatch): StatusWo
   const finished = describeFinished(sync);
   const isSame = finished === 'Nothing had changed';
   const notes = [
+    ...(sync.notRemoved > 0 ? [`${numbers.format(sync.notRemoved)} could not be taken out`] : []),
     ...(sync.refused > 0 ? [`${numbers.format(sync.refused)} were refused`] : []),
-    ...(sync.withoutDetails > 0 && !isSame
-      ? [describeMissing(sync.withoutDetails, sync.platform, match)]
-      : []),
+    ...(sync.leftOut > 0 && !isSame ? [describeLeftOut(sync.leftOut)] : []),
   ];
-  return { badge: 'done', words: [finished, ...notes].join(', ') };
+  const badge = sync.notRemoved > 0 ? 'capped' : 'done';
+  return { badge, words: [finished, ...notes].join(', ') };
 }
 
 export function roundToTwoDigits(count: number) {

@@ -26,7 +26,6 @@ export function createGoogleAds(
       matchingHours: 48,
       resendAfterDays: 360,
       firstResultMs: 30 * 60_000,
-      acceptsFoundDetails: matchingRules.google_ads.acceptsFoundDetails,
     },
     toMatchDetails: matchingRules.google_ads.toMatchDetails,
     requests: createGoogleAdsRequests({ settings, dependencies, send }),

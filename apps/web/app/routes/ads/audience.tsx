@@ -171,7 +171,7 @@ function Matched({ audience }: { audience: AudienceDetail }) {
 
 export default function Audience({ loaderData }: Route.ComponentProps) {
   const { accounts, audience, history, isOlder, loadedAt } = loaderData;
-  const { isDeleted, match, name, targets } = audience;
+  const { isDeleted, name, targets } = audience;
   const moments = useMoments(loadedAt);
   const actions = useAudienceActions(audience);
   useLiveReload(targets.some(isWaiting) && !actions.isDeleting);
@@ -207,7 +207,7 @@ export default function Audience({ loaderData }: Route.ComponentProps) {
         <div className={classes['root']}>
           <div className={classes['main']}>
             <Matched audience={audience} />
-            <SyncHistory history={history} isOlder={isOlder} match={match} moments={moments} />
+            <SyncHistory history={history} isOlder={isOlder} moments={moments} />
           </div>
           <div className={classes['side']}>
             <AudienceFacts

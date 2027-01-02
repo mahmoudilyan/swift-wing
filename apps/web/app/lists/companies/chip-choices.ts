@@ -17,11 +17,6 @@ export type ChipChoice<Value extends string> = {
 
 const arabicRegions = new Intl.DisplayNames(['ar'], { type: 'region', fallback: 'none' });
 
-const shortNames: Readonly<Partial<Record<string, readonly string[]>>> = {
-  AE: ['UAE'],
-  SA: ['KSA'],
-};
-
 export const technologyChoices: readonly ChipChoice<TechnologySlug>[] =
   technologyCategories.flatMap((category) =>
     technologies
@@ -43,7 +38,7 @@ export const countryChoices: readonly ChipChoice<string>[] = countries.map(
       label: name,
       group: null,
       otherNames: arabicName === undefined ? [] : [arabicName],
-      codes: [code, alpha3, ...(shortNames[code] ?? [])],
+      codes: [code, alpha3],
     };
   },
 );

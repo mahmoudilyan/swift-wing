@@ -41,3 +41,21 @@ export const workspaceUsage = pgTable(
     check('workspace_usage_month', sql`extract(day from ${t.month}) = 1`),
   ],
 );
+
+export const companyCountries = pgTable(
+  'company_countries',
+  {
+    id: id(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    countries: text().array().notNull(),
+    givenBy: text().notNull(),
+    givenByName: text().notNull(),
+    givenAt: instant().notNull(),
+  },
+  (t) => [
+    index().on(t.workspaceId, t.givenAt),
+    check('company_countries_some', sql`cardinality(${t.countries}) > 0`),
+  ],
+);

@@ -1,3 +1,4 @@
+import { guessColumns } from '@swift-wing/shared';
 import type { ExistingColumn, ImportCheck } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import {
@@ -37,7 +38,7 @@ test('starts with the guesses and a readable list name', () => {
 });
 
 test('offers the fields and columns of the list first, then new columns and leaving out', () => {
-  const labels = listTargets({ header: 'first_note', index: 0 }, [notes, phone]).map(
+  const labels = listTargets({ header: 'first_note', index: 0, target: null }, [notes, phone]).map(
     ({ label }) => label,
   );
 
@@ -85,4 +86,29 @@ test('finds what keeps an import from starting', () => {
   expect(hasImportProblem(find(['field-name', 'leave-out', 'field-company', 'new'], null))).toBe(
     false,
   );
+});
+
+test('a new column keeps the name of the check, so it conflicts with the column of the list', () => {
+  const agreement: ExistingColumn = {
+    id: '0193b4c0-0000-7000-8000-000000000003',
+    name: 'Agreement source',
+    field: 'ads_agreement',
+  };
+  const headers = ['Name', 'Company', 'agreement-source'];
+  const existingColumns = [agreement];
+  const targets = guessColumns({ headers, rows: [], existingColumns });
+  const columns = headers.map((header, index) => ({
+    ...{ header, index, example: '' },
+    target: targets[index] ?? null,
+  }));
+  const { keys } = startChoices('leads.csv', { rowCount: 1, columns });
+  const find = (chosen: readonly string[]) =>
+    findImportProblems(readChosenColumns(columns, { keys: chosen }, existingColumns), {
+      existingColumns,
+      name: null,
+    }).columns;
+
+  expect(find(keys)).toEqual(new Map([[2, 'Agreement source is used twice.']]));
+  expect(find(['field-name', 'field-company', 'field-ads_agreement'])).toEqual(new Map());
+  expect(find(['field-name', 'field-company', 'leave-out'])).toEqual(new Map());
 });

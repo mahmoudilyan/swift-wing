@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { countries, otherCountryNames } from './countries.ts';
+import type { Country } from './countries.ts';
 
 export const blankMarkers: readonly string[] = ['', '-', 'n/a', 'na', 'none', 'null'];
 const companyForms = new Set(
@@ -104,6 +105,10 @@ export function readEmail(value: string) {
   return emailSchema.safeParse(value.trim().toLowerCase()).data;
 }
 
+export function readSpacedEmail(value: string) {
+  return readEmail(value.replaceAll(/\s/g, ''));
+}
+
 export function readWholeNumber(value: string) {
   const digits = /\d{1,3}(?:[,.\s]\d{3})+(?!\d)|\d+/.exec(value)?.[0];
   return digits === undefined ? undefined : Number(digits.replaceAll(/\D/g, ''));
@@ -114,25 +119,30 @@ export function readCompanySize(value: string) {
   return size === undefined || size > largestCompanySize ? undefined : size;
 }
 
+function foldCountry(value: string) {
+  return foldText(value).replaceAll(/ه(?!\p{L})/gu, 'ة');
+}
+
+function listSpellings({ code, alpha3, name }: Country) {
+  const names = [
+    name,
+    ...Object.entries(otherCountryNames).flatMap(([other, its]) => (its === code ? [other] : [])),
+  ];
+  return [code, alpha3, ...names, ...names.map((written) => `${written} (${code})`)];
+}
+
 const countriesByText = new Map(
   countries.flatMap((country) =>
-    [
-      country.code,
-      country.alpha3,
-      country.name,
-      ...Object.entries(otherCountryNames).flatMap(([name, code]) =>
-        code === country.code ? [name] : [],
-      ),
-    ].map((text) => [foldText(text), country] as const),
+    listSpellings(country).map((text) => [foldCountry(text), country] as const),
   ),
 );
 
 export function readCountry(value: string) {
-  return countriesByText.get(foldText(value))?.name ?? value.trim();
+  return countriesByText.get(foldCountry(value))?.name ?? value.trim();
 }
 
 export function findCountryCode(value: string) {
-  return countriesByText.get(foldText(value))?.code;
+  return countriesByText.get(foldCountry(value))?.code;
 }
 
 export function splitName(value: string) {

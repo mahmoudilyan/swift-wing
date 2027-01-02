@@ -12,6 +12,11 @@ const otherEndings: Readonly<Partial<Record<string, string>>> = {
   'xn--wgbl6a': 'QA',
   'xn--mgb9awbf': 'OM',
   'xn--wgbh1c': 'EG',
+  'xn--mgbayh7gpa': 'JO',
+  'xn--mgbc0a9azcg': 'MA',
+  'xn--mgbcpq6gpa1a': 'BH',
+  'xn--qxam': 'GR',
+  'xn--90ae': 'BG',
 };
 const codes = new Set(countries.map(({ code }) => code));
 

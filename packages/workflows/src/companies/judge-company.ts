@@ -13,12 +13,14 @@ import type {
   CompanyContact,
   CompanyQuery,
   SiteCheck,
+  StoreOrigin,
   TechnologySlug,
 } from '@swift-wing/shared';
 
 export type Verdict =
   { kind: 'changed' | 'gone' | 'outside' | 'unfit' } | { kind: 'usable'; company: CheckedCompany };
 
+type Found = { value: string; origin: StoreOrigin } | { value: null; origin: null };
 type Contacts = Pick<CheckedCompany, 'email' | 'phone'>;
 
 const contactTests: Record<CompanyContact, (contacts: Contacts) => boolean> = {
@@ -52,23 +54,49 @@ export function canBeCompany({ domain }: Pick<SourceCompany, 'domain'>) {
   return !isPlatformDomain(domain);
 }
 
+function chooseFirst(
+  found: readonly (readonly [value: string | null | undefined, origin: StoreOrigin])[],
+): Found {
+  for (const [value, origin] of found) {
+    if (value !== null && value !== undefined) {
+      return { value, origin };
+    }
+  }
+  return { value: null, origin: null };
+}
+
 function findCountry(source: SourceCompany, check: SiteCheck) {
   const numbers = [...check.phones, ...(check.whatsapp === null ? [] : [check.whatsapp])];
-  return findSourceCountry(source) ?? readFirst(numbers, readPhoneCountry) ?? check.countryHint;
+  return chooseFirst([
+    [findSourceCountry(source), 'store_catalog'],
+    [readFirst(numbers, readPhoneCountry), 'store_website'],
+    [check.countryHint, 'store_website'],
+  ]);
+}
+
+function listUsable(emails: readonly string[]) {
+  return emails.flatMap((email) => readCompanyEmail(email) ?? []);
 }
 
 function chooseEmail(source: SourceCompany, check: SiteCheck) {
-  const emails = [...check.emails, ...source.emails].flatMap((email) => {
-    const usable = readCompanyEmail(email);
-    return usable === undefined ? [] : [usable];
-  });
+  const [onWebsite, inCatalog] = [listUsable(check.emails), listUsable(source.emails)];
   const home = source.domain.replace(/^www\./, '');
-  return emails.find((email) => email.endsWith(`@${home}`)) ?? emails[0] ?? null;
+  const isOwn = (email: string) => email.endsWith(`@${home}`);
+  return chooseFirst([
+    [onWebsite.find(isOwn), 'store_website'],
+    [inCatalog.find(isOwn), 'store_catalog'],
+    [onWebsite[0], 'store_website'],
+    [inCatalog[0], 'store_catalog'],
+  ]);
 }
 
 function choosePhone(source: SourceCompany, check: SiteCheck, country: string | null) {
   const listed = readFirst(source.phones, (phone) => readPhoneNumber(phone, country)?.text ?? null);
-  return check.phones[0] ?? listed ?? check.whatsapp;
+  return chooseFirst([
+    [check.phones[0], 'store_website'],
+    [listed, 'store_catalog'],
+    [check.whatsapp, 'store_website'],
+  ]);
 }
 
 function isGone(check: SiteCheck, { technologies, match }: CompanyQuery) {
@@ -124,14 +152,14 @@ export function judgeCompany(
     return { kind: 'changed' };
   }
   const country = findCountry(source, check);
-  if (isOutside(country, query)) {
+  if (isOutside(country.value, query)) {
     return { kind: 'outside' };
   }
   const email = chooseEmail(source, check);
-  const phone = choosePhone(source, check, country);
+  const phone = choosePhone(source, check, country.value);
   if (
     !lacksEvery(check, query.without) ||
-    !contactTests[query.contact]({ email, phone }) ||
+    !contactTests[query.contact]({ email: email.value, phone: phone.value }) ||
     (query.needsProducts && hasFewProducts(check, searched))
   ) {
     return { kind: 'unfit' };
@@ -141,13 +169,14 @@ export function judgeCompany(
     company: {
       domain: source.domain,
       name: readCompanyName(source.title, source.domain),
-      countryCode: country,
-      email,
-      phone,
+      countryCode: country.value,
+      email: email.value,
+      phone: phone.value,
       technologies: listUses(check, searched).map(findTechnologyName),
       checkedOn: check.state === 'live' ? check.checkedAt.toISOString().slice(0, 10) : null,
       whatsapp: check.whatsapp,
       instagram: check.instagram ?? readFirst(source.links, readInstagramAddress),
+      origins: { country: country.origin, email: email.origin, phone: phone.origin },
     },
   };
 }

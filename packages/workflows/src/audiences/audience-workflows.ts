@@ -1,15 +1,14 @@
 import {
-  condition,
   continueAsNew,
   defineSignal,
   proxyActivities,
   setHandler,
   sleep,
-  uuid4,
 } from '@temporalio/workflow';
 import type { SyncFailure } from '@swift-wing/database';
-import type { AudienceActivities, Reference } from './audience-activity-types.ts';
-import { repeatRequest } from './repeat-request.ts';
+import type { AudienceActivities, Plan, Reference } from './audience-activity-types.ts';
+import { createPatience, repeatRequest } from './repeat-request.ts';
+import type { Patience } from './repeat-request.ts';
 
 const records = proxyActivities<AudienceActivities>({
   startToCloseTimeout: '1 minute',
@@ -40,22 +39,21 @@ type Sent =
   | { status: 'stopped' }
   | { status: 'missing' }
   | { status: 'failed'; failure: SyncFailure };
-type Progress = Reference & { batches: number; isSent: boolean };
+type Progress = Reference & { batches: number; isSent: boolean; patience: Patience };
 
-async function sendPlan(
-  progress: Progress,
-  optOutMark: string,
-): Promise<Sent | { status: 'replan' }> {
+async function sendPlan(progress: Progress, plan: Plan): Promise<Sent | { status: 'replan' }> {
   const { targetId, syncId } = progress;
   for (;;) {
-    const result = await repeatRequest((retried) =>
-      requests.sendAudienceBatch({ targetId, syncId, optOutMark, ...retried }),
+    const result = await repeatRequest(
+      (retried) => requests.sendAudienceBatch({ targetId, syncId, plan, ...retried }),
+      progress.patience,
     );
     if (result.status !== 'sent') {
       return result.status === 'done' ? { status: 'finished' } : result;
     }
     progress.isSent = true;
     progress.batches += 1;
+    progress.patience = createPatience();
     if (progress.batches >= batchesPerRun) {
       await continueAsNew<typeof audienceSync>(targetId);
     }
@@ -65,11 +63,11 @@ async function sendPlan(
 async function planAndSend(progress: Progress): Promise<Sent> {
   const { targetId, syncId } = progress;
   for (;;) {
-    const plan = await plans.planAudienceSync({ targetId, syncId, planId: uuid4() });
-    if (plan.status === 'stopped') {
-      return plan;
+    const planned = await plans.planAudienceSync({ targetId, syncId });
+    if (planned.status === 'stopped') {
+      return planned;
     }
-    const result = await sendPlan(progress, plan.optOutMark);
+    const result = await sendPlan(progress, planned.plan);
     if (result.status !== 'replan') {
       return result;
     }
@@ -91,7 +89,12 @@ async function makeAndSend(progress: Progress): Promise<Sent> {
 }
 
 async function runSync(reference: Reference): Promise<'ended' | 'stopped'> {
-  const progress: Progress = { ...reference, batches: 0, isSent: false };
+  const progress: Progress = {
+    ...reference,
+    batches: 0,
+    isSent: false,
+    patience: createPatience(),
+  };
   let result = await makeAndSend(progress);
   for (let repairs = 0; result.status === 'missing' && repairs < mostRepairs; repairs += 1) {
     await records.forgetAudience(reference);
@@ -109,23 +112,26 @@ async function runSync(reference: Reference): Promise<'ended' | 'stopped'> {
   return 'ended';
 }
 
-async function removeOptOuts(targetId: string, inbox: Inbox) {
-  const planId = uuid4();
-  const { listReadAt } = await plans.planOptOutRemovals({ targetId, planId });
+async function takePeopleOut(targetId: string): Promise<'ended' | 'failed'> {
+  const planned = await plans.planRemovals({ targetId });
+  if (planned.status === 'stopped') {
+    return 'ended';
+  }
+  const { planId } = planned;
   for (;;) {
     const result = await repeatRequest((retried) =>
-      requests.sendOptOutBatch({ targetId, planId, ...retried }),
+      requests.sendRemovalBatch({ targetId, planId, ...retried }),
     );
     if (result.status === 'failed') {
-      await condition(() => inbox.isUrgent, '1 hour');
-      return;
+      await records.failRemovals({ targetId, planId, failure: result.failure });
+      return 'failed';
     }
     if (result.status === 'stopped') {
-      return;
+      return 'ended';
     }
     if (result.status !== 'sent') {
-      await records.finishOptOuts({ targetId, listReadAt });
-      return;
+      await records.finishRemovals({ targetId, planId });
+      return 'ended';
     }
   }
 }
@@ -138,8 +144,9 @@ async function syncUntilIdle(targetId: string, inbox: Inbox) {
     if (start.status === 'idle') {
       return;
     }
-    if (start.status === 'opt_outs') {
-      await removeOptOuts(targetId, inbox);
+    if (start.status === 'removals') {
+      const outcome = await takePeopleOut(targetId);
+      inbox.isRequested = outcome === 'failed' ? inbox.isUrgent : inbox.isRequested;
       return;
     }
     const outcome = await runSync({ targetId, syncId: start.syncId });

@@ -1,8 +1,9 @@
 import { isBlank, syncPageSize } from '@swift-wing/shared';
 import type { AdPlatform, AudienceMatch, Platform, TargetState } from '@swift-wing/shared';
-import { and, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
+  audienceMembers,
   audiences,
   audienceSyncs,
   audienceTargets,
@@ -10,10 +11,12 @@ import {
   sheets,
   sheetStats,
 } from '../schema/index.ts';
+import { isKeptTarget } from './audience-targets.ts';
 import type { SyncFailure } from './audience-targets.ts';
 import { readAudienceLeads } from './audience-leads.ts';
 import { readDataSource } from './data-source.ts';
 import { byName } from './by-name.ts';
+import { isLiveConnection } from './live-connection.ts';
 import { listColumns } from './list-columns.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
@@ -31,6 +34,7 @@ export type ShownTarget = {
   failure: SyncFailure | null;
   matched: { count: number; isExact: boolean } | null;
   leadCount: number;
+  leavingCount: number;
   lastSyncedAt: Date | null;
   isRemoved: boolean;
 };
@@ -53,6 +57,7 @@ type TargetFacts = {
   account: { name: string; status: string } | undefined;
   isSetUp: boolean;
   isSending: boolean;
+  leavingCount: number;
   at: Date;
 };
 
@@ -100,6 +105,13 @@ function readState(facts: TargetFacts): TargetState {
   return audience.pausedAt === null ? readSyncState(facts) : 'paused';
 }
 
+const restingStates: readonly TargetState[] = ['paused', 'list_deleted'];
+
+function readFailure({ leavingCount, target }: TargetFacts, state: TargetState) {
+  const isStillThere = restingStates.includes(state) && leavingCount > 0;
+  return state === 'failed' || isStillThere ? (target.removeFailure ?? target.failure) : null;
+}
+
 function isAdPlatform(platform: Platform): platform is AdPlatform {
   return adOrder.includes(platform);
 }
@@ -113,7 +125,7 @@ function isBusy({ kind, plannedCount }: Pick<StoredSync, 'kind' | 'plannedCount'
 }
 
 function showTarget(facts: TargetFacts): ShownTarget[] {
-  const { account, target } = facts;
+  const { account, leavingCount, target } = facts;
   if (!isAdPlatform(target.platform)) {
     return [];
   }
@@ -124,7 +136,7 @@ function showTarget(facts: TargetFacts): ShownTarget[] {
       platform: target.platform,
       accountName: account?.name ?? null,
       state,
-      failure: state === 'failed' ? (target.removeFailure ?? target.failure) : null,
+      failure: readFailure(facts, state),
       matched:
         target.matchedCount === null
           ? null
@@ -133,24 +145,18 @@ function showTarget(facts: TargetFacts): ShownTarget[] {
               isExact: target.isMatchedExact ?? true,
             },
       leadCount: target.leadCount,
+      leavingCount,
       lastSyncedAt: target.lastSyncedAt,
       isRemoved: target.removedAt !== null,
     },
   ];
 }
 
-function isShownTarget() {
-  return or(
-    isNull(audienceTargets.removedAt),
-    and(isNull(audienceTargets.goneAt), isNotNull(audienceTargets.removeFailure)),
-  );
-}
-
 async function listShownTargets(
   database: Reader,
   { workspaceId, audienceId }: { workspaceId: string; audienceId?: string },
 ) {
-  const [targets, running, accounts] = await Promise.all([
+  const [targets, running, accounts, leaving] = await Promise.all([
     database
       .select()
       .from(audienceTargets)
@@ -158,7 +164,7 @@ async function listShownTargets(
         and(
           eq(audienceTargets.workspaceId, workspaceId),
           audienceId === undefined ? undefined : eq(audienceTargets.audienceId, audienceId),
-          isShownTarget(),
+          isKeptTarget(),
         ),
       ),
     database
@@ -179,14 +185,21 @@ async function listShownTargets(
         status: connections.status,
       })
       .from(connections)
+      .where(and(eq(connections.workspaceId, workspaceId), isLiveConnection)),
+    database
+      .select({ targetId: audienceMembers.targetId, count: count() })
+      .from(audienceMembers)
+      .innerJoin(audienceTargets, eq(audienceTargets.id, audienceMembers.targetId))
       .where(
         and(
-          eq(connections.workspaceId, workspaceId),
-          sql`${connections.status} in ('connected', 'signed_out')`,
+          eq(audienceTargets.workspaceId, workspaceId),
+          audienceId === undefined ? undefined : eq(audienceTargets.audienceId, audienceId),
+          eq(audienceMembers.state, 'pending_remove'),
         ),
-      ),
+      )
+      .groupBy(audienceMembers.targetId),
   ]);
-  return { targets, running, accounts };
+  return { targets, running, accounts, leaving };
 }
 
 function selectAudiences(
@@ -210,7 +223,7 @@ type StoredAudience = Awaited<ReturnType<typeof selectAudiences>>[number];
 
 async function readAudiences(database: Reader, request: AudienceRequest & { audienceId?: string }) {
   const { platformsSetUp, at } = request;
-  const [stored, { targets, running, accounts }, dataSource] = await Promise.all([
+  const [stored, { targets, running, accounts, leaving }, dataSource] = await Promise.all([
     selectAudiences(database, request),
     listShownTargets(database, request),
     readDataSource(database),
@@ -237,6 +250,7 @@ async function readAudiences(database: Reader, request: AudienceRequest & { audi
           audience: facts,
           account: accounts.find(({ platform }) => platform === target.platform),
           isSetUp: platformsSetUp.includes(target.platform),
+          leavingCount: leaving.find(({ targetId }) => targetId === target.id)?.count ?? 0,
           isSending: isWaitingForSync(target) || (sync !== undefined && isBusy(sync)),
           at,
         });
@@ -269,21 +283,9 @@ async function countWithoutEmail(
   database: Reader,
   request: { workspaceId: string; audienceId: string; sheetId: string | null },
 ) {
-  let total = 0;
-  let after: string | null = null;
-  do {
-    const page: Awaited<ReturnType<typeof readAudienceLeads>> = await readAudienceLeads(database, {
-      ...request,
-      after,
-      limit: 10_000,
-      findsOwnDetails: false,
-    });
-    total += page.leads.filter(
-      ({ isOptedOut, lead }) => !isOptedOut && isBlank(lead.work_email ?? ''),
-    ).length;
-    after = page.next;
-  } while (after !== null);
-  return total;
+  const leads = await readAudienceLeads(database, { ...request, limit: 10_000 });
+  return leads.filter(({ isOptedOut, lead }) => !isOptedOut && isBlank(lead.work_email ?? ''))
+    .length;
 }
 
 export async function findAudienceState(
@@ -296,6 +298,23 @@ export async function findAudienceState(
   }
   const { pausedAt, deletedAt } = found.record.audience;
   return { ...found.shown, isPaused: pausedAt !== null, isDeleted: deletedAt !== null };
+}
+
+export async function hasAudience(
+  database: Pick<Database, 'select'>,
+  { workspaceId, audienceId }: { workspaceId: string; audienceId: string },
+): Promise<boolean> {
+  const found = await database
+    .select({ id: audiences.id })
+    .from(audiences)
+    .where(
+      and(
+        eq(audiences.id, audienceId),
+        eq(audiences.workspaceId, workspaceId),
+        isNull(audiences.deletedAt),
+      ),
+    );
+  return found.length > 0;
 }
 
 export type AudiencePage = ShownAudience & {
@@ -372,7 +391,8 @@ export async function listAudienceSyncs(
       added: audienceSyncs.addedCount,
       removed: audienceSyncs.removedCount,
       refused: audienceSyncs.refusedCount,
-      withoutDetails: audienceSyncs.withoutDetailsCount,
+      notRemoved: audienceSyncs.notRemovedCount,
+      leftOut: audienceSyncs.leftOutCount,
     })
     .from(audienceSyncs)
     .innerJoin(audienceTargets, eq(audienceTargets.id, audienceSyncs.targetId))

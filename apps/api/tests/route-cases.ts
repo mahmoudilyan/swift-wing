@@ -92,7 +92,7 @@ function readingCases(tenant: Tenant): [string, Details?][] {
     ['GET /connections/sign-ins/:signInId/accounts'],
     ['GET /audiences', open],
     ['GET /audiences/options', open],
-    ['POST /audiences/estimate', { body: { listId, platforms, match } }],
+    ['POST /audiences/estimate', { body: { listId, platforms, match, companyCountries: ['US'] } }],
     ['GET /audiences/:audienceId'],
     ['GET /audiences/:audienceId/syncs'],
     ['GET /workflows', open],
@@ -296,6 +296,9 @@ export function openMixedCases(owner: Tenant, stranger: Tenant): RouteCase[] {
     createCase({ ...stranger, ...foreign }, route, details);
   return [
     own('GET /lists/:listId/rows/:rowId', {}, { rowId }),
+    own('POST /audiences/estimate', {
+      body: { listId: ownListId, platforms, match, audienceId: owner.audienceId },
+    }),
     own('GET /lists/:listId/live', { ...open, query: `?rows=${rowId}` }),
     own(cell, { body: { value: 'Taken' } }, { rowId }),
     own(cell, { body: { value: 'Taken' } }, { columnId: nameColumnId }),

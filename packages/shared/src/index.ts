@@ -1,11 +1,16 @@
+export * from './ad-country-rules.ts';
+export * from './agreement-answer.ts';
+export * from './agreement-date.ts';
 export * from './audience-contract.ts';
 export * from './audience-words.ts';
 export { findCompanyDomain, findCompanyOfEmail } from './company-of-email.ts';
+export { companyCountriesSchema } from './company-countries.ts';
 export * from './company-search.ts';
 export * from './connection-contract.ts';
 export * from './connection-words.ts';
 export * from './billing-contract.ts';
 export { formatPrice } from './format-price.ts';
+export { readMailbox, toGoogleEmail } from './google-email.ts';
 export { lastDayOf, monthAfter, monthOf } from './next-month.ts';
 export * from './settings-contract.ts';
 export {
@@ -15,6 +20,8 @@ export {
   isPrivatePage,
   readPageKey,
 } from './page-path.ts';
+export * from './decide-ad-lead.ts';
+export * from './detail-origins.ts';
 export { createReadiness } from './create-readiness.ts';
 export * from './health-paths.ts';
 export { parseEnvironment } from './parse-environment.ts';

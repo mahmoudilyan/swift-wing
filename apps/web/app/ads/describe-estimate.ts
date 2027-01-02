@@ -9,7 +9,7 @@ const nobodyWords: Record<NobodyReason, string> = {
   no_emails_or_phones: 'Nobody, there are no emails or phones',
   no_phones: 'Nobody, there are no phones',
   no_names: 'Nobody, there are no names with a company',
-  found_details: 'Nobody, Google only takes details people gave you',
+  found_details: 'Nobody, Swiftwing found these details',
 };
 
 export function describeWithDetails(count: number) {

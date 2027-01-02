@@ -63,86 +63,7 @@ export type {
   TokenFacts,
   WorkflowResource,
 } from './queries/connections.ts';
-export { addAudienceMember, removeAudienceMember } from './queries/audience-additions.ts';
-export type { AudienceAddition } from './queries/audience-additions.ts';
-export {
-  listSecrets,
-  listWorkspaceConnections,
-  listWorkspaceTargets,
-  purgeAudiences,
-  purgeAudienceSyncs,
-  replaceSecret,
-  secretKinds,
-} from './queries/audience-cleanup.ts';
-export type { SecretKind, StoredSecret } from './queries/audience-cleanup.ts';
-export { readAudienceLeads } from './queries/audience-leads.ts';
-export type { AudienceLead, AudienceLeadsRequest } from './queries/audience-leads.ts';
-export {
-  listMembersToRemove,
-  planMembers,
-  planOptOuts,
-  saveAddedMembers,
-  saveRemovedMembers,
-  startAddingMembers,
-} from './queries/audience-members.ts';
-export type { BatchMember, PlannedMember } from './queries/audience-members.ts';
-export {
-  endRunningSync,
-  listRequestIds,
-  markTargetGone,
-  refuseAudience,
-  repairAudience,
-  saveAudienceAnswer,
-  saveRemoveFailure,
-} from './queries/audience-results.ts';
-export type { AudienceAnswer } from './queries/audience-results.ts';
-export {
-  listClosingConnections,
-  listOpenTargets,
-  listRemovedTargets,
-  listWaitingTargets,
-  requestChangedLists,
-  requestDailyChecks,
-  requestOptOuts,
-} from './queries/audience-schedule.ts';
-export type { AudienceClock } from './queries/audience-schedule.ts';
-export {
-  beginSync,
-  failSync,
-  finishSync,
-  forgetExternalAudience,
-  markOptOutsRead,
-  mayReachPlatform,
-  readClock,
-  readOptOutMark,
-  readTarget,
-  saveExternalAudience,
-  savePlan,
-  startMaking,
-} from './queries/audience-syncs.ts';
-export type { FinishedPlan, SyncStart, TargetRecord } from './queries/audience-syncs.ts';
-export type { SyncFailure, SyncKind } from './queries/audience-targets.ts';
-export {
-  findAudience,
-  findAudienceState,
-  findEmailColumn,
-  listAudienceLists,
-  listAudienceNames,
-  listAudiences,
-  listAudienceSyncs,
-  sumMatches,
-} from './queries/audience-view.ts';
-export type { AudiencePage, ShownAudience, ShownTarget } from './queries/audience-view.ts';
-export {
-  changeAudience,
-  createAudience,
-  deleteAudience,
-  pauseAudience,
-  repeatRemovals,
-  requestAudienceSync,
-  resumeAudience,
-} from './queries/audiences.ts';
-export type { ChangedAudience, CreatedAudience, NewAudience } from './queries/audiences.ts';
+export * from './audience-exports.ts';
 export { claimDataSource, readDataSource, reportDataSourceProblem } from './queries/data-source.ts';
 export type { DataSourceClaim, DataSourceProblem } from './queries/data-source.ts';
 export {
@@ -152,7 +73,6 @@ export {
   countDoNotContact,
   isDoNotContact,
   isRunLeadDoNotContact,
-  listDoNotContactEmails,
 } from './queries/do-not-contact.ts';
 export { cancelListBuild, findListBuild } from './queries/build-status.ts';
 export { recordEvents } from './queries/events.ts';
@@ -332,6 +252,8 @@ export {
   findWorkspaceSummary,
   setMonthlyAllowance,
 } from './queries/workspaces.ts';
+export { readCompanyCountries, saveCompanyCountries } from './queries/company-countries.ts';
+export type { CompanyAnswer } from './queries/company-countries.ts';
 export { deleteColumn, renameColumn } from './queries/change-column.ts';
 export type { DeleteColumnResult } from './queries/change-column.ts';
 export {

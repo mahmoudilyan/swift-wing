@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { findOverflow } from './find-overflow.ts';
 import { importLeads } from './import-leads.ts';
 import { signedInState } from './signed-in-state.ts';
 import { findWcagViolations } from './wcag-violations.ts';
@@ -74,7 +75,9 @@ test('searches, filters and sorts, and keeps the view in the address', async ({ 
   await expect(listNames(page)).toHaveCount(4);
 });
 
-test('exports, keeps a lead from being contacted, and deletes', async ({ page }, { testId }) => {
+test('exports, keeps a lead from being contacted, and deletes', async ({ context, page }, {
+  testId,
+}) => {
   const name = `Changes ${testId}`;
   await importLeads(page, { content: leads, name });
   const [download] = await Promise.all([
@@ -94,8 +97,25 @@ test('exports, keeps a lead from being contacted, and deletes', async ({ page },
   expect(await findWcagViolations(page)).toEqual([]);
   await question.getByRole('button', { name: "Don't contact" }).click();
   await expect(question).toHaveCount(0);
+  await expect(page.getByText('Ada Moss will not be contacted')).toBeVisible();
   await expect(page.getByRole('main')).toContainText(
-    /will not be contacted|Nobody was added to do not contact/u,
+    'We take them out of your audiences within a day. You also have to ask each ad platform to delete their details.',
+  );
+  for (const size of [
+    { width: 320, height: 640 },
+    { width: 390, height: 844 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect(page.getByRole('button', { name: 'Copy the text' })).toBeVisible();
+    expect(await findOverflow(page), `${size.width} px`).toBe(0);
+    expect(await findWcagViolations(page), `${size.width} px`).toEqual([]);
+  }
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy the text' }).click();
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    /^On \d{1,2} \w+ \d{4} we removed people from the customer list audience \[name\]/u,
   );
 
   await cellOf(page, 2, 0).click();

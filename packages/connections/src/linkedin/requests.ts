@@ -8,6 +8,7 @@ import type { LinkedinSettings } from '../platform-settings.ts';
 
 const accountPrefix = 'urn:li:sponsoredAccount:';
 export const minimumPeople = 300;
+const notInAudience = 404;
 
 const accountUsersSchema = z.object({
   elements: z.array(z.object({ account: z.string(), role: z.string() })),
@@ -205,9 +206,11 @@ export function createLinkedinRequests({
       const isIncomplete =
         data.elements.length !== people.length || data.elements.some(({ status }) => status >= 429);
       if (isIncomplete) throw fail(operation, 'temporary', 'incomplete_answer');
+      const isRefused = (status = 0) =>
+        status >= 400 && !(action === 'remove' && status === notInAudience);
       return {
         refusedMemberIds: people.flatMap((person, index) =>
-          (data.elements[index]?.status ?? 0) >= 400 ? [person.memberId] : [],
+          isRefused(data.elements[index]?.status) ? [person.memberId] : [],
         ),
         requestId: undefined,
       };

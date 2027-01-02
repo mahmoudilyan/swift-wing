@@ -31,7 +31,7 @@ async function signalAll(
         }),
       ),
     );
-    if (answers.includes(false)) {
+    if (!answers.includes(true)) {
       return;
     }
   }

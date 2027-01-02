@@ -8,6 +8,7 @@ import {
   ensureWorkspace,
   importLeads,
   migrateDatabase,
+  saveCompanyCountries,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
 import { calendlySignatureHeader, platforms as everyPlatform } from '@swift-wing/shared';
@@ -41,8 +42,11 @@ const fields = [
   'work_email',
   'phone',
   'country',
+  'agreed_to_ads_on',
+  'ads_agreement',
 ] as const satisfies readonly LeadField[];
 export type ApiLead = Partial<Record<(typeof fields)[number], string>>;
+const usualLead: ApiLead = { country: 'United States' };
 
 export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
   const connectionString = await createEmptyDatabase(process.env['TEST_DATABASE_SERVER_URL'] ?? '');
@@ -116,11 +120,24 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
     return rows;
   }
 
-  async function openWorkspace(clerkOrganizationId = `org_${randomUUID()}`) {
+  function saveCountries(workspaceId: string, countries: readonly string[]) {
+    const person = { userId: 'user_ada', userName: 'Ada Lovelace' };
+    return database.transaction((transaction) =>
+      saveCompanyCountries(transaction, { workspaceId, countries, person, at: now() }),
+    );
+  }
+
+  async function openWorkspace(
+    clerkOrganizationId = `org_${randomUUID()}`,
+    { companyCountries = ['US'] }: { companyCountries?: readonly string[] } = {},
+  ) {
     const workspaceId = await ensureWorkspace(database, {
       clerkOrganizationId,
       monthlyAllowanceMicros: null,
     });
+    if (companyCountries.length > 0) {
+      await saveCountries(workspaceId, companyCountries);
+    }
 
     function openPerson(userId: string, role?: Role) {
       const token = createToken({ organizationId: clerkOrganizationId, role, userId });
@@ -145,7 +162,7 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
         fileColumns: fields,
         targets: fields.map((field) => ({ kind: 'field', field })),
         rows: leads.map((lead, index) => {
-          const cells = fields.map((field) => lead[field] ?? '');
+          const cells = fields.map((field) => ({ ...usualLead, ...lead })[field] ?? '');
           return { lineNumber: index + 2, cells, original: cells, summary: '' };
         }),
         rejections: [],
@@ -161,6 +178,7 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
       clerkOrganizationId,
       createList,
       openPerson,
+      saveCountries: (countries: readonly string[]) => saveCountries(workspaceId, countries),
       send: openPerson(`user_${randomUUID()}`),
       sendAsMember: openPerson(`user_${randomUUID()}`, 'member'),
       connect: (platform: PlatformName) =>

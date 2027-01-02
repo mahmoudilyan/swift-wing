@@ -1,3 +1,4 @@
+import type { LeftOutGroup } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -5,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -52,7 +54,12 @@ export const memberState = pgEnum('audience_member_state', [
   'pending_remove',
   'refused',
 ]);
-export const permissionKind = pgEnum('audience_permission_kind', ['ads_use', 'google_first_party']);
+export const permissionKind = pgEnum('audience_permission_kind', [
+  'ads_use',
+  'google_first_party',
+  'agreement',
+  'us_notice',
+]);
 
 export const audiences = pgTable(
   'audiences',
@@ -112,8 +119,10 @@ export const audienceTargets = pgTable(
     syncedRevision: integer().notNull().default(0),
     listReadAt: instant(),
     changeSeenAt: instant(),
+    removalPlanId: uuid(),
     leadCount: integer().notNull().default(0),
     usableCount: integer().notNull().default(0),
+    leftOut: jsonb().$type<LeftOutGroup[]>().notNull().default([]),
     matchedCount: integer(),
     isMatchedExact: boolean(),
     waitingSince: instant(),
@@ -163,6 +172,7 @@ export const audienceMembers = pgTable(
     sentDetails: text(),
     seenIn: uuid().notNull(),
     sentAt: instant(),
+    refusedIn: uuid(),
   },
   (t) => [
     unique().on(t.targetId, t.memberKey),
@@ -190,7 +200,9 @@ export const audienceSyncs = pgTable(
     addedCount: integer().notNull().default(0),
     removedCount: integer().notNull().default(0),
     refusedCount: integer().notNull().default(0),
-    withoutDetailsCount: integer().notNull().default(0),
+    leftOutCount: integer().notNull().default(0),
+    notRemovedCount: integer().notNull().default(0),
+    planId: uuid(),
     externalRequestIds: text()
       .array()
       .notNull()
@@ -234,6 +246,10 @@ export const audiencePermissions = pgTable(
     audienceName: text().notNull(),
     kind: permissionKind().notNull(),
     wording: text().notNull(),
+    answers: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     platforms: platform().array().notNull(),
     matchedBy: text().array().notNull(),
     givenBy: text().notNull(),

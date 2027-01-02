@@ -60,14 +60,18 @@ export async function savePage(
   database: Database,
   buildId: string,
   people: readonly FoundPerson[],
-  { isLast = false, branchCount = 1 } = {},
+  {
+    isLast = false,
+    branchCount = 1,
+    country = null,
+  }: { isLast?: boolean; branchCount?: number; country?: string | null } = {},
 ) {
   const build = await readListBuild(database, buildId);
   if (build === undefined) {
     throw new Error('The build does not exist');
   }
   const { branch, page } = build;
-  return savePeoplePage(database, { buildId, branch, page, people, isLast, branchCount });
+  return savePeoplePage(database, { buildId, branch, page, people, country, isLast, branchCount });
 }
 
 export async function readBuildMoney(database: Database, workspaceId: string, buildId: string) {

@@ -50,11 +50,15 @@ export function AudienceNotices({
           The people on this server are made up, so no ad platform gets them.
         </Notice>
       )}
-      <AccountNotices accounts={accounts} moments={moments} returnTo={`/ads/${id}`} isForOne />
+      <AccountNotices
+        accounts={accounts}
+        moments={moments}
+        returnTo={`/ads/${id}`}
+        targets={isDeleted ? [] : targets.filter(({ isRemoved }) => !isRemoved)}
+      />
       {isPaused && !isDeleted && (
         <Notice tone="plain" title="The sync is paused">
-          Changes in the list reach the platforms after you resume it. People who asked not to be
-          contacted are still taken out.
+          It adds nobody, and still takes out people who may not be sent any more.
         </Notice>
       )}
     </>

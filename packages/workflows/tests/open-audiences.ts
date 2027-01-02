@@ -8,6 +8,7 @@ import {
   ensureWorkspace,
   importLeads,
   migrateDatabase,
+  saveCompanyCountries,
 } from '@swift-wing/database';
 import { createEmptyDatabase } from '@swift-wing/database-testing';
 import { leadKeys } from '@swift-wing/shared';
@@ -26,8 +27,22 @@ import type { AreaContext } from '../src/index.ts';
 import { audienceRemove, audienceResult, audienceSync, connectionClose } from '../src/workflows.ts';
 import { createAreaContext } from './area-context.ts';
 
-const fields = ['name', 'company', 'work_email', 'phone'] as const satisfies readonly LeadField[];
+const fields = [
+  'name',
+  'company',
+  'work_email',
+  'phone',
+  'country',
+  'agreed_to_ads_on',
+  'ads_agreement',
+] as const satisfies readonly LeadField[];
 export type AudienceLead = Partial<Record<(typeof fields)[number], string>>;
+const usualLead: AudienceLead = { country: 'United States' };
+export const agreed = { agreed_to_ads_on: '2026-04-03', ads_agreement: 'Tick box in our plugin' };
+const byEmail: AudienceMatch = { name: false, email: true, phone: false };
+const everyTick = ['agreement', 'us_notice', 'google_first_party'] as const;
+type TickKind = (typeof everyTick)[number];
+type Tick = { kind: TickKind; match?: AudienceMatch; answers?: readonly string[] };
 type Change = (activities: AudienceActivities) => Partial<AudienceActivities>;
 
 const workflows = { audienceSync, audienceResult, audienceRemove, connectionClose };
@@ -117,11 +132,20 @@ export async function openAudiences() {
     return rows;
   }
 
-  function createWorkspace() {
-    return ensureWorkspace(database, {
+  function saveCountries(workspaceId: string, countries: readonly string[]) {
+    const person = { userId: 'user_ada', userName: 'Ada' };
+    return database.transaction((transaction) =>
+      saveCompanyCountries(transaction, { workspaceId, countries, person, at: now() }),
+    );
+  }
+
+  async function createWorkspace() {
+    const workspaceId = await ensureWorkspace(database, {
       clerkOrganizationId: `org_${randomUUID()}`,
       monthlyAllowanceMicros: null,
     });
+    await saveCountries(workspaceId, ['US']);
+    return workspaceId;
   }
 
   async function createList(workspaceId: string, leads: readonly AudienceLead[]) {
@@ -133,7 +157,7 @@ export async function openAudiences() {
       fileColumns: fields,
       targets: fields.map((field) => ({ kind: 'field', field })),
       rows: leads.map((lead, index) => {
-        const cells = fields.map((field) => lead[field] ?? '');
+        const cells = fields.map((field) => ({ ...usualLead, ...lead })[field] ?? '');
         return { lineNumber: index + 2, cells, original: cells, summary: '' };
       }),
       rejections: [],
@@ -147,13 +171,22 @@ export async function openAudiences() {
   function changeLeads(sheetId: string) {
     const rowAt =
       '(select id from sheet_rows where sheet_id = $1 order by position, id offset $2 limit 1)';
+    const setField = (index: number, field: LeadField, value: string) =>
+      query(
+        `update sheet_rows set values = values || jsonb_build_object(
+           (select key::text from sheet_columns where sheet_id = $1 and field = $4), $3::text)
+         where id = ${rowAt}`,
+        [sheetId, index, value, field],
+      );
     return {
-      setEmail: (index: number, email: string) =>
+      setEmail: (index: number, email: string) => setField(index, 'work_email', email),
+      setField,
+      setFound: (index: number, field: LeadField) =>
         query(
-          `update sheet_rows set values = values || jsonb_build_object(
-             (select key::text from sheet_columns where sheet_id = $1 and field = 'work_email'), $3::text)
+          `update sheet_rows set origins = origins || jsonb_build_object(
+             (select key::text from sheet_columns where sheet_id = $1 and field = $3), 'finder')
            where id = ${rowAt}`,
-          [sheetId, index, email],
+          [sheetId, index, field],
         ),
       setDeleted: (index: number, isDeleted: boolean) =>
         query(
@@ -172,13 +205,15 @@ export async function openAudiences() {
 
   async function createSynced({
     leads,
-    match = { name: false, email: true, phone: false },
+    match = byEmail,
     platform = 'linkedin',
+    ticks = everyTick,
     workspaceId: ownWorkspace,
   }: {
     leads: readonly AudienceLead[];
     match?: AudienceMatch;
     platform?: AdPlatform;
+    ticks?: readonly TickKind[];
     workspaceId?: string;
   }) {
     const workspaceId = ownWorkspace ?? (await createWorkspace());
@@ -192,7 +227,7 @@ export async function openAudiences() {
       name: `Freight buyers ${randomUUID()}`,
       platforms: [platform],
       hasPermission: true,
-      hasGooglePermission: true,
+      hasGooglePermission: false,
       dailyMinute: 360,
       nextCheckAt: new Date(Date.now() + 86_400_000),
       person: { userId: 'user_ada', userName: 'Ada' },
@@ -200,6 +235,20 @@ export async function openAudiences() {
     const targetId = created.status === 'created' ? created.targetIds[0] : undefined;
     if (created.status !== 'created' || targetId === undefined) {
       throw new Error(created.status);
+    }
+    const { audienceId } = created;
+    const tick = ({ kind, answers = [], match: ways = match }: Tick) =>
+      query(
+        `insert into audience_permissions (workspace_id, audience_id, audience_name, kind, wording,
+           answers, platforms, matched_by, given_by, given_by_name)
+         values ($1, $2, 'Buyers', $3, 'Yes', $4, array[$5]::platform[], $6, 'user_ada', 'Ada')`,
+        [
+          ...[workspaceId, audienceId, kind, answers, platform],
+          Object.entries(ways).flatMap(([way, isUsed]) => (isUsed ? [way] : [])),
+        ],
+      );
+    for (const kind of ticks) {
+      await tick({ kind, answers: kind === 'agreement' ? [agreed.ads_agreement] : [] });
     }
     const readTargetRow = async () => {
       const [row] = await query<Record<string, unknown>>(
@@ -214,8 +263,15 @@ export async function openAudiences() {
       sheetId,
       targetId,
       platform,
-      audienceId: created.audienceId,
+      audienceId,
       leads: changeLeads(sheetId),
+      tick,
+      setMatch: ({ name, email, phone }: AudienceMatch) =>
+        query(
+          `update audiences set matches_name = $2, matches_email = $3, matches_phone = $4
+           where id = $1`,
+          [audienceId, name, email, phone],
+        ),
       readTargetRow,
       readPeople: () =>
         fake
@@ -294,6 +350,7 @@ export async function openAudiences() {
     query,
     readHistory,
     run,
+    saveCountries,
     settings,
     signalWithStart,
     sync: (targetId: string, options?: Parameters<typeof run>[2]) =>

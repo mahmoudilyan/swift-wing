@@ -55,6 +55,15 @@ function toMember(person: MatchDetails) {
   };
 }
 
+const granted = { adUserData: 'CONSENT_GRANTED', adPersonalization: 'CONSENT_GRANTED' };
+
+function toNewMember(person: MatchDetails) {
+  return {
+    ...toMember(person),
+    ...(person.agreedOn === undefined ? {} : { consent: granted }),
+  };
+}
+
 function isSendable({ emailHash, phoneHash }: MatchDetails) {
   const hashes = [emailHash, phoneHash].filter((hash) => hash !== undefined);
   return hashes.length > 0 && hashes.every((hash) => hashPattern.test(hash));
@@ -245,7 +254,7 @@ export function createGoogleAdsRequests({
         accessToken: access.accessToken,
         json: {
           destinations: [toDestination(access, audienceId)],
-          audienceMembers: sendable.map(toMember),
+          audienceMembers: sendable.map(action === 'add' ? toNewMember : toMember),
           encoding: 'HEX',
           ...terms,
         },

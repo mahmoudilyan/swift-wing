@@ -177,16 +177,22 @@ const answers = {
 
 const outcomes = { found: 'accepted', not_found: 'not_found', error: 'failed' } as const;
 
-export async function finishRow(database: Database, row: RowOfRun, result: LeadResult) {
+export async function finishRow(
+  database: Database,
+  row: RowOfRun,
+  result: LeadResult,
+  value: string = answers.found.value,
+) {
   const { pass = 1, ...cell } = row;
   const lookupId = await reserveFirst(database, row);
-  await settleLookup(database, { ...cell, lookupId, answer: answers[result] });
+  const answer = result === 'found' ? { ...answers.found, value } : answers[result];
+  await settleLookup(database, { ...cell, lookupId, answer });
   await saveAttemptOutcome(database, { ...cell, pass, position: 1, outcome: outcomes[result] });
   return saveCellResult(database, {
     ...cell,
     result:
       result === 'found'
-        ? { status: 'found', value: 'ada@example.com', endpointId: firstEndpointId }
+        ? { status: 'found', value, endpointId: firstEndpointId }
         : { status: result },
   });
 }

@@ -11,8 +11,22 @@ import {
   describeWithDetails,
 } from './describe-estimate.ts';
 
-const linkedin = { platform: 'linkedin', upTo: 2100, about: null, nobodyBecause: null } as const;
-const meta = { platform: 'meta', upTo: 0, about: null, nobodyBecause: 'no_emails' } as const;
+type PlatformEstimate = Estimate['platforms'][number];
+
+const linkedin: PlatformEstimate = {
+  platform: 'linkedin',
+  upTo: 2100,
+  about: null,
+  nobodyBecause: null,
+  leftOut: [],
+};
+const meta: PlatformEstimate = {
+  platform: 'meta',
+  upTo: 0,
+  about: null,
+  nobodyBecause: 'no_emails',
+  leftOut: [{ country: 'US', reason: 'no_details', count: 2100 }],
+};
 const estimate: Estimate = {
   leadCount: 2100,
   withNameAndCompany: 2100,
@@ -48,7 +62,7 @@ test('each platform says how many, or why nobody', () => {
     'Nobody, there are no emails or phones',
     'Nobody, there are no phones',
     'Nobody, there are no names with a company',
-    'Nobody, Google only takes details people gave you',
+    'Nobody, Swiftwing found these details',
   ]);
   expect(describePlatformReach({ ...meta, nobodyBecause: null }, 0).value).toBe('Nobody yet');
 });

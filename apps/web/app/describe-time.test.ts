@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
   describeAge,
   describeDailyTime,
+  describeFullDay,
   describeLongDay,
   describeMoment,
   describeShortDay,
@@ -41,4 +42,9 @@ test('days are those of the person who looks', () => {
 test('the daily check is told in the time of the person who looks', () => {
   expect(describeDailyTime(1000, moments)).toBe('Every day at 17:40');
   expect(describeDailyTime(1420, moments)).toBe('Every day at 00:40');
+});
+
+test('a day in a letter always has its year', () => {
+  expect(describeFullDay(moments.now, 'Europe/Berlin')).toBe('26 December 2026');
+  expect(describeFullDay(new Date('2026-12-31T23:30:00Z'), 'Europe/Berlin')).toBe('1 January 2027');
 });

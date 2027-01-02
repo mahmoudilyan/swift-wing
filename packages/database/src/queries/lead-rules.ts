@@ -8,7 +8,7 @@ import { leads } from '../schema/index.ts';
 import { isOneOf } from './id-lists.ts';
 
 type Reader = Pick<Database, 'select'>;
-type TextField = Exclude<LeadField, 'company_size'>;
+type TextField = Exclude<LeadField, 'agreed_to_ads_on' | 'company_size'>;
 
 const textColumns = {
   name: leads.name,
@@ -20,6 +20,7 @@ const textColumns = {
   linkedin_url: leads.linkedinUrl,
   work_email: leads.workEmail,
   phone: leads.phone,
+  ads_agreement: leads.adsAgreement,
 } satisfies Record<TextField, unknown>;
 
 const valueReaders: Partial<Record<RuleField, (value: string) => string>> = {
@@ -81,6 +82,15 @@ function matchesSize({ operator, from = 0, to = 0 }: Rule): SQL | undefined {
   return conditions[operator];
 }
 
+function matchesAgreementDate({ operator }: Rule): SQL | undefined {
+  const day = leads.agreedToAdsOn;
+  const conditions: Partial<Record<RuleOperator, SQL>> = {
+    is_empty: isNull(day),
+    is_not_empty: isNotNull(day),
+  };
+  return conditions[operator];
+}
+
 function hasEmailState(values: readonly string[]) {
   const states = [
     ...(values.includes('verified') ? [eq(leads.isEmailVerified, true)] : []),
@@ -122,6 +132,8 @@ function findCondition(database: Reader, rule: Rule): SQL | undefined {
   switch (rule.field) {
     case 'company_size':
       return matchesSize(rule);
+    case 'agreed_to_ads_on':
+      return matchesAgreementDate(rule);
     case 'work_email':
       return matchesEmail(rule);
     case 'list':

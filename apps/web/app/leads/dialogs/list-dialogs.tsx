@@ -2,6 +2,7 @@ import type { Lead, ListColumn } from '@swift-wing/shared';
 import { useNavigate, useRevalidator } from 'react-router';
 import { ConfirmDialog } from '../../components/confirm-dialog.tsx';
 import { formatCount, formatNumber } from '../../format-count.ts';
+import { describeBlockedLeads } from '../describe-blocked-leads.ts';
 import { nameLead } from '../describe-cell.ts';
 import { useList } from '../list-context.tsx';
 import type { ListDialog } from '../list-context.tsx';
@@ -132,7 +133,7 @@ function DeleteLeads({ leads, onClose }: LeadsProps) {
 export const mostNotContacted = 1000;
 
 function DoNotContact({ leads, onClose }: LeadsProps) {
-  const { listId, say, state } = useList();
+  const { listId, moments, say, state } = useList();
   const { chosen, count, words } = useChosenLeads(leads);
   return (
     <ConfirmDialog
@@ -149,18 +150,8 @@ function DoNotContact({ leads, onClose }: LeadsProps) {
         if (value === undefined) {
           return error;
         }
-        const title =
-          value.leadCount === 0
-            ? 'Nobody was added to do not contact'
-            : `${count === 1 ? words : formatCount(value.leadCount, 'lead')} will not be contacted`;
-        say({
-          tone: value.leadCount === 0 ? 'failed' : 'plain',
-          title,
-          text:
-            value.leadCount === 0
-              ? 'A lead needs an email, a LinkedIn URL, or a name and a company.'
-              : `${state.head.name} keeps the lead${count === 1 ? '' : 's'}. Workflows and ads leave ${count === 1 ? 'it' : 'them'} out.`,
-        });
+        const { leadCount } = value;
+        say(describeBlockedLeads({ count, leadCount, listName: state.head.name, moments, words }));
         return null;
       }}
     >

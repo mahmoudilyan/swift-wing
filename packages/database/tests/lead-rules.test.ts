@@ -173,3 +173,26 @@ test('a lead without a person goes by its company, then its domain', async () =>
     { name: 'reem.example', jobTitle: '', company: 'reem.example' },
   ]);
 });
+
+test('finds the leads with and without an agreement to ads', async () => {
+  const list = await createLeadList(database, {
+    workspaceId: await createWorkspace(database),
+    fields: ['name', 'agreed_to_ads_on', 'ads_agreement'],
+    leads: [
+      { name: 'Fay', agreed_to_ads_on: '2026-04-03', ads_agreement: 'Tick box in our plugin' },
+      { name: 'Gus', agreed_to_ads_on: 'yes' },
+    ],
+  });
+  await indexWorkspaceChanges(database, list);
+  const find = async (choice: Partial<Rule>) => {
+    const rules = group(rule(choice));
+    const { people } = await previewLeads(database, { workspaceId: list.workspaceId, rules });
+    return people.map(({ name }) => name);
+  };
+
+  expect(await find({ field: 'agreed_to_ads_on', operator: 'is_not_empty' })).toEqual(['Fay']);
+  expect(await find({ field: 'agreed_to_ads_on', operator: 'is_empty' })).toEqual(['Gus']);
+  expect(await find({ field: 'ads_agreement', operator: 'contains', values: ['PLUGIN'] })).toEqual([
+    'Fay',
+  ]);
+});

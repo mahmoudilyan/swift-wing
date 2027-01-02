@@ -231,7 +231,7 @@ export function createFakeMeta({
         const name = form.get('name');
         const isComplete =
           form.get('subtype') === 'CUSTOM' &&
-          form.get('customer_file_source') === 'BOTH_USER_AND_PARTNER_PROVIDED';
+          form.get('customer_file_source') === 'USER_PROVIDED_ONLY';
         if (!name || !isComplete) return fail(100);
         const reference = (form.get('description') ?? '').slice(descriptionPrefix.length);
         return { status: 200, body: { id: audiences.create({ accountId, name, reference }) } };

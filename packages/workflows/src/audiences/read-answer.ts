@@ -16,7 +16,8 @@ const ended: AnswerResult = { status: 'ended' };
 type WaitingTarget = OpenTarget & { externalAudienceId: string; waitingSince: Date };
 
 function isWaitingTarget(target: OpenTarget | undefined): target is WaitingTarget {
-  return (target?.externalAudienceId ?? null) !== null && (target?.waitingSince ?? null) !== null;
+  const { externalAudienceId, removedAt, waitingSince } = target ?? {};
+  return Boolean(externalAudienceId) && Boolean(waitingSince) && removedAt === null;
 }
 
 function describeWait(

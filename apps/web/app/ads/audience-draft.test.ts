@@ -81,6 +81,7 @@ const detail: AudienceDetail = {
     failure: null,
     matched: null,
     leadCount: 0,
+    leavingCount: 0,
     lastSyncedAt: null,
     isRemoved: false,
   })),

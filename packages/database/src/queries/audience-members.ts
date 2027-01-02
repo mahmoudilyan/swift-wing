@@ -1,17 +1,21 @@
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { audienceMembers, audienceSyncs, audienceTargets } from '../schema/index.ts';
 import { isOneOf } from './id-lists.ts';
 
 type SyncReference = { targetId: string; syncId: string };
-type PlanReference = { targetId: string; planId: string };
+type PlanReference = { targetId: string; syncId: string | null; planId: string };
 
 export type PlannedMember = {
   memberKey: string;
   identifiers: readonly string[];
   details: string;
   detailsHash: string;
+  consentHash: string | null;
 };
+
+export type KeptMember = { id: string; detailsHash: string | null; consentHash: string | null };
 
 export type BatchMember = {
   id: string;
@@ -20,7 +24,55 @@ export type BatchMember = {
   identifiers: string[];
 };
 
-const { state, details, detailsHash, sentDetails, sentAt, seenIn, identifiers } = audienceMembers;
+const { state, details, detailsHash, sentDetails, sentAt, seenIn, identifiers, refusedIn } =
+  audienceMembers;
+const batchFields = { id: audienceMembers.id, details, sentDetails, identifiers };
+
+export type AddedMember = BatchMember & { wasTried: boolean };
+
+export async function startPlan(
+  database: Pick<Database, 'update'>,
+  { targetId, syncId }: SyncReference,
+): Promise<string | undefined> {
+  const [started] = await database
+    .update(audienceSyncs)
+    .set({ planId: sql`uuidv7()` })
+    .where(
+      and(
+        eq(audienceSyncs.id, syncId),
+        eq(audienceSyncs.targetId, targetId),
+        eq(audienceSyncs.status, 'running'),
+      ),
+    )
+    .returning({ planId: audienceSyncs.planId });
+  return started?.planId ?? undefined;
+}
+
+export function whilePlanning(
+  database: Pick<Database, 'transaction'>,
+  reference: PlanReference,
+  change: (transaction: Transaction) => Promise<unknown>,
+): Promise<boolean> {
+  return database.transaction(async (transaction) => {
+    if ((await lockSync(transaction, reference)) === undefined) {
+      return false;
+    }
+    await change(transaction);
+    return true;
+  });
+}
+
+const consentMark = sql.raw("':'");
+const plannedHash = sql`concat_ws(${consentMark}, planned."detailsHash", planned."consentHash")`;
+const canBeAddedOver = sql`(
+  split_part(${detailsHash}, ${consentMark}, 1) = split_part(excluded.details_hash, ${consentMark}, 1)
+  and (split_part(excluded.details_hash, ${consentMark}, 2) <> ''
+    or split_part(${detailsHash}, ${consentMark}, 2) = '')
+)`;
+
+function markForSending(personHash: SQL, consentHash: SQL) {
+  return sql`concat(${personHash}, ${consentMark}, ${consentHash}, ${consentMark}, 'again')`;
+}
 
 function chooseState(resendBefore: Date | null) {
   const isSame = sql`${detailsHash} is not distinct from excluded.details_hash`;
@@ -30,7 +82,7 @@ function chooseState(resendBefore: Date | null) {
     when ${state} = 'sent' and ${isSame} then 'pending_add'
     when ${state} = 'refused' and ${isSame} then 'refused'
     when ${state} = 'pending_replace' then 'pending_replace'
-    when ${isSame} or ${sentDetails} is null then 'pending_add'
+    when ${isSame} or ${canBeAddedOver} or ${sentDetails} is null then 'pending_add'
     else 'pending_replace'
   end)::audience_member_state`;
 }
@@ -42,27 +94,27 @@ function chooseDetails() {
     then ${details} else excluded.details end`;
 }
 
-export async function planMembers(
-  database: Pick<Database, 'insert'>,
-  {
-    targetId,
-    planId,
-    members,
-    resendBefore,
-  }: PlanReference & { members: readonly PlannedMember[]; resendBefore: Date | null },
-): Promise<void> {
+type PlannedPage = PlanReference & {
+  members: readonly PlannedMember[];
+  resendBefore: Date | null;
+};
+
+async function insertPage(
+  transaction: Transaction,
+  { targetId, planId, members, resendBefore }: PlannedPage,
+) {
   const unique = [...new Map(members.toReversed().map((member) => [member.memberKey, member]))];
   if (unique.length === 0) {
     return;
   }
   const planned = sql`jsonb_to_recordset(${JSON.stringify(unique.map(([, member]) => member))}::jsonb)
-    as planned("memberKey" text, "identifiers" text[], "details" text, "detailsHash" text)`;
-  await database
+    as planned("memberKey" text, "identifiers" text[], "details" text, "detailsHash" text, "consentHash" text)`;
+  await transaction
     .insert(audienceMembers)
     .select(
       sql`select uuidv7(), ${targetId}::uuid, planned."memberKey", planned."identifiers",
-        'pending_add'::audience_member_state, planned."details", planned."detailsHash",
-        null::text, ${planId}::uuid, null::timestamptz from ${planned}`,
+        'pending_add'::audience_member_state, planned."details", ${plannedHash},
+        null::text, ${planId}::uuid, null::timestamptz, null::uuid from ${planned}`,
     )
     .onConflictDoUpdate({
       target: [audienceMembers.targetId, audienceMembers.memberKey],
@@ -78,31 +130,94 @@ export async function planMembers(
     });
 }
 
+export function planMembers(
+  database: Pick<Database, 'transaction'>,
+  page: PlannedPage,
+): Promise<boolean> {
+  return whilePlanning(database, page, (transaction) => insertPage(transaction, page));
+}
+
+const wasSent = and(isNotNull(sentAt), isNotNull(sentDetails));
+
+export function listSentMembers(
+  database: Pick<Database, 'select'>,
+  {
+    targetId,
+    syncId,
+    planId,
+    after,
+    limit,
+  }: PlanReference & { after: string | null; limit: number },
+): Promise<BatchMember[]> {
+  return database
+    .select(batchFields)
+    .from(audienceMembers)
+    .where(
+      and(
+        eq(audienceMembers.targetId, targetId),
+        ne(seenIn, planId),
+        syncId === null ? isNotNull(sentDetails) : wasSent,
+        after === null ? undefined : gt(audienceMembers.id, after),
+      ),
+    )
+    .orderBy(asc(audienceMembers.id))
+    .limit(limit);
+}
+
+export function keepMembers(
+  database: Pick<Database, 'transaction'>,
+  { members, ...plan }: PlanReference & { members: readonly KeptMember[] },
+): Promise<boolean> {
+  const kept = sql`jsonb_to_recordset(${JSON.stringify(members)}::jsonb)
+    as kept("id" uuid, "detailsHash" text, "consentHash" text)`;
+  const sentHash = markForSending(sql`kept."detailsHash"`, sql`kept."consentHash"`);
+  return whilePlanning(database, plan, (transaction) =>
+    transaction
+      .update(audienceMembers)
+      .set({
+        state: sql`(case when ${state} = 'refused' then 'refused'
+          when ${sentAt} is null then 'pending_add' else 'sent' end)::audience_member_state`,
+        details: null,
+        detailsHash: sql`case when ${state} in ('sent', 'refused') then ${detailsHash} else ${sentHash} end`,
+        seenIn: plan.planId,
+      })
+      .from(kept)
+      .where(
+        and(
+          eq(audienceMembers.targetId, plan.targetId),
+          eq(audienceMembers.id, sql`kept."id"`),
+          isNotNull(sentDetails),
+        ),
+      ),
+  );
+}
+
+export async function hasMembersToAdd(
+  database: Pick<Database, 'select'>,
+  targetId: string,
+): Promise<boolean> {
+  const found = await database
+    .select({ id: audienceMembers.id })
+    .from(audienceMembers)
+    .where(
+      and(
+        eq(audienceMembers.targetId, targetId),
+        inArray(state, ['pending_add', 'pending_replace']),
+      ),
+    )
+    .limit(1);
+  return found.length > 0;
+}
+
 const removing = {
   state: 'pending_remove' as const,
   details: null,
   detailsHash: sql`case when ${state} = 'pending_replace' then null else ${detailsHash} end`,
 };
 
-export async function planOptOuts(
-  database: Pick<Database, 'update'>,
-  { targetId, planId, identifiers: optedOut }: PlanReference & { identifiers: readonly string[] },
-): Promise<void> {
-  await database
-    .update(audienceMembers)
-    .set({ ...removing, seenIn: planId })
-    .where(
-      and(
-        eq(audienceMembers.targetId, targetId),
-        isNotNull(sentDetails),
-        sql`${identifiers} && ${sql.param([...optedOut])}::text[]`,
-      ),
-    );
-}
-
 export async function removeUnseenMembers(
   transaction: Transaction,
-  { targetId, planId }: PlanReference,
+  { targetId, planId }: Omit<PlanReference, 'syncId'>,
 ): Promise<void> {
   const isUnseen = and(eq(audienceMembers.targetId, targetId), ne(seenIn, planId));
   await transaction.delete(audienceMembers).where(and(isUnseen, isNull(sentDetails)));
@@ -111,7 +226,7 @@ export async function removeUnseenMembers(
 
 export async function countPlannedMembers(
   transaction: Transaction,
-  { targetId, planId }: PlanReference,
+  { targetId, planId }: Omit<PlanReference, 'syncId'>,
 ) {
   const [found] = await transaction
     .select({
@@ -127,11 +242,17 @@ export async function countPlannedMembers(
   return found ?? { usable: 0, changes: 0 };
 }
 
-const batchFields = { id: audienceMembers.id, details, sentDetails, identifiers };
+function wasNotRefusedIn(roundId: string) {
+  return or(isNull(refusedIn), ne(refusedIn, roundId));
+}
 
 export function listMembersToRemove(
   database: Pick<Database, 'select'>,
-  { targetId, limit, planId }: { targetId: string; limit: number; planId?: string },
+  {
+    targetId,
+    limit,
+    ...round
+  }: { targetId: string; limit: number } & ({ syncId: string } | { removalPlanId: string }),
 ): Promise<BatchMember[]> {
   return database
     .select(batchFields)
@@ -139,9 +260,12 @@ export function listMembersToRemove(
     .where(
       and(
         eq(audienceMembers.targetId, targetId),
-        planId === undefined
-          ? inArray(state, ['pending_remove', 'pending_replace'])
-          : and(eq(state, 'pending_remove'), eq(seenIn, planId)),
+        'removalPlanId' in round
+          ? and(eq(state, 'pending_remove'), wasNotRefusedIn(round.removalPlanId))
+          : and(
+              inArray(state, ['pending_remove', 'pending_replace']),
+              wasNotRefusedIn(round.syncId),
+            ),
       ),
     )
     .orderBy(asc(audienceMembers.id))
@@ -151,36 +275,87 @@ export function listMembersToRemove(
 export async function startAddingMembers(
   database: Database,
   { targetId, syncId, limit }: SyncReference & { limit: number },
-): Promise<BatchMember[]> {
+): Promise<AddedMember[]> {
   return database.transaction(async (transaction) => {
     if (!(await lockSync(transaction, { targetId, syncId }))) {
       return [];
     }
-    const next = transaction
-      .select({ id: audienceMembers.id })
+    const next = await transaction
+      .select({ id: audienceMembers.id, wasTried: isNotNull(sentDetails).mapWith(Boolean) })
       .from(audienceMembers)
-      .where(and(eq(audienceMembers.targetId, targetId), eq(state, 'pending_add')))
+      .where(
+        and(eq(audienceMembers.targetId, targetId), eq(state, 'pending_add'), isNotNull(details)),
+      )
       .orderBy(asc(audienceMembers.id))
       .limit(limit);
-    return transaction
+    const ids = next.map(({ id }) => id);
+    const tried = new Set(next.flatMap(({ id, wasTried }) => (wasTried ? [id] : [])));
+    const members = await transaction
       .update(audienceMembers)
       .set({ sentDetails: sql`${details}` })
-      .where(and(inArray(audienceMembers.id, next), isNotNull(details)))
+      .where(isOneOf(audienceMembers.id, ids))
       .returning(batchFields);
+    return members.map((member) => ({ ...member, wasTried: tried.has(member.id) }));
   });
+}
+
+export async function forgetFirstTries(
+  database: Database,
+  {
+    targetId,
+    syncId,
+    members,
+  }: SyncReference & { members: readonly Pick<AddedMember, 'id' | 'wasTried'>[] },
+): Promise<void> {
+  const ids = members.flatMap(({ id, wasTried }) => (wasTried ? [] : [id]));
+  await database.transaction(async (transaction) => {
+    if (await lockSync(transaction, { targetId, syncId })) {
+      await transaction
+        .update(audienceMembers)
+        .set({ sentDetails: null })
+        .where(
+          and(
+            eq(audienceMembers.targetId, targetId),
+            isOneOf(audienceMembers.id, ids),
+            eq(state, 'pending_add'),
+            isNull(sentAt),
+          ),
+        );
+    }
+  });
+}
+
+export function listStayingMembers(
+  database: Pick<Database, 'select'>,
+  { targetId, identifiers: wanted }: { targetId: string; identifiers: readonly string[] },
+): Promise<BatchMember[]> {
+  return database
+    .select(batchFields)
+    .from(audienceMembers)
+    .where(
+      and(
+        eq(audienceMembers.targetId, targetId),
+        notInArray(state, ['pending_remove', 'pending_replace']),
+        isNotNull(sentDetails),
+        sql`${identifiers} && ${sql.param([...wanted])}::text[]`,
+      ),
+    );
 }
 
 async function lockSync(
   transaction: Transaction,
-  { targetId, syncId }: Pick<SentBatch, 'syncId' | 'targetId'>,
+  { targetId, syncId, planId }: { targetId: string; syncId: string | null; planId?: string },
 ) {
   const [target] = await transaction
-    .select({ externalAudienceId: audienceTargets.externalAudienceId })
+    .select({
+      externalAudienceId: audienceTargets.externalAudienceId,
+      removalPlanId: audienceTargets.removalPlanId,
+    })
     .from(audienceTargets)
     .where(eq(audienceTargets.id, targetId))
     .for('no key update');
   if (syncId === null) {
-    return target;
+    return planId === undefined || target?.removalPlanId === planId ? target : undefined;
   }
   const [sync] = await transaction
     .select({ id: audienceSyncs.id })
@@ -190,6 +365,7 @@ async function lockSync(
         eq(audienceSyncs.id, syncId),
         eq(audienceSyncs.targetId, targetId),
         eq(audienceSyncs.status, 'running'),
+        planId === undefined ? undefined : eq(audienceSyncs.planId, planId),
       ),
     )
     .for('no key update');
@@ -208,9 +384,13 @@ type SentBatch = {
 async function recordBatch(
   transaction: Transaction,
   { targetId, syncId, requestId, at }: SentBatch,
-  counts: { added?: number; removed?: number; refused?: number },
+  counts: { added?: number; removed?: number; refused?: number; notRemoved?: number },
 ) {
-  const { added = 0, removed = 0, refused = 0 } = counts;
+  const { added = 0, removed = 0, refused = 0, notRemoved = 0 } = counts;
+  await transaction
+    .update(audienceTargets)
+    .set({ waitingSince: at })
+    .where(eq(audienceTargets.id, targetId));
   if (syncId === null) {
     return;
   }
@@ -220,6 +400,7 @@ async function recordBatch(
       addedCount: sql`${audienceSyncs.addedCount} + ${added}`,
       removedCount: sql`${audienceSyncs.removedCount} + ${removed}`,
       refusedCount: sql`${audienceSyncs.refusedCount} + ${refused}`,
+      notRemovedCount: sql`${audienceSyncs.notRemovedCount} + ${notRemoved}`,
       ...(requestId === undefined
         ? {}
         : {
@@ -227,10 +408,6 @@ async function recordBatch(
           }),
     })
     .where(eq(audienceSyncs.id, syncId));
-  await transaction
-    .update(audienceTargets)
-    .set({ waitingSince: at })
-    .where(eq(audienceTargets.id, targetId));
 }
 
 function saveBatch(
@@ -248,12 +425,37 @@ function saveBatch(
   });
 }
 
+const sentAgain = markForSending(
+  sql`split_part(${detailsHash}, ${consentMark}, 1)`,
+  sql`split_part(${detailsHash}, ${consentMark}, 2)`,
+);
+
 function areInBatch({ targetId, memberIds }: SentBatch) {
   return and(eq(audienceMembers.targetId, targetId), isOneOf(audienceMembers.id, memberIds));
 }
 
-export function saveRemovedMembers(database: Database, batch: SentBatch): Promise<boolean> {
+export function saveRemovedMembers(
+  database: Database,
+  {
+    refusedMemberIds,
+    roundId,
+    ...sent
+  }: SentBatch & { refusedMemberIds: readonly string[]; roundId: string },
+): Promise<boolean> {
+  const refused = new Set(refusedMemberIds);
+  const batch = { ...sent, memberIds: sent.memberIds.filter((id) => !refused.has(id)) };
   return saveBatch(database, batch, async (transaction) => {
+    const notRemoved = await transaction
+      .update(audienceMembers)
+      .set({ refusedIn: roundId })
+      .where(
+        and(
+          areInBatch({ ...batch, memberIds: refusedMemberIds }),
+          inArray(state, ['pending_remove', 'pending_replace']),
+          wasNotRefusedIn(roundId),
+        ),
+      )
+      .returning({ id: audienceMembers.id });
     const gone = await transaction
       .select({ identifiers, sentAt })
       .from(audienceMembers)
@@ -268,7 +470,11 @@ export function saveRemovedMembers(database: Database, batch: SentBatch): Promis
     const shared = gone.flatMap((member) => member.identifiers);
     await transaction
       .update(audienceMembers)
-      .set({ state: 'pending_add' })
+      .set({
+        state: sql`(case when ${details} is null then 'sent' else 'pending_add' end)::audience_member_state`,
+        detailsHash: sql`case when ${details} is not null then ${detailsHash}
+          when ${detailsHash} is not null then ${sentAgain} end`,
+      })
       .where(
         and(
           eq(audienceMembers.targetId, batch.targetId),
@@ -276,7 +482,10 @@ export function saveRemovedMembers(database: Database, batch: SentBatch): Promis
           sql`${identifiers} && ${sql.param(shared)}::text[]`,
         ),
       );
-    return { removed: gone.filter((member) => member.sentAt !== null).length };
+    return {
+      removed: gone.filter((member) => member.sentAt !== null).length,
+      notRemoved: notRemoved.length,
+    };
   });
 }
 

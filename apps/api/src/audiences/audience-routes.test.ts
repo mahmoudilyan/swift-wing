@@ -18,7 +18,7 @@ const { database, findUserName, isEnrichmentAvailable, openWorkspace, query, sig
   await openAdsApi();
 
 const idSchema = z.object({ id: z.uuid() });
-const people = [
+const buyers = [
   { name: 'Ada Lovelace', company: 'Engines', work_email: 'ada@engines.example' },
   { name: 'Grace Hopper', company: 'Compilers' },
 ] satisfies ApiLead[];
@@ -37,7 +37,10 @@ function input({ listId, ...change }: { listId: string } & Record<string, unknow
   };
 }
 
-async function openAds(platforms: readonly AdPlatform[] = ['linkedin'], leads = people) {
+async function openAds(
+  platforms: readonly AdPlatform[] = ['linkedin'],
+  leads: readonly ApiLead[] = buyers,
+) {
   const workspace = await openWorkspace();
   const connectionIds: string[] = [];
   for (const platform of platforms) {
@@ -213,7 +216,7 @@ test('estimates how many people each platform can look for', async () => {
   const { listId, send, workspaceId } = await openAds(
     [],
     [
-      ...people,
+      ...buyers,
       { name: 'Alan Turing', company: 'Bletchley', work_email: 'alan@bletchley.example' },
     ],
   );
@@ -222,15 +225,18 @@ test('estimates how many people each platform can look for', async () => {
     leadKeys: leadKeys({ work_email: 'alan@bletchley.example' }),
   });
 
+  const people = { about: null, nobodyBecause: null };
+  const optedOut = { country: 'US', reason: 'do_not_contact', count: 1 };
+  const leftOut = [optedOut, { country: 'US', reason: 'no_details', count: 1 }];
   expect(await estimate(send, listId)).toEqual({
-    leadCount: 2,
+    leadCount: 3,
     withNameAndCompany: 2,
     withEmail: 1,
     withPhone: 0,
     platforms: [
-      { platform: 'linkedin', upTo: 2, about: null, nobodyBecause: null },
-      { platform: 'meta', upTo: 1, about: null, nobodyBecause: null },
-      { platform: 'google_ads', upTo: 1, about: null, nobodyBecause: null },
+      { ...people, platform: 'linkedin', upTo: 2, leftOut: [optedOut] },
+      { ...people, platform: 'meta', upTo: 1, leftOut },
+      { ...people, platform: 'google_ads', upTo: 1, leftOut },
     ],
     findEmails: null,
   });

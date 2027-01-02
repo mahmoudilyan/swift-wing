@@ -1,6 +1,7 @@
 import type { SyncFailure, SyncStart } from '@swift-wing/database';
 
 export type Reference = { targetId: string; syncId: string };
+export type RemovalReference = { targetId: string; planId: string };
 export type Retried = { earlierWaits: number };
 
 export type PlatformProblem =
@@ -12,28 +13,24 @@ type Stopped = { status: 'stopped' };
 export type BatchResult =
   PlatformProblem | Stopped | { status: 'sent' } | { status: 'done' } | { status: 'replan' };
 
+export type Plan = { mark: string; madeAt: string };
+
 export type AudienceActivities = {
   beginAudienceSync: (targetId: string) => Promise<SyncStart>;
   ensureAudience: (
     request: Reference & Retried,
   ) => Promise<PlatformProblem | Stopped | { status: 'ready'; settleMs: number }>;
   forgetAudience: (reference: Reference) => Promise<void>;
-  planAudienceSync: (
-    request: Reference & { planId: string },
-  ) => Promise<Stopped | { status: 'planned'; optOutMark: string }>;
-  sendAudienceBatch: (
-    request: Reference & Retried & { optOutMark: string },
-  ) => Promise<BatchResult>;
+  planAudienceSync: (request: Reference) => Promise<Stopped | { status: 'planned'; plan: Plan }>;
+  sendAudienceBatch: (request: Reference & Retried & { plan: Plan }) => Promise<BatchResult>;
   finishAudienceSync: (request: Reference & { isSent: boolean }) => Promise<void>;
   failAudienceSync: (request: Reference & { failure: SyncFailure }) => Promise<void>;
-  planOptOutRemovals: (request: {
+  planRemovals: (request: {
     targetId: string;
-    planId: string;
-  }) => Promise<{ listReadAt: string }>;
-  sendOptOutBatch: (
-    request: Retried & { targetId: string; planId: string },
-  ) => Promise<BatchResult>;
-  finishOptOuts: (request: { targetId: string; listReadAt: string }) => Promise<void>;
+  }) => Promise<Stopped | { status: 'planned'; planId: string }>;
+  sendRemovalBatch: (request: RemovalReference & Retried) => Promise<BatchResult>;
+  finishRemovals: (reference: RemovalReference) => Promise<void>;
+  failRemovals: (request: RemovalReference & { failure: SyncFailure }) => Promise<void>;
   readAudienceAnswer: (request: Retried & { targetId: string }) => Promise<AnswerResult>;
   removeAudience: (request: Retried & { targetId: string }) => Promise<BatchResult>;
   failAudienceRemoval: (request: { targetId: string }) => Promise<void>;

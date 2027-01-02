@@ -66,7 +66,7 @@ function listLiveRows(sheetId: string) {
 const ada = { name: 'Ada', job_title: 'CEO', work_email: 'ada@acme.com' };
 const bob = { name: 'Bob', job_title: 'CEO', work_email: 'bob@birch.com' };
 
-test('holds the ten fields of every lead that matches, oldest first', async () => {
+test('holds all fields of every lead that matches, oldest first', async () => {
   const workspaceId = await createWorkspace(database);
   await createLeadList(database, {
     workspaceId,

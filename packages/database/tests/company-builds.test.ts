@@ -75,12 +75,6 @@ test('fills a list with stores, and charges two credits for each one it added', 
   const [list] = await database.select().from(sheets).where(eq(sheets.id, listId));
   expect(list).toMatchObject({ source: 'technology', rules: null });
   expect(await database.$count(leads, eq(leads.sheetId, listId))).toBe(5);
-  expect(
-    await database.$count(
-      sheetRows,
-      and(eq(sheetRows.sheetId, listId), sheetRows.hasFoundContacts),
-    ),
-  ).toBe(5);
   expect(await database.$count(events, eq(events.sheetId, listId))).toBeGreaterThan(0);
 });
 

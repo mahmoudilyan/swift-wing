@@ -1,5 +1,5 @@
-import { platformLabels } from '@swift-wing/shared';
-import type { Platform, PlatformConnection } from '@swift-wing/shared';
+import { describeLeaving, platformLabels } from '@swift-wing/shared';
+import type { AudienceTarget, Platform, PlatformConnection } from '@swift-wing/shared';
 import { describeLongDay } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
 import { formatCount } from '../format-count.ts';
@@ -72,19 +72,29 @@ function describeWarning({ audienceCount }: PlatformConnection, isForOne: boolea
   return `Sign in again before then to keep ${subject} updating.`;
 }
 
+export type LeavingPeople = Pick<AudienceTarget, 'leavingCount' | 'platform'>;
+
+function describeWhoLeaves({ platform }: PlatformConnection, targets: readonly LeavingPeople[]) {
+  const target = targets.find((one) => one.platform === platform);
+  return target && describeLeaving(target.platform, target.leavingCount);
+}
+
 export function findAccountNotice(
   account: PlatformConnection,
   moments: Moments,
-  isForOne = false,
+  targets?: readonly LeavingPeople[],
 ): AccountNotice | undefined {
+  const isForOne = targets !== undefined;
   const { audienceCount, platform, state } = account;
   const label = platformLabels[platform];
   if (state === 'signed_out') {
+    const stopped = describeStopped(account, moments, isForOne);
+    const leaving = describeWhoLeaves(account, targets ?? []);
     return {
       platform,
       tone: 'failed',
       title: `${label} signed you out`,
-      text: describeStopped(account, moments, isForOne),
+      text: [stopped, leaving].filter(Boolean).join(' ') || undefined,
       action: `Sign in to ${label} again`,
     };
   }

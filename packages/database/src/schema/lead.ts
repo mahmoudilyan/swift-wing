@@ -1,11 +1,14 @@
 import { leadKeyKinds } from '@swift-wing/shared';
+import type { DetailOrigins } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  date,
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -59,12 +62,45 @@ export const doNotContact = pgTable(
     entryId: uuid().notNull(),
     kind: personKeyKind().notNull(),
     key: text().notNull(),
+    toldApartBy: personKeyKind().array().notNull().default([]),
     createdAt: now(),
   },
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.kind, t.key] }),
     index().on(t.workspaceId, t.entryId),
   ],
+);
+
+export const doNotContactPhones = pgTable(
+  'do_not_contact_phones',
+  {
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    entryId: uuid().notNull(),
+    phone: text().notNull(),
+    createdAt: now(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.phone, t.entryId] }),
+    index().on(t.workspaceId, t.entryId),
+  ],
+);
+
+export const foundContactKind = pgEnum('found_contact_kind', ['email', 'phone', 'name']);
+
+export const foundContacts = pgTable(
+  'found_contacts',
+  {
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    kind: foundContactKind().notNull(),
+    valueHash: text().notNull(),
+    source: text().notNull(),
+    foundAt: instant().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.kind, t.valueHash] })],
 );
 
 export const leads = pgTable(
@@ -84,6 +120,9 @@ export const leads = pgTable(
     linkedinUrl: text(),
     workEmail: text(),
     phone: text(),
+    agreedToAdsOn: date(),
+    adsAgreement: text(),
+    origins: jsonb().$type<DetailOrigins>().notNull().default({}),
     isEmailVerified: boolean().notNull().default(false),
     indexedAt: now(),
   },

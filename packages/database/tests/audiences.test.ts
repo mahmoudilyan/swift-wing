@@ -145,33 +145,23 @@ test('stores nothing when a platform is not connected, the name is taken or the 
   await make(other);
 });
 
-test('refuses to sync without the permission for this platform and these ways', async () => {
+test('syncs without a tick too, so that people can still be taken out', async () => {
   const list = await createList();
   const { audienceId, targetId } = await make(list, { platforms: ['google_ads'] });
-  const begin = () => beginSync(database, { targetId, platformsSetUp });
-  expect(await begin()).toEqual({ status: 'idle' });
+  await database.delete(audiencePermissions).where(eq(audiencePermissions.audienceId, audienceId));
 
-  await database.insert(audiencePermissions).values({
-    workspaceId: list.workspaceId,
-    audienceId,
-    audienceName: 'Freight buyers',
-    kind: 'google_first_party',
-    wording: 'They gave us their details',
-    platforms: ['google_ads'],
-    matchedBy: ['name', 'email'],
-    givenBy: 'user_1',
-    givenByName: 'Ada',
+  expect(await beginSync(database, { targetId, platformsSetUp, at })).toMatchObject({
+    ...{ status: 'sync', kind: 'first' },
   });
-  expect(await begin()).toMatchObject({ status: 'sync', kind: 'first' });
-
-  await database.update(audiences).set({ matchesPhone: true }).where(eq(audiences.id, audienceId));
-  expect(await begin()).toEqual({ status: 'idle' });
+  expect(await beginSync(database, { targetId, platformsSetUp: ['linkedin'], at })).toEqual({
+    status: 'idle',
+  });
 });
 
 test('keeps one running sync and asks for one more after a press during it', async () => {
   const list = await createList();
   const { audienceId, targetId } = await make(list);
-  const begin = () => beginSync(database, { targetId, platformsSetUp });
+  const begin = () => beginSync(database, { targetId, platformsSetUp, at });
   const starts = await Promise.all([begin(), begin(), begin()]);
   const [first] = starts;
   expect(starts).toEqual([first, first, first]);
@@ -190,7 +180,7 @@ test('shows every state in the right order', async () => {
   const { audienceId, targetId } = await make(list);
   expect(await readState(workspaceId)).toEqual(['sending']);
 
-  const start = await beginSync(database, { targetId, platformsSetUp });
+  const start = await beginSync(database, { targetId, platformsSetUp, at });
   if (start.status !== 'sync') throw new Error(start.status);
   const { syncId } = start;
   await database
@@ -214,12 +204,12 @@ test('shows every state in the right order', async () => {
   expect(await readState(workspaceId)).toEqual(['up_to_date']);
 
   await requestAudienceSync(database, { workspaceId, audienceId });
-  const next = await beginSync(database, { targetId, platformsSetUp });
+  const next = await beginSync(database, { targetId, platformsSetUp, at });
   if (next.status !== 'sync') throw new Error(next.status);
   const failed = { targetId, syncId: next.syncId, failure: 'no_permission', at } as const;
   expect(await failSync(database, { ...failed, words: 'Ask its owner.' })).toBe(true);
   expect(await readState(workspaceId)).toEqual(['failed']);
-  expect(await beginSync(database, { targetId, platformsSetUp })).toEqual({ status: 'idle' });
+  expect(await beginSync(database, { targetId, platformsSetUp, at })).toEqual({ status: 'idle' });
   expect(
     await database.select().from(notices).where(eq(notices.workspaceId, workspaceId)),
   ).toMatchObject([
@@ -247,7 +237,7 @@ test('pausing keeps the running sync, and resuming asks for a new one', async ()
   const { workspaceId } = list;
   const { audienceId, targetId } = await make(list);
   const reference = { workspaceId, audienceId };
-  const begin = () => beginSync(database, { targetId, platformsSetUp });
+  const begin = () => beginSync(database, { targetId, platformsSetUp, at });
   const start = await begin();
 
   expect(await pauseAudience(database, { ...reference, at })).toBe(true);

@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import type { LeadDetails } from './ad-platform.ts';
 import {
   hashDetail,
-  keepMatchWays,
   normalizeEmail,
   normalizeGoogleEmail,
   normalizePhone,
@@ -41,8 +40,11 @@ describe('hashes', () => {
     expect(convert(toMetaDetails, { email: ' Mary@Example.com ' })?.emailHash).toBe(
       'f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79',
     );
-    expect(convert(toMetaDetails, { phone: '+1 (555) 987-6543' })?.phoneHash).toBe(
+    expect(hashDetail('15559876543')).toBe(
       '1ef970831d7963307784fa8688e8fce101a15685d62aa765fed23f3a2c576a4e',
+    );
+    expect(convert(toMetaDetails, { phone: '+1 (212) 555-0123' })?.phoneHash).toBe(
+      hashDetail('12125550123'),
     );
   });
 
@@ -60,6 +62,7 @@ describe('emails', () => {
     ['ada @ example.com', 'ada@example.com'],
     ['ada.l+work@gmail.com', 'ada.l+work@gmail.com'],
     ['not an email', undefined],
+    [`${'x'.repeat(254)}@example.com`, undefined],
     ['', undefined],
     [undefined, undefined],
   ])('%j becomes %j', (value, expected) => {
@@ -80,6 +83,13 @@ describe('phones', () => {
     ['(800) 555-0100', 'US', '+18005550100'],
     ['+49 30 123456', undefined, '+4930123456'],
     ['0049 30 123456', 'DE', '+4930123456'],
+    ['00966500000101', 'US', '+966500000101'],
+    ['966500000101', 'US', '+966500000101'],
+    ['٠٥٠٠٠٠٠١٠١', 'SA', '+966500000101'],
+    ['11987654321', 'BR', '+5511987654321'],
+    ['+1 (555) 987-6543', undefined, undefined],
+    ['+966 50 000', 'SA', undefined],
+    ['0500000101', 'US', undefined],
     ['030 123456', undefined, undefined],
     ['030 123456', 'Germany', undefined],
     ['12', 'DE', undefined],
@@ -110,6 +120,15 @@ describe('LinkedIn details', () => {
       jobTitle: 'Founder',
       countryCode: 'DE',
     });
+  });
+
+  test.each([
+    ['xk', 'XK'],
+    [' de ', 'DE'],
+    ['Germany', undefined],
+  ])('write the country %j as %j', (countryCode, expected) => {
+    const lead = { name: 'Ada Lovelace', company: 'Engines', countryCode };
+    expect(convert(toLinkedinDetails, lead)?.countryCode).toBe(expected);
   });
 
   test('need an email, or a name of two words and a company', () => {
@@ -164,19 +183,6 @@ test('Meta and Google get nothing but hashes', () => {
     ]);
     expect(Object.values(rest).filter((value) => value !== undefined)).toEqual([]);
   }
-});
-
-test('keeps only the ticked ways of matching', () => {
-  const emailOnly = keepMatchWays(ada, { email: true, phone: false, nameAndCompany: false });
-  expect(toLinkedinDetails({ lead: emailOnly, memberId: 'member-1' })).toMatchObject({
-    emailHash: hashDetail('ada.l+work@gmail.com'),
-    firstName: undefined,
-    company: undefined,
-    jobTitle: undefined,
-    countryCode: undefined,
-  });
-  const nameOnly = keepMatchWays(ada, { email: false, phone: false, nameAndCompany: true });
-  expect(toMetaDetails({ lead: nameOnly, memberId: 'member-1' })).toBeUndefined();
 });
 
 describe('member keys', () => {

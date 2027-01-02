@@ -1,6 +1,14 @@
 import type { AccountAccess, AdPlatform, ConnectionAccess } from '@swift-wing/connections';
 import { PlatformError, chooseWaitMs } from '@swift-wing/connections';
-import { mayReachPlatform, readTarget } from '@swift-wing/database';
+import {
+  isResting,
+  mayAdd,
+  mayPlan,
+  mayRemove,
+  readOptOutMark,
+  readPermissionMark,
+  readTarget,
+} from '@swift-wing/database';
 import type { Database, TargetRecord } from '@swift-wing/database';
 import { ApplicationFailure } from '@temporalio/activity';
 import type { SignalWithStart } from '../client/create-signaler.ts';
@@ -26,14 +34,39 @@ export async function findOpenTarget(
   }
   const { connectionId, platform } = target;
   const adapter = access.platforms[platform];
-  const mayReach = await mayReachPlatform(database, target, access.platformsSetUp);
-  return mayReach && connectionId !== null && adapter !== undefined
+  const isOpen = await mayRemove(database, target, access.platformsSetUp);
+  return isOpen && connectionId !== null && adapter !== undefined
     ? { ...target, connectionId, adapter }
     : undefined;
 }
 
-export function isAwake({ audience, isListDeleted }: TargetRecord) {
-  return audience.pausedAt === null && !isListDeleted;
+export async function findPlannedTarget(
+  { access, database }: AudienceTools,
+  targetId: string,
+): Promise<TargetRecord | undefined> {
+  const target = await readTarget(database, targetId);
+  return target !== undefined && (await mayPlan(database, target, access.platformsSetUp))
+    ? target
+    : undefined;
+}
+
+export function mayAddPeople(
+  { access, database }: AudienceTools,
+  target: TargetRecord,
+): Promise<boolean> {
+  return mayAdd(database, target, access.platformsSetUp);
+}
+
+export async function readPlanMark({ database }: AudienceTools, target: TargetRecord) {
+  const marks = [
+    readOptOutMark(database, target.workspaceId),
+    readPermissionMark(database, target),
+  ];
+  return (await Promise.all(marks)).join(' ');
+}
+
+export function isAwake(target: TargetRecord) {
+  return !isResting(target);
 }
 
 const temporaryType = 'PlatformTemporary';

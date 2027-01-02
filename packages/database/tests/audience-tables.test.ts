@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
   audienceMembers,
+  audiencePermissions,
   audiences,
   audienceSyncs,
   audienceTargets,
@@ -195,4 +196,27 @@ test('remembers what was sent for everybody who may be at the platform', async (
   await expectRefusal(save({ state: 'pending_remove' }), 'audience_members_sent');
   await save({ state: 'sent', sentDetails: 'ciphertext' });
   await expectRefusal(save({ state: 'pending_add' }), 'audience_members_targetId_memberKey_unique');
+});
+
+test('keeps the answers that somebody confirmed with the permission', async () => {
+  const { sheetId, workspaceId } = await createSheetFixture(database);
+  const { audienceId } = await createAudience(database, workspaceId, sheetId);
+  const permission = {
+    ...{ workspaceId, audienceId, audienceName: 'Buyers', wording: 'They agreed' },
+    ...{ platforms: ['meta' as const], matchedBy: ['email'] },
+    ...{ givenBy: 'user_1', givenByName: 'Ada' },
+  };
+
+  const given = await database
+    .insert(audiencePermissions)
+    .values([
+      { ...permission, kind: 'agreement', answers: ['Tick box in our plugin', 'At a fair'] },
+      { ...permission, kind: 'us_notice' },
+    ])
+    .returning({ kind: audiencePermissions.kind, answers: audiencePermissions.answers });
+
+  expect(given).toEqual([
+    { kind: 'agreement', answers: ['Tick box in our plugin', 'At a fair'] },
+    { kind: 'us_notice', answers: [] },
+  ]);
 });

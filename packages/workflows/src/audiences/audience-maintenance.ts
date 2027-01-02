@@ -12,7 +12,7 @@ import {
   markSignedOut,
   requestChangedLists,
   requestDailyChecks,
-  requestOptOuts,
+  requestRemovals,
 } from '@swift-wing/database';
 import type { Job } from '../areas/area-activities.ts';
 import type { AudienceTools } from './audience-tools.ts';
@@ -43,9 +43,9 @@ function createSyncAudiences({ access, database, signalWithStart }: AudienceTool
     const clock = { at, platformsSetUp: access.platformsSetUp };
     await requestDailyChecks(database, at);
     await requestChangedLists(database, at);
-    const optOuts = await requestOptOuts(database, clock);
+    const leaving = await requestRemovals(database, clock);
     const open = await listOpenTargets(database, clock);
-    await signalAudienceSyncs(signalWithStart, [...new Set([...optOuts, ...open])], {
+    await signalAudienceSyncs(signalWithStart, [...new Set([...leaving, ...open])], {
       isUrgent: false,
     });
   };

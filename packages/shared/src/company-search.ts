@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { countries } from './countries.ts';
+import type { StoreOrigin } from './detail-origins.ts';
 import { listRuledOutTechnologies, technologySchema } from './technology-catalog.ts';
 
 export const maximumCompaniesAdded = 50_000;
@@ -116,5 +117,6 @@ export type CheckedCompany = {
   checkedOn: string | null;
   whatsapp: string | null;
   instagram: string | null;
+  origins: Record<'country' | 'email' | 'phone', StoreOrigin | null>;
 };
 export const notConfirmed = 'Not confirmed';

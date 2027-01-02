@@ -35,7 +35,6 @@ export function createLinkedin(
       matchingHours: 48,
       resendAfterDays: 60,
       firstResultMs: 5 * 60_000,
-      acceptsFoundDetails: matchingRules.linkedin.acceptsFoundDetails,
     },
     toMatchDetails: matchingRules.linkedin.toMatchDetails,
     requests: createLinkedinRequests({ settings, send }),

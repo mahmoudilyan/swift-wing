@@ -1,49 +1,29 @@
-import { createHash } from 'node:crypto';
-import { getCountries, parsePhoneNumberFromString } from 'libphonenumber-js';
-import type { CountryCode } from 'libphonenumber-js';
-import { z } from 'zod';
+import { hash } from 'node:crypto';
+import { readSpacedEmail, toGoogleEmail } from '@swift-wing/shared';
+import { readCountryCode, readPhone } from '@swift-wing/shared/phone';
 import type { LeadDetails, MatchDetails } from './ad-platform.ts';
 
-export type MatchWays = { email: boolean; phone: boolean; nameAndCompany: boolean };
-
-const emailSchema = z.email();
-const countryCodes = new Map<string, CountryCode>(getCountries().map((code) => [code, code]));
-const googleMailDomains = new Set(['gmail.com', 'googlemail.com']);
 const readableEmail = /[^\s@]@[^\s@]/;
 const limits = { name: 35, company: 50, jobTitle: 100 };
 
 export function hashDetail(value: string) {
-  return createHash('sha256').update(value, 'utf8').digest('hex');
+  return hash('sha256', value, 'hex');
 }
 
 export function normalizeEmail(value: string | undefined) {
-  const parsed = emailSchema.safeParse(value?.replace(/\s/g, '').toLowerCase());
-  return parsed.success ? parsed.data : undefined;
+  return readSpacedEmail(value ?? '');
+}
+
+function readGoogleEmail(email: string | undefined) {
+  return email === undefined ? undefined : toGoogleEmail(email);
 }
 
 export function normalizeGoogleEmail(value: string | undefined) {
-  return toGoogleEmail(normalizeEmail(value));
-}
-
-function toGoogleEmail(email: string | undefined) {
-  const at = email?.lastIndexOf('@') ?? -1;
-  if (!email || !googleMailDomains.has(email.slice(at + 1))) return email;
-  const name = email.slice(0, at).replace(/\+.*$/, '').replaceAll('.', '');
-  return name === '' ? undefined : `${name}${email.slice(at)}`;
-}
-
-function readCountry(countryCode: string | undefined): CountryCode | undefined {
-  return countryCodes.get(countryCode?.trim().toUpperCase() ?? '');
+  return readGoogleEmail(normalizeEmail(value));
 }
 
 export function normalizePhone(value: string | undefined, countryCode: string | undefined) {
-  if (value === undefined) return undefined;
-  const country = readCountry(countryCode);
-  const phone = parsePhoneNumberFromString(
-    value,
-    country ? { defaultCountry: country, extract: false } : { extract: false },
-  );
-  return phone?.isPossible() ? phone.number : undefined;
+  return value === undefined ? undefined : (readPhone(value, countryCode)?.e164 ?? undefined);
 }
 
 function clean(value: string | undefined) {
@@ -72,7 +52,7 @@ function cleanWithoutEmail(value: string | undefined) {
   return readableEmail.test(text) ? '' : text;
 }
 
-function readNameAndCompany(lead: LeadDetails) {
+function readNameAndCompany(lead: Omit<LeadDetails, 'phone'>) {
   const name = splitPersonName(cleanWithoutEmail(lead.name));
   const company = shorten(cleanWithoutEmail(lead.company), limits.company);
   if (!name || company === '') return undefined;
@@ -82,7 +62,7 @@ function readNameAndCompany(lead: LeadDetails) {
     ...name,
     company,
     jobTitle: shorten(cleanWithoutEmail(lead.jobTitle), limits.jobTitle) || undefined,
-    countryCode: readCountry(lead.countryCode),
+    countryCode: readCountryCode(lead.countryCode),
   };
 }
 
@@ -100,17 +80,16 @@ export type PlainDetails = {
   phone: string | undefined;
   nameAndCompany: ReturnType<typeof readNameAndCompany>;
 };
-type ChosenDetails = Omit<PlainDetails, 'googleEmail'>;
+export type ChosenDetails = Omit<PlainDetails, 'googleEmail'>;
 export type ChooseDetails = (plain: PlainDetails) => ChosenDetails;
 
-export function readPlainDetails(lead: LeadDetails): PlainDetails {
+export function readPlainTexts(lead: Omit<LeadDetails, 'phone'>): Omit<PlainDetails, 'phone'> {
   const email = normalizeEmail(lead.email);
-  return {
-    email,
-    googleEmail: toGoogleEmail(email),
-    phone: normalizePhone(lead.phone, lead.countryCode),
-    nameAndCompany: readNameAndCompany(lead),
-  };
+  return { email, googleEmail: readGoogleEmail(email), nameAndCompany: readNameAndCompany(lead) };
+}
+
+function readPlainDetails({ phone, ...lead }: LeadDetails): PlainDetails {
+  return { ...readPlainTexts(lead), phone: normalizePhone(phone, lead.countryCode) };
 }
 
 export const chooseForLinkedin: ChooseDetails = ({ email, nameAndCompany }) => ({
@@ -131,58 +110,43 @@ export const chooseForGoogle: ChooseDetails = ({ googleEmail, phone }) => ({
   nameAndCompany: undefined,
 });
 
-function hashIfPresent(value: string | undefined) {
-  return value === undefined ? undefined : hashDetail(value);
+function hashIfPresent(value: string | undefined, hashText: (value: string) => string) {
+  return value === undefined ? undefined : hashText(value);
+}
+
+export function rememberHashes() {
+  const known = new Map<string, string>();
+  return (value: string) => {
+    const hashed = known.get(value) ?? hashDetail(value);
+    known.set(value, hashed);
+    return hashed;
+  };
+}
+
+export function hashDetails(
+  { email, phone, nameAndCompany }: ChosenDetails,
+  memberId: string,
+  hashText: (value: string) => string = hashDetail,
+): MatchDetails | undefined {
+  if (email === undefined && phone === undefined && nameAndCompany === undefined) {
+    return undefined;
+  }
+  return {
+    memberId,
+    emailHash: hashIfPresent(email, hashText),
+    phoneHash: hashIfPresent(phone, hashText),
+    ...(nameAndCompany ?? noNameAndCompany),
+  };
 }
 
 function createHashedDetails(choose: ChooseDetails) {
-  return ({
-    lead,
-    memberId,
-  }: {
-    lead: LeadDetails;
-    memberId: string;
-  }): MatchDetails | undefined => {
-    const { email, phone, nameAndCompany } = choose(readPlainDetails(lead));
-    if (email === undefined && phone === undefined && nameAndCompany === undefined) {
-      return undefined;
-    }
-    return {
-      memberId,
-      emailHash: hashIfPresent(email),
-      phoneHash: hashIfPresent(phone),
-      ...(nameAndCompany ?? noNameAndCompany),
-    };
-  };
+  return ({ lead, memberId }: { lead: LeadDetails; memberId: string }) =>
+    hashDetails(choose(readPlainDetails(lead)), memberId);
 }
 
 export const toLinkedinDetails = createHashedDetails(chooseForLinkedin);
 export const toMetaDetails = createHashedDetails(chooseForMeta);
 export const toGoogleDetails = createHashedDetails(chooseForGoogle);
-
-export function readPlainKey({ email, phone, nameAndCompany }: ChosenDetails) {
-  return email ?? phone ?? (nameAndCompany && joinNameAndCompany(nameAndCompany));
-}
-
-export function keepPlainWays(plain: PlainDetails, ways: MatchWays): PlainDetails {
-  return {
-    email: ways.email ? plain.email : undefined,
-    googleEmail: ways.email ? plain.googleEmail : undefined,
-    phone: ways.phone ? plain.phone : undefined,
-    nameAndCompany: ways.nameAndCompany ? plain.nameAndCompany : undefined,
-  };
-}
-
-export function keepMatchWays(lead: LeadDetails, ways: MatchWays): LeadDetails {
-  return {
-    name: ways.nameAndCompany ? lead.name : undefined,
-    company: ways.nameAndCompany ? lead.company : undefined,
-    jobTitle: ways.nameAndCompany ? lead.jobTitle : undefined,
-    email: ways.email ? lead.email : undefined,
-    phone: ways.phone ? lead.phone : undefined,
-    countryCode: lead.countryCode,
-  };
-}
 
 function joinNameAndCompany({
   firstName,

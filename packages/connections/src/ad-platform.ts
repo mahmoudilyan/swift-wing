@@ -33,6 +33,7 @@ export type MatchDetails = {
   company: string | undefined;
   jobTitle: string | undefined;
   countryCode: string | undefined;
+  agreedOn?: string | undefined;
 };
 
 export type SendResult = {
@@ -51,7 +52,6 @@ export type AdPlatformLimits = {
   matchingHours: number;
   resendAfterDays: number | undefined;
   firstResultMs: number;
-  acceptsFoundDetails: boolean;
 };
 
 export type SendInput = AdAccountAccess & {

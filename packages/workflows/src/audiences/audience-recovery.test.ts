@@ -33,8 +33,8 @@ test('somebody who opted out of a paused audience leaves after the next sign-in'
 
   await sync(targetId, {
     change: (activities) => ({
-      planOptOutRemovals: async (request) => {
-        const plan = await activities.planOptOutRemovals(request);
+      planRemovals: async (request) => {
+        const plan = await activities.planRemovals(request);
         await startClosing(database, { workspaceId, connectionId, at: new Date() });
         return plan;
       },

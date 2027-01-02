@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { normalizeEmail, readIdentifiers, readMemberKey } from '@swift-wing/connections';
-import type { AdPlatform, ConnectionAccess, MatchDetails } from '@swift-wing/connections';
-import type { BatchMember, PlannedMember, TargetRecord } from '@swift-wing/database';
+import { readIdentifiers, readMemberKey } from '@swift-wing/connections';
+import type { ConnectionAccess, MatchDetails } from '@swift-wing/connections';
+import type { BatchMember, KeptMember, PlannedMember, TargetRecord } from '@swift-wing/database';
 import { z } from 'zod';
 
 type Owner = Pick<TargetRecord, 'id' | 'workspaceId'>;
@@ -15,6 +15,7 @@ const detailsSchema = z.object({
   company: text,
   jobTitle: text,
   countryCode: text,
+  agreedOn: text,
 });
 
 const nothing = {
@@ -38,6 +39,20 @@ function requireVault({ vault }: ConnectionAccess) {
   return vault;
 }
 
+function hash(text: string) {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+function describeMember(details: MatchDetails) {
+  const { agreedOn, ...person } = detailsSchema.parse(details);
+  const stored = JSON.stringify({ ...person, agreedOn });
+  return {
+    stored,
+    detailsHash: hash(JSON.stringify(person)),
+    consentHash: agreedOn === undefined ? null : hash(stored),
+  };
+}
+
 export function planMember(
   access: ConnectionAccess,
   owner: Owner,
@@ -47,45 +62,76 @@ export function planMember(
   if (memberKey === undefined) {
     return [];
   }
-  const stored = JSON.stringify(detailsSchema.parse(details));
+  const { stored, ...hashes } = describeMember(details);
   return [
     {
       memberKey,
       identifiers: readIdentifiers(details),
       details: requireVault(access).seal(stored, placeOf(owner)),
-      detailsHash: createHash('sha256').update(stored).digest('hex'),
+      ...hashes,
     },
   ];
+}
+
+function unseal(
+  access: ConnectionAccess,
+  owner: Owner,
+  { id, details, sentDetails }: BatchMember,
+): MatchDetails | undefined {
+  const sealed = sentDetails ?? details;
+  const opened = sealed === null ? undefined : requireVault(access).open(sealed, placeOf(owner));
+  return opened === undefined
+    ? undefined
+    : { ...nothing, ...detailsSchema.parse(JSON.parse(opened)), memberId: id };
 }
 
 export function openDetails(
   access: ConnectionAccess,
   owner: Owner,
-  { id, details, sentDetails, identifiers }: BatchMember,
+  member: BatchMember,
 ): MatchDetails {
-  const sealed = sentDetails ?? details;
-  const opened = sealed === null ? undefined : requireVault(access).open(sealed, placeOf(owner));
-  if (opened === undefined) {
-    const [identifier] = identifiers;
-    return { ...nothing, memberId: id, emailHash: identifier, phoneHash: identifier };
-  }
-  return { ...nothing, ...detailsSchema.parse(JSON.parse(opened)), memberId: id };
+  const [identifier] = member.identifiers;
+  return (
+    unseal(access, owner, member) ?? {
+      ...nothing,
+      memberId: member.id,
+      emailHash: identifier,
+      phoneHash: identifier,
+    }
+  );
 }
 
-export function listEmailIdentifiers(
-  { toMatchDetails }: Pick<AdPlatform, 'toMatchDetails'>,
-  email: string,
-): readonly string[] {
-  const details = toMatchDetails({
-    memberId: '',
-    lead: {
-      name: undefined,
-      company: undefined,
-      jobTitle: undefined,
-      phone: undefined,
-      countryCode: undefined,
-      email: normalizeEmail(email),
-    },
-  });
-  return details === undefined ? [] : readIdentifiers(details);
+function withoutName(details: MatchDetails): MatchDetails {
+  const { company, countryCode, firstName, jobTitle, lastName } = nothing;
+  return { ...details, company, countryCode, firstName, jobTitle, lastName };
+}
+
+export function leaveOutShared(
+  details: MatchDetails,
+  isShared: (identifier: string) => boolean,
+): MatchDetails {
+  const { emailHash, phoneHash } = details;
+  const hides = (hash: string | undefined) => hash !== undefined && isShared(hash);
+  const byName = readIdentifiers({ ...details, emailHash: undefined, phoneHash: undefined });
+  const own = {
+    ...(byName.some(isShared) ? withoutName(details) : details),
+    emailHash: hides(emailHash) ? undefined : emailHash,
+    phoneHash: hides(phoneHash) ? undefined : phoneHash,
+  };
+  return readIdentifiers(own).length === 0 ? details : own;
+}
+
+export type SentMember = KeptMember & { identifiers: readonly string[]; hasAgreed: boolean };
+
+export function readSent(access: ConnectionAccess, owner: Owner, member: BatchMember): SentMember {
+  const details = unseal(access, owner, member);
+  const { consentHash, detailsHash } =
+    details === undefined ? { consentHash: null, detailsHash: null } : describeMember(details);
+  return {
+    id: member.id,
+    identifiers: details === undefined ? member.identifiers : readIdentifiers(details),
+    hasAgreed: consentHash !== null,
+    detailsHash,
+    consentHash,
+  };
 }

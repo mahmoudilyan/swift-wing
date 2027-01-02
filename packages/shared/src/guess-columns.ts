@@ -36,6 +36,15 @@ const fieldNames: Record<LeadField, readonly string[]> = {
   linkedin_url: ['linkedin', 'linkedin url', 'linkedin profile', 'person linkedin url'],
   work_email: ['email', 'work email', 'e mail', 'email address', 'business email'],
   phone: ['phone', 'phone number', 'mobile', 'telephone', 'tel', 'direct phone'],
+  agreed_to_ads_on: [
+    'agreed to ads on',
+    'agreed to ads',
+    'agreement to ads date',
+    'ads agreement date',
+    'ads consent date',
+    'ads opt in date',
+  ],
+  ads_agreement: ['how they agreed to ads', 'how agreed to ads'],
 };
 
 const nameParts = {
@@ -72,7 +81,7 @@ function createClaims(columnCount: number) {
         const target = targets.has(index) ? undefined : guess(index);
         if (target === null) {
           targets.set(index, null);
-        } else if (target !== undefined && !taken.has(JSON.stringify(target))) {
+        } else if (target?.kind === 'new' || (target && !taken.has(JSON.stringify(target)))) {
           targets.set(index, target);
           taken.add(JSON.stringify(target));
         }
@@ -97,8 +106,11 @@ function findExistingColumn(header: string, columns: readonly ExistingColumn[]) 
     return undefined;
   }
   const field = readLeadField(column.field);
-  return field === null
-    ? ({ kind: 'column', columnId: column.id } as const)
+  if (field === null) {
+    return { kind: 'column', columnId: column.id } as const;
+  }
+  return field === 'agreed_to_ads_on' || field === 'ads_agreement'
+    ? ({ kind: 'new', name: column.name } as const)
     : ({ kind: 'field', field } as const);
 }
 

@@ -26,6 +26,7 @@ export function describeCompany(
     checkedOn: '2026-12-15',
     whatsapp: '+966500000102',
     instagram: null,
+    origins: { country: 'store_catalog', email: 'store_website', phone: 'store_website' },
     ...change,
   };
 }

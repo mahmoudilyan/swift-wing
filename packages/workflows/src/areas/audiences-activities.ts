@@ -11,10 +11,10 @@ import {
   createFinishAudienceSync,
   createRecordActivities,
 } from '../audiences/finish-audience.ts';
-import { createPlanAudienceSync, createPlanOptOutRemovals } from '../audiences/plan-audience.ts';
+import { createPlanAudienceSync, createPlanRemovals } from '../audiences/plan-audience.ts';
 import { createReadAudienceAnswer } from '../audiences/read-answer.ts';
 import { createRemoveAudience } from '../audiences/remove-audience.ts';
-import { createSendAudienceBatch, createSendOptOutBatch } from '../audiences/send-audience.ts';
+import { createSendAudienceBatch, createSendRemovalBatch } from '../audiences/send-audience.ts';
 import type { AreaActivities, AreaContext } from './area-activities.ts';
 
 export function createAudienceTools({
@@ -33,14 +33,18 @@ export function createAudienceActivities(tools: AudienceTools): AudienceActiviti
   const { access, database } = tools;
   return {
     beginAudienceSync: (targetId) =>
-      beginSync(database, { targetId, platformsSetUp: access.platformsSetUp }),
+      beginSync(database, {
+        targetId,
+        platformsSetUp: access.platformsSetUp,
+        at: access.now(),
+      }),
     ensureAudience: createEnsureAudience(tools),
     planAudienceSync: createPlanAudienceSync(tools),
     sendAudienceBatch: createSendAudienceBatch(tools),
     finishAudienceSync: createFinishAudienceSync(tools),
     failAudienceSync: createFailAudienceSync(tools),
-    planOptOutRemovals: createPlanOptOutRemovals(tools),
-    sendOptOutBatch: createSendOptOutBatch(tools),
+    planRemovals: createPlanRemovals(tools),
+    sendRemovalBatch: createSendRemovalBatch(tools),
     readAudienceAnswer: createReadAudienceAnswer(tools),
     removeAudience: createRemoveAudience(tools),
     failAudienceRemoval: ({ targetId }) =>

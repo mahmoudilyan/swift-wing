@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { companyCountriesSchema } from './company-countries.ts';
 import { adPlatformSchema, platformConnectionSchema } from './connection-contract.ts';
 import { creditAmountSchema } from './credits.ts';
+import { leftOutReasons } from './decide-ad-lead.ts';
 
 const count = z.number().int().min(0);
 const time = z.iso.datetime();
@@ -50,6 +52,7 @@ export const audienceTargetSchema = z.object({
   failure: z.enum(syncFailures).nullable(),
   matched: z.object({ count, isExact: z.boolean() }).nullable(),
   leadCount: count,
+  leavingCount: count,
   lastSyncedAt: time.nullable(),
   isRemoved: z.boolean(),
 });
@@ -110,6 +113,8 @@ export const estimateInputSchema = z.object({
   listId: z.uuid(),
   platforms: adPlatformsSchema,
   match: matchSchema,
+  companyCountries: companyCountriesSchema.optional(),
+  audienceId: z.uuid().optional(),
 });
 export type EstimateInput = z.output<typeof estimateInputSchema>;
 
@@ -122,6 +127,16 @@ export const nobodyReasons = [
 ] as const;
 export type NobodyReason = (typeof nobodyReasons)[number];
 
+export const leftOutGroupSchema = z.object({
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .nullable(),
+  reason: z.enum(leftOutReasons),
+  count,
+});
+export type LeftOutGroup = z.output<typeof leftOutGroupSchema>;
+
 export const estimateSchema = z.object({
   leadCount: count,
   withNameAndCompany: count,
@@ -133,6 +148,7 @@ export const estimateSchema = z.object({
       upTo: count,
       about: count.nullable(),
       nobodyBecause: z.enum(nobodyReasons).nullable(),
+      leftOut: z.array(leftOutGroupSchema),
     }),
   ),
   findEmails: z
@@ -152,7 +168,8 @@ export const audienceSyncSchema = z.object({
   added: count,
   removed: count,
   refused: count,
-  withoutDetails: count,
+  notRemoved: count,
+  leftOut: count,
 });
 export type AudienceSync = z.output<typeof audienceSyncSchema>;
 

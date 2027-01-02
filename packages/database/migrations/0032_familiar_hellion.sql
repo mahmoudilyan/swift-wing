@@ -1,0 +1,1 @@
+ALTER TABLE "audience_targets" ADD COLUMN "removal_plan_id" uuid;

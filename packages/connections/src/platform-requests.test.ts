@@ -92,6 +92,23 @@ describe('LinkedIn', () => {
     });
   });
 
+  test('names the people it did not take out, but not those who were not there', async () => {
+    const { details, platform, target } = await setUp('linkedin');
+    const people = [400, 404, 201].map((status) => ({ ...details, memberId: `status ${status}` }));
+    const body = { elements: [{ status: 400 }, { status: 404 }, { status: 201 }] };
+    for (const [send, refusedMemberIds] of [
+      [platform.removePeople, ['status 400']],
+      [platform.addPeople, ['status 400', 'status 404']],
+    ] as const) {
+      session.fake.interrupt({
+        platform: 'linkedin',
+        path: /users/,
+        answer: { status: 200, body },
+      });
+      await expect(send({ ...target, people })).resolves.toMatchObject({ refusedMemberIds });
+    }
+  });
+
   test.each([
     { elements: [{ status: 201 }] },
     { elements: [{ status: 201 }, { status: 503 }] },
@@ -145,6 +162,12 @@ describe('Meta', () => {
       schema: ['EXTERN_ID', 'EMAIL', 'PHONE'],
       data: [['member-1', details.emailHash, details.phoneHash]],
     });
+  });
+
+  test('says that only the customer collected the people of an audience', async () => {
+    await setUp('meta', 'Own people');
+    const form = new URLSearchParams(readLastRequest().body);
+    expect(form.get('customer_file_source')).toBe('USER_PROVIDED_ONLY');
   });
 
   test('finds its audience beyond the first page', async () => {
@@ -216,6 +239,30 @@ describe('Google Ads', () => {
     expect(readLastBody()).toEqual({ destinations, audienceMembers, encoding: 'HEX' });
   });
 
+  test('says for each person in one request whether they agreed, and only when adding', async () => {
+    const { details, platform, target } = await setUp('google_ads', 'Agreed');
+    const silent = {
+      ...details,
+      memberId: 'silent',
+      emailHash: 'a'.repeat(64),
+      phoneHash: undefined,
+    };
+    const people = [{ ...details, agreedOn: '2026-04-03' }, silent];
+    const before = session.fake.requests.length;
+    const consent = { adUserData: 'CONSENT_GRANTED', adPersonalization: 'CONSENT_GRANTED' };
+    const silentPerson = { userData: { userIdentifiers: [{ emailAddress: silent.emailHash }] } };
+
+    await platform.addPeople({ ...target, people });
+    expect(session.fake.requests).toHaveLength(before + 1);
+    expect(readLastBody()).toMatchObject({ audienceMembers: [{ consent }, {}] });
+    expect(readLastBody()).toHaveProperty('audienceMembers.1', silentPerson);
+    expect(JSON.stringify(readLastBody())).not.toContain('2026-04-03');
+
+    await platform.removePeople({ ...target, people });
+    expect(readLastBody()).toMatchObject({ audienceMembers: [{}, silentPerson] });
+    expect(JSON.stringify(readLastBody())).not.toContain('CONSENT');
+  });
+
   test('has a fake that takes only a yes, and only for a person', async () => {
     const { access, details, target } = await setUp('google_ads', 'Strict');
     const url = `${session.fake.environment.GOOGLE_DATA_MANAGER_URL}/v1/audienceMembers:ingest`;
@@ -250,12 +297,6 @@ describe('Google Ads', () => {
       await expect(ingest({ ...person, consent })).resolves.toBe(400);
     }
     await expect(ingest(person, { consent: granted })).resolves.toBe(400);
-  });
-
-  test('never receives found details by default', () => {
-    expect(session.google_ads.limits.acceptsFoundDetails).toBe(false);
-    expect(session.linkedin.limits.acceptsFoundDetails).toBe(true);
-    expect(session.meta.limits.acceptsFoundDetails).toBe(true);
   });
 
   test('checks people first, because one bad member fails a whole request', async () => {

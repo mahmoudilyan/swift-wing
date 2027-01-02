@@ -10,6 +10,7 @@ import {
   listPurgeableWorkspaces,
   purgeWorkspaceRecord,
   purgeWorkspaceSheets,
+  saveCompanyCountries,
   startWorkspacePurge,
 } from '@swift-wing/database';
 import type { Database } from '@swift-wing/database';
@@ -27,7 +28,9 @@ const changeNames = [
   'meta_signed_out',
   'no_answer',
   'paused',
+  'people_to_take_out',
   'platform_in_use',
+  'removals_refused',
   'sample_data',
   'sending',
   'terms_not_accepted',
@@ -55,7 +58,12 @@ type ExampleAudience = {
   targets: Partial<Record<AdPlatform, Target>>;
 };
 
-const fields = ['name', 'company', 'work_email'] as const;
+const fields = ['name', 'company', 'work_email', 'country'] as const;
+const person = { userId: 'user_example', userName: 'Ines Falk' };
+const ticks = [
+  { kind: 'agreement', answers: ['Tick box on our website'] },
+  { kind: 'us_notice', answers: [] },
+] as const;
 const byEmail = { name: false, email: true, phone: false };
 const byEmailAndName = { name: true, email: true, phone: false };
 const minute = 60_000;
@@ -150,10 +158,21 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
       access_token = null, refresh_token = null where workspace_id = $1 and platform = 'meta'`,
   ],
   paused: [`update audiences set paused_at = now() where workspace_id = $1`],
+  people_to_take_out: [
+    `insert into audience_members (target_id, member_key, identifiers, state, sent_details, seen_in)
+      select audience_targets.id, key, array[key], 'pending_remove', key, audience_targets.id
+      from audience_targets join audiences on audiences.id = audience_id,
+        unnest(array['one', 'two', 'three']) as key
+      where audience_targets.workspace_id = $1 and platform = 'meta' and name = 'Freight buyers'`,
+  ],
   platform_in_use: [
     `update audience_targets set removed_at = now(), remove_failure = 'in_use'
       from audiences where audiences.id = audience_id and audiences.name = 'Freight buyers'
       and audience_targets.workspace_id = $1 and platform = 'meta'`,
+  ],
+  removals_refused: [
+    `update audience_targets set status = 'failed', failure = 'no_permission'
+      where workspace_id = $1 and platform = 'meta'`,
   ],
   sample_data: [],
   sending: [
@@ -197,7 +216,7 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       targets: fields.map((field) => ({ kind: 'field', field })),
       rows: Array.from({ length: leadCount }, (_, index) => {
         const email = index < withEmail ? `lead${index}@company${index}.example` : '';
-        const cells = [`Ada Lovelace ${index}`, `Company ${index}`, email];
+        const cells = [`Ada Lovelace ${index}`, `Company ${index}`, email, 'United States'];
         return { lineNumber: index + 2, cells, original: cells, summary: '' };
       }),
       rejections: [],
@@ -235,7 +254,7 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       const at = new Date(lastCheck.getTime() - sync.daysAgo * day - index);
       await query(
         `insert into audience_syncs (target_id, kind, revision, status, planned_count, added_count,
-           removed_count, without_details_count, started_at, finished_at)
+           removed_count, left_out_count, started_at, finished_at)
          select id, $3::audience_sync_kind, 1, 'finished', $4::int + $5::int, $4::int, $5::int,
            $6::int, $7::timestamptz, $7::timestamptz
          from audience_targets where audience_id = $1 and platform = $2::platform`,
@@ -263,10 +282,22 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       hasGooglePermission: true,
       dailyMinute: 1000,
       nextCheckAt: new Date(Date.now() + day),
-      person: { userId: 'user_example', userName: 'Ines Falk' },
+      person,
     });
     if (created.status !== 'created') {
       throw new Error(created.status);
+    }
+    for (const { kind, answers } of ticks) {
+      await query(
+        `insert into audience_permissions (workspace_id, audience_id, audience_name, kind, wording,
+           answers, platforms, matched_by, given_by, given_by_name)
+         values ($1, $2, $3, $4, 'Example', $5, $6, $7, $8, $9)`,
+        [
+          ...[workspaceId, created.audienceId, name, kind, answers, platforms],
+          Object.entries(match).flatMap(([way, isUsed]) => (isUsed ? [way] : [])),
+          ...[person.userId, person.userName],
+        ],
+      );
     }
     await query('update audiences set created_at = $2 where id = $1', [
       created.audienceId,
@@ -288,6 +319,9 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       clerkOrganizationId: organizationId,
       monthlyAllowanceMicros: null,
     });
+    await database.transaction((transaction) =>
+      saveCompanyCountries(transaction, { workspaceId, countries: ['US'], person, at: new Date() }),
+    );
     const listIds: Record<string, string> = {};
     for (const list of hasLists ? lists : []) {
       listIds[list.name] = await makeList(workspaceId, list);

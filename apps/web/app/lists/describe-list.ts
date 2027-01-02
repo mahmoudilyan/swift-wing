@@ -106,9 +106,10 @@ function describeUse(names: readonly string[], { one, more }: UseWords) {
 export function describeListUses({ audiences, signals, signalsLeavingOut, workflows }: ListUses) {
   return [
     ...describeUse(audiences, {
-      one: (name) => `The audience ${name} stops updating. People already in it stay there.`,
+      one: (name) =>
+        `The audience ${name} stops updating. It adds nobody, and still takes out people who may not be sent any more.`,
       more: (count, names) =>
-        `${count} audiences stop updating: ${names}. People already in them stay there.`,
+        `${count} audiences stop updating: ${names}. They add nobody, and still take out people who may not be sent any more.`,
     }),
     ...describeUse(workflows, {
       one: (name) => `The workflow ${name} uses this list and needs another one.`,

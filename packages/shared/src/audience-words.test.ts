@@ -2,9 +2,12 @@ import { expect, test } from 'vitest';
 import { audienceInputSchema, syncFailures, targetStates } from './audience-contract.ts';
 import type { AudienceSync } from './audience-contract.ts';
 import {
+  describeDeletionRequest,
   describeFailureNotice,
+  describeLeaving,
   describeMatched,
   describePermission,
+  describeStillThere,
   describeSync,
   describeSyncFailure,
   describeTarget,
@@ -32,6 +35,14 @@ test('says every state of an audience', () => {
     ['too_small', 'capped', 'Too small for Meta'],
     ['up_to_date', 'done', 'Up to date'],
   ]);
+});
+
+test('says how many people a platform still refuses to take out', () => {
+  expect(describeStillThere('meta', 3)).toBe(
+    '3 people still have to be taken out at Meta. We keep trying. Until then, pause the ads that use this audience in Meta Ads Manager.',
+  );
+  expect(describeStillThere('linkedin', 1)).toMatch(/^1 person still has to be taken out/);
+  expect(describeStillThere('meta', 0)).toBeNull();
 });
 
 test('names the limits of LinkedIn and Google Ads', () => {
@@ -89,43 +100,38 @@ const sync: AudienceSync = {
   added: 0,
   removed: 0,
   refused: 0,
-  withoutDetails: 0,
+  notRemoved: 0,
+  leftOut: 0,
 };
 
-test.each<[string, Partial<AudienceSync>, typeof all, string]>([
-  ['running', { status: 'running', planned: 2100, added: 1200 }, all, 'Sending, 1,200 of 2,100'],
-  ['running before the plan', { status: 'running', planned: null }, all, 'Sending'],
-  ['first', { kind: 'first', added: 5 }, all, 'Audience made'],
+test.each<[string, Partial<AudienceSync>, string]>([
+  ['running', { status: 'running', planned: 2100, added: 1200 }, 'Sending, 1,200 of 2,100'],
+  ['running before the plan', { status: 'running', planned: null }, 'Sending'],
+  ['first', { kind: 'first', added: 5 }, 'Audience made'],
   [
-    'first without some emails',
-    { kind: 'first', added: 5, withoutDetails: 237 },
-    { ...all, phone: false },
-    'Audience made, 237 had no email',
+    'first with some left out',
+    { kind: 'first', added: 5, leftOut: 1237 },
+    'Audience made, 1,237 were left out',
   ],
-  ['no difference', { withoutDetails: 7 }, all, 'Nothing had changed'],
-  ['changes', { added: 1 }, all, 'Up to date'],
+  ['first for nobody', { kind: 'first', leftOut: 1 }, 'Nobody was sent, 1 was left out'],
+  ['no difference', { leftOut: 7 }, 'Nothing had changed'],
+  ['changes', { added: 1 }, 'Up to date'],
+  ['changes with some left out', { removed: 1, leftOut: 7 }, 'Up to date, 7 were left out'],
   [
-    'changes with emails or phones missing',
-    { removed: 1, withoutDetails: 7 },
-    all,
-    'Up to date, 7 had no email or phone',
+    'people who stay by mistake',
+    { removed: 2, notRemoved: 1204, leftOut: 7 },
+    'Updated, 1,204 could not be taken out, 7 were left out',
   ],
+  ['only people who stay by mistake', { notRemoved: 1 }, 'Updated, 1 could not be taken out'],
   [
-    'names missing for LinkedIn',
-    { platform: 'linkedin', added: 1, withoutDetails: 7 },
-    { name: true, email: false, phone: true },
-    'Up to date, 7 had no name and company',
+    'running with people who stay by mistake',
+    { status: 'running', planned: 9, removed: 2, notRemoved: 3 },
+    'Sending, 5 of 9',
   ],
-  [
-    'found details for Google',
-    { platform: 'google_ads', added: 1, withoutDetails: 7 },
-    { name: false, email: true, phone: false },
-    'Up to date, 7 had no email Google Ads takes',
-  ],
-  ['refused', { added: 9, refused: 3 }, all, 'Up to date, 3 were refused'],
-  ['failed', { status: 'failed', failure: 'refused' }, all, 'Meta refused it'],
-])('says how a sync went: %s', (_, change, match, words) => {
-  expect(describeSync({ ...sync, ...change }, match).words).toBe(words);
+  ['refused', { added: 9, refused: 3 }, 'Up to date, 3 were refused'],
+  ['failed', { status: 'failed', failure: 'refused' }, 'Meta refused it'],
+])('says how a sync went: %s', (_, change, words) => {
+  expect(describeSync({ ...sync, ...change }).words).toBe(words);
 });
 
 test.each([
@@ -206,4 +212,23 @@ test('returns only to the pages that connect an account', () => {
   ];
   expect(allowed.filter((path) => !returnToSchema.safeParse(path).success)).toEqual([]);
   expect(refused.filter((path) => returnToSchema.safeParse(path).success)).toEqual([]);
+});
+
+test('says how many people still have to leave a platform that signed out', () => {
+  expect(describeLeaving('meta', 0)).toBeNull();
+  expect(describeLeaving('meta', 3)).toBe(
+    '3 people still have to be taken out at Meta. Sign in again, and we take them out first. Until then, pause the ads that use this audience in Meta Ads Manager.',
+  );
+  expect(describeLeaving('linkedin', 1)).toBe(
+    '1 person still has to be taken out at LinkedIn. Sign in again, and we take them out first. Until then, pause the ads that use this audience in LinkedIn Campaign Manager.',
+  );
+  expect(describeLeaving('google_ads', 1200)).toBe(
+    '1,200 people still have to be taken out at Google Ads. Sign in again, and we take them out first. Until then, pause the ads that use this audience in Google Ads.',
+  );
+});
+
+test('asks an ad platform in writing to delete the details of people who withdrew', () => {
+  expect(describeDeletionRequest('2 January 2027')).toBe(
+    'On 2 January 2027 we removed people from the customer list audience [name] in the ad account [number], because they withdrew their agreement. Please delete every copy of their contact details that you still hold, and confirm this in writing.',
+  );
 });

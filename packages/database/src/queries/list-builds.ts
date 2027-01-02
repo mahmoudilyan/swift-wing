@@ -1,4 +1,9 @@
-import { createLeadKeyIndex, maximumListLeads, readLeadField } from '@swift-wing/shared';
+import {
+  createLeadKeyIndex,
+  maximumListLeads,
+  peopleSearchOrigin,
+  readLeadField,
+} from '@swift-wing/shared';
 import type { FoundPerson, LeadField } from '@swift-wing/shared';
 import { asc, eq, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
@@ -7,6 +12,7 @@ import { listBuilds, sheets, workspaces } from '../schema/index.ts';
 import { closeBuild } from './build-status.ts';
 import { settleSearchCredits } from './credits.ts';
 import { recordEvents } from './events.ts';
+import { markFoundContacts } from './found-contacts.ts';
 import { leaveOutPeople, readPersonKeys } from './known-people.ts';
 import { indexRows, lockWorkspaceLeads } from './leads.ts';
 import { listColumns } from './list-columns.ts';
@@ -146,7 +152,15 @@ async function addPeople(
   const rows = chosen.map((person) =>
     columns.map(({ field }) => readCell(person, readLeadField(field), country)),
   );
-  const rowIds = await appendRows(transaction, sheetId, { columns, rows });
+  const found = columns.map(({ field }) =>
+    field === 'name' || field === 'country' ? peopleSearchOrigin : null,
+  );
+  const origins = rows.map(() => found);
+  const names = chosen.map(({ name: value }) => ({
+    ...{ kind: 'name' as const, value, source: peopleSearchOrigin },
+  }));
+  await markFoundContacts(transaction, workspaceId, names);
+  const rowIds = await appendRows(transaction, sheetId, { columns, rows, origins });
   await indexRows(transaction, { workspaceId, rowIds });
   await recordEvents(transaction, [{ kind: 'lead_joined_list', workspaceId, sheetId, rowIds }]);
   await refreshSheetStats(transaction, { sheetId });

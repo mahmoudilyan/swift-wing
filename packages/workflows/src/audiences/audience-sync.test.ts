@@ -37,7 +37,7 @@ test.each(['linkedin', 'meta', 'google_ads'] as const)(
         status: 'finished',
         added_count: 2,
         removed_count: 0,
-        without_details_count: 1,
+        left_out_count: 1,
         planned_count: 2,
       }),
     ]);
@@ -127,7 +127,7 @@ test.each([11, 29, 83])(
       const unique = [...new Set(expected.map(({ work_email }) => work_email))];
       expect(audience.readPeople()).toEqual([hashEmails(unique)]);
       expect(await audience.readTargetRow()).toMatchObject({
-        lead_count: expected.length,
+        lead_count: people.filter(({ isDeleted }) => !isDeleted).length,
         usable_count: unique.length,
       });
     }
@@ -343,7 +343,7 @@ test('people who asked not to be contacted are never sent, and leave while pause
   await audience.optOut(grace.work_email);
   await sync(audience.targetId);
 
-  expect(audience.readPeople()).toEqual([[hash(linus.work_email)]]);
+  expect(audience.readPeople()).toEqual([[]]);
   expect(await audience.listSyncs()).toHaveLength(1);
   expect(fake.requests.some(({ body }) => body.includes(hash(ada.work_email)))).toBe(false);
 });
@@ -391,23 +391,6 @@ test('pausing stops before the next batch, and resuming continues the same sync'
   expect(await audience.listSyncs()).toEqual([
     expect.objectContaining({ kind: 'first', status: 'finished' }),
   ]);
-});
-
-test('Google Ads never receives an email Swiftwing found', async () => {
-  const audience = await createSynced({
-    platform: 'google_ads',
-    leads: [ada, grace],
-    match: { name: false, email: true, phone: true },
-  });
-  await audiences.query(
-    `insert into email_checks (workspace_id, email, verification) values ($1, $2, 'verified')`,
-    [audience.workspaceId, ada.work_email],
-  );
-
-  await sync(audience.targetId);
-
-  expect(audience.readPeople()).toEqual([[hash(grace.work_email)]]);
-  expect(fake.requests.some(({ body }) => body.includes(hash(ada.work_email)))).toBe(false);
 });
 
 test('sample data never leaves the server', async () => {
