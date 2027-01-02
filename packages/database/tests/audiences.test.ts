@@ -145,27 +145,17 @@ test('stores nothing when a platform is not connected, the name is taken or the 
   await make(other);
 });
 
-test('refuses to sync without the permission for this platform and these ways', async () => {
+test('syncs without a tick too, so that people can still be taken out', async () => {
   const list = await createList();
   const { audienceId, targetId } = await make(list, { platforms: ['google_ads'] });
-  const begin = () => beginSync(database, { targetId, platformsSetUp });
-  expect(await begin()).toEqual({ status: 'idle' });
+  await database.delete(audiencePermissions).where(eq(audiencePermissions.audienceId, audienceId));
 
-  await database.insert(audiencePermissions).values({
-    workspaceId: list.workspaceId,
-    audienceId,
-    audienceName: 'Freight buyers',
-    kind: 'google_first_party',
-    wording: 'They gave us their details',
-    platforms: ['google_ads'],
-    matchedBy: ['name', 'email'],
-    givenBy: 'user_1',
-    givenByName: 'Ada',
+  expect(await beginSync(database, { targetId, platformsSetUp })).toMatchObject({
+    ...{ status: 'sync', kind: 'first' },
   });
-  expect(await begin()).toMatchObject({ status: 'sync', kind: 'first' });
-
-  await database.update(audiences).set({ matchesPhone: true }).where(eq(audiences.id, audienceId));
-  expect(await begin()).toEqual({ status: 'idle' });
+  expect(await beginSync(database, { targetId, platformsSetUp: ['linkedin'] })).toEqual({
+    status: 'idle',
+  });
 });
 
 test('keeps one running sync and asks for one more after a press during it', async () => {

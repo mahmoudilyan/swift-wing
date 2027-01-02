@@ -133,9 +133,9 @@ test('one audience shows its history and can be paused', async ({ page, openScen
   await expect(page.getByRole('link', { name: 'Find 242 emails' })).toBeVisible();
   const syncs = page.getByRole('region', { name: 'Syncs' }).getByRole('row');
   await expect(syncs).toHaveCount(7);
-  await expect(syncs.nth(2)).toHaveText(/Meta51Up to date, 7 had no email$/);
+  await expect(syncs.nth(2)).toHaveText(/Meta51Up to date, 7 were left out$/);
   await expect(syncs.nth(3)).toHaveText(/LinkedIn00Nothing had changed$/);
-  await expect(syncs.nth(6)).toHaveText(/Meta1540Audience made, 237 had no email$/);
+  await expect(syncs.nth(6)).toHaveText(/Meta1540Audience made, 237 were left out$/);
   const facts = page.getByRole('complementary', { name: 'Settings' });
   await expect(facts).toContainText('Made by Ines Falk');
   await expect(facts).toContainText('Email, name and company');

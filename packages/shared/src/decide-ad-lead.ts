@@ -84,17 +84,30 @@ export function findAdLevel({
   return { level, country: deciding?.country ?? null };
 }
 
-function hasAgreed({ agreement }: AdLead) {
+export function listPlatformWays(platform: AdPlatform, match: AudienceMatch) {
+  return details.filter((way) => platformWays[platform][way] && match[way]);
+}
+
+function hasAgreed({ agreement }: Pick<AdLead, 'agreement'>) {
   return agreement !== null && agreement.on.trim() !== '' && agreement.how.trim() !== '';
 }
 
-function isConfirmed(confirmed: Confirmed, level: AdLevel, { agreement }: AdLead) {
+export function hasConfirmedAgreement(
+  confirmed: Confirmed,
+  { agreement }: Pick<AdLead, 'agreement'>,
+): boolean {
+  return (
+    confirmed !== 'assumed' &&
+    hasAgreed({ agreement }) &&
+    confirmed.answers.has(agreement?.how ?? '')
+  );
+}
+
+function isConfirmed(confirmed: Confirmed, level: AdLevel, lead: AdLead) {
   if (confirmed === 'assumed') {
     return true;
   }
-  return level === 'opt_out'
-    ? confirmed.hasUsNotice
-    : agreement !== null && confirmed.answers.has(agreement.how);
+  return level === 'opt_out' ? confirmed.hasUsNotice : hasConfirmedAgreement(confirmed, lead);
 }
 
 function findUsedWays(platform: AdPlatform, level: AdLevel, match: AudienceMatch): AudienceMatch {

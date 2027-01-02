@@ -1,6 +1,6 @@
 import type { AccountAccess, AdPlatform, ConnectionAccess } from '@swift-wing/connections';
 import { PlatformError, chooseWaitMs } from '@swift-wing/connections';
-import { mayReachPlatform, readTarget } from '@swift-wing/database';
+import { mayAdd, mayRemove, readTarget } from '@swift-wing/database';
 import type { Database, TargetRecord } from '@swift-wing/database';
 import { ApplicationFailure } from '@temporalio/activity';
 import type { SignalWithStart } from '../client/create-signaler.ts';
@@ -26,10 +26,17 @@ export async function findOpenTarget(
   }
   const { connectionId, platform } = target;
   const adapter = access.platforms[platform];
-  const mayReach = await mayReachPlatform(database, target, access.platformsSetUp);
-  return mayReach && connectionId !== null && adapter !== undefined
+  const isOpen = await mayRemove(database, target, access.platformsSetUp);
+  return isOpen && connectionId !== null && adapter !== undefined
     ? { ...target, connectionId, adapter }
     : undefined;
+}
+
+export function mayAddPeople(
+  { access, database }: AudienceTools,
+  target: OpenTarget,
+): Promise<boolean> {
+  return mayAdd(database, target, access.platformsSetUp);
 }
 
 export function isAwake({ audience, isListDeleted }: TargetRecord) {

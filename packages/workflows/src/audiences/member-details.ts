@@ -15,6 +15,7 @@ const detailsSchema = z.object({
   company: text,
   jobTitle: text,
   countryCode: text,
+  agreedOn: text,
 });
 
 const nothing = {
@@ -58,18 +59,41 @@ export function planMember(
   ];
 }
 
+function unseal(
+  access: ConnectionAccess,
+  owner: Owner,
+  { id, details, sentDetails }: BatchMember,
+): MatchDetails | undefined {
+  const sealed = sentDetails ?? details;
+  const opened = sealed === null ? undefined : requireVault(access).open(sealed, placeOf(owner));
+  return opened === undefined
+    ? undefined
+    : { ...nothing, ...detailsSchema.parse(JSON.parse(opened)), memberId: id };
+}
+
 export function openDetails(
   access: ConnectionAccess,
   owner: Owner,
-  { id, details, sentDetails, identifiers }: BatchMember,
+  member: BatchMember,
 ): MatchDetails {
-  const sealed = sentDetails ?? details;
-  const opened = sealed === null ? undefined : requireVault(access).open(sealed, placeOf(owner));
-  if (opened === undefined) {
-    const [identifier] = identifiers;
-    return { ...nothing, memberId: id, emailHash: identifier, phoneHash: identifier };
-  }
-  return { ...nothing, ...detailsSchema.parse(JSON.parse(opened)), memberId: id };
+  const [identifier] = member.identifiers;
+  return (
+    unseal(access, owner, member) ?? {
+      ...nothing,
+      memberId: member.id,
+      emailHash: identifier,
+      phoneHash: identifier,
+    }
+  );
+}
+
+export function readSentIdentifiers(
+  access: ConnectionAccess,
+  owner: Owner,
+  member: BatchMember,
+): readonly string[] {
+  const details = unseal(access, owner, member);
+  return details === undefined ? member.identifiers : readIdentifiers(details);
 }
 
 export function listEmailIdentifiers(

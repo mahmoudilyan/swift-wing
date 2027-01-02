@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { audienceMembers, audienceSyncs, audienceTargets } from '../schema/index.ts';
 import { isOneOf } from './id-lists.ts';
@@ -21,6 +21,19 @@ export type BatchMember = {
 };
 
 const { state, details, detailsHash, sentDetails, sentAt, seenIn, identifiers } = audienceMembers;
+const batchFields = { id: audienceMembers.id, details, sentDetails, identifiers };
+
+const noPlan = '00000000-0000-0000-0000-000000000000';
+
+export async function startPlan(
+  database: Pick<Database, 'update'>,
+  { targetId, planId }: PlanReference,
+): Promise<void> {
+  await database
+    .update(audienceMembers)
+    .set({ seenIn: noPlan })
+    .where(and(eq(audienceMembers.targetId, targetId), eq(seenIn, planId)));
+}
 
 function chooseState(resendBefore: Date | null) {
   const isSame = sql`${detailsHash} is not distinct from excluded.details_hash`;
@@ -78,6 +91,61 @@ export async function planMembers(
     });
 }
 
+const wasSent = and(isNotNull(sentAt), isNotNull(sentDetails));
+
+export function listSentMembers(
+  database: Pick<Database, 'select'>,
+  { targetId, planId, after, limit }: PlanReference & { after: string | null; limit: number },
+): Promise<BatchMember[]> {
+  return database
+    .select(batchFields)
+    .from(audienceMembers)
+    .where(
+      and(
+        eq(audienceMembers.targetId, targetId),
+        ne(seenIn, planId),
+        wasSent,
+        after === null ? undefined : gt(audienceMembers.id, after),
+      ),
+    )
+    .orderBy(asc(audienceMembers.id))
+    .limit(limit);
+}
+
+export async function keepMembers(
+  database: Pick<Database, 'update'>,
+  { targetId, planId, memberIds }: PlanReference & { memberIds: readonly string[] },
+): Promise<void> {
+  await database
+    .update(audienceMembers)
+    .set({
+      state: sql`(case when ${state} = 'refused' then 'refused' else 'sent' end)::audience_member_state`,
+      details: null,
+      detailsHash: sql`case when ${state} in ('sent', 'refused') then ${detailsHash} end`,
+      seenIn: planId,
+    })
+    .where(
+      and(eq(audienceMembers.targetId, targetId), isOneOf(audienceMembers.id, memberIds), wasSent),
+    );
+}
+
+export async function hasMembersToAdd(
+  database: Pick<Database, 'select'>,
+  targetId: string,
+): Promise<boolean> {
+  const found = await database
+    .select({ id: audienceMembers.id })
+    .from(audienceMembers)
+    .where(
+      and(
+        eq(audienceMembers.targetId, targetId),
+        inArray(state, ['pending_add', 'pending_replace']),
+      ),
+    )
+    .limit(1);
+  return found.length > 0;
+}
+
 const removing = {
   state: 'pending_remove' as const,
   details: null,
@@ -127,8 +195,6 @@ export async function countPlannedMembers(
   return found ?? { usable: 0, changes: 0 };
 }
 
-const batchFields = { id: audienceMembers.id, details, sentDetails, identifiers };
-
 export function listMembersToRemove(
   database: Pick<Database, 'select'>,
   { targetId, limit, planId }: { targetId: string; limit: number; planId?: string },
@@ -159,13 +225,15 @@ export async function startAddingMembers(
     const next = transaction
       .select({ id: audienceMembers.id })
       .from(audienceMembers)
-      .where(and(eq(audienceMembers.targetId, targetId), eq(state, 'pending_add')))
+      .where(
+        and(eq(audienceMembers.targetId, targetId), eq(state, 'pending_add'), isNotNull(details)),
+      )
       .orderBy(asc(audienceMembers.id))
       .limit(limit);
     return transaction
       .update(audienceMembers)
       .set({ sentDetails: sql`${details}` })
-      .where(and(inArray(audienceMembers.id, next), isNotNull(details)))
+      .where(inArray(audienceMembers.id, next))
       .returning(batchFields);
   });
 }
@@ -268,7 +336,10 @@ export function saveRemovedMembers(database: Database, batch: SentBatch): Promis
     const shared = gone.flatMap((member) => member.identifiers);
     await transaction
       .update(audienceMembers)
-      .set({ state: 'pending_add' })
+      .set({
+        state: sql`(case when ${details} is null then 'sent' else 'pending_add' end)::audience_member_state`,
+        detailsHash: sql`case when ${details} is not null then ${detailsHash} end`,
+      })
       .where(
         and(
           eq(audienceMembers.targetId, batch.targetId),

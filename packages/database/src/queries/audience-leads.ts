@@ -1,6 +1,6 @@
 import type { DetailOrigins, LeadField } from '@swift-wing/shared';
 import type { PhoneDetails } from '@swift-wing/shared/phone';
-import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { audienceAdditions, sheetRows, sheets } from '../schema/index.ts';
 import { addAudienceBlocks } from './audience-blocks.ts';
@@ -9,7 +9,7 @@ import { listColumns, readFieldKeys } from './list-columns.ts';
 import type { FieldKeys } from './list-columns.ts';
 import { createPhoneReader } from './lead-phone.ts';
 import type { PhoneReader } from './lead-phone.ts';
-import { groupOtherPlaces, listOtherLeads } from './other-places.ts';
+import { findLostRows, groupOtherPlaces, listOtherLeads } from './other-places.ts';
 import type { OtherPlace } from './other-places.ts';
 import { readOptedOutPeople } from './opted-out-people.ts';
 import type { OptedOutPeople } from './opted-out-people.ts';
@@ -25,6 +25,7 @@ export type AudienceLead = LeadBlocks & {
   agreement: { on: string; how: string } | null;
   phone: PhoneDetails | null;
   other: readonly OtherPlace[];
+  isPersonLost: boolean;
 };
 
 export type AudienceLeadsRequest = {
@@ -37,7 +38,7 @@ export type AudienceLeadsRequest = {
 };
 
 type Row = Pick<typeof sheetRows.$inferSelect, 'id' | 'origins' | 'sheetId' | 'values'> &
-  Pick<typeof sheets.$inferSelect, 'source'>;
+  Pick<typeof sheets.$inferSelect, 'source'> & { isListDeleted: boolean };
 
 const rowFields = {
   id: sheetRows.id,
@@ -45,6 +46,7 @@ const rowFields = {
   values: sheetRows.values,
   origins: sheetRows.origins,
   source: sheets.source,
+  isListDeleted: isNotNull(sheets.deletedAt).mapWith(Boolean),
 };
 
 function listOwnRows(database: Reader, request: AudienceLeadsRequest): Promise<Row[]> {
@@ -150,14 +152,19 @@ async function readPage(
   const { workspaceId, limit } = request;
   const rows = await listRows(database, request);
   const readPhone = createPhoneReader();
-  const followed = rows.filter(({ source }) => source === 'leads').map(({ id }) => id);
-  const [leads, otherLeads] = await Promise.all([
+  const followed = rows.filter(({ source }) => source === 'leads');
+  const [leads, otherLeads, lostRows] = await Promise.all([
     readKnownLeads(database, { workspaceId, optedOut, rows, readPhone }),
     listOtherLeads(database, followed),
+    findLostRows(database, followed),
   ]);
   const readOtherPlaces = groupOtherPlaces(otherLeads, readPhone);
   return {
-    leads: leads.map((lead) => ({ ...lead, other: readOtherPlaces(lead.rowId) })),
+    leads: leads.map((lead) => ({
+      ...lead,
+      other: readOtherPlaces(lead.rowId),
+      isPersonLost: lostRows.has(lead.rowId),
+    })),
     next: rows.length < limit ? null : (rows.at(-1)?.id ?? null),
   };
 }

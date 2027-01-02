@@ -1,5 +1,5 @@
 import type { AudienceLead } from '@swift-wing/database';
-import { decideAdLead, findAdLevel } from '@swift-wing/shared';
+import { decideAdLead, findAdLevel, hasConfirmedAgreement } from '@swift-wing/shared';
 import type {
   AdCountryRule,
   AdLead,
@@ -27,9 +27,15 @@ export type AudienceRequest = {
   rules?: readonly AdCountryRule[];
 };
 
+export type UnconfirmedPerson = {
+  details: MatchDetails;
+  country: string | null;
+  reasons: readonly LeftOutReason[];
+};
+
 export type ChosenPeople = {
   people: MatchDetails[];
-  unconfirmed: MatchDetails[];
+  unconfirmed: UnconfirmedPerson[];
   leadCount: number;
   leftOut: LeftOutGroup[];
 };
@@ -46,9 +52,14 @@ type Answer = { details: MatchDetails } | { reason: LeftOutReason };
 type Level = ReturnType<typeof findAdLevel>;
 type FindLevel = (leads: readonly KnownLead[]) => Level;
 
+const lostPerson: Level = { level: 'closed', country: null };
+
 function createLevelFinder({ platform, companyCountries, rules }: AudienceRequest): FindLevel {
   const known = new Map<string, Level>();
   return (leads) => {
+    if (leads.some(({ source }) => source.isPersonLost)) {
+      return lostPerson;
+    }
     const people = leads.flatMap(({ countries }) => countries);
     const places = people
       .map(({ lead, isLeadFound, hints }) => `${lead} ${isLeadFound} ${hints.join(' ')}`)
@@ -94,25 +105,50 @@ function toCandidate(known: KnownLead, platform: AdPlatform, blocked: BlockedDet
   };
 }
 
-function createGroups() {
-  const groups = new Map<string, LeftOutGroup>();
+function createGroups(counted: readonly LeftOutGroup[] = []) {
+  const keyOf = (country: string | null, reason: LeftOutReason) => `${country ?? ''} ${reason}`;
+  const groups = new Map(counted.map((group) => [keyOf(group.country, group.reason), group]));
   return {
     add(country: string | null, reason: LeftOutReason, count = 1) {
-      const key = `${country ?? ''} ${reason}`;
+      const key = keyOf(country, reason);
       if (count === 0) {
         return;
       }
       groups.set(key, { country, reason, count: (groups.get(key)?.count ?? 0) + count });
     },
-    list: () => [...groups.values()].toSorted((left, right) => right.count - left.count),
+    list: () =>
+      [...groups.values()]
+        .filter(({ count }) => count > 0)
+        .toSorted((left, right) => right.count - left.count),
   };
+}
+
+export function countAsSent(
+  leftOut: readonly LeftOutGroup[],
+  people: readonly Omit<UnconfirmedPerson, 'details'>[],
+): LeftOutGroup[] {
+  const groups = createGroups(leftOut);
+  for (const { country, reasons } of people) {
+    for (const reason of reasons) {
+      groups.add(country, reason, -1);
+    }
+    groups.add(country, 'same_person', reasons.length - 1);
+  }
+  return groups.list();
+}
+
+function readAgreedOn({ agreement }: AdLead, { platform, confirmed }: AudienceRequest) {
+  return platform === 'google_ads' && hasConfirmedAgreement(confirmed, { agreement })
+    ? agreement?.on
+    : undefined;
 }
 
 function decide(
   { details, lead }: Candidate,
-  { platform, match, confirmed }: AudienceRequest,
+  request: AudienceRequest,
   { level, hash }: { level: AdLevel; hash: HashText },
 ): Answer {
+  const { platform, match, confirmed } = request;
   const decision = decideAdLead({ platform, level, match, lead, confirmed });
   if ('reason' in decision) {
     return decision;
@@ -124,7 +160,11 @@ function decide(
     nameAndCompany: ways.name ? details.nameAndCompany : undefined,
   };
   const hashed = hashDetails(sent, '', hash);
-  return hashed === undefined ? { reason: 'no_details' } : { details: hashed };
+  if (hashed === undefined) {
+    return { reason: 'no_details' };
+  }
+  const agreedOn = readAgreedOn(lead, request);
+  return { details: agreedOn === undefined ? hashed : { ...hashed, agreedOn } };
 }
 
 function findDetails(answers: readonly Answer[]) {
@@ -169,7 +209,7 @@ function choose(
   const tools = { blocked, findLevel, hash };
   const groups = createGroups();
   const chosen = new Map<string, MatchDetails>();
-  const unconfirmed: MatchDetails[] = [];
+  const unconfirmed: UnconfirmedPerson[] = [];
   for (const lead of optedOut) {
     groups.add(findLevel([lead]).country, 'do_not_contact');
   }
@@ -180,7 +220,7 @@ function choose(
       reasons.forEach((reason) => {
         groups.add(country, reason);
       });
-      unconfirmed.push(...(waiting === undefined ? [] : [waiting]));
+      unconfirmed.push(...(waiting === undefined ? [] : [{ details: waiting, country, reasons }]));
     } else {
       groups.add(country, 'same_person', leads.length - Number(!chosen.has(key)));
       chosen.set(key, chosen.get(key) ?? details);

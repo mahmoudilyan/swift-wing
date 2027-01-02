@@ -1,11 +1,10 @@
 import { isAdPlatform, platformLabels } from '@swift-wing/shared';
-import type { Platform } from '@swift-wing/shared';
-import { and, arrayContains, eq, exists, gt, or, sql } from 'drizzle-orm';
+import type { LeftOutGroup, Platform } from '@swift-wing/shared';
+import { and, eq, exists, gt, or, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../create-database.ts';
 import {
-  audiencePermissions,
   audiences,
   audienceSyncs,
   audienceTargets,
@@ -15,9 +14,9 @@ import {
   sheets,
   workspaces,
 } from '../schema/index.ts';
+import { mayRemove } from './audience-permissions.ts';
 import { countPlannedMembers, forgetSentMembers, removeUnseenMembers } from './audience-members.ts';
 import type { SyncFailure, SyncKind } from './audience-targets.ts';
-import { readDataSource } from './data-source.ts';
 import { recordNotice } from './notices.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
@@ -57,53 +56,6 @@ export async function readTarget(database: Reader, targetId: string) {
 }
 
 export type TargetRecord = NonNullable<Awaited<ReturnType<typeof readTarget>>>;
-
-function matchedWays({ matchesName, matchesEmail, matchesPhone }: TargetRecord['audience']) {
-  return [
-    ...(matchesName ? ['name'] : []),
-    ...(matchesEmail ? ['email'] : []),
-    ...(matchesPhone ? ['phone'] : []),
-  ];
-}
-
-async function hasPermission(database: Reader, { audience, platform }: TargetRecord) {
-  const given = await database
-    .selectDistinct({ kind: audiencePermissions.kind })
-    .from(audiencePermissions)
-    .where(
-      and(
-        eq(audiencePermissions.audienceId, audience.id),
-        arrayContains(audiencePermissions.platforms, [platform]),
-        arrayContains(audiencePermissions.matchedBy, matchedWays(audience)),
-      ),
-    );
-  const kinds = given.map(({ kind }) => kind);
-  return (
-    kinds.includes('ads_use') && (platform !== 'google_ads' || kinds.includes('google_first_party'))
-  );
-}
-
-function isStopped(target: TargetRecord, platformsSetUp: readonly Platform[]) {
-  return [
-    target.removedAt !== null,
-    target.audience.deletedAt !== null,
-    target.isWorkspaceDeleted,
-    target.connectionId === null,
-    !platformsSetUp.includes(target.platform),
-  ].includes(true);
-}
-
-export async function mayReachPlatform(
-  database: Reader,
-  target: TargetRecord,
-  platformsSetUp: readonly Platform[],
-): Promise<boolean> {
-  if (isStopped(target, platformsSetUp)) {
-    return false;
-  }
-  const dataSource = await readDataSource(database);
-  return dataSource?.dataKind !== 'sample' && (await hasPermission(database, target));
-}
 
 export async function readOptOutMark(database: Reader, workspaceId: string): Promise<string> {
   const entries = unionAll(
@@ -198,7 +150,7 @@ export function beginSync(
   return database.transaction(async (transaction) => {
     await lockTarget(transaction, targetId);
     const target = await readTarget(transaction, targetId);
-    if (target === undefined || !(await mayReachPlatform(transaction, target, platformsSetUp))) {
+    if (target === undefined || !(await mayRemove(transaction, target, platformsSetUp))) {
       return { status: 'idle' };
     }
     return target.audience.pausedAt !== null || target.isListDeleted
@@ -294,19 +246,13 @@ export function forgetExternalAudience(
 export type FinishedPlan = {
   planId: string;
   leadCount: number;
-  withoutDetailsCount: number;
+  leftOut: LeftOutGroup[];
   listReadAt: Date;
 };
 
 export function savePlan(
   database: Database,
-  {
-    planId,
-    leadCount,
-    withoutDetailsCount,
-    listReadAt,
-    ...reference
-  }: SyncReference & FinishedPlan,
+  { planId, leadCount, leftOut, listReadAt, ...reference }: SyncReference & FinishedPlan,
 ): Promise<boolean> {
   const { targetId, syncId } = reference;
   return whileRunning(database, reference, async (transaction) => {
@@ -315,13 +261,14 @@ export function savePlan(
     await changeTarget(transaction, targetId, {
       leadCount,
       usableCount: Math.min(usable, leadCount),
+      leftOut,
       listReadAt,
       changeSeenAt: null,
     });
     await transaction
       .update(audienceSyncs)
       .set({
-        withoutDetailsCount,
+        leftOutCount: leftOut.reduce((total, { count }) => total + count, 0),
         plannedCount: sql`${audienceSyncs.addedCount} + ${audienceSyncs.removedCount} + ${audienceSyncs.refusedCount} + ${changes}`,
       })
       .where(eq(audienceSyncs.id, syncId));

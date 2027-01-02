@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { addAudienceMember, addLeadsToDoNotContact, indexLeadChanges } from '@swift-wing/database';
 import { expect, test } from 'vitest';
-import { hash, hashEmails, openAudiences } from '../../tests/open-audiences.ts';
+import { agreed, hash, hashEmails, openAudiences } from '../../tests/open-audiences.ts';
 
 const audiences = await openAudiences();
 const { createSynced, database, fake, query, readHistory, saveCountries, sync } = audiences;
 
-const agreed = { agreed_to_ads_on: '2026-04-03', ads_agreement: 'Tick box in our plugin' };
 const ada = { name: 'Ada Lovelace', company: 'Engines', work_email: 'ada@engines.example' };
 const grace = { name: 'Grace Hopper', company: 'Compilers', work_email: 'grace@compilers.example' };
 const officePhone = '+12127365000';
@@ -32,7 +31,7 @@ test.each(['linkedin', 'meta', 'google_ads'] as const)(
       expect(wasSent(secret)).toBe(false);
     }
     expect(await audience.readTargetRow()).toMatchObject({ lead_count: 2, usable_count: 1 });
-    expect((await audience.listSyncs())[0]).toMatchObject({ without_details_count: 1 });
+    expect((await audience.listSyncs())[0]).toMatchObject({ left_out_count: 1 });
   },
 );
 
@@ -53,7 +52,7 @@ test('a country decides who is sent, and a date opens most of them', async () =>
   await sync(audience.targetId);
 
   expect(audience.readPeople()).toEqual([hashEmails([ada.work_email, 'date@shop.example'])]);
-  expect((await audience.listSyncs())[0]).toMatchObject({ without_details_count: 5 });
+  expect((await audience.listSyncs())[0]).toMatchObject({ left_out_count: 5 });
 });
 
 test('the countries of the company decide at the next sync who stays', async () => {
@@ -210,7 +209,7 @@ test('planning that broke in the middle starts again and counts everybody once',
   expect(Number(pages?.last_value)).toBe(4);
   expect(audience.readPeople()[0]).toHaveLength(2500);
   expect(await audience.listSyncs()).toEqual([
-    expect.objectContaining({ status: 'finished', added_count: 2500, without_details_count: 0 }),
+    expect.objectContaining({ status: 'finished', added_count: 2500, left_out_count: 0 }),
   ]);
   const history = await readHistory(workflowId);
   for (const secret of [

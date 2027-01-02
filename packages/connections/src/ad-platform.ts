@@ -33,6 +33,7 @@ export type MatchDetails = {
   company: string | undefined;
   jobTitle: string | undefined;
   countryCode: string | undefined;
+  agreedOn?: string | undefined;
 };
 
 export type SendResult = {

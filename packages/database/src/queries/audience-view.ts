@@ -377,7 +377,7 @@ export async function listAudienceSyncs(
       added: audienceSyncs.addedCount,
       removed: audienceSyncs.removedCount,
       refused: audienceSyncs.refusedCount,
-      withoutDetails: audienceSyncs.withoutDetailsCount,
+      leftOut: audienceSyncs.leftOutCount,
     })
     .from(audienceSyncs)
     .innerJoin(audienceTargets, eq(audienceTargets.id, audienceSyncs.targetId))

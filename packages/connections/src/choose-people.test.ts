@@ -3,7 +3,12 @@ import { adCountryRules, adPlatforms } from '@swift-wing/shared';
 import type { AdPlatform, LeadField } from '@swift-wing/shared';
 import { readPhoneDetails } from '@swift-wing/shared/phone';
 import { describe, expect, test } from 'vitest';
-import { choosePeople, createPeopleChooser, describeEveryWay } from './choose-people.ts';
+import {
+  choosePeople,
+  countAsSent,
+  createPeopleChooser,
+  describeEveryWay,
+} from './choose-people.ts';
 import { hashDetail } from './match-keys.ts';
 import { findOptedOutLeads } from './opted-out-leads.ts';
 
@@ -30,7 +35,7 @@ function lead(texts: Texts, facts: Facts = {}): AudienceLead {
   const home = country === 'United States' ? 'US' : country === 'Germany' ? 'DE' : null;
   return {
     ...{ rowId: 'row', lead: values, origins: {}, agreement: null },
-    other: [],
+    ...{ other: [], isPersonLost: false },
     ...{ isOptedOut: false, isNameBlocked: false, isPhoneBlocked: false },
     phone: phone === null ? null : readPhoneDetails(phone, home),
     ...facts,
@@ -433,7 +438,10 @@ describe('who needs a confirmation', () => {
     ];
     const { people, unconfirmed, leftOut } = choose(leads, { confirmed });
     expect(people).toEqual([]);
-    expect(unconfirmed).toMatchObject([email(ada.work_email), email(grace.work_email)]);
+    expect(unconfirmed).toMatchObject([
+      { details: email(ada.work_email), country: 'US', reasons: ['not_confirmed'] },
+      { details: email(grace.work_email), country: 'DE', reasons: ['not_confirmed'] },
+    ]);
     expect(leftOut).toEqual([
       { country: 'US', reason: 'not_confirmed', count: 2 },
       { country: 'DE', reason: 'not_confirmed', count: 1 },
@@ -447,6 +455,60 @@ describe('who needs a confirmation', () => {
     const { people, unconfirmed } = choose(leads, { confirmed: given });
     expect([people.length, unconfirmed.length]).toEqual([2, 0]);
   });
+
+  test('counts a person who stays as one sent, and their other leads as the same person', () => {
+    const shared = { ...germany, phone: berlin };
+    const leads = [
+      lead({ ...ada, ...shared }, { agreement }),
+      lead({ ...grace, ...shared }),
+      lead({ ...ada, ...us, work_email: 'ada@home.example' }),
+    ];
+    const { unconfirmed, leftOut } = choose(leads, { confirmed });
+    const [inGermany] = unconfirmed;
+    expect(countAsSent(leftOut, [])).toEqual(leftOut);
+    expect(countAsSent(leftOut, inGermany === undefined ? [] : [inGermany])).toEqual([
+      { country: 'US', reason: 'not_confirmed', count: 1 },
+      { country: 'DE', reason: 'same_person', count: 1 },
+    ]);
+  });
+});
+
+describe('the day somebody agreed', () => {
+  const ticked = { answers: new Set([how]), hasUsNotice: true };
+  const days = (leads: readonly AudienceLead[], audience: Partial<Audience> = {}) =>
+    choose(leads, { platform: 'google_ads', confirmed: ticked, ...audience }).people.map(
+      ({ agreedOn }) => agreedOn,
+    );
+
+  test('goes along for Google only', () => {
+    const leads = [lead({ ...ada, ...germany }, { agreement })];
+    expect(days(leads)).toEqual(['2026-04-03']);
+    for (const platform of ['meta', 'linkedin'] as const) {
+      const [person] = choose(leads, { platform, confirmed: ticked }).people;
+      expect(person).not.toHaveProperty('agreedOn');
+    }
+  });
+
+  test('is never claimed because of the notice for the United States', () => {
+    const other = { on: '2026-04-03', how: 'On paper' };
+    const leads = [
+      lead({ ...ada, ...us }),
+      lead({ ...grace, ...us }, { agreement: other }),
+      lead({ ...us, work_email: 'agreed@engines.example' }, { agreement }),
+    ];
+    expect(days(leads)).toEqual([undefined, undefined, '2026-04-03']);
+    expect(days(leads, { confirmed: 'assumed' })).toEqual([undefined, undefined, undefined]);
+  });
+});
+
+test('leaves out a lead whose person is not known any more, also with a date', () => {
+  const leads = [
+    lead({ ...ada, ...us }, { isPersonLost: true }),
+    lead({ ...grace, ...germany }, { agreement, isPersonLost: true }),
+  ];
+  for (const platform of adPlatforms) {
+    expect(groups(leads, { platform })).toEqual([[null, 'closed', 2]]);
+  }
 });
 
 test('uses only the ticked ways', () => {

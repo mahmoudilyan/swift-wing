@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
   addLeadsToDoNotContact,
   addToDoNotContact,
   createLeadList as createListOfLeads,
+  deleteList,
   readAudienceLeads,
 } from '../src/index.ts';
 import { audienceAdditions, sheetRows, sheets } from '../src/schema/index.ts';
@@ -407,6 +408,53 @@ test.each([true, false])(
     ]);
     expect(found.get(alone?.work_email ?? '')).toEqual([]);
     expect([...(await read(other.sheetId)).values()].flat()).toEqual([]);
+  },
+);
+
+test.each([true, false])(
+  'the places of hidden leads count after the list was deleted, or the person is lost (live: %s)',
+  async (isLive) => {
+    const workspaceId = await createWorkspace(database);
+    const states = { country: 'United States' };
+    const [moved, hidden] = ['moved', 'hidden'].map((name) => ({
+      work_email: `${name}@kestrel.example`,
+    }));
+    const own = await createList(workspaceId, [
+      { ...moved, ...states },
+      { ...hidden, ...states },
+    ]);
+    await indexAll(database);
+    const saved = await createListOfLeads(database, {
+      ...{ workspaceId, requestId: randomUUID(), name: 'Americans', isLive },
+      rules: {
+        ...({ kind: 'group', id: 'all', match: 'all' } as const),
+        rules: [american],
+      },
+    });
+    const sheetId = 'listId' in saved ? saved.listId : '';
+    await indexAll(database);
+    const before = await readAll(workspaceId, sheetId);
+    expect(before.map(({ isPersonLost }) => isPersonLost)).toEqual([false, false]);
+
+    await deleteList(database, { workspaceId, sheetId });
+    await indexAll(database);
+    await createList(workspaceId, [{ ...hidden, country: 'Egypt' }]);
+    await database
+      .update(sheetRows)
+      .set({ values: sql`${sheetRows.values} || '{"5":"Saudi Arabia"}'::jsonb` })
+      .where(eq(sheetRows.id, takeFirst(own.rowIds)));
+    await indexAll(database);
+
+    const after = await readAll(workspaceId, sheetId);
+    expect(after.map(({ isPersonLost }) => isPersonLost)).toEqual([!isLive, !isLive]);
+    if (isLive) {
+      expect(after.map(({ other }) => other.map(({ country }) => country).toSorted())).toEqual([
+        ['SA'],
+        ['EG', 'US'],
+      ]);
+    }
+    const ownLeads = await readAll(workspaceId, own.sheetId);
+    expect(ownLeads.map(({ isPersonLost }) => isPersonLost)).toEqual([false, false]);
   },
 );
 

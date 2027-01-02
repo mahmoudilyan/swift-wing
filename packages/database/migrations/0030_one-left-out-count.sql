@@ -1,0 +1,1 @@
+ALTER TABLE "audience_syncs" DROP COLUMN "without_details_count";

@@ -36,6 +36,7 @@ const startedOver = {
   failure: null,
   leadCount: 0,
   usableCount: 0,
+  leftOut: [],
   matchedCount: null,
   isMatchedExact: null,
   waitingSince: null,

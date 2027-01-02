@@ -1,7 +1,13 @@
 import type { AccountAccess } from '@swift-wing/connections';
 import { saveExternalAudience, startMaking } from '@swift-wing/database';
 import type { AudienceActivities, PlatformProblem } from './audience-activity-types.ts';
-import { callPlatform, findOpenTarget, isAwake, isTemporary } from './audience-tools.ts';
+import {
+  callPlatform,
+  findOpenTarget,
+  isAwake,
+  isTemporary,
+  mayAddPeople,
+} from './audience-tools.ts';
 import type { AudienceTools, OpenTarget } from './audience-tools.ts';
 
 type Request = Parameters<AudienceActivities['ensureAudience']>[0];
@@ -127,7 +133,9 @@ export function createEnsureAudience(tools: AudienceTools): AudienceActivities['
     }
     const { externalAudienceId, externalName, audience } = target;
     if (externalAudienceId === null) {
-      return makeAudience(tools, target, request);
+      return (await mayAddPeople(tools, target))
+        ? makeAudience(tools, target, request)
+        : { status: 'ready', settleMs: 0 };
     }
     const problem =
       externalName === audience.name

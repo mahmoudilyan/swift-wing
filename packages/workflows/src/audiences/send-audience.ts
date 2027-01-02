@@ -1,5 +1,6 @@
 import type { AdAccountAccess, SendResult } from '@swift-wing/connections';
 import {
+  hasMembersToAdd,
   listMembersToRemove,
   readOptOutMark,
   saveAddedMembers,
@@ -8,7 +9,7 @@ import {
 } from '@swift-wing/database';
 import type { BatchMember } from '@swift-wing/database';
 import type { AudienceActivities, BatchResult } from './audience-activity-types.ts';
-import { callPlatform, findOpenTarget, isAwake } from './audience-tools.ts';
+import { callPlatform, findOpenTarget, isAwake, mayAddPeople } from './audience-tools.ts';
 import type { AudienceTools, OpenTarget } from './audience-tools.ts';
 import { openDetails } from './member-details.ts';
 
@@ -71,14 +72,43 @@ async function addBatch(tools: AudienceTools, batch: Batch): Promise<BatchResult
   return { status: isSaved ? 'sent' : 'stopped' };
 }
 
+type AddRequest = {
+  batch: Omit<Batch, 'members'> & { syncId: string };
+  optOutMark: string;
+  limit: number;
+};
+
+async function addNextBatch(
+  tools: AudienceTools,
+  { batch, optOutMark, limit }: AddRequest,
+): Promise<BatchResult> {
+  const { id, workspaceId } = batch.target;
+  if ((await readOptOutMark(tools.database, workspaceId)) !== optOutMark) {
+    return { status: 'replan' };
+  }
+  const members = await startAddingMembers(tools.database, {
+    targetId: id,
+    syncId: batch.syncId,
+    limit,
+  });
+  return members.length === 0 ? { status: 'done' } : addBatch(tools, { ...batch, members });
+}
+
 export function createSendAudienceBatch(
   tools: AudienceTools,
 ): AudienceActivities['sendAudienceBatch'] {
   const { database } = tools;
   return async ({ targetId, syncId, optOutMark, earlierWaits }) => {
     const target = await findOpenTarget(tools, targetId);
-    if (target === undefined || !isAwake(target) || target.externalAudienceId === null) {
+    if (target === undefined || !isAwake(target)) {
       return { status: 'stopped' };
+    }
+    const mayAdd = await mayAddPeople(tools, target);
+    if (!mayAdd && (await hasMembersToAdd(database, targetId))) {
+      return { status: 'replan' };
+    }
+    if (target.externalAudienceId === null) {
+      return { status: mayAdd ? 'stopped' : 'done' };
     }
     const batch = { target, syncId, earlierWaits, audienceId: target.externalAudienceId };
     const limit = target.adapter.limits.batchSize;
@@ -86,11 +116,7 @@ export function createSendAudienceBatch(
     if (leaving.length > 0) {
       return removeBatch(tools, { ...batch, members: leaving });
     }
-    if ((await readOptOutMark(database, target.workspaceId)) !== optOutMark) {
-      return { status: 'replan' };
-    }
-    const members = await startAddingMembers(database, { targetId, syncId, limit });
-    return members.length === 0 ? { status: 'done' } : addBatch(tools, { ...batch, members });
+    return mayAdd ? addNextBatch(tools, { batch, optOutMark, limit }) : { status: 'done' };
   };
 }
 

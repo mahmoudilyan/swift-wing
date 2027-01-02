@@ -15,8 +15,10 @@ export type OtherPlace = {
   website: string | null;
 };
 
-function findLeadsElsewhere(database: Reader, rowIds: readonly string[]) {
-  const members = unionAll(
+export type FollowedRow = { id: string; isListDeleted: boolean };
+
+function selectMembers(database: Reader, rowIds: readonly string[]) {
+  return unionAll(
     database
       .select({
         rowId: liveListLeads.rowId,
@@ -30,6 +32,14 @@ function findLeadsElsewhere(database: Reader, rowIds: readonly string[]) {
       .from(leads)
       .where(isOneOf(leads.rowId, rowIds)),
   ).as('members');
+}
+
+function findLeadsElsewhere(
+  database: Reader,
+  rowIds: readonly string[],
+  { countsSource }: { countsSource: boolean },
+) {
+  const members = selectMembers(database, rowIds);
   return database
     .selectDistinct({
       rowId: members.rowId,
@@ -41,14 +51,43 @@ function findLeadsElsewhere(database: Reader, rowIds: readonly string[]) {
     .from(members)
     .innerJoin(
       leads,
-      and(eq(leads.personId, members.personId), ne(leads.rowId, members.sourceRowId)),
+      and(
+        eq(leads.personId, members.personId),
+        countsSource ? undefined : ne(leads.rowId, members.sourceRowId),
+      ),
     );
 }
 
 type OtherLead = Awaited<ReturnType<typeof findLeadsElsewhere>>[number];
 
-export function listOtherLeads(database: Reader, rowIds: readonly string[]): Promise<OtherLead[]> {
-  return rowIds.length === 0 ? Promise.resolve([]) : findLeadsElsewhere(database, rowIds).execute();
+function readIds(rows: readonly FollowedRow[], isDeleted: boolean) {
+  return rows.filter(({ isListDeleted }) => isListDeleted === isDeleted).map(({ id }) => id);
+}
+
+export async function listOtherLeads(
+  database: Reader,
+  rows: readonly FollowedRow[],
+): Promise<OtherLead[]> {
+  const [live, deleted] = [readIds(rows, false), readIds(rows, true)];
+  const found = await Promise.all([
+    live.length === 0 ? [] : findLeadsElsewhere(database, live, { countsSource: false }),
+    deleted.length === 0 ? [] : findLeadsElsewhere(database, deleted, { countsSource: true }),
+  ]);
+  return found.flat();
+}
+
+export async function findLostRows(
+  database: Reader,
+  rows: readonly FollowedRow[],
+): Promise<ReadonlySet<string>> {
+  const deleted = readIds(rows, true);
+  if (deleted.length === 0) {
+    return new Set();
+  }
+  const members = selectMembers(database, deleted);
+  const known = await database.selectDistinct({ rowId: members.rowId }).from(members);
+  const knownIds = new Set(known.map(({ rowId }) => rowId));
+  return new Set(deleted.filter((id) => !knownIds.has(id)));
 }
 
 export function groupOtherPlaces(

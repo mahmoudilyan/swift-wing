@@ -222,6 +222,30 @@ describe('Google Ads', () => {
     expect(readLastBody()).toEqual({ destinations, audienceMembers, encoding: 'HEX' });
   });
 
+  test('says for each person in one request whether they agreed, and only when adding', async () => {
+    const { details, platform, target } = await setUp('google_ads', 'Agreed');
+    const silent = {
+      ...details,
+      memberId: 'silent',
+      emailHash: 'a'.repeat(64),
+      phoneHash: undefined,
+    };
+    const people = [{ ...details, agreedOn: '2026-04-03' }, silent];
+    const before = session.fake.requests.length;
+    const consent = { adUserData: 'CONSENT_GRANTED', adPersonalization: 'CONSENT_GRANTED' };
+    const silentPerson = { userData: { userIdentifiers: [{ emailAddress: silent.emailHash }] } };
+
+    await platform.addPeople({ ...target, people });
+    expect(session.fake.requests).toHaveLength(before + 1);
+    expect(readLastBody()).toMatchObject({ audienceMembers: [{ consent }, {}] });
+    expect(readLastBody()).toHaveProperty('audienceMembers.1', silentPerson);
+    expect(JSON.stringify(readLastBody())).not.toContain('2026-04-03');
+
+    await platform.removePeople({ ...target, people });
+    expect(readLastBody()).toMatchObject({ audienceMembers: [{}, silentPerson] });
+    expect(JSON.stringify(readLastBody())).not.toContain('CONSENT');
+  });
+
   test('has a fake that takes only a yes, and only for a person', async () => {
     const { access, details, target } = await setUp('google_ads', 'Strict');
     const url = `${session.fake.environment.GOOGLE_DATA_MANAGER_URL}/v1/audienceMembers:ingest`;

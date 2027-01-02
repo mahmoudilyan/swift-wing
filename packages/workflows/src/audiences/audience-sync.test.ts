@@ -37,7 +37,7 @@ test.each(['linkedin', 'meta', 'google_ads'] as const)(
         status: 'finished',
         added_count: 2,
         removed_count: 0,
-        without_details_count: 1,
+        left_out_count: 1,
         planned_count: 2,
       }),
     ]);

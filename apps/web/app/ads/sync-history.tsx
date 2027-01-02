@@ -1,5 +1,5 @@
 import { describeSync, platformLabels } from '@swift-wing/shared';
-import type { AudienceMatch, AudienceSync, AudienceSyncs } from '@swift-wing/shared';
+import type { AudienceSync, AudienceSyncs } from '@swift-wing/shared';
 import {
   Button,
   ColumnHeader,
@@ -25,22 +25,22 @@ const columns = [
   { key: 'result', width: 344 },
 ];
 
-type SyncProps = { match: AudienceMatch; moments: Moments; sync: AudienceSync };
+type SyncProps = { moments: Moments; sync: AudienceSync };
 
-function Result({ match, sync }: Omit<SyncProps, 'moments'>) {
-  const { badge, words } = describeSync(sync, match);
+function Result({ sync }: Pick<SyncProps, 'sync'>) {
+  const { badge, words } = describeSync(sync);
   return <StatusBadge status={badge}>{words}</StatusBadge>;
 }
 
-function SyncRow({ match, moments, sync }: SyncProps) {
+function SyncRow({ moments, sync }: SyncProps) {
   return (
     <TableRow>
       <TableCell>{describeMoment(sync.startedAt, moments)}</TableCell>
       <LogoCell logo={platformLogos[sync.platform]} name={platformLabels[sync.platform]} />
       <TableCell align="end">{formatNumber(sync.added)}</TableCell>
       <TableCell align="end">{formatNumber(sync.removed)}</TableCell>
-      <TableCell title={describeSync(sync, match).words}>
-        <Result match={match} sync={sync} />
+      <TableCell title={describeSync(sync).words}>
+        <Result sync={sync} />
       </TableCell>
     </TableRow>
   );
@@ -49,11 +49,10 @@ function SyncRow({ match, moments, sync }: SyncProps) {
 type SyncHistoryProps = {
   history: AudienceSyncs;
   isOlder: boolean;
-  match: AudienceMatch;
   moments: Moments;
 };
 
-export function SyncHistory({ history, isOlder, match, moments }: SyncHistoryProps) {
+export function SyncHistory({ history, isOlder, moments }: SyncHistoryProps) {
   const { olderBefore, syncs } = history;
   return (
     <div className={classes['root']}>
@@ -69,7 +68,7 @@ export function SyncHistory({ history, isOlder, match, moments }: SyncHistoryPro
         </thead>
         <tbody>
           {syncs.map((sync) => (
-            <SyncRow key={sync.id} sync={sync} match={match} moments={moments} />
+            <SyncRow key={sync.id} sync={sync} moments={moments} />
           ))}
         </tbody>
       </DataTable>
@@ -79,7 +78,7 @@ export function SyncHistory({ history, isOlder, match, moments }: SyncHistoryPro
           <li key={sync.id} className={classes['line']}>
             <span className={classes['moment']}>{describeMoment(sync.startedAt, moments)}</span>
             <span className={classes['note']}>{describeSyncNote(sync)}</span>
-            <Result match={match} sync={sync} />
+            <Result sync={sync} />
           </li>
         ))}
       </ul>

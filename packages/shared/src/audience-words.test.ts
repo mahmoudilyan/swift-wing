@@ -89,43 +89,26 @@ const sync: AudienceSync = {
   added: 0,
   removed: 0,
   refused: 0,
-  withoutDetails: 0,
+  leftOut: 0,
 };
 
-test.each<[string, Partial<AudienceSync>, typeof all, string]>([
-  ['running', { status: 'running', planned: 2100, added: 1200 }, all, 'Sending, 1,200 of 2,100'],
-  ['running before the plan', { status: 'running', planned: null }, all, 'Sending'],
-  ['first', { kind: 'first', added: 5 }, all, 'Audience made'],
+test.each<[string, Partial<AudienceSync>, string]>([
+  ['running', { status: 'running', planned: 2100, added: 1200 }, 'Sending, 1,200 of 2,100'],
+  ['running before the plan', { status: 'running', planned: null }, 'Sending'],
+  ['first', { kind: 'first', added: 5 }, 'Audience made'],
   [
-    'first without some emails',
-    { kind: 'first', added: 5, withoutDetails: 237 },
-    { ...all, phone: false },
-    'Audience made, 237 had no email',
+    'first with some left out',
+    { kind: 'first', added: 5, leftOut: 1237 },
+    'Audience made, 1,237 were left out',
   ],
-  ['no difference', { withoutDetails: 7 }, all, 'Nothing had changed'],
-  ['changes', { added: 1 }, all, 'Up to date'],
-  [
-    'changes with emails or phones missing',
-    { removed: 1, withoutDetails: 7 },
-    all,
-    'Up to date, 7 had no email or phone',
-  ],
-  [
-    'names missing for LinkedIn',
-    { platform: 'linkedin', added: 1, withoutDetails: 7 },
-    { name: true, email: false, phone: true },
-    'Up to date, 7 had no name and company',
-  ],
-  [
-    'found details for Google',
-    { platform: 'google_ads', added: 1, withoutDetails: 7 },
-    { name: false, email: true, phone: false },
-    'Up to date, 7 had no email Google Ads takes',
-  ],
-  ['refused', { added: 9, refused: 3 }, all, 'Up to date, 3 were refused'],
-  ['failed', { status: 'failed', failure: 'refused' }, all, 'Meta refused it'],
-])('says how a sync went: %s', (_, change, match, words) => {
-  expect(describeSync({ ...sync, ...change }, match).words).toBe(words);
+  ['first for nobody', { kind: 'first', leftOut: 1 }, 'Nobody was sent, 1 was left out'],
+  ['no difference', { leftOut: 7 }, 'Nothing had changed'],
+  ['changes', { added: 1 }, 'Up to date'],
+  ['changes with some left out', { removed: 1, leftOut: 7 }, 'Up to date, 7 were left out'],
+  ['refused', { added: 9, refused: 3 }, 'Up to date, 3 were refused'],
+  ['failed', { status: 'failed', failure: 'refused' }, 'Meta refused it'],
+])('says how a sync went: %s', (_, change, words) => {
+  expect(describeSync({ ...sync, ...change }).words).toBe(words);
 });
 
 test.each([

@@ -3,7 +3,10 @@ import { asc, eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
   beginSync,
+  hasMembersToAdd,
+  keepMembers,
   listMembersToRemove,
+  listSentMembers,
   planMembers,
   planOptOuts,
   saveAddedMembers,
@@ -11,9 +14,10 @@ import {
   savePlan,
   saveRemovedMembers,
   startAddingMembers,
+  startPlan,
 } from '../src/index.ts';
 import type { PlannedMember } from '../src/index.ts';
-import { audienceMembers, audienceSyncs } from '../src/schema/index.ts';
+import { audienceMembers, audienceSyncs, audienceTargets } from '../src/schema/index.ts';
 import { createLinkedAudience } from './audience-fixture.ts';
 import { openTestDatabase } from './open-test-database.ts';
 import { takeFirst } from './take-first.ts';
@@ -45,17 +49,24 @@ async function openSync() {
   });
   const batch = { targetId, syncId, externalAudienceId, requestId: undefined, at };
 
+  const save = (planId: string, leadCount: number) =>
+    savePlan(database, { targetId, syncId, planId, leadCount, leftOut: [], listReadAt: at });
+
   async function plan(members: readonly PlannedMember[], resendBefore: Date | null = null) {
     const planId = randomUUID();
     await planMembers(database, { targetId, planId, members, resendBefore });
-    await savePlan(database, {
-      targetId,
-      syncId,
-      planId,
-      leadCount: members.length,
-      withoutDetailsCount: 0,
-      listReadAt: at,
-    });
+    await save(planId, members.length);
+  }
+
+  async function keep(keys: readonly string[]) {
+    const planId = randomUUID();
+    const sent = await listSentMembers(database, { targetId, planId, after: null, limit: 100 });
+    const memberIds = sent
+      .filter(({ identifiers }) => keys.some((key) => identifiers.includes(key)))
+      .map(({ id }) => id);
+    await keepMembers(database, { targetId, planId, memberIds });
+    await save(planId, keys.length);
+    return sent.length;
   }
 
   async function add(refusedKeys: readonly string[] = []) {
@@ -88,7 +99,7 @@ async function openSync() {
   const readSync = async () =>
     takeFirst(await database.select().from(audienceSyncs).where(eq(audienceSyncs.id, syncId)));
 
-  return { targetId, syncId, batch, plan, add, remove, read, readSync };
+  return { targetId, syncId, batch, plan, save, keep, add, remove, read, readSync };
 }
 
 test('adds new people, keeps the same ones and removes those who left', async () => {
@@ -226,4 +237,81 @@ test('ignores the answer of a batch that belongs to an audience made before', as
   });
   expect(saved).toBe(false);
   expect(await sync.read()).toEqual([['a', 'pending_add']]);
+});
+
+test('keeps somebody who was sent as they are, and adds or changes nothing for them', async () => {
+  const sync = await openSync();
+  await sync.plan([member('a'), member('b'), member('c')]);
+  await sync.add(['c']);
+  await sync.plan([member('a'), member('b', { detailsHash: 'other' }), member('c'), member('d')]);
+
+  expect(await sync.keep(['a', 'b', 'c', 'd'])).toBe(2);
+
+  expect(await sync.read()).toEqual([
+    ['a', 'sent'],
+    ['b', 'sent'],
+  ]);
+  expect(await hasMembersToAdd(database, sync.targetId)).toBe(false);
+  expect(await sync.add()).toBe(0);
+  expect(await sync.remove()).toBe(0);
+
+  await sync.plan([member('a'), member('b', { detailsHash: 'other' })]);
+  expect(await sync.read()).toEqual([
+    ['a', 'sent'],
+    ['b', 'pending_replace'],
+  ]);
+  expect(await hasMembersToAdd(database, sync.targetId)).toBe(true);
+});
+
+test('does not send a kept person again when somebody with the same phone leaves', async () => {
+  const sync = await openSync();
+  const withPhone = (key: string) => member(key, { identifiers: [key, 'phone'] });
+  await sync.plan([withPhone('a'), withPhone('b')]);
+  await sync.add();
+
+  await sync.keep(['b']);
+  await sync.remove();
+  expect(await sync.read()).toEqual([['b', 'sent']]);
+  expect(await sync.add()).toBe(0);
+
+  await sync.plan([withPhone('b')]);
+  expect(await sync.read()).toEqual([['b', 'pending_replace']]);
+});
+
+test('a plan that starts again forgets whom it had planned', async () => {
+  const sync = await openSync();
+  const { targetId } = sync;
+  await sync.plan([member('a'), member('b')]);
+  await sync.add();
+  const planId = randomUUID();
+  const planPage = (members: readonly PlannedMember[]) =>
+    planMembers(database, { targetId, planId, members, resendBefore: null });
+  await startPlan(database, { targetId, planId });
+  await planPage([member('a'), member('new')]);
+
+  await startPlan(database, { targetId, planId });
+  await planPage([member('b')]);
+  await sync.save(planId, 1);
+
+  expect(await sync.read()).toEqual([
+    ['a', 'pending_remove'],
+    ['b', 'sent'],
+  ]);
+});
+
+test('stores who was left out, as groups and as one number', async () => {
+  const { targetId, syncId, readSync } = await openSync();
+  const leftOut = [
+    { country: 'SA', reason: 'closed' as const, count: 1702 },
+    { country: null, reason: 'no_agreement' as const, count: 120 },
+  ];
+  await savePlan(database, {
+    ...{ targetId, syncId, planId: randomUUID(), leadCount: 1822, leftOut, listReadAt: at },
+  });
+  expect(await readSync()).toMatchObject({ leftOutCount: 1822 });
+  const [target] = await database
+    .select()
+    .from(audienceTargets)
+    .where(eq(audienceTargets.id, targetId));
+  expect(target).toMatchObject({ leadCount: 1822, usableCount: 0, leftOut });
 });

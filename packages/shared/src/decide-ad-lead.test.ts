@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { adCountryRules } from './ad-country-rules.ts';
-import { decideAdLead, findAdLevel, leftOutReasons } from './decide-ad-lead.ts';
+import {
+  decideAdLead,
+  findAdLevel,
+  hasConfirmedAgreement,
+  leftOutReasons,
+  listPlatformWays,
+} from './decide-ad-lead.ts';
 import type { AdDetail, AdLead, LeadCountries } from './decide-ad-lead.ts';
 import { adPlatforms } from './workflow-context.ts';
 
@@ -217,4 +223,29 @@ describe('why a lead is left out', () => {
       ways: emailAndPhone,
     });
   });
+});
+
+test('an agreement is confirmed only with its own answer, a date, and never by the US notice', () => {
+  const agreement = { on: '2026-04-03', how: 'Tick box' };
+  const given = { answers: new Set(['Tick box', ' ']), hasUsNotice: true };
+  expect(hasConfirmedAgreement(given, { agreement })).toBe(true);
+  for (const [confirmed, stored] of [
+    ['assumed', agreement],
+    [given, null],
+    [given, { ...agreement, how: 'tick box' }],
+    [given, { ...agreement, how: 'Tick box on paper' }],
+    [given, { ...agreement, how: ' ' }],
+    [given, { ...agreement, on: '' }],
+    [{ answers: new Set<string>(), hasUsNotice: true }, agreement],
+  ] as const) {
+    expect(hasConfirmedAgreement(confirmed, { agreement: stored })).toBe(false);
+  }
+});
+
+test('names the ways a platform can use', () => {
+  const everyWay = { name: true, email: true, phone: true };
+  expect(listPlatformWays('linkedin', everyWay)).toEqual(['name', 'email']);
+  expect(listPlatformWays('meta', everyWay)).toEqual(['email', 'phone']);
+  expect(listPlatformWays('google_ads', { ...everyWay, email: false })).toEqual(['phone']);
+  expect(listPlatformWays('linkedin', { name: false, email: false, phone: true })).toEqual([]);
 });

@@ -1,6 +1,5 @@
 import type {
   AudienceInput,
-  AudienceMatch,
   AudienceSync,
   AudienceTarget,
   SyncFailureKind,
@@ -94,22 +93,8 @@ export function describeFailureNotice(notice: FailureNotice): string {
   return texts[notice.failure];
 }
 
-function listMissingDetails(platform: AdPlatform, match: AudienceMatch) {
-  const name = platform === 'linkedin' && match.name;
-  const phone = platform !== 'linkedin' && match.phone;
-  if (name) {
-    return match.email ? 'email, or name and company' : 'name and company';
-  }
-  if (phone) {
-    return match.email ? 'email or phone' : 'phone';
-  }
-  return 'email';
-}
-
-function describeMissing(count: number, platform: AdPlatform, match: AudienceMatch) {
-  const details = listMissingDetails(platform, match);
-  const limit = platform === 'google_ads' ? ' Google Ads takes' : '';
-  return `${numbers.format(count)} had no ${details}${limit}`;
+function describeLeftOut(count: number) {
+  return `${numbers.format(count)} ${count === 1 ? 'was' : 'were'} left out`;
 }
 
 function describeProgress({ planned, added, removed, refused }: AudienceSync) {
@@ -122,13 +107,13 @@ function describeProgress({ planned, added, removed, refused }: AudienceSync) {
 
 function describeFinished(sync: AudienceSync) {
   if (sync.kind === 'first') {
-    return 'Audience made';
+    return sync.added === 0 ? 'Nobody was sent' : 'Audience made';
   }
   const isSame = sync.kind !== 'repair' && sync.added + sync.removed + sync.refused === 0;
   return isSame ? 'Nothing had changed' : 'Up to date';
 }
 
-export function describeSync(sync: AudienceSync, match: AudienceMatch): StatusWords {
+export function describeSync(sync: AudienceSync): StatusWords {
   if (sync.status === 'running') {
     return { badge: 'running', words: describeProgress(sync) };
   }
@@ -142,9 +127,7 @@ export function describeSync(sync: AudienceSync, match: AudienceMatch): StatusWo
   const isSame = finished === 'Nothing had changed';
   const notes = [
     ...(sync.refused > 0 ? [`${numbers.format(sync.refused)} were refused`] : []),
-    ...(sync.withoutDetails > 0 && !isSame
-      ? [describeMissing(sync.withoutDetails, sync.platform, match)]
-      : []),
+    ...(sync.leftOut > 0 && !isSame ? [describeLeftOut(sync.leftOut)] : []),
   ];
   return { badge: 'done', words: [finished, ...notes].join(', ') };
 }

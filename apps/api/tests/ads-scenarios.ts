@@ -58,6 +58,10 @@ type ExampleAudience = {
 
 const fields = ['name', 'company', 'work_email', 'country'] as const;
 const person = { userId: 'user_example', userName: 'Ines Falk' };
+const ticks = [
+  { kind: 'agreement', answers: ['Tick box on our website'] },
+  { kind: 'us_notice', answers: [] },
+] as const;
 const byEmail = { name: false, email: true, phone: false };
 const byEmailAndName = { name: true, email: true, phone: false };
 const minute = 60_000;
@@ -237,7 +241,7 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       const at = new Date(lastCheck.getTime() - sync.daysAgo * day - index);
       await query(
         `insert into audience_syncs (target_id, kind, revision, status, planned_count, added_count,
-           removed_count, without_details_count, started_at, finished_at)
+           removed_count, left_out_count, started_at, finished_at)
          select id, $3::audience_sync_kind, 1, 'finished', $4::int + $5::int, $4::int, $5::int,
            $6::int, $7::timestamptz, $7::timestamptz
          from audience_targets where audience_id = $1 and platform = $2::platform`,
@@ -269,6 +273,18 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
     });
     if (created.status !== 'created') {
       throw new Error(created.status);
+    }
+    for (const { kind, answers } of ticks) {
+      await query(
+        `insert into audience_permissions (workspace_id, audience_id, audience_name, kind, wording,
+           answers, platforms, matched_by, given_by, given_by_name)
+         values ($1, $2, $3, $4, 'Example', $5, $6, $7, $8, $9)`,
+        [
+          ...[workspaceId, created.audienceId, name, kind, answers, platforms],
+          Object.entries(match).flatMap(([way, isUsed]) => (isUsed ? [way] : [])),
+          ...[person.userId, person.userName],
+        ],
+      );
     }
     await query('update audiences set created_at = $2 where id = $1', [
       created.audienceId,

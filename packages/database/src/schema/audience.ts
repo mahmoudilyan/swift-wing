@@ -1,3 +1,4 @@
+import type { LeftOutGroup } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -5,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -119,6 +121,7 @@ export const audienceTargets = pgTable(
     changeSeenAt: instant(),
     leadCount: integer().notNull().default(0),
     usableCount: integer().notNull().default(0),
+    leftOut: jsonb().$type<LeftOutGroup[]>().notNull().default([]),
     matchedCount: integer(),
     isMatchedExact: boolean(),
     waitingSince: instant(),
@@ -195,7 +198,7 @@ export const audienceSyncs = pgTable(
     addedCount: integer().notNull().default(0),
     removedCount: integer().notNull().default(0),
     refusedCount: integer().notNull().default(0),
-    withoutDetailsCount: integer().notNull().default(0),
+    leftOutCount: integer().notNull().default(0),
     externalRequestIds: text()
       .array()
       .notNull()
