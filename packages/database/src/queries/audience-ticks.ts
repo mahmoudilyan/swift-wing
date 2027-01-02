@@ -44,18 +44,30 @@ export function readMatch({
   return { name: matchesName, email: matchesEmail, phone: matchesPhone };
 }
 
-export function listNewestTicks(database: Reader, { workspaceId, audienceId }: AudienceReference) {
-  const { answers, givenAt, givenByName, id, kind, matchedBy, platforms } = audiencePermissions;
+const shownColumns = {
+  answers: audiencePermissions.answers,
+  givenAt: audiencePermissions.givenAt,
+  givenByName: audiencePermissions.givenByName,
+  id: audiencePermissions.id,
+  kind: audiencePermissions.kind,
+  matchedBy: audiencePermissions.matchedBy,
+  platforms: audiencePermissions.platforms,
+};
+
+function isTickOf({ workspaceId, audienceId }: AudienceReference) {
+  return and(
+    eq(audiencePermissions.workspaceId, workspaceId),
+    eq(audiencePermissions.audienceId, audienceId),
+    inArray(audiencePermissions.kind, [...tickKinds]),
+  );
+}
+
+export function listNewestTicks(database: Reader, reference: AudienceReference) {
+  const { givenAt, id, kind } = audiencePermissions;
   return database
-    .selectDistinctOn([kind], { answers, givenAt, givenByName, id, kind, matchedBy, platforms })
+    .selectDistinctOn([kind], shownColumns)
     .from(audiencePermissions)
-    .where(
-      and(
-        eq(audiencePermissions.workspaceId, workspaceId),
-        eq(audiencePermissions.audienceId, audienceId),
-        inArray(kind, [...tickKinds]),
-      ),
-    )
+    .where(isTickOf(reference))
     .orderBy(kind, desc(givenAt), desc(id));
 }
 
@@ -117,40 +129,44 @@ export async function giveTicks(
   );
 }
 
-function hasTick(
-  newest: readonly NewestTick[],
-  kind: TickKind,
-  {
-    match,
-    platforms,
-    answers,
-  }: Pick<AudienceInput, 'match' | 'platforms'> & {
-    answers: readonly string[];
-  },
-) {
-  const tick = newest.find((one) => one.kind === kind);
-  return (
-    tick !== undefined &&
-    listTickPlatforms(kind, platforms).every((platform) => coversPlatform(tick, platform, match)) &&
-    answers.every((answer) => tick.answers.includes(answer))
+type Choices = Pick<AudienceInput, 'match' | 'platforms'> & { answers: readonly string[] };
+
+function wasGiven(given: readonly NewestTick[], wanted: TickKind, choices: Choices) {
+  return given.some(
+    (tick) =>
+      tick.kind === wanted &&
+      listTickPlatforms(wanted, choices.platforms).every((platform) =>
+        coversPlatform(tick, platform, choices.match),
+      ) &&
+      choices.answers.every((answer) => tick.answers.includes(answer)),
   );
 }
 
+function wouldTakeAnswers(given: readonly NewestTick[], wanted: readonly string[]) {
+  const newest = given.find((tick) => tick.kind === 'agreement');
+  return newest?.answers.some((answer) => !wanted.includes(answer)) ?? false;
+}
+
 export async function findUnstoredTicks(
-  database: Reader,
-  { audienceId, match, platforms, ticks, workspaceId }: AudienceReference & AudienceInput,
+  database: Pick<Database, 'select'>,
+  { ticks, ...request }: AudienceReference & AudienceInput,
 ): Promise<AudienceTicks> {
-  const newest = await listNewestTicks(database, { workspaceId, audienceId });
-  const choices = { match, platforms, answers: [] };
+  const given = await database
+    .select(shownColumns)
+    .from(audiencePermissions)
+    .where(isTickOf(request))
+    .orderBy(desc(audiencePermissions.givenAt), desc(audiencePermissions.id));
+  const choices = { match: request.match, platforms: request.platforms, answers: [] };
+  const isAnswered =
+    wasGiven(given, 'agreement', { ...choices, answers: ticks.answers }) ||
+    wouldTakeAnswers(given, ticks.answers);
   return {
-    answers: hasTick(newest, 'agreement', { ...choices, answers: ticks.answers })
-      ? []
-      : ticks.answers,
-    usNotice: ticks.usNotice && !hasTick(newest, 'us_notice', choices),
+    answers: isAnswered ? [] : ticks.answers,
+    usNotice: ticks.usNotice && !wasGiven(given, 'us_notice', choices),
     google:
       ticks.google &&
-      platforms.includes('google_ads') &&
-      !hasTick(newest, 'google_first_party', choices),
+      request.platforms.includes('google_ads') &&
+      !wasGiven(given, 'google_first_party', choices),
   };
 }
 

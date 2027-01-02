@@ -236,6 +236,44 @@ test('a tick given between two tries of one request is stored once, for what the
   });
 });
 
+test('the first request that arrives again after an edit changes no confirmation', async () => {
+  const platforms: AdPlatform[] = ['meta', 'linkedin'];
+  const first = { answers: [plugin, 'Old form'], usNotice: true, google: false };
+  const audience = await open({ platforms, ticks: first });
+  const newer = { ...none, answers: [plugin, 'On paper', 'At a fair'] };
+  const repeated = { status: 'repeated', audienceId: audience.audienceId, targetIds: [] };
+  await audience.save({ platforms, ticks: newer });
+  await audience.save({ platforms: ['meta'], ticks: { ...none, usNotice: true } });
+  await audience.save({ platforms });
+  const before = { ticks: await audience.listTicks(), targets: await audience.listTargets() };
+
+  expect(await audience.create()).toEqual(repeated);
+  expect((await audience.given()).answers).toEqual(new Set(newer.answers));
+  expect((await audience.given('linkedin')).hasUsNotice).toBe(false);
+  expect(await audience.listTicks()).toEqual(before.ticks);
+  expect(await audience.listTargets()).toEqual(before.targets);
+});
+
+test('a request that arrives again with a new answer never replaces answers confirmed since', async () => {
+  const audience = await open();
+  const { audienceId } = audience;
+  const [target] = await audience.listTargets();
+  const newer = { ...none, answers: [plugin, 'On paper'] };
+  await audience.save({ ticks: newer });
+
+  const other = { ...none, answers: [plugin, 'Old form'] };
+  expect(await audience.create({ ticks: other })).toMatchObject({ audienceId, targetIds: [] });
+  expect((await audience.given()).answers).toEqual(new Set(newer.answers));
+
+  const all = { ...none, answers: [...newer.answers, 'Old form'] };
+  expect(await audience.create({ ticks: { ...all, usNotice: true } })).toMatchObject({
+    targetIds: [target?.id],
+  });
+  expect(await audience.given()).toMatchObject({
+    ...{ answers: new Set(all.answers), hasUsNotice: true },
+  });
+});
+
 const nobody = { leftOut: 0, kept: 0, otherAnswers: 0, otherKept: 0, asks: null };
 const agreement = {
   kind: 'agreement',
