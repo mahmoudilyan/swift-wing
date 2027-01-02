@@ -18,9 +18,17 @@ export type NoticeProps = { title: string } & Optional<{
   action: ReactNode;
   tone: NoticeTone;
   isAnnounced: boolean;
+  wordsRole: 'alert' | 'status';
 }>;
 
-export function Notice({ title, children, action, tone = 'failed', isAnnounced }: NoticeProps) {
+export function Notice({
+  title,
+  children,
+  action,
+  tone = 'failed',
+  isAnnounced,
+  wordsRole,
+}: NoticeProps) {
   const icon = toneIcons[tone];
   return (
     <div className={classes['root']} role={isAnnounced === true ? 'alert' : undefined}>
@@ -30,7 +38,7 @@ export function Notice({ title, children, action, tone = 'failed', isAnnounced }
             <Icon name={icon} isSpinning={tone === 'running'} />
           </span>
         )}
-        <div className={classes['words']}>
+        <div className={classes['words']} role={wordsRole}>
           <span className={classes['title']}>{title}</span>
           {children !== undefined && <span className={classes['text']}>{children}</span>}
         </div>

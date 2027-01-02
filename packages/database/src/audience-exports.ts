@@ -13,25 +13,34 @@ export type { SecretKind, StoredSecret } from './queries/audience-cleanup.ts';
 export { readAudienceLeads } from './queries/audience-leads.ts';
 export type { AudienceLead, AudienceLeadsRequest } from './queries/audience-leads.ts';
 export {
+  forgetFirstTries,
   hasMembersToAdd,
   keepMembers,
   listMembersToRemove,
   listSentMembers,
+  listStayingMembers,
   planMembers,
   saveAddedMembers,
   saveRemovedMembers,
   startAddingMembers,
   startPlan,
 } from './queries/audience-members.ts';
-export type { BatchMember, KeptMember, PlannedMember } from './queries/audience-members.ts';
+export type {
+  AddedMember,
+  BatchMember,
+  KeptMember,
+  PlannedMember,
+} from './queries/audience-members.ts';
 export {
+  isResting,
   mayAdd,
   mayPlan,
   mayRemove,
   readConfirmed,
   readPermissionMark,
 } from './queries/audience-permissions.ts';
-export { finishRemovals, saveRemovalPlan, startRemovalPlan } from './queries/audience-removals.ts';
+export { saveRemovalPlan, startRemovalPlan } from './queries/audience-removals.ts';
+export { failRemovals, finishRemovals } from './queries/finish-removals.ts';
 export {
   endRunningSync,
   listRequestIds,

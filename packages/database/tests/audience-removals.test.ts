@@ -1,6 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
-import { beginSync, requestRemovals, startRemovalPlan } from '../src/index.ts';
+import {
+  beginSync,
+  failRemovals,
+  finishRemovals,
+  requestRemovals,
+  saveRemovalPlan,
+  startRemovalPlan,
+} from '../src/index.ts';
 import {
   audienceMembers,
   audienceSyncs,
@@ -8,6 +15,7 @@ import {
   audiences,
   connections,
   sheets,
+  sheetStats,
   workspaces,
 } from '../src/schema/index.ts';
 import { createLinkedAudience } from './audience-fixture.ts';
@@ -67,6 +75,9 @@ const interrupt: Change = ({ targetId }) =>
   database
     .insert(audienceSyncs)
     .values({ targetId, kind: 'change', revision: 1, planId: crypto.randomUUID() });
+const stuck = changeTarget({ removedAt: at, removeFailure: 'in_use' });
+const deleteAudience: Change = ({ audienceId }) =>
+  database.update(audiences).set({ deletedAt: at }).where(eq(audiences.id, audienceId));
 const empty: Change = ({ targetId }) =>
   database.delete(audienceMembers).where(eq(audienceMembers.targetId, targetId));
 
@@ -90,17 +101,12 @@ test.each<[string, number, Change[], boolean]>([
     false,
   ],
   ['an audience that is taken away', 30, [pause, changeTarget({ removedAt: at })], false],
+  ['a target that is gone', 30, [pause, stuck, changeTarget({ goneAt: at })], false],
+  ['an audience that an ad keeps', 23, [stuck], true],
+  ['an audience that an ad keeps, before that', 22, [stuck], false],
+  ['a deleted audience that an ad keeps', 23, [stuck, deleteAudience], true],
   ['another platform', 30, [pause, changeTarget({ platform: 'meta' })], false],
-  [
-    'a deleted audience',
-    30,
-    [
-      pause,
-      ({ audienceId }) =>
-        database.update(audiences).set({ deletedAt: at }).where(eq(audiences.id, audienceId)),
-    ],
-    false,
-  ],
+  ['a deleted audience', 30, [pause, deleteAudience], false],
   [
     'a deleted workspace',
     30,
@@ -126,6 +132,69 @@ test.each<[string, number, Change[], boolean]>([
       status: isDue ? 'removals' : 'idle',
     });
   }
+});
+
+test.each([
+  [0.9, false],
+  [1, true],
+])('a refused plan waits for an hour, but not for somebody who asks (%s)', async (hours, isDue) => {
+  const linked = await openAudience(hours);
+  const { targetId } = linked;
+  await pause(linked);
+  const planId = (await startRemovalPlan(database, targetId)) ?? '';
+  await failRemovals(database, { targetId, planId, failure: 'no_permission' });
+
+  const due = await requestRemovals(database, { at, platformsSetUp });
+
+  expect(due.includes(targetId)).toBe(isDue);
+  expect(await beginSync(database, { targetId, platformsSetUp, at })).toEqual({
+    status: 'removals',
+  });
+});
+
+test.each([
+  ['a changed list after 15 minutes', 15, true],
+  ['a changed list before that', 14, false],
+])('a signed-out account with %s', async (_, minutes, isDue) => {
+  const linked = await openAudience(minutes / 60);
+  const { sheetId, targetId } = linked;
+  await signOut(linked);
+  await plan(linked);
+  const read = async () =>
+    (await requestRemovals(database, { at, platformsSetUp })).includes(targetId);
+  expect(await read()).toBe(false);
+
+  await database.insert(sheetStats).values({ sheetId, leadCount: 1, changedAt: at });
+
+  expect(await read()).toBe(isDue);
+});
+
+test('a finished plan clears the reason, and people who are still there give a new one', async () => {
+  const linked = await openAudience(1);
+  const { targetId } = linked;
+  await pause(linked);
+  const read = async () => {
+    const [target] = await database
+      .select()
+      .from(audienceTargets)
+      .where(eq(audienceTargets.id, targetId));
+    return target;
+  };
+  const planId = (await startRemovalPlan(database, targetId)) ?? '';
+  const reference = { targetId, planId };
+  await failRemovals(database, { targetId, planId: targetId, failure: 'blocked' });
+  expect(await read()).toMatchObject({ status: 'making', failure: null });
+  await failRemovals(database, { ...reference, failure: 'blocked' });
+  expect(await read()).toMatchObject({ status: 'failed', failure: 'blocked' });
+
+  await saveRemovalPlan(database, { ...reference, leadCount: 0, listReadAt: at });
+  await finishRemovals(database, { ...reference, minimumPeople: 300 });
+  expect(await read()).toMatchObject({ status: 'failed', failure: 'refused', removalPlanId: null });
+
+  const next = (await startRemovalPlan(database, targetId)) ?? '';
+  await empty(linked);
+  await finishRemovals(database, { targetId, planId: next, minimumPeople: 300 });
+  expect(await read()).toMatchObject({ status: 'too_small', failure: null, matchedCount: 0 });
 });
 
 test('a sync after a removal plan takes over, so that the plan cannot write any more', async () => {

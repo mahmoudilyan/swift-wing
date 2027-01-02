@@ -1,10 +1,13 @@
-import { findCountryCode } from '@swift-wing/shared';
+import { findCountryCode, leadKeys } from '@swift-wing/shared';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 import type { Database } from '../create-database.ts';
 import { leads, liveListLeads } from '../schema/index.ts';
+import { isStrongKey } from './do-not-contact.ts';
 import { isOneOf } from './id-lists.ts';
+import { listPeopleKeys } from './known-people.ts';
 import type { PhoneReader } from './lead-phone.ts';
+import type { LeadTexts } from './read-lead-values.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
 
@@ -15,7 +18,14 @@ export type OtherPlace = {
   website: string | null;
 };
 
-export type FollowedRow = { id: string; isListDeleted: boolean };
+export type FollowedLead = { rowId: string; lead: LeadTexts; isIndexed: boolean };
+
+const placeFields = {
+  country: leads.country,
+  isCountryFound: sql<boolean>`${leads.origins} ? 'country'`.as('is_country_found'),
+  phone: leads.phone,
+  website: leads.companyDomain,
+};
 
 function selectMembers(database: Reader, rowIds: readonly string[]) {
   return unionAll(
@@ -34,60 +44,67 @@ function selectMembers(database: Reader, rowIds: readonly string[]) {
   ).as('members');
 }
 
-function findLeadsElsewhere(
-  database: Reader,
-  rowIds: readonly string[],
-  { countsSource }: { countsSource: boolean },
-) {
+function listByRow(database: Reader, rowIds: readonly string[]) {
   const members = selectMembers(database, rowIds);
   return database
-    .selectDistinct({
-      rowId: members.rowId,
-      country: leads.country,
-      isCountryFound: sql<boolean>`${leads.origins} ? 'country'`.as('is_country_found'),
-      phone: leads.phone,
-      website: leads.companyDomain,
-    })
+    .selectDistinct({ rowId: members.rowId, ...placeFields })
     .from(members)
     .innerJoin(
       leads,
-      and(
-        eq(leads.personId, members.personId),
-        countsSource ? undefined : ne(leads.rowId, members.sourceRowId),
-      ),
+      and(eq(leads.personId, members.personId), ne(leads.rowId, members.sourceRowId)),
     );
 }
 
-type OtherLead = Awaited<ReturnType<typeof findLeadsElsewhere>>[number];
+type OtherLead = Awaited<ReturnType<typeof listByRow>>[number];
 
-function readIds(rows: readonly FollowedRow[], isDeleted: boolean) {
-  return rows.filter(({ isListDeleted }) => isListDeleted === isDeleted).map(({ id }) => id);
+async function listByKeys(
+  database: Reader,
+  workspaceId: string,
+  followed: readonly FollowedLead[],
+): Promise<OtherLead[]> {
+  const textOf = ({ kind, key }: { kind: string; key: string }) => `${kind} ${key}`;
+  const keyed = followed.map(({ lead, rowId }) => {
+    const keys = leadKeys(lead);
+    const strong = keys.filter(isStrongKey);
+    return { rowId, keys: strong.length === 0 ? keys : strong };
+  });
+  const known = await listPeopleKeys(database, {
+    workspaceId,
+    keys: keyed.flatMap(({ keys }) => keys),
+  });
+  const people = new Map(known.map(({ personId, ...key }) => [textOf(key), personId]));
+  const places = await database
+    .selectDistinct({ personId: leads.personId, ...placeFields })
+    .from(leads)
+    .where(isOneOf(leads.personId, [...new Set(people.values())]));
+  const placesOf = Map.groupBy(places, ({ personId }) => personId);
+  return keyed.flatMap(({ keys, rowId }) => {
+    const personIds = new Set(keys.flatMap((key) => people.get(textOf(key)) ?? []));
+    return [...personIds].flatMap((personId) =>
+      (placesOf.get(personId) ?? []).map(({ country, isCountryFound, phone, website }) => ({
+        ...{ rowId, country, isCountryFound, phone, website },
+      })),
+    );
+  });
 }
 
 export async function listOtherLeads(
   database: Reader,
-  rows: readonly FollowedRow[],
+  workspaceId: string,
+  followed: readonly FollowedLead[],
 ): Promise<OtherLead[]> {
-  const [live, deleted] = [readIds(rows, false), readIds(rows, true)];
+  const indexed = followed.filter(({ isIndexed }) => isIndexed);
+  const others = followed.filter(({ isIndexed }) => !isIndexed);
   const found = await Promise.all([
-    live.length === 0 ? [] : findLeadsElsewhere(database, live, { countsSource: false }),
-    deleted.length === 0 ? [] : findLeadsElsewhere(database, deleted, { countsSource: true }),
+    indexed.length === 0
+      ? []
+      : listByRow(
+          database,
+          indexed.map(({ rowId }) => rowId),
+        ),
+    others.length === 0 ? [] : listByKeys(database, workspaceId, others),
   ]);
   return found.flat();
-}
-
-export async function findLostRows(
-  database: Reader,
-  rows: readonly FollowedRow[],
-): Promise<ReadonlySet<string>> {
-  const deleted = readIds(rows, true);
-  if (deleted.length === 0) {
-    return new Set();
-  }
-  const members = selectMembers(database, deleted);
-  const known = await database.selectDistinct({ rowId: members.rowId }).from(members);
-  const knownIds = new Set(known.map(({ rowId }) => rowId));
-  return new Set(deleted.filter((id) => !knownIds.has(id)));
 }
 
 export function groupOtherPlaces(

@@ -1,6 +1,7 @@
 import type { AccountAccess, AdPlatform, ConnectionAccess } from '@swift-wing/connections';
 import { PlatformError, chooseWaitMs } from '@swift-wing/connections';
 import {
+  isResting,
   mayAdd,
   mayPlan,
   mayRemove,
@@ -64,8 +65,8 @@ export async function readPlanMark({ database }: AudienceTools, target: TargetRe
   return (await Promise.all(marks)).join(' ');
 }
 
-export function isAwake({ audience, isListDeleted }: TargetRecord) {
-  return audience.pausedAt === null && !isListDeleted;
+export function isAwake(target: TargetRecord) {
+  return !isResting(target);
 }
 
 const temporaryType = 'PlatformTemporary';

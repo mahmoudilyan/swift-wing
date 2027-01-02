@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { findCountryCode } from '@swift-wing/shared';
 import { eq, sql } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
@@ -409,7 +410,7 @@ test.each([true, false])(
 );
 
 test.each([true, false])(
-  'the places of hidden leads count after the list was deleted, or the person is lost (live: %s)',
+  'the places of hidden leads still count after the list was deleted (live: %s)',
   async (isLive) => {
     const workspaceId = await createWorkspace(database);
     const states = { country: 'United States' };
@@ -443,17 +444,61 @@ test.each([true, false])(
     await indexAll(database);
 
     const after = await readAll(workspaceId, sheetId);
-    expect(after.map(({ isPersonLost }) => isPersonLost)).toEqual([!isLive, !isLive]);
-    if (isLive) {
-      expect(after.map(({ other }) => other.map(({ country }) => country).toSorted())).toEqual([
-        ['SA'],
-        ['EG', 'US'],
-      ]);
-    }
+    expect(after.map(({ isPersonLost }) => isPersonLost)).toEqual([false, false]);
+    const places = after.map(({ lead, other }) => [
+      ...new Set([findCountryCode(lead.country ?? ''), ...other.map(({ country }) => country)]),
+    ]);
+    expect(places.map((countries) => countries.toSorted())).toEqual([
+      isLive ? ['SA'] : ['SA', 'US'],
+      ['EG', 'US'],
+    ]);
     const ownLeads = await readAll(workspaceId, own.sheetId);
     expect(ownLeads.map(({ isPersonLost }) => isPersonLost)).toEqual([false, false]);
   },
 );
+
+test('a deleted live search tells what its source leads say now, and who is gone', async () => {
+  const workspaceId = await createWorkspace(database);
+  const agreement = { agreed_to_ads_on: '2026-04-03', ads_agreement: 'Tick box in our plugin' };
+  const person = { country: 'United States', ...agreement };
+  const own = await createList(
+    workspaceId,
+    ['first', 'second', 'third'].map((name) => ({
+      ...person,
+      name,
+      work_email: `${name}@k.example`,
+    })),
+  );
+  await indexAll(database);
+  const saved = await createListOfLeads(database, {
+    ...{ workspaceId, requestId: randomUUID(), name: 'Americans', isLive: true },
+    rules: { ...({ kind: 'group', id: 'all', match: 'all' } as const), rules: [american] },
+  });
+  const sheetId = 'listId' in saved ? saved.listId : '';
+  await deleteList(database, { workspaceId, sheetId });
+  const [first = '', second = '', third = ''] = own.rowIds;
+  await database
+    .update(sheetRows)
+    .set({ values: sql`${sheetRows.values} - '7' || '{"3":"new@k.example"}'::jsonb` })
+    .where(eq(sheetRows.id, first));
+  await markOrigins(second, { 3: 'finder' });
+  await own.remove(2);
+  const readGone = async () =>
+    (await readAll(workspaceId, sheetId)).filter(({ isPersonLost }) => isPersonLost).length;
+  expect(await readGone()).toBe(1);
+  await indexAll(database);
+
+  const read = await readAll(workspaceId, sheetId);
+  expect(read).toMatchObject([
+    { rowId: first, lead: { work_email: 'new@k.example' }, agreement: null, isPersonLost: false },
+    { rowId: second, origins: { work_email: 'finder' }, isPersonLost: false },
+    { lead: { work_email: 'third@k.example' }, isPersonLost: true },
+  ]);
+  expect(read.some(({ rowId }) => rowId === third)).toBe(false);
+
+  await deleteList(database, { workspaceId, sheetId: own.sheetId });
+  expect(await readGone()).toBe(3);
+});
 
 test('takes every detail of a store for a found one', async () => {
   const workspaceId = await createWorkspace(database);

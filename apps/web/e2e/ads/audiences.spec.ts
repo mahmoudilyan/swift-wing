@@ -224,6 +224,28 @@ test('a signed-out platform says who still has to leave, and how to stop the ads
   await expect(page.getByText(/still have to be taken out/)).toHaveCount(0);
 });
 
+test('a paused audience says why a platform still has people who should be out', async ({
+  page,
+  openScenario,
+}) => {
+  await page.setViewportSize(wide);
+  const { audienceIds } = await openScenario({
+    hasAudiences: true,
+    changes: ['paused', 'people_to_take_out', 'removals_refused'],
+  });
+  await page.goto(`/ads/${audienceIds['Freight buyers']}`);
+  await expect(page.getByText('Meta refused access')).toBeVisible();
+  await expect(
+    page.getByText(
+      '3 people still have to be taken out at Meta. We keep trying. Until then, pause the ads that use this audience in Meta Ads Manager.',
+    ),
+  ).toBeVisible();
+
+  await page.goto(`/ads/${audienceIds['Verified contacts']}`);
+  await expect(page.getByText('The sync is paused')).toBeVisible();
+  await expect(page.getByText('Meta refused access')).toHaveCount(0);
+});
+
 test('an audience is deleted after saying what stops', async ({ page, openScenario }) => {
   await page.setViewportSize(wide);
   const { audienceIds } = await openScenario({ hasAudiences: true, changes: ['meta_signed_out'] });

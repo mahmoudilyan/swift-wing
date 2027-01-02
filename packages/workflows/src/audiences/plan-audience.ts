@@ -147,7 +147,7 @@ export function createPlanRemovals(tools: AudienceTools): AudienceActivities['pl
     const reference = { targetId, planId };
     const listReadAt = await readClock(database);
     reportPage();
-    const { unconfirmed } = await chooseMembers(tools, target, {
+    const { leadCount, unconfirmed } = await chooseMembers(tools, target, {
       confirmed: nobodyConfirmed,
       sheetId: readChosenList(tools, target),
     });
@@ -157,7 +157,7 @@ export function createPlanRemovals(tools: AudienceTools): AudienceActivities['pl
       people: unconfirmed,
       onPage: reportPage,
     });
-    const isSaved = await saveRemovalPlan(database, { ...reference, listReadAt });
+    const isSaved = await saveRemovalPlan(database, { ...reference, leadCount, listReadAt });
     return isSaved ? { status: 'planned', planId } : { status: 'stopped' };
   };
 }

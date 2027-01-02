@@ -30,6 +30,7 @@ const changeNames = [
   'paused',
   'people_to_take_out',
   'platform_in_use',
+  'removals_refused',
   'sample_data',
   'sending',
   'terms_not_accepted',
@@ -168,6 +169,10 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
     `update audience_targets set removed_at = now(), remove_failure = 'in_use'
       from audiences where audiences.id = audience_id and audiences.name = 'Freight buyers'
       and audience_targets.workspace_id = $1 and platform = 'meta'`,
+  ],
+  removals_refused: [
+    `update audience_targets set status = 'failed', failure = 'no_permission'
+      where workspace_id = $1 and platform = 'meta'`,
   ],
   sample_data: [],
   sending: [

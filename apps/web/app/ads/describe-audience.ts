@@ -1,6 +1,8 @@
 import {
   describeFailureNotice,
   describeMatched,
+  describeStillThere,
+  describeSyncFailure,
   describeTarget,
   minimumPeople,
   platformLabels,
@@ -82,8 +84,8 @@ export type TargetNotice = {
 
 export function listFailureNotices(targets: readonly AudienceTarget[]): TargetNotice[] {
   return targets.flatMap((target) => {
-    const { accountName, failure, id, isRemoved, platform, state } = target;
-    if (state !== 'failed' || failure === null) {
+    const { accountName, failure, id, isRemoved, leavingCount, platform, state } = target;
+    if (failure === null) {
       return [];
     }
     const links = {
@@ -94,8 +96,14 @@ export function listFailureNotices(targets: readonly AudienceTarget[]): TargetNo
       {
         id,
         isRemoved,
-        title: describeTarget(target).words,
-        text: describeFailureNotice({ accountName, failure, personName: null, platform }),
+        title: describeSyncFailure(platform, failure),
+        text: [
+          state === 'failed' &&
+            describeFailureNotice({ accountName, failure, personName: null, platform }),
+          describeStillThere(platform, leavingCount),
+        ]
+          .filter(Boolean)
+          .join(' '),
         link:
           failure === 'terms_not_accepted' || failure === 'not_eligible'
             ? links[failure]

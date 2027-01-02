@@ -1,5 +1,4 @@
 import {
-  condition,
   continueAsNew,
   defineSignal,
   proxyActivities,
@@ -113,10 +112,10 @@ async function runSync(reference: Reference): Promise<'ended' | 'stopped'> {
   return 'ended';
 }
 
-async function takePeopleOut(targetId: string, inbox: Inbox) {
+async function takePeopleOut(targetId: string): Promise<'ended' | 'failed'> {
   const planned = await plans.planRemovals({ targetId });
   if (planned.status === 'stopped') {
-    return;
+    return 'ended';
   }
   const { planId } = planned;
   for (;;) {
@@ -124,15 +123,15 @@ async function takePeopleOut(targetId: string, inbox: Inbox) {
       requests.sendRemovalBatch({ targetId, planId, ...retried }),
     );
     if (result.status === 'failed') {
-      await condition(() => inbox.isUrgent, '1 hour');
-      return;
+      await records.failRemovals({ targetId, planId, failure: result.failure });
+      return 'failed';
     }
     if (result.status === 'stopped') {
-      return;
+      return 'ended';
     }
     if (result.status !== 'sent') {
       await records.finishRemovals({ targetId, planId });
-      return;
+      return 'ended';
     }
   }
 }
@@ -146,7 +145,8 @@ async function syncUntilIdle(targetId: string, inbox: Inbox) {
       return;
     }
     if (start.status === 'removals') {
-      await takePeopleOut(targetId, inbox);
+      const outcome = await takePeopleOut(targetId);
+      inbox.isRequested = outcome === 'failed' ? inbox.isUrgent : inbox.isRequested;
       return;
     }
     const outcome = await runSync({ targetId, syncId: start.syncId });

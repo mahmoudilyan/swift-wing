@@ -1,13 +1,13 @@
 import { isEmptyLeadView } from '@swift-wing/shared';
-import { Button, EmptyState, IconButton, Notice, VisuallyHidden } from '@swift-wing/ui';
+import { Button, EmptyState, Notice, VisuallyHidden } from '@swift-wing/ui';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { CopyButton } from '../websites/copy-button.tsx';
 import { BuildNotice } from './build-notice.tsx';
 import { describeCount } from './describe-count.ts';
 import { useList } from './list-context.tsx';
 import type { PageMessage } from './list-context.tsx';
 import classes from './list-states.module.css';
+import { MessageNotice } from './message-notice.tsx';
 
 function EmptyList() {
   const { addressOf, listId, state } = useList();
@@ -84,35 +84,8 @@ export function NoRows() {
   );
 }
 
-function MessageNotice({ message }: { message: PageMessage }) {
-  const { say } = useList();
-  const { copy, text, title, tone } = message;
-  return (
-    <div role={tone === 'failed' ? 'alert' : 'status'}>
-      <Notice
-        title={title}
-        tone={tone}
-        action={
-          <div className={classes['noticeActions']}>
-            {copy !== undefined && <CopyButton text={copy.text}>{copy.words}</CopyButton>}
-            <IconButton
-              icon="cross"
-              label="Dismiss"
-              onClick={() => {
-                say(null);
-              }}
-            />
-          </div>
-        }
-      >
-        {text}
-      </Notice>
-    </div>
-  );
-}
-
 export function ListNotices({ message }: { message: PageMessage | null }) {
-  const { state, store, view } = useList();
+  const { say, state, store, view } = useList();
   return (
     <>
       {state.head.isLive && (
@@ -138,7 +111,14 @@ export function ListNotices({ message }: { message: PageMessage | null }) {
         </Notice>
       )}
       <BuildNotice />
-      {message !== null && <MessageNotice message={message} />}
+      {message !== null && (
+        <MessageNotice
+          message={message}
+          onDismiss={() => {
+            say(null);
+          }}
+        />
+      )}
     </>
   );
 }

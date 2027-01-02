@@ -1,12 +1,14 @@
-import type { AdAccountAccess, SendResult } from '@swift-wing/connections';
+import type { AdAccountAccess, MatchDetails, SendResult } from '@swift-wing/connections';
 import {
+  forgetFirstTries,
   hasMembersToAdd,
   listMembersToRemove,
+  listStayingMembers,
   saveAddedMembers,
   saveRemovedMembers,
   startAddingMembers,
 } from '@swift-wing/database';
-import type { BatchMember } from '@swift-wing/database';
+import type { AddedMember, BatchMember, SyncFailure } from '@swift-wing/database';
 import type { AudienceActivities, BatchResult, Plan } from './audience-activity-types.ts';
 import {
   callPlatform,
@@ -16,7 +18,7 @@ import {
   readPlanMark,
 } from './audience-tools.ts';
 import type { AudienceTools, OpenTarget } from './audience-tools.ts';
-import { openDetails } from './member-details.ts';
+import { leaveOutShared, openDetails, readSent } from './member-details.ts';
 
 const longestPlanMs = 15 * 60_000;
 
@@ -30,10 +32,9 @@ type Batch = {
 
 function sendMembers(
   tools: AudienceTools,
-  { target, audienceId, earlierWaits, members }: Batch,
-  action: 'addPeople' | 'removePeople',
+  { target, audienceId, earlierWaits }: Batch,
+  { action, people }: { action: 'addPeople' | 'removePeople'; people: readonly MatchDetails[] },
 ) {
-  const people = members.map((member) => openDetails(tools.access, target, member));
   const send = ({ accessToken, accountId, loginAccountId }: AdAccountAccess): Promise<SendResult> =>
     target.adapter[action]({ accessToken, accountId, loginAccountId, audienceId, people });
   return callPlatform(tools, { connectionId: target.connectionId, earlierWaits }, send);
@@ -54,11 +55,32 @@ function describeBatch(
   };
 }
 
+function openPeople({ access }: AudienceTools, { members, target }: Batch) {
+  return members.map((member) => openDetails(access, target, member));
+}
+
+async function leaveOutStaying(
+  { access, database }: AudienceTools,
+  { members, target }: Batch,
+  people: readonly MatchDetails[],
+) {
+  const staying = await listStayingMembers(database, {
+    targetId: target.id,
+    identifiers: members.flatMap(({ identifiers }) => identifiers),
+  });
+  const kept = new Set(staying.flatMap((member) => readSent(access, target, member).identifiers));
+  return people.map((details) => leaveOutShared(details, (identifier) => kept.has(identifier)));
+}
+
 async function removeBatch(
   tools: AudienceTools,
   batch: Batch & { roundId: string },
 ): Promise<BatchResult> {
-  const result = await sendMembers(tools, batch, 'removePeople');
+  const people = openPeople(tools, batch);
+  const result = await sendMembers(tools, batch, {
+    action: 'removePeople',
+    people: batch.syncId === null ? await leaveOutStaying(tools, batch, people) : people,
+  });
   if (result.status !== 'answered') {
     return result;
   }
@@ -71,8 +93,27 @@ async function removeBatch(
   return { status: isSaved ? 'sent' : 'stopped' };
 }
 
-async function addBatch(tools: AudienceTools, batch: Batch): Promise<BatchResult> {
-  const result = await sendMembers(tools, batch, 'addPeople');
+const wholeRefusals: readonly SyncFailure[] = [
+  'signed_out',
+  'no_permission',
+  'terms_not_accepted',
+  'account_closed',
+  'not_eligible',
+];
+
+async function addBatch(
+  tools: AudienceTools,
+  { members, ...request }: AddRequest['batch'] & { members: readonly AddedMember[] },
+): Promise<BatchResult> {
+  const batch = { ...request, members };
+  const result = await sendMembers(tools, batch, {
+    action: 'addPeople',
+    people: openPeople(tools, batch),
+  });
+  if (result.status === 'failed' && wholeRefusals.includes(result.failure)) {
+    const { syncId, target } = request;
+    await forgetFirstTries(tools.database, { targetId: target.id, syncId, members });
+  }
   if (result.status !== 'answered') {
     return result;
   }

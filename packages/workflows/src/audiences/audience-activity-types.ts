@@ -30,6 +30,7 @@ export type AudienceActivities = {
   }) => Promise<Stopped | { status: 'planned'; planId: string }>;
   sendRemovalBatch: (request: RemovalReference & Retried) => Promise<BatchResult>;
   finishRemovals: (reference: RemovalReference) => Promise<void>;
+  failRemovals: (request: RemovalReference & { failure: SyncFailure }) => Promise<void>;
   readAudienceAnswer: (request: Retried & { targetId: string }) => Promise<AnswerResult>;
   removeAudience: (request: Retried & { targetId: string }) => Promise<BatchResult>;
   failAudienceRemoval: (request: { targetId: string }) => Promise<void>;

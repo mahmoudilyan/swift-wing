@@ -3,18 +3,21 @@ import { and, eq, exists, inArray, isNotNull, isNull, lte, or, sql } from 'drizz
 import type { SQL } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
-  audienceAdditions,
   audiences,
   audienceTargets,
   connections,
   dataSource,
-  sheetRows,
   sheets,
   sheetStats,
   workspaces,
 } from '../schema/index.ts';
-import { areRemovalsDue, hasNewOptOuts } from './audience-removals.ts';
-import { raiseRevision } from './audience-targets.ts';
+import {
+  areRemovalsDue,
+  hasChangedLeads,
+  hasNewOptOuts,
+  mayAskAgain,
+} from './audience-removals.ts';
+import { isKeptTarget, raiseRevision } from './audience-targets.ts';
 
 type Reader = Pick<Database, 'select'>;
 export type AudienceClock = { at: Date; platformsSetUp: readonly Platform[] };
@@ -28,7 +31,7 @@ function before(at: Date, ms: number) {
   return new Date(at.getTime() - ms);
 }
 
-function hasLiveAudience(database: Reader, condition?: SQL) {
+function hasAudience(database: Reader, condition: SQL | undefined) {
   return exists(
     database
       .select({ id: audiences.id })
@@ -36,14 +39,13 @@ function hasLiveAudience(database: Reader, condition?: SQL) {
       .innerJoin(workspaces, eq(workspaces.id, audiences.workspaceId))
       .leftJoin(sheets, eq(sheets.id, audiences.sheetId))
       .where(
-        and(
-          eq(audiences.id, audienceTargets.audienceId),
-          isNull(audiences.deletedAt),
-          isNull(workspaces.deletedAt),
-          condition,
-        ),
+        and(eq(audiences.id, audienceTargets.audienceId), isNull(workspaces.deletedAt), condition),
       ),
   );
+}
+
+function hasLiveAudience(database: Reader, condition?: SQL) {
+  return hasAudience(database, and(isNull(audiences.deletedAt), condition));
 }
 
 const isActive = sql`${audiences.pausedAt} is null and ${sheets.id} is not null
@@ -105,22 +107,6 @@ export async function requestDailyChecks(database: Database, at: Date): Promise<
       .set(raiseRevision('daily'))
       .where(and(inArray(audienceTargets.audienceId, ids), isNull(audienceTargets.removedAt)));
   });
-}
-
-function hasChangedLeads(database: Reader) {
-  const isNewer = sql`${sheetStats.changedAt} > ${audienceTargets.listReadAt} - interval '1 minute'`;
-  const ownList = database
-    .select({ id: audiences.id })
-    .from(audiences)
-    .innerJoin(sheetStats, eq(sheetStats.sheetId, audiences.sheetId))
-    .where(and(eq(audiences.id, audienceTargets.audienceId), isNewer));
-  const addedLeads = database
-    .select({ rowId: audienceAdditions.rowId })
-    .from(audienceAdditions)
-    .innerJoin(sheetRows, eq(sheetRows.id, audienceAdditions.rowId))
-    .innerJoin(sheetStats, eq(sheetStats.sheetId, sheetRows.sheetId))
-    .where(and(eq(audienceAdditions.audienceId, audienceTargets.audienceId), isNewer));
-  return sql`(${exists(ownList)} or ${exists(addedLeads)})`;
 }
 
 function isQuiet(database: Reader, at: Date) {
@@ -189,25 +175,29 @@ async function requestOptOutSyncs(
   return requested.map(({ id }) => id);
 }
 
+const isStillThere = or(isNull(audiences.deletedAt), isNotNull(audienceTargets.removeFailure));
+const isResting = sql`(${audienceTargets.removedAt} is not null
+  or not coalesce(${isActive}, false))`;
+
 export async function requestRemovals(database: Database, clock: AudienceClock): Promise<string[]> {
   const { at, platformsSetUp } = clock;
-  const isResting = hasLiveAudience(database, sql`not coalesce(${isActive}, false)`);
   const active = await requestOptOutSyncs(database, clock);
   const due = await database
     .select({ id: audienceTargets.id })
     .from(audienceTargets)
     .where(
       and(
-        isNull(audienceTargets.removedAt),
+        isKeptTarget(),
         lte(audienceTargets.listReadAt, before(at, minute)),
         or(
           and(
-            isResting,
+            hasAudience(database, and(isStillThere, isResting)),
             hasUsableAccount(database, platformsSetUp),
+            mayAskAgain(at),
             areRemovalsDue(database, { at, isSignedOut: false }),
           ),
           and(
-            hasLiveAudience(database),
+            hasAudience(database, isStillThere),
             hasUsableAccount(database, platformsSetUp, 'signed_out'),
             areRemovalsDue(database, { at, isSignedOut: true }),
           ),

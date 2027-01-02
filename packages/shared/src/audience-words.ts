@@ -99,16 +99,24 @@ const adsManagers: Record<AdPlatform, string> = {
   google_ads: 'Google Ads',
 };
 
-export function describeLeaving(platform: AdPlatform, leavingCount: number): string | null {
+function describeWaiting(platform: AdPlatform, leavingCount: number, next: string) {
   if (leavingCount === 0) {
     return null;
   }
   const people = leavingCount === 1 ? 'person still has' : 'people still have';
   return [
     `${numbers.format(leavingCount)} ${people} to be taken out at ${platformLabels[platform]}.`,
-    'Sign in again, and we take them out first.',
+    next,
     `Until then, pause the ads that use this audience in ${adsManagers[platform]}.`,
   ].join(' ');
+}
+
+export function describeLeaving(platform: AdPlatform, leavingCount: number): string | null {
+  return describeWaiting(platform, leavingCount, 'Sign in again, and we take them out first.');
+}
+
+export function describeStillThere(platform: AdPlatform, leavingCount: number): string | null {
+  return describeWaiting(platform, leavingCount, 'We keep trying.');
 }
 
 export function describeDeletionRequest(day: string): string {

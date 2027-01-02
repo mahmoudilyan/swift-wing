@@ -1,119 +1,29 @@
-import { randomUUID } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import { connectAccount } from '@swift-wing/connections/testing';
-import {
-  addAudienceMember,
-  addToDoNotContact,
-  createLeadList,
-  deleteList,
-  findAudience,
-  indexLeadChanges,
-  purgeLists,
-  resumeAudience,
-} from '@swift-wing/database';
+import { addToDoNotContact, deleteList, purgeLists, resumeAudience } from '@swift-wing/database';
 import { adCountryRules } from '@swift-wing/shared';
 import type { AdPlatform } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
-import { agreed, hash, hashEmails, openAudiences } from '../../tests/open-audiences.ts';
-import type { AudienceLead } from '../../tests/open-audiences.ts';
+import { agreed, hash, hashEmails } from '../../tests/open-audiences.ts';
+import { at, day, mail, minute, openRestingAudiences } from '../../tests/open-resting-audiences.ts';
+import type { RestingAudience } from '../../tests/open-resting-audiences.ts';
 
-const audiences = await openAudiences();
-const { access, clock, createSynced, database, fake, job, query, readHistory } = audiences;
-const { signalWithStart, sync } = audiences;
+const audiences = await openRestingAudiences();
+const { access, clock, createSynced, database, fake, query, readHistory, resting, sync } =
+  audiences;
+const { addByWorkflow, askJob, createFinished, deletingList, listKinds, listSends } = audiences;
+const { indexAll, passDays, pausing, setLastCheck, signOut } = audiences;
 
-const minute = 60_000;
-const day = 24 * 60 * minute;
 const byBoth = { name: false, email: true, phone: true };
 const germany = { country: 'Germany' };
 const office = '+12127365000';
-const at = (name: string) => `${name}@shop.example`;
-const mail = (name: string) => ({ work_email: at(name) });
 const dated = { ...mail('dated'), ...germany, ...agreed };
 
-type Audience = Awaited<ReturnType<typeof createSynced>>;
-type Options = Parameters<typeof sync>[1];
-
-const pausing = ({ audienceId }: Audience) =>
-  query('update audiences set paused_at = now() where id = $1', [audienceId]);
-const deletingList = ({ sheetId, workspaceId }: Audience) =>
-  deleteList(database, { workspaceId, sheetId });
-const resting = [
-  ['a paused audience', pausing],
-  ['a deleted list', deletingList],
-] as const;
-
-async function createFinished(
-  leads: readonly AudienceLead[],
-  options: Partial<Parameters<typeof createSynced>[0]> = {},
-) {
-  const audience = await createSynced({ platform: 'meta', ...options, leads });
-  await sync(audience.targetId);
-  return audience;
+async function countLeaving(audience: RestingAudience) {
+  return (await audiences.readTarget(audience))?.leavingCount;
 }
 
-function countSignals({ targetId }: Audience) {
-  const calls: unknown[][] = signalWithStart.mock.calls;
-  return calls.filter(([, options]) => JSON.stringify(options).includes(targetId)).length;
-}
-
-async function askJob(audience: Audience) {
-  fake.requests.length = 0;
-  signalWithStart.mockClear();
-  await job('syncAudiences');
-  return countSignals(audience);
-}
-
-async function passDays(audience: Audience, days = 1, options?: Options) {
-  clock.aheadMs += days * day;
-  const signals = await askJob(audience);
-  return signals === 0 ? undefined : sync(audience.targetId, options);
-}
-
-function setLastCheck({ targetId }: Audience, ago: number) {
-  clock.aheadMs = 0;
-  return query('update audience_targets set list_read_at = $2 where id = $1', [
-    targetId,
-    new Date(Date.now() - ago),
-  ]);
-}
-
-function listSends() {
-  return fake.requests
-    .filter(({ path }) => /users|audienceMembers/.test(path))
-    .map(({ body, method, path }) => {
-      const isRemoval = method === 'DELETE' || path.includes(':remove') || body.includes('REMOVE');
-      return { body, kind: isRemoval ? 'remove' : 'add' };
-    });
-}
-
-const listKinds = () => listSends().map(({ kind }) => kind);
-
-async function addByWorkflow(audience: Audience, lead: AudienceLead) {
-  const { audienceId, platform, workspaceId } = audience;
-  const other = await createSynced({ leads: [lead], platform, workspaceId });
-  for (const rowId of await other.leads.rowIds()) {
-    await database.transaction((transaction) =>
-      addAudienceMember(transaction, { workspaceId, audienceId, rowId, workflowId: randomUUID() }),
-    );
-  }
-}
-
-async function countLeaving({ audienceId, workspaceId }: Audience) {
-  const { platformsSetUp } = access;
-  const request = { workspaceId, audienceId, platformsSetUp, at: access.now() };
-  const shown = await findAudience(database, request);
-  return shown?.targets.map(({ leavingCount }) => leavingCount);
-}
-
-function signOut({ connectionId }: Audience) {
-  return query(
-    `update connections set status = 'signed_out', signed_out_at = now(), access_token = null,
-       refresh_token = null where id = $1`,
-    [connectionId],
-  );
-}
-
-function signIn({ platform, workspaceId }: Audience) {
+function signIn({ platform, workspaceId }: RestingAudience) {
   return connectAccount({ database, access, workspaceId, platform });
 }
 
@@ -262,7 +172,7 @@ test.each(places)(
     await passDays(audience);
 
     expect(fake.requests).toEqual([]);
-    expect(await countLeaving(audience)).toEqual([3]);
+    expect(await countLeaving(audience)).toBe(3);
     expect(audience.readPeople()[0]).toHaveLength(5);
     await setLastCheck(audience, 2 * minute);
     expect(await askJob(audience)).toBe(0);
@@ -277,7 +187,7 @@ test.each(places)(
     expect(
       ['one', 'two', 'three'].filter((name) => first?.body.includes(hash(at(name)))),
     ).toHaveLength(3);
-    expect(await countLeaving(audience)).toEqual([0]);
+    expect(await countLeaving(audience)).toBe(0);
     const people = ['four', 'ada', ...(isRunning ? ['new'] : [])];
     expect(audience.readPeople()).toEqual([hashEmails(people.map(at))]);
   },
@@ -339,52 +249,40 @@ test.each(resting)(
       refuse();
       await passDays(audience);
       expect(listKinds()).toEqual(['remove']);
-      expect(await countLeaving(audience)).toEqual([1]);
+      expect(await countLeaving(audience)).toBe(1);
+      expect(await audiences.readTarget(audience)).toMatchObject({ failure: 'refused' });
     }
 
     await passDays(audience);
 
     expect(listKinds()).toEqual(['remove']);
-    expect(await countLeaving(audience)).toEqual([0]);
+    expect(await countLeaving(audience)).toBe(0);
+    expect(await audiences.readTarget(audience)).toMatchObject({ failure: null });
     expect(audience.readPeople()).toEqual([[hash(at('ada'))]]);
   },
 );
 
-async function indexAll() {
-  while ((await indexLeadChanges(database)).hasMore) {
-    await Promise.resolve();
-  }
-}
-
 test.each([true, false])(
-  'the hidden country of a deleted saved search still counts, or the person leaves (live: %s)',
+  'the hidden country of a deleted saved search still counts, and the others stay (live: %s)',
   async (isLive) => {
     const audience = await createFinished([mail('hidden'), mail('ada')]);
-    const { audienceId, workspaceId } = audience;
-    await indexAll();
-    const saved = await createLeadList(database, {
-      ...{ workspaceId, requestId: randomUUID(), name: `Americans ${randomUUID()}`, isLive },
-      rules: {
-        ...({ kind: 'group', id: 'all', match: 'all' } as const),
-        rules: [{ kind: 'rule', id: 'us', field: 'country', operator: 'any_of', values: ['US'] }],
-      },
-    });
-    const sheetId = 'listId' in saved ? saved.listId : '';
-    await indexAll();
-    await query('update audiences set sheet_id = $2 where id = $1', [audienceId, sheetId]);
-    await audience.request();
-    await sync(audience.targetId);
+    const { workspaceId } = audience;
+    const saved = await audiences.followSavedSearch(audience, { country: 'US', isLive });
     expect(audience.readPeople()[0]).toHaveLength(2);
 
     await createSynced({
       ...{ platform: 'meta', workspaceId },
       leads: [{ ...mail('hidden'), country: 'Egypt' }],
     });
-    await deleteList(database, { workspaceId, sheetId });
+    await deleteList(database, saved);
     await indexAll();
     await passDays(audience);
 
-    expect(audience.readPeople()).toEqual([isLive ? [hash(at('ada'))] : []]);
+    expect(audience.readPeople()).toEqual([[hash(at('ada'))]]);
+    await passDays(audience, 27);
+    expect(audience.readPeople()).toEqual([[hash(at('ada'))]]);
+    await passDays(audience, 3);
+    expect(audience.readPeople()).toEqual([[]]);
   },
 );
 

@@ -49,6 +49,28 @@ export pausedNotice = frame : notices.notice {
   }
 }
 
+// A platform refuses to take people out of a paused audience, or of one whose list was deleted. The title gives the reason.
+export stillThereNotice = frame : notices.notice {
+  left: 0px,
+  top: 324px,
+  height: 76px,
+
+  noticeWords {
+    noticeTitle {
+      contents: "Meta refused access"
+    }
+
+    noticeText {
+      width: 860px,
+      contents: "3 people still have to be taken out at Meta. We keep trying. Until then, pause the ads that use this audience in Meta Ads Manager."
+    }
+  }
+
+  noticeAction {
+    display: .none
+  }
+}
+
 // Above the list, after somebody was put on do not contact. The button copies a text to send to each ad platform.
 export blockedNotice = frame : notices.notice {
   left: 0px,

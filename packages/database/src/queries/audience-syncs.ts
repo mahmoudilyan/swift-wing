@@ -14,7 +14,7 @@ import {
   sheets,
   workspaces,
 } from '../schema/index.ts';
-import { mayPlan } from './audience-permissions.ts';
+import { isResting, mayPlan } from './audience-permissions.ts';
 import { needsRemovals } from './audience-removals.ts';
 import { countPlannedMembers, forgetSentMembers, removeUnseenMembers } from './audience-members.ts';
 import type { SyncFailure, SyncKind } from './audience-targets.ts';
@@ -138,8 +138,8 @@ export function beginSync(
     if (target === undefined || !(await mayPlan(transaction, target, platformsSetUp))) {
       return { status: 'idle' };
     }
-    const { audience, isListDeleted, isSignedOut } = target;
-    if (!isSignedOut && !isListDeleted && audience.pausedAt === null) {
+    const { isSignedOut } = target;
+    if (!isSignedOut && !isResting(target)) {
       return continueSync(transaction, target);
     }
     const isDue = await needsRemovals(transaction, { targetId, isSignedOut, at });
@@ -278,7 +278,7 @@ export async function readClock(database: Pick<Database, 'execute'>): Promise<Da
   return new Date(row.at);
 }
 
-function describeResult(
+export function describeResult(
   { matchedCount, status, usableCount }: typeof audienceTargets.$inferSelect,
   { isSent, minimumPeople }: { isSent: boolean; minimumPeople: number | undefined },
 ) {

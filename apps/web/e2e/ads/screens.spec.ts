@@ -82,6 +82,15 @@ const screens: Screen[] = [
     shows: 'The sync is paused',
   },
   {
+    name: 'one audience that a platform does not empty',
+    scenario: {
+      hasAudiences: true,
+      changes: ['paused', 'people_to_take_out', 'removals_refused'],
+    },
+    address: freight,
+    shows: 'Meta refused access',
+  },
+  {
     name: 'the settings of an audience',
     scenario: { hasAudiences: true, changes: ['meta_signed_out'] },
     address: (prepared) => `${freight(prepared)}/settings`,

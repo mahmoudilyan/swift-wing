@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { audienceMembers, audienceSyncs, audienceTargets } from '../schema/index.ts';
@@ -27,6 +27,8 @@ export type BatchMember = {
 const { state, details, detailsHash, sentDetails, sentAt, seenIn, identifiers, refusedIn } =
   audienceMembers;
 const batchFields = { id: audienceMembers.id, details, sentDetails, identifiers };
+
+export type AddedMember = BatchMember & { wasTried: boolean };
 
 export async function startPlan(
   database: Pick<Database, 'update'>,
@@ -273,25 +275,71 @@ export function listMembersToRemove(
 export async function startAddingMembers(
   database: Database,
   { targetId, syncId, limit }: SyncReference & { limit: number },
-): Promise<BatchMember[]> {
+): Promise<AddedMember[]> {
   return database.transaction(async (transaction) => {
     if (!(await lockSync(transaction, { targetId, syncId }))) {
       return [];
     }
-    const next = transaction
-      .select({ id: audienceMembers.id })
+    const next = await transaction
+      .select({ id: audienceMembers.id, wasTried: isNotNull(sentDetails).mapWith(Boolean) })
       .from(audienceMembers)
       .where(
         and(eq(audienceMembers.targetId, targetId), eq(state, 'pending_add'), isNotNull(details)),
       )
       .orderBy(asc(audienceMembers.id))
       .limit(limit);
-    return transaction
+    const ids = next.map(({ id }) => id);
+    const tried = new Set(next.flatMap(({ id, wasTried }) => (wasTried ? [id] : [])));
+    const members = await transaction
       .update(audienceMembers)
       .set({ sentDetails: sql`${details}` })
-      .where(inArray(audienceMembers.id, next))
+      .where(isOneOf(audienceMembers.id, ids))
       .returning(batchFields);
+    return members.map((member) => ({ ...member, wasTried: tried.has(member.id) }));
   });
+}
+
+export async function forgetFirstTries(
+  database: Database,
+  {
+    targetId,
+    syncId,
+    members,
+  }: SyncReference & { members: readonly Pick<AddedMember, 'id' | 'wasTried'>[] },
+): Promise<void> {
+  const ids = members.flatMap(({ id, wasTried }) => (wasTried ? [] : [id]));
+  await database.transaction(async (transaction) => {
+    if (await lockSync(transaction, { targetId, syncId })) {
+      await transaction
+        .update(audienceMembers)
+        .set({ sentDetails: null })
+        .where(
+          and(
+            eq(audienceMembers.targetId, targetId),
+            isOneOf(audienceMembers.id, ids),
+            eq(state, 'pending_add'),
+            isNull(sentAt),
+          ),
+        );
+    }
+  });
+}
+
+export function listStayingMembers(
+  database: Pick<Database, 'select'>,
+  { targetId, identifiers: wanted }: { targetId: string; identifiers: readonly string[] },
+): Promise<BatchMember[]> {
+  return database
+    .select(batchFields)
+    .from(audienceMembers)
+    .where(
+      and(
+        eq(audienceMembers.targetId, targetId),
+        notInArray(state, ['pending_remove', 'pending_replace']),
+        isNotNull(sentDetails),
+        sql`${identifiers} && ${sql.param([...wanted])}::text[]`,
+      ),
+    );
 }
 
 async function lockSync(
@@ -339,6 +387,10 @@ async function recordBatch(
   counts: { added?: number; removed?: number; refused?: number; notRemoved?: number },
 ) {
   const { added = 0, removed = 0, refused = 0, notRemoved = 0 } = counts;
+  await transaction
+    .update(audienceTargets)
+    .set({ waitingSince: at })
+    .where(eq(audienceTargets.id, targetId));
   if (syncId === null) {
     return;
   }
@@ -356,10 +408,6 @@ async function recordBatch(
           }),
     })
     .where(eq(audienceSyncs.id, syncId));
-  await transaction
-    .update(audienceTargets)
-    .set({ waitingSince: at })
-    .where(eq(audienceTargets.id, targetId));
 }
 
 function saveBatch(

@@ -7,6 +7,7 @@ import {
   describeLeaving,
   describeMatched,
   describePermission,
+  describeStillThere,
   describeSync,
   describeSyncFailure,
   describeTarget,
@@ -34,6 +35,14 @@ test('says every state of an audience', () => {
     ['too_small', 'capped', 'Too small for Meta'],
     ['up_to_date', 'done', 'Up to date'],
   ]);
+});
+
+test('says how many people a platform still refuses to take out', () => {
+  expect(describeStillThere('meta', 3)).toBe(
+    '3 people still have to be taken out at Meta. We keep trying. Until then, pause the ads that use this audience in Meta Ads Manager.',
+  );
+  expect(describeStillThere('linkedin', 1)).toMatch(/^1 person still has to be taken out/);
+  expect(describeStillThere('meta', 0)).toBeNull();
 });
 
 test('names the limits of LinkedIn and Google Ads', () => {

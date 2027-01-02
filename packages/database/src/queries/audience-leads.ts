@@ -8,13 +8,13 @@ import type { LeadBlocks } from './audience-blocks.ts';
 import { listColumns, readFieldKeys } from './list-columns.ts';
 import type { FieldKeys } from './list-columns.ts';
 import { createPhoneReader } from './lead-phone.ts';
-import type { PhoneReader } from './lead-phone.ts';
-import { findLostRows, groupOtherPlaces, listOtherLeads } from './other-places.ts';
+import { groupOtherPlaces, listOtherLeads } from './other-places.ts';
 import type { OtherPlace } from './other-places.ts';
 import { readOptedOutPeople } from './opted-out-people.ts';
 import type { OptedOutPeople } from './opted-out-people.ts';
 import { readLeadOrigins, readLeadValues } from './read-lead-values.ts';
 import type { LeadTexts } from './read-lead-values.ts';
+import { findSourceLeads } from './source-leads.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
 
@@ -37,7 +37,7 @@ export type AudienceLeadsRequest = {
 };
 
 type Row = Pick<typeof sheetRows.$inferSelect, 'id' | 'origins' | 'sheetId' | 'values'> &
-  Pick<typeof sheets.$inferSelect, 'source'> & { isListDeleted: boolean };
+  Pick<typeof sheets.$inferSelect, 'isLive' | 'source'> & { isListDeleted: boolean };
 
 const rowFields = {
   id: sheetRows.id,
@@ -45,6 +45,7 @@ const rowFields = {
   values: sheetRows.values,
   origins: sheetRows.origins,
   source: sheets.source,
+  isLive: sheets.isLive,
   isListDeleted: isNotNull(sheets.deletedAt).mapWith(Boolean),
 };
 
@@ -116,30 +117,27 @@ function readAgreement({ agreed_to_ads_on: on, ads_agreement: how }: LeadTexts) 
   return on === null || how === null ? null : { on, how };
 }
 
-async function readKnownLeads(
-  database: Reader,
-  {
-    rows,
-    readPhone,
-    ...blocks
-  }: { workspaceId: string; optedOut: OptedOutPeople; rows: Row[]; readPhone: PhoneReader },
-) {
+async function readRows(database: Reader, rows: readonly Row[]) {
   const fieldKeys = await readKeysBySheet(
     database,
     rows.map(({ sheetId }) => sheetId),
   );
-  const leads = rows.map(({ id, sheetId, values, origins }) => {
-    const keys: FieldKeys = fieldKeys.get(sheetId) ?? new Map<LeadField, number>();
+  const isFrozen = ({ isListDeleted, isLive }: Row) => isLive && isListDeleted;
+  const sources = await findSourceLeads(
+    database,
+    rows.filter(isFrozen).map(({ id }) => id),
+  );
+  return rows.map((row) => {
+    const { id: rowId, isListDeleted, origins, source, values } = row;
+    const keys: FieldKeys = fieldKeys.get(row.sheetId) ?? new Map<LeadField, number>();
     const lead = readLeadValues(values, keys);
     return {
-      rowId: id,
-      lead,
-      origins: readLeadOrigins(origins, lead, keys),
-      agreement: readAgreement(lead),
-      phone: readPhone(lead),
+      ...(sources.get(rowId) ?? { rowId, lead, origins: readLeadOrigins(origins, lead, keys) }),
+      isPersonLost: isFrozen(row) && !sources.has(rowId),
+      isFollowed: source === 'leads',
+      isIndexed: !isListDeleted || sources.has(rowId),
     };
   });
-  return addAudienceBlocks(database, { ...blocks, leads });
 }
 
 type Page = { leads: AudienceLead[]; next: string | null };
@@ -152,19 +150,25 @@ async function readPage(
   const { workspaceId, limit } = request;
   const rows = await listRows(database, request);
   const readPhone = createPhoneReader();
-  const followed = rows.filter(({ source }) => source === 'leads');
-  const [leads, otherLeads, lostRows] = await Promise.all([
-    readKnownLeads(database, { workspaceId, optedOut, rows, readPhone }),
-    listOtherLeads(database, followed),
-    findLostRows(database, followed),
+  const read = await readRows(database, rows);
+  const [leads, otherLeads] = await Promise.all([
+    addAudienceBlocks(database, {
+      ...{ workspaceId, optedOut },
+      leads: read.map(({ rowId, lead, origins, isPersonLost }) => ({
+        ...{ rowId, lead, origins, isPersonLost },
+        agreement: readAgreement(lead),
+        phone: readPhone(lead),
+      })),
+    }),
+    listOtherLeads(
+      database,
+      workspaceId,
+      read.filter(({ isFollowed, isPersonLost }) => isFollowed && !isPersonLost),
+    ),
   ]);
   const readOtherPlaces = groupOtherPlaces(otherLeads, readPhone);
   return {
-    leads: leads.map((lead) => ({
-      ...lead,
-      other: readOtherPlaces(lead.rowId),
-      isPersonLost: lostRows.has(lead.rowId),
-    })),
+    leads: leads.map((lead) => ({ ...lead, other: readOtherPlaces(lead.rowId) })),
     next: rows.length < limit ? null : (rows.at(-1)?.id ?? null),
   };
 }

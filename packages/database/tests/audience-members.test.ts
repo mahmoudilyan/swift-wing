@@ -263,7 +263,7 @@ test('a removal plan takes out whoever it does not keep, and adds nobody', async
     .filter(({ identifiers }) => !identifiers.includes('b'))
     .map(({ id }) => ({ id, detailsHash: null, consentHash: null }));
   expect(await keepMembers(database, { ...plan, syncId: null, members: kept })).toBe(true);
-  expect(await saveRemovalPlan(database, { ...plan, listReadAt: at })).toBe(true);
+  expect(await saveRemovalPlan(database, { ...plan, leadCount: 3, listReadAt: at })).toBe(true);
 
   expect(await sync.read()).toEqual([
     ['a', 'sent'],
@@ -295,17 +295,18 @@ test('only the newest removal plan writes, and a sync that was planning stops', 
     await startRemovalPlan(database, targetId),
   ];
 
-  const late = { targetId, members: [], listReadAt: at };
+  const late = { targetId, members: [], leadCount: 0, listReadAt: at };
+  const minimumPeople = undefined;
   expect(await keepMembers(database, { ...late, syncId: null, planId: first })).toBe(false);
   expect(await saveRemovalPlan(database, { ...late, planId: first })).toBe(false);
   expect(await keepMembers(database, { ...late, syncId, planId: oldSyncPlan })).toBe(false);
   expect(await sync.save(oldSyncPlan, 0)).toBe(false);
   expect(await sync.read()).toEqual([['a', 'sent']]);
 
-  await finishRemovals(database, { targetId, planId: first });
+  await finishRemovals(database, { targetId, minimumPeople, planId: first });
   expect(await saveRemovalPlan(database, { ...late, planId: second })).toBe(true);
   expect(await sync.read()).toEqual([['a', 'pending_remove']]);
-  await finishRemovals(database, { targetId, planId: second });
+  await finishRemovals(database, { targetId, minimumPeople, planId: second });
   expect(await saveRemovalPlan(database, { ...late, planId: second })).toBe(false);
 });
 

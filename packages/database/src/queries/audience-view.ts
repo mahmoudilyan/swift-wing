@@ -1,6 +1,6 @@
 import { isBlank, syncPageSize } from '@swift-wing/shared';
 import type { AdPlatform, AudienceMatch, Platform, TargetState } from '@swift-wing/shared';
-import { and, count, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
   audienceMembers,
@@ -11,6 +11,7 @@ import {
   sheets,
   sheetStats,
 } from '../schema/index.ts';
+import { isKeptTarget } from './audience-targets.ts';
 import type { SyncFailure } from './audience-targets.ts';
 import { readAudienceLeads } from './audience-leads.ts';
 import { readDataSource } from './data-source.ts';
@@ -104,6 +105,13 @@ function readState(facts: TargetFacts): TargetState {
   return audience.pausedAt === null ? readSyncState(facts) : 'paused';
 }
 
+const restingStates: readonly TargetState[] = ['paused', 'list_deleted'];
+
+function readFailure({ leavingCount, target }: TargetFacts, state: TargetState) {
+  const isStillThere = restingStates.includes(state) && leavingCount > 0;
+  return state === 'failed' || isStillThere ? (target.removeFailure ?? target.failure) : null;
+}
+
 function isAdPlatform(platform: Platform): platform is AdPlatform {
   return adOrder.includes(platform);
 }
@@ -128,7 +136,7 @@ function showTarget(facts: TargetFacts): ShownTarget[] {
       platform: target.platform,
       accountName: account?.name ?? null,
       state,
-      failure: state === 'failed' ? (target.removeFailure ?? target.failure) : null,
+      failure: readFailure(facts, state),
       matched:
         target.matchedCount === null
           ? null
@@ -144,13 +152,6 @@ function showTarget(facts: TargetFacts): ShownTarget[] {
   ];
 }
 
-function isShownTarget() {
-  return or(
-    isNull(audienceTargets.removedAt),
-    and(isNull(audienceTargets.goneAt), isNotNull(audienceTargets.removeFailure)),
-  );
-}
-
 async function listShownTargets(
   database: Reader,
   { workspaceId, audienceId }: { workspaceId: string; audienceId?: string },
@@ -163,7 +164,7 @@ async function listShownTargets(
         and(
           eq(audienceTargets.workspaceId, workspaceId),
           audienceId === undefined ? undefined : eq(audienceTargets.audienceId, audienceId),
-          isShownTarget(),
+          isKeptTarget(),
         ),
       ),
     database

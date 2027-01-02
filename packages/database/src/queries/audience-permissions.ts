@@ -10,10 +10,18 @@ import { readDataSource } from './data-source.ts';
 type Reader = Pick<Database, 'select' | 'selectDistinctOn'>;
 type Tick = Pick<typeof audiencePermissions.$inferSelect, 'kind'>['kind'];
 
+function isTakenAway({ audience, removedAt }: TargetRecord) {
+  return removedAt !== null || audience.deletedAt !== null;
+}
+
+export function isResting(target: TargetRecord) {
+  return target.audience.pausedAt !== null || target.isListDeleted || isTakenAway(target);
+}
+
 function isStopped(target: TargetRecord, platformsSetUp: readonly Platform[]) {
   return [
-    target.removedAt !== null,
-    target.audience.deletedAt !== null,
+    isTakenAway(target) && target.removeFailure === null,
+    target.goneAt !== null,
     target.isWorkspaceDeleted,
     target.connectionId === null && !target.isSignedOut,
     !platformsSetUp.includes(target.platform),
@@ -93,8 +101,8 @@ export async function mayAdd(
   target: TargetRecord,
   platformsSetUp: readonly Platform[],
 ): Promise<boolean> {
-  const { audience, isListDeleted, workspaceId } = target;
-  if (isListDeleted || audience.pausedAt !== null) {
+  const { workspaceId } = target;
+  if (isResting(target)) {
     return false;
   }
   return (

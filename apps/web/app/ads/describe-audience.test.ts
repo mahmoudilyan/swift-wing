@@ -97,6 +97,25 @@ test('a failure says what to do, with a link when the platform asks for somethin
   expect(listFailureNotices([linkedin])).toEqual([]);
 });
 
+test.each(['paused', 'list_deleted'] as const)(
+  'says why people are still there when a platform refuses to take them out (%s)',
+  (state) => {
+    const waiting = { ...meta, state, failure: 'no_permission', leavingCount: 3 } as const;
+    expect(listFailureNotices([waiting, linkedin])).toMatchObject([
+      {
+        title: 'Meta refused access',
+        text: '3 people still have to be taken out at Meta. We keep trying. Until then, pause the ads that use this audience in Meta Ads Manager.',
+      },
+    ]);
+  },
+);
+
+test('a failure also counts the people who still have to leave', () => {
+  const stuck = { ...meta, state: 'failed', failure: 'in_use', leavingCount: 2 } as const;
+  const text = listFailureNotices([stuck])[0]?.text;
+  expect(text).toMatch(/^Meta is using this in an ad\..* 2 people still have to be taken out/);
+});
+
 test('deleting names what goes and what stays', () => {
   expect(describeDeletion(audience.targets)).toEqual([
     'Swiftwing deletes it on LinkedIn and Meta too. Ads that use it stop finding people.',

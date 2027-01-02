@@ -101,6 +101,26 @@ export function openDetails(
   );
 }
 
+function withoutName(details: MatchDetails): MatchDetails {
+  const { company, countryCode, firstName, jobTitle, lastName } = nothing;
+  return { ...details, company, countryCode, firstName, jobTitle, lastName };
+}
+
+export function leaveOutShared(
+  details: MatchDetails,
+  isShared: (identifier: string) => boolean,
+): MatchDetails {
+  const { emailHash, phoneHash } = details;
+  const hides = (hash: string | undefined) => hash !== undefined && isShared(hash);
+  const byName = readIdentifiers({ ...details, emailHash: undefined, phoneHash: undefined });
+  const own = {
+    ...(byName.some(isShared) ? withoutName(details) : details),
+    emailHash: hides(emailHash) ? undefined : emailHash,
+    phoneHash: hides(phoneHash) ? undefined : phoneHash,
+  };
+  return readIdentifiers(own).length === 0 ? details : own;
+}
+
 export type SentMember = KeptMember & { identifiers: readonly string[]; hasAgreed: boolean };
 
 export function readSent(access: ConnectionAccess, owner: Owner, member: BatchMember): SentMember {

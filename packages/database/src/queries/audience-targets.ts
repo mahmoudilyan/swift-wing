@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import {
   audienceMembers,
@@ -13,6 +13,13 @@ import type { platform } from '../schema/index.ts';
 export type SyncKind = (typeof syncKind.enumValues)[number];
 export type SyncFailure = (typeof syncFailure.enumValues)[number];
 export type PlatformName = (typeof platform.enumValues)[number];
+
+export function isKeptTarget() {
+  return or(
+    isNull(audienceTargets.removedAt),
+    and(isNull(audienceTargets.goneAt), isNotNull(audienceTargets.removeFailure)),
+  );
+}
 
 const kindsByWeight = ['change', 'daily', 'manual', 'repair', 'first'] as const;
 
