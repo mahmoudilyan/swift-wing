@@ -98,7 +98,8 @@ export function describeOpenTicks(
   ticks: readonly ShownTick[],
   waitingFor: TickNeeds['waitingFor'],
 ): string | undefined {
-  const open = ticks.filter(({ status }) => status === 'open').map(({ kind }) => kind);
+  const openTicks = ticks.filter(({ status }) => status === 'open');
+  const open = openTicks.map(({ kind }) => kind);
   const people = waitingFor
     .filter(({ kinds }) => kinds.some((kind) => open.includes(kind)))
     .reduce((total, { count }) => total + count, 0);
@@ -108,7 +109,9 @@ export function describeOpenTicks(
   const isGoogleOpen = open.includes('google_first_party');
   const isOnlyGoogle = isGoogleOpen && open.length === 1;
   const place = isOnlyGoogle ? ` at ${platformLabels.google_ads}` : '';
-  const end = isGoogleOpen && !isOnlyGoogle ? 'where it is missing' : 'without it';
+  const isMissingInPart =
+    (isGoogleOpen && !isOnlyGoogle) || openTicks.some(({ given }) => given !== null);
+  const end = isMissingInPart ? 'where it is missing' : 'without it';
   return `${describeAnswerCount(people)}${place} still ${people === 1 ? 'needs' : 'need'} a tick under Permission. Nothing new is sent for them ${end}.`;
 }
 

@@ -114,6 +114,14 @@ test('says next to the button how many different people need a tick that is open
   expect(describeOpenTicks(onlyGoogle, together)).toBe(
     `150 people at Google Ads still need ${end}`,
   );
+  const linkedinAdded = {
+    ...tick,
+    given,
+    news: { ...nothingNew, platforms: ['linkedin' as const] },
+  };
+  expect(describeOpenTicks([linkedinAdded], [{ kinds: ['agreement'], count: 154 }])).toBe(
+    '154 people still need a tick under Permission. Nothing new is sent for them where it is missing.',
+  );
   const settled = [...onlyGoogle.slice(0, 2), { ...google, ...ticked }];
   expect(describeOpenTicks(settled, together)).toBeUndefined();
   expect(describeOpenTicks([tick, google], [])).toBeUndefined();
