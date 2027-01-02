@@ -140,15 +140,10 @@ async function readRows(database: Reader, rows: readonly Row[]) {
   });
 }
 
-type Page = { leads: AudienceLead[]; next: string | null };
-
-async function readPage(
+async function describeRows(
   database: Reader,
-  request: AudienceLeadsRequest,
-  optedOut: OptedOutPeople,
-): Promise<Page> {
-  const { workspaceId, limit } = request;
-  const rows = await listRows(database, request);
+  { workspaceId, rows, optedOut }: { workspaceId: string; rows: Row[]; optedOut: OptedOutPeople },
+): Promise<AudienceLead[]> {
   const readPhone = createPhoneReader();
   const read = await readRows(database, rows);
   const [leads, otherLeads] = await Promise.all([
@@ -167,26 +162,28 @@ async function readPage(
     ),
   ]);
   const readOtherPlaces = groupOtherPlaces(otherLeads, readPhone);
-  return {
-    leads: leads.map((lead) => ({ ...lead, other: readOtherPlaces(lead.rowId) })),
-    next: rows.length < limit ? null : (rows.at(-1)?.id ?? null),
-  };
+  return leads.map((lead) => ({ ...lead, other: readOtherPlaces(lead.rowId) }));
 }
 
 export async function readAudienceLeads(
   database: Reader,
   { onPage, ...request }: Omit<AudienceLeadsRequest, 'after'> & { onPage?: () => void },
 ): Promise<AudienceLead[]> {
-  const optedOut = await readOptedOutPeople(database, request.workspaceId);
+  const { limit, workspaceId } = request;
+  const optedOut = await readOptedOutPeople(database, workspaceId);
   const leads: AudienceLead[] = [];
-  let after: string | null = null;
-  do {
-    const page: Page = await readPage(database, { ...request, after }, optedOut);
-    for (const lead of page.leads) {
+  let rows = await listRows(database, { ...request, after: null });
+  while (rows.length > 0) {
+    const after = rows.at(-1)?.id ?? null;
+    const [page, nextRows] = await Promise.all([
+      describeRows(database, { workspaceId, rows, optedOut }),
+      rows.length < limit ? [] : listRows(database, { ...request, after }),
+    ]);
+    for (const lead of page) {
       leads.push(lead);
     }
-    after = page.next;
+    rows = nextRows;
     onPage?.();
-  } while (after !== null);
+  }
   return leads;
 }
