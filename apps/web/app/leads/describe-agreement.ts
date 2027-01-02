@@ -95,11 +95,17 @@ export function refreshNotes(
 export function forgetLeads(
   notes: AgreementNotes | undefined,
   leadIds: readonly string[],
-): { agreement?: AgreementNotes } {
+): { agreement: AgreementNotes } {
   const { gone, uncounted } = notes ?? noNotes;
   const keep = (leads: readonly Lead[]) => leads.filter(({ id }) => !leadIds.includes(id));
-  const agreement = { gone: keep(gone), uncounted: keep(uncounted) };
-  return agreement.gone.length + agreement.uncounted.length === 0 ? {} : { agreement };
+  return { agreement: { gone: keep(gone), uncounted: keep(uncounted) } };
+}
+
+export function keepNotes(current: PageMessage | null, next: PageMessage | null) {
+  const isComplete = next === null || next.agreement !== undefined;
+  return isComplete || current?.agreement === undefined
+    ? next
+    : { ...next, agreement: current.agreement };
 }
 
 function forgetLead(message: PageMessage | null, { id }: Lead): PageMessage | null {
@@ -109,13 +115,13 @@ function forgetLead(message: PageMessage | null, { id }: Lead): PageMessage | nu
   }
   const { agreement } = forgetLeads(message.agreement, [id]);
   if (message.title !== undefined) {
-    return { ...message, agreement: agreement ?? noNotes };
+    return { ...message, agreement };
   }
-  return agreement === undefined ? null : { agreement };
+  return agreement.gone.length + agreement.uncounted.length === 0 ? null : { agreement };
 }
 
 function addNote(message: PageMessage | null, kind: keyof AgreementNotes, lead: Lead) {
-  const notes = forgetLeads(message?.agreement, [lead.id]).agreement ?? noNotes;
+  const notes = forgetLeads(message?.agreement, [lead.id]).agreement;
   return { agreement: { ...notes, [kind]: [...notes[kind], lead] } };
 }
 

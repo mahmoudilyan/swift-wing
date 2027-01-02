@@ -20,6 +20,8 @@ export type PageNotice = {
 export type PageMessage =
   (PageNotice & { agreement?: AgreementNotes }) | { title?: never; agreement?: AgreementNotes };
 
+export type Say = Dispatch<SetStateAction<PageMessage | null>>;
+
 export type ListDialog =
   | { kind: 'filter' | 'sort' }
   | { kind: 'rename-column' | 'delete-column'; column: ListColumn }
@@ -43,7 +45,7 @@ export type ListPage = {
   select: (change: (selection: Selection) => Selection) => void;
   ask: (dialog: ListDialog) => void;
   message: PageMessage | null;
-  say: Dispatch<SetStateAction<PageMessage | null>>;
+  say: Say;
   runs: ListRuns;
 };
 

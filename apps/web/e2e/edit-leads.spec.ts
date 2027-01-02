@@ -299,6 +299,31 @@ test('keeps every open question about dates until it is answered', async ({ page
   await expect(page.getByRole('grid').locator(':focus')).toHaveCount(1);
 });
 
+test('another message leaves an open offer, until all of it is answered', async ({ page }, {
+  testId,
+}) => {
+  await importLeads(page, { content: dated, name: `Offer ${testId}` });
+  await cellOf(page, 1, 3).click();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Delete');
+  const words = page.getByRole('status').filter({ hasText: 'The date' });
+  await expect(words).toHaveText(twoGone);
+
+  await page.getByRole('columnheader', { name: 'Agreed to ads on' }).getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Delete column' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete column' }).click();
+  const ofColumn = `${oneGone} Tick their row, then choose Don't contact.`;
+  await expect(words).toHaveText([ofColumn, twoGone]);
+  await expectFitsEverywhere(page, twoGone);
+
+  await page.getByRole('button', { name: "Don't contact" }).click();
+  const question = page.getByRole('dialog', { name: "Don't contact 2 leads?" });
+  await question.getByRole('button', { name: "Don't contact" }).click();
+  await expect(page.getByText('2 leads will not be contacted')).toBeVisible();
+  await expect(words).toHaveCount(0);
+});
+
 test('a tablet can press a cell and the button of the message', async ({ page }, { testId }) => {
   await page.setViewportSize({ width: 768, height: 900 });
   await importLeads(page, { content: dated, name: `Tablet ${testId}` });

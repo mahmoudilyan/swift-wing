@@ -4,9 +4,9 @@ import { useRunControls } from '../runs/use-run-controls.ts';
 import { useCreditsAfter } from '../shell/workspace-summary.tsx';
 import { useMoments } from '../use-moments.ts';
 import { useStableCallback } from '../use-stable-callback.ts';
-import { noNotes, refreshNotes } from './describe-agreement.ts';
+import { keepNotes, noNotes, refreshNotes } from './describe-agreement.ts';
 import { writeQuery } from './list-address.ts';
-import type { ListDialog, ListPage, PageMessage } from './list-context.tsx';
+import type { ListDialog, ListPage, PageMessage, Say } from './list-context.tsx';
 import { countSelected, noSelection } from './selection.ts';
 import type { Selection } from './selection.ts';
 import { createListStore } from './store/create-list-store.ts';
@@ -65,12 +65,15 @@ export function useListPage(loaded: LoadedList) {
   const [message, setMessage] = useState<PageMessage | null>(
     hasExportFailed ? exportFailure : null,
   );
+  const say: Say = (next) => {
+    setMessage((current) => keepNotes(current, typeof next === 'function' ? next(current) : next));
+  };
   const [dialog, setDialog] = useState<ListDialog | null>(null);
   const { select, selection } = useSelection(writeQuery(state.view));
   const controls = useRunControls({
     onChanged: store.refresh,
     onProblem: (title) => {
-      setMessage({ tone: 'failed', title });
+      say({ tone: 'failed', title });
     },
   });
 
@@ -120,7 +123,7 @@ export function useListPage(loaded: LoadedList) {
     select,
     ask: setDialog,
     message,
-    say: setMessage,
+    say,
     runs: { ...controls, retryCell },
   };
   return {

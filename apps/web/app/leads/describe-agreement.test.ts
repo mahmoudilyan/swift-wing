@@ -5,6 +5,7 @@ import {
   describeAgreementNotes,
   describeDeletedDates,
   forgetLeads,
+  keepNotes,
   mergeValue,
   refreshNotes,
 } from './describe-agreement.ts';
@@ -16,6 +17,7 @@ const day = makeColumn(3, { name: 'Agreed to ads on', field: 'agreed_to_ads_on' 
 const way = makeColumn(4, { name: 'How they agreed to ads', field: 'ads_agreement' });
 const columns = [name, day, way];
 const other: PageMessage = { tone: 'plain', title: '2 leads deleted' };
+const none = { agreement: { gone: [], uncounted: [] } };
 const fillIn = "Fill in 'How they agreed to ads' too. Without it the date does not count.";
 const fillInTwo =
   "2 dates do not count yet. Fill in 'How they agreed to ads' for these people too.";
@@ -154,8 +156,25 @@ test('leads that are blocked or deleted leave, and the others stay', () => {
   const left = forgetLeads(message?.agreement, gone);
 
   expect(describe({ ...other, ...left })).toEqual([fillIn, undefined, []]);
-  expect(forgetLeads(left.agreement, [leadWith(null, null, 2).id])).toEqual({});
-  expect(forgetLeads(undefined, gone)).toEqual({});
+  expect(forgetLeads(left.agreement, [leadWith(null, null, 2).id])).toEqual(none);
+  expect(forgetLeads(undefined, gone)).toEqual(none);
+});
+
+test('another message leaves the open questions, until it answers them or all is dismissed', () => {
+  const open = after({ lead: leadWith('2026-04-03', null, 2) }, remove(1, remove(0)));
+  const both = keepNotes(open, other);
+
+  expect(both).toMatchObject({ title: '2 leads deleted' });
+  expect(describe(both)).toEqual([twoAreGone, fillIn, [1, 2]]);
+  expect(describe(keepNotes(both, describeDeletedDates(3)))).toEqual([twoAreGone, fillIn, [1, 2]]);
+  expect(keepNotes(null, other)).toEqual(other);
+  expect(keepNotes(both, both)).toBe(both);
+
+  const gone = open?.agreement?.gone.map(({ id }) => id) ?? [];
+  const answered = keepNotes(both, { ...other, ...forgetLeads(both?.agreement, gone) });
+  expect(describe(answered)).toEqual([fillIn, undefined, []]);
+  expect(describe(keepNotes(remove(0), { ...other, ...none }))).toBeNull();
+  expect(keepNotes(both, null)).toBeNull();
 });
 
 test('a date of somebody else, another cell or an empty one leaves the message alone', () => {
