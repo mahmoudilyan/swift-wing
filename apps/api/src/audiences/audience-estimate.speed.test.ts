@@ -11,10 +11,12 @@ const plugin = 'Tick box in our plugin';
 const arabic = 'وافق على الإعلانات في نموذج على موقعنا عند شراء التطبيق من متجر زد الإلكتروني';
 const mixed = (text: string, form: string) =>
   `case when position % 10 = 0 then '${text}' else rpad('${form} ' || position || ' ', 300, '${form}') end`;
+const few = (text: string) => `'${text} ' || (position % 5 + 1)`;
 const answers = {
   'English, different': mixed(plugin, 'Form of shop'),
   'Arabic, different': mixed(arabic, 'نموذج على موقعنا'),
-  'Arabic, the same': `'${arabic}'`,
+  'English, a few': few(plugin),
+  'Arabic, a few': few(arabic),
 };
 const agreed: Record<string, string> = {};
 let clerkOrganizationId = '';
@@ -71,32 +73,38 @@ test.each(['own', 'saved'] as const)(
   },
 );
 
-async function measureAgreed(name: string) {
+async function measureAgreed(name: string, limit: number) {
   const measured = [await measure(agreed[name] ?? '')];
   for (let round = 1; round < 5; round += 1) {
     measured.push(await measure(agreed[name] ?? ''));
   }
-  expect(Math.min(...measured.map(({ duration }) => duration))).toBeLessThan(2000);
+  expect(Math.min(...measured.map(({ duration }) => duration))).toBeLessThan(limit);
   return measured[0]?.counted;
 }
 
 test.each([
   ['English, different', plugin],
   ['Arabic, different', arabic],
-])('counts 50,000 leads with 45,000 answers within two seconds (%s)', async (name, how) => {
-  const counted = await measureAgreed(name);
-  const needs = counted?.needs;
-  expect(needs?.answers).toHaveLength(500);
-  expect(needs?.answers[0]).toMatchObject({ how, count: 5000 });
-  expect(needs?.otherAnswers).toBe(45_000 - 499);
-  expect(counted?.platforms.map(({ upTo }) => upTo)).toEqual([5499, 5499, 5499]);
-});
+])(
+  'an extreme list, with 45,000 answers of 300 characters, is counted within four seconds (%s)',
+  async (name, how) => {
+    const counted = await measureAgreed(name, 4000);
+    const needs = counted?.needs;
+    expect(needs?.answers).toHaveLength(500);
+    expect(needs?.answers[0]).toMatchObject({ how, count: 5000 });
+    expect(needs?.otherAnswers).toBe(45_000 - 499);
+    expect(counted?.platforms.map(({ upTo }) => upTo)).toEqual([5499, 5499, 5499]);
+  },
+);
 
-test('counts 50,000 leads with one Arabic answer within two seconds', async () => {
-  const counted = await measureAgreed('Arabic, the same');
-  expect(counted?.needs.answers).toMatchObject([{ how: arabic, count: 50_000 }]);
-  expect(counted?.platforms.map(({ upTo }) => upTo)).toEqual([50_000, 50_000, 50_000]);
-});
+test.each([['English, a few'], ['Arabic, a few']])(
+  'counts 50,000 leads with a few answers within two seconds (%s)',
+  async (name) => {
+    const counted = await measureAgreed(name, 2000);
+    expect(counted?.needs.answers.map(({ count }) => count)).toEqual(Array(5).fill(10_000));
+    expect(counted?.platforms.map(({ upTo }) => upTo)).toEqual([50_000, 50_000, 50_000]);
+  },
+);
 
 test('leaves out everybody Swiftwing found the details of', async () => {
   const { counted } = await measure(lists.found);

@@ -6,7 +6,7 @@ import {
   platformLabels,
   sortByName,
 } from '@swift-wing/shared';
-import type { AudienceDetail, AudienceMatch, TickState } from '@swift-wing/shared';
+import type { AudienceDetail, AudienceMatch, TickNeeds, TickState } from '@swift-wing/shared';
 import { describeLongDay } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
 import { formatCount, formatNumber } from '../format-count.ts';
@@ -37,13 +37,16 @@ function describePlace({ given, kind, news }: ShownTick) {
   return isOnlyThere ? ` at ${namePlatforms(news.platforms)}` : '';
 }
 
+function describeStay(given: TickState['given']) {
+  return given === null ? '' : ' Anybody who was sent before stays as they are.';
+}
+
 export function describeWaiting(tick: ShownTick): string | undefined {
   const { given, status, waiting } = tick;
   if (waiting === 0 || status !== 'open') {
     return undefined;
   }
-  const stays = given === null ? '' : ' Anybody who was sent before stays as they are.';
-  return `${describeLeftOut(waiting)}${describePlace(tick)} until you tick this.${stays}`;
+  return `${describeLeftOut(waiting)}${describePlace(tick)} until you tick this.${describeStay(given)}`;
 }
 
 function joinNews(ticks: readonly ShownTick[]) {
@@ -91,20 +94,22 @@ export function describeChange(ticks: readonly ShownTick[]): string | undefined 
 export const notCounted =
   'The leads are not counted yet. If you save now, people who need your confirmation are not sent until you give it.';
 
-export function describeOpenTicks(ticks: readonly ShownTick[]): string | undefined {
-  const open = ticks.filter(({ status, waiting }) => status === 'open' && waiting > 0);
-  const atGoogle = open.find(({ kind }) => kind === 'google_first_party')?.waiting ?? 0;
-  const others = open
-    .filter(({ kind }) => kind !== 'google_first_party')
-    .reduce((total, { waiting }) => total + waiting, 0);
-  const people = [
-    ...(others === 0 ? [] : [describeAnswerCount(others)]),
-    ...(atGoogle === 0 ? [] : [`${describeAnswerCount(atGoogle)} at ${platformLabels.google_ads}`]),
-  ];
-  const needs = others + atGoogle === 1 ? 'needs' : 'need';
-  return people.length === 0
-    ? undefined
-    : `${list.format(people)} still ${needs} a tick under Permission. Nothing new is sent for them without it.`;
+export function describeOpenTicks(
+  ticks: readonly ShownTick[],
+  waitingFor: TickNeeds['waitingFor'],
+): string | undefined {
+  const open = ticks.filter(({ status }) => status === 'open').map(({ kind }) => kind);
+  const people = waitingFor
+    .filter(({ kinds }) => kinds.some((kind) => open.includes(kind)))
+    .reduce((total, { count }) => total + count, 0);
+  if (people === 0) {
+    return undefined;
+  }
+  const isGoogleOpen = open.includes('google_first_party');
+  const isOnlyGoogle = isGoogleOpen && open.length === 1;
+  const place = isOnlyGoogle ? ` at ${platformLabels.google_ads}` : '';
+  const end = isGoogleOpen && !isOnlyGoogle ? 'where it is missing' : 'without it';
+  return `${describeAnswerCount(people)}${place} still ${people === 1 ? 'needs' : 'need'} a tick under Permission. Nothing new is sent for them ${end}.`;
 }
 
 export function describeGiven({ at, byName }: NonNullable<TickState['given']>, moments: Moments) {
@@ -113,14 +118,16 @@ export function describeGiven({ at, byName }: NonNullable<TickState['given']>, m
 
 const whyOthers = `because we can confirm at most ${mostAnswers} answers of up to ${longestAgreementAnswer} characters each. Use fewer or shorter answers in the list.`;
 
-function describeOthers(count: number) {
-  return count === 1
-    ? '1 person with another answer is left out'
-    : `${formatNumber(count)} people with other answers are left out`;
+function nameOthers(count: number) {
+  return `${describeAnswerCount(count)} with ${count === 1 ? 'another answer' : 'other answers'}`;
 }
 
-export function describeOtherAnswers(count: number) {
-  return `${describeOthers(count)}, ${whyOthers}`;
+function describeOthers(count: number) {
+  return `${nameOthers(count)} ${count === 1 ? 'is' : 'are'} left out`;
+}
+
+export function describeOtherAnswers(count: number, given: TickState['given']) {
+  return `${describeOthers(count)}, ${whyOthers}${describeStay(given)}`;
 }
 
 type Unconfirmed = AudienceDetail['unconfirmed'];
@@ -144,16 +151,23 @@ function describeMissing(unconfirmed: Unconfirmed) {
   return places === undefined ? [] : [`${places} until you confirm them.`];
 }
 
-function describeKept(unconfirmed: Unconfirmed) {
+function describeStaying(
+  unconfirmed: Unconfirmed,
+  countOf: (one: Unconfirmed[number]) => number,
+  describe: (count: number) => string,
+) {
   const places = unconfirmed
-    .filter(({ kept }) => kept > 0)
-    .map(
-      ({ kept, platform }) =>
-        `${describeAnswerCount(kept)} who ${kept === 1 ? 'is' : 'are'} already at ${platformLabels[platform]}`,
-    );
-  return places.length === 0
-    ? []
-    : [`Nothing new is sent for ${list.format(places)} until you confirm them.`];
+    .filter((one) => countOf(one) > 0)
+    .map((one) => {
+      const count = countOf(one);
+      return `${describe(count)} who ${count === 1 ? 'is' : 'are'} already at ${platformLabels[one.platform]}`;
+    });
+  return places.length === 0 ? undefined : `Nothing new is sent for ${list.format(places)}`;
+}
+
+function describeKept(unconfirmed: Unconfirmed) {
+  const words = describeStaying(unconfirmed, ({ kept }) => kept, describeAnswerCount);
+  return words === undefined ? [] : [`${words} until you confirm them.`];
 }
 
 const uncovered =
@@ -173,12 +187,21 @@ function describeAsks(unconfirmed: Unconfirmed) {
 }
 
 function describeUnconfirmable(unconfirmed: Unconfirmed) {
-  const places = describePlaces(unconfirmed, ({ otherAnswers }) => otherAnswers, describeOthers);
-  return places === undefined ? [] : [`${places}, ${whyOthers}`];
+  const words = [
+    describeStaying(unconfirmed, ({ otherKept }) => otherKept, nameOthers),
+    describePlaces(unconfirmed, ({ otherAnswers }) => otherAnswers, describeOthers),
+  ].filter((text) => text !== undefined);
+  return words.length === 0 ? [] : [`${words.join('. ')}, ${whyOthers}`];
 }
 
 export function canConfirm(unconfirmed: Unconfirmed) {
-  return unconfirmed.some(({ asks, kept, leftOut }) => leftOut + kept > 0 || asks !== null);
+  return unconfirmed.some(
+    ({ asks, kept, leftOut }) => leftOut + kept > 0 || asks === 'first' || asks === 'again',
+  );
+}
+
+export function isUncounted(unconfirmed: Unconfirmed) {
+  return unconfirmed.some(({ asks }) => asks === 'uncounted');
 }
 
 export function describeUnconfirmed(unconfirmed: Unconfirmed) {

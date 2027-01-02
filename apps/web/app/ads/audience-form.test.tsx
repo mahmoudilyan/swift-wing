@@ -19,6 +19,10 @@ const needs: TickNeeds = {
   ...{ otherAnswers: 0, hasUsPeople: true, hasGooglePeople: false },
   ...{ agreement: { waiting: 90, given: null }, usNotice: { waiting: 3, given: null } },
   google: nobody,
+  waitingFor: [
+    { kinds: ['agreement'], count: 90 },
+    { kinds: ['us_notice'], count: 3 },
+  ],
 };
 const agreementWords = describeTick('agreement', ['linkedin']);
 const noticeWords = describeTick('us_notice', ['linkedin']);
@@ -42,29 +46,38 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
-function FirstAudience() {
-  const form = useAudienceForm({
-    answer: undefined,
-    context: {
-      accounts: [
-        {
-          platform: 'linkedin',
-          state: 'connected',
-          connection: null,
-          needsSignIn: false,
-          meetingsOf: null,
-          audienceCount: 0,
-          workflowCount: 0,
-          stoppedAt: null,
-        },
-      ],
-      companyCountries: null,
-      kept: null,
-      lists: [{ id: listId, name: 'Freight buyers', leadCount: 400 }],
-      names: [],
-    },
-    start: startDraft(listId),
-  });
+type Options = Parameters<typeof useAudienceForm>[0];
+const first: Options = {
+  answer: undefined,
+  context: {
+    accounts: [
+      {
+        platform: 'linkedin',
+        state: 'connected',
+        connection: null,
+        needsSignIn: false,
+        meetingsOf: null,
+        audienceCount: 0,
+        workflowCount: 0,
+        stoppedAt: null,
+      },
+    ],
+    companyCountries: null,
+    kept: null,
+    lists: [{ id: listId, name: 'Freight buyers', leadCount: 400 }],
+    names: [],
+  },
+  start: startDraft(listId),
+};
+const withoutList: Options = {
+  ...first,
+  audienceId: '0193b4c0-0000-7000-8000-000000000002',
+  context: { ...first.context, companyCountries: ['US'], kept: ['linkedin'] },
+  start: { ...startDraft(null), name: 'Freight buyers' },
+};
+
+function FormOf({ options }: { options: Options }) {
+  const form = useAudienceForm(options);
   return (
     <SwiftwingProvider>
       <AudienceFormPage
@@ -88,7 +101,7 @@ function openForm(count: () => Counted | Promise<Counted> = () => ({ value: esti
   const Stub = createRoutesStub([
     {
       path: '/ads/new',
-      Component: FirstAudience,
+      Component: () => <FormOf options={first} />,
       action: async ({ request }) => {
         sent(readSentAudience(await request.formData()));
         return null;
@@ -241,4 +254,36 @@ test.each([
   await waitFor(() => {
     expect(sent).toHaveBeenCalledTimes(1);
   });
+});
+
+test('the form of an audience whose list was deleted counts nobody and asks for nothing', async () => {
+  const count = vi.fn(() => ({ value: estimate }));
+  const sent = vi.fn<(audience: Record<string, unknown>) => void>();
+  const Stub = createRoutesStub([
+    {
+      path: '/ads/new',
+      Component: () => <FormOf options={withoutList} />,
+      action: async ({ request }) => {
+        sent(readSentAudience(await request.formData()));
+        return null;
+      },
+    },
+    { path: '/ads/estimate', action: count },
+  ]);
+  render(<Stub initialEntries={['/ads/new']} />);
+  const [save] = screen.getAllByRole('button', { name: 'Create audience', description: '' });
+  if (save !== undefined) {
+    fireEvent.click(save);
+  }
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+  expect(sent.mock.calls[0]?.[0]).toMatchObject({
+    ticks: { answers: [], usNotice: false, google: false },
+  });
+  expect(count).not.toHaveBeenCalled();
+  expect(screen.queryByRole('group', { name: 'Permission' })).toBeNull();
+  expect(
+    screen.queryByText(/left out|still need|not counted|Nobody yet|Up to|to match\./),
+  ).toBeNull();
 });

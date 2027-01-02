@@ -50,7 +50,7 @@ export function AudienceFormPage({
   const fields = useInvalidFocus(form.focusKey);
   const formId = `audience-${intent}`;
   const noteId = useId();
-  const wait = describeWait(form.values.platforms);
+  const wait = !form.isListGone && <FormNote>{describeWait(form.values.platforms)}</FormNote>;
   const nameNote = (isWide: boolean) => `${noteId}-${isWide ? 'phone' : 'page'}`;
   const unsentNote = (isWide: boolean) =>
     form.unsentNote !== undefined && <FormNote id={nameNote(isWide)}>{form.unsentNote}</FormNote>;
@@ -81,10 +81,10 @@ export function AudienceFormPage({
           <PlatformFields form={form} moments={moments} returnTo={returnTo} />
           <MatchFields form={form} />
           <CountriesPart form={form} />
-          <PermissionPart form={form} moments={moments} />
+          {!form.isListGone && <PermissionPart form={form} moments={moments} />}
         </div>
         <div className={classes['right']}>
-          <EstimatePanel form={form} />
+          {!form.isListGone && <EstimatePanel form={form} />}
           <div className={classes['end']}>
             <TextField
               form={formId}
@@ -99,7 +99,7 @@ export function AudienceFormPage({
             <div className={classes['finish']}>
               <div className={classes['notes']}>
                 {unsentNote(false)}
-                <FormNote>{wait}</FormNote>
+                {wait}
               </div>
               {button(false)}
             </div>
@@ -108,7 +108,7 @@ export function AudienceFormPage({
         {end}
       </div>
       <PhoneAction>
-        {form.unsentNote === undefined ? <FormNote>{wait}</FormNote> : unsentNote(true)}
+        {form.unsentNote === undefined ? wait : unsentNote(true)}
         {button(true)}
       </PhoneAction>
     </>

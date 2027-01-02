@@ -14,6 +14,8 @@ export function countTickNeeds(
 ): TickNeed[] {
   const staying = new Set<AskedPerson>(kept);
   const asked = unconfirmed.filter((person) => canBeConfirmed(person, offered));
+  const others = unconfirmed.filter((person) => !canBeConfirmed(person, offered));
+  const otherKept = others.filter((person) => staying.has(person)).length;
   const needed = [...going, ...asked].flatMap((person) => listNeededTicks(person, platform));
   const missing = asked.flatMap((person) =>
     findMissingTicks(person, platform, given).map((kind) => ({
@@ -30,8 +32,9 @@ export function countTickNeeds(
         needed: needed.filter((one) => one === kind).length,
         leftOut: ofKind.length - stayingCount,
         kept: stayingCount,
-        otherAnswers: kind === 'agreement' ? unconfirmed.length - asked.length : 0,
+        otherAnswers: kind === 'agreement' ? others.length - otherKept : 0,
+        otherKept: kind === 'agreement' ? otherKept : 0,
       };
     })
-    .filter((need) => need.needed + need.otherAnswers > 0);
+    .filter((need) => need.needed + need.otherAnswers + need.otherKept > 0);
 }

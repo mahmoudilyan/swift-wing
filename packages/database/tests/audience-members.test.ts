@@ -485,7 +485,7 @@ test('somebody who was not taken out stays on record for the next sync', async (
 
 test('stores who was left out, as groups and as one number', async () => {
   const { targetId, syncId, startAgain, readSync } = await openSync();
-  const counted = { needed: 1822, leftOut: 1822, kept: 0, otherAnswers: 0 };
+  const counted = { needed: 1822, leftOut: 1822, kept: 0, otherAnswers: 0, otherKept: 0 };
   const tickNeeds = [{ kind: 'us_notice' as const, ...counted }];
   const leftOut = [
     { country: 'SA', reason: 'closed' as const, count: 1702 },

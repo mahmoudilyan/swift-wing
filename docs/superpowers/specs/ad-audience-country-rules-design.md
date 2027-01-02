@@ -105,8 +105,8 @@ How did they agree?                            Reach them without a list
 - [ ] When an audience has people who need an agreement, the form shows the stored answers to "How did they agree?" and the tick from the picture above, with the chosen platforms.
 - [ ] When it has people in the United States at the opt-out level, it shows this tick instead: "Our privacy notice says that we share contact details with ad platforms. We follow opt-outs, including 'Do not sell or share' requests, and put them on do not contact. The list has no sensitive details, such as health, religion, race or exact location, and nobody under 16."
 - [ ] Answer, wording, platforms, person and time are stored, and stay when the audience is deleted. A new platform or a new answer asks for the tick again.
-- [ ] When somebody joins the list later and needs a tick nobody gave, they are left out as "Needs your confirmation", and the page asks for it. It does not ask after the list was deleted, because nobody joins any more.
-- [ ] At most 500 answers of up to 300 characters each can be confirmed for one audience, the most common first. People with other answers are left out, and the form and the page say so instead of asking for a tick.
+- [ ] When somebody joins the list later and needs a tick nobody gave, they are left out as "Needs your confirmation", and the page asks for it. It does not ask after the list was deleted, because nobody joins any more, and the settings then show no ticks and no numbers. Before the first sync has counted, it says so and asks only when a tick that was given does not cover everything.
+- [ ] At most 500 answers of up to 300 characters each can be confirmed for one audience, the most common first. People with other answers are left out, and the form and the page say so instead of asking for a tick. Somebody who was sent before stays, and is counted as kept.
 
 ## Story 4: say where the company works
 

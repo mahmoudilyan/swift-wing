@@ -135,6 +135,12 @@ const screens: Screen[] = [
     shows: 'Audience settings',
   },
   {
+    name: 'the settings of an audience whose list was deleted',
+    scenario: { hasAudiences: true, changes: ['not_confirmed', 'list_deleted'] },
+    address: (prepared) => `${freight(prepared)}/settings`,
+    shows: 'The list was deleted, so nobody new is sent.',
+  },
+  {
     name: 'integrations',
     scenario: { hasAudiences: true, changes: ['meta_signed_out'] },
     address: () => '/settings/integrations',

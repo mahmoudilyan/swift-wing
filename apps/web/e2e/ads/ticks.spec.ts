@@ -155,12 +155,12 @@ test('an audience saved before its leads were counted says what is missing', asy
     .getByRole('link', { name: 'Freight buyers' })
     .first()
     .click();
-  await expect(page.getByText(title)).toBeVisible();
+  await expect(page.getByText('The leads are not counted yet', { exact: true })).toBeVisible();
   await expect(
-    page.getByText('Some people may need your confirmation for Meta and LinkedIn.', {
-      exact: false,
-    }),
+    page.getByText('After the first sync, this page says if anybody needs your confirmation.'),
   ).toBeVisible();
+  await expect(page.getByText(title)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Confirm' })).toHaveCount(0);
 });
 
 test('the page asks for no confirmation that changes nothing', async ({ page, openScenario }) => {
@@ -172,6 +172,19 @@ test('the page asks for no confirmation that changes nothing', async ({ page, op
   await page.goto(`/ads/${deleted.audienceIds['Freight buyers']}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Freight buyers' })).toBeVisible();
   await expect(page.getByText(title)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Change settings' }).click();
+  await expect(page.getByText('The list was deleted, so nobody new is sent.')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Work email' })).toBeVisible();
+  await expect(findTick(page, notice)).toHaveCount(0);
+  await expect(findTick(page, /^They gave us these details/)).toHaveCount(0);
+  await expect(
+    page.getByText(/left out|still need|not counted|Up to|have them|to match\./),
+  ).toHaveCount(0);
+  const save = page.getByRole('button', { name: 'Save changes' });
+  await expect(save).not.toHaveAccessibleDescription(/./);
+  expect(await findWcagViolations(page)).toEqual([]);
+  await save.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Freight buyers' })).toBeVisible();
 
   const { audienceIds, listIds } = await openScenario({
     hasAudiences: true,
@@ -180,9 +193,10 @@ test('the page asks for no confirmation that changes nothing', async ({ page, op
   await page.goto(`/ads/${audienceIds['Freight buyers']}`);
   await expect(page.getByText("Some answers can't be confirmed")).toBeVisible();
   await expect(
-    page.getByText('20 people with other answers are left out at Meta and 20 people at LinkedIn', {
-      exact: false,
-    }),
+    page.getByText(
+      'Nothing new is sent for 3 people with other answers who are already at Meta and 3 people with other answers who are already at LinkedIn. 20 people with other answers are left out at Meta and 20 people at LinkedIn, because',
+      { exact: false },
+    ),
   ).toBeVisible();
   await expect(page.getByText(title)).toHaveCount(0);
   expect(await findWcagViolations(page)).toEqual([]);

@@ -25,6 +25,7 @@ export type TickNeed = {
   leftOut: number;
   kept: number;
   otherAnswers: number;
+  otherKept: number;
 };
 
 export function listTickPlatforms(kind: TickKind, platforms: readonly AdPlatform[]) {

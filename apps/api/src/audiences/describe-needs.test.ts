@@ -41,6 +41,10 @@ test('the answers are counted once per person, and the most common comes first',
     agreement: { waiting: 4, given: null },
     usNotice: { waiting: 1, given: null },
     google: nobody,
+    waitingFor: [
+      { kinds: ['agreement'], count: 4 },
+      { kinds: ['us_notice'], count: 1 },
+    ],
   });
 });
 
@@ -62,6 +66,25 @@ test('a tick that covers everything leaves nobody waiting, and a new platform do
   const byBoth = { ...match, phone: true };
   expect(describeNeeds({ match: byBoth, newest, chosen: [meta] })).toMatchObject({
     agreement: { waiting: 1, given },
+  });
+});
+
+test('everybody who waits is counted once, with all the ticks they wait for', () => {
+  const people = [agreed(0, plugin), agreed(1, plugin), american(2), american(3)];
+  const needs = describeNeeds({
+    ...{ match, newest: [] },
+    chosen: [
+      { platform: 'meta', going: people },
+      { platform: 'google_ads', going: people.slice(1) },
+    ],
+  });
+  expect(needs).toMatchObject({
+    ...{ agreement: { waiting: 2 }, usNotice: { waiting: 2 }, google: { waiting: 3 } },
+    waitingFor: [
+      { kinds: ['agreement'], count: 1 },
+      { kinds: ['agreement', 'google_first_party'], count: 1 },
+      { kinds: ['us_notice', 'google_first_party'], count: 2 },
+    ],
   });
 });
 

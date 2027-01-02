@@ -6,6 +6,7 @@ import {
   findMissingTicks,
   offerAnswers,
   readGivenTicks,
+  tickKinds,
 } from '@swift-wing/shared';
 import type { AdPlatform, AudienceMatch, TickKind, TickNeeds, TickState } from '@swift-wing/shared';
 
@@ -26,6 +27,16 @@ function describeGiven(tick: NewestTick | undefined): TickState['given'] {
         platforms: adPlatforms.filter((platform) => tick.platforms.includes(platform)),
         ways: everyWay.filter((way) => tick.matchedBy.includes(way)),
       };
+}
+
+function countTogether(waiting: Record<TickKind, ReadonlySet<number>>): TickNeeds['waitingFor'] {
+  const groups = new Map<string, TickNeeds['waitingFor'][number]>();
+  for (const person of new Set(tickKinds.flatMap((kind) => [...waiting[kind]]))) {
+    const kinds = tickKinds.filter((kind) => waiting[kind].has(person));
+    const key = kinds.join(' ');
+    groups.set(key, { kinds, count: (groups.get(key)?.count ?? 0) + 1 });
+  }
+  return [...groups.values()];
 }
 
 export function describeNeeds({ chosen, match, newest }: NeedsRequest): TickNeeds {
@@ -68,5 +79,6 @@ export function describeNeeds({ chosen, match, newest }: NeedsRequest): TickNeed
     agreement: describe('agreement'),
     usNotice: describe('us_notice'),
     google: describe('google_first_party'),
+    waitingFor: countTogether(waiting),
   };
 }

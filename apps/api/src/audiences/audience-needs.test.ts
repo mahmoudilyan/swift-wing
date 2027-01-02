@@ -31,7 +31,14 @@ const { audiences: activities } = collectActivities(areas, {
   readCareers: () => Promise.reject(new Error('No website may be read')),
   ...{ log: () => undefined, now: access.now, signalWithStart: () => Promise.resolve(true) },
 });
-const counted = { platform: 'meta', leftOut: 0, kept: 0, otherAnswers: 0, asks: null };
+const counted = {
+  platform: 'meta',
+  leftOut: 0,
+  kept: 0,
+  otherAnswers: 0,
+  otherKept: 0,
+  asks: null,
+};
 const startSchema = z.object({ status: z.literal('sync'), syncId: z.string() });
 const plannedSchema = z.object({ status: z.literal('planned') });
 

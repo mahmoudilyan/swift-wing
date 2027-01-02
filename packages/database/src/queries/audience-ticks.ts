@@ -32,7 +32,8 @@ export type UnconfirmedPlatform = {
   leftOut: number;
   kept: number;
   otherAnswers: number;
-  asks: 'first' | 'again' | null;
+  otherKept: number;
+  asks: 'first' | 'again' | 'uncounted' | null;
 };
 
 export function readMatch({
@@ -186,7 +187,7 @@ function listExpectedKinds({ newest }: TickFacts, targets: readonly StoredTarget
   const needed = planned.flatMap(({ tickNeeds }) => tickNeeds.filter((need) => need.needed > 0));
   return tickKinds.filter((kind) =>
     planned.length === 0
-      ? newest.length === 0 || newest.some((tick) => tick.kind === kind)
+      ? newest.some((tick) => tick.kind === kind)
       : needed.some((need) => need.kind === kind || kind === 'google_first_party'),
   );
 }
@@ -206,6 +207,10 @@ export function listUnconfirmed(
   targets: readonly StoredTarget[],
 ): UnconfirmedPlatform[] {
   const expected = listExpectedKinds(facts, targets);
+  const isUncounted =
+    facts.newest.length === 0 && targets.every(({ needsCountedAt }) => needsCountedAt === null);
+  const findOpenAsk = (platform: AdPlatform) =>
+    isUncounted ? 'uncounted' : findAsk(facts, expected, platform);
   return targets.flatMap((target) => {
     const { platform, requestedRevision, syncedRevision, tickNeeds } = target;
     if (!isAdPlatform(platform)) {
@@ -213,10 +218,11 @@ export function listUnconfirmed(
     }
     const { kept, leftOut } = countOpenNeeds(listOpenNeeds(facts, target, platform));
     const otherAnswers = tickNeeds.reduce((total, need) => total + need.otherAnswers, 0);
+    const otherKept = tickNeeds.reduce((total, need) => total + need.otherKept, 0);
     const isCounted = leftOut + kept > 0 || requestedRevision === syncedRevision;
-    const asks = isCounted ? null : findAsk(facts, expected, platform);
-    return leftOut + kept + otherAnswers > 0 || asks !== null
-      ? [{ platform, leftOut, kept, otherAnswers, asks }]
+    const asks = isCounted ? null : findOpenAsk(platform);
+    return leftOut + kept + otherAnswers + otherKept > 0 || asks !== null
+      ? [{ platform, leftOut, kept, otherAnswers, otherKept, asks }]
       : [];
   });
 }

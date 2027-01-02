@@ -236,8 +236,15 @@ test('a tick given between two tries of one request is stored once, for what the
   });
 });
 
-const nobody = { leftOut: 0, kept: 0, otherAnswers: 0, asks: null };
-const agreement = { kind: 'agreement', needed: 5, leftOut: 3, kept: 0, otherAnswers: 0 } as const;
+const nobody = { leftOut: 0, kept: 0, otherAnswers: 0, otherKept: 0, asks: null };
+const agreement = {
+  kind: 'agreement',
+  needed: 5,
+  leftOut: 3,
+  kept: 0,
+  otherAnswers: 0,
+  otherKept: 0,
+} as const;
 const usNotice = { ...agreement, kind: 'us_notice', needed: 4, leftOut: 0, kept: 4 } as const;
 const google = { ...agreement, kind: 'google_first_party', needed: 9, kept: 4 } as const;
 
@@ -310,14 +317,31 @@ test('an older tick that nobody needs any more asks for nothing', async () => {
   expect(await audience.unconfirmed()).toEqual([]);
 });
 
-test('a new audience without a tick asks before its first sync, without a number', async () => {
-  const audience = await open({ platforms: ['linkedin', 'google_ads'] });
+test('before the first count the page asks only when a saved tick does not cover everything', async () => {
+  const platforms: AdPlatform[] = ['linkedin', 'google_ads'];
+  const audience = await open({ platforms });
+  const { audienceId, workspaceId } = audience;
+  const uncounted = platforms.map((platform) => ({ platform, ...nobody, asks: 'uncounted' }));
+  expect(await audience.unconfirmed()).toEqual(uncounted);
+  await pauseAudience(database, { workspaceId, audienceId, at });
+  expect(await audience.unconfirmed()).toEqual(uncounted);
+
+  const ticks = { ...none, usNotice: true };
+  await audience.save({ platforms, ticks });
+  expect(await audience.unconfirmed()).toEqual([]);
+  await audience.save({ platforms, match: byBoth });
   expect(await audience.unconfirmed()).toEqual([
-    { platform: 'linkedin', ...nobody, asks: 'first' },
-    { platform: 'google_ads', ...nobody, asks: 'first' },
+    { platform: 'google_ads', ...nobody, asks: 'again' },
   ]);
+
   await audience.plan('linkedin', []);
   await audience.plan('google_ads', []);
+  expect(await audience.unconfirmed()).toEqual([]);
+});
+
+test('once one platform has counted that nobody needs a tick, a new audience asks for nothing', async () => {
+  const audience = await open({ platforms: ['linkedin', 'meta'] });
+  await audience.plan('linkedin', []);
   expect(await audience.unconfirmed()).toEqual([]);
 });
 
@@ -352,8 +376,8 @@ test('a check that only takes people out never asks again for a tick that was gi
 
 test('people whose answer nobody can confirm are counted alone, also after the tick', async () => {
   const audience = await open({ ticks: { ...none, answers: [plugin] } });
-  await audience.plan('meta', [{ ...agreement, leftOut: 0, otherAnswers: 7 }]);
-  const counted = [{ platform: 'meta', ...nobody, otherAnswers: 7 }];
+  await audience.plan('meta', [{ ...agreement, leftOut: 0, otherAnswers: 7, otherKept: 2 }]);
+  const counted = [{ platform: 'meta', ...nobody, otherAnswers: 7, otherKept: 2 }];
   expect(await audience.unconfirmed()).toEqual(counted);
   await audience.save({ ticks: { ...none, answers: [plugin] } });
   expect(await audience.unconfirmed()).toEqual(counted);

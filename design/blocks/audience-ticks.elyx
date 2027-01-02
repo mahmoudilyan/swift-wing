@@ -297,7 +297,15 @@ export countingNote = text : styles.denseNote {
   contents: "What you have to confirm shows here once the leads are counted."
 }
 
-// Next to the button that saves, while a tick is open. On a phone it stands in place of the note about credits. Saving is still allowed.
+// In place of the whole part and of the numbers, in the settings of an audience whose list was deleted. It stands under the name of the list, and there is no note at the button.
+export listGoneNote = text : styles.denseNote {
+  left: 760px,
+  top: 590px,
+  width: 688px,
+  contents: "The list was deleted, so nobody new is sent."
+}
+
+// Next to the button that saves, while a tick is open. One number of different people, also when somebody needs two ticks. While the tick for Google Ads is open next to another one, it ends with: for them where it is missing. On a phone it stands in place of the note about credits. Saving is still allowed.
 @variants(uncountedNote)
 export openTicksNote = text : styles.denseNote {
   left: 760px,
@@ -361,19 +369,31 @@ export changedNotice = frame : confirmNotice {
   }
 }
 
-// Nobody ever gave a tick, and the first sync did not count yet.
+// Nobody ever gave a tick, and the first sync did not count yet. Nobody knows if a tick is needed, so it asks for nothing and has no icon.
 export firstNotice = frame : confirmNotice {
   left: 0px,
   top: 1760px,
 
   noticeWords {
-    noticeText {
-      contents: "Some people may need your confirmation for Meta and LinkedIn. They are left out until you give it."
+    noticeIcon {
+      display: .none
     }
+
+    noticeTitle {
+      contents: "The leads are not counted yet"
+    }
+
+    noticeText {
+      contents: "After the first sync, this page says if anybody needs your confirmation."
+    }
+  }
+
+  noticeAction {
+    display: .none
   }
 }
 
-// No tick can help these people, so the button opens the list.
+// No tick can help these people, so the button opens the list. People who were sent before stay, and come first: Nothing new is sent for 3 people with other answers who are already at Meta.
 export answersNotice = frame : confirmNotice {
   left: 0px,
   top: 1860px,

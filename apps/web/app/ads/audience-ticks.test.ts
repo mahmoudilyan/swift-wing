@@ -19,7 +19,7 @@ const plugin = { how: 'Tick box', count: 2, isNew: false };
 const paper = { how: 'On paper ', count: 1, isNew: false };
 const needs: TickNeeds = {
   ...{ answers: [plugin, paper], otherAnswers: 0, hasUsPeople: true, hasGooglePeople: false },
-  ...{ agreement: open, usNotice: open, google: nobody },
+  ...{ agreement: open, usNotice: open, google: nobody, waitingFor: [] },
 };
 const nothingNew = { platforms: [], ways: [], answerCount: 0, isOtherList: false };
 const settled = { isEmptied: false, news: nothingNew, waiting: 0 };

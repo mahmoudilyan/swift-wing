@@ -126,8 +126,8 @@ test('without a tick nobody is sent, and the groups say why', async () => {
       { country: 'DE', reason: 'no_agreement', count: 1 },
     ],
     tick_needs: [
-      { kind: 'agreement', needed: 1, leftOut: 1, kept: 0, otherAnswers: 0 },
-      { kind: 'us_notice', needed: 1, leftOut: 1, kept: 0, otherAnswers: 0 },
+      { kind: 'agreement', needed: 1, leftOut: 1, kept: 0, otherAnswers: 0, otherKept: 0 },
+      { kind: 'us_notice', needed: 1, leftOut: 1, kept: 0, otherAnswers: 0, otherKept: 0 },
     ],
   });
   expect(await audience.listSyncs()).toMatchObject([{ status: 'finished', left_out_count: 3 }]);
@@ -157,7 +157,9 @@ test('an answer that nobody ticked sends nobody, and the newest tick counts', as
   expect(await audience.readTargetRow()).toMatchObject({
     ...{ lead_count: 3, usable_count: 2 },
     left_out: [{ country: 'DE', reason: 'not_confirmed', count: 1 }],
-    tick_needs: [{ kind: 'agreement', needed: 3, leftOut: 1, kept: 1, otherAnswers: 0 }],
+    tick_needs: [
+      { kind: 'agreement', needed: 3, leftOut: 1, kept: 1, otherAnswers: 0, otherKept: 0 },
+    ],
   });
 });
 
@@ -168,7 +170,14 @@ test('people whose answer nobody can confirm are counted alone, and no tick is a
   }));
   const audience = await createSynced({ platform: 'meta', ticks: [], leads });
   await sync(audience.targetId);
-  const counted = { kind: 'agreement', needed: 500, leftOut: 500, kept: 0, otherAnswers: 2 };
+  const counted = {
+    kind: 'agreement',
+    needed: 500,
+    leftOut: 500,
+    kept: 0,
+    otherAnswers: 2,
+    otherKept: 0,
+  };
   expect(await audience.readTargetRow()).toMatchObject({
     ...{ usable_count: 0, tick_needs: [counted] },
     left_out: [{ country: 'DE', reason: 'not_confirmed', count: 502 }],
@@ -180,6 +189,29 @@ test('people whose answer nobody can confirm are counted alone, and no tick is a
   expect(await audience.readTargetRow()).toMatchObject({
     ...{ usable_count: 500, tick_needs: [{ ...counted, leftOut: 0 }] },
     left_out: [{ country: 'DE', reason: 'not_confirmed', count: 2 }],
+  });
+});
+
+test('somebody who was sent and whose answer nobody can confirm now is kept, not left out', async () => {
+  const long = { ads_agreement: 'a'.repeat(301) };
+  const audience = await createSynced({
+    platform: 'meta',
+    leads: [{ ...mail('dated'), ...germany, ...agreed }],
+  });
+  await sync(audience.targetId);
+  await audience.leads.setField(0, 'ads_agreement', long.ads_agreement);
+  await addByWorkflow(audience, [{ ...mail('new'), ...germany, ...agreed, ...long }]);
+
+  await syncAgain(audience);
+
+  expect(audience.readPeople()).toEqual([[hash(at('dated'))]]);
+  expect(listSends()).toEqual([]);
+  expect(await audience.readTargetRow()).toMatchObject({
+    ...{ lead_count: 2, usable_count: 1 },
+    left_out: [{ country: 'DE', reason: 'not_confirmed', count: 1 }],
+    tick_needs: [
+      { kind: 'agreement', needed: 0, leftOut: 0, kept: 0, otherAnswers: 1, otherKept: 1 },
+    ],
   });
 });
 
@@ -203,7 +235,9 @@ test('a phone switched on without a new tick is not sent, and nobody is taken ou
   expect(await audience.readTargetRow()).toMatchObject({
     ...{ lead_count: 4, usable_count: 3 },
     left_out: [{ country: 'US', reason: 'not_confirmed', count: 1 }],
-    tick_needs: [{ kind: 'us_notice', needed: 4, leftOut: 1, kept: 3, otherAnswers: 0 }],
+    tick_needs: [
+      { kind: 'us_notice', needed: 4, leftOut: 1, kept: 3, otherAnswers: 0, otherKept: 0 },
+    ],
   });
 
   await audience.leads.setEmail(1, at('grace-new'));
@@ -258,9 +292,9 @@ test('without the tick for Google nothing is made or sent there', async () => {
       { country: 'DE', reason: 'not_confirmed', count: 1 },
     ],
     tick_needs: [
-      { kind: 'agreement', needed: 1, leftOut: 0, kept: 0, otherAnswers: 0 },
-      { kind: 'us_notice', needed: 1, leftOut: 0, kept: 0, otherAnswers: 0 },
-      { kind: 'google_first_party', needed: 2, leftOut: 2, kept: 0, otherAnswers: 0 },
+      { kind: 'agreement', needed: 1, leftOut: 0, kept: 0, otherAnswers: 0, otherKept: 0 },
+      { kind: 'us_notice', needed: 1, leftOut: 0, kept: 0, otherAnswers: 0, otherKept: 0 },
+      { kind: 'google_first_party', needed: 2, leftOut: 2, kept: 0, otherAnswers: 0, otherKept: 0 },
     ],
   });
 

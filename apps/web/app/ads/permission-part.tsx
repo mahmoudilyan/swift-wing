@@ -88,7 +88,7 @@ export function PermissionPart({ form, moments }: Omit<TickProps, 'tick'>) {
             <TickPart key={tick.kind} form={form} moments={moments} tick={tick} />
           ))}
           {needs.otherAnswers > 0 && (
-            <FormNote>{describeOtherAnswers(needs.otherAnswers)}</FormNote>
+            <FormNote>{describeOtherAnswers(needs.otherAnswers, needs.agreement.given)}</FormNote>
           )}
         </>
       )}

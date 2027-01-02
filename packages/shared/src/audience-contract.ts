@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tickKinds } from './ad-ticks.ts';
 import { chosenCountriesSchema, companyCountriesSchema } from './company-countries.ts';
 import { adPlatformSchema, platformConnectionSchema } from './connection-contract.ts';
 import { creditAmountSchema } from './credits.ts';
@@ -87,7 +88,8 @@ export const audienceDetailSchema = audienceSummarySchema.extend({
       leftOut: count,
       kept: count,
       otherAnswers: count,
-      asks: z.enum(['first', 'again']).nullable(),
+      otherKept: count,
+      asks: z.enum(['first', 'again', 'uncounted']).nullable(),
     }),
   ),
 });
@@ -190,6 +192,7 @@ export const tickNeedsSchema = z.object({
   agreement: tickStateSchema,
   usNotice: tickStateSchema,
   google: tickStateSchema,
+  waitingFor: z.array(z.object({ kinds: z.array(z.enum(tickKinds)), count })),
 });
 export type TickNeeds = z.output<typeof tickNeedsSchema>;
 

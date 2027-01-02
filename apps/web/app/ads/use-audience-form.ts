@@ -1,5 +1,5 @@
 import { adPlatforms } from '@swift-wing/shared';
-import type { Estimate, TickKind } from '@swift-wing/shared';
+import type { Estimate, TickKind, TickNeeds } from '@swift-wing/shared';
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { useTypedCountry } from '../company/use-typed-country.ts';
@@ -41,15 +41,18 @@ function readNeeds({ companyCountries }: AudienceValues, estimate: Estimate | un
   return companyCountries?.length === 0 ? undefined : estimate?.needs;
 }
 
-type Counting = { isCounted: boolean; ticks: readonly ShownTick[] };
+function hasLostList({ listId }: AudienceValues, { kept }: Pick<DraftContext, 'kept'>) {
+  return kept !== null && listId === null;
+}
+
+type Counting = { isCounted: boolean; needs: TickNeeds | undefined; ticks: readonly ShownTick[] };
 
 function describeUnsent(
   { companyCountries, listId }: AudienceValues,
-  { kept }: Pick<DraftContext, 'kept'>,
-  { isCounted, ticks }: Counting,
+  { isCounted, needs, ticks }: Counting,
 ) {
-  const canCount = companyCountries?.length !== 0 && (listId !== null || kept !== null);
-  return isCounted || !canCount ? describeOpenTicks(ticks) : notCounted;
+  const canCount = companyCountries?.length !== 0 && listId !== null;
+  return isCounted || !canCount ? describeOpenTicks(ticks, needs?.waitingFor ?? []) : notCounted;
 }
 
 export function useAudienceForm({ answer, audienceId, context, start }: AudienceFormOptions) {
@@ -60,7 +63,8 @@ export function useAudienceForm({ answer, audienceId, context, start }: Audience
   const typedCountry = useTypedCountry();
 
   const values = readValues(draft, { ...context, withPhone });
-  const counting = useEstimate({ ...values, audienceId });
+  const isListGone = hasLostList(values, context);
+  const counting = useEstimate(isListGone ? values : { ...values, audienceId });
   const { estimate } = counting;
   if (estimate !== undefined && estimate.withPhone !== withPhone) {
     setWithPhone(estimate.withPhone);
@@ -104,10 +108,11 @@ export function useAudienceForm({ answer, audienceId, context, start }: Audience
     focusKey:
       pressCount === 0 && refusedField === undefined ? null : `${pressCount} ${refusedField ?? ''}`,
     hasNobody: findNobody(estimate),
+    isListGone,
     matchChoices: draft.match,
     needs,
     ticks,
-    unsentNote: describeUnsent(values, context, { isCounted, ticks }),
+    unsentNote: describeUnsent(values, { isCounted, needs, ticks }),
     platformChoices: draft.platforms,
     isChanged: JSON.stringify(draft) !== JSON.stringify(start),
     problem: refusal.problem,

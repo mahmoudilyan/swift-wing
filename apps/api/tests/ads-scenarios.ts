@@ -191,14 +191,14 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
     `update audience_targets set list_read_at = clock_timestamp(),
       needs_counted_at = clock_timestamp(), tick_needs = jsonb_build_array(
       jsonb_build_object('kind', 'us_notice', 'needed', lead_count, 'leftOut', lead_count, 'kept', 0,
-        'otherAnswers', 0))
+        'otherAnswers', 0, 'otherKept', 0))
       where workspace_id = $1`,
   ],
   other_answers: [
     `update audience_targets set list_read_at = clock_timestamp(),
       needs_counted_at = clock_timestamp(), tick_needs = jsonb_build_array(
       jsonb_build_object('kind', 'agreement', 'needed', 0, 'leftOut', 0, 'kept', 0,
-        'otherAnswers', 20)) where workspace_id = $1`,
+        'otherAnswers', 20, 'otherKept', 3)) where workspace_id = $1`,
   ],
   paused: [`update audiences set paused_at = now() where workspace_id = $1`],
   people_to_take_out: [

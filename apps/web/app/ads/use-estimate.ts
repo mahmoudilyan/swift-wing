@@ -6,7 +6,7 @@ const pause = 300;
 
 type Answer = { value?: Estimate | undefined; error?: string | undefined };
 type EstimateRequest = {
-  audienceId: string | undefined;
+  audienceId?: string | undefined;
   companyCountries?: readonly string[] | undefined;
   listId: string | null;
   match: AudienceMatch;

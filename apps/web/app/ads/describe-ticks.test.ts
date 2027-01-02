@@ -10,6 +10,7 @@ import {
   describeOtherAnswers,
   describeUnconfirmed,
   describeWaiting,
+  isUncounted,
 } from './describe-ticks.ts';
 
 type Asks = AudienceDetail['unconfirmed'][number]['asks'];
@@ -85,37 +86,53 @@ test('says why a tick is empty again', () => {
   );
 });
 
-test('says next to the button how many people need a tick that is open', () => {
+test('says next to the button how many different people need a tick that is open', () => {
   const end = 'a tick under Permission. Nothing new is sent for them without it.';
   const notice: ShownTick = { ...tick, kind: 'us_notice', waiting: 46 };
-  const google: ShownTick = { ...tick, kind: 'google_first_party', waiting: 200 };
-  expect(describeOpenTicks([tick, notice])).toBe(`200 people still need ${end}`);
-  expect(describeOpenTicks([{ ...tick, waiting: 1 }])).toBe(`1 person still needs ${end}`);
-  expect(describeOpenTicks([google])).toBe(`200 people at Google Ads still need ${end}`);
-  expect(describeOpenTicks([tick, google])).toBe(
-    `154 people and 200 people at Google Ads still need ${end}`,
-  );
-  const settled: ShownTick[] = [
-    ...[
-      { ...tick, status: 'ticked' as const },
-      { ...notice, status: 'given' as const },
-    ],
-    { ...google, waiting: 0 },
+  const google: ShownTick = { ...tick, kind: 'google_first_party', waiting: 150 };
+  const ticked = { status: 'ticked' as const };
+  const apart = [
+    { kinds: ['agreement' as const], count: 154 },
+    { kinds: ['us_notice' as const], count: 46 },
   ];
-  expect(describeOpenTicks(settled)).toBeUndefined();
+  expect(describeOpenTicks([tick, notice], apart)).toBe(`200 people still need ${end}`);
+  expect(describeOpenTicks([tick, { ...notice, ...ticked }], apart)).toBe(
+    `154 people still need ${end}`,
+  );
+  expect(describeOpenTicks([tick], [{ kinds: ['agreement'], count: 1 }])).toBe(
+    `1 person still needs ${end}`,
+  );
+  const together = [
+    { kinds: ['agreement' as const, 'google_first_party' as const], count: 104 },
+    { kinds: ['agreement' as const], count: 50 },
+    { kinds: ['us_notice' as const, 'google_first_party' as const], count: 46 },
+  ];
+  expect(describeOpenTicks([tick, notice, google], together)).toBe(
+    '200 people still need a tick under Permission. Nothing new is sent for them where it is missing.',
+  );
+  const onlyGoogle = [{ ...tick, ...ticked }, { ...notice, ...ticked }, google];
+  expect(describeOpenTicks(onlyGoogle, together)).toBe(
+    `150 people at Google Ads still need ${end}`,
+  );
+  const settled = [...onlyGoogle.slice(0, 2), { ...google, ...ticked }];
+  expect(describeOpenTicks(settled, together)).toBeUndefined();
+  expect(describeOpenTicks([tick, google], [])).toBeUndefined();
 });
 
 test('counts the people of an answer, and those whose answer is not offered', () => {
   expect([describeAnswerCount(1), describeAnswerCount(1200)]).toEqual(['1 person', '1,200 people']);
   const why =
     'because we can confirm at most 500 answers of up to 300 characters each. Use fewer or shorter answers in the list.';
-  expect(describeOtherAnswers(12)).toBe(`12 people with other answers are left out, ${why}`);
-  expect(describeOtherAnswers(1)).toBe(`1 person with another answer is left out, ${why}`);
+  expect(describeOtherAnswers(12, null)).toBe(`12 people with other answers are left out, ${why}`);
+  expect(describeOtherAnswers(1, null)).toBe(`1 person with another answer is left out, ${why}`);
+  expect(describeOtherAnswers(1, given)).toBe(
+    `1 person with another answer is left out, ${why} Anybody who was sent before stays as they are.`,
+  );
 });
 
 test('the page says who waits for a confirmation', () => {
   const at = (platform: 'linkedin' | 'meta', leftOut: number, kept = 0, asks: Asks = null) => ({
-    ...{ platform, leftOut, kept, asks, otherAnswers: 0 },
+    ...{ platform, leftOut, kept, asks, otherAnswers: 0, otherKept: 0 },
   });
   expect(describeUnconfirmed([at('linkedin', 2), at('meta', 3)])).toBe(
     '3 people are left out at Meta and 2 people at LinkedIn until you confirm them.',
@@ -138,13 +155,10 @@ test('the page says who waits for a confirmation', () => {
   expect(describeUnconfirmed([at('linkedin', 0, 0, 'first'), at('meta', 3)])).toBe(
     '3 people are left out at Meta until you confirm them. Some people may need your confirmation for LinkedIn too. They are left out until you give it.',
   );
-  expect(describeUnconfirmed([at('linkedin', 0, 0, 'first'), at('meta', 0, 0, 'first')])).toBe(
-    'Some people may need your confirmation for Meta and LinkedIn. They are left out until you give it.',
-  );
 });
 
 test('the page never asks for a confirmation that nobody can give', () => {
-  const nobody = { leftOut: 0, kept: 0, asks: null };
+  const nobody = { leftOut: 0, kept: 0, otherKept: 0, asks: null };
   const meta = { platform: 'meta' as const, ...nobody, otherAnswers: 1 };
   const linkedin = { platform: 'linkedin' as const, ...nobody, otherAnswers: 20 };
   const why =
@@ -158,4 +172,31 @@ test('the page never asks for a confirmation that nobody can give', () => {
   expect(describeUnconfirmed([meta, waiting])).toBe(
     `2 people are left out at LinkedIn until you confirm them. 1 person with another answer is left out at Meta, ${why}`,
   );
+});
+
+test('people who were sent before are never said to be left out for their answer', () => {
+  const meta = {
+    ...{ platform: 'meta' as const, leftOut: 0, kept: 0, asks: null },
+    ...{ otherAnswers: 0, otherKept: 1 },
+  };
+  const why =
+    'because we can confirm at most 500 answers of up to 300 characters each. Use fewer or shorter answers in the list.';
+  expect(canConfirm([meta])).toBe(false);
+  expect(describeUnconfirmed([meta])).toBe(
+    `Nothing new is sent for 1 person with another answer who is already at Meta, ${why}`,
+  );
+  const linkedin = { ...meta, platform: 'linkedin' as const, otherAnswers: 20, otherKept: 3 };
+  expect(describeUnconfirmed([linkedin, meta])).toBe(
+    `Nothing new is sent for 1 person with another answer who is already at Meta and 3 people with other answers who are already at LinkedIn. 20 people with other answers are left out at LinkedIn, ${why}`,
+  );
+});
+
+test('before the first count the page asks for nothing', () => {
+  const uncounted = {
+    ...{ platform: 'meta' as const, leftOut: 0, kept: 0, otherAnswers: 0, otherKept: 0 },
+    asks: 'uncounted' as const,
+  };
+  expect([canConfirm([uncounted]), isUncounted([uncounted]), isUncounted([])]).toEqual([
+    ...[false, true, false],
+  ]);
 });

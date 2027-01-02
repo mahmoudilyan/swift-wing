@@ -38,6 +38,7 @@ const estimate: Estimate = {
     agreement: { waiting: 0, given: null },
     usNotice: { waiting: 0, given: null },
     google: { waiting: 0, given: null },
+    waitingFor: [],
   },
   findEmails: { leadCount: 2100, maxCreditsEach: 9, columnId: null },
 };

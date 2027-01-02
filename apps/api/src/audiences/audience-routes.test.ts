@@ -309,6 +309,10 @@ test('estimates how many people each platform can look for', async () => {
       ...{ answers: [], otherAnswers: 0, hasUsPeople: true, hasGooglePeople: true },
       ...{ agreement: nobody, usNotice: { waiting: 2, given: null } },
       google: { waiting: 1, given: null },
+      waitingFor: [
+        { kinds: ['us_notice', 'google_first_party'], count: 1 },
+        { kinds: ['us_notice'], count: 1 },
+      ],
     },
     findEmails: null,
   });
