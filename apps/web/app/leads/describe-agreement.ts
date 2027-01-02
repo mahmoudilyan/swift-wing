@@ -7,16 +7,18 @@ import {
 import type { Lead, ListColumn } from '@swift-wing/shared';
 import { formatNumber } from '../format-count.ts';
 import { readField, readValue } from './describe-cell.ts';
-import type { PageMessage } from './list-context.tsx';
+import type { AgreementNotes, PageMessage } from './list-context.tsx';
 
 type Columns = readonly ListColumn[];
 type AgreementEdit = { lead: Lead; column: ListColumn; columns: Columns; isDateDeleted: boolean };
 type ChangeMessage = (message: PageMessage | null) => PageMessage | null;
+type CurrentList = { columns: Columns; findLead: (id: string) => Lead | undefined };
 
 const oneIsGone =
   'The date is gone from this list only. Did this person withdraw? Put them on do not contact.';
-const noAnswerColumn =
-  'The date does not count, because this list has no column that says how they agreed. Importing a file with dates adds one.';
+const becauseNoColumn =
+  'because this list has no column that says how they agreed. Importing a file with dates adds one.';
+export const noNotes: AgreementNotes = { gone: [], uncounted: [] };
 
 function findAnswer(lead: Lead, columns: Columns) {
   const column = columns.find(({ field }) => field === 'ads_agreement');
@@ -26,7 +28,7 @@ function findAnswer(lead: Lead, columns: Columns) {
 function findDateProblem(lead: Lead, columns: Columns) {
   const answer = findAnswer(lead, columns);
   if (answer === undefined) {
-    return noAnswerColumn;
+    return `The date does not count, ${becauseNoColumn}`;
   }
   if (readAgreementAnswer(answer.text) !== null) {
     return undefined;
@@ -36,19 +38,85 @@ function findDateProblem(lead: Lead, columns: Columns) {
     : `${findAnswerProblem(answer.text, false) ?? ''} Until then the date does not count.`;
 }
 
-function describeGone(leads: readonly Lead[]): PageMessage | null {
-  const title =
-    leads.length === 1
-      ? oneIsGone
-      : `The dates are gone from this list only. Did these ${formatNumber(leads.length)} people withdraw? Put them on do not contact.`;
-  return leads.length === 0 ? null : { tone: 'plain', title, withoutDate: leads };
+function hasDate(lead: Lead, columns: Columns) {
+  const date = readField(lead, columns, 'agreed_to_ads_on');
+  return 'on' in readAgreementDate(date, { order: null, now: new Date() });
 }
 
-function forgetLead(message: PageMessage | null, { id }: Lead) {
-  if (message?.withoutDate?.some((lead) => lead.id === id) === true) {
-    return describeGone(message.withoutDate.filter((lead) => lead.id !== id));
+function describeGone(count: number) {
+  return count === 1
+    ? oneIsGone
+    : `The dates are gone from this list only. Did these ${formatNumber(count)} people withdraw? Put them on do not contact.`;
+}
+
+function describeUncounted(leads: readonly Lead[], columns: Columns) {
+  const [only, ...others] = leads;
+  if (only === undefined || others.length === 0) {
+    return only && findDateProblem(only, columns);
   }
-  return message?.uncountedLeadId === id ? null : message;
+  const count = `${formatNumber(leads.length)} dates do not count`;
+  const answers = leads.flatMap((lead) => findAnswer(lead, columns) ?? []);
+  const [first] = answers;
+  if (first === undefined) {
+    return `These ${count}, ${becauseNoColumn}`;
+  }
+  return answers.every(({ text }) => isBlank(text))
+    ? `${count} yet. Fill in '${first.name}' for these people too.`
+    : `${count} yet. Say in '${first.name}' how each of these people agreed.`;
+}
+
+export function describeAgreementNotes(
+  notes: AgreementNotes | undefined,
+  { columns, findLead }: CurrentList,
+) {
+  const readNow = (leads: readonly Lead[]) => leads.map((lead) => findLead(lead.id) ?? lead);
+  const { gone: removed, uncounted: asked } = notes ?? noNotes;
+  const gone = readNow(removed).filter((lead) => !hasDate(lead, columns));
+  const uncounted = readNow(asked).filter(
+    (lead) => hasDate(lead, columns) && findDateProblem(lead, columns) !== undefined,
+  );
+  const words = [
+    gone.length === 0 ? undefined : describeGone(gone.length),
+    describeUncounted(uncounted, columns),
+  ];
+  const [title, text] = words.filter((sentence) => sentence !== undefined);
+  return title === undefined ? null : { title, text, gone };
+}
+
+export function refreshNotes(
+  { gone, uncounted }: AgreementNotes,
+  fresh: readonly Lead[],
+): AgreementNotes {
+  const freshLeads = new Map(fresh.map((lead) => [lead.id, lead]));
+  const refresh = (leads: readonly Lead[]) => leads.map((lead) => freshLeads.get(lead.id) ?? lead);
+  return { gone: refresh(gone), uncounted: refresh(uncounted) };
+}
+
+export function forgetLeads(
+  notes: AgreementNotes | undefined,
+  leadIds: readonly string[],
+): { agreement?: AgreementNotes } {
+  const { gone, uncounted } = notes ?? noNotes;
+  const keep = (leads: readonly Lead[]) => leads.filter(({ id }) => !leadIds.includes(id));
+  const agreement = { gone: keep(gone), uncounted: keep(uncounted) };
+  return agreement.gone.length + agreement.uncounted.length === 0 ? {} : { agreement };
+}
+
+function forgetLead(message: PageMessage | null, { id }: Lead): PageMessage | null {
+  const { gone, uncounted } = message?.agreement ?? noNotes;
+  if (message === null || ![...gone, ...uncounted].some((lead) => lead.id === id)) {
+    return message;
+  }
+  const { agreement } = forgetLeads(message.agreement, [id]);
+  if (message.title !== undefined) {
+    return { ...message, agreement: agreement ?? noNotes };
+  }
+  return agreement === undefined ? null : { agreement };
+}
+
+function addNote(message: PageMessage | null, kind: keyof AgreementNotes, lead: Lead) {
+  const notes = forgetLeads(message?.agreement, [lead.id]).agreement ?? noNotes;
+  return { agreement: { ...notes, [kind]: [...notes[kind], lead] } };
 }
 
 export function describeAgreementEdit({
@@ -58,20 +126,15 @@ export function describeAgreementEdit({
   lead,
 }: AgreementEdit): ChangeMessage {
   if (isDateDeleted) {
-    return (message) => {
-      const others = (message?.withoutDate ?? []).filter(({ id }) => id !== lead.id);
-      return describeGone([...others, lead]);
-    };
+    return (message) => addNote(message, 'gone', lead);
   }
   const isAbout = column.field === 'agreed_to_ads_on' || column.field === 'ads_agreement';
-  const date = readField(lead, columns, 'agreed_to_ads_on');
-  if (!isAbout || !('on' in readAgreementDate(date, { order: null, now: new Date() }))) {
+  if (!isAbout || !hasDate(lead, columns)) {
     return (message) => message;
   }
-  const title = findDateProblem(lead, columns);
-  return title === undefined
+  return findDateProblem(lead, columns) === undefined
     ? (message) => forgetLead(message, lead)
-    : () => ({ tone: 'plain', title, uncountedLeadId: lead.id });
+    : (message) => addNote(message, 'uncounted', lead);
 }
 
 export function describeDeletedDates(count: number): PageMessage | null {

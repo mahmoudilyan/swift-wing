@@ -3,6 +3,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRunControls } from '../runs/use-run-controls.ts';
 import { useCreditsAfter } from '../shell/workspace-summary.tsx';
 import { useMoments } from '../use-moments.ts';
+import { useStableCallback } from '../use-stable-callback.ts';
+import { noNotes, refreshNotes } from './describe-agreement.ts';
 import { writeQuery } from './list-address.ts';
 import type { ListDialog, ListPage, PageMessage } from './list-context.tsx';
 import { countSelected, noSelection } from './selection.ts';
@@ -75,6 +77,23 @@ export function useListPage(loaded: LoadedList) {
   useEffect(() => {
     store.changeView(view);
   }, [store, view]);
+
+  const readNotesAgain = useStableCallback(async () => {
+    const { gone, uncounted } = message?.agreement ?? noNotes;
+    const leadIds = [...gone, ...uncounted].map(({ id }) => id);
+    if (leadIds.length === 0) {
+      return;
+    }
+    const fresh = await store.readLeads(leadIds);
+    setMessage((current) =>
+      current?.agreement === undefined
+        ? current
+        : { ...current, agreement: refreshNotes(current.agreement, fresh) },
+    );
+  });
+  useEffect(() => {
+    void readNotesAgain();
+  }, [loaded, readNotesAgain]);
 
   async function retryCell(lead: Lead, column: ListColumn) {
     await controls.retry(async (acceptRepeatCharge) => [

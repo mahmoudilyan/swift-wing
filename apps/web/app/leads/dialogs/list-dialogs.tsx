@@ -4,8 +4,9 @@ import { useNavigate, useRevalidator } from 'react-router';
 import { ConfirmDialog } from '../../components/confirm-dialog.tsx';
 import { formatCount, formatNumber } from '../../format-count.ts';
 import { describeBlockedLeads } from '../describe-blocked-leads.ts';
-import { describeDeletedDates } from '../describe-agreement.ts';
+import { describeDeletedDates, forgetLeads } from '../describe-agreement.ts';
 import { nameLead } from '../describe-cell.ts';
+import { keepFocus } from '../keep-focus.ts';
 import { useList } from '../list-context.tsx';
 import type { ListDialog } from '../list-context.tsx';
 import { noSelection, setSelected, writeSelection } from '../selection.ts';
@@ -46,6 +47,16 @@ function RenameColumn({ column, onClose }: DialogProps<{ column: ListColumn }>) 
   );
 }
 
+function describeLostAgreement({ field }: ListColumn, columns: readonly ListColumn[]) {
+  if (field === 'agreed_to_ads_on') {
+    return ' The dates go from this list only. To stop ads for somebody everywhere, put them on do not contact.';
+  }
+  const hasDates = columns.some((column) => column.field === 'agreed_to_ads_on');
+  return field === 'ads_agreement' && hasDates
+    ? ' Without it, the dates in this list do not count.'
+    : '';
+}
+
 const finalStatuses: readonly string[] = ['finished', 'ended', 'ending'];
 
 function DeleteColumn({ column, onClose }: DialogProps<{ column: ListColumn }>) {
@@ -53,6 +64,7 @@ function DeleteColumn({ column, onClose }: DialogProps<{ column: ListColumn }>) 
   const isFilled = state.head.runBar?.runs.some(
     ({ columnId, status }) => columnId === column.id && !finalStatuses.includes(status),
   );
+  useEffect(() => keepFocus, []);
   return (
     <ConfirmDialog
       title={`Delete ${column.name}?`}
@@ -74,7 +86,7 @@ function DeleteColumn({ column, onClose }: DialogProps<{ column: ListColumn }>) 
         return null;
       }}
     >
-      {`Its values go too. Credits already used are not given back.${isFilled === true ? ' Its run ends.' : ''}${column.field === 'agreed_to_ads_on' ? ' The dates go from this list only. To stop ads for somebody everywhere, put them on do not contact.' : ''}`}
+      {`Its values go too. Credits already used are not given back.${isFilled === true ? ' Its run ends.' : ''}${describeLostAgreement(column, state.head.columns)}`}
     </ConfirmDialog>
   );
 }
@@ -123,7 +135,10 @@ function DeleteLeads({ leads, onClose }: LeadsProps) {
         select(() => noSelection);
         await navigate(addressOf(''), { replace: true });
         await revalidate();
-        say({ tone: 'plain', title: `${formatCount(value.deletedCount, 'lead')} deleted` });
+        say((message) => ({
+          ...{ tone: 'plain', title: `${formatCount(value.deletedCount, 'lead')} deleted` },
+          ...(chosen.kind === 'rows' ? forgetLeads(message?.agreement, [...chosen.rowIds]) : {}),
+        }));
         return null;
       }}
     >
@@ -135,16 +150,6 @@ function DeleteLeads({ leads, onClose }: LeadsProps) {
 }
 
 export const mostNotContacted = 1000;
-
-function keepFocus() {
-  for (const places of ['[role="grid"] [tabindex="0"]', 'main h1[tabindex]']) {
-    for (const place of document.querySelectorAll<HTMLElement>(places)) {
-      if (document.activeElement === document.body) {
-        place.focus({ preventScroll: true });
-      }
-    }
-  }
-}
 
 function DoNotContact({ leads, onClose }: LeadsProps) {
   const { listId, moments, say, state } = useList();
@@ -166,7 +171,11 @@ function DoNotContact({ leads, onClose }: LeadsProps) {
           return error;
         }
         const { leadCount } = value;
-        say(describeBlockedLeads({ count, leadCount, listName: state.head.name, moments, words }));
+        const blocked = { count, leadCount, listName: state.head.name, moments, words };
+        say((message) => ({
+          ...describeBlockedLeads(blocked),
+          ...forgetLeads(message?.agreement, leadCount === 0 ? [] : leadIds),
+        }));
         return null;
       }}
     >

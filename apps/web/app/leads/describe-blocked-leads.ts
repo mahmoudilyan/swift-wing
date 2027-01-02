@@ -2,7 +2,7 @@ import { describeDeletionRequest } from '@swift-wing/shared';
 import { describeFullDay } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
 import { formatCount } from '../format-count.ts';
-import type { PageMessage } from './list-context.tsx';
+import type { PageNotice } from './list-context.tsx';
 
 type BlockedLeads = {
   count: number;
@@ -21,7 +21,7 @@ export function describeBlockedLeads({
   listName,
   moments: { now, timeZone },
   words,
-}: BlockedLeads): PageMessage {
+}: BlockedLeads): PageNotice {
   if (leadCount === 0) {
     return {
       tone: 'failed',

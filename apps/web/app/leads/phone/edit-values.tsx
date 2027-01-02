@@ -4,6 +4,7 @@ import { Button, Notice, TextField } from '@swift-wing/ui';
 import { useEffect, useId, useState } from 'react';
 import { isLookingUp, readCell, readValue } from '../describe-cell.ts';
 import { describeAgreementEdit, mergeValue } from '../describe-agreement.ts';
+import { keepFocus } from '../keep-focus.ts';
 import { useList } from '../list-context.tsx';
 import { saveFailure } from '../store/create-list-store.ts';
 import classes from './phone-lead.module.css';
@@ -31,6 +32,7 @@ export function EditValues({ lead, onDone }: EditValuesProps) {
   const unsaved = columns.filter(({ id: columnId }) => problems.get(columnId) === saveFailure);
   const isTooLong = [...texts.values()].some((text) => text.length > longestCellValue);
 
+  useEffect(() => keepFocus, []);
   useEffect(() => {
     document.getElementById(id)?.querySelector<HTMLElement>('input:enabled')?.focus();
   }, [id]);

@@ -117,7 +117,7 @@ export function ListView({ loaded }: { loaded: LoadedList }) {
           <RunBar />
           <PhoneRunLine />
         </div>
-        {!isLeadOpen && (
+        {child !== undefined && !isLeadOpen && (
           <div className={classes['panel']} data-full="">
             <Outlet />
           </div>

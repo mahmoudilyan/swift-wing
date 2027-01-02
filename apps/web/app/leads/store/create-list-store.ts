@@ -1,5 +1,5 @@
-import { leadPageSize } from '@swift-wing/shared';
-import type { EditedLead, LeadView } from '@swift-wing/shared';
+import { leadPageSize, maximumLiveRows } from '@swift-wing/shared';
+import type { EditedLead, Lead, LeadView } from '@swift-wing/shared';
 import { isSameView } from '../list-address.ts';
 import type { CellEdit, ListApi } from './list-api.ts';
 import {
@@ -203,7 +203,18 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
     return ids;
   }
 
+  async function readLeads(leadIds: readonly string[]) {
+    const leads: Lead[] = [];
+    for (let start = 0; start < leadIds.length; start += maximumLiveRows) {
+      const { signal } = new AbortController();
+      const answer = await api.loadLive(leadIds.slice(start, start + maximumLiveRows), signal);
+      leads.push(...(answer?.leads ?? []));
+    }
+    return leads;
+  }
+
   return {
+    readLeads,
     getState: () => state,
     subscribe: (listener: () => void) => {
       listeners.add(listener);

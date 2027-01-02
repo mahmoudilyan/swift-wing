@@ -350,6 +350,18 @@ test('lists the leads between two places, also those not loaded', async () => {
   expect(ids).toEqual(Array.from({ length: 204 }, (_, index) => idOf(1, 199 + index)));
 });
 
+test('reads chosen leads again, also those not loaded, a part at a time', async () => {
+  const { api, store } = openStore({
+    loadLive: vi.fn((ids: readonly string[]) =>
+      Promise.resolve(ids.length === 1 ? undefined : makeLive({ leads: [makeLead(300)] })),
+    ),
+  });
+  const ids = Array.from({ length: 81 }, (_, index) => idOf(1, index + 300));
+
+  expect(await store.readLeads(ids)).toEqual([makeLead(300)]);
+  expect(vi.mocked(api.loadLive).mock.calls.map(([asked]) => asked.length)).toEqual([80, 1]);
+});
+
 test('a reload of the page data replaces the list and keeps unsaved edits', async () => {
   const { store } = openStore({ saveCell: () => Promise.resolve({ error: 'down' }) });
   await store.saveCell({ leadId: idOf(1, 1), columnId: nameColumn, value: 'Ada' });

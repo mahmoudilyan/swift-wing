@@ -1,11 +1,15 @@
 import { Button, IconButton, Notice } from '@swift-wing/ui';
+import { flushSync } from 'react-dom';
 import { CopyButton } from '../websites/copy-button.tsx';
+import { describeAgreementNotes, noNotes } from './describe-agreement.ts';
+import { keepFocus } from './keep-focus.ts';
 import { useList } from './list-context.tsx';
-import type { PageMessage } from './list-context.tsx';
+import type { PageMessage, PageNotice } from './list-context.tsx';
 import classes from './list-states.module.css';
+import { findLoadedLead } from './store/list-state.ts';
 
 type MessageNoticeProps = {
-  message: PageMessage;
+  message: PageNotice;
   onBlock?: () => void;
   onDismiss: () => void;
 };
@@ -31,24 +35,44 @@ export function MessageNotice({ message, onBlock, onDismiss }: MessageNoticeProp
 }
 
 export function ListMessage() {
-  const { ask, message, say } = useList();
-  if (message === null) {
-    return null;
+  const { ask, message, say, state } = useList();
+  const notes = describeAgreementNotes(message?.agreement, {
+    columns: state.head.columns,
+    findLead: (id) => findLoadedLead(state, id)?.lead,
+  });
+
+  function dismiss(next: PageMessage | null) {
+    flushSync(() => {
+      say(next);
+    });
+    keepFocus();
   }
-  const { withoutDate } = message;
+
   return (
-    <MessageNotice
-      message={message}
-      onDismiss={() => {
-        say(null);
-      }}
-      {...(withoutDate === undefined
-        ? {}
-        : {
-            onBlock: () => {
-              ask({ kind: 'do-not-contact', leads: withoutDate });
-            },
-          })}
-    />
+    <>
+      {message?.title !== undefined && (
+        <MessageNotice
+          message={message}
+          onDismiss={() => {
+            dismiss(message.agreement === undefined ? null : { agreement: message.agreement });
+          }}
+        />
+      )}
+      {notes !== null && (
+        <MessageNotice
+          message={{ ...notes, tone: 'plain' }}
+          onDismiss={() => {
+            dismiss(message?.title === undefined ? null : { ...message, agreement: noNotes });
+          }}
+          {...(notes.gone.length === 0
+            ? {}
+            : {
+                onBlock: () => {
+                  ask({ kind: 'do-not-contact', leads: notes.gone });
+                },
+              })}
+        />
+      )}
+    </>
   );
 }

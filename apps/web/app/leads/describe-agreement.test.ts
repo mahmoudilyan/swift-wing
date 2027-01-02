@@ -1,6 +1,13 @@
 import type { Lead } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
-import { describeAgreementEdit, describeDeletedDates, mergeValue } from './describe-agreement.ts';
+import {
+  describeAgreementEdit,
+  describeAgreementNotes,
+  describeDeletedDates,
+  forgetLeads,
+  mergeValue,
+  refreshNotes,
+} from './describe-agreement.ts';
 import type { PageMessage } from './list-context.tsx';
 import { makeColumn, makeLead } from './store/list-fixture.ts';
 
@@ -10,6 +17,12 @@ const way = makeColumn(4, { name: 'How they agreed to ads', field: 'ads_agreemen
 const columns = [name, day, way];
 const other: PageMessage = { tone: 'plain', title: '2 leads deleted' };
 const fillIn = "Fill in 'How they agreed to ads' too. Without it the date does not count.";
+const fillInTwo =
+  "2 dates do not count yet. Fill in 'How they agreed to ads' for these people too.";
+const oneIsGone =
+  'The date is gone from this list only. Did this person withdraw? Put them on do not contact.';
+const twoAreGone =
+  'The dates are gone from this list only. Did these 2 people withdraw? Put them on do not contact.';
 
 function leadWith(on: string | null, how: string | null = null, index = 0) {
   return makeLead(index, {
@@ -27,25 +40,37 @@ const after = (edit: Partial<Edit> & { lead: Lead }, message: PageMessage | null
   describeAgreementEdit({ column: day, columns, isDateDeleted: false, ...edit })(message);
 const remove = (index: number, message: PageMessage | null = null) =>
   after({ lead: leadWith(null, 'Form', index), isDateDeleted: true }, message);
+const describe = (
+  message: PageMessage | null,
+  { rows = [], shown = columns }: { rows?: readonly Lead[]; shown?: typeof columns } = {},
+) => {
+  const notes = describeAgreementNotes(message?.agreement, {
+    columns: shown,
+    findLead: (id) => rows.find((lead) => lead.id === id),
+  });
+  return notes === null ? null : [notes.title, notes.text, notes.gone.map(({ number }) => number)];
+};
 
 test('a date without an answer asks for the answer, until it is there', () => {
   const asked = after({ lead: leadWith('2026-04-03') });
 
-  expect(asked).toMatchObject({ tone: 'plain', title: fillIn });
+  expect(describe(asked)).toEqual([fillIn, undefined, []]);
   expect(after({ lead: leadWith('2026-04-03', 'Form'), column: way }, asked)).toBeNull();
-  expect(after({ lead: leadWith('2026-04-03', '-'), column: way })?.title).toBe(fillIn);
-  expect(after({ lead: leadWith('2026-04-03'), column: way })?.title).toBe(fillIn);
+  for (const how of ['-', null]) {
+    expect(describe(after({ lead: leadWith('2026-04-03', how), column: way }))?.[0]).toBe(fillIn);
+  }
 });
 
 test('asks with the name that the column has in this list', () => {
-  const renamed = [name, day, { ...way, name: 'Proof' }];
+  const asked = after({ lead: leadWith('2026-04-03') });
 
-  expect(after({ lead: leadWith('2026-04-03'), columns: renamed })?.title).toBe(
+  expect(describe(asked, { shown: [name, day, { ...way, name: 'Proof' }] })?.[0]).toBe(
     "Fill in 'Proof' too. Without it the date does not count.",
   );
-  expect(after({ lead: leadWith('2026-04-03'), columns: [name, day] })?.title).toBe(
+  expect(describe(asked, { shown: [name, day] })?.[0]).toBe(
     'The date does not count, because this list has no column that says how they agreed. Importing a file with dates adds one.',
   );
+  expect(describe(asked, { shown: [name, way] })).toBeNull();
 });
 
 test.each([
@@ -56,34 +81,81 @@ test.each([
 ])('the answer %j does not make a date count, and the page says why', (how, why) => {
   const title = `${why} Until then the date does not count.`;
 
-  expect(after({ lead: leadWith('2026-04-03', how), column: way })?.title).toBe(title);
-  expect(after({ lead: leadWith('2026-04-03', how) })?.title).toBe(title);
+  expect(describe(after({ lead: leadWith('2026-04-03', how), column: way }))?.[0]).toBe(title);
+  expect(describe(after({ lead: leadWith('2026-04-03', how) }))?.[0]).toBe(title);
   expect(after({ lead: leadWith(null, how), column: way })).toBeNull();
 });
 
-test('a deleted date says that it is gone from this list only, and offers do not contact', () => {
-  const lead = leadWith(null, 'Form');
+test('the words about a date that does not count stay until the last one counts', () => {
+  const dated = [0, 1, 2].map((index) => leadWith('2026-04-03', null, index));
+  const three = dated.reduce<PageMessage | null>((message, lead) => after({ lead }, message), null);
+  expect(describe(three)?.[0]).toBe(
+    "3 dates do not count yet. Fill in 'How they agreed to ads' for these people too.",
+  );
 
-  expect(after({ lead, isDateDeleted: true }, other)).toEqual({
-    tone: 'plain',
-    title:
-      'The date is gone from this list only. Did this person withdraw? Put them on do not contact.',
-    withoutDate: [lead],
-  });
+  const two = after({ lead: leadWith('2026-04-03', 'Form', 2), column: way }, three);
+  expect(describe(two)?.[0]).toBe(fillInTwo);
+  const mixed = after({ lead: leadWith('2026-04-03', 'Yes', 1), column: way }, two);
+  expect(describe(mixed)?.[0]).toBe(
+    "2 dates do not count yet. Say in 'How they agreed to ads' how each of these people agreed.",
+  );
+  expect(describe(two, { shown: [name, day] })?.[0]).toBe(
+    'These 2 dates do not count, because this list has no column that says how they agreed. Importing a file with dates adds one.',
+  );
+
+  const one = after({ lead: leadWith('2026-04-03', 'Form', 1), column: way }, mixed);
+  expect(describe(one)?.[0]).toBe(fillIn);
+  expect(after({ lead: leadWith('2026-04-03', 'Form'), column: way }, one)).toBeNull();
+});
+
+test('a deleted date says that it is gone from this list only, and offers do not contact', () => {
+  expect(describe(remove(0, other))).toEqual([oneIsGone, undefined, [1]]);
+  expect(remove(0, other)?.title).toBeUndefined();
 });
 
 test('several deleted dates make one message with right words for many people', () => {
   const two = remove(1, remove(0));
 
-  expect(two?.withoutDate?.map(({ number }) => number)).toEqual([1, 2]);
-  expect(two?.title).toBe(
-    'The dates are gone from this list only. Did these 2 people withdraw? Put them on do not contact.',
-  );
-  expect(remove(1, two)?.withoutDate).toHaveLength(2);
+  expect(describe(two)).toEqual([twoAreGone, undefined, [1, 2]]);
+  expect(describe(remove(1, two))?.[2]).toHaveLength(2);
 
   const one = after({ lead: leadWith('2026-09-01', 'Form', 1) }, two);
-  expect(one?.withoutDate?.map(({ number }) => number)).toEqual([1]);
+  expect(describe(one)?.[2]).toEqual([1]);
   expect(after({ lead: leadWith('2026-09-01', 'Form') }, one)).toBeNull();
+});
+
+test('a date that does not count leaves an open offer alone', () => {
+  const offer = after({ lead: leadWith('2026-04-03', 'Form', 1) }, remove(2, remove(1, remove(0))));
+  const both = after({ lead: leadWith('2026-04-03', null, 5) }, offer);
+
+  expect(describe(both)).toEqual([twoAreGone, fillIn, [1, 3]]);
+  const filled = after({ lead: leadWith('2026-04-03', 'Form', 5), column: way }, both);
+  expect(describe(filled)).toEqual([twoAreGone, undefined, [1, 3]]);
+  expect(describe(remove(3, filled))?.[2]).toEqual([1, 3, 4]);
+});
+
+test('a lead that got its date back in another way leaves the message', () => {
+  const message = after({ lead: leadWith('2026-04-03', null, 2) }, remove(1, remove(0)));
+  const back = leadWith('2026-06-01', 'Form');
+  const counted = leadWith('2026-04-03', 'Form', 2);
+
+  expect(describe(message, { rows: [back] })).toEqual([oneIsGone, fillIn, [2]]);
+  expect(describe(message, { rows: [back, counted] })).toEqual([oneIsGone, undefined, [2]]);
+  const all = [back, counted, leadWith('2026-06-01', 'Form', 1)];
+  expect(describe(message, { rows: all })).toBeNull();
+  const fresh = message?.agreement && refreshNotes(message.agreement, all);
+  expect(describeAgreementNotes(fresh, { columns, findLead: () => undefined })).toBeNull();
+});
+
+test('leads that are blocked or deleted leave, and the others stay', () => {
+  const message = after({ lead: leadWith('2026-04-03', null, 2) }, remove(1, remove(0)));
+  const gone = message?.agreement?.gone.map(({ id }) => id) ?? [];
+
+  const left = forgetLeads(message?.agreement, gone);
+
+  expect(describe({ ...other, ...left })).toEqual([fillIn, undefined, []]);
+  expect(forgetLeads(left.agreement, [leadWith(null, null, 2).id])).toEqual({});
+  expect(forgetLeads(undefined, gone)).toEqual({});
 });
 
 test('a date of somebody else, another cell or an empty one leaves the message alone', () => {

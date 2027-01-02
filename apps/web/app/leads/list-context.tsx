@@ -8,14 +8,17 @@ import type { ListStore } from './store/create-list-store.ts';
 import type { ListState } from './store/list-state.ts';
 import type { ChangeView, SettleView } from './use-list-view.ts';
 
-export type PageMessage = {
+export type AgreementNotes = Record<'gone' | 'uncounted', readonly Lead[]>;
+
+export type PageNotice = {
   title: string;
-  text?: string;
+  text?: string | undefined;
   tone: 'failed' | 'plain';
   copy?: { words: string; text: string };
-  withoutDate?: readonly Lead[];
-  uncountedLeadId?: string;
 };
+
+export type PageMessage =
+  (PageNotice & { agreement?: AgreementNotes }) | { title?: never; agreement?: AgreementNotes };
 
 export type ListDialog =
   | { kind: 'filter' | 'sort' }

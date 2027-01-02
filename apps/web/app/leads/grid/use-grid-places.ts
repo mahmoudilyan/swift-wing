@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { useStableCallback } from '../../use-stable-callback.ts';
 import { readRowHeight } from '../use-row-window.ts';
 import { headerRow, keepInside } from './find-move.ts';
 import type { GridSize, Place } from './find-move.ts';
@@ -42,6 +43,36 @@ function revealRow(scroller: HTMLElement, row: number) {
   } else if (top + height > scroller.scrollTop + shownHeight) {
     scroller.scrollTop = top + height - shownHeight;
   }
+}
+
+function useShownRow({ scroller, table }: Omit<GridPlaces, 'size'>, row: number) {
+  const keepShown = useStableCallback((heightBefore: number) => {
+    if (scroller === null || table?.contains(document.activeElement) !== true) {
+      return;
+    }
+    const top = row * readRowHeight(rowRem);
+    const bottom = scroller.scrollTop + heightBefore - readRowHeight(headerRem);
+    if (top >= scroller.scrollTop && top < bottom) {
+      revealRow(scroller, row);
+    }
+  });
+  useEffect(() => {
+    if (scroller === null) {
+      return;
+    }
+    let height = scroller.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const before = height;
+      height = scroller.clientHeight;
+      if (height < before) {
+        keepShown(before);
+      }
+    });
+    observer.observe(scroller);
+    return () => {
+      observer.disconnect();
+    };
+  }, [keepShown, scroller]);
 }
 
 function revealColumn(
@@ -90,6 +121,7 @@ export function useGridPlaces({ scroller, size, table }: GridPlaces) {
   const [cursor, setCursor] = useState<Cursor>({ row: 0, column: 0, isPicked: false });
   const limits = { ...size, pageRows: 1 };
   const shown = { ...keepInside(cursor, limits), isPicked: cursor.isPicked };
+  useShownRow({ scroller, table }, shown.row);
 
   return {
     cursor: shown,
