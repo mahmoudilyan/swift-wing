@@ -16,8 +16,7 @@ const numberParts = /(?:\+[ ()[\].\-_]*)?\d(?:[ ()[\].\-_]*\d)*/g;
 const behindCounter = /^[1-9]\d?[ .)\]\-_/]+(\d.*)$/;
 const withExtraDigits = /^(.*\d)\D*?(?: -|- |[([/])([^([/]*)$/;
 
-export function isPlaceholderPhone(e164: string) {
-  const digits = parsePhoneNumberFromString(e164)?.nationalNumber ?? '';
+function looksMadeUp(digits: string) {
   if (/(\d)\1{5}/.test(digits)) {
     return true;
   }
@@ -31,6 +30,10 @@ export function isPlaceholderPhone(e164: string) {
     }
     return false;
   });
+}
+
+export function isPlaceholderPhone(e164: string) {
+  return looksMadeUp(e164) && looksMadeUp(parsePhoneNumberFromString(e164)?.nationalNumber ?? '');
 }
 
 function toDigits(text: string) {

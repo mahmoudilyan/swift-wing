@@ -14,18 +14,7 @@ function query(text: string, values: unknown[]) {
 
 async function readEveryLead(sheetId: string) {
   const startedAt = performance.now();
-  const found = [];
-  let after: string | null = null;
-  do {
-    const page: Awaited<ReturnType<typeof readAudienceLeads>> = await readAudienceLeads(database, {
-      workspaceId,
-      sheetId,
-      after,
-      limit: 10_000,
-    });
-    found.push(...page.leads);
-    after = page.next;
-  } while (after !== null);
+  const found = await readAudienceLeads(database, { workspaceId, sheetId, limit: 10_000 });
   return { found, duration: performance.now() - startedAt };
 }
 
@@ -44,10 +33,12 @@ test('reads 50,000 leads within two seconds next to 100,000 found emails and pho
 
   expect(own.found).toHaveLength(total);
   expect(saved.found).toHaveLength(total);
-  expect(own.found.every(({ other }) => other.countries.length === 0)).toBe(true);
-  expect(saved.found.filter(({ other }) => other.countries.join(' ') === 'US')).toHaveLength(
-    total / 2,
-  );
+  expect(own.found.every(({ other }) => other.length === 0)).toBe(true);
+  expect(
+    saved.found.every(
+      ({ other }) => other.length === 1 && other[0]?.phoneCountries.join(' ') === 'US',
+    ),
+  ).toBe(true);
   expect(own.duration).toBeLessThan(2000);
   expect(saved.duration).toBeLessThan(2000);
 });

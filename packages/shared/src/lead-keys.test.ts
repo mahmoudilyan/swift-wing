@@ -41,6 +41,13 @@ test('makes no key from blank or broken values', () => {
   );
 });
 
+test('reads an email with a space inside it, as an audience does', () => {
+  expect(leadKeys({ work_email: ' Ada @acme.com' })).toEqual([
+    { kind: 'email', key: 'ada@acme.com' },
+  ]);
+  expect(isSame({ work_email: 'ada @acme.com' }, { work_email: 'ada@acme.com' })).toBe(true);
+});
+
 test('makes no key that is too long for the database to index', () => {
   const kindsOf = (lead: LeadValues) => leadKeys(lead).map(({ kind }) => kind);
 

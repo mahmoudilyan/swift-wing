@@ -30,22 +30,14 @@ type Request = EstimateInput & { workspaceId: string };
 const leadsAtOnce = 10_000;
 const enoughResults = 300;
 
-async function readLeads(database: Database, request: Request): Promise<AudienceLead[]> {
+function readLeads(database: Database, request: Request): Promise<AudienceLead[]> {
   const { workspaceId, listId: sheetId, audienceId } = request;
-  const leads: AudienceLead[] = [];
-  let after: string | null = null;
-  do {
-    const page: Awaited<ReturnType<typeof readAudienceLeads>> = await readAudienceLeads(database, {
-      workspaceId,
-      sheetId,
-      after,
-      limit: leadsAtOnce,
-      ...(audienceId === undefined ? {} : { audienceId }),
-    });
-    leads.push(...page.leads);
-    after = page.next;
-  } while (after !== null);
-  return leads;
+  return readAudienceLeads(database, {
+    workspaceId,
+    sheetId,
+    limit: leadsAtOnce,
+    ...(audienceId === undefined ? {} : { audienceId }),
+  });
 }
 
 function findMissingDetail(platform: AdPlatform, match: AudienceMatch): NobodyReason {

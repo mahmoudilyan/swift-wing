@@ -2,6 +2,7 @@ import { getCountries, getCountryCallingCode, parsePhoneNumberFromString } from 
 import type { CountryCode } from 'libphonenumber-js';
 import { isValidPhoneNumber } from 'libphonenumber-js/max';
 import metadata from 'libphonenumber-js/min/metadata';
+import { isAmericanNumber } from './is-american-number.ts';
 
 export type ReadPhone = { e164: string | null; country: string | null };
 export type NumberReader = ReturnType<typeof createNumberReader>;
@@ -24,6 +25,9 @@ function findMainCountry(digits: string) {
 }
 
 function parseAbroad(digits: string): ReadPhone | undefined {
+  if (isAmericanNumber(digits)) {
+    return { e164: `+${digits}`, country: 'US' };
+  }
   const phone = parsePhoneNumberFromString(`+${digits}`, { extract: false });
   const e164 = phone?.isValid() === true ? phone.number : null;
   const country = phone?.country ?? findMainCountry(digits) ?? null;

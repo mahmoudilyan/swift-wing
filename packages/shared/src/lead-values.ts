@@ -105,6 +105,10 @@ export function readEmail(value: string) {
   return emailSchema.safeParse(value.trim().toLowerCase()).data;
 }
 
+export function readSpacedEmail(value: string) {
+  return readEmail(value.replaceAll(/\s/g, ''));
+}
+
 export function readWholeNumber(value: string) {
   const digits = /\d{1,3}(?:[,.\s]\d{3})+(?!\d)|\d+/.exec(value)?.[0];
   return digits === undefined ? undefined : Number(digits.replaceAll(/\D/g, ''));

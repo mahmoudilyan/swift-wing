@@ -1,10 +1,8 @@
 import { hash } from 'node:crypto';
-import { toGoogleEmail } from '@swift-wing/shared';
+import { readSpacedEmail, toGoogleEmail } from '@swift-wing/shared';
 import { readCountryCode, readPhone } from '@swift-wing/shared/phone';
-import { z } from 'zod';
 import type { LeadDetails, MatchDetails } from './ad-platform.ts';
 
-const emailSchema = z.email();
 const readableEmail = /[^\s@]@[^\s@]/;
 const limits = { name: 35, company: 50, jobTitle: 100 };
 
@@ -13,8 +11,7 @@ export function hashDetail(value: string) {
 }
 
 export function normalizeEmail(value: string | undefined) {
-  const parsed = emailSchema.safeParse(value?.replace(/\s/g, '').toLowerCase());
-  return parsed.success ? parsed.data : undefined;
+  return readSpacedEmail(value ?? '');
 }
 
 function readGoogleEmail(email: string | undefined) {

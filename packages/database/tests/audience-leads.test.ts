@@ -26,6 +26,7 @@ const fields = [
   'company_domain',
   'agreed_to_ads_on',
   'ads_agreement',
+  'linkedin_url',
 ] as const;
 
 const american = {
@@ -40,21 +41,8 @@ function createList(workspaceId: string, leads: readonly TestLead[], name = 'Lea
 
 type Options = Partial<Parameters<typeof readAudienceLeads>[1]>;
 
-async function readAll(workspaceId: string, sheetId: string | null, options: Options = {}) {
-  const found = [];
-  let after: string | null = null;
-  do {
-    const page: Awaited<ReturnType<typeof readAudienceLeads>> = await readAudienceLeads(database, {
-      workspaceId,
-      sheetId,
-      after,
-      limit: 2,
-      ...options,
-    });
-    found.push(...page.leads);
-    after = page.next;
-  } while (after !== null);
-  return found;
+function readAll(workspaceId: string, sheetId: string | null, options: Options = {}) {
+  return readAudienceLeads(database, { workspaceId, sheetId, limit: 2, ...options });
 }
 
 const nameOf = ({ lead }: { lead: { name: string | null } }) => lead.name;
@@ -202,6 +190,7 @@ test('knows a person on do not contact in every spelling of their email', async 
   const list = await createList(workspaceId, [
     { work_email: 'A.da+shop@gmail.com' },
     { work_email: 'ada@googlemail.com' },
+    { work_email: 'adb@googlemail.com' },
     { work_email: 'tom @kestrel.example' },
     { work_email: 'a.da@kestrel.example' },
   ]);
@@ -209,7 +198,7 @@ test('knows a person on do not contact in every spelling of their email', async 
     await addToDoNotContact(database, { workspaceId, leadKeys: [{ kind: 'email', key }] });
   }
   const read = await readAll(workspaceId, list.sheetId);
-  expect(read.map(({ isOptedOut }) => isOptedOut)).toEqual([true, false, true, false]);
+  expect(read.map(({ isOptedOut }) => isOptedOut)).toEqual([true, true, false, true, false]);
 });
 
 test('blocks the name of somebody who shares it with a person on do not contact', async () => {
@@ -230,19 +219,121 @@ test('blocks the name of somebody who shares it with a person on do not contact'
   ]);
 });
 
+const ada = { name: 'Ada Lane', company: 'Acme', linkedin_url: 'linkedin.com/in/ada' };
+const tim = { company: 'Acme', work_email: 'tim @k.example', phone: '+12127365001' };
+
+async function blockFirst(
+  workspaceId: string,
+  { sheetId, rowIds }: { sheetId: string; rowIds: string[] },
+) {
+  const blocked = await addLeadsToDoNotContact(database, {
+    ...{ workspaceId, sheetId },
+    rowIds: [takeFirst(rowIds)],
+  });
+  expect(blocked).toBe(1);
+}
+
+async function readBlocks(workspaceId: string, sheetId: string) {
+  const read = await readAll(workspaceId, sheetId);
+  return read.map(({ isNameBlocked, isOptedOut }) => ({ isNameBlocked, isOptedOut }));
+}
+
+test.each([tim, { ...tim, name: 'Tim Smith' }])(
+  'a lead blocked with a space inside its email blocks the clean email too',
+  async (blocked) => {
+    const workspaceId = await createWorkspace(database);
+    const list = await createList(workspaceId, [
+      blocked,
+      { name: 'Timothy Smith', company: 'Acme', work_email: 'tim@k.example' },
+      { work_email: 't.im@k.example' },
+    ]);
+    await blockFirst(workspaceId, list);
+
+    const read = await readBlocks(workspaceId, list.sheetId);
+
+    expect(read.map(({ isOptedOut }) => isOptedOut)).toEqual([true, true, false]);
+  },
+);
+
+test('knows every lead of a person on do not contact, also by what other leads say', async () => {
+  const workspaceId = await createWorkspace(database);
+  const older = await createList(workspaceId, [{ ...ada, company: '' }]);
+  await blockFirst(workspaceId, older);
+  await createList(workspaceId, [{ ...ada, work_email: 'ada@k.example' }], 'With a company');
+  const list = await createList(
+    workspaceId,
+    [
+      { name: 'Ada Lane', company: 'Acme' },
+      { name: 'ada lane', company: 'Acme Inc.', work_email: 'another@k.example' },
+      { name: 'A. Lane', work_email: 'ada @k.example' },
+      { name: 'Bob Lane', company: 'Acme' },
+    ],
+    'New',
+  );
+  await indexAll(database);
+
+  expect(await readBlocks(workspaceId, list.sheetId)).toEqual([
+    { isNameBlocked: true, isOptedOut: true },
+    { isNameBlocked: true, isOptedOut: false },
+    expect.objectContaining({ isOptedOut: true }),
+    { isNameBlocked: false, isOptedOut: false },
+  ]);
+
+  const stranger = await createWorkspace(database);
+  const theirs = await createList(stranger, [ada]);
+  await addToDoNotContact(database, {
+    workspaceId: stranger,
+    leadKeys: [{ kind: 'email', key: 'x@k.example' }],
+  });
+  await indexAll(database);
+  expect(await readBlocks(stranger, theirs.sheetId)).toEqual([
+    { isNameBlocked: false, isOptedOut: false },
+  ]);
+});
+
+test('knows a lead that is not indexed yet by the other details of a blocked person', async () => {
+  const workspaceId = await createWorkspace(database);
+  const known = { ...ada, work_email: 'ad.a@gmail.com' };
+  await createList(workspaceId, [known]);
+  await indexAll(database);
+  await addToDoNotContact(database, {
+    workspaceId,
+    leadKeys: [{ kind: 'linkedin', key: 'ada' }],
+  });
+  const list = await createList(workspaceId, [
+    { work_email: 'ada@googlemail.com' },
+    { name: 'Ada Lane', company: 'Acme', work_email: 'two@k.example' },
+    { work_email: 'bob@k.example' },
+  ]);
+
+  expect(await readBlocks(workspaceId, list.sheetId)).toEqual([
+    { isNameBlocked: false, isOptedOut: true },
+    { isNameBlocked: true, isOptedOut: false },
+    { isNameBlocked: false, isOptedOut: false },
+  ]);
+});
+
 test.each([true, false])(
-  'a list made from leads names the countries of the other leads of each person (live: %s)',
+  'a list made from leads names the places of the other leads of each person (live: %s)',
   async (isLive) => {
     const workspaceId = await createWorkspace(database);
-    const ada = { work_email: 'ada@kestrel.example', country: 'United States' };
-    const bob = { work_email: 'bob@kestrel.example', country: 'United States' };
-    await createList(workspaceId, [ada, bob]);
+    const states = { country: 'United States' };
+    const [first, none, guess, alone] = ['first', 'none', 'guess', 'alone'].map((name) => ({
+      work_email: `${name}@kestrel.example`,
+    }));
+    await createList(
+      workspaceId,
+      [first, none, guess, alone].map((lead) => ({ ...lead, ...states })),
+    );
     const other = await createList(workspaceId, [
-      { work_email: ada.work_email, ...saudi, phone: '050 000 0101', company_domain: 'shop.eg' },
-      { work_email: ada.work_email, country: 'Narnia', phone: '+49 30 123456' },
+      { ...guess, ...states },
+      { ...first, ...saudi, phone: '050 000 0101', company_domain: 'shop.eg' },
+      { ...first, country: 'Narnia', phone: '+49 30 901820' },
+      { ...none },
     ]);
+    await markOrigins(takeFirst(other.rowIds), { 5: 'store_website' });
     const stranger = await createWorkspace(database);
-    await createList(stranger, [{ work_email: bob.work_email, country: 'Egypt' }]);
+    await createList(stranger, [{ ...alone, country: 'Egypt' }]);
     await indexAll(database);
     const saved = await createListOfLeads(database, {
       ...{ workspaceId, requestId: randomUUID(), name: 'Americans', isLive },
@@ -254,22 +345,37 @@ test.each([true, false])(
     const savedId = 'listId' in saved ? saved.listId : '';
     await indexAll(database);
 
+    const isSame = ({
+      country,
+      isCountryFound,
+    }: {
+      country: string | null;
+      isCountryFound: boolean;
+    }) => country === 'US' && !isCountryFound;
     const read = async (sheetId: string) =>
       new Map(
         (await readAll(workspaceId, sheetId)).map(({ lead, other: others }) => [
           lead.work_email,
-          {
-            countries: others.countries.filter((country) => country !== 'US').toSorted(),
-            websites: others.websites,
-          },
+          others.filter((one) => !isSame(one)),
         ]),
       );
-    const nothing = { countries: [], websites: [] };
+    const place = { country: null, isCountryFound: false, phoneCountries: [], website: null };
     const found = await read(savedId);
-    expect(found.size).toBe(2);
-    expect(found.get(ada.work_email)).toEqual({ countries: ['DE', 'SA'], websites: ['shop.eg'] });
-    expect(found.get(bob.work_email)).toEqual(nothing);
-    expect([...(await read(other.sheetId)).values()]).toEqual([nothing]);
+    expect(found.size).toBe(4);
+    const ofFirst = found.get(first?.work_email ?? '');
+    expect(ofFirst).toHaveLength(2);
+    expect(ofFirst).toEqual(
+      expect.arrayContaining([
+        { ...place, country: 'SA', phoneCountries: ['SA'], website: 'shop.eg' },
+        { ...place, phoneCountries: ['DE'] },
+      ]),
+    );
+    expect(found.get(none?.work_email ?? '')).toEqual([place]);
+    expect(found.get(guess?.work_email ?? '')).toEqual([
+      { ...place, country: 'US', isCountryFound: true },
+    ]);
+    expect(found.get(alone?.work_email ?? '')).toEqual([]);
+    expect([...(await read(other.sheetId)).values()].flat()).toEqual([]);
   },
 );
 

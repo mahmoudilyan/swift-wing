@@ -1,4 +1,4 @@
-import { leadKeys, toGoogleEmail } from '@swift-wing/shared';
+import { leadKeys, readMailbox } from '@swift-wing/shared';
 import type { LeadKey } from '@swift-wing/shared';
 import type { PhoneDetails } from '@swift-wing/shared/phone';
 import type { Database } from '../create-database.ts';
@@ -9,40 +9,43 @@ import {
   isStrongKey,
   listDoNotContactEmails,
 } from './do-not-contact.ts';
+import type { OptedOutPeople } from './opted-out-people.ts';
 import type { LeadTexts } from './read-lead-values.ts';
 
 export type LeadBlocks = { isOptedOut: boolean; isNameBlocked: boolean; isPhoneBlocked: boolean };
 
-type KnownLead = { lead: LeadTexts; phone: PhoneDetails | null };
+type KnownLead = { rowId: string; lead: LeadTexts; phone: PhoneDetails | null };
 
 const nothingBlocked: LeadBlocks = {
   isOptedOut: false,
   isNameBlocked: false,
   isPhoneBlocked: false,
 };
-const googleMail = /@(?:gmail|googlemail)\.com$/;
 
-function readKeys(lead: LeadTexts) {
-  return leadKeys({ ...lead, work_email: lead.work_email?.replaceAll(/\s/g, '') ?? null });
+function toText({ kind, key }: LeadKey) {
+  return `${kind} ${kind === 'email' ? readMailbox(key) : key}`;
 }
 
-function readMailbox({ kind, key }: LeadKey) {
-  return kind === 'email' && googleMail.test(key) ? toGoogleEmail(key) : undefined;
+function isAtGoogle({ kind, key }: LeadKey) {
+  return kind === 'email' && readMailbox(key).endsWith('@gmail.com');
 }
 
-async function listGoogleMailboxes(
+async function listMailboxes(
   database: Pick<Database, 'select'>,
   workspaceId: string,
   keys: readonly LeadKey[],
 ) {
-  const isNeeded = keys.some((key) => readMailbox(key) !== undefined);
-  const emails = isNeeded ? await listDoNotContactEmails(database, workspaceId) : [];
-  return new Set(emails.flatMap((key) => readMailbox({ kind: 'email', key }) ?? []));
+  const emails = keys.some(isAtGoogle) ? await listDoNotContactEmails(database, workspaceId) : [];
+  return emails.map((key) => ({ kind: 'email' as const, key }));
 }
 
 export async function addAudienceBlocks<Lead extends KnownLead>(
   database: Pick<Database, 'select'>,
-  { workspaceId, leads }: { workspaceId: string; leads: readonly Lead[] },
+  {
+    workspaceId,
+    leads,
+    optedOut,
+  }: { workspaceId: string; leads: readonly Lead[]; optedOut: OptedOutPeople },
 ): Promise<(Lead & LeadBlocks)[]> {
   const phones = leads.flatMap(({ phone }) => phone?.e164 ?? []);
   const [hasEntries, blockedPhones] = await Promise.all([
@@ -52,21 +55,25 @@ export async function addAudienceBlocks<Lead extends KnownLead>(
   if (!hasEntries && blockedPhones.size === 0) {
     return leads.map((lead) => ({ ...lead, ...nothingBlocked }));
   }
-  const keyed = leads.map((lead) => ({ lead, keys: readKeys(lead.lead) }));
+  const keyed = leads.map((lead) => ({ lead, keys: leadKeys(lead.lead) }));
   const keys = keyed.flatMap(({ keys: own }) => own);
   const [entries, mailboxes] = await Promise.all([
     findDoNotContact(database, { workspaceId, keys }),
-    listGoogleMailboxes(database, workspaceId, keys),
+    listMailboxes(database, workspaceId, keys),
   ]);
+  const known = new Set([...mailboxes, ...optedOut.keys].map(toText));
+  const isKnown = (key: LeadKey) => known.has(toText(key));
   return keyed.map(({ lead, keys: own }) => {
     const isPhoneBlocked = blockedPhones.has(lead.phone?.e164 ?? '');
+    const names = own.filter((key) => !isStrongKey(key));
     return {
       ...lead,
       isOptedOut:
         entries.find(own) !== undefined ||
-        own.some((key) => mailboxes.has(readMailbox(key) ?? '')) ||
+        optedOut.rowIds.has(lead.rowId) ||
+        own.some((key) => isStrongKey(key) && isKnown(key)) ||
         (isPhoneBlocked && own.length === 0),
-      isNameBlocked: own.some((key) => !isStrongKey(key) && entries.isListed(key)),
+      isNameBlocked: names.some((key) => entries.isListed(key) || isKnown(key)),
       isPhoneBlocked,
     };
   });

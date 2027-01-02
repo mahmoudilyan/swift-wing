@@ -75,6 +75,7 @@ export type {
   SealedRecord,
 } from './connection-access.ts';
 export { choosePeople, createPeopleChooser, describeEveryWay } from './choose-people.ts';
+export { findOptedOutLeads } from './opted-out-leads.ts';
 export type { AudienceRequest, ChosenPeople } from './choose-people.ts';
 export { matchingRules } from './matching-rules.ts';
 export type { MatchingRules } from './matching-rules.ts';

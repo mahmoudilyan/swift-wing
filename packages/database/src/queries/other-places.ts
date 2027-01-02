@@ -1,5 +1,5 @@
 import { findCountryCode } from '@swift-wing/shared';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 import type { Database } from '../create-database.ts';
 import { leads, liveListLeads } from '../schema/index.ts';
@@ -8,9 +8,12 @@ import type { PhoneReader } from './lead-phone.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
 
-export type OtherPlaces = { countries: readonly string[]; websites: readonly string[] };
-
-const nowhere: OtherPlaces = { countries: [], websites: [] };
+export type OtherPlace = {
+  country: string | null;
+  isCountryFound: boolean;
+  phoneCountries: readonly string[];
+  website: string | null;
+};
 
 function findLeadsElsewhere(database: Reader, rowIds: readonly string[]) {
   const members = unionAll(
@@ -31,6 +34,7 @@ function findLeadsElsewhere(database: Reader, rowIds: readonly string[]) {
     .selectDistinct({
       rowId: members.rowId,
       country: leads.country,
+      isCountryFound: sql<boolean>`${leads.origins} ? 'country'`.as('is_country_found'),
       phone: leads.phone,
       website: leads.companyDomain,
     })
@@ -50,19 +54,13 @@ export function listOtherLeads(database: Reader, rowIds: readonly string[]): Pro
 export function groupOtherPlaces(
   leadsElsewhere: readonly OtherLead[],
   readPhone: PhoneReader,
-): (rowId: string) => OtherPlaces {
+): (rowId: string) => OtherPlace[] {
   const others = Map.groupBy(leadsElsewhere, ({ rowId }) => rowId);
-  const listCountries = ({ country, phone }: OtherLead) => [
-    ...[findCountryCode(country ?? '')].flatMap((home) => home ?? []),
-    ...(readPhone({ country, phone })?.countries ?? []),
-  ];
-  return (rowId) => {
-    const own = others.get(rowId);
-    return own === undefined
-      ? nowhere
-      : {
-          countries: [...new Set(own.flatMap(listCountries))],
-          websites: [...new Set(own.flatMap(({ website }) => website ?? []))],
-        };
-  };
+  return (rowId) =>
+    (others.get(rowId) ?? []).map(({ country, isCountryFound, phone, website }) => ({
+      country: findCountryCode(country ?? '') ?? null,
+      isCountryFound,
+      phoneCountries: readPhone({ country, phone })?.countries ?? [],
+      website,
+    }));
 }

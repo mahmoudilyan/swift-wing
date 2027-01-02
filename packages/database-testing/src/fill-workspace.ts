@@ -59,7 +59,7 @@ export async function addFoundPeople(query: Query, workspaceId: string): Promise
     `insert into leads (row_id, sheet_id, workspace_id, person_id, name, company, work_email,
        phone, country, origins)
      select id, sheet_id, $1::text::uuid,
-       md5($1::text || case when position > $3::integer and position % 2 = 0
+       md5($1::text || case when position > $3::integer
          then position - $3::integer else position end)::uuid,
        values->>'1', values->>'2', values->>'3', values->>'4', values->>'5',
        '{"work_email": "finder", "phone": "finder"}'::jsonb

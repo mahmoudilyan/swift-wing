@@ -29,8 +29,8 @@ async function openWorkspace() {
     return {
       block: () => addLeadsToDoNotContact(database, list),
       readOptedOut: async () => {
-        const { leads: read } = await readAudienceLeads(database, {
-          ...{ workspaceId, sheetId: list.sheetId, after: null, limit: 10 },
+        const read = await readAudienceLeads(database, {
+          ...{ workspaceId, sheetId: list.sheetId, limit: 10 },
         });
         return read.map(({ isOptedOut }) => isOptedOut);
       },

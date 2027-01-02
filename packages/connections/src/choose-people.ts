@@ -16,6 +16,8 @@ import type { KnownLead } from './known-leads.ts';
 import { hashDetails, readMemberKey, rememberHashes } from './match-keys.ts';
 import type { ChosenDetails } from './match-keys.ts';
 import { matchingRules } from './matching-rules.ts';
+import { hasBlockedName, splitOptedOut } from './opted-out-leads.ts';
+import type { BlockedDetails } from './opted-out-leads.ts';
 
 export type AudienceRequest = {
   platform: AdPlatform;
@@ -34,7 +36,7 @@ export type ChosenPeople = {
 
 type HashText = ReturnType<typeof rememberHashes>;
 type PersonTools = {
-  blockedPhones: ReadonlySet<string>;
+  blocked: BlockedDetails;
   findLevel: FindLevel;
   hash: HashText;
 };
@@ -47,7 +49,7 @@ type FindLevel = (leads: readonly KnownLead[]) => Level;
 function createLevelFinder({ platform, companyCountries, rules }: AudienceRequest): FindLevel {
   const known = new Map<string, Level>();
   return (leads) => {
-    const people = leads.map(({ countries }) => countries);
+    const people = leads.flatMap(({ countries }) => countries);
     const places = people
       .map(({ lead, isLeadFound, hints }) => `${lead} ${isLeadFound} ${hints.join(' ')}`)
       .join('|');
@@ -64,11 +66,8 @@ function createLevelFinder({ platform, companyCountries, rules }: AudienceReques
   };
 }
 
-function toCandidate(
-  { plain, source }: KnownLead,
-  platform: AdPlatform,
-  blockedPhones: ReadonlySet<string>,
-): Candidate {
+function toCandidate(known: KnownLead, platform: AdPlatform, blocked: BlockedDetails): Candidate {
+  const { plain, source } = known;
   const details = matchingRules[platform].chooseDetails(plain);
   const { agreement, isNameBlocked, isOptedOut, isPhoneBlocked, origins } = source;
   return {
@@ -79,7 +78,7 @@ function toCandidate(
       name: {
         isPresent: details.nameAndCompany !== undefined,
         isFound: origins.name !== undefined,
-        isBlocked: isNameBlocked,
+        isBlocked: isNameBlocked || hasBlockedName(known, blocked),
       },
       email: {
         isPresent: details.email !== undefined,
@@ -89,7 +88,7 @@ function toCandidate(
       phone: {
         isPresent: details.phone !== undefined,
         isFound: origins.phone !== undefined,
-        isBlocked: isPhoneBlocked || blockedPhones.has(plain.phone ?? ''),
+        isBlocked: isPhoneBlocked || blocked.phones.has(plain.phone ?? ''),
       },
     },
   };
@@ -135,11 +134,11 @@ function findDetails(answers: readonly Answer[]) {
 function decidePerson(
   leads: readonly KnownLead[],
   request: AudienceRequest,
-  { blockedPhones, findLevel, hash }: PersonTools,
+  { blocked, findLevel, hash }: PersonTools,
 ) {
   const { country, level } = findLevel(leads);
   const tools = { level, hash };
-  const candidates = leads.map((lead) => toCandidate(lead, request.platform, blockedPhones));
+  const candidates = leads.map((lead) => toCandidate(lead, request.platform, blocked));
   const answers = candidates.map((candidate) => decide(candidate, request, tools));
   const reasons = answers.flatMap((answer) => ('reason' in answer ? [answer.reason] : []));
   const isWaiting = reasons.length === leads.length && reasons.includes('not_confirmed');
@@ -157,17 +156,17 @@ function decidePerson(
 type PreparedPeople = {
   optedOut: readonly KnownLead[];
   people: readonly (readonly KnownLead[])[];
-  blockedPhones: ReadonlySet<string>;
+  blocked: BlockedDetails;
   hash: HashText;
   leadCount: number;
 };
 
 function choose(
-  { blockedPhones, hash, leadCount, optedOut, people }: PreparedPeople,
+  { blocked, hash, leadCount, optedOut, people }: PreparedPeople,
   request: AudienceRequest,
 ): ChosenPeople {
   const findLevel = createLevelFinder(request);
-  const tools = { blockedPhones, findLevel, hash };
+  const tools = { blocked, findLevel, hash };
   const groups = createGroups();
   const chosen = new Map<string, MatchDetails>();
   const unconfirmed: MatchDetails[] = [];
@@ -192,12 +191,11 @@ function choose(
 
 export function createPeopleChooser(leads: readonly AudienceLead[]) {
   const known = leads.map(readKnownLead);
-  const optedOut = known.filter(({ source }) => source.isOptedOut);
-  const reachable = known.filter(({ source }) => !source.isOptedOut);
+  const { blocked, optedOut, reachable } = splitOptedOut(known);
   const prepared = {
     optedOut,
     people: groupPeople(reachable),
-    blockedPhones: new Set(optedOut.flatMap(({ plain }) => plain.phone ?? [])),
+    blocked,
     hash: rememberHashes(),
     leadCount: leads.length,
   };

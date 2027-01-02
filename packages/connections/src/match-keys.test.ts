@@ -62,6 +62,7 @@ describe('emails', () => {
     ['ada @ example.com', 'ada@example.com'],
     ['ada.l+work@gmail.com', 'ada.l+work@gmail.com'],
     ['not an email', undefined],
+    [`${'x'.repeat(254)}@example.com`, undefined],
     ['', undefined],
     [undefined, undefined],
   ])('%j becomes %j', (value, expected) => {

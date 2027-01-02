@@ -5,8 +5,8 @@ import {
   isBlank,
   readCompanyAddress,
   readDomain,
-  readEmail,
   readLinkedinSlug,
+  readSpacedEmail,
 } from './lead-values.ts';
 
 export const leadKeyKinds = [
@@ -42,7 +42,7 @@ export function leadKeys(lead: LeadValues): LeadKey[] {
   const companies = isPerson ? [] : companyKeys(lead);
   const keys: { kind: LeadKeyKind; key: string | undefined }[] = [
     { kind: 'linkedin', key: readLinkedinSlug(readFilled(lead.linkedin_url)) },
-    { kind: 'email', key: readEmail(readFilled(lead.work_email)) },
+    { kind: 'email', key: readSpacedEmail(readFilled(lead.work_email)) },
     { kind: 'name_domain', key: name && domain ? `${name}|${domain}` : undefined },
     { kind: 'name_company', key: name && company ? `${name}|${company}` : undefined },
     ...companies,

@@ -210,9 +210,9 @@ test('neither a saved search nor an audience reads the founder as the lead', asy
   ]);
   for (const listId of [sheetId, savedId]) {
     const read = await readAudienceLeads(database, {
-      ...{ workspaceId, sheetId: listId, after: null, limit: 10 },
+      ...{ workspaceId, sheetId: listId, limit: 10 },
     });
-    expect(read.leads.map(({ lead }) => lead)).toMatchObject([
+    expect(read.map(({ lead }) => lead)).toMatchObject([
       { name: null, work_email: null, phone: null, country: null, agreed_to_ads_on: null },
     ]);
   }

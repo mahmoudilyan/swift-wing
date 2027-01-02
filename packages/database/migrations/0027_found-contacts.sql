@@ -45,7 +45,7 @@ BEGIN
   IF "kind" = 'email' AND folded ~ '@(gmail|googlemail)\.com$' THEN
     mailbox := replace(regexp_replace(regexp_replace(folded, '@[^@]*$', ''), '\+.*$', ''), '.', '');
     IF mailbox <> '' THEN
-      folded := mailbox || substring(folded FROM '@[^@]*$');
+      folded := mailbox || '@gmail.com';
     END IF;
   ELSIF "kind" = 'phone' THEN
     folded := translate(folded, '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789');

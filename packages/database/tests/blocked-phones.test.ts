@@ -134,8 +134,8 @@ test.each(['before', 'after'])(
 
     expect(await listPhones(workspaceId)).toEqual([phone]);
     expect(await countDoNotContact(database, workspaceId)).toBe(1);
-    const { leads } = await readAudienceLeads(database, {
-      ...{ workspaceId, sheetId: last.sheetId, after: null, limit: 10 },
+    const leads = await readAudienceLeads(database, {
+      ...{ workspaceId, sheetId: last.sheetId, limit: 10 },
     });
     expect(leads.map(({ isOptedOut }) => isOptedOut)).toEqual([true, false]);
   },
@@ -219,8 +219,8 @@ test.each(['list', 'run', 'index'])(
     expect(await isListed(workspaceId, { work_email: one })).toBe(true);
     expect(await isListed(workspaceId, { work_email: two })).toBe(false);
     expect(await listPhones(workspaceId)).toEqual([phone]);
-    const { leads } = await readAudienceLeads(database, {
-      ...{ workspaceId, sheetId: last.sheetId, after: null, limit: 10 },
+    const leads = await readAudienceLeads(database, {
+      ...{ workspaceId, sheetId: last.sheetId, limit: 10 },
     });
     expect(leads.map(({ isOptedOut }) => isOptedOut)).toEqual([false, true]);
   },

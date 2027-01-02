@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { addAudienceMember } from '@swift-wing/database';
+import { addAudienceMember, addLeadsToDoNotContact } from '@swift-wing/database';
 import { expect, test } from 'vitest';
 import { hash, hashEmails, openAudiences } from '../../tests/open-audiences.ts';
 
@@ -115,8 +115,35 @@ test('a phone on do not contact is not sent, and the email of a colleague is', a
   expect(wasSent(hash(officePhone))).toBe(false);
 });
 
+test.each(['linkedin', 'meta', 'google_ads'] as const)(
+  '%s gets no other lead of somebody on do not contact',
+  async (platform) => {
+    const names = { name: 'Tim Smith', company: 'Acme' };
+    const audience = await createSynced({
+      platform,
+      match: everyWay,
+      leads: [
+        { ...names, work_email: 'tim @k.example' },
+        { name: 'Timothy Jones', company: 'Birch', work_email: 'tim@k.example' },
+        { ...names, phone: officePhone },
+        grace,
+      ],
+    });
+    const { sheetId, workspaceId } = audience;
+    const rowIds = (await audience.leads.rowIds()).slice(0, 1);
+    await addLeadsToDoNotContact(database, { workspaceId, sheetId, rowIds });
+
+    await sync(audience.targetId);
+
+    expect(audience.readPeople()).toEqual([[hash(grace.work_email)]]);
+    for (const secret of [hash('tim@k.example'), hash(officePhone), 'Smith', 'Jones']) {
+      expect(wasSent(secret)).toBe(false);
+    }
+  },
+);
+
 test('only the lead with a date gives the details of one person', async () => {
-  const shared = { country: 'Germany', phone: '+49 30 1234567' };
+  const shared = { country: 'Germany', phone: '+49 30 901820' };
   const audience = await createSynced({
     platform: 'meta',
     match: everyWay,

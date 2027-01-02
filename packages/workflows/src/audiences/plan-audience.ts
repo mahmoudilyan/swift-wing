@@ -1,4 +1,4 @@
-import { choosePeople, describeEveryWay } from '@swift-wing/connections';
+import { choosePeople, describeEveryWay, findOptedOutLeads } from '@swift-wing/connections';
 import {
   listDoNotContactEmails,
   planMembers,
@@ -46,27 +46,18 @@ function chooseResendTime({ access }: AudienceTools, { adapter }: OpenTarget) {
     : new Date(access.now().getTime() - resendAfterDays * dayMs);
 }
 
-async function readEveryLead(
+function readEveryLead(
   { database }: AudienceTools,
   { audience, workspaceId }: OpenTarget,
-  { onPage, includesDeleted = false }: { onPage: () => void; includesDeleted?: boolean },
-) {
-  const leads: AudienceLead[] = [];
-  let after: string | null = null;
-  do {
-    const page: Awaited<ReturnType<typeof readAudienceLeads>> = await readAudienceLeads(database, {
-      workspaceId,
-      audienceId: audience.id,
-      sheetId: audience.sheetId,
-      after,
-      limit: pageSize,
-      includesDeleted,
-    });
-    leads.push(...page.leads);
-    after = page.next;
-    onPage();
-  } while (after !== null);
-  return leads;
+  options: { onPage: () => void; includesDeleted?: boolean },
+): Promise<AudienceLead[]> {
+  return readAudienceLeads(database, {
+    workspaceId,
+    audienceId: audience.id,
+    sheetId: audience.sheetId,
+    limit: pageSize,
+    ...options,
+  });
 }
 
 async function chooseMembers(tools: AudienceTools, target: OpenTarget, onPage: () => void) {
@@ -129,7 +120,7 @@ async function listOptedOutIdentifiers(tools: AudienceTools, target: OpenTarget)
     heartbeat();
   };
   const leads = await readEveryLead(tools, target, { onPage, includesDeleted: true });
-  for (const lead of leads.filter(({ isOptedOut }) => isOptedOut)) {
+  for (const lead of findOptedOutLeads(leads)) {
     const details = describeEveryWay(lead, platform);
     const [member] = details === undefined ? [] : planMember(access, target, details);
     member?.identifiers.forEach((identifier) => identifiers.add(identifier));

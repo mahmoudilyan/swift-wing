@@ -10,7 +10,9 @@ import type { FieldKeys } from './list-columns.ts';
 import { createPhoneReader } from './lead-phone.ts';
 import type { PhoneReader } from './lead-phone.ts';
 import { groupOtherPlaces, listOtherLeads } from './other-places.ts';
-import type { OtherPlaces } from './other-places.ts';
+import type { OtherPlace } from './other-places.ts';
+import { readOptedOutPeople } from './opted-out-people.ts';
+import type { OptedOutPeople } from './opted-out-people.ts';
 import { readLeadOrigins, readLeadValues } from './read-lead-values.ts';
 import type { LeadTexts } from './read-lead-values.ts';
 
@@ -22,7 +24,7 @@ export type AudienceLead = LeadBlocks & {
   origins: DetailOrigins;
   agreement: { on: string; how: string } | null;
   phone: PhoneDetails | null;
-  other: OtherPlaces;
+  other: readonly OtherPlace[];
 };
 
 export type AudienceLeadsRequest = {
@@ -114,7 +116,11 @@ function readAgreement({ agreed_to_ads_on: on, ads_agreement: how }: LeadTexts) 
 
 async function readKnownLeads(
   database: Reader,
-  { workspaceId, rows, readPhone }: { workspaceId: string; rows: Row[]; readPhone: PhoneReader },
+  {
+    rows,
+    readPhone,
+    ...blocks
+  }: { workspaceId: string; optedOut: OptedOutPeople; rows: Row[]; readPhone: PhoneReader },
 ) {
   const fieldKeys = await readKeysBySheet(
     database,
@@ -131,19 +137,22 @@ async function readKnownLeads(
       phone: readPhone(lead),
     };
   });
-  return addAudienceBlocks(database, { workspaceId, leads });
+  return addAudienceBlocks(database, { ...blocks, leads });
 }
 
-export async function readAudienceLeads(
+type Page = { leads: AudienceLead[]; next: string | null };
+
+async function readPage(
   database: Reader,
   request: AudienceLeadsRequest,
-): Promise<{ leads: AudienceLead[]; next: string | null }> {
+  optedOut: OptedOutPeople,
+): Promise<Page> {
   const { workspaceId, limit } = request;
   const rows = await listRows(database, request);
   const readPhone = createPhoneReader();
   const followed = rows.filter(({ source }) => source === 'leads').map(({ id }) => id);
   const [leads, otherLeads] = await Promise.all([
-    readKnownLeads(database, { workspaceId, rows, readPhone }),
+    readKnownLeads(database, { workspaceId, optedOut, rows, readPhone }),
     listOtherLeads(database, followed),
   ]);
   const readOtherPlaces = groupOtherPlaces(otherLeads, readPhone);
@@ -151,4 +160,22 @@ export async function readAudienceLeads(
     leads: leads.map((lead) => ({ ...lead, other: readOtherPlaces(lead.rowId) })),
     next: rows.length < limit ? null : (rows.at(-1)?.id ?? null),
   };
+}
+
+export async function readAudienceLeads(
+  database: Reader,
+  { onPage, ...request }: Omit<AudienceLeadsRequest, 'after'> & { onPage?: () => void },
+): Promise<AudienceLead[]> {
+  const optedOut = await readOptedOutPeople(database, request.workspaceId);
+  const leads: AudienceLead[] = [];
+  let after: string | null = null;
+  do {
+    const page: Page = await readPage(database, { ...request, after }, optedOut);
+    for (const lead of page.leads) {
+      leads.push(lead);
+    }
+    after = page.next;
+    onPage?.();
+  } while (after !== null);
+  return leads;
 }

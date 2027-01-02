@@ -269,20 +269,9 @@ async function countWithoutEmail(
   database: Reader,
   request: { workspaceId: string; audienceId: string; sheetId: string | null },
 ) {
-  let total = 0;
-  let after: string | null = null;
-  do {
-    const page: Awaited<ReturnType<typeof readAudienceLeads>> = await readAudienceLeads(database, {
-      ...request,
-      after,
-      limit: 10_000,
-    });
-    total += page.leads.filter(
-      ({ isOptedOut, lead }) => !isOptedOut && isBlank(lead.work_email ?? ''),
-    ).length;
-    after = page.next;
-  } while (after !== null);
-  return total;
+  const leads = await readAudienceLeads(database, { ...request, limit: 10_000 });
+  return leads.filter(({ isOptedOut, lead }) => !isOptedOut && isBlank(lead.work_email ?? ''))
+    .length;
 }
 
 export async function findAudienceState(

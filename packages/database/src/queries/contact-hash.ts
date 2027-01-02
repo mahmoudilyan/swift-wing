@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { isBlank, toGoogleEmail } from '@swift-wing/shared';
+import { isBlank, readMailbox } from '@swift-wing/shared';
 import type { foundContactKind } from '../schema/index.ts';
 import { readInternationalPhone } from './international-phone.ts';
 
@@ -14,7 +14,7 @@ function toPlainDigits(text: string) {
 }
 
 const contactReaders: Record<FoundContactKind, (text: string) => string> = {
-  email: (text) => toGoogleEmail(text) ?? text,
+  email: readMailbox,
   phone: (text) => toPlainDigits(text).replaceAll(/\D/g, '').replace(/^00/, ''),
   name: (text) => text,
 };
