@@ -171,7 +171,8 @@ function isAboutConsent(text: string) {
 }
 
 export function mentionsAgreement(text: string) {
-  return agreements.test(text) || (promotions.test(text) && acceptances.test(text));
+  const isDecision = acceptances.test(text) || leaveAlone.test(text);
+  return agreements.test(text) || (promotions.test(text) && isDecision);
 }
 
 function saysNot(text: string) {
@@ -181,8 +182,10 @@ function saysNot(text: string) {
 }
 
 function spellsOutBoth(text: string) {
-  const canAgree = [bothAnswers, acceptances].some((words) => words.test(text));
-  return canAgree && text.search(endings) > 0;
+  return [bothAnswers, acceptances].some((words) => {
+    const at = text.search(words);
+    return at !== -1 && endings.test(text.slice(at));
+  });
 }
 
 function saysBoth(text: string) {

@@ -177,6 +177,9 @@ test.each([
   ...['No ads', 'بدون إعلانات', 'Not interested in ads', 'غير مهتم بالإعلانات', 'No emails'],
   ...['Do not contact', 'عدم التواصل', 'لا تتواصل', 'Do not call', 'لا تتصل', 'عدم الاتصال'],
   ...['Do not disturb', 'عدم الإزعاج', 'Do not send ads', 'لا ترسل إعلانات', 'Pending consent'],
+  ...['Consent withdrawn (yes/no)', 'Consent revoked (true/false)', 'Email opted out (yes/no)'],
+  ...['Marketing opt-out (yes/no)', 'Has opted out of receiving ads', 'هل ألغى الاشتراك أم لا'],
+  ...['تم إلغاء الاشتراك (نعم/لا)', 'تم سحب الموافقة (نعم/لا)'],
 ])('a yes under %s takes the date away, and a no keeps it', (header) => {
   expect(['Yes', 'TRUE', 'نعم', 'UNSUBSCRIBED'].filter((value) => !under(header)(value))).toEqual(
     [],
@@ -239,6 +242,7 @@ test.each([
     'No marketing',
   ],
   ...['Do not email', 'Do not call', `${' '.repeat(40)}Unsubscribed`],
+  ...['Refused ads', 'Declined ads', 'رفض الإعلانات', 'Rejected marketing'],
 ])('one cell with %s is enough to read a column under any name', (left) => {
   for (const header of ['Status', 'Lifecycle', 'الحالة', 'Consent source', '']) {
     expect(readRefusalKinds(header, ['', 'Lead', ` ${left} `])).toEqual(['given']);
