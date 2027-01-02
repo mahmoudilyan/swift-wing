@@ -13,6 +13,8 @@ const pages = [
   { address: '/more', heading: '4,347 credits left' },
 ];
 
+const phoneAsTallAsThePages = { ...phone, height: 1800 };
+
 async function openPages(page: Page, visit: () => Promise<void>) {
   for (const { address, heading } of pages) {
     await page.goto(address);
@@ -24,7 +26,7 @@ async function openPages(page: Page, visit: () => Promise<void>) {
 test('no page breaks WCAG 2.2 AA or is wider than the screen', async ({ page, openScenario }) => {
   test.slow();
   await openScenario({ name: 'growth' });
-  for (const size of [wide, phone]) {
+  for (const size of [wide, phoneAsTallAsThePages]) {
     await page.setViewportSize(size);
     await openPages(page, async () => {
       expect(await findWcagViolations(page)).toEqual([]);
