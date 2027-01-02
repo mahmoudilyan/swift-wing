@@ -1,6 +1,6 @@
 import { readCell, saysNo } from './agreement-answer.ts';
 import { hasStarted, isEmptyDate, readDateReadings } from './agreement-date.ts';
-import { listWords, readHeaderKinds } from './agreement-words.ts';
+import { listWords, mentionsAgreement, readHeaderKinds } from './agreement-words.ts';
 import type { RefusalKind } from './agreement-words.ts';
 import { foldText } from './lead-values.ts';
 
@@ -24,7 +24,7 @@ const withoutEnd = new Set(
 );
 const left = new Set(
   listWords(
-    'unsubscribe unsubscribed opt_out opted_out optout optedout withdrew withdrawn revoked declined refused rejected objected suppressed blacklisted blocklisted dnc consent_withdrawn consent_revoked consent_refused consent_declined no_consent never_subscribed not_subscribed never_opted_in not_opted_in never_consented not_consented not_agreed did_not_agree no_ads no_marketing do_not_contact do_not_email do_not_mail do_not_call الغى_الاشتراك الغت_الاشتراك الغاء_الاشتراك تم_الغاء_الاشتراك ملغي_الاشتراك انسحب انسحبت سحب_الموافقة سحبت_الموافقة غير_مشترك غير_مشتركة غير_موافق غير_موافقة لا_يوافق لا_توافق لم_يوافق لم_توافق رفض رفضت رافض مرفوض عدم_التواصل عدم_الاتصال عدم_الازعاج',
+    'declined denied refused rejected objected excluded suppressed blacklisted blocklisted dnc no_ads no_marketing do_not_contact do_not_email do_not_mail do_not_call do_not_send_ads لا_ترسل_اعلانات لا_ترسلوا_اعلانات رفض رفضت رافض رافضة مرفوض مرفوضة مستبعد مستبعدة ملغي ملغى ملغية ملغاة عدم_التواصل عدم_الاتصال عدم_الازعاج',
   ),
 );
 const longestLeft = 40;
@@ -48,7 +48,11 @@ function takesDate(kinds: readonly RefusalKind[], value: string, agreed: Agreed)
 }
 
 function saysLeft(value: string) {
-  return value.length <= longestLeft && left.has(foldText(readCell(value)));
+  if (value.trim().length > longestLeft) {
+    return false;
+  }
+  const text = foldText(readCell(value));
+  return left.has(text) || (mentionsAgreement(text) && saysNo(value));
 }
 
 export function readRefusalKinds(header: string, values: readonly string[]) {

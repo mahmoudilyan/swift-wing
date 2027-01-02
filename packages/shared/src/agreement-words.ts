@@ -15,8 +15,10 @@ const adsNames = 'ads advert* *اعلان*';
 const platformNames = 'facebook instagram meta linkedin linked_in google tiktok snapchat';
 const newsletterNames = 'newsletter* *نشرة*';
 const channelNames = `${newsletterNames} sms text texts whatsapp whats_app calls phone push notification* email* mail mails mailing* message* messaging *واتس* *مكالم* *اتصال* *بريد* *ايميل* *رسايل* *رسالة* *مراسل*`;
-const promotionNames = 'marketing promo* offers *تسويق* *عروض*';
+const promotionNames =
+  'marketing promo* offers remarketing retargeting custom_audience* *تسويق* *عروض* *استهداف*';
 const reasonNames = [adsNames, channelNames, promotionNames, 'contact* *تواصل*'];
+const permissionNames = 'permission* اذن الاذن باذن بالاذن';
 const consentNames = 'consent* opt_in* opted_in* optin* optedin* *وافق*';
 
 const ads = matchWords(adsNames);
@@ -25,12 +27,17 @@ const channels = matchWords(channelNames);
 const reasons = matchWords(...reasonNames);
 const topics = matchWords(...reasonNames, platformNames, 'call ad');
 const promotions = matchWords(adsNames, promotionNames, newsletterNames);
+const onlyPromotion = matchWords(
+  ...reasonNames,
+  'social media network networks custom audience audiences on for get gets active وسايل منصات شبكات مواقع الاجتماعي الاجتماعية سوشيال السوشيال ميديا على في اعادة يستخدم للاستخدام',
+);
 const consents = matchWords(consentNames);
-const agreementNames = `${consentNames} permission* opt opts opted opting optout* optedout* subscri* unsub* agree* disagree* withdr* revo[ck]* *اشتراك* *مشترك* *انسح* *سحب*`;
+const permissions = matchWords(permissionNames);
+const agreementNames = `${consentNames} ${permissionNames} opt opts opted opting optout* optedout* subscri* unsub* agree* disagree* withdr* revo[ck]* *اشتراك* *مشترك* *انسح* *سحب*`;
 const agreements = matchWords(agreementNames);
 const agreementsOrAds = matchWords(agreementNames, adsNames);
 const acceptanceNames =
-  'accept* allow* approv* permit* ok okay want* wish* interested receive receives receiving send can contactable signup* sign_up* signed_up preference* *قبول* *يقبل* *سماح* *سمح* *مسموح* *رغب* *راغب* *يريد* *تريد* *مهتم* *استقبال* *يستقبل* *استلام* *يستلم* *تلقي*';
+  'accept* allow* approv* permit* ok okay want* wish* interested receive receives receiving send can contactable signup* sign_up* signed_up preference* enabled use_for *قبول* *يقبل* *سماح* *سمح* *مسموح* *رغب* *راغب* *يريد* *تريد* *اريد* اقبل استقبل استلم *تلقى* *مهتم* *استقبال* *يستقبل* *استلام* *يستلم* *تلقي* *مصرح* *تصريح* *تفعيل* *مفعل*';
 const acceptances = matchWords(acceptanceNames);
 const states = matchWords('status *حالة*');
 const keptOut = new Set(
@@ -55,16 +62,18 @@ const nots = matchWords(notWords);
 const negated = matchWords(negations);
 const endings = matchWords(...endingNames);
 const anyEndings = matchWords(...endingNames, expiryNames);
-const startsWithNo = new RegExp(`^no(?: more| any)?${topics.source}`, 'u');
+const startsWithNoOrFor = new RegExp(`^(?:no(?: more| any)?|for)${topics.source}`, 'u');
 const leaveAlone = matchWords(
   refusedNames,
   'do_not dont don_t dnc exclude excluded no_ads no_marketing لا_تتصل لا_ترسل لا_تزعج عدم_الازعاج *مستبعد*',
 );
 const bothAnswers = matchWords(
-  'yes_no no_yes yes_or_no no_or_yes y_n n_y or_not نعم_لا لا_نعم نعم_او_لا نعم_ام_لا لا_او_نعم او_لا ام_لا',
+  'yes_no no_yes yes_or_no no_or_yes y_n n_y true_false false_true 1_0 0_1 or_not نعم_لا لا_نعم نعم_او_لا نعم_ام_لا لا_او_نعم او_لا ام_لا',
 );
 const yeses = matchWords('yes نعم');
-const accepted = matchWords('yes نعم accept* agreed given granted');
+const accepted = matchWords(
+  'yes accept* agree agrees agreed approved active enabled valid given granted on_off off_on any_time anytime نعم موافق اوافق مشترك اي_وقت',
+);
 const acceptedOrAds = matchWords(agreementNames, acceptanceNames, adsNames);
 const optsIn = matchWords('opt_in* opted_in* optin* optedin* subscribe subscribed');
 const optsOut = matchWords('opt_out* opted_out* optout* optedout* in_out in_or_out unsub*');
@@ -115,7 +124,7 @@ export function namesConsent(header: string, holdsDates = false) {
   if (/(?:^| )agreed(?: |$)/.test(text)) {
     return hasReason || hasOnly(text, plainAgreed);
   }
-  return /(?:^| )permission/.test(text) && (holdsDates || hasReason || dates.test(text));
+  return permissions.test(text) && (holdsDates || hasReason || dates.test(text));
 }
 
 function startsWithNot(text: string, words: RegExp) {
@@ -148,7 +157,7 @@ function isKeptOut(text: string) {
 }
 
 function namesOnlyPromotion(text: string) {
-  return promotions.test(text) && text.split(' ').every((word) => reasons.test(word));
+  return promotions.test(text) && text.split(' ').every((word) => onlyPromotion.test(word));
 }
 
 function isAboutConsent(text: string) {
@@ -157,14 +166,23 @@ function isAboutConsent(text: string) {
     namesOnlyPromotion(text) ||
     (reasons.test(text) && states.test(text)) ||
     (topics.test(text) &&
-      [acceptances, anyEndings, negated, startsWithNo].some((words) => words.test(text)))
+      [acceptances, anyEndings, negated, startsWithNoOrFor].some((words) => words.test(text)))
   );
+}
+
+export function mentionsAgreement(text: string) {
+  return agreements.test(text) || (promotions.test(text) && acceptances.test(text));
 }
 
 function saysNot(text: string) {
   const words = acceptedOrAds.test(text) ? acceptedOrAds : topics;
   const isPlain = leaveAlone.test(text) || startsWithNot(text, words);
   return isPlain && !yeses.test(text);
+}
+
+function spellsOutBoth(text: string) {
+  const canAgree = [bothAnswers, acceptances].some((words) => words.test(text));
+  return canAgree && text.search(endings) > 0;
 }
 
 function saysBoth(text: string) {
@@ -185,10 +203,13 @@ function readKinds(text: string): readonly RefusalKind[] {
 }
 
 export function readHeaderKinds(header: string): readonly RefusalKind[] {
-  const text = fold(header)
-    .replaceAll(/(?:^| )[01٠١](?= |$)/g, '')
-    .trim()
-    .replace(bothAnswers, '')
-    .trim();
-  return isKeptOut(text) || !isAboutConsent(text) ? [] : readKinds(text);
+  const whole = fold(header);
+  const words = whole.replaceAll(/(?:^| )[01٠١](?= |$)/g, '').trim();
+  const text = words.replace(bothAnswers, '').trim();
+  if (isKeptOut(text) || !isAboutConsent(text)) {
+    return [];
+  }
+  const kinds = readKinds(text);
+  const isBoth = [whole, words].some(spellsOutBoth);
+  return isBoth && kinds[0] === 'ended' ? ['given', 'ended'] : kinds;
 }

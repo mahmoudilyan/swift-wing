@@ -271,6 +271,27 @@ test('a clear no in a cell makes a column count under any name, for the check an
   );
 });
 
+test.each([
+  ['إذن بالإعلانات', 'لا'],
+  ['الإذن', 'لا'],
+  ['الحالة', 'لا أوافق'],
+  ['Status', 'Withdrew consent'],
+  ['Consent (yes/no/pending)', 'No'],
+  ['I agree to receive ads, I can unsubscribe at any time', 'No'],
+  ['Social media ads', 'No'],
+])('the check shows the column %j with %j, and the import gives no date', async (header, no) => {
+  const workspace = await openWorkspace();
+  const lines = [`Name,Company,Consent date,"${header}"`, `Ada,Acme,2026-04-03,${no}`];
+  const form = createImportForm(lines.join('\n'));
+
+  const check = await workspace.read(importCheckSchema, 'POST', '/imports/check', form);
+
+  expect(check.columns[3]).toMatchObject({ refusalCount: 1 });
+  expect(
+    await importFile(workspace, lines, { columns: [name, company, date(2)], agreement: { how } }),
+  ).toMatchObject({ datedCount: 0, refusedCount: 1 });
+});
+
 test('takes only columns about consent for unticked ones', async () => {
   const workspace = await openWorkspace();
   const lines = [

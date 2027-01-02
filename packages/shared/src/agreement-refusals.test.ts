@@ -111,7 +111,18 @@ test.each([
     'Do not contact (unsubscribed)',
   ],
   ...['Consent or no consent', 'Agreed/Not agreed', 'موافق / غير موافق', 'Accepted/declined ads'],
-  ...['No: not agreed, yes: agreed', 'Ads, not emails'],
+  ...['No: not agreed, yes: agreed', 'Ads, not emails', 'Agree / Disagree', 'موافق / رافض'],
+  ...['Consent (yes/no/pending)', 'Consent: yes, no, pending', 'Ads consent yes/no/unconfirmed'],
+  ...['Consent (yes / no / withdrawn)', 'Consent (yes/withdrawn/no)', 'Consent (1/0/pending)'],
+  ...['Consent (true/false/pending)', 'الموافقة (نعم/لا/ملغي)', 'الموافقة (نعم / لا / رفض)'],
+  ...[
+    'I agree to receive ads, I can unsubscribe at any time',
+    'Ads on/off',
+    'Ads approved/blocked',
+  ],
+  ...['I consent to ads. Withdraw at any time.', 'I want offers and may unsubscribe later'],
+  ...['أوافق على استلام الإعلانات ويمكنني إلغاء الاشتراك في أي وقت', 'Ads active/inactive'],
+  ...['أريد العروض ويمكنني إلغاء الاشتراك', 'مشترك / ملغي', 'Ads enabled/disabled'],
 ])('neither yes nor no is clear under %s, which says both', (header) => {
   expect(['Yes', 'No', 'true', '0', day, 'Opted out'].map(under(header))).toEqual(
     Array.from({ length: 6 }, () => true),
@@ -123,7 +134,15 @@ test.each([
   ...['Name', 'Company', 'Notes', 'Runs Meta ads', 'Ad group', 'Ads budget', 'Created at'],
   ...['Phone', 'Phone No', 'Phone No (WhatsApp)', 'Contact no.', 'Email', 'Expiry date', 'Contact'],
   ...['Unsubscribe link', 'Consent URL', 'optin_ip', 'Consent ID', 'Consent version'],
-  ...['Consent source', 'Opt-in method', 'Subscriber name'],
+  ...[
+    'Consent source',
+    'Opt-in method',
+    'Subscriber name',
+    'Meta ads',
+    'Runs ads',
+    'Active Meta ads',
+  ],
+  ...['Budget for ads', 'Email for invoices', 'Phone for delivery', 'Social media', 'إذاعة'],
 ])('a column named %s is not read', (header) => {
   expect(readRefusalKinds(header, ['No', 'Yes', ''])).toEqual([]);
   expect(isRefused({ [header]: 'No' })).toBe(false);
@@ -148,6 +167,8 @@ test.each([
 });
 
 test.each([
+  ...['Opted out (true/false)', 'Consent withdrawn for ads', 'Opt out of receiving ads'],
+  ...['إلغاء استقبال الرسائل', 'غير مصرح بالإعلانات', 'لا إذن بالإعلانات'],
   ...['Opted out (yes/no)', 'Unsubscribed Y/N', 'إلغاء الاشتراك (نعم/لا)', 'Withdrew or not'],
   ...['Exclude from ads', 'Exclude from marketing', 'Excluded', 'Suppressed', 'Blacklisted'],
   ...['Email Suppressions', 'emailBlacklisted', 'Declined', 'Refused', 'Rejected', 'Objected on'],
@@ -168,6 +189,31 @@ test.each([
   ...['يريد الإعلانات', 'Receives marketing emails', 'استقبال الإعلانات', 'استلام الرسائل'],
   ...['Interested in ads', 'Newsletter signup', 'Can contact', 'Contactable', 'optedin'],
   ...['Ads', 'Marketing', 'Newsletter', 'E-mail marketing', 'النشرة البريدية', 'الإعلانات'],
+  ...[
+    'إذن بالإعلانات',
+    'الإذن',
+    'إذن التسويق',
+    'مصرح بالإعلانات',
+    'تصريح الإعلانات',
+    'بإذن العميل',
+  ],
+  ...[
+    'Social media ads',
+    'For ads',
+    'For Meta ads',
+    'Ads enabled',
+    'Marketing enabled',
+    'Retargeting',
+  ],
+  ...[
+    'Email enabled',
+    'Use for ads',
+    'Ads on social networks',
+    'Remarketing allowed',
+    'Use for Meta',
+  ],
+  ...['Custom audiences allowed', 'Custom audience', 'Gets newsletter', 'Get offers', 'Ads active'],
+  ...['إعلانات وسائل التواصل الاجتماعي', 'إعادة الاستهداف', 'يستخدم للإعلانات', 'تفعيل الإعلانات'],
   ...['Email status', 'Ads status', 'Marketing status', 'Email Marketing Status', 'حالة البريد'],
 ])('a no under %s takes the date away, and a yes keeps it', (header) => {
   expect(['No', 'لا', 'Unsubscribed', '0'].filter((value) => !under(header)(value))).toEqual([]);
@@ -178,7 +224,21 @@ test.each([
   ...['Unsubscribed', 'UNSUBSCRIBED', 'Opted out', 'opted_out', 'optedout', 'Withdrawn'],
   ...['Consent withdrawn', 'Never subscribed', 'NEVER_SUBSCRIBED', 'Not subscribed', 'Suppressed'],
   ...['Do not contact', 'DNC', 'No consent', 'Refused', 'ألغى الاشتراك', 'انسحب', 'انسحبت'],
-  ...['غير مشترك', 'غير موافق', 'رفض', 'عدم التواصل'],
+  ...['غير مشترك', 'غير موافق', 'رفض', 'عدم التواصل', 'لا أوافق', 'لم أوافق', 'ملغي', 'رافضة'],
+  ...['مرفوضة', 'لا يريد إعلانات', 'لا ترسل إعلانات', 'لا إذن', 'الغى الاشتراك', 'سحب الموافقة'],
+  ...['Withdrew consent', 'Disagreed', 'Opted out of ads', 'No longer subscribed', 'Excluded'],
+  ...['Unsubscribed from emails', 'Does not agree', 'Did not consent', 'Revoked consent', 'No ads'],
+  ...['Do not send ads', 'Not interested in ads', 'Permission denied', 'Unsubscribed from Netflix'],
+  ...[
+    'Never opted in',
+    'Not agreed',
+    'Declined',
+    'Rejected',
+    'Objected',
+    'Blacklisted',
+    'No marketing',
+  ],
+  ...['Do not email', 'Do not call', `${' '.repeat(40)}Unsubscribed`],
 ])('one cell with %s is enough to read a column under any name', (left) => {
   for (const header of ['Status', 'Lifecycle', 'الحالة', 'Consent source', '']) {
     expect(readRefusalKinds(header, ['', 'Lead', ` ${left} `])).toEqual(['given']);
@@ -187,7 +247,10 @@ test.each([
 });
 
 test('a cell that only mentions a withdrawal does not make a column about consent', () => {
-  const cells = ['Unsubscribed from Netflix last year', 'Subscribed', 'No', 'Active', 'Cancelled'];
+  const cells = [
+    ...['Told us that she unsubscribed from Netflix last year', 'Subscribed', 'No', 'Active'],
+    ...['Cancelled', 'Not contacted', 'No email', 'Not running ads', 'Uses no newsletter tool'],
+  ];
 
   expect(readRefusalKinds('Notes', cells)).toEqual([]);
   expect(readRefusalKinds('Opted out', ['Unsubscribed'])).toEqual(['ended']);

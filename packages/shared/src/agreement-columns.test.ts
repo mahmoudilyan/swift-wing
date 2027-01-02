@@ -43,6 +43,7 @@ test.each([
   ['Date agreed'],
   ['Agreed to emails on'],
   ['Permission since'],
+  ['تاريخ الإذن'],
   ['consentTimestamp'],
   ['Ad consent date'],
   ['Consent date, not for ads'],
