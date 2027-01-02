@@ -74,7 +74,7 @@ export function readDateReadings(value: string): DateReadings {
   };
 }
 
-function hasStarted(day: string, now: Date) {
+export function hasStarted(day: string, now: Date) {
   return day <= new Date(now.getTime() + firstTimeZoneMs).toISOString().slice(0, 10);
 }
 

@@ -14,6 +14,7 @@ test.each([
 test.each([
   ...['', ' ', '-', 'n/a', 'none'],
   ...['\u200F', '\u200B', ' \u200B\uFEFF ', '\u200F-\u200F', '✓'],
+  ...['Withdrawn', 'Opted out', 'Not given', 'declined', 'مرفوض'],
   ...['no', 'No.', 'FALSE', '0', 'N', 'yes', 'True', '1', 'y', 'لا', 'نعم', '\u200Fلا\u200F'],
 ])('takes %j for no answer', (value) => {
   expect(readAgreementAnswer(value)).toBeNull();

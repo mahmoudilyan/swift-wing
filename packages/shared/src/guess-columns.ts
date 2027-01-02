@@ -1,5 +1,5 @@
-import { mentionsAds } from './agreement-columns.ts';
 import { readDateReadings } from './agreement-date.ts';
+import { mentionsAds } from './agreement-words.ts';
 import { leadFields, readLeadField } from './lead-fields.ts';
 import type { ColumnField, LeadField } from './lead-fields.ts';
 import { foldText, isBlank, readDomain, readEmail, readLinkedinSlug } from './lead-values.ts';
@@ -129,13 +129,18 @@ function findExistingColumn(header: string, columns: readonly ExistingColumn[]) 
 }
 
 function guessFromValues(header: string, values: readonly string[]) {
-  const filled = values.filter((value) => !isBlank(value));
-  const reader = valueReaders.find(
-    ({ fits, matches }) =>
-      (fits === undefined || fits(header)) &&
+  const isFilled = (value: string) => !isBlank(value);
+  const firstRows = values.slice(0, sampleSize).filter(isFilled);
+  const reader = valueReaders.find(({ fits, matches }) => {
+    if (fits?.(header) === false) {
+      return false;
+    }
+    const filled = fits === undefined ? firstRows : values.filter(isFilled).slice(0, sampleSize);
+    return (
       filled.length >= smallestSample &&
-      filled.filter(matches).length >= filled.length * neededShare,
-  );
+      filled.filter(matches).length >= filled.length * neededShare
+    );
+  });
   return reader === undefined ? undefined : ({ kind: 'field', field: reader.field } as const);
 }
 
@@ -149,9 +154,7 @@ export function guessColumns({ headers, rows, existingColumns = [] }: ImportedFi
   const valuesAt = (index: number) => rows.map((row) => row[index] ?? '');
   claims.claimEach((index) => targetsByHeader.get(foldText(headers[index] ?? '')));
   claims.claimEach((index) => findExistingColumn(headers[index] ?? '', existingColumns));
-  claims.claimEach((index) =>
-    guessFromValues(headers[index] ?? '', valuesAt(index).slice(0, sampleSize)),
-  );
+  claims.claimEach((index) => guessFromValues(headers[index] ?? '', valuesAt(index)));
   claims.claimEach((index) =>
     [headers[index] ?? '', ...valuesAt(index)].every(isBlank) ? null : undefined,
   );

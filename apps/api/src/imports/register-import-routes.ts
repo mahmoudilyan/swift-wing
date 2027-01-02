@@ -25,12 +25,7 @@ import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
 import { describeRefusal, readListId, requireList } from '../lists/refusals.ts';
 import type { ListRouteOptions } from '../lists/register-list-routes.ts';
-import {
-  chooseAgreement,
-  cutValues,
-  describeColumns,
-  listCompleteRows,
-} from './choose-agreement.ts';
+import { chooseAgreement, describeColumns, listCompleteRows } from './choose-agreement.ts';
 import { prepareRows } from './prepare-rows.ts';
 import { readFile, readForm, readLeadImportForm, readPreviewForm } from './read-import-form.ts';
 
@@ -113,10 +108,12 @@ export function registerImportRoutes(
     );
     return {
       rowCount: rows.length,
-      columns: described.map(({ header, holdsAnswers, holdsDates, index, unclearDate }) => ({
-        ...{ index, header, holdsAnswers, holdsDates, unclearDate },
-        example: (rows[0]?.values[index] ?? '').slice(0, longestExample),
-        target: targets[index] ?? null,
+      columns: described.map((column) => ({
+        ...{ index: column.index, header: column.header, unclearDate: column.unclearDate },
+        ...{ holdsAnswers: column.holdsAnswers, holdsDates: column.holdsDates },
+        holdsRefusals: column.holdsRefusals,
+        example: (rows[0]?.values[column.index] ?? '').slice(0, longestExample),
+        target: targets[column.index] ?? null,
       })),
     };
   });
@@ -152,7 +149,7 @@ export function registerImportRoutes(
       requestId,
       destination,
       fileName: file.name,
-      fileColumns: cutValues(content.columns, answers.leftOut),
+      fileColumns: content.columns.filter((_, index) => !answers.leftOut.includes(index)),
       ...prepareRows(content, chosen, answers),
     });
     if (result.status !== 'imported') {

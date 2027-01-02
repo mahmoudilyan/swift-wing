@@ -10,6 +10,8 @@ const result: ImportResult = {
   rejectedCount: 4,
   datedCount: 0,
   unreadDateCount: 0,
+  unansweredCount: 0,
+  refusedCount: 0,
   updatedCount: 0,
   canDownload: true,
   rejections: Array.from({ length: 4 }, (_row, index) => ({
@@ -80,4 +82,33 @@ test.each([
   const counts = { datedCount, unreadDateCount, updatedCount };
 
   expect(describeResult({ ...result, ...counts }).agreement).toBe(words);
+});
+
+test.each([
+  [[1, 0], '1 lead got no date, because the file does not say how they agreed.'],
+  [[2, 0], '2 leads got no date, because the file does not say how they agreed.'],
+  [[0, 1], '1 lead got no date, because they said no or withdrew.'],
+  [
+    [1204, 2],
+    '1,204 leads got no date, because the file does not say how they agreed. 2 leads got no date, because they said no or withdrew.',
+  ],
+])('says why a date was not used: %j', ([unansweredCount = 0, refusedCount = 0], words) => {
+  expect(describeResult({ ...result, unansweredCount, refusedCount }).agreement).toBe(words);
+});
+
+test('an import that only brings dates says so, and leaves nobody out', () => {
+  const dates = { ...result, importedCount: 0, rejectedCount: 0, rejections: [], updatedCount: 2 };
+
+  expect(describeResult(dates)).toEqual({
+    title: '2 people got their date',
+    note: 'Every row in partner-referrals.csv was used.',
+    agreement: '2 people were already in the list and got their date.',
+    rest: undefined,
+    download: undefined,
+  });
+  expect(describeResult({ ...dates, updatedCount: 1 }).title).toBe('1 person got their date');
+  expect(describeResult({ ...dates, rejectedCount: 1, importedCount: 3 })).toMatchObject({
+    title: '3 leads imported',
+    note: '1 of the 6 rows in partner-referrals.csv was left out.',
+  });
 });

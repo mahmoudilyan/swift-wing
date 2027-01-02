@@ -219,8 +219,26 @@ test('suggests the agreement for a column that mentions ads and holds dates', ()
   expect(column('OK with ads since', ...days.slice(1))).toMatchObject({ kind: 'new' });
   expect(column('OK with ads since', ...days, 'yes')).toMatchObject({ kind: 'new' });
   expect(column('No ads since', ...days)).toMatchObject({ kind: 'new' });
+  expect(column('OK with ads since', ...Array.from({ length: 60 }, () => ''), ...days)).toEqual(
+    agreement,
+  );
   expect(column('Created at', ...days)).toMatchObject({ kind: 'new' });
   expect(column('Runs Meta ads', 'Yes', 'No', 'Yes')).toMatchObject({ kind: 'new' });
   expect(column('Ad group', 'Brand', 'Shoes', 'Sale')).toMatchObject({ kind: 'new' });
   expect(column('Ad spend', '1200', '900', '15')).toMatchObject({ kind: 'new' });
+});
+
+test.each([
+  ...['Ads consent withdrawn on', 'Ads consent revoked date', 'Ads consent expired on'],
+  ...['Ads opt-in cancelled on', 'Consent to ads declined on', 'Declined ads on'],
+  ...['Ads unsubscribe date', "Didn't agree to ads (date)", 'Agreement to ads ended on'],
+  ...['تاريخ سحب الموافقة على الإعلانات', 'تاريخ عدم الموافقة على الإعلانات'],
+  ...['تاريخ رفض الإعلانات', 'Agreed to ads (newsletter only) on'],
+  ...['Email advertising consent date', 'Consent to advertising emails (date)'],
+  ...['SMS advertising consent date', 'Newsletter & advertising opt-in time'],
+  ...['تاريخ الموافقة على الرسائل الإعلانية', 'تاريخ الموافقة على استقبال الإعلانات عبر البريد'],
+])('does not suggest the agreement for %s', (header) => {
+  const days = [['2026-04-03'], ['2026-04-04'], ['2026-04-05']];
+
+  expect(guess([header], days)).toMatchObject([{ kind: 'new' }]);
 });

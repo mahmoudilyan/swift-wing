@@ -6,10 +6,11 @@ export type ImportRow = {
   cells: readonly string[];
   summary: string;
   original: readonly string[];
-  isDateUnread?: boolean;
+  dateProblem?: 'refused' | 'unanswered' | 'unread' | undefined;
 };
 
-export type ImportRejection = Omit<ImportRow, 'cells' | 'isDateUnread'> & { reason: string };
+export type ImportRejection = Omit<ImportRow, 'cells' | 'dateProblem'> & { reason: string };
+export type PersonLines = { row: ImportRow; keys: readonly LeadKey[]; lines: ImportRow[] };
 
 function readRowKeys({ cells }: ImportRow, fields: readonly (LeadField | null)[]) {
   return leadKeys(
@@ -37,23 +38,25 @@ export function chooseImportRows<Lead extends { keys: readonly LeadKey[] }>(
   for (const lead of knownLeads) {
     inList.add(lead, lead.keys);
   }
-  const inFile = createLeadKeyIndex<number>();
-  const accepted: ImportRow[] = [];
-  const known: { row: ImportRow; lead: Lead }[] = [];
-  const repeated: ImportRejection[] = [];
+  const inFile = createLeadKeyIndex<PersonLines>();
+  const accepted: PersonLines[] = [];
+  const known = new Map<Lead, ImportRow[]>();
 
   for (const row of rows) {
     const keys = readRowKeys(row, fields);
-    const sameLine = inFile.find(keys);
-    const lead = sameLine === undefined ? inList.find(keys) : undefined;
-    if (sameLine !== undefined) {
-      repeated.push(rejectRow(row, `Same person as line ${String(sameLine)}`));
+    const samePerson = inFile.find(keys);
+    const lead = samePerson === undefined ? inList.find(keys) : undefined;
+    if (samePerson !== undefined) {
+      samePerson.lines.push(row);
     } else if (lead === undefined) {
-      inFile.add(row.lineNumber, keys);
-      accepted.push(row);
+      const person = { row, keys, lines: [row] };
+      inFile.add(person, keys);
+      accepted.push(person);
     } else {
-      known.push({ row, lead });
+      const lines = known.get(lead) ?? [];
+      lines.push(row);
+      known.set(lead, lines);
     }
   }
-  return { accepted, known, repeated };
+  return { accepted, known: [...known].map(([lead, lines]) => ({ lead, lines })) };
 }

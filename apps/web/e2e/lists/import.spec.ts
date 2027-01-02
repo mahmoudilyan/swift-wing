@@ -314,6 +314,12 @@ test('asks what people agreed to, how to read a date and how they agreed', async
 
   const order = dialog.getByRole('radiogroup', { name: 'How should we read 03/04/2026?' });
   await expect(order.getByRole('radio')).toHaveCount(2);
+  await expect(dialog.getByRole('status')).toHaveText(
+    'We use Consent date as the day when they agreed.',
+  );
+  await expect(way).toHaveAccessibleDescription(
+    'For example: Tick box in our plugin, with a link to it',
+  );
   await start.click();
   await expect(order.getByRole('radio', { name: '3 April' })).toBeFocused();
   await expect(way).toHaveAccessibleDescription('Say how they agreed.');
@@ -347,9 +353,10 @@ test('asks what people agreed to, how to read a date and how they agreed', async
   await expect(
     dialog.getByText('1 person was already in the list and got their date.'),
   ).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '1 person got their date' })).toBeVisible();
+  await expect(dialog.getByText('1 of the 2 rows in later.csv was left out.')).toBeVisible();
   await expect(findRows(page, leftOut)).toHaveText([
     'LineRowWhy it was left out',
-    '2Ada, AcmeAlready in this list, date added',
     '3Bob, BirchAlready in this list',
   ]);
 });
@@ -376,4 +383,53 @@ test('leaves the agreement out when people agreed only to emails, and says so fi
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByText('3 leads')).toBeVisible();
   await expect(page.getByText('Consent date')).toHaveCount(0);
+});
+
+test('asks which column has the day, and gives no date to people who said no or withdrew', async ({
+  page,
+}) => {
+  const lines = [
+    'Name,Company,Consent withdrawn on,Consent date,Opt-in date,Ads consent',
+    'Ada,Acme,2026-09-01,2026-04-03,2026-04-04,Yes',
+    'Bob,Birch,,2026-04-03,2026-04-04,No',
+    'Cleo,Cedar,,2026-04-03,2026-04-04,Yes',
+    '',
+  ];
+  await chooseFile(page, csvFile('history.csv', lines.join('\n')));
+  const dialog = findDialog(page);
+  const start = dialog.getByRole('button', { name: 'Import 3 rows' });
+  await dialog.getByRole('radio', { name: 'Ads on social networks' }).check();
+  const day = dialog.getByRole('radiogroup', {
+    name: 'Which column says when they agreed to ads?',
+  });
+  await expect(day.getByRole('radio')).toHaveCount(3);
+
+  await start.click();
+  await expect(day.getByRole('radio', { name: 'Consent date' })).toBeFocused();
+  await expect(day).toHaveAccessibleDescription('Choose a column.');
+  await expectAccessible(page);
+  await page.keyboard.press('ArrowDown');
+  await expect(day.getByRole('radio', { name: 'Opt-in date' })).toBeChecked();
+  expect((await readChoices(page)).slice(2)).toEqual([
+    'New column, Consent withdrawn on',
+    'New column, Consent date',
+    'Agreed to ads on',
+    'New column, Ads consent',
+  ]);
+  await expect(
+    dialog.getByText(
+      'We also read Consent withdrawn on and Ads consent. People who said no or withdrew there get no date.',
+    ),
+  ).toBeVisible();
+  await dialog.getByRole('textbox', { name: wayQuestion }).fill('Tick box in our plugin');
+  await expectAccessible(page);
+
+  await start.click();
+  await expect(page.getByRole('dialog', { name: '3 leads imported' })).toBeVisible();
+  await expect(
+    dialog.getByText(
+      '1 lead has a date when they agreed. 2 leads got no date, because they said no or withdrew.',
+    ),
+  ).toBeVisible();
+  await expectAccessible(page);
 });

@@ -9,6 +9,7 @@ import {
 } from '../src/index.ts';
 import { createLeadList as createListOfLeads } from '../src/queries/live-lists.ts';
 import { audienceTargets, leads, sheetRows, sheetStats } from '../src/schema/index.ts';
+import type { ImportRow } from '../src/index.ts';
 import { createLinkedAudience } from './audience-fixture.ts';
 import { describeImport, importTestFile, toField, toRows } from './import-file.ts';
 import { createLeadList, createWorkspace, listRowsByField } from './lead-list.ts';
@@ -38,13 +39,13 @@ type OpenList = Awaited<ReturnType<typeof openList>>;
 async function importInto(
   { workspaceId, sheetId }: Pick<OpenList, 'sheetId' | 'workspaceId'>,
   lines: readonly (readonly string[])[],
-  unread: readonly number[] = [],
+  problems: Readonly<Record<number, ImportRow['dateProblem']>> = {},
 ) {
   const { importId } = await importTestFile(database, {
     workspaceId,
     targets,
     destination: { listId: sheetId },
-    rows: toRows(lines).map((row, index) => ({ ...row, isDateUnread: unread.includes(index) })),
+    rows: toRows(lines).map((row, index) => ({ ...row, dateProblem: problems[index] })),
   });
   return findImportResult(database, { workspaceId, importId, shownRejections: 100 });
 }
@@ -73,14 +74,14 @@ test('counts who came in with a date, and the dates that could not be read', asy
       ['Bob', 'Birch', '', ''],
       ['Cleo', 'Cedar', '', how],
       ['Ada', 'Acme', '', how],
-    ]).map((row, index) => ({ ...row, isDateUnread: index >= 2 })),
+    ]).map((row, index) => (index >= 2 ? { ...row, dateProblem: 'unread' as const } : row)),
   });
 
   expect(
     await findImportResult(database, { workspaceId, importId, shownRejections: 10 }),
   ).toMatchObject({
     ...{ importedCount: 3, rejectedCount: 1 },
-    ...{ datedCount: 1, unreadDateCount: 1, updatedCount: 0 },
+    ...{ datedCount: 1, unreadDateCount: 2, updatedCount: 0 },
   });
   expect(await listRowsByField(database, listId)).toEqual([
     { ...ada, agreed_to_ads_on: '2026-04-03', ads_agreement: how },
@@ -99,12 +100,9 @@ test('a lead in the list gets a date and its answer, and keeps its other values'
   ]);
 
   expect(result).toMatchObject({
-    ...{ importedCount: 1, rejectedCount: 2 },
+    ...{ importedCount: 1, rejectedCount: 1 },
     ...{ datedCount: 1, unreadDateCount: 0, updatedCount: 1 },
-    rejections: [
-      { lineNumber: 2, reason: 'Already in this list, date added' },
-      { lineNumber: 4, reason: 'Already in this list' },
-    ],
+    rejections: [{ lineNumber: 4, reason: 'Already in this list' }],
   });
   expect(await listRowsByField(database, list.sheetId)).toEqual([
     { name: 'Ada', company: 'ACME GmbH', agreed_to_ads_on: '2026-04-03', ads_agreement: how },
@@ -168,6 +166,91 @@ test('a date that somebody deleted comes back only with a later one', async () =
   ]);
 });
 
+test('a new person gets the latest date of all their lines, as somebody in the list does', async () => {
+  const list = await openList([]);
+  const lines = [
+    ['Ada', 'Acme', '', 'Typed once'],
+    ['Ada', 'Acme', '2026-05-03', how],
+    ['Ada', 'Acme', '2026-04-03', older],
+    ['Bob', 'Birch', '2026-05-04', how],
+    ['Bob', 'Birch', '2026-05-03', older],
+  ];
+
+  const result = await importInto(list, lines);
+
+  expect(result).toMatchObject({
+    ...{ importedCount: 2, datedCount: 2, updatedCount: 0 },
+    rejections: [
+      { lineNumber: 3, reason: 'Same person as line 2, date used' },
+      { lineNumber: 4, reason: 'Same person as line 2' },
+      { lineNumber: 6, reason: 'Same person as line 5' },
+    ],
+  });
+  const stored = [
+    { ...ada, agreed_to_ads_on: '2026-05-03', ads_agreement: how },
+    { ...bob, agreed_to_ads_on: '2026-05-04', ads_agreement: how },
+  ];
+  expect(await listRowsByField(database, list.sheetId)).toEqual(stored);
+  expect(await importInto(list, lines)).toMatchObject({ importedCount: 0, updatedCount: 0 });
+  expect(await listRowsByField(database, list.sheetId)).toEqual(stored);
+});
+
+test('somebody who says no in one line gets no date from another', async () => {
+  const list = await openList([ada]);
+  const lines = (name: string, company: string) => [
+    [name, company, '2026-05-03', how],
+    [name, company, '', 'No'],
+  ];
+
+  const result = await importInto(
+    list,
+    [...lines('Ada', 'Acme'), ...lines('Bob', 'Birch'), ['Cleo', 'Cedar', '', '']],
+    { 1: 'refused', 3: 'refused', 4: 'unanswered' },
+  );
+
+  expect(result).toMatchObject({
+    ...{ importedCount: 2, datedCount: 0, updatedCount: 0, unreadDateCount: 0 },
+    ...{ refusedCount: 2, unansweredCount: 1 },
+  });
+  expect(await listRowsByField(database, list.sheetId)).toEqual([
+    ada,
+    { ...bob, ads_agreement: 'No' },
+    { name: 'Cleo', company: 'Cedar' },
+  ]);
+});
+
+test('a date that somebody deleted stays away after the lead was deleted too', async () => {
+  const list = await openList([ada, ada, bob]);
+  const deletedAt = new Date();
+  const [first = '', second = '', third = ''] = list.rowIds;
+  for (const [rowId, deletedAgreementOn] of [
+    [first, '2026-03-01'],
+    [second, '2026-04-03'],
+    [third, null],
+  ] as const) {
+    await database
+      .update(sheetRows)
+      .set({ deletedAgreementOn, deletedAt })
+      .where(eq(sheetRows.id, rowId));
+  }
+  const send = (day: string) =>
+    importInto(list, [
+      ['Ada', 'Acme', day, how],
+      ['Bob', 'Birch', day, how],
+    ]);
+
+  expect(await send('2026-04-03')).toMatchObject({ importedCount: 2, datedCount: 1 });
+  const bobWithDate = { ...bob, agreed_to_ads_on: '2026-04-03', ads_agreement: how };
+  expect(await listRowsByField(database, list.sheetId)).toEqual([ada, bobWithDate]);
+
+  await database
+    .update(sheetRows)
+    .set({ deletedAgreementOn: null })
+    .where(eq(sheetRows.id, second));
+  expect(await send('2026-04-03')).toMatchObject({ importedCount: 0, updatedCount: 0 });
+  expect(await send('2026-04-04')).toMatchObject({ importedCount: 0, updatedCount: 2 });
+});
+
 test('the latest line of a person counts, and the person once', async () => {
   const list = await openList([ada]);
 
@@ -179,15 +262,11 @@ test('the latest line of a person counts, and the person once', async () => {
       ['Ada', 'Acme', '2026-04-04', older],
       ['Ada', 'Acme', '', older],
     ],
-    [3],
+    { 3: 'unread' },
   );
 
-  expect(result).toMatchObject({ updatedCount: 1, unreadDateCount: 1, rejectedCount: 4 });
-  expect(
-    result?.rejections.flatMap(({ lineNumber, reason }) =>
-      reason === 'Already in this list' ? [] : [lineNumber],
-    ),
-  ).toEqual([3]);
+  expect(result).toMatchObject({ updatedCount: 1, unreadDateCount: 1, rejectedCount: 3 });
+  expect(result?.rejections.map(({ lineNumber }) => lineNumber)).toEqual([2, 4, 5]);
   expect(await listRowsByField(database, list.sheetId)).toEqual([
     { ...ada, agreed_to_ads_on: '2026-05-06', ads_agreement: how },
   ]);
@@ -293,7 +372,7 @@ test('50,000 leads that are in the list get a date within 30 seconds', async () 
   const importId = result.status === 'imported' ? result.importId : '';
   expect(
     await findImportResult(database, { workspaceId, importId, shownRejections: 0 }),
-  ).toMatchObject({ importedCount: 0, rejectedCount: 50_000, updatedCount: 50_000 });
+  ).toMatchObject({ importedCount: 0, rejectedCount: 0, updatedCount: 50_000 });
   const key = (await listColumns(database, listId)).find(
     ({ field }) => field === 'agreed_to_ads_on',
   )?.key;

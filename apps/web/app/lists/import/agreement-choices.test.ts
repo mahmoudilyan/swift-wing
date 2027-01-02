@@ -1,13 +1,16 @@
-import { guessColumns, readAgreementFacts } from '@swift-wing/shared';
+import { guessColumns, holdsRefusals, readAgreementFacts } from '@swift-wing/shared';
 import type { ExistingColumn, ImportCheck } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import {
+  chooseDate,
   chooseHow,
   chooseOrder,
   choosePurpose,
   chooseTarget,
   describeAgreement,
   describeEmailsOnly,
+  describePurpose,
+  describeRefusals,
   describeOrder,
 } from './agreement-choices.ts';
 import { startChoices } from './choose-columns.ts';
@@ -32,11 +35,12 @@ function open(
   const check: ImportCheck = {
     rowCount: rows.length,
     columns: headers.map((header, index) => {
-      const facts = readAgreementFacts(rows.map((row) => row[index] ?? ''));
-      const { holdsAnswers, holdsDates, unclearDate } = facts;
+      const values = rows.map((row) => row[index] ?? '');
+      const { holdsAnswers, holdsDates, unclearDate } = readAgreementFacts(values);
       return {
         ...{ index, header, example: '', target: targets[index] ?? null },
         ...{ holdsAnswers, holdsDates, unclearDate },
+        holdsRefusals: holdsRefusals(header, values, new Date()),
       };
     }),
   };
@@ -54,6 +58,7 @@ test('a file without an agreement asks nothing and sends nothing about it', () =
   expect(read(start)).toEqual({
     ...{ asksPurpose: false, leftOut: [], unclearDate: null, asksHow: false },
     ...{ hasAnswers: false, problems: {}, part: undefined, waiting: [] },
+    ...{ dateAt: null, dates: [], refusals: [] },
   });
 });
 
@@ -165,4 +170,100 @@ test('shows both ways to read a date', () => {
       { value: 'month_first', name: '4 March' },
     ],
   });
+});
+
+test('takes the column about ads, names it, and lets somebody choose another one', () => {
+  const { read, source, start } = open({
+    'Email opt-in date': ['2026-01-03', '2026-01-04'],
+    'Facebook opt-in date': ['', '2026-02-04'],
+    'Consent withdrawn on': ['2026-05-04', ''],
+  });
+  expect(read(start).dates).toEqual([]);
+
+  const ads = choosePurpose(source, start, 'ads');
+
+  expect(ads.keys.slice(2)).toEqual(['new', 'field-agreed_to_ads_on', 'new']);
+  expect(read(ads)).toMatchObject({ dates: [2, 3], dateAt: 3, refusals: [4] });
+
+  const other = chooseDate(source, chooseOrder(ads, 'day_first'), 2);
+  expect(other.keys.slice(2)).toEqual(['field-agreed_to_ads_on', 'new', 'new']);
+  expect(other.order).toBeNull();
+  expect(read(other)).toMatchObject({ dates: [2, 3], dateAt: 2 });
+});
+
+test('never takes the day of a withdrawal', () => {
+  const { read, source, start } = open({
+    'Consent withdrawn on': ['2026-09-01', ''],
+    'Consent date': ['', '2026-04-03'],
+  });
+
+  const ads = choosePurpose(source, start, 'ads');
+
+  expect(ads.keys.slice(2)).toEqual(['new', 'field-agreed_to_ads_on']);
+  expect(read(ads)).toMatchObject({ dates: [], dateAt: 3, refusals: [2] });
+});
+
+test('asks for the column when two are as good, and takes none of them for an answer', () => {
+  const { read, source, start } = open({
+    'Consent date': ['2026-04-03'],
+    'Opt-in date': ['2026-04-04'],
+  });
+
+  const ads = choosePurpose(source, start, 'ads');
+
+  expect(ads.keys.slice(2)).toEqual(['new', 'new']);
+  expect(read(ads)).toMatchObject({
+    ...{ dates: [2, 3], dateAt: null, asksHow: false },
+    problems: { date: 'Choose a column.' },
+  });
+  expect(read(chooseDate(source, ads, 3))).toMatchObject({
+    ...{ dateAt: 3, asksHow: true, problems: { how: 'Say how they agreed.' } },
+  });
+  const none = chooseDate(source, chooseDate(source, ads, 3), null);
+  expect(none.keys.slice(2)).toEqual(['new', 'new']);
+  expect(read(none)).toMatchObject({ dateAt: null, problems: {}, part: { purpose: 'ads' } });
+  expect(read(choosePurpose(source, none, 'ads')).problems).toEqual({ date: 'Choose a column.' });
+});
+
+test('a date that goes back to an ordinary column is no agreement, and the page knows it', () => {
+  const { read, source, start } = open({
+    'Consent date': ['2026-04-03'],
+    'Opt-in date': ['2026-04-04'],
+  });
+  const chosen = chooseDate(source, choosePurpose(source, start, 'ads'), 2);
+
+  const back = chooseTarget(source, chosen, { position: 2, key: 'new' });
+
+  expect(back).toMatchObject({ purpose: 'ads', withoutDate: true });
+  expect(read(back)).toMatchObject({ dateAt: null, problems: {}, asksHow: false });
+});
+
+test('says under the answer what it does with the columns', () => {
+  const words = (view: Partial<Parameters<typeof describePurpose>[0]>) =>
+    describePurpose(
+      { dateAt: null, leftOut: [], problems: {}, ...view },
+      { purpose: 'ads', nameAt: (index) => ['Name', 'Consent date'][index] ?? '' },
+    );
+
+  expect(words({ dateAt: 1 })).toBe('We use Consent date as the day when they agreed.');
+  expect(words({})).toBe(
+    'We use no column as the day when they agreed, so we store no agreement to ads.',
+  );
+  expect(words({ problems: { date: 'Choose a column.' } })).toBe('');
+  expect(words({ leftOut: [1] })).toBe('We leave out Consent date, and store no agreement to ads.');
+  expect(describeRefusals(['Ads consent', 'Unsubscribed'])).toBe(
+    'We also read Ads consent and Unsubscribed. People who said no or withdrew there get no date.',
+  );
+});
+
+test('a no in the answers or in a column that is left out shows before the import', () => {
+  const { read, source, start } = open({
+    'Ads consent date': ['2026-04-03', '2026-04-03'],
+    'How they agreed to ads': ['No', 'Form'],
+    'Ads consent': ['Yes', 'No'],
+  });
+  const without = chooseTarget(source, start, { position: 4, key: 'leave-out' });
+
+  expect(read(start).refusals).toEqual([3, 4]);
+  expect(read(without).refusals).toEqual([3, 4]);
 });

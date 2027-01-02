@@ -9,13 +9,13 @@ export agreementQuestions = frame {
   top: 0px,
   width: 712px,
   layout: {stack: {direction: .column, item-gap: lengths.space.l}},
-  children: [purposeQuestion, orderQuestion, wayQuestion],
+  children: [purposeQuestion, dateQuestion, orderQuestion, wayQuestion, refusalNote],
 
   // The name of the column does not say what people agreed to. Nothing can be imported before this has an answer.
   purposeQuestion = frame {
     width: 100%,
     layout: {stack: {direction: .column, item-gap: lengths.space.s}},
-    children: [purposeLabel, adsChoice, emailsChoice],
+    children: [purposeLabel, adsChoice, emailsChoice, usedDate],
 
     purposeLabel = text : styles.controlLabel {
       contents: "What did these people agree to?"
@@ -45,6 +45,77 @@ export agreementQuestions = frame {
       optionNames {
         optionName {
           contents: "Only emails"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    // Ads: the page names the column with the day. Without one it says "We use no column as the day when they agreed, so we store no agreement to ads."
+    usedDate = text : styles.denseNote {
+      width: 100%,
+      contents: "We use Consent date as the day when they agreed."
+    }
+  }
+
+  // Asked only when more than one column may hold the day. A column that names ads is chosen first, one that names emails only when it is the only one.
+  dateQuestion = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    children: [dateLabel, firstDate, secondDate, noDate],
+
+    dateLabel = text : styles.controlLabel {
+      contents: "Which column says when they agreed to ads?"
+    }
+
+    firstDate = frame : options.optionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "Email opt-in date"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    secondDate = frame : options.chosenOptionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "Consent date"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    noDate = frame : options.optionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "None of these"
         }
 
         optionNote {
@@ -123,6 +194,12 @@ export agreementQuestions = frame {
       display: .visible,
       contents: "For example: Tick box in our plugin, with a link to it"
     }
+  }
+
+  // Shown when a column of the file has rows that say no, or a day when somebody withdrew.
+  refusalNote = text : styles.denseNote {
+    width: 100%,
+    contents: "We also read Ads consent. People who said no or withdrew there get no date."
   }
 }
 

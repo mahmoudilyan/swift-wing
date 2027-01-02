@@ -1,6 +1,15 @@
 import { readAgreementAnswer } from './agreement-answer.ts';
 import { readDateReadings } from './agreement-date.ts';
 import type { AgreementDateOrder } from './agreement-date.ts';
+import {
+  endsAgreement,
+  mayBeAgreement,
+  namesAdsPlace,
+  namesConsent,
+  namesDate,
+  namesOnlyOtherChannel,
+  saysAgreedToAds,
+} from './agreement-words.ts';
 import type { ExistingColumn } from './guess-columns.ts';
 import type { ColumnField } from './lead-fields.ts';
 import { foldText } from './lead-values.ts';
@@ -19,31 +28,14 @@ export type AgreementAnswers = Omit<AgreementPart, 'purpose'> & {
 export type AgreementColumns = {
   asked: number[];
   about: number[];
+  dates: number[];
+  likelyDate: number | null;
   dateAt: number | null;
   answerAt: number | null;
 };
-export type AgreementProblems = { [Question in keyof AgreementPart]?: string };
+export type AgreementProblems = Partial<Record<keyof AgreementPart | 'date', string>>;
 
-const consentWords = /(?:^| )(?:consent|opt(?:ed)? ?in|agreed|permission)|وافق/u;
-const agreeWord = /(?:^| )agree/;
-const dateWords = /date|time|(?:^| )(?:on|at|when|day|since)(?: |$)|تاريخ|يوم|وقت/u;
-const adsWords = /(?:^| )(?:ads|advert[a-z]*)(?: |$)|اعلان/u;
-const refusingWords =
-  /(?:^| )(?:no|not|non|never|without|except|excluding|opt(?:ed)? ?out|لا|غير|بدون|دون)(?: |$)/u;
 const shortestDate = 8;
-
-export function mentionsAds(header: string) {
-  const text = foldText(header);
-  return adsWords.test(text) && !refusingWords.test(text);
-}
-
-function namesConsent(name: string) {
-  return consentWords.test(foldText(name));
-}
-
-function saysAgreedToAds(header: string) {
-  return mentionsAds(header) && (namesConsent(header) || agreeWord.test(foldText(header)));
-}
 
 function findDates(values: readonly string[]) {
   return values.flatMap((value) => {
@@ -98,10 +90,6 @@ function isAboutAgreement(field: ColumnField | null) {
   return field === 'agreed_to_ads_on' || field === 'ads_agreement';
 }
 
-function namesDate(name: string) {
-  return dateWords.test(foldText(name));
-}
-
 function isOtherLeadField({ kind }: ColumnTarget, field: ColumnField | null) {
   return kind === 'name_part' || (field !== null && !isAboutAgreement(field));
 }
@@ -111,15 +99,42 @@ function readUse(
   existingColumns: readonly ExistingColumn[],
 ) {
   const { field, name } = readTarget(target, existingColumns);
-  const names = [header, name];
-  const isConsent = names.some(namesConsent);
-  const isDatedConsent = isConsent && (holdsDates || names.some(namesDate));
+  const names = [header, name].filter((text) => namesConsent(text, holdsDates));
+  const given = names.filter((text) => !endsAgreement(text));
+  const isDatedConsent = given.some((text) => holdsDates || namesDate(text));
   const isOther = isOtherLeadField(target, field);
   return {
     isAsked: (field === 'agreed_to_ads_on' || isDatedConsent) && !saysAgreedToAds(header),
-    isAbout: isAboutAgreement(field) || (isConsent && (holdsDates || !isOther)),
+    isAbout: isAboutAgreement(field) || (names.length > 0 && (holdsDates || !isOther)),
     field: target.kind === 'new' ? null : field,
   };
+}
+
+function rankDate(header: string) {
+  if (namesAdsPlace(header)) {
+    return 2;
+  }
+  return namesOnlyOtherChannel(header) ? 0 : 1;
+}
+
+function findLikelyDate(columns: readonly DescribedColumn[]) {
+  const best = Math.max(...columns.map(({ header }) => rankDate(header)));
+  const likely = columns.filter(({ header }) => rankDate(header) === best);
+  return likely.length === 1 ? (likely[0]?.index ?? null) : null;
+}
+
+function findDateColumns(
+  columns: readonly DescribedColumn[],
+  { asked, dateAt }: Pick<AgreementColumns, 'asked' | 'dateAt'>,
+) {
+  const possible = columns.filter(
+    ({ header, index }) => asked.includes(index) && (index === dateAt || mayBeAgreement(header)),
+  );
+  const hasDates = possible.some(({ holdsDates }) => holdsDates);
+  const offered = possible.filter(
+    ({ holdsDates, index }) => holdsDates || !hasDates || index === dateAt,
+  );
+  return { dates: offered.map(({ index }) => index), likelyDate: findLikelyDate(offered) };
 }
 
 export function findAgreementColumns(
@@ -132,10 +147,13 @@ export function findAgreementColumns(
   }));
   const findField = (wanted: ColumnField) =>
     uses.find(({ field }) => field === wanted)?.index ?? null;
+  const asked = uses.flatMap(({ index, isAsked }) => (isAsked ? [index] : []));
+  const dateAt = findField('agreed_to_ads_on');
   return {
-    asked: uses.flatMap(({ index, isAsked }) => (isAsked ? [index] : [])),
+    asked,
     about: uses.flatMap(({ index, isAbout }) => (isAbout ? [index] : [])),
-    dateAt: findField('agreed_to_ads_on'),
+    ...findDateColumns(columns, { asked, dateAt }),
+    dateAt,
     answerAt: findField('ads_agreement'),
   };
 }

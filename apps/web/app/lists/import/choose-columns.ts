@@ -24,6 +24,7 @@ export type ImportChoices = {
   purpose: AgreementPart['purpose'] | null;
   order: AgreementDateOrder | null;
   how: string;
+  withoutDate: boolean;
 };
 export type ImportProblems = {
   name: string | undefined;
@@ -75,7 +76,7 @@ export function listTargets(
   ];
 }
 
-function keyOf(target: ColumnTarget | null) {
+export function keyOf(target: ColumnTarget | null) {
   switch (target?.kind) {
     case undefined:
       return leaveOut.key;
@@ -106,6 +107,7 @@ export function startChoices(fileName: string, { columns }: ImportCheck): Import
     purpose: null,
     order: null,
     how: '',
+    withoutDate: false,
   };
 }
 

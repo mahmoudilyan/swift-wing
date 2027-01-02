@@ -85,6 +85,8 @@ test('puts Name first and the other columns in file order', async () => {
     rejectedCount: 1,
     datedCount: 0,
     unreadDateCount: 0,
+    unansweredCount: 0,
+    refusedCount: 0,
     updatedCount: 0,
     canDownload: true,
     rejections: [{ lineNumber: 9, summary: 'Bob', reason: tooShort.reason }],

@@ -275,7 +275,12 @@ export const estimate: RunEstimate = {
   usage,
 };
 
-const withoutAgreement = { holdsAnswers: false, holdsDates: false, unclearDate: null };
+const withoutAgreement = {
+  holdsAnswers: false,
+  holdsDates: false,
+  holdsRefusals: false,
+  unclearDate: null,
+};
 
 export const importCheck: ImportCheck = {
   rowCount: 1,
@@ -305,6 +310,8 @@ export const importResult: ImportResult = {
   rejectedCount: 0,
   datedCount: 0,
   unreadDateCount: 0,
+  unansweredCount: 0,
+  refusedCount: 0,
   updatedCount: 0,
   canDownload: false,
   rejections: [],

@@ -9,7 +9,12 @@ import {
   startChoices,
 } from './choose-columns.ts';
 
-const withoutAgreement = { holdsAnswers: false, holdsDates: false, unclearDate: null };
+const withoutAgreement = {
+  holdsAnswers: false,
+  holdsDates: false,
+  holdsRefusals: false,
+  unclearDate: null,
+};
 const check: ImportCheck = {
   rowCount: 2,
   columns: [
@@ -55,6 +60,7 @@ test('starts with the guesses and a readable list name', () => {
     purpose: null,
     order: null,
     how: '',
+    withoutDate: false,
   });
   expect(startChoices(`${'a'.repeat(300)}.csv`, check).name).toHaveLength(200);
 });

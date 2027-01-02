@@ -1,9 +1,9 @@
-import { leadKeys, readAgreementAnswer } from '@swift-wing/shared';
+import { createLeadKeyIndex, leadKeys, readAgreementAnswer } from '@swift-wing/shared';
 import type { LeadField, LeadKey } from '@swift-wing/shared';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import { sheetRows } from '../schema/index.ts';
-import type { ImportRow } from './choose-import-rows.ts';
+import type { ImportRow, PersonLines } from './choose-import-rows.ts';
 import { isOneOf, splitIntoBatches } from './id-lists.ts';
 import { readFieldKeys } from './list-columns.ts';
 import type { ListColumn } from './list-columns.ts';
@@ -18,15 +18,58 @@ export type KnownLead = {
   lastDay: string | null;
 };
 
-export type KnownLine = { row: ImportRow; lead: KnownLead };
+export type KnownLines = { lead: KnownLead; lines: readonly ImportRow[] };
+export type DeletedDays = (keys: readonly LeadKey[]) => string | null;
 type Fields = readonly (LeadField | null)[];
 type Agreement = { day: string; answer: string };
+type Decision = {
+  agreement: Agreement | undefined;
+  line: ImportRow | undefined;
+  problem: 'refused' | 'unanswered' | undefined;
+};
+type NewPerson = Decision & { cells: readonly string[]; deletedOn: string | null };
 type AgreementUpdate = Agreement & { lineNumber: number; lead: KnownLead };
+
+function findLatest(days: readonly (string | null)[]) {
+  return (
+    days
+      .filter((day) => day !== null)
+      .toSorted()
+      .at(-1) ?? null
+  );
+}
+
+export async function readDeletedDays(
+  transaction: Transaction,
+  sheetId: string,
+  columns: readonly ListColumn[],
+): Promise<DeletedDays> {
+  const fieldKeys = readFieldKeys(columns);
+  const rows = await transaction
+    .select({ values: sheetRows.values, day: sheetRows.deletedAgreementOn })
+    .from(sheetRows)
+    .where(
+      and(
+        eq(sheetRows.sheetId, sheetId),
+        isNotNull(sheetRows.deletedAt),
+        isNotNull(sheetRows.deletedAgreementOn),
+      ),
+    )
+    .orderBy(desc(sheetRows.deletedAgreementOn));
+  const index = createLeadKeyIndex<{ day: string | null }>();
+  for (const { day, values } of rows) {
+    index.add({ day }, leadKeys(readLeadValues(values, fieldKeys)));
+  }
+  return (keys) =>
+    findLatest(
+      [...index.findByStrongKey(keys), index.find(keys)].map((found) => found?.day ?? null),
+    );
+}
 
 export async function listKnownLeads(
   transaction: Transaction,
   sheetId: string,
-  columns: readonly ListColumn[],
+  { columns, findDeletedDay }: { columns: readonly ListColumn[]; findDeletedDay: DeletedDays },
 ): Promise<KnownLead[]> {
   const fieldKeys = readFieldKeys(columns);
   const dayKey = String(fieldKeys.get('agreed_to_ads_on'));
@@ -40,12 +83,12 @@ export async function listKnownLeads(
     .where(and(eq(sheetRows.sheetId, sheetId), isNull(sheetRows.deletedAt)));
   return rows.map(({ deletedOn, rowId, values }) => {
     const lead = readLeadValues(values, fieldKeys);
-    const days = [lead.agreed_to_ads_on, deletedOn].filter((day) => day !== null);
+    const keys = leadKeys(lead);
     return {
       rowId,
-      keys: leadKeys(lead),
+      keys,
       storedDay: values[dayKey] ?? null,
-      lastDay: days.toSorted().at(-1) ?? null,
+      lastDay: findLatest([lead.agreed_to_ads_on, deletedOn, findDeletedDay(keys)]),
     };
   });
 }
@@ -56,22 +99,105 @@ function readAgreement({ cells }: ImportRow, fields: Fields): Agreement | undefi
   return day === null || answer === null ? undefined : { day, answer };
 }
 
-export function countAgreements(rows: readonly ImportRow[], fields: Fields) {
-  return rows.filter((row) => readAgreement(row, fields) !== undefined).length;
-}
-
-function chooseUpdates(lines: readonly KnownLine[], fields: Fields) {
-  const updates = new Map<string, AgreementUpdate>();
-  for (const { lead, row } of lines) {
-    const agreement = readAgreement(row, fields);
-    const lastDay = updates.get(lead.rowId)?.day ?? lead.lastDay;
-    if (agreement !== undefined && (lastDay === null || lastDay < agreement.day)) {
-      updates.set(lead.rowId, { ...agreement, lead, lineNumber: row.lineNumber });
+function decideAgreement(lines: readonly ImportRow[], fields: Fields): Decision {
+  const refused = lines.find(({ dateProblem }) => dateProblem === 'refused');
+  if (refused !== undefined) {
+    return { agreement: undefined, line: refused, problem: 'refused' };
+  }
+  let latest: { agreement: Agreement; line: ImportRow } | undefined;
+  for (const line of lines) {
+    const agreement = readAgreement(line, fields);
+    if (agreement !== undefined && (latest === undefined || latest.agreement.day < agreement.day)) {
+      latest = { agreement, line };
     }
   }
-  return [...updates.values()].toSorted((left, right) =>
-    left.lead.rowId < right.lead.rowId ? -1 : 1,
+  const isUnanswered = lines.some(({ dateProblem }) => dateProblem === 'unanswered');
+  return latest === undefined
+    ? { agreement: undefined, line: undefined, problem: isUnanswered ? 'unanswered' : undefined }
+    : { ...latest, problem: undefined };
+}
+
+function useAgreement(
+  cells: readonly string[],
+  fields: Fields,
+  { day, answer }: Record<keyof Agreement, string>,
+) {
+  return cells.map((cell, index) => {
+    if (fields[index] === 'agreed_to_ads_on') {
+      return day;
+    }
+    return fields[index] === 'ads_agreement' ? answer : cell;
+  });
+}
+
+export function prepareNewPeople(
+  people: readonly PersonLines[],
+  { fields, findDeletedDay }: { fields: Fields; findDeletedDay: DeletedDays },
+): NewPerson[] {
+  return people.map(({ keys, lines, row }) => {
+    const decision = decideAgreement(lines, fields);
+    const deletedOn = findDeletedDay(keys);
+    const { agreement, line, problem } = decision;
+    if (agreement !== undefined && (deletedOn === null || deletedOn < agreement.day)) {
+      return { ...decision, deletedOn, cells: useAgreement(row.cells, fields, agreement) };
+    }
+    const answer =
+      problem === 'refused' ? (line?.cells[fields.indexOf('ads_agreement')] ?? '') : '';
+    const isEmptied = agreement !== undefined || problem === 'refused';
+    return {
+      ...{ agreement: undefined, line, problem, deletedOn },
+      cells: isEmptied ? useAgreement(row.cells, fields, { day: '', answer }) : row.cells,
+    };
+  });
+}
+
+function chooseUpdates(people: readonly KnownLines[], fields: Fields) {
+  return people
+    .flatMap(({ lead, lines }): AgreementUpdate[] => {
+      const { agreement, line } = decideAgreement(lines, fields);
+      const isNewer =
+        agreement !== undefined && (lead.lastDay === null || lead.lastDay < agreement.day);
+      return isNewer && line !== undefined
+        ? [{ ...agreement, lead, lineNumber: line.lineNumber }]
+        : [];
+    })
+    .toSorted((left, right) => (left.lead.rowId < right.lead.rowId ? -1 : 1));
+}
+
+export function countDateProblems(
+  people: readonly { lines: readonly ImportRow[] }[],
+  fields: Fields,
+) {
+  const problems = people.map(({ lines }) => decideAgreement(lines, fields).problem);
+  const unread = people.flatMap(({ lines }) =>
+    lines.filter(({ dateProblem }) => dateProblem === 'unread'),
   );
+  return {
+    unreadDateCount: unread.length,
+    unansweredCount: problems.filter((problem) => problem === 'unanswered').length,
+    refusedCount: problems.filter((problem) => problem === 'refused').length,
+  };
+}
+
+export async function keepDeletedDays(
+  transaction: Transaction,
+  rowIds: readonly string[],
+  people: readonly NewPerson[],
+) {
+  const kept = people.flatMap(({ deletedOn }, index) => {
+    const rowId = rowIds[index];
+    return deletedOn === null || rowId === undefined ? [] : [{ rowId, deletedOn }];
+  });
+  for (const { items } of splitIntoBatches(kept, batchSize)) {
+    await transaction
+      .update(sheetRows)
+      .set({ deletedAgreementOn: sql`changed.deleted_on` })
+      .from(
+        sql`unnest(${sql.param(items.map(({ rowId }) => rowId))}::uuid[],
+          ${sql.param(items.map(({ deletedOn }) => deletedOn))}::date[]) as changed(row_id, deleted_on)`,
+      )
+      .where(eq(sheetRows.id, sql`changed.row_id`));
+  }
 }
 
 async function lockUnchanged(
@@ -121,7 +247,7 @@ async function saveUpdates(
 
 export async function updateAgreements(
   transaction: Transaction,
-  lines: readonly KnownLine[],
+  people: readonly KnownLines[],
   { columns, fields }: { columns: readonly ListColumn[]; fields: Fields },
 ): Promise<Set<number>> {
   const day = columns[fields.indexOf('agreed_to_ads_on')];
@@ -131,7 +257,7 @@ export async function updateAgreements(
     return updatedLines;
   }
   const keys = { day: String(day.key), answer: String(answer.key) };
-  for (const { items } of splitIntoBatches(chooseUpdates(lines, fields), batchSize)) {
+  for (const { items } of splitIntoBatches(chooseUpdates(people, fields), batchSize)) {
     const unchanged = await lockUnchanged(transaction, items, keys.day);
     await saveUpdates(transaction, unchanged, keys);
     for (const { lineNumber } of unchanged) {

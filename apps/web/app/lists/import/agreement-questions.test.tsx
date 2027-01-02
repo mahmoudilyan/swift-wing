@@ -6,8 +6,13 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { startChoices } from './choose-columns.ts';
 import { ColumnsStep } from './columns-step.tsx';
 
-const withoutAgreement = { holdsAnswers: false, holdsDates: false, unclearDate: null };
-const check: ImportCheck = {
+const withoutAgreement = {
+  holdsAnswers: false,
+  holdsDates: false,
+  holdsRefusals: false,
+  unclearDate: null,
+};
+const consent: ImportCheck = {
   rowCount: 2,
   columns: [
     {
@@ -31,6 +36,7 @@ const check: ImportCheck = {
       target: { kind: 'new', name: 'Consent date' },
       holdsAnswers: false,
       holdsDates: true,
+      holdsRefusals: false,
       unclearDate: '03/04/2026',
     },
   ],
@@ -41,7 +47,7 @@ const start = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Import 2 rows' }));
 };
 
-function Import() {
+function Import({ check }: { check: ImportCheck }) {
   const [choices, setChoices] = useState(startChoices('leads.csv', check));
   return (
     <SwiftwingProvider>
@@ -81,7 +87,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 test('asks one question after the other, and sends the answers', () => {
-  render(<Import />);
+  render(<Import check={consent} />);
   start();
   expect(findGroup('What did these people agree to?').getAttribute('aria-invalid')).toBe('true');
   expect(document.activeElement).toBe(
@@ -90,6 +96,12 @@ test('asks one question after the other, and sends the answers', () => {
   expect(screen.queryByRole('textbox', { name: 'How did they agree?' })).toBeNull();
 
   fireEvent.click(screen.getByRole('radio', { name: 'Ads on social networks' }));
+  expect(screen.getByRole('status').textContent).toBe(
+    'We use Consent date as the day when they agreed.',
+  );
+  expect(findGroup('How should we read 03/04/2026?').hasAttribute('aria-invalid')).toBe(false);
+  expect(screen.getByText('For example: Tick box in our plugin, with a link to it')).toBeDefined();
+  expect(screen.queryByText('Say how they agreed.')).toBeNull();
   start();
   expect(document.activeElement).toBe(screen.getByRole('radio', { name: '3 April' }));
   fireEvent.click(screen.getByRole('radio', { name: '4 March' }));
@@ -112,7 +124,7 @@ test('asks one question after the other, and sends the answers', () => {
 });
 
 test('only emails says what is left out, and tells the server which columns they are', () => {
-  render(<Import />);
+  render(<Import check={consent} />);
   fireEvent.click(screen.getByRole('radio', { name: 'Only emails' }));
 
   expect(screen.getByRole('status').textContent).toBe(
@@ -132,4 +144,53 @@ test('only emails says what is left out, and tells the server which columns they
     ],
     { purpose: 'emails', order: null, how: null },
   );
+});
+
+test('asks which column has the day, and says who gets no date', () => {
+  const [name, company, date] = consent.columns;
+  const columns = [name, company, date]
+    .filter((column) => column !== undefined)
+    .map((column) => ({ ...column, unclearDate: null }));
+  const more = {
+    ...consent,
+    columns: [
+      ...columns,
+      {
+        ...{ index: 3, header: 'Opt-in date', example: '2026-04-03', unclearDate: null },
+        ...{ holdsAnswers: true, holdsDates: true, holdsRefusals: false },
+        target: { kind: 'new' as const, name: 'Opt-in date' },
+      },
+      {
+        ...{ index: 4, header: 'Ads consent', example: 'No', unclearDate: null },
+        ...{ holdsAnswers: false, holdsDates: false, holdsRefusals: true },
+        target: { kind: 'new' as const, name: 'Ads consent' },
+      },
+    ],
+  };
+  render(<Import check={more} />);
+  fireEvent.click(screen.getByRole('radio', { name: 'Ads on social networks' }));
+  start();
+
+  const question = findGroup('Which column says when they agreed to ads?');
+  expect(question.getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByText('Choose a column.')).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Consent date' }));
+  expect(onImport).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Opt-in date' }));
+  expect(screen.getByRole('combobox', { name: 'Where Opt-in date goes' })).toHaveProperty(
+    'value',
+    'Agreed to ads on',
+  );
+  expect(
+    screen.getByText('We also read Ads consent. People who said no or withdrew there get no date.'),
+  ).toBeDefined();
+
+  fireEvent.click(screen.getByRole('radio', { name: 'None of these' }));
+  expect(screen.getByRole('status').textContent).toBe(
+    'We use no column as the day when they agreed, so we store no agreement to ads.',
+  );
+  expect(screen.queryByText(/^We also read/)).toBeNull();
+  start();
+  expect(onImport).toHaveBeenCalledOnce();
 });

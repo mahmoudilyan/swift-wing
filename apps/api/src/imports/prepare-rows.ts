@@ -1,7 +1,7 @@
 import type { ImportRejection, ImportRow, ImportTarget } from '@swift-wing/database';
 import { isBlank, readDomain } from '@swift-wing/shared';
 import type { ImportColumn, LeadField } from '@swift-wing/shared';
-import { cutValues } from './choose-agreement.ts';
+import { hideValues } from './choose-agreement.ts';
 import type { RowAgreement } from './choose-agreement.ts';
 import type { CsvFile, CsvRow } from './read-csv.ts';
 import { createAgreementReader, findField } from './read-row-agreement.ts';
@@ -69,7 +69,7 @@ function addAnswers(readers: readonly Reader[]): Reader[] {
 }
 
 export function prepareRows(
-  { rows }: CsvFile,
+  file: CsvFile,
   columns: readonly ImportColumn[],
   { leftOut, ...agreement }: RowAgreement & { leftOut: readonly number[] },
 ) {
@@ -82,8 +82,13 @@ export function prepareRows(
     ({ target }) => target.kind === 'field' && target.field === 'company_domain',
   );
 
-  function prepare({ lineNumber, values, reason }: CsvRow) {
-    const { cells, isDateUnread } = readAgreement(readers.map(({ read }) => read(values)));
+  function prepare({ lineNumber, reason, ...row }: CsvRow) {
+    const places = { columnCount: file.columns.length, leftOut };
+    const { original, values } = hideValues(row.values, places);
+    const { cells, dateProblem } = readAgreement(
+      readers.map(({ read }) => read(values)),
+      values,
+    );
     const name = cells[nameAt] ?? '';
     const company = cells[companyAt] ?? '';
     const address = website === undefined ? '' : readText(values[website.index]);
@@ -97,14 +102,14 @@ export function prepareRows(
       .join(', ')
       .slice(0, longestSummary);
     return {
-      row: { lineNumber, original: cutValues(values, leftOut), summary, cells, isDateUnread },
+      row: { lineNumber, original, summary, cells, dateProblem },
       reason: reason ?? problems.find(([isProblem]) => isProblem)?.[1] ?? null,
     };
   }
 
   const accepted: ImportRow[] = [];
   const rejections: ImportRejection[] = [];
-  for (const line of rows) {
+  for (const line of file.rows) {
     const { row, reason } = prepare(line);
     if (reason === null) {
       accepted.push(row);

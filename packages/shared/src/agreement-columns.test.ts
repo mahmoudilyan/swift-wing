@@ -38,8 +38,19 @@ test.each([
   ['Marketing consent at'],
   ['تاريخ الموافقة'],
   ['Agreed on'],
+  ['Date agreed'],
+  ['Agreed to emails on'],
+  ['Permission since'],
+  ['consentTimestamp'],
   ['Ad consent date'],
   ['Consent date, not for ads'],
+  ['Agreed to ads (newsletter only) on'],
+  ['Email advertising consent date'],
+  ['Consent to advertising emails (date)'],
+  ['SMS advertising consent date'],
+  ['Newsletter & advertising opt-in time'],
+  ['تاريخ الموافقة على الرسائل الإعلانية'],
+  ['تاريخ الموافقة على استقبال الإعلانات عبر البريد'],
 ])('asks what people agreed to for a column named %s', (header) => {
   expect(find([describe(3, header, ownColumn(header))]).asked).toEqual([3]);
   expect(find([describe(3, header, { kind: 'column', columnId })]).asked).toEqual([3]);
@@ -51,9 +62,88 @@ test.each([
   ['ads_consent_date'],
   ['Ads opt-in date'],
   ['Agreement to ads date'],
+  ['adsConsentDate'],
+  ['Consent to ads on social networks since'],
   ['تاريخ الموافقة على الإعلانات'],
 ])('does not ask when the column says ads: %s', (header) => {
   expect(find([describe(3, header, dateField)])).toMatchObject({ asked: [], dateAt: 3 });
+});
+
+test.each([
+  ['Ads consent withdrawn on'],
+  ['Ads consent revoked date'],
+  ['Consent to ads declined on'],
+  ['Ads consent declined at'],
+  ['Ads consent denied date'],
+  ['Ads consent expired on'],
+  ['Ads consent expires on'],
+  ['Ads consent expiry date'],
+  ['Ads consent valid until'],
+  ['Ads consent end date'],
+  ['Agreement to ads ended on'],
+  ['Opt-in to ads cancelled at'],
+  ['Ads opt-in cancelled on'],
+  ['Withdrew consent to ads on'],
+  ['Ads permission removed at'],
+  ["Didn't agree to ads (date)"],
+  ['Ads consent not given on'],
+  ['No consent date'],
+  ['Consent withdrawn on'],
+  ['Consent expiry date'],
+  ['Opt-in expired on'],
+  ['تاريخ سحب الموافقة'],
+  ['تاريخ عدم الموافقة على الإعلانات'],
+  ['تاريخ إلغاء الموافقة على الإعلانات'],
+  ['تاريخ سحب الموافقة على الإعلانات'],
+  ['تاريخ انتهاء الموافقة على الإعلانات'],
+])('never takes %s for the day when they agreed, and asks when somebody does', (header) => {
+  expect(find([describe(3, header, ownColumn(header))])).toMatchObject({
+    ...{ asked: [], dates: [], likelyDate: null },
+  });
+  expect(find([describe(3, header, dateField)])).toMatchObject({ asked: [3], dateAt: 3 });
+});
+
+test.each([
+  ['Demo agreed on'],
+  ['Agreed delivery date'],
+  ['Agreed start date'],
+  ['Date agreed to call'],
+  ['Price agreed'],
+  ['Agreed price'],
+  ['Permission level'],
+])('takes %s for an ordinary column', (header) => {
+  const column = describe(3, header, ownColumn(header), ['1200', '2026-04-20']);
+  const plain = describe(3, header, ownColumn(header), ['Admin']);
+
+  expect(find([header === 'Permission level' ? plain : column])).toMatchObject({
+    ...{ asked: [], about: [] },
+  });
+});
+
+test('offers the columns that may say when they agreed, and prefers ads over emails', () => {
+  const read = (...headers: string[]) => {
+    const columns = headers.map((header, index) => describe(index, header, ownColumn(header)));
+    const { dates, likelyDate } = find(columns);
+    return [dates, likelyDate];
+  };
+
+  expect(read('Email opt-in date', 'Consent date')).toEqual([[0, 1], 1]);
+  expect(read('Email opt-in date', 'Facebook opt-in date', 'Consent date')).toEqual([[0, 1, 2], 1]);
+  expect(read('Consent date', 'Opt-in date')).toEqual([[0, 1], null]);
+  expect(read('Email opt-in date', 'SMS opt-in date')).toEqual([[0, 1], null]);
+  expect(read('Newsletter opt-in date')).toEqual([[0], 0]);
+  expect(read('Consent withdrawn on', 'Consent date')).toEqual([[1], 1]);
+  expect(read('Consent date, not for ads')).toEqual([[], null]);
+});
+
+test('offers a column without dates only when none has one', () => {
+  const words = describe(0, 'Consent on', ownColumn('Consent on'), ['last spring']);
+
+  expect(find([words])).toMatchObject({ dates: [0], likelyDate: 0 });
+  expect(find([words, describe(1, 'Opt-in date', ownColumn('Opt-in date'))])).toMatchObject({
+    ...{ dates: [1], likelyDate: 1 },
+  });
+  expect(find([describe(1, 'Signed', dateField, ['']), words])).toMatchObject({ dates: [1, 0] });
 });
 
 test.each([['Created at'], ['Signed up'], ['Last ad seen on'], ['']])(
@@ -179,6 +269,9 @@ test('asks nothing about a file without an agreement', () => {
     describe(1, 'How', answerField, ['Tick box']),
   ];
 
-  expect(find(columns)).toEqual({ asked: [], about: [1], dateAt: null, answerAt: 1 });
+  expect(find(columns)).toEqual({
+    ...{ asked: [], about: [1], dates: [], likelyDate: null },
+    ...{ dateAt: null, answerAt: 1 },
+  });
   expect(findAgreementProblems(columns, find(columns), open)).toEqual({});
 });

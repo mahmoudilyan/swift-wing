@@ -73,7 +73,7 @@ test('the check says which columns hold dates and answers, and which date is unc
   const lines = [
     'Name,Company,Consent date,Changed,How',
     'Ada,Acme,03/04/2026,03/04/2026,Yes',
-    'Bob,Birch,05/06/2026,13/04/2026,',
+    'Bob,Birch,05/06/2026,13/04/2026,No',
     'Cleo,Cedar,13/04/2026',
   ];
 
@@ -85,17 +85,18 @@ test('the check says which columns hold dates and answers, and which date is unc
   );
 
   expect(
-    columns.map(({ holdsAnswers, holdsDates, unclearDate }) => [
+    columns.map(({ holdsAnswers, holdsDates, holdsRefusals, unclearDate }) => [
       holdsAnswers,
       holdsDates,
       unclearDate,
+      holdsRefusals,
     ]),
   ).toEqual([
-    [true, false, null],
-    [true, false, null],
-    [true, true, '03/04/2026'],
-    [true, true, null],
-    [false, false, null],
+    [true, false, null, false],
+    [true, false, null, false],
+    [true, true, '03/04/2026', false],
+    [true, true, null, false],
+    [false, false, null, true],
   ]);
 });
 
@@ -164,6 +165,88 @@ test('the answer of a row wins, and a row without any answer gets no date', asyn
     ['2026-04-03', how],
     [undefined, 'Fair in Riyadh'],
   ]);
+});
+
+test('a row that says no gets no date, whatever was typed, also for people in the list', async () => {
+  const workspace = await openWorkspace();
+  const lines = [
+    'Name,Company,Agreed to ads on,How they agreed to ads',
+    'Ada,Acme,2026-04-03,No',
+    'Bob,Birch,2026-04-03,false',
+    'Cleo,Cedar,2026-04-03,لا',
+    'Dan,Dune,2026-04-03,0',
+    'Eve,Elm,2026-04-03,',
+    'Fay,Fir,2026-04-03,Yes',
+  ];
+  const agreement = { how };
+
+  const fresh = await importFile(workspace, lines, {
+    ...{ agreement, columns: [name, company, date(2), answer(3)] },
+  });
+
+  expect(fresh).toMatchObject({ importedCount: 6, datedCount: 2, refusedCount: 4 });
+  const agreed = { 'Agreed to ads on': '2026-04-03', 'How they agreed to ads': how };
+  expect(await readLeads(workspace, fresh.listId)).toEqual([
+    { Name: 'Ada', Company: 'Acme', 'How they agreed to ads': 'No' },
+    { Name: 'Bob', Company: 'Birch', 'How they agreed to ads': 'false' },
+    { Name: 'Cleo', Company: 'Cedar', 'How they agreed to ads': 'لا' },
+    { Name: 'Dan', Company: 'Dune', 'How they agreed to ads': '0' },
+    { Name: 'Eve', Company: 'Elm', ...agreed },
+    { Name: 'Fay', Company: 'Fir', ...agreed },
+  ]);
+
+  const { listId } = await importFile(workspace, ['Name,Company', 'Ada,Acme', 'Eve,Elm'], {
+    columns: [name, company],
+  });
+  const known = await importFile(workspace, lines, {
+    ...{ agreement, listId, columns: [name, company, date(2), answer(3)] },
+  });
+  expect(known).toMatchObject({ importedCount: 4, updatedCount: 1, refusedCount: 4 });
+  expect((await readLeads(workspace, listId))?.slice(0, 2)).toEqual([
+    { Name: 'Ada', Company: 'Acme' },
+    { Name: 'Eve', Company: 'Elm', ...agreed },
+  ]);
+});
+
+test('reads who said no or withdrew in every column of the file, also in one that is left out', async () => {
+  const workspace = await openWorkspace();
+  const lines = [
+    'Name,Company,Ads consent,Consent withdrawn on,Ads consent date,Email opt-in',
+    'Ada,Acme,No,,2026-04-03,Yes',
+    'Bob,Birch,Yes,2026-09-01,2026-04-03,Yes',
+    'Cleo,Cedar,Yes,2026-03-01,2026-04-03,No',
+    'Dan,Dune,Yes,,2026-04-03,',
+  ];
+
+  const result = await importFile(workspace, lines, {
+    ...{ agreement: { how }, columns: [name, company, date(4)] },
+  });
+
+  expect(result).toMatchObject({ datedCount: 2, refusedCount: 2, unansweredCount: 0 });
+  expect(
+    (await readLeads(workspace, result.listId))?.map((lead) => lead['Agreed to ads on']),
+  ).toEqual([undefined, undefined, '2026-04-03', '2026-04-03']);
+});
+
+test('a date of withdrawal is never suggested, and asks when somebody chooses it', async () => {
+  const workspace = await openWorkspace();
+  const day = (header: string) => [
+    `Name,Company,${header}`,
+    ...['Ada,Acme', 'Bob,Birch', 'Cleo,Cedar'].map((person) => `${person},2026-04-03`),
+  ];
+
+  for (const header of ['Ads consent withdrawn on', 'تاريخ سحب الموافقة على الإعلانات']) {
+    const { columns } = await workspace.read(
+      importCheckSchema,
+      'POST',
+      '/imports/check',
+      createImportForm(day(header).join('\n')),
+    );
+    expect(columns[2]?.target).toEqual({ kind: 'new', name: header });
+    expect(await send(workspace, day(header), { columns: [name, company, date(2)] })).toEqual(
+      refused('Choose what they agreed to.'),
+    );
+  }
 });
 
 test('refuses a date as long as a question is open', async () => {
@@ -251,6 +334,38 @@ test('only emails also keeps the agreement out of the rows that were left out', 
   });
 });
 
+test('only emails keeps nothing about it of a row with too many or too few values', async () => {
+  const workspace = await openWorkspace();
+  const sent = await send(
+    workspace,
+    [
+      'Name,Company,Consent date,Consent source,Notes',
+      'Ada,Acme, Inc,2026-04-03,Newsletter form,hello',
+      'Bob,2026-04-04,Newsletter form,hello',
+      '"Cleo,Cedar",2026-04-05',
+      'Dan,Dune,2026-04-06,Newsletter form,hello',
+    ],
+    {
+      columns: [name, company, ordinary(4, 'Notes')],
+      agreement: { purpose: 'emails' },
+    },
+  );
+  const { id } = createdSchema.parse(sent.body);
+
+  const { rows } = await workspace.read(leftOutRowsSchema, 'GET', `/imports/${id}/left-out`);
+  const result = await workspace.read(importResultSchema, 'GET', `/imports/${id}`);
+
+  expect(rows.map((row) => row.at(-1))).toEqual([
+    'It has 6 values, but the header has 5.',
+    'It has 4 values, but the header has 5.',
+    'It has 2 values, but the header has 5.',
+  ]);
+  const kept = JSON.stringify([rows, result.rejections]);
+  expect(kept).toContain('hello');
+  expect(kept).not.toContain('2026-04');
+  expect(kept).not.toContain('Newsletter');
+});
+
 test('a clear date in the column decides the order, also against the answer', async () => {
   const workspace = await openWorkspace();
 
@@ -300,7 +415,7 @@ test('people who are in the list get their date, also under a name that somebody
   });
 
   expect(result).toMatchObject({
-    ...{ importedCount: 1, rejectedCount: 2, datedCount: 1, unreadDateCount: 0, updatedCount: 2 },
+    ...{ importedCount: 1, rejectedCount: 0, datedCount: 1, unreadDateCount: 0, updatedCount: 2 },
   });
   const agreed = { 'Newsletter opt-in date': '2026-04-03', 'How they agreed to ads': how };
   expect(await readLeads(workspace, listId)).toEqual([

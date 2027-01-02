@@ -160,8 +160,18 @@ function hasAgreementProblem({ problems }: AgreementView) {
   return Object.keys(problems).length > 0;
 }
 
+function listQuestions({ asksHow, asksPurpose, dates, unclearDate }: AgreementView) {
+  return [
+    ...(asksPurpose ? ['purpose'] : []),
+    ...(dates.length > 0 ? ['date'] : []),
+    ...(unclearDate === null ? [] : ['order']),
+    ...(asksHow ? ['how'] : []),
+  ];
+}
+
 function useMapping({ check, choices, list, onImport }: ColumnsStepProps) {
   const [attempt, setAttempt] = useState(0);
+  const [shownQuestions, setShownQuestions] = useState<readonly string[]>([]);
   const fields = useProblemFocus(attempt);
   const existingColumns = list?.columns ?? [];
   const source = { check, existingColumns };
@@ -178,10 +188,12 @@ function useMapping({ check, choices, list, onImport }: ColumnsStepProps) {
     chosenCount: kept.length,
     fields,
     shown: attempt > 0 ? problems : undefined,
+    shownQuestions,
     source,
     start: () => {
       if (hasImportProblem(problems) || hasAgreementProblem(agreement)) {
         setAttempt((current) => current + 1);
+        setShownQuestions(listQuestions(agreement));
         return;
       }
       onImport(chosen, agreement.part);
@@ -210,7 +222,8 @@ function NameField({ choices, error, onChange }: NameFieldProps) {
 
 export function ColumnsStep(props: ColumnsStepProps) {
   const { check, choices, error, fileName, isImporting, list, onBack, onChange, onClose } = props;
-  const { agreement, chosenCount, fields, shown, source, start } = useMapping(props);
+  const { agreement, chosenCount, fields, shown, shownQuestions, source, start } =
+    useMapping(props);
   const { leftOut } = agreement;
   const Columns = useMedia('(max-width: 47.99em)') ? ColumnsList : ColumnsTable;
   const rowCount = formatCount(check.rowCount, 'row');
@@ -250,10 +263,11 @@ export function ColumnsStep(props: ColumnsStepProps) {
           source={source}
           choices={choices}
           view={agreement}
-          leftOutNames={check.columns
-            .filter(({ index }) => leftOut.includes(index))
-            .map(nameColumn)}
-          isProblemShown={shown !== undefined}
+          nameAt={(index) => {
+            const column = check.columns.find((other) => other.index === index);
+            return column === undefined ? '' : nameColumn(column);
+          }}
+          shownQuestions={shownQuestions}
           onChange={onChange}
         />
       </div>
