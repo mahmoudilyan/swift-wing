@@ -88,10 +88,11 @@ test.each([
 test.each([
   [[1, 0], '1 lead got no date, because the file does not say how they agreed.'],
   [[2, 0], '2 leads got no date, because the file does not say how they agreed.'],
-  [[0, 1], '1 lead got no date, because they said no or withdrew.'],
+  [[0, 0], undefined],
+  [[0, 1], '1 lead got no date, because the file does not clearly say yes.'],
   [
     [1204, 2],
-    '1,204 leads got no date, because the file does not say how they agreed. 2 leads got no date, because they said no or withdrew.',
+    '1,204 leads got no date, because the file does not say how they agreed. 2 leads got no date, because the file does not clearly say yes.',
   ],
 ])('says why a date was not used: %j', ([unansweredCount = 0, refusedCount = 0], words) => {
   expect(describeResult({ ...result, unansweredCount, refusedCount }).agreement).toBe(words);
@@ -100,19 +101,22 @@ test.each([
 test.each([
   [
     [0, 1],
-    '1 person said no or withdrew, but still has a date in this list. Delete it there, or put them on do not contact.',
+    'For 1 person the file does not clearly say yes, but they still have a date in this list. Delete it there, or put them on do not contact.',
   ],
   [
     [0, 1204],
-    '1,204 people said no or withdrew, but still have a date in this list. Delete it there, or put them on do not contact.',
+    'For 1,204 people the file does not clearly say yes, but they still have a date in this list. Delete it there, or put them on do not contact.',
   ],
   [
     [2, 1],
-    '2 leads got no date, because they said no or withdrew. 1 person said no or withdrew, but still has a date in this list. Delete it there, or put them on do not contact.',
+    '2 leads got no date, because the file does not clearly say yes. For 1 person the file does not clearly say yes, but they still have a date in this list. Delete it there, or put them on do not contact.',
   ],
-])('says who keeps a date after a no: %j', ([refusedCount = 0, keptDateCount = 0], words) => {
-  expect(describeResult({ ...result, refusedCount, keptDateCount }).agreement).toBe(words);
-});
+])(
+  'says who keeps a date without a clear yes: %j',
+  ([refusedCount = 0, keptDateCount = 0], words) => {
+    expect(describeResult({ ...result, refusedCount, keptDateCount }).agreement).toBe(words);
+  },
+);
 
 test('an import that only brings dates says so, and leaves nobody out', () => {
   const dates = { ...result, importedCount: 0, rejectedCount: 0, rejections: [], updatedCount: 2 };

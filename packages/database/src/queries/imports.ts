@@ -25,7 +25,7 @@ import { lockList, lockRequest } from './lock-list.ts';
 import { createSheet } from './sheets.ts';
 
 const batchSize = 5000;
-const keptDate = 'Said no or withdrew, still has a date';
+const keptDate = 'No clear yes in the file, still has a date';
 
 export type ImportTarget =
   | { kind: 'field'; field: LeadField }

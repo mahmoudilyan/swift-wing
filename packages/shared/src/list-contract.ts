@@ -128,7 +128,8 @@ export const importCheckSchema = z.object({
       target: columnTargetSchema.nullable(),
       holdsAnswers: z.boolean(),
       holdsDates: z.boolean(),
-      holdsRefusals: z.boolean(),
+      noCount: count,
+      refusalCount: count,
       unclearDate: z.string().nullable(),
     }),
   ),
@@ -144,6 +145,10 @@ export const agreementPartSchema = z.object({
   purpose: z.enum(agreementPurposes),
   order: z.enum(agreementDateOrders).nullable(),
   how: z.string().trim().min(1).max(longestAgreementAnswer).nullable(),
+  ignored: z
+    .array(count)
+    .refine((indexes) => new Set(indexes).size === indexes.length)
+    .default([]),
 });
 export type AgreementPart = z.output<typeof agreementPartSchema>;
 

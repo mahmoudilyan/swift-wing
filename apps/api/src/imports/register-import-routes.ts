@@ -111,7 +111,7 @@ export function registerImportRoutes(
       columns: described.map((column) => ({
         ...{ index: column.index, header: column.header, unclearDate: column.unclearDate },
         ...{ holdsAnswers: column.holdsAnswers, holdsDates: column.holdsDates },
-        holdsRefusals: column.holdsRefusals,
+        ...{ noCount: column.noCount, refusalCount: column.refusalCount },
         example: (rows[0]?.values[column.index] ?? '').slice(0, longestExample),
         target: targets[column.index] ?? null,
       })),

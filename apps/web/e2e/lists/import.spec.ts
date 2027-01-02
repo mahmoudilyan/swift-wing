@@ -385,14 +385,14 @@ test('leaves the agreement out when people agreed only to emails, and says so fi
   await expect(page.getByText('Consent date')).toHaveCount(0);
 });
 
-test('asks which column has the day, and gives no date to people who said no or withdrew', async ({
+test('asks which column has the day, and lets somebody untick a column about another matter', async ({
   page,
 }) => {
   const lines = [
-    'Name,Company,Consent withdrawn on,Consent date,Opt-in date,Ads consent',
-    'Ada,Acme,2026-09-01,2026-04-03,2026-04-04,Yes',
-    'Bob,Birch,,2026-04-03,2026-04-04,No',
-    'Cleo,Cedar,,2026-04-03,2026-04-04,Yes',
+    'Name,Company,Consent withdrawn on,Consent date,Opt-in date,Ads consent,Opted out of SMS',
+    'Ada,Acme,2026-09-01,2026-04-03,2026-04-04,Yes,',
+    'Bob,Birch,,2026-04-03,2026-04-04,No,',
+    'Cleo,Cedar,,2026-04-03,2026-04-04,Yes,By phone',
     '',
   ];
   await chooseFile(page, csvFile('history.csv', lines.join('\n')));
@@ -415,20 +415,44 @@ test('asks which column has the day, and gives no date to people who said no or 
     'New column, Consent date',
     'Agreed to ads on',
     'New column, Ads consent',
+    'New column, Opted out of SMS',
   ]);
-  await expect(
-    dialog.getByText(
-      'We also read Consent withdrawn on and Ads consent. People who said no or withdrew there get no date.',
-    ),
-  ).toBeVisible();
-  await dialog.getByRole('textbox', { name: wayQuestion }).fill('Tick box in our plugin');
+  const read = dialog.getByRole('group', {
+    name: 'These columns can take a date away. Untick one that is not about ads.',
+  });
+  await expect(read).toHaveAccessibleDescription(
+    'A row gets no date when one of them does not clearly say yes, or says that the agreement ended.',
+  );
+  await expect(read.getByRole('checkbox', { checked: true })).toHaveCount(4);
+  await expect(read.locator('label')).toHaveText([
+    'Consent withdrawn on: up to 1 row',
+    'Consent date: 0 rows',
+    'Ads consent: up to 1 row',
+    'Opted out of SMS: up to 1 row',
+  ]);
+  const way = dialog.getByRole('textbox', { name: wayQuestion });
+  await way.fill('Banner with accept and reject');
+  await start.click();
+  await expect(way).toBeFocused();
+  await expect(way).toHaveAccessibleDescription(
+    'This reads like a no, because of a word such as no, not, reject or withdraw. Say it in other words.',
+  );
+  await expectAccessible(page);
+  await way.fill('Tick box in our plugin');
+  for (let step = 0; step < 4; step += 1) {
+    await page.keyboard.press('Tab');
+  }
+  const sms = read.getByRole('checkbox', { name: 'Opted out of SMS: up to 1 row' });
+  await expect(sms).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(sms).not.toBeChecked();
   await expectAccessible(page);
 
   await start.click();
   await expect(page.getByRole('dialog', { name: '3 leads imported' })).toBeVisible();
   await expect(
     dialog.getByText(
-      '1 lead has a date when they agreed. 2 leads got no date, because they said no or withdrew.',
+      '1 lead has a date when they agreed. 2 leads got no date, because the file does not clearly say yes.',
     ),
   ).toBeVisible();
   await expectAccessible(page);
@@ -436,18 +460,21 @@ test('asks which column has the day, and gives no date to people who said no or 
   await dialog.getByRole('link', { name: 'Open list' }).click();
   await page.getByRole('link', { name: 'Import leads' }).click();
   const withdrawn =
-    'Name,Company,Agreed to ads on,Ads consent\nCleo,Cedar,2026-06-01,Not accepted\n';
+    'Name,Company,Agreed to ads on,How they agreed to ads\nCleo,Cedar,2026-06-01,Not accepted\n';
   await chooseFile(page, csvFile('withdrawn.csv', withdrawn));
+  await expect(
+    dialog.getByText('1 answer in How they agreed to ads reads like a no. This row gets no date.'),
+  ).toBeVisible();
   await dialog.getByRole('textbox', { name: wayQuestion }).fill('Tick box in our plugin');
   await dialog.getByRole('button', { name: 'Import 1 row' }).click();
   await expect(
     dialog.getByText(
-      '1 person said no or withdrew, but still has a date in this list. Delete it there, or put them on do not contact.',
+      'For 1 person the file does not clearly say yes, but they still have a date in this list. Delete it there, or put them on do not contact.',
     ),
   ).toBeVisible();
   await expect(findRows(page, leftOut)).toHaveText([
     'LineRowWhy it was left out',
-    '2Cleo, CedarSaid no or withdrew, still has a date',
+    '2Cleo, CedarNo clear yes in the file, still has a date',
   ]);
   await expectAccessible(page);
 });

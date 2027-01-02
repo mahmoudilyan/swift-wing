@@ -1,13 +1,15 @@
 import { longestAgreementAnswer } from '@swift-wing/shared';
 import type { AgreementProblems } from '@swift-wing/shared';
-import { OptionList, Text, TextField } from '@swift-wing/ui';
+import { Checkbox, OptionList, Text, TextField } from '@swift-wing/ui';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import {
   chooseDate,
   chooseHow,
+  chooseIgnored,
   chooseOrder,
   choosePurpose,
+  describeNoes,
   describeOrder,
   describePurpose,
   describeRefusals,
@@ -88,6 +90,41 @@ function DateQuestion({ choices, error, nameAt, onChange, source, view }: DateQu
   );
 }
 
+type ReadColumnsProps = Pick<AgreementQuestionsProps, 'choices' | 'nameAt' | 'onChange' | 'view'>;
+
+function ReadColumns({ choices, nameAt, onChange, view }: ReadColumnsProps) {
+  const id = useId();
+  return (
+    <div
+      role="group"
+      className={classes['question']}
+      aria-labelledby={id}
+      aria-describedby={`${id}-note`}
+    >
+      <Text look="control-label" id={id}>
+        These columns can take a date away. Untick one that is not about ads.
+      </Text>
+      <p id={`${id}-note`} className={classes['note']}>
+        A row gets no date when one of them does not clearly say yes, or says that the agreement
+        ended.
+      </p>
+      <div>
+        {view.refusals.map(({ index, isIgnored, rowCount }) => (
+          <div key={index} className={classes['choice']}>
+            <Checkbox
+              label={describeRefusals({ name: nameAt(index), rowCount })}
+              checked={!isIgnored}
+              onChange={(isRead) => {
+                onChange(chooseIgnored(choices, { index, isIgnored: !isRead }));
+              }}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 type AgreementQuestionsProps = {
   source: ImportSource;
   choices: ImportChoices;
@@ -159,8 +196,13 @@ export function AgreementQuestions({
           }}
         />
       )}
+      {view.noes !== null && (
+        <p className={classes['note']}>
+          {describeNoes({ name: nameAt(view.noes.index), rowCount: view.noes.rowCount })}
+        </p>
+      )}
       {view.refusals.length > 0 && (
-        <p className={classes['note']}>{describeRefusals(view.refusals.map(nameAt))}</p>
+        <ReadColumns choices={choices} nameAt={nameAt} view={view} onChange={onChange} />
       )}
     </>
   );

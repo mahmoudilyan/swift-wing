@@ -242,7 +242,7 @@ test('somebody in the list who says no keeps their date, and the result says it'
   expect(result).toMatchObject({
     ...{ updatedCount: 0, refusedCount: 2, keptDateCount: 1 },
     rejections: [
-      { lineNumber: 2, reason: 'Said no or withdrew, still has a date' },
+      { lineNumber: 2, reason: 'No clear yes in the file, still has a date' },
       { lineNumber: 3, reason },
       { lineNumber: 4, reason },
       { lineNumber: 5, reason },

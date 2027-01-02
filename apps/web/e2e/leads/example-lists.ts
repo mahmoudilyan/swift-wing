@@ -278,7 +278,8 @@ export const estimate: RunEstimate = {
 const withoutAgreement = {
   holdsAnswers: false,
   holdsDates: false,
-  holdsRefusals: false,
+  noCount: 0,
+  refusalCount: 0,
   unclearDate: null,
 };
 

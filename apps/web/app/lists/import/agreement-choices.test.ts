@@ -1,17 +1,19 @@
-import { guessColumns, holdsRefusals, readAgreementFacts } from '@swift-wing/shared';
+import { countRefusals, guessColumns, readAgreementFacts, saysNo } from '@swift-wing/shared';
 import type { ExistingColumn, ImportCheck } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import {
   chooseDate,
   chooseHow,
+  chooseIgnored,
   chooseOrder,
   choosePurpose,
   chooseTarget,
   describeAgreement,
   describeEmailsOnly,
+  describeNoes,
+  describeOrder,
   describePurpose,
   describeRefusals,
-  describeOrder,
 } from './agreement-choices.ts';
 import { startChoices } from './choose-columns.ts';
 import type { ImportChoices } from './choose-columns.ts';
@@ -40,7 +42,8 @@ function open(
       return {
         ...{ index, header, example: '', target: targets[index] ?? null },
         ...{ holdsAnswers, holdsDates, unclearDate },
-        holdsRefusals: holdsRefusals(header, values, new Date()),
+        noCount: values.filter(saysNo).length,
+        refusalCount: countRefusals(header, values, new Date()),
       };
     }),
   };
@@ -58,7 +61,7 @@ test('a file without an agreement asks nothing and sends nothing about it', () =
   expect(read(start)).toEqual({
     ...{ asksPurpose: false, leftOut: [], unclearDate: null, asksHow: false },
     ...{ hasAnswers: false, problems: {}, part: undefined, waiting: [] },
-    ...{ dateAt: null, dates: [], refusals: [] },
+    ...{ dateAt: null, dates: [], noes: null, refusals: [] },
   });
 });
 
@@ -79,7 +82,7 @@ test('a consent date asks for the purpose first, and becomes the date for ads', 
   });
   expect(read(chooseHow(chooseOrder(ads, 'day_first'), ` ${how} `))).toMatchObject({
     problems: {},
-    part: { purpose: 'ads', order: 'day_first', how },
+    part: { purpose: 'ads', order: 'day_first', how, ignored: [] },
   });
 });
 
@@ -94,7 +97,7 @@ test('only emails leaves the columns about it out, until one of them is chosen a
   expect(emails.keys).toEqual(start.keys);
   expect(read(emails)).toMatchObject({
     ...{ asksPurpose: true, leftOut: [2, 3], asksHow: false, problems: {} },
-    part: { purpose: 'emails', order: null, how: null },
+    part: { purpose: 'emails', order: null, how: null, ignored: [] },
   });
   expect(describeEmailsOnly(['Consent date', 'Consent source'])).toBe(
     'We leave out Consent date and Consent source, and store no agreement to ads.',
@@ -158,7 +161,7 @@ test('a column that says ads asks only how, unless the file has the answers', ()
   const answered = open({ 'Agreed to ads on': ['2026-04-03'], 'How they agreed to ads': [how] });
   expect(answered.read(answered.start)).toMatchObject({
     ...{ asksPurpose: false, asksHow: true, hasAnswers: true, problems: {} },
-    part: { purpose: 'ads', order: null, how: null },
+    part: { purpose: 'ads', order: null, how: null, ignored: [] },
   });
 });
 
@@ -183,7 +186,13 @@ test('takes the column about ads, names it, and lets somebody choose another one
   const ads = choosePurpose(source, start, 'ads');
 
   expect(ads.keys.slice(2)).toEqual(['new', 'field-agreed_to_ads_on', 'new']);
-  expect(read(ads)).toMatchObject({ dates: [2, 3], dateAt: 3, refusals: [4] });
+  expect(read(ads)).toMatchObject({
+    ...{ dates: [2, 3], dateAt: 3 },
+    refusals: [
+      { index: 2, rowCount: 0, isIgnored: false },
+      { index: 4, rowCount: 1, isIgnored: false },
+    ],
+  });
 
   const other = chooseDate(source, chooseOrder(ads, 'day_first'), 2);
   expect(other.keys.slice(2)).toEqual(['field-agreed_to_ads_on', 'new', 'new']);
@@ -200,7 +209,10 @@ test('never takes the day of a withdrawal', () => {
   const ads = choosePurpose(source, start, 'ads');
 
   expect(ads.keys.slice(2)).toEqual(['new', 'field-agreed_to_ads_on']);
-  expect(read(ads)).toMatchObject({ dates: [], dateAt: 3, refusals: [2] });
+  expect(read(ads)).toMatchObject({
+    ...{ dates: [], dateAt: 3 },
+    refusals: [{ index: 2, rowCount: 1, isIgnored: false }],
+  });
 });
 
 test('asks for the column when two are as good, and takes none of them for an answer', () => {
@@ -251,19 +263,79 @@ test('says under the answer what it does with the columns', () => {
   );
   expect(words({ problems: { date: 'Choose a column.' } })).toBe('');
   expect(words({ leftOut: [1] })).toBe('We leave out Consent date, and store no agreement to ads.');
-  expect(describeRefusals(['Ads consent', 'Unsubscribed'])).toBe(
-    'We also read Ads consent and Unsubscribed. People who said no or withdrew there get no date.',
+});
+
+test('says how many rows a column can take a date from, and how many answers read like a no', () => {
+  const rows = (rowCount: number) => describeRefusals({ name: 'Opted out of SMS', rowCount });
+
+  expect([rows(0), rows(1), rows(1204)]).toEqual([
+    'Opted out of SMS: 0 rows',
+    'Opted out of SMS: up to 1 row',
+    'Opted out of SMS: up to 1,204 rows',
+  ]);
+  expect(describeNoes({ name: 'How', rowCount: 1 })).toBe(
+    '1 answer in How reads like a no. This row gets no date.',
+  );
+  expect(describeNoes({ name: 'How', rowCount: 1204 })).toBe(
+    '1,204 answers in How read like a no. These rows get no date.',
   );
 });
 
-test('a no in the answers or in a column that is left out shows before the import', () => {
-  const { read, source, start } = open({
-    'Ads consent date': ['2026-04-03', '2026-04-03'],
-    'How they agreed to ads': ['No', 'Form'],
-    'Ads consent': ['Yes', 'No'],
-  });
-  const without = chooseTarget(source, start, { position: 4, key: 'leave-out' });
+const withSms = {
+  'Ads consent date': ['2026-04-03', '2026-04-03'],
+  'How they agreed to ads': ['No', 'Form'],
+  'Ads consent': ['Yes', 'No'],
+  'SMS opt-in': ['', 'Pending'],
+  'Consent source': ['Web', 'Fair'],
+};
 
-  expect(read(start).refusals).toEqual([3, 4]);
-  expect(read(without).refusals).toEqual([3, 4]);
+test('lists every column about consent before the import, also one that is left out', () => {
+  const { read, source, start } = open(withSms);
+  const without = chooseTarget(source, start, { position: 4, key: 'leave-out' });
+  const view = {
+    noes: { index: 3, rowCount: 1 },
+    refusals: [
+      { index: 4, rowCount: 1, isIgnored: false },
+      { index: 5, rowCount: 1, isIgnored: false },
+    ],
+  };
+
+  expect(read(start)).toMatchObject(view);
+  expect(read(without)).toMatchObject(view);
+});
+
+test('sends the columns that somebody unticked, until they tick them again', () => {
+  const { read, source, start } = open(withSms);
+  const unticked = chooseIgnored(start, { index: 5, isIgnored: true });
+
+  expect(read(unticked)).toMatchObject({
+    refusals: [{ isIgnored: false }, { index: 5, isIgnored: true }],
+    part: { ignored: [5] },
+  });
+  const renamed = chooseTarget(source, unticked, { position: 4, key: 'leave-out' });
+  expect(read(renamed).part?.ignored).toEqual([5]);
+  expect(chooseIgnored(unticked, { index: 5, isIgnored: false }).ignored).toEqual([]);
+});
+
+test('another date, answer column or purpose ticks every column again', () => {
+  const { read, source, start } = open({
+    'Consent date': ['2026-04-03'],
+    'Opt-in date': ['2026-04-04'],
+    'SMS opt-in': ['Pending'],
+  });
+  const ads = chooseDate(source, choosePurpose(source, start, 'ads'), 2);
+  const unticked = chooseIgnored(ads, { index: 4, isIgnored: true });
+  expect(read(unticked).part?.ignored).toEqual([4]);
+
+  for (const changed of [
+    chooseDate(source, unticked, 3),
+    chooseDate(source, unticked, null),
+    choosePurpose(source, unticked, 'emails'),
+    chooseTarget(source, unticked, { position: 2, key: 'leave-out' }),
+    chooseTarget(source, unticked, { position: 4, key: 'field-ads_agreement' }),
+  ]) {
+    expect(changed.ignored).toEqual([]);
+  }
+  const same = chooseTarget(source, unticked, { position: 0, key: 'field-job_title' });
+  expect(read(same).part?.ignored).toEqual([4]);
 });

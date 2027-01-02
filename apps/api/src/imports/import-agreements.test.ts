@@ -37,7 +37,7 @@ type Fields = {
 
 function send(workspace: TestWorkspace, lines: readonly string[], fields: Fields) {
   const { agreement, columns, listId } = fields;
-  const part = { purpose: 'ads', order: null, how: null, ...agreement };
+  const part = { purpose: 'ads', order: null, how: null, ignored: [], ...agreement };
   const form = createImportForm(lines.join('\n'), {
     ...{ requestId: randomUUID(), columns },
     ...(listId === undefined ? { name: 'Shops' } : { listId }),
@@ -71,10 +71,11 @@ const refused = (error: string) => ({ status: 400, body: { error } });
 test('the check says which columns hold dates and answers, and which date is unclear', async () => {
   const workspace = await openWorkspace();
   const lines = [
-    'Name,Company,Consent date,Changed,How',
-    'Ada,Acme,03/04/2026,03/04/2026,Yes',
-    'Bob,Birch,05/06/2026,13/04/2026,No',
-    'Cleo,Cedar,13/04/2026',
+    'Name,Company,Consent date,Changed,How,Opted out of SMS',
+    'Ada,Acme,03/04/2026,03/04/2026,Yes,Yes',
+    'Bob,Birch,05/06/2026,13/04/2026,No,No',
+    'Cleo,Cedar,05/06/2026,13/04/2026,,By phone',
+    'Dan,Dune,13/04/2026',
   ];
 
   const { columns } = await workspace.read(
@@ -85,18 +86,20 @@ test('the check says which columns hold dates and answers, and which date is unc
   );
 
   expect(
-    columns.map(({ holdsAnswers, holdsDates, holdsRefusals, unclearDate }) => [
+    columns.map(({ holdsAnswers, holdsDates, noCount, refusalCount, unclearDate }) => [
       holdsAnswers,
       holdsDates,
       unclearDate,
-      holdsRefusals,
+      noCount,
+      refusalCount,
     ]),
   ).toEqual([
-    [true, false, null, false],
-    [true, false, null, false],
-    [true, true, '03/04/2026', false],
-    [true, true, null, false],
-    [false, false, null, true],
+    [true, false, null, 0, 0],
+    [true, false, null, 0, 0],
+    [true, true, '03/04/2026', 0, 0],
+    [true, true, null, 0, 0],
+    [false, false, null, 1, 0],
+    [true, false, null, 1, 2],
   ]);
 });
 
@@ -208,7 +211,7 @@ test('a row that says no gets no date, whatever was typed, also for people in th
   ]);
 });
 
-test('reads who said no or withdrew in every column of the file, also in one that is left out', async () => {
+test('reads every column about consent, also one that is left out, unless it is unticked', async () => {
   const workspace = await openWorkspace();
   const lines = [
     'Name,Company,Ads consent,Consent withdrawn on,Ads consent date,Email opt-in',
@@ -216,80 +219,99 @@ test('reads who said no or withdrew in every column of the file, also in one tha
     'Bob,Birch,Yes,2026-09-01,2026-04-03,Yes',
     'Cleo,Cedar,Yes,2026-03-01,2026-04-03,No',
     'Dan,Dune,Yes,,2026-04-03,',
+    'Eve,Elm,Pending,,2026-04-03,Yes',
   ];
+  const read = async (ignored: number[]) => {
+    const result = await importFile(workspace, lines, {
+      ...{ agreement: { how, ignored }, columns: [name, company, date(4)] },
+    });
+    const leads = await readLeads(workspace, result.listId);
+    return [
+      result.datedCount,
+      result.refusedCount,
+      result.unansweredCount,
+      (leads ?? []).flatMap((lead) => ('Agreed to ads on' in lead ? [lead['Name']] : [])),
+    ];
+  };
+
+  expect(await read([])).toEqual([1, 4, 0, ['Dan']]);
+  expect(await read([5])).toEqual([2, 3, 0, ['Cleo', 'Dan']]);
+  expect(await read([2, 3, 5])).toEqual([5, 0, 0, ['Ada', 'Bob', 'Cleo', 'Dan', 'Eve']]);
+});
+
+test('takes only columns about consent for unticked ones', async () => {
+  const workspace = await openWorkspace();
+  const lines = [
+    'Name,Company,Ads consent date,How they agreed to ads,Ads consent',
+    'Ada,Acme,2026-04-03,No,No',
+  ];
+  const columns = [name, company, date(2), answer(3)];
+  const invalid = refused('The request is not valid.');
+  const ignore = (ignored: number[], agreement: Partial<AgreementPart> = {}) =>
+    send(workspace, lines, { columns, agreement: { how, ...agreement, ignored } });
+
+  for (const ignored of [[0], [2], [3], [5], [-1], [1.5], [4, 4], [4, 2]]) {
+    expect(await ignore(ignored)).toEqual(invalid);
+  }
+  expect(await ignore([4], { purpose: 'emails' })).toEqual(invalid);
+  expect(
+    await send(workspace, lines, {
+      ...{ agreement: { ignored: [4] }, columns: [name, company, ordinary(4, 'Consent')] },
+    }),
+  ).toEqual(invalid);
+  expect(await workspace.send('GET', '/lists')).toMatchObject({ body: { totalCount: 0 } });
 
   const result = await importFile(workspace, lines, {
-    ...{ agreement: { how }, columns: [name, company, date(4)] },
+    ...{ agreement: { how, ignored: [4] }, columns },
   });
-
-  expect(result).toMatchObject({ datedCount: 2, refusedCount: 2, unansweredCount: 0 });
-  expect(
-    (await readLeads(workspace, result.listId))?.map((lead) => lead['Agreed to ads on']),
-  ).toEqual([undefined, undefined, '2026-04-03', '2026-04-03']);
+  expect(result).toMatchObject({ datedCount: 0, refusedCount: 1 });
 });
 
 test('a no in other words gives no date, and no way of agreeing', async () => {
   const workspace = await openWorkspace();
-  const people = ['Ada,Acme', 'Bob,Birch', 'Cleo,Cedar', 'Dan,Dune'];
-  const noes = ['Not accepted', 'لم توافق', 'Never subscribed', 'Accepted at checkout'];
-  const lines = (header: string) => [
-    `Name,Company,${header},Ads consent date`,
-    ...people.map((person, index) => `${person},${String(noes[index])},2026-04-03`),
-  ];
-
-  for (const [header, chosen] of [
-    ['Ads consent', []],
-    ['How they agreed to ads', [answer(2)]],
-  ] as const) {
-    const result = await importFile(workspace, lines(header), {
+  const people = ['Ada,Acme', 'Bob,Birch', 'Cleo,Cedar', 'Dan,Dune', 'Eve,Elm'];
+  const read = async (header: string, chosen: ImportColumn[], values: string[]) => {
+    const lines = [
+      `Name,Company,${header},Ads consent date`,
+      ...people.map((person, index) => `${person},${String(values[index])},2026-04-03`),
+    ];
+    const result = await importFile(workspace, lines, {
       ...{ agreement: { how }, columns: [name, company, ...chosen, date(3)] },
     });
+    expect(result).toMatchObject({ importedCount: 5, datedCount: 1, refusedCount: 4 });
+    const leads = await readLeads(workspace, result.listId);
+    return leads?.map((lead) => lead['Agreed to ads on']);
+  };
+  const onlyLast = [undefined, undefined, undefined, undefined, '2026-04-03'];
+  const noes = ['Not accepted', 'لم توافق', 'Never subscribed', 'Accept/reject banner'];
 
-    expect(result).toMatchObject({ importedCount: 4, datedCount: 1, refusedCount: 3 });
-    expect(
-      (await readLeads(workspace, result.listId))?.map((lead) => lead['Agreed to ads on']),
-    ).toEqual([undefined, undefined, undefined, '2026-04-03']);
-  }
+  expect(await read('Ads consent', [], [...noes, 'Accepted'])).toEqual(onlyLast);
+  expect(
+    await read('How they agreed to ads', [answer(2)], [...noes, 'Accepted at checkout']),
+  ).toEqual(onlyLast);
 });
 
-test('an empty date or a never in a column about the end takes no date away', async () => {
+test('only a clear never, an empty date or a day to come leaves the date of a column about the end', async () => {
   const workspace = await openWorkspace();
 
   const result = await importFile(
     workspace,
     [
-      'Name,Company,Consent expires on,Ads consent date,Consent withdrawn at,Accepts SMS Marketing',
-      'Ada,Acme,Never,2026-04-03,,no',
-      'Bob,Birch,,2026-04-03,0000-00-00 00:00:00,no',
-      'Cleo,Cedar,24 months,2026-04-03,Not withdrawn,no',
-      'Dan,Dune,2026-05-03,2026-04-03,,yes',
+      'Name,Company,Consent expires on,Ads consent date,Consent withdrawn at',
+      'Ada,Acme,Never,2026-04-03,',
+      'Bob,Birch,,2026-04-03,0000-00-00 00:00:00',
+      'Cleo,Cedar,2099-01-01,2026-04-03,Not withdrawn',
+      'Dan,Dune,2026-05-03,2026-04-03,',
+      'Eve,Elm,24 months,2026-04-03,',
+      'Fay,Fir,,2026-04-03,Do not contact',
     ],
     { agreement: { how }, columns: [name, company, date(3)] },
   );
 
-  expect(result).toMatchObject({ datedCount: 3, refusedCount: 1 });
+  expect(result).toMatchObject({ datedCount: 3, refusedCount: 3 });
 });
 
-test('a sentence with a no, a withdrawal by phone and an expiry written in short give no date', async () => {
-  const workspace = await openWorkspace();
-
-  const result = await importFile(
-    workspace,
-    [
-      'Name,Company,Opt-out reason,Consent withdrawn by phone on,Consent expires on,Ads consent date',
-      'Ada,Acme,Do not contact,,,2024-04-03',
-      'Bob,Birch,,2025-09-01,,2024-04-03',
-      'Cleo,Cedar,,,30/06/25,2024-04-03',
-      'Dan,Dune,,,20250630,2024-04-03',
-      'Eve,Elm,No,Not withdrawn,24 months,2024-04-03',
-    ],
-    { agreement: { how }, columns: [name, company, date(5)] },
-  );
-
-  expect(result).toMatchObject({ datedCount: 1, refusedCount: 4 });
-});
-
-test('says who is in the list with a date although the file says that they withdrew', async () => {
+test('says who is in the list with a date although the file does not clearly say yes', async () => {
   const workspace = await openWorkspace();
   const columns = [name, company, date(2), answer(3)];
   const header = 'Name,Company,Agreed to ads on,How they agreed to ads';
@@ -352,7 +374,9 @@ test('refuses a date as long as a question is open', async () => {
     refused('Yes or no is not enough. Say how they agreed.'),
   );
   expect(await open(dated, { order: 'day_first', how: 'Not accepted' })).toEqual(
-    refused('This reads like a no. Say how they agreed.'),
+    refused(
+      'This reads like a no, because of a word such as no, not, reject or withdraw. Say it in other words.',
+    ),
   );
   const invalid = refused('The request is not valid.');
   expect(await open(dated, { order: 'day_first', how: ' ' })).toEqual(invalid);

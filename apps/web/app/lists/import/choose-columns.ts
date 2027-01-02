@@ -24,6 +24,7 @@ export type ImportChoices = {
   purpose: AgreementPart['purpose'] | null;
   order: AgreementDateOrder | null;
   how: string;
+  ignored: readonly number[];
   withoutDate: boolean;
 };
 export type ImportProblems = {
@@ -107,6 +108,7 @@ export function startChoices(fileName: string, { columns }: ImportCheck): Import
     purpose: null,
     order: null,
     how: '',
+    ignored: [],
     withoutDate: false,
   };
 }

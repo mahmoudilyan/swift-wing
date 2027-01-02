@@ -1,6 +1,6 @@
 import type { ImportCheck } from '@swift-wing/shared';
 import { SwiftwingProvider } from '@swift-wing/ui';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { startChoices } from './choose-columns.ts';
@@ -9,7 +9,8 @@ import { ColumnsStep } from './columns-step.tsx';
 const withoutAgreement = {
   holdsAnswers: false,
   holdsDates: false,
-  holdsRefusals: false,
+  noCount: 0,
+  refusalCount: 0,
   unclearDate: null,
 };
 const consent: ImportCheck = {
@@ -36,7 +37,8 @@ const consent: ImportCheck = {
       target: { kind: 'new', name: 'Consent date' },
       holdsAnswers: false,
       holdsDates: true,
-      holdsRefusals: false,
+      noCount: 0,
+      refusalCount: 0,
       unclearDate: '03/04/2026',
     },
   ],
@@ -119,7 +121,7 @@ test('asks one question after the other, and sends the answers', () => {
       { index: 1, target: { kind: 'field', field: 'company' } },
       { index: 2, target: { kind: 'field', field: 'agreed_to_ads_on' } },
     ],
-    { purpose: 'ads', order: 'month_first', how: 'Tick box' },
+    { purpose: 'ads', order: 'month_first', how: 'Tick box', ignored: [] },
   );
 });
 
@@ -142,11 +144,11 @@ test('only emails says what is left out, and tells the server which columns they
       { index: 1, target: { kind: 'field', field: 'company' } },
       { index: 2, target: { kind: 'new', name: 'Consent date' } },
     ],
-    { purpose: 'emails', order: null, how: null },
+    { purpose: 'emails', order: null, how: null, ignored: [] },
   );
 });
 
-test('asks which column has the day, and says who gets no date', () => {
+test('asks which column has the day, and lets somebody untick a column about consent', () => {
   const [name, company, date] = consent.columns;
   const columns = [name, company, date]
     .filter((column) => column !== undefined)
@@ -157,13 +159,13 @@ test('asks which column has the day, and says who gets no date', () => {
       ...columns,
       {
         ...{ index: 3, header: 'Opt-in date', example: '2026-04-03', unclearDate: null },
-        ...{ holdsAnswers: true, holdsDates: true, holdsRefusals: false },
+        ...{ holdsAnswers: true, holdsDates: true, noCount: 0, refusalCount: 0 },
         target: { kind: 'new' as const, name: 'Opt-in date' },
       },
       {
-        ...{ index: 4, header: 'Ads consent', example: 'No', unclearDate: null },
-        ...{ holdsAnswers: false, holdsDates: false, holdsRefusals: true },
-        target: { kind: 'new' as const, name: 'Ads consent' },
+        ...{ index: 4, header: 'SMS opt-in', example: 'No', unclearDate: null },
+        ...{ holdsAnswers: false, holdsDates: false, noCount: 2, refusalCount: 2 },
+        target: { kind: 'new' as const, name: 'SMS opt-in' },
       },
     ],
   };
@@ -182,15 +184,31 @@ test('asks which column has the day, and says who gets no date', () => {
     'value',
     'Agreed to ads on',
   );
+  const group = screen.getByRole('group', {
+    name: 'These columns can take a date away. Untick one that is not about ads.',
+  });
   expect(
-    screen.getByText('We also read Ads consent. People who said no or withdrew there get no date.'),
-  ).toBeDefined();
+    within(group)
+      .getAllByRole<HTMLInputElement>('checkbox')
+      .map(({ checked, labels }) => [labels?.[0]?.textContent, checked]),
+  ).toEqual([
+    ['Consent date: 0 rows', true],
+    ['SMS opt-in: up to 2 rows', true],
+  ]);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'SMS opt-in: up to 2 rows' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'How did they agree?' }), {
+    target: { value: 'Tick box' },
+  });
+  start();
+  expect(onImport.mock.calls[0]?.[1]).toEqual({
+    ...{ purpose: 'ads', order: null, how: 'Tick box', ignored: [4] },
+  });
 
   fireEvent.click(screen.getByRole('radio', { name: 'None of these' }));
   expect(screen.getByRole('status').textContent).toBe(
     'We use no column as the day when they agreed, so we store no agreement to ads.',
   );
-  expect(screen.queryByText(/^We also read/)).toBeNull();
+  expect(screen.queryByRole('checkbox')).toBeNull();
   start();
-  expect(onImport).toHaveBeenCalledOnce();
+  expect(onImport.mock.calls[1]?.[1]).toMatchObject({ purpose: 'ads', ignored: [] });
 });

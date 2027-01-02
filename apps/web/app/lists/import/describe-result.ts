@@ -36,13 +36,13 @@ function describeAgreement(result: ImportResult) {
   const { unreadDateCount, updatedCount } = result;
   const withDate = `${formatCount(datedCount, 'lead')} ${datedCount === 1 ? 'has' : 'have'}`;
   const inList = `${formatPeople(updatedCount)} ${updatedCount === 1 ? 'was' : 'were'}`;
-  const withOldDate = `${formatPeople(keptDateCount)} said no or withdrew, but still ${keptDateCount === 1 ? 'has' : 'have'}`;
+  const withOldDate = `For ${formatPeople(keptDateCount)} the file does not clearly say yes, but they still have`;
   const withoutDate = (count: number) => `${formatCount(count, 'lead')} got no date, because`;
   const sentences: [number, string][] = [
     [datedCount, `${withDate} a date when they agreed.`],
     [unreadDateCount, `${formatCount(unreadDateCount, 'date')} could not be read.`],
     [unansweredCount, `${withoutDate(unansweredCount)} the file does not say how they agreed.`],
-    [refusedCount, `${withoutDate(refusedCount)} they said no or withdrew.`],
+    [refusedCount, `${withoutDate(refusedCount)} the file does not clearly say yes.`],
     [
       keptDateCount,
       `${withOldDate} a date in this list. Delete it there, or put them on do not contact.`,

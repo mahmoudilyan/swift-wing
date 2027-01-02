@@ -17,3 +17,16 @@
 .note:empty {
   margin-top: calc(-1 * var(--sw-space-s));
 }
+
+.choice {
+  display: flex;
+  padding: var(--sw-space-xs) 0;
+}
+
+@media (max-width: 47.99em) {
+  .choice {
+    align-items: center;
+    min-height: 2.75rem;
+    box-sizing: border-box;
+  }
+}

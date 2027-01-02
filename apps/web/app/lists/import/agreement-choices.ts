@@ -13,12 +13,14 @@ import type {
   ExistingColumn,
   ImportCheck,
 } from '@swift-wing/shared';
+import { formatCount } from '../../format-count.ts';
 import { formatDay } from '../../format-day.ts';
 import { keyOf, readChosenColumns } from './choose-columns.ts';
 import type { ImportChoices } from './choose-columns.ts';
 
 export type ImportSource = { check: ImportCheck; existingColumns: readonly ExistingColumn[] };
 type Purpose = AgreementPart['purpose'];
+type ReadRows = { index: number; rowCount: number };
 type OrderOption = { value: AgreementDateOrder; name: string };
 export type AgreementView = {
   asksPurpose: boolean;
@@ -26,7 +28,8 @@ export type AgreementView = {
   leftOut: readonly number[];
   dates: readonly number[];
   dateAt: number | null;
-  refusals: readonly number[];
+  refusals: readonly (ReadRows & { isIgnored: boolean })[];
+  noes: ReadRows | null;
   unclearDate: string | null;
   asksHow: boolean;
   hasAnswers: boolean;
@@ -54,13 +57,15 @@ function findColumns(source: ImportSource, choices: ImportChoices) {
 
 function choosePart(
   { asked, dateAt }: AgreementColumns,
-  { how, order, purpose }: Pick<ImportChoices, 'how' | 'order' | 'purpose'>,
+  { how, ignored, order, purpose }: Pick<ImportChoices, 'how' | 'ignored' | 'order' | 'purpose'>,
 ): AgreementPart | undefined {
   if (purpose === 'emails') {
-    return { purpose, order: null, how: null };
+    return { purpose, order: null, how: null, ignored: [] };
   }
   const isSettled = asked.length === 0 ? dateAt !== null : purpose === 'ads';
-  return isSettled ? { purpose: 'ads', order, how: how.trim() || null } : undefined;
+  return isSettled
+    ? { purpose: 'ads', order, how: how.trim() || null, ignored: [...ignored] }
+    : undefined;
 }
 
 function readPurpose({ asked }: AgreementColumns, purpose: Purpose | null) {
@@ -72,26 +77,30 @@ function readPurpose({ asked }: AgreementColumns, purpose: Purpose | null) {
 
 const noDate = {
   ...{ asksHow: false, hasAnswers: false },
-  ...{ dateAt: null, refusals: [], unclearDate: null },
+  ...{ dateAt: null, noes: null, refusals: [], unclearDate: null },
 };
+
+function findNoes({ check }: ImportSource, { answerAt }: AgreementColumns) {
+  const rowCount = check.columns.find(({ index }) => index === answerAt)?.noCount ?? 0;
+  return answerAt === null || rowCount === 0 ? null : { index: answerAt, rowCount };
+}
 
 function findRefusals(
   { check: { columns } }: ImportSource,
-  { answerAt, dateAt }: AgreementColumns,
+  places: AgreementColumns,
+  ignored: readonly number[],
 ) {
-  const holding = new Set(
-    columns.flatMap((column) => (column.holdsRefusals ? [column.index] : [])),
-  );
   const headers = columns.map(({ header }) => header);
-  return findRefusalColumns(headers, { answerAt, dateAt })
-    .map(({ index }) => index)
-    .filter((index) => holding.has(index));
+  return findRefusalColumns(headers, places).map((index) => ({
+    index,
+    rowCount: columns.find((column) => column.index === index)?.refusalCount ?? 0,
+    isIgnored: ignored.includes(index),
+  }));
 }
 
 function describeDate(
   source: ImportSource,
-  columns: readonly DescribedColumn[],
-  found: AgreementColumns,
+  { columns, found, ignored }: ReturnType<typeof findColumns> & Pick<ImportChoices, 'ignored'>,
 ) {
   const date = columns.find(({ index }) => index === found.dateAt);
   if (date === undefined) {
@@ -102,7 +111,8 @@ function describeDate(
     asksHow: true,
     dateAt: date.index,
     hasAnswers: answers?.holdsAnswers === true,
-    refusals: findRefusals(source, found),
+    noes: findNoes(source, found),
+    refusals: findRefusals(source, found, ignored),
     unclearDate: date.unclearDate,
   };
 }
@@ -117,13 +127,16 @@ export function describeAgreement(source: ImportSource, choices: ImportChoices):
   const asksPurpose = found.asked.length > 0;
   const state = readPurpose(found, choices.purpose);
   const isStored = state === 'settled' || state === 'ads';
-  const date = isStored ? describeDate(source, columns, found) : noDate;
+  const date = isStored
+    ? describeDate(source, { columns, found, ignored: choices.ignored })
+    : noDate;
   const dates = listDates(found, state);
   const isDateOpen = dates.length > 0 && found.dateAt === null && !choices.withoutDate;
   const answers = {
     purpose: asksPurpose ? choices.purpose : null,
     order: date.unclearDate === null ? null : choices.order,
     how: choices.how,
+    ignored: date.refusals.flatMap(({ index, isIgnored }) => (isIgnored ? [index] : [])),
   };
   return {
     ...date,
@@ -153,7 +166,11 @@ export function chooseDate(
     return key === dateKey ? (suggested === dateKey ? 'new' : suggested) : key;
   });
   const isSame = keys.join() === choices.keys.join();
-  return { ...choices, keys, order: isSame ? choices.order : null, withoutDate: date === null };
+  return {
+    ...{ ...choices, keys, withoutDate: date === null },
+    order: isSame ? choices.order : null,
+    ignored: isSame ? choices.ignored : [],
+  };
 }
 
 export function choosePurpose(
@@ -162,7 +179,7 @@ export function choosePurpose(
   purpose: Purpose,
 ): ImportChoices {
   const { found } = findColumns(source, choices);
-  const chosen = { ...choices, purpose, withoutDate: false };
+  const chosen = { ...choices, purpose, ignored: [], withoutDate: false };
   return purpose === 'emails' || found.dateAt !== null || found.likelyDate === null
     ? chosen
     : chooseDate(source, chosen, found.likelyDate);
@@ -174,6 +191,14 @@ export function chooseOrder(choices: ImportChoices, order: AgreementDateOrder): 
 
 export function chooseHow(choices: ImportChoices, how: string): ImportChoices {
   return { ...choices, how };
+}
+
+export function chooseIgnored(
+  choices: ImportChoices,
+  { index, isIgnored }: { index: number; isIgnored: boolean },
+): ImportChoices {
+  const others = choices.ignored.filter((other) => other !== index);
+  return { ...choices, ignored: isIgnored ? [...others, index] : others };
 }
 
 export function chooseTarget(
@@ -190,10 +215,13 @@ export function chooseTarget(
   const index = source.check.columns[position]?.index;
   const wasLeftOut = describeAgreement(source, choices).leftOut.some((left) => left === index);
   const isSamePurpose = !wasLeftOut && before.asked.join() === after.asked.join();
+  const isSameDate = before.dateAt === after.dateAt;
+  const isSameFile = isSamePurpose && isSameDate && before.answerAt === after.answerAt;
   return {
     ...changed,
     purpose: isSamePurpose ? choices.purpose : null,
-    order: before.dateAt === after.dateAt ? choices.order : null,
+    order: isSameDate ? choices.order : null,
+    ignored: isSameFile ? choices.ignored : [],
     withoutDate: after.dateAt === null && (before.dateAt !== null || choices.withoutDate),
   };
 }
@@ -217,8 +245,15 @@ export function describePurpose(
     : `We use ${nameAt(dateAt)} as the day when they agreed.`;
 }
 
-export function describeRefusals(headers: readonly string[]) {
-  return `We also read ${list.format(headers)}. People who said no or withdrew there get no date.`;
+export function describeRefusals({ name, rowCount }: { name: string; rowCount: number }) {
+  return `${name}: ${rowCount === 0 ? '' : 'up to '}${formatCount(rowCount, 'row')}`;
+}
+
+export function describeNoes({ name, rowCount }: { name: string; rowCount: number }) {
+  const answers = `${formatCount(rowCount, 'answer')} in ${name}`;
+  return rowCount === 1
+    ? `${answers} reads like a no. This row gets no date.`
+    : `${answers} read like a no. These rows get no date.`;
 }
 
 export function describeOrder(date: string) {

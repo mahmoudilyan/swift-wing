@@ -1,5 +1,5 @@
 {
-  "id": "62e2c487-0a76-461f-b469-d8ee17455508",
+  "id": "87e3910c-5591-4421-a2ca-0bec131ca77c",
   "prevId": "6ac2ea30-de3f-419c-9955-6ac2075c10a7",
   "version": "7",
   "dialect": "postgresql",
@@ -8099,6 +8099,27 @@
         },
         "unread_date_count": {
           "name": "unread_date_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "unanswered_count": {
+          "name": "unanswered_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "refused_count": {
+          "name": "refused_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "kept_date_count": {
+          "name": "kept_date_count",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

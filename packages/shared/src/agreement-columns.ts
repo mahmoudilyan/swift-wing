@@ -1,4 +1,4 @@
-import { readAgreementAnswer, saysOnlyYesOrNo, saysRefused } from './agreement-answer.ts';
+import { readAgreementAnswer, saysNo, saysOnlyYesOrNo } from './agreement-answer.ts';
 import { readDateReadings } from './agreement-date.ts';
 import type { AgreementDateOrder } from './agreement-date.ts';
 import {
@@ -22,7 +22,7 @@ type AgreementFacts = {
 };
 
 export type DescribedColumn = ImportColumn & AgreementFacts & { header: string };
-export type AgreementAnswers = Omit<AgreementPart, 'purpose'> & {
+export type AgreementAnswers = Pick<AgreementPart, 'how' | 'order'> & {
   purpose: AgreementPart['purpose'] | null;
 };
 export type AgreementColumns = {
@@ -33,7 +33,7 @@ export type AgreementColumns = {
   dateAt: number | null;
   answerAt: number | null;
 };
-export type AgreementProblems = Partial<Record<keyof AgreementPart | 'date', string>>;
+export type AgreementProblems = Partial<Record<keyof AgreementAnswers | 'date', string>>;
 
 const shortestDate = 8;
 
@@ -161,8 +161,8 @@ export function findAgreementColumns(
 function findAnswerProblem(how: string | null, holdsAnswers: boolean) {
   const isGiven = how !== null && how.trim() !== '';
   if (isGiven && readAgreementAnswer(how) === null) {
-    return saysRefused(how) && !saysOnlyYesOrNo(how)
-      ? 'This reads like a no. Say how they agreed.'
+    return saysNo(how) && !saysOnlyYesOrNo(how)
+      ? 'This reads like a no, because of a word such as no, not, reject or withdraw. Say it in other words.'
       : 'Yes or no is not enough. Say how they agreed.';
   }
   return isGiven || holdsAnswers ? undefined : 'Say how they agreed.';

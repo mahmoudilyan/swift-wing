@@ -35,6 +35,8 @@ test.each([
   ['Newsletter opt-in date'],
   ['OPTIN_TIME'],
   ['Opted in on'],
+  ['Opted into our list on'],
+  ['End user consent date'],
   ['Marketing consent at'],
   ['تاريخ الموافقة'],
   ['Agreed on'],
@@ -89,6 +91,7 @@ test.each([
   ["Didn't agree to ads (date)"],
   ['Ads consent not given on'],
   ['No consent date'],
+  ['Do not consent since'],
   ['Consent withdrawn on'],
   ['Consent expiry date'],
   ['Opt-in expired on'],
@@ -245,14 +248,18 @@ test('says what is missing, one question after the other', () => {
   expect(problems({ purpose: 'ads', order: 'day_first', how: 'Yes' })).toEqual({
     how: 'Yes or no is not enough. Say how they agreed.',
   });
-  for (const how of ['Not accepted', 'Withdrawn', 'Opted out', 'لم يوافق']) {
+  for (const how of [
+    'Not accepted',
+    'Withdrawn',
+    'Opted out',
+    'لم يوافق',
+    'Accept/reject banner',
+  ]) {
     expect(problems({ purpose: 'ads', order: 'day_first', how })).toEqual({
-      how: 'This reads like a no. Say how they agreed.',
+      how: 'This reads like a no, because of a word such as no, not, reject or withdraw. Say it in other words.',
     });
   }
-  for (const how of ['Tick box', 'Cookie banner with accept and reject buttons']) {
-    expect(problems({ purpose: 'ads', order: 'day_first', how })).toEqual({});
-  }
+  expect(problems({ purpose: 'ads', order: 'day_first', how: 'Tick box' })).toEqual({});
 });
 
 test('needs no typed answer when a column holds the answers', () => {

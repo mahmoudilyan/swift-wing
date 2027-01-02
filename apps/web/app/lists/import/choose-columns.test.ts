@@ -12,7 +12,8 @@ import {
 const withoutAgreement = {
   holdsAnswers: false,
   holdsDates: false,
-  holdsRefusals: false,
+  noCount: 0,
+  refusalCount: 0,
   unclearDate: null,
 };
 const check: ImportCheck = {
@@ -60,6 +61,7 @@ test('starts with the guesses and a readable list name', () => {
     purpose: null,
     order: null,
     how: '',
+    ignored: [],
     withoutDate: false,
   });
   expect(startChoices(`${'a'.repeat(300)}.csv`, check).name).toHaveLength(200);
