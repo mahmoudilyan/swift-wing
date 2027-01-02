@@ -93,7 +93,7 @@ export function describeFailureNotice(notice: FailureNotice): string {
   return texts[notice.failure];
 }
 
-const adsManagers: Record<AdPlatform, string> = {
+export const adsManagers: Record<AdPlatform, string> = {
   linkedin: 'LinkedIn Campaign Manager',
   meta: 'Meta Ads Manager',
   google_ads: 'Google Ads',

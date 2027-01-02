@@ -22,7 +22,9 @@ const changeNames = [
   'account_closed',
   'google_not_eligible',
   'in_use',
+  'linkedin_disconnected',
   'linkedin_ends_soon',
+  'linkedin_people_to_take_out',
   'list_deleted',
   'many_answers',
   'many_groups',
@@ -154,6 +156,16 @@ const fail = (platform: AdPlatform, failure: string) =>
   `update audience_targets set status = 'failed', failure = '${failure}'
     where workspace_id = $1 and platform = '${platform}'`;
 
+const disconnectTwoDaysAgo = (platform: AdPlatform) =>
+  `update connections set status = 'closed', closed_at = now() - interval '2 days',
+    access_token = null, refresh_token = null where workspace_id = $1 and platform = '${platform}'`;
+const takeOutThree = (platform: AdPlatform) =>
+  `insert into audience_members (target_id, member_key, identifiers, state, sent_details, seen_in)
+    select audience_targets.id, key, array[key], 'pending_remove', key, audience_targets.id
+    from audience_targets join audiences on audiences.id = audience_id,
+      unnest(array['one', 'two', 'three']) as key
+    where audience_targets.workspace_id = $1 and platform = '${platform}' and name = 'Freight buyers'`;
+
 const changeStatements: Record<ChangeName, readonly string[]> = {
   account_closed: [fail('linkedin', 'account_closed')],
   google_not_eligible: [fail('google_ads', 'not_eligible')],
@@ -170,6 +182,8 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
       from audiences where audiences.id = audience_id and deleted_at is not null
       and audience_targets.workspace_id = $1`,
   ],
+  linkedin_disconnected: [disconnectTwoDaysAgo('linkedin')],
+  linkedin_people_to_take_out: [takeOutThree('linkedin')],
   linkedin_ends_soon: [
     `update connections set sign_in_ends_at = now() + interval '3 days'
       where workspace_id = $1 and platform = 'linkedin'`,
@@ -192,10 +206,7 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
     `update audience_targets set last_synced_at = now() - interval '2 days'
       where workspace_id = $1 and platform = 'meta'`,
   ],
-  meta_disconnected: [
-    `update connections set status = 'closed', closed_at = now() - interval '2 days',
-      access_token = null, refresh_token = null where workspace_id = $1 and platform = 'meta'`,
-  ],
+  meta_disconnected: [disconnectTwoDaysAgo('meta')],
   not_confirmed: [
     'delete from audience_permissions where workspace_id = $1',
     `update audience_targets set list_read_at = clock_timestamp(),
@@ -213,13 +224,7 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
       jsonb_build_object('country', 'DE', 'reason', 'not_confirmed', 'count', 20)) where workspace_id = $1`,
   ],
   paused: [`update audiences set paused_at = now() where workspace_id = $1`],
-  people_to_take_out: [
-    `insert into audience_members (target_id, member_key, identifiers, state, sent_details, seen_in)
-      select audience_targets.id, key, array[key], 'pending_remove', key, audience_targets.id
-      from audience_targets join audiences on audiences.id = audience_id,
-        unnest(array['one', 'two', 'three']) as key
-      where audience_targets.workspace_id = $1 and platform = 'meta' and name = 'Freight buyers'`,
-  ],
+  people_to_take_out: [takeOutThree('meta')],
   platform_in_use: [
     `update audience_targets set removed_at = now(), remove_failure = 'in_use'
       from audiences where audiences.id = audience_id and audiences.name = 'Freight buyers'

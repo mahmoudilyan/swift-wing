@@ -191,7 +191,9 @@ export function AccountChooser({ error, offer, returnTo }: AccountChooserProps) 
             <input type="hidden" name="intent" value="connect" />
             <AccountList label={title} offer={offer} chosen={chosen} onChoose={setChosen} />
           </Form>
-          {replacing !== undefined && <p className={classes['words']}>{replacing}</p>}
+          <div role="status" className={classes['news']}>
+            {replacing}
+          </div>
           <Powers platform={platform} />
         </>
       )}

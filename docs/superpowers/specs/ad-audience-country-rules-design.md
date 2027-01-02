@@ -89,6 +89,7 @@ How did they agree?                            Reach them without a list
 - [ ] A missing tick, answer or company country stops additions, never removals.
 - [ ] After somebody withdrew, the app says that the customer also has to ask the platform to delete the details, and gives the text for it.
 - [ ] While a platform is signed out, the page of the audience says how many people still have to be taken out there, and how to stop the ads by hand. After the next sign-in they are taken out first.
+- [ ] When somebody chooses another ad account than before, the choice says that the old audiences stay in the old account, that Swiftwing can't take anybody out of them any more, and to delete them there. It says how many people in them may no longer be there.
 
 ## Story 3: record who agreed, and how
 

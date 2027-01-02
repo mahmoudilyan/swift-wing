@@ -6,10 +6,9 @@ import type {
   Platform,
   TargetState,
 } from '@swift-wing/shared';
-import { and, count, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
-  audienceMembers,
   audiences,
   audienceSyncs,
   audienceTargets,
@@ -23,6 +22,7 @@ import { listNewestTicks, listUnconfirmed, readMatch } from './audience-ticks.ts
 import type { UnconfirmedPlatform } from './audience-ticks.ts';
 import { readDataSource } from './data-source.ts';
 import { byName } from './by-name.ts';
+import { countLeaving } from './leaving-people.ts';
 import { isLiveConnection } from './live-connection.ts';
 import { readCompanyCountries } from './company-countries.ts';
 
@@ -201,18 +201,13 @@ async function listShownTargets(
       })
       .from(connections)
       .where(and(eq(connections.workspaceId, workspaceId), isLiveConnection)),
-    database
-      .select({ targetId: audienceMembers.targetId, count: count() })
-      .from(audienceMembers)
-      .innerJoin(audienceTargets, eq(audienceTargets.id, audienceMembers.targetId))
-      .where(
-        and(
-          eq(audienceTargets.workspaceId, workspaceId),
-          audienceId === undefined ? undefined : eq(audienceTargets.audienceId, audienceId),
-          eq(audienceMembers.state, 'pending_remove'),
-        ),
-      )
-      .groupBy(audienceMembers.targetId),
+    countLeaving(
+      database,
+      and(
+        eq(audienceTargets.workspaceId, workspaceId),
+        audienceId === undefined ? undefined : eq(audienceTargets.audienceId, audienceId),
+      ),
+    ),
   ]);
   return { targets, running, accounts, leaving };
 }

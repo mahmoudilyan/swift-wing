@@ -287,7 +287,12 @@ test('somebody who cannot open the account chooses another one', async () => {
   ]);
 
   expect(outcome).toBe('choose_account');
-  expect(replacesAccount).toEqual({ id: '4417820936', name: 'Kestrel Robotics', audienceCount: 0 });
+  expect(replacesAccount).toEqual({
+    id: '4417820936',
+    name: 'Kestrel Robotics',
+    audienceCount: 0,
+    leavingCount: 0,
+  });
   expect(accounts.at(-1)).toMatchObject({ id: '9000000001', unusable: 'test' });
   expect([trial.status, missing.status, open.status]).toEqual([409, 409, 201]);
   expect(trial.body).toMatchObject({ error: "This account can't be used." });

@@ -1,7 +1,7 @@
-import { platformLabels } from '@swift-wing/shared';
+import { adsManagers, platformLabels } from '@swift-wing/shared';
 import type { AdPlatform, SignInAccounts } from '@swift-wing/shared';
 import type { OptionListOption } from '@swift-wing/ui';
-import { formatCount } from '../format-count.ts';
+import { formatCount, formatNumber } from '../format-count.ts';
 
 type AdAccount = SignInAccounts['accounts'][number];
 
@@ -66,16 +66,29 @@ export function describeLostAccount({ accounts, replacesAccount }: SignInAccount
     : undefined;
 }
 
-export function describeReplacing({ replacesAccount }: SignInAccounts, chosen: string | null) {
+export function describeReplacing(
+  { platform, replacesAccount }: SignInAccounts,
+  chosen: string | null,
+) {
   if (chosen === null || replacesAccount === null || replacesAccount.id === chosen) {
     return undefined;
   }
-  const { audienceCount } = replacesAccount;
-  const old =
-    audienceCount === 1 ? 'The old one stays where it is.' : 'The old ones stay where they are.';
-  return audienceCount === 0
-    ? undefined
-    : `${formatCount(audienceCount, 'audience')} will be made again in this account. ${old}`;
+  const { audienceCount, leavingCount, name } = replacesAccount;
+  if (audienceCount === 0) {
+    return undefined;
+  }
+  const [old, them] = audienceCount === 1 ? ['one stays', 'it'] : ['ones stay', 'them'];
+  const people = leavingCount === 1 ? 'person' : 'people';
+  return [
+    `${formatCount(audienceCount, 'audience')} will be made again in this account.`,
+    `The old ${old} in ${name}, and Swiftwing can't take anybody out of ${them} any more.`,
+    `Delete ${them} in ${adsManagers[platform]}.`,
+    ...(leavingCount === 0
+      ? []
+      : [
+          `${formatNumber(leavingCount)} ${people} in ${them} may no longer be there, so do this soon.`,
+        ]),
+  ].join(' ');
 }
 
 export function describeNoAccounts(platform: AdPlatform) {

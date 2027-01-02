@@ -1,5 +1,6 @@
 import { clerk } from '@clerk/testing/playwright';
 import type { Locator, Page } from '@playwright/test';
+import { findOverflow } from '../find-overflow.ts';
 import { signedInState } from '../signed-in-state.ts';
 import { findWcagViolations } from '../wcag-violations.ts';
 import { setSignIn } from './ads-api.ts';
@@ -7,6 +8,7 @@ import type { PlatformName } from './ads-api.ts';
 import { expect, phone, test, wide } from './open-ads.ts';
 
 const accounts = '/settings/integrations';
+const wholePage = 4200;
 
 function findPlatform(page: Page, button: string) {
   return page.getByRole('main').getByRole('button', { name: button });
@@ -217,6 +219,43 @@ test('an account is disconnected after saying what stops', async ({ page, openSc
   await page.goto('/ads');
   await expect(page.getByText('LinkedIn is disconnected')).toBeVisible();
   await expect(page.getByText(/^3 audiences stopped updating on \d+ \w+\.$/)).toBeVisible();
+});
+
+test('another ad account warns that nobody can be taken out of the old audiences any more', async ({
+  page,
+  openScenario,
+}) => {
+  test.slow();
+  await page.setViewportSize(wide);
+  await openScenario({
+    hasAudiences: true,
+    changes: ['linkedin_disconnected', 'linkedin_people_to_take_out'],
+  });
+  await page.goto('/ads');
+  await pressAndWaitForWindow(findPlatform(page, 'Connect LinkedIn').first());
+  const dialog = page.getByRole('dialog', { name: 'Choose a LinkedIn ad account' });
+  const news = dialog.getByRole('status');
+  await expect(dialog.getByRole('radio', { name: 'Kestrel Robotics EMEA' })).toBeChecked();
+  await expect(news).toBeEmpty();
+
+  await page.keyboard.press('ArrowDown');
+  await expect(dialog.getByRole('radio', { name: /North America/ })).toBeChecked();
+  for (const size of [wide, phone, { width: 320, height: 640 }]) {
+    await page.setViewportSize(size);
+    await expect(news).toHaveText(
+      "3 audiences will be made again in this account. The old ones stay in Kestrel Robotics EMEA, and Swiftwing can't take anybody out of them any more. Delete them in LinkedIn Campaign Manager. 3 people in them may no longer be there, so do this soon.",
+    );
+    await expect(news).toBeInViewport({ ratio: 1 });
+    expect(await findOverflow(page), `${size.width} px`).toBe(0);
+    await page.setViewportSize({ ...size, height: wholePage });
+    expect(await findWcagViolations(page), `${size.width} px`).toEqual([]);
+  }
+
+  await dialog.getByRole('button', { name: 'Connect account' }).press('Enter');
+  await expect(dialog).toBeHidden();
+  await page.setViewportSize(wide);
+  await page.goto(accounts);
+  await expect(page.getByText('Kestrel Robotics North America. 3 audiences')).toBeVisible();
 });
 
 test('signing in again removes the notice and starts the audiences', async ({

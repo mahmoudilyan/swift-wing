@@ -5,10 +5,15 @@
 }
 
 .form p,
+.news,
 .words {
   margin: 0;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+.news:empty {
+  margin-bottom: calc(var(--sw-space-l) * -1);
 }
 
 .accounts[data-long] {
