@@ -67,10 +67,10 @@ test('says for each platform who is left out, by country and reason', async () =
   expect(counted.leftOut).toEqual([
     ['SA', 'closed', 2],
     ['US', 'do_not_contact', 1],
-    ['US', 'same_person', 1],
     ['DE', 'no_agreement', 1],
     [null, 'no_agreement', 1],
     ['US', 'no_details', 1],
+    ['US', 'same_person', 1],
   ]);
 });
 
@@ -98,13 +98,12 @@ test('takes the countries of the company from the form until they are stored', a
     const { leftOut, upTo } = await estimate(send, listId, { companyCountries });
     return [upTo, leftOut];
   };
-  const withoutDate = [0, [['US', 'no_agreement', 1]]];
 
-  expect(await count()).toEqual(withoutDate);
+  expect((await ask(send, listId)).body).toMatchObject({ leadCount: 1, platforms: [] });
   expect(await count(['us'])).toEqual([1, []]);
   expect(await count(['US', 'EG'])).toEqual([0, [['US', 'closed', 1]]]);
   await saveCountries(['US', 'DE']);
-  expect(await count(['US'])).toEqual(withoutDate);
+  expect(await count(['US'])).toEqual([0, [['US', 'no_agreement', 1]]]);
   await saveCountries(['US']);
   expect(await count(['EG'])).toEqual([1, []]);
   expect((await ask(send, listId, { companyCountries: ['XX'] })).status).toBe(400);
@@ -188,6 +187,39 @@ test('says which details are missing when nobody can be matched', async () => {
   ]);
   expect(await read(nameless, { email: true })).toEqual(['no_emails', 'no_emails', 'no_emails']);
   expect(await read(closed, match)).toEqual([null, null, null]);
+});
+
+test('gives no missing detail as the reason when everybody is on do not contact', async () => {
+  const { createList, send, workspaceId } = await openWorkspace();
+  const emails = ['a@x.example', 'b@x.example'];
+  const blocked = await createList(emails.map((email) => ({ work_email: email })));
+  for (const email of emails) {
+    await addToDoNotContact(database, { workspaceId, leadKeys: leadKeys({ work_email: email }) });
+  }
+  expect(await estimate(send, blocked)).toMatchObject({
+    upTo: 0,
+    nobodyBecause: null,
+    leftOut: [['US', 'do_not_contact', 2]],
+  });
+});
+
+test('gives no missing name as the reason when the leads have names that may not be used', async () => {
+  const { createList, send } = await openWorkspace(undefined, { companyCountries: ['DE'] });
+  const dated = await createList([{ ...ada, ...agreed, country: 'Germany' }]);
+  const { body } = await ask(send, dated, {
+    platforms: ['linkedin'],
+    match: { name: true, email: false, phone: false },
+  });
+  expect(estimateSchema.parse(body)).toMatchObject({
+    withNameAndCompany: 1,
+    platforms: [
+      {
+        upTo: 0,
+        nobodyBecause: null,
+        leftOut: [{ country: 'DE', reason: 'no_details', count: 1 }],
+      },
+    ],
+  });
 });
 
 test('says when Swiftwing found every detail', async () => {

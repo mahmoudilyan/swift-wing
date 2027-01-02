@@ -1,5 +1,6 @@
 import { clerk } from '@clerk/testing/playwright';
 import type { Locator, Page } from '@playwright/test';
+import { findOverflow } from '../find-overflow.ts';
 import { signedInState } from '../signed-in-state.ts';
 import { findWcagViolations } from '../wcag-violations.ts';
 import { setSignIn } from './ads-api.ts';
@@ -7,6 +8,10 @@ import type { PlatformName } from './ads-api.ts';
 import { expect, phone, test, wide } from './open-ads.ts';
 
 const accounts = '/settings/integrations';
+const wholePage = 4200;
+const smallPhone = { width: 320, height: 640 };
+const lowPhone = { width: 320, height: 480 };
+const longName = 'KestrelRoboticsEuropeMiddleEastAndAfricaRetargetingAccountNumberSeventeen_2026';
 
 function findPlatform(page: Page, button: string) {
   return page.getByRole('main').getByRole('button', { name: button });
@@ -32,6 +37,51 @@ async function pressAndWaitForWindow(button: Locator) {
   if (!popup.isClosed()) {
     await popup.waitForEvent('close');
   }
+}
+
+function findSidewaysScroll(dialog: Locator) {
+  return dialog.evaluate((element) =>
+    Math.max(
+      ...Array.from(element.querySelectorAll('*'))
+        .filter((part) => getComputedStyle(part).overflowY === 'auto')
+        .map((part) => part.scrollWidth - part.clientWidth),
+    ),
+  );
+}
+
+async function findGap(upper: Locator, lower: Locator) {
+  const [first, second] = await Promise.all([upper.boundingBox(), lower.boundingBox()]);
+  return first === null || second === null ? NaN : second.y - first.y - first.height;
+}
+
+function nameAccount(id: string, name: string) {
+  return { id, name, currency: 'USD', state: 'open' as const };
+}
+
+function nameShops(count: number) {
+  return Array.from({ length: count }, (_, index) =>
+    nameAccount(`50000000${index}`, `Shop ${index}`),
+  );
+}
+
+function seesFocus(page: Page) {
+  return page.evaluate(() => {
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body) {
+      return false;
+    }
+    const { bottom, left, right, top } = focused.getBoundingClientRect();
+    return [top + 2, bottom - 2].every((height) =>
+      focused.contains(document.elementFromPoint((left + right) / 2, height)),
+    );
+  });
+}
+
+function findHiddenPart(radio: Locator) {
+  return radio.evaluate((element) => {
+    const frame = element.closest('[role="radiogroup"]')?.parentElement;
+    return element.getBoundingClientRect().bottom - (frame?.getBoundingClientRect().bottom ?? NaN);
+  });
 }
 
 test('an ad platform is connected in its own window, then its account is chosen', async ({
@@ -217,6 +267,149 @@ test('an account is disconnected after saying what stops', async ({ page, openSc
   await page.goto('/ads');
   await expect(page.getByText('LinkedIn is disconnected')).toBeVisible();
   await expect(page.getByText(/^3 audiences stopped updating on \d+ \w+\.$/)).toBeVisible();
+});
+
+test('another ad account warns that nobody can be taken out of the old audiences any more', async ({
+  page,
+  openScenario,
+}) => {
+  test.slow();
+  await page.setViewportSize(wide);
+  await openScenario({
+    hasAudiences: true,
+    changes: ['linkedin_disconnected', 'linkedin_people_to_take_out'],
+  });
+  await page.goto('/ads');
+  await pressAndWaitForWindow(findPlatform(page, 'Connect LinkedIn').first());
+  const dialog = page.getByRole('dialog', { name: 'Choose a LinkedIn ad account' });
+  const news = dialog.getByRole('status');
+  await expect(dialog.getByRole('radio', { name: 'Kestrel Robotics EMEA' })).toBeChecked();
+  await expect(news).toBeEmpty();
+
+  await page.keyboard.press('ArrowDown');
+  await expect(dialog.getByRole('radio', { name: /North America/ })).toBeChecked();
+  for (const size of [wide, phone, smallPhone]) {
+    await page.setViewportSize(size);
+    await expect(news).toHaveText(
+      "3 audiences will be made again in this account. The old ones stay in Kestrel Robotics EMEA, and Swiftwing can't take anybody out of them any more. Delete them in LinkedIn Campaign Manager. 3 people in them may no longer be there, so do this soon.",
+    );
+    await expect(news).toBeInViewport({ ratio: 1 });
+    expect(await findOverflow(page), `${size.width} px`).toBe(0);
+    await page.setViewportSize({ ...size, height: wholePage });
+    expect(await findWcagViolations(page), `${size.width} px`).toEqual([]);
+  }
+
+  await dialog.getByRole('button', { name: 'Connect account' }).press('Enter');
+  await expect(dialog).toBeHidden();
+  await page.setViewportSize(wide);
+  await page.goto(accounts);
+  await expect(page.getByText('Kestrel Robotics North America. 3 audiences')).toBeVisible();
+});
+
+test('the warning and the chosen account stay in sight in a long list', async ({
+  page,
+  openScenario,
+}) => {
+  test.slow();
+  await page.setViewportSize(wide);
+  await openScenario({
+    hasAudiences: true,
+    changes: ['linkedin_disconnected', 'linkedin_people_to_take_out'],
+  });
+  const old = nameAccount('508211946', longName);
+  await setSignIn({ platform: 'linkedin', linkedinAccounts: [...nameShops(8), old] });
+  await page.goto('/ads');
+  await pressAndWaitForWindow(findPlatform(page, 'Connect LinkedIn').first());
+  const dialog = page.getByRole('dialog', { name: 'Choose a LinkedIn ad account' });
+  const news = dialog.getByRole('status');
+  const earlier = dialog.getByRole('radio', { name: longName });
+  await expect(earlier).toBeChecked();
+
+  for (const size of [wide, phone, smallPhone]) {
+    const width = `${size.width} px`;
+    await page.setViewportSize(size);
+    await earlier.check();
+    await earlier.focus();
+    await expect(earlier).toBeInViewport({ ratio: 1 });
+    await expect(news).toBeEmpty();
+    expect(await findSidewaysScroll(dialog), width).toBe(0);
+
+    for (const name of ['Shop 7', 'Shop 6', 'Shop 5']) {
+      await page.keyboard.press('ArrowUp');
+      const chosen = dialog.getByRole('radio', { name });
+      await expect(chosen).toBeChecked();
+      await expect(chosen).toBeInViewport({ ratio: 1 });
+      await expect(news).toBeInViewport({ ratio: 1 });
+      expect(await findGap(chosen, news), `${name}, ${width}`).toBeGreaterThanOrEqual(0);
+    }
+    await dialog.getByRole('radio', { name: 'Shop 0' }).check();
+    await expect(news).toBeInViewport({ ratio: 1 });
+    await expect(
+      dialog.getByRole('button', { name: 'Connect account' }),
+    ).toHaveAccessibleDescription(/^3 audiences will be made again in this account\./);
+    expect(await findSidewaysScroll(dialog), width).toBe(0);
+    await page.setViewportSize({ ...size, height: wholePage });
+    expect(await findWcagViolations(page), width).toEqual([]);
+  }
+});
+
+for (const { lowest, name, size } of [
+  { name: 'the account of before', size: phone, lowest: '508211946' },
+  { name: 'the account of before', size: smallPhone, lowest: '508211946' },
+  { name: 'the account of before', size: lowPhone, lowest: '508211946' },
+  { name: 'the warning', size: smallPhone, lowest: '500000009' },
+  { name: 'the warning', size: lowPhone, lowest: '500000009' },
+]) {
+  test(`a long list opens at its search with ${name} at ${size.width} x ${size.height}`, async ({
+    page,
+    openScenario,
+  }) => {
+    await page.setViewportSize(size);
+    await openScenario({ hasAudiences: true, changes: ['linkedin_disconnected'] });
+    const linkedinAccounts = [...nameShops(8), nameAccount(lowest, 'Kestrel Robotics')];
+    await setSignIn({ platform: 'linkedin', linkedinAccounts });
+    await page.goto('/ads');
+    await pressOnceClerkLoaded(findPlatform(page, 'Connect LinkedIn').first());
+    const dialog = page.getByRole('dialog', { name: 'Choose a LinkedIn ad account' });
+    await expect(dialog.getByRole('searchbox', { name: 'Search accounts' })).toBeFocused();
+    expect(await seesFocus(page)).toBe(true);
+
+    const chosen = dialog.getByRole('radio', { checked: true });
+    await expect(chosen).toHaveValue(lowest === '508211946' ? lowest : '500000000');
+    expect(await findHiddenPart(chosen)).toBeLessThanOrEqual(0);
+  });
+}
+
+test('the focus is never under the warning on a low phone', async ({ page, openScenario }) => {
+  test.slow();
+  await page.setViewportSize(wide);
+  await openScenario({
+    hasAudiences: true,
+    changes: ['meta_disconnected', 'people_to_take_out'],
+  });
+  const closed = { ...nameAccount('1', 'Kestrel Terms'), state: 'terms_not_accepted' as const };
+  const old = nameAccount('20411873', longName);
+  await setSignIn({ platform: 'meta', metaAccounts: [closed, ...nameShops(4), old] });
+  await page.goto('/ads');
+  await pressAndWaitForWindow(findPlatform(page, 'Connect Meta').first());
+  const dialog = page.getByRole('dialog', { name: 'Choose a Meta ad account' });
+  await expect(dialog.getByRole('radio', { name: longName })).toBeChecked();
+
+  for (const height of [844, 664, 640, 568, 480, 360]) {
+    for (const width of [390, 320]) {
+      const size = `${width} x ${height}`;
+      await page.setViewportSize({ width, height });
+      await dialog.getByRole('radio', { name: longName }).check();
+      await dialog.getByRole('radio', { name: longName }).focus();
+      await expect.poll(() => seesFocus(page), size).toBe(true);
+      for (const key of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'Tab']) {
+        await page.keyboard.press(key);
+        await expect.poll(() => seesFocus(page), `${key}, ${size}`).toBe(true);
+      }
+      await expect(dialog.getByRole('link', { name: /Custom Audience terms/ })).toBeFocused();
+      await expect(dialog.getByRole('status')).not.toBeEmpty();
+    }
+  }
 });
 
 test('signing in again removes the notice and starts the audiences', async ({

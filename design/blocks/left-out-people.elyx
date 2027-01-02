@@ -1,0 +1,178 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+
+// One country and one reason, with its number of leads. The name of the country and the reason wrap, the number does not. On a phone narrower than 384 px the reason stands on its own line under the country and the number.
+export leftOutRow = frame {
+  left: 560px,
+  top: 0px,
+  width: 480px,
+  layout: {stack: {item-gap: lengths.space.m}},
+  children: [country, leads, reason],
+
+  country = text : styles.denseCell {
+    width: 150px,
+    contents: "Saudi Arabia"
+  }
+
+  leads = text : styles.denseCell {
+    width: 64px,
+    align: .right,
+    contents: "1,702"
+  }
+
+  reason = text : styles.denseCell {
+    width: 242px,
+    fill[0].color: colors.color.ink-soft,
+    contents: "Can't be sent for now"
+  }
+}
+
+// Stands under the bars of the platforms in the form of an audience. Each lead counts once for a platform. The largest group comes first. Giving a tick moves its people out of "Needs your confirmation" at once.
+@variants(onePlatformOfTwo, syncedGroups)
+export leftOutPeople = frame {
+  left: 0px,
+  top: 0px,
+  width: 480px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  children: [groupsTitle, group1, group2, group3, group4, group5, moreGroups, rulesLink],
+
+  // With more than one platform that leaves out the same leads: "1,886 leads are left out at Meta and Google Ads".
+  groupsTitle = text : styles.controlLabel {
+    width: 100%,
+    contents: "1,886 leads are left out"
+  }
+
+  group1 = frame : leftOutRow {
+    width: 100%
+  }
+
+  group2 = frame : leftOutRow {
+    width: 100%,
+
+    country {
+      contents: "Not known"
+    }
+
+    leads {
+      contents: "96"
+    }
+
+    reason {
+      contents: "No date when they agreed"
+    }
+  }
+
+  group3 = frame : leftOutRow {
+    width: 100%,
+
+    country {
+      contents: "Germany"
+    }
+
+    leads {
+      contents: "40"
+    }
+
+    reason {
+      contents: "Needs your confirmation"
+    }
+  }
+
+  group4 = frame : leftOutRow {
+    width: 100%,
+
+    country {
+      contents: "Egypt"
+    }
+
+    leads {
+      contents: "24"
+    }
+  }
+
+  group5 = frame : leftOutRow {
+    width: 100%,
+
+    country {
+      contents: "United States"
+    }
+
+    leads {
+      contents: "9"
+    }
+
+    reason {
+      contents: "Same person as another lead"
+    }
+  }
+
+  // Opens the rest in the same list, and then says Show fewer. It says groups, so that nobody reads the number as people.
+  moreGroups = frame : buttons.quietToolbarButton {
+    buttonIcon {
+      display: .none
+    }
+
+    buttonLabel {
+      contents: "and 12 more groups"
+    }
+  }
+
+  // Stands once under all groups. The form keeps what was typed.
+  rulesLink = text : styles.denseNote {
+    contents: "Why these rules? (opens in a new tab)"
+  }
+}
+
+// The platforms leave out different leads, so each has its own list, and the link stands under the last one.
+export onePlatformOfTwo = frame : leftOutPeople {
+  left: 0px,
+  top: 320px,
+
+  groupsTitle {
+    contents: "1,942 leads are left out at LinkedIn"
+  }
+
+  rulesLink {
+    display: .none
+  }
+}
+
+// On the page of an audience, under the people matched. It shows what the last sync counted, also while the sync is paused and after the list was deleted. Before the first count it is not there.
+export syncedGroups = frame : leftOutPeople {
+  left: 0px,
+  top: 640px,
+  width: 860px,
+  children: [groupsTitle, syncedAt, group1, group2, group3, group4, group5, moreGroups, rulesLink],
+
+  syncedAt = text : styles.denseNote {
+    contents: "Last sync: Today, 17:40"
+  }
+}
+
+// In settings, while people wait for a tick and an older tick exists. The form can't know who was sent before.
+export sentBeforeNote = text : styles.denseNote {
+  left: 560px,
+  top: 80px,
+  width: 480px,
+  contents: "Anybody who was sent before and only needs your confirmation stays, so the real number can be higher."
+}
+
+// In place of the number, the bars and the groups when a country of the company closes everything. Then there are no ticks either. With two countries it names only those that close. On the page of an audience it stands in place of the groups.
+export closedCompany = frame {
+  left: 560px,
+  top: 160px,
+  width: 480px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  children: [closedLine, rulesLink],
+
+  closedLine = text : styles.itemTitle {
+    width: 100%,
+    contents: "Your company works in Egypt, so nobody can be sent for now."
+  }
+
+  rulesLink = text : styles.denseNote {
+    contents: "Why these rules? (opens in a new tab)"
+  }
+}

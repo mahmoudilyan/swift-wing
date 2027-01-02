@@ -2,7 +2,6 @@ import { countries } from '@swift-wing/shared';
 import { Text } from '@swift-wing/ui';
 import { countryChoices } from '../lists/companies/chip-choices.ts';
 import { ChipField } from '../lists/companies/chip-field.tsx';
-import { describeCountries } from './describe-countries.ts';
 import type { TypedCountry } from './use-typed-country.ts';
 
 export const companyQuestion = 'Where does your company work?';
@@ -10,6 +9,7 @@ const companyNote =
   'Every country where it is registered, has an office, or has people working on these ads';
 
 type CompanyCountriesFieldProps = {
+  effect: string | undefined;
   error: string | undefined;
   label: string;
   onChange: (countries: string[]) => void;
@@ -18,6 +18,7 @@ type CompanyCountriesFieldProps = {
 };
 
 export function CompanyCountriesField({
+  effect,
   error,
   label,
   onChange,
@@ -38,9 +39,9 @@ export function CompanyCountriesField({
       onType={typed.onType}
     >
       <div role="status">
-        {values.length > 0 && (
+        {effect !== undefined && (
           <Text look="dense-note" tone="soft">
-            {describeCountries(values)}
+            {effect}
           </Text>
         )}
       </div>

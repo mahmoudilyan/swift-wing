@@ -4,6 +4,7 @@ import { Button, Dialog } from '@swift-wing/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Form } from 'react-router';
 import { CompanyCountriesField, companyQuestion } from '../company/company-countries-field.tsx';
+import { describeCountries } from '../company/describe-countries.ts';
 import { useTypedCountry } from '../company/use-typed-country.ts';
 import { DialogError } from './dialog-error.tsx';
 import classes from './dialog-parts.module.css';
@@ -89,6 +90,7 @@ function ChangeAnswer({ error, isSaving, onClose, settings }: CompanyCountriesDi
           <input key={country} type="hidden" name="country" value={country} />
         ))}
         <CompanyCountriesField
+          effect={describeCountries(chosen)}
           label="Countries"
           values={chosen}
           typed={typed}

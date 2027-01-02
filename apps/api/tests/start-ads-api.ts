@@ -54,17 +54,24 @@ const usualAccounts = [
   { id: '508211946', name: 'Kestrel Robotics EMEA', currency: 'EUR', state: 'open' },
   { id: '508377102', name: 'Kestrel Robotics North America', currency: 'USD', state: 'open' },
 ] as const;
+const usualMetaAccount = {
+  id: '20411873',
+  name: 'Kestrel Robotics',
+  currency: 'EUR',
+  state: 'open',
+} as const;
 const accountSchema = z.object({
   id: z.string(),
   name: z.string(),
   currency: z.string(),
-  state: z.enum(['open', 'view_only']),
+  state: z.enum(['open', 'view_only', 'terms_not_accepted']),
 });
 const signInSchema = z.object({
   platform: platformSchema,
   outcome: z.enum(['approved', 'cancelled']).default('approved'),
   withheldScopes: z.array(z.string()).default([]),
   linkedinAccounts: z.array(accountSchema).default([...usualAccounts]),
+  metaAccounts: z.array(accountSchema).default([usualMetaAccount]),
 });
 
 server.post('/test/scenario', (request) =>
@@ -72,9 +79,10 @@ server.post('/test/scenario', (request) =>
 );
 
 server.post('/test/sign-in', async (request, reply) => {
-  const { linkedinAccounts, platform, ...change } = signInSchema.parse(request.body);
+  const { linkedinAccounts, metaAccounts, platform, ...change } = signInSchema.parse(request.body);
   fake.changeSignIn(platform, change);
   fake.setAccounts('linkedin', linkedinAccounts);
+  fake.setAccounts('meta', metaAccounts);
   return reply.code(204).send();
 });
 

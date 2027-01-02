@@ -1,7 +1,7 @@
-import { platformLabels } from '@swift-wing/shared';
+import { adsManagers, platformLabels } from '@swift-wing/shared';
 import type { AdPlatform, SignInAccounts } from '@swift-wing/shared';
 import type { OptionListOption } from '@swift-wing/ui';
-import { formatCount } from '../format-count.ts';
+import { formatCount, formatNumber } from '../format-count.ts';
 
 type AdAccount = SignInAccounts['accounts'][number];
 
@@ -40,8 +40,10 @@ export function describeAccounts(accounts: readonly AdAccount[]): OptionListOpti
   });
 }
 
-export function findFirstUsable(accounts: readonly AdAccount[]) {
-  return accounts.find(({ unusable }) => unusable === null)?.id ?? null;
+export function findFirstChoice({ accounts, replacesAccount }: SignInAccounts) {
+  const usable = accounts.filter(({ unusable }) => unusable === null);
+  const earlier = usable.find(({ id }) => id === replacesAccount?.id);
+  return (earlier ?? usable[0])?.id ?? null;
 }
 
 export function describePowers(platform: AdPlatform) {
@@ -66,16 +68,48 @@ export function describeLostAccount({ accounts, replacesAccount }: SignInAccount
     : undefined;
 }
 
-export function describeReplacing({ replacesAccount }: SignInAccounts, chosen: string | null) {
+function describeStaying(
+  platform: AdPlatform,
+  {
+    audienceCount,
+    leavingCount,
+    name,
+    stayingCount,
+  }: NonNullable<SignInAccounts['replacesAccount']>,
+) {
+  if (stayingCount === 0) {
+    return [];
+  }
+  const [ones, stay, them] = stayingCount === 1 ? ['one', 'stays', 'it'] : ['ones', 'stay', 'them'];
+  const old =
+    stayingCount === audienceCount ? `The old ${ones}` : formatCount(stayingCount, 'audience');
+  const people = leavingCount === 1 ? 'person' : 'people';
+  return [
+    `${old} ${stay} in ${name}, and Swiftwing can't take anybody out of ${them} any more.`,
+    `Delete ${them} in ${adsManagers[platform]}.`,
+    ...(leavingCount === 0
+      ? []
+      : [
+          `${formatNumber(leavingCount)} ${people} in ${them} may no longer be there, so do this soon.`,
+        ]),
+  ];
+}
+
+export function describeReplacing(
+  { platform, replacesAccount }: SignInAccounts,
+  chosen: string | null,
+) {
   if (chosen === null || replacesAccount === null || replacesAccount.id === chosen) {
     return undefined;
   }
   const { audienceCount } = replacesAccount;
-  const old =
-    audienceCount === 1 ? 'The old one stays where it is.' : 'The old ones stay where they are.';
-  return audienceCount === 0
-    ? undefined
-    : `${formatCount(audienceCount, 'audience')} will be made again in this account. ${old}`;
+  const words = [
+    ...(audienceCount === 0
+      ? []
+      : [`${formatCount(audienceCount, 'audience')} will be made again in this account.`]),
+    ...describeStaying(platform, replacesAccount),
+  ];
+  return words.length === 0 ? undefined : words.join(' ');
 }
 
 export function describeNoAccounts(platform: AdPlatform) {

@@ -71,9 +71,10 @@ async function chooseMembers(
     companyCountries: companyCountries ?? [],
   };
   return {
-    ...decide({ ...conditions, platform })(confirmed),
+    ...decide({ ...conditions, platform }).choose(confirmed),
     answers: new Set(leads.flatMap(({ agreement }: AudienceLead) => agreement?.how ?? [])),
-    listGoing: (other: AdPlatform) => decide({ ...conditions, platform: other })('assumed').going,
+    listGoing: (other: AdPlatform) =>
+      decide({ ...conditions, platform: other }).choose('assumed').going,
   };
 }
 

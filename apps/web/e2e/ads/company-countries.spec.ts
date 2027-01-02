@@ -49,15 +49,17 @@ test('the first audience asks where the company works, and the next one does not
 
   await chooseCountry(page, 'KSA');
   await expect(
-    page.getByText('Your company works in Saudi Arabia, so nobody can be sent to ad platforms.'),
+    page.getByText('Your company works in Saudi Arabia, so nobody can be sent for now.'),
   ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Nobody' })).toBeVisible();
+  await expect(page.getByText(counting)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Why these rules/ })).toBeVisible();
   await findCountries(page).press('Backspace');
   await expect(page.getByRole('button', { name: 'Remove Saudi Arabia' })).toHaveCount(0);
   await chooseCountry(page, 'united states');
-  await expect(page.getByRole('heading', { name: 'Up to 400 people' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nobody yet' })).toBeVisible();
 
   await page.getByRole('checkbox', { name: notice }).press('Space');
+  await expect(page.getByRole('heading', { name: 'Up to 400 people' })).toBeVisible();
 
   await findCountries(page).pressSequentially('Germ');
   await page.getByRole('button', { name: 'Create audience' }).click();
@@ -70,7 +72,7 @@ test('the first audience asks where the company works, and the next one does not
   await expect(page.getByRole('status').filter({ hasText: 'was made' })).toHaveCount(1);
 
   await page.goto(address);
-  await expect(page.getByRole('heading', { name: 'Up to 400 people' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '400 leads are left out' })).toBeVisible();
   await expect(findCountries(page)).toHaveCount(0);
   await page.goto('/settings');
   const part = page.getByRole('region', { name: 'Where your company works' });
@@ -105,7 +107,7 @@ test('whoever answers second reads what was stored, and looks again', async ({
   ).toBeVisible();
   await expect(findCountries(other)).toHaveCount(0);
   await expect(other.getByRole('button', { name: 'Create audience' })).toBeFocused();
-  await expect(other.getByRole('heading', { name: 'Up to 400 people' })).toHaveCount(0);
+  await expect(other.getByText('No date when they agreed')).toBeVisible();
   await expect(other.getByRole('textbox', { name: 'Audience name' })).toHaveValue(
     'For United States',
   );
@@ -136,6 +138,26 @@ test('an older audience says what is missing, and is answered in its settings', 
   await expect(page.getByText('Say where your company works')).toHaveCount(0);
 });
 
+test('a paused audience without an answer says both in one notice', async ({
+  page,
+  openScenario,
+}) => {
+  await page.setViewportSize(wide);
+  const { audienceIds } = await openScenario({
+    companyCountries: [],
+    hasAudiences: true,
+    changes: ['paused'],
+  });
+  await page.goto(`/ads/${audienceIds['Freight buyers']}`);
+  await expect(
+    page.getByText(
+      'The sync is paused. It adds nobody until you answer and resume it, and only people with a date when they agreed to ads stay in it.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByText('The sync is paused', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/adds nobody/)).toHaveCount(1);
+});
+
 test('an admin changes the countries in the settings with the keyboard', async ({
   page,
   openScenario,
@@ -159,7 +181,7 @@ test('an admin changes the countries in the settings with the keyboard', async (
   await findCountries(page, 'Countries').fill('egy');
   await page.getByRole('option', { name: 'Egypt' }).click();
   await expect(
-    dialog.getByText('Your company works in Egypt, so nobody can be sent to ad platforms.'),
+    dialog.getByText('Your company works in Egypt, so nobody can be sent for now.'),
   ).toBeVisible();
   expect(await findWcagViolations(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Save countries' }).press('Enter');

@@ -153,6 +153,18 @@ export function isAudienceField(field: string | undefined): field is AudienceFie
   return audienceFields.some((known) => known === field);
 }
 
+function mayHaveOnlyBlockedLeads({ leadCount, platforms }: Estimate) {
+  const isOnlyBlocked = platforms.some(({ leftOut }) => {
+    const blocked = leftOut.filter(({ reason }) => reason === 'do_not_contact');
+    return blocked.reduce((total, { count }) => total + count, 0) === leadCount;
+  });
+  return leadCount > 0 && (platforms.length === 0 || isOnlyBlocked);
+}
+
 export function findNobody(estimate: Estimate | undefined) {
-  return estimate !== undefined && estimate.withEmail + estimate.withPhone === 0;
+  return (
+    estimate !== undefined &&
+    estimate.withEmail + estimate.withPhone === 0 &&
+    !mayHaveOnlyBlockedLeads(estimate)
+  );
 }

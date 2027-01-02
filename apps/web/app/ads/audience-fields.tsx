@@ -4,7 +4,7 @@ import { ChoiceRow, PlatformRow, SelectField } from '@swift-wing/ui';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { CompanyCountriesField, companyQuestion } from '../company/company-countries-field.tsx';
-import { describeStop } from '../company/describe-countries.ts';
+import { describeCountries } from '../company/describe-countries.ts';
 import { ConnectButton } from '../connect/connect-button.tsx';
 import { findAccountAction } from '../connect/describe-accounts.ts';
 import { platformLogos } from '../connect/platform-logos.ts';
@@ -175,27 +175,24 @@ export function MatchFields({ form }: FieldProps) {
 }
 
 export function CountriesPart({ form }: FieldProps) {
-  const { companyCountries: stored } = form.context;
-  const stop = describeStop(stored ?? []);
-  if (stored === null) {
-    return (
+  const { chosenCountries, closedLine, context, values } = form;
+  return (
+    context.companyCountries === null && (
       <FormPart>
         <CompanyCountriesField
+          effect={
+            closedLine === undefined
+              ? describeCountries(chosenCountries, values.platforms)
+              : undefined
+          }
           label={companyQuestion}
-          values={form.chosenCountries}
+          values={chosenCountries}
           typed={form.typedCountry}
           error={form.errors.companyCountries}
           onChange={(companyCountries) => {
             form.change({ companyCountries });
           }}
         />
-      </FormPart>
-    );
-  }
-  return (
-    stop !== undefined && (
-      <FormPart>
-        <FormNote>{stop}</FormNote>
       </FormPart>
     )
   );

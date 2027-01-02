@@ -15,7 +15,7 @@ type Screen = {
 const sizes = [wide, { width: 768, height: 1024 }, phone, { width: 320, height: 640 }];
 const freight = ({ audienceIds }: PreparedScenario) => `/ads/${audienceIds['Freight buyers']}`;
 
-const wholePage = 1800;
+const wholePage = 4200;
 
 const screens: Screen[] = [
   {
@@ -58,7 +58,7 @@ const screens: Screen[] = [
     name: 'a new audience',
     scenario: { hasAudiences: true },
     address: ({ listIds }) => `/ads/new?list=${listIds['Food producers, DACH']}`,
-    shows: 'About 1,600 people',
+    shows: 'Nobody yet',
   },
   {
     name: 'the first audience, which asks where the company works',
@@ -97,6 +97,26 @@ const screens: Screen[] = [
     scenario: { hasAudiences: true, changes: ['not_confirmed', 'paused'] },
     address: freight,
     shows: 'Some people need your confirmation',
+  },
+  {
+    name: 'an audience that leaves out many groups',
+    scenario: { hasAudiences: true, changes: ['many_groups'] },
+    address: freight,
+    shows: 'and 2 more groups',
+    isLong: true,
+  },
+  {
+    name: 'an audience of a company in a closed country',
+    scenario: { companyCountries: ['EG', 'US'], hasAudiences: true },
+    address: freight,
+    shows: 'Your company works in Egypt, so nobody can be sent for now.',
+  },
+  {
+    name: 'why these rules',
+    scenario: { accounts: [] },
+    address: () => '/ads/rules',
+    shows: 'This is not legal advice.',
+    isLong: true,
   },
   {
     name: 'no lists',
@@ -178,3 +198,25 @@ for (const { address, isLong = false, name, scenario, shows } of screens) {
     }
   });
 }
+
+test('the words of a group are not broken on a narrow phone', async ({ page, openScenario }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const { audienceIds } = await openScenario({ hasAudiences: true, changes: ['not_confirmed'] });
+  await page.goto(`/ads/${audienceIds['Food producers, DACH']}`);
+  await expect(page.getByText('United States 2,100 Needs your confirmation')).toBeVisible();
+  const reasons = page.getByRole('listitem').getByText('Needs your confirmation', { exact: true });
+  await expect(reasons.first()).toBeVisible();
+  const rowsOfWord = await reasons.evaluateAll((elements) =>
+    elements.map((element) => {
+      const range = document.createRange();
+      const text = element.firstChild;
+      const words = text?.textContent ?? '';
+      if (text !== null) {
+        range.setStart(text, words.indexOf('confirmation'));
+        range.setEnd(text, words.length);
+      }
+      return range.getClientRects().length;
+    }),
+  );
+  expect(new Set(rowsOfWord)).toEqual(new Set([1]));
+});

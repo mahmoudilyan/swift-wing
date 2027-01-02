@@ -88,7 +88,7 @@ const noUses = { audiences: [], workflows: [], signals: [], signalsLeavingOut: [
 test('names the audiences and workflows that lose their list', () => {
   expect(describeListUses(noUses)).toEqual([]);
   expect(describeListUses({ ...noUses, audiences: ['Buyers'], workflows: ['New leads'] })).toEqual([
-    'The audience Buyers stops updating. It adds nobody, and still takes out people who may not be sent any more.',
+    'The audience Buyers stops updating. It adds nobody, and still takes out people who may not be sent any more. After 30 days, everybody from this list is taken out of it.',
     'The workflow New leads uses this list and needs another one.',
   ]);
   expect(
@@ -98,7 +98,7 @@ test('names the audiences and workflows that lose their list', () => {
       workflows: ['One', 'Two', 'Three', 'Four', 'Five'],
     }),
   ).toEqual([
-    '2 audiences stop updating: A and B. They add nobody, and still take out people who may not be sent any more.',
+    '2 audiences stop updating: A and B. They add nobody, and still take out people who may not be sent any more. After 30 days, everybody from this list is taken out of these 2 audiences.',
     '5 workflows use this list and need another one: One, Two, Three and 2 more.',
   ]);
 });

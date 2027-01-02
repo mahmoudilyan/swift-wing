@@ -314,7 +314,7 @@ test('a change says what happens, and is sent with the answer it replaces', asyn
   fireEvent.change(field, { target: { value: 'KSA' } });
   fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
   expect(
-    dialog.getByText('Your company works in Saudi Arabia, so nobody can be sent to ad platforms.'),
+    dialog.getByText('Your company works in Saudi Arabia, so nobody can be sent for now.'),
   ).toBeDefined();
   fireEvent.click(dialog.getByRole('button', { name: 'Save countries' }));
 

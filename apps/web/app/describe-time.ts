@@ -55,6 +55,10 @@ function startOfDay(at: Date, timeZone: string) {
   return Date.parse(`${describeFullDay(at, timeZone)} 00:00 UTC`);
 }
 
+export function describeTomorrow({ now, timeZone }: Moments) {
+  return describeFullDay(new Date(startOfDay(now, timeZone) + dayMs), 'UTC');
+}
+
 export function describeMoment(at: string, moments: Moments) {
   const { now, timeZone } = moments;
   const moment = new Date(at);

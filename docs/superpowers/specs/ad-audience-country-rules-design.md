@@ -64,8 +64,8 @@ Permission
 How did they agree?                            Reach them without a list
 [ Tick box in our plugin, link to it     ]     Make an ad in Meta for people in Saudi
 [x] They gave us these details themselves      Arabia who run a business or a page, and
-    and agreed to ads on Meta. It was          name your customer in the ad.
-    their choice, not a condition.             [ Show the steps ]
+    and agreed to ads on Meta. It was          say in the ad what kind of business it is
+    their choice, not a condition.             for.  [ Show the steps ]
 ```
 
 ## Story 1: leave out people who can't be sent
@@ -89,6 +89,7 @@ How did they agree?                            Reach them without a list
 - [ ] A missing tick, answer or company country stops additions, never removals.
 - [ ] After somebody withdrew, the app says that the customer also has to ask the platform to delete the details, and gives the text for it.
 - [ ] While a platform is signed out, the page of the audience says how many people still have to be taken out there, and how to stop the ads by hand. After the next sign-in they are taken out first.
+- [ ] When somebody chooses another ad account than before, the choice says that the old audiences stay in the old account, that Swiftwing can't take anybody out of them any more, and to delete them there. It counts every audience that is still there, also one that was removed in Swiftwing but that the platform kept, and says how many people in them may no longer be there.
 
 ## Story 3: record who agreed, and how
 
@@ -116,7 +117,7 @@ How did they agree?                            Reach them without a list
 
 ## Story 5: say how many are left out, and why
 
-- [ ] The form shows for each platform how many people it gets, and how many leads are left out, grouped by country and reason, the largest group first. Five groups are shown, then "and 12 more".
+- [ ] The form shows for each platform how many people it gets, and how many leads are left out, grouped by country and reason, the largest group first. Five groups are shown, then "and 12 more groups", which opens the rest. People who wait for a tick are the group "Needs your confirmation", and giving the tick moves them at once.
 - [ ] Each lead counts once for a platform. The reasons, in this order: "On do not contact", "Can't be sent for now", "No date when they agreed", "Swiftwing found these details", "No email or phone", "Needs your confirmation", "Same person as another lead".
 - [ ] For the same leads, the number of people in the form is the number the next sync plans to have at the platform.
 - [ ] The page of an audience shows the same groups from its last sync, and the history says how many were left out.

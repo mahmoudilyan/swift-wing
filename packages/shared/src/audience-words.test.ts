@@ -118,19 +118,14 @@ test.each<[string, Partial<AudienceSync>, string]>([
   ['running', { status: 'running', planned: 2100, added: 1200 }, 'Sending, 1,200 of 2,100'],
   ['running before the plan', { status: 'running', planned: null }, 'Sending'],
   ['first', { kind: 'first', added: 5 }, 'Audience made'],
-  [
-    'first with some left out',
-    { kind: 'first', added: 5, leftOut: 1237 },
-    'Audience made, 1,237 were left out',
-  ],
-  ['first for nobody', { kind: 'first', leftOut: 1 }, 'Nobody was sent, 1 was left out'],
+  ['first for nobody', { kind: 'first', leftOut: 1 }, 'Nobody was sent'],
   ['no difference', { leftOut: 7 }, 'Nothing had changed'],
   ['changes', { added: 1 }, 'Up to date'],
-  ['changes with some left out', { removed: 1, leftOut: 7 }, 'Up to date, 7 were left out'],
+  ['changes with some left out', { removed: 1, leftOut: 7 }, 'Up to date'],
   [
     'people who stay by mistake',
     { removed: 2, notRemoved: 1204, leftOut: 7 },
-    'Updated, 1,204 could not be taken out, 7 were left out',
+    'Updated, 1,204 could not be taken out',
   ],
   ['only people who stay by mistake', { notRemoved: 1 }, 'Updated, 1 could not be taken out'],
   [

@@ -1,7 +1,8 @@
-import { adPlatforms } from '@swift-wing/shared';
-import type { Estimate, TickKind, TickNeeds } from '@swift-wing/shared';
+import { adPlatforms, listClosingCountries } from '@swift-wing/shared';
+import type { TickKind, TickNeeds } from '@swift-wing/shared';
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
+import { describeClosing } from '../company/describe-countries.ts';
 import { useTypedCountry } from '../company/use-typed-country.ts';
 import { checkValues, findNobody, isAudienceField, readValues } from './audience-draft.ts';
 import type {
@@ -37,8 +38,15 @@ function readRefusal(
     : { errors: {}, problem: error };
 }
 
-function readNeeds({ companyCountries }: AudienceValues, estimate: Estimate | undefined) {
-  return companyCountries?.length === 0 ? undefined : estimate?.needs;
+function describeClosed(
+  { companyCountries = [], platforms }: AudienceValues,
+  { companyCountries: stored }: Pick<DraftContext, 'companyCountries'>,
+) {
+  return describeClosing(listClosingCountries(stored ?? companyCountries, platforms));
+}
+
+function canCountTicks({ companyCountries, listId }: AudienceValues, closedLine?: string) {
+  return companyCountries?.length !== 0 && closedLine === undefined && listId !== null;
 }
 
 function hasLostList({ listId }: AudienceValues, { kept }: Pick<DraftContext, 'kept'>) {
@@ -47,12 +55,14 @@ function hasLostList({ listId }: AudienceValues, { kept }: Pick<DraftContext, 'k
 
 type Counting = { isCounted: boolean; needs: TickNeeds | undefined; ticks: readonly ShownTick[] };
 
-function describeUnsent(
-  { companyCountries, listId }: AudienceValues,
-  { isCounted, needs, ticks }: Counting,
-) {
-  const canCount = companyCountries?.length !== 0 && listId !== null;
+function describeUnsent(canCount: boolean, { isCounted, needs, ticks }: Counting) {
   return isCounted || !canCount ? describeOpenTicks(ticks, needs?.waitingFor ?? []) : notCounted;
+}
+
+function readFocusKey(pressCount: number, refusedField: string | undefined) {
+  return pressCount === 0 && refusedField === undefined
+    ? null
+    : `${pressCount} ${refusedField ?? ''}`;
 }
 
 export function useAudienceForm({ answer, audienceId, context, start }: AudienceFormOptions) {
@@ -70,7 +80,9 @@ export function useAudienceForm({ answer, audienceId, context, start }: Audience
     setWithPhone(estimate.withPhone);
   }
 
-  const needs = readNeeds(values, estimate);
+  const closedLine = describeClosed(values, context);
+  const canCount = canCountTicks(values, closedLine);
+  const needs = canCount ? estimate?.needs : undefined;
   const ticks = listShownTicks(needs, values, draft.ticks);
   const isCounted = needs !== undefined && !counting.isCounting;
   const body = JSON.stringify({ ...values, ticks: readTicks(needs, values, draft.ticks) });
@@ -79,7 +91,6 @@ export function useAudienceForm({ answer, audienceId, context, start }: Audience
   const refusal = readRefusal(sent === shown ? answer : undefined, isAsked);
   const ownErrors = pressCount === 0 ? {} : checkValues(values, context);
   const errors: AudienceErrors = { ...refusal.errors, ...ownErrors };
-  const refusedField = Object.keys(refusal.errors)[0];
 
   const change = (changes: Partial<AudienceDraft>) => {
     setDraft((current) => {
@@ -102,17 +113,17 @@ export function useAudienceForm({ answer, audienceId, context, start }: Audience
     change,
     changeTick,
     chosenCountries: draft.companyCountries,
+    closedLine,
     context,
     counting,
     errors,
-    focusKey:
-      pressCount === 0 && refusedField === undefined ? null : `${pressCount} ${refusedField ?? ''}`,
+    focusKey: readFocusKey(pressCount, Object.keys(refusal.errors)[0]),
     hasNobody: findNobody(estimate),
     isListGone,
     matchChoices: draft.match,
     needs,
     ticks,
-    unsentNote: describeUnsent(values, { isCounted, needs, ticks }),
+    unsentNote: describeUnsent(canCount, { isCounted, needs, ticks }),
     platformChoices: draft.platforms,
     isChanged: JSON.stringify(draft) !== JSON.stringify(start),
     problem: refusal.problem,

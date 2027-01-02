@@ -66,7 +66,15 @@ export const unusableAccounts = [
 export const signInAccountsSchema = z.object({
   platform: adPlatformSchema,
   personName: z.string().nullable(),
-  replacesAccount: z.object({ id: z.string(), name: z.string(), audienceCount: count }).nullable(),
+  replacesAccount: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      audienceCount: count,
+      stayingCount: count,
+      leavingCount: count,
+    })
+    .nullable(),
   accounts: z.array(
     z.object({
       id: z.string(),

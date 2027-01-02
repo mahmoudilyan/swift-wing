@@ -86,7 +86,7 @@ export closedQuestion = frame : countriesQuestion {
 
   countriesEffect {
     display: .visible,
-    contents: "Your company works in Saudi Arabia, so nobody can be sent to ad platforms."
+    contents: "Your company works in Saudi Arabia, so nobody can be sent for now."
   }
 }
 

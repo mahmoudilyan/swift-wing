@@ -1,0 +1,136 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/blocks/side-nav.elyx" as sideNavs
+import "design/blocks/page-bar.elyx" as bars
+
+// One row of the table in the code: the countries, who can be sent, why, how sure we are, where it says so, and when we last looked.
+export ruleEntry = frame {
+  left: 1520px,
+  top: 0px,
+  width: 720px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  border: {color: colors.color.rule-soft, sides: .top},
+  padding: [lengths.space.l, 0px],
+  children: [countries, who, why, certainty, sources],
+
+  countries = text : styles.itemTitle {
+    width: 100%,
+    contents: "United States"
+  }
+
+  // For a country that asks for an agreement: "Only people with a date when they agreed to ads, and only with details they gave themselves". For a closed one: "Nobody". For Saudi Arabia: "Nobody, it is off for now".
+  who = text : styles.controlLabel {
+    width: 100%,
+    contents: "Who can be sent: everybody who did not say no, but only with details you have yourself"
+  }
+
+  why = text : styles.denseCell {
+    width: 100%,
+    contents: "We found no federal law that asks for consent before ads are shown to the people on a list."
+  }
+
+  // Without a day it says "How sure we are: not checked".
+  certainty = text : styles.denseNote {
+    width: 100%,
+    contents: "How sure we are: our reading. Last checked on 1 January 2027."
+  }
+
+  // Each link opens in a new tab. Without a source: "We have not read the law".
+  sources = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+    children: [source1, source2],
+
+    source1 = text : styles.denseNote {
+      contents: "FTC: hashing does not make data anonymous"
+    }
+
+    source2 = text : styles.denseNote {
+      contents: "California: privacy regulations, sections 7050, 7053 and 7150"
+    }
+  }
+}
+
+// Every rule of the table, in its order. The page reads the same table as the count and the sync, so they can't differ.
+export audienceRules = frame {
+  doc: "Why these rules? Opened from the numbers of an audience, in a new tab. One column of text, so it is the same on a phone.",
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 900px,
+  layout: {stack: {}},
+  fill: colors.color.paper,
+  overflow: .clip,
+  children: [navigation, main],
+
+  navigation = frame : sideNavs.adsNav {}
+
+  main = frame {
+    width: 1232px,
+    height: 900px,
+    layout: {stack: {direction: .column}},
+    children: [titleBar, rules],
+
+    titleBar = frame : bars.innerPageBar {
+      pageActions {
+        display: .none
+      }
+
+      pagePlace {
+        parentLink {
+          contents: "Ad audiences"
+        }
+
+        pageTitle {
+          contents: "Why these rules?"
+        }
+      }
+    }
+
+    rules = frame {
+      width: 752px,
+      layout: {stack: {direction: .column, item-gap: lengths.space.l}},
+      padding: [lengths.space.xl, lengths.space.l],
+      children: [notAdvice, intro, unitedStates, otherCountries],
+
+      notAdvice = text : styles.controlLabel {
+        width: 100%,
+        contents: "This is not legal advice."
+      }
+
+      intro = text : styles.denseCell {
+        width: 100%,
+        contents: "Swiftwing looks at the country of each lead and at every country your company works in. The strictest rule counts. A country that is not named here follows the rule for every other country. A phone number or a website from another country can make the rule stricter, never looser. The same is true for a country that Swiftwing found. Contact details that Swiftwing found are not sent in any country."
+      }
+
+      unitedStates = frame : ruleEntry {}
+
+      otherCountries = frame : ruleEntry {
+        countries {
+          contents: "Switzerland, every other country, and not known"
+        }
+
+        who {
+          contents: "Who can be sent: only people with a date when they agreed to ads, and only with details they gave themselves"
+        }
+
+        why {
+          contents: "A country that is not named on this page follows this rule."
+        }
+
+        certainty {
+          contents: "How sure we are: not checked."
+        }
+
+        sources {
+          children: source1,
+
+          source1 {
+            contents: "We have not read the law"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,9 +1,7 @@
 import { nobodyReasons } from '@swift-wing/shared';
-import type { Estimate } from '@swift-wing/shared';
+import type { PlatformCount } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import {
-  buildEmailAddress,
-  describeEmailAdvice,
   describeMinimums,
   describePlatformReach,
   describeReach,
@@ -11,41 +9,21 @@ import {
   describeWithDetails,
 } from './describe-estimate.ts';
 
-type PlatformEstimate = Estimate['platforms'][number];
-
-const linkedin: PlatformEstimate = {
-  platform: 'linkedin',
+const linkedin: PlatformCount = {
   upTo: 2100,
   about: null,
   nobodyBecause: null,
   leftOut: [],
 };
-const meta: PlatformEstimate = {
-  platform: 'meta',
+const meta: PlatformCount = {
   upTo: 0,
   about: null,
   nobodyBecause: 'no_emails',
   leftOut: [{ country: 'US', reason: 'no_details', count: 2100 }],
 };
-const estimate: Estimate = {
-  leadCount: 2100,
-  withNameAndCompany: 2100,
-  withEmail: 0,
-  withPhone: 0,
-  platforms: [linkedin, meta],
-  needs: {
-    ...{ answers: [], otherAnswers: 0, hasUsPeople: false, hasGooglePeople: false },
-    agreement: { waiting: 0, given: null },
-    usNotice: { waiting: 0, given: null },
-    google: { waiting: 0, given: null },
-    waitingFor: [],
-  },
-  findEmails: { leadCount: 2100, maxCreditsEach: 9, columnId: null },
-};
-
-test('a number is a limit until a platform has answered', () => {
+test('the number is the one the next sync plans with, whatever was matched before', () => {
   expect(describeReach([linkedin, meta])).toBe('Up to 2,100 people');
-  expect(describeReach([{ ...linkedin, about: 1600 }, meta])).toBe('About 1,600 people');
+  expect(describeReach([{ ...linkedin, about: 1600 }, meta])).toBe('Up to 2,100 people');
   expect(describeReach([{ ...linkedin, upTo: 1 }])).toBe('Up to 1 person');
   expect(describeReach([meta])).toBe('Nobody yet');
   expect(describeReach([])).toBe('Nobody yet');
@@ -57,8 +35,8 @@ test('each platform says how many, or why nobody', () => {
     share: 1,
   });
   expect(describePlatformReach({ ...linkedin, about: 1050 }, 2100)).toEqual({
-    value: 'About 1,050 of 2,100',
-    share: 0.5,
+    value: 'Up to 2,100 of 2,100, about 1,050 matched',
+    share: 1,
   });
   expect(
     nobodyReasons.map(
@@ -84,18 +62,6 @@ test('the smallest audiences and the slowest platform are named', () => {
   );
   expect(describeWait(['meta'])).toBe('No credits. Meta takes up to 1 day to match.');
   expect(describeWait([])).toBe('No credits.');
-});
-
-test('finding emails is offered with its price', () => {
-  expect(describeEmailAdvice(estimate)).toBe(
-    'With work emails, Meta could match this list too. Finding them costs up to 9 credits a lead.',
-  );
-  expect(describeEmailAdvice({ ...estimate, withEmail: 158, platforms: [linkedin] })).toBe(
-    'Meta can match 158 of these leads. Finding more work emails costs up to 9 credits a lead.',
-  );
-  expect(describeEmailAdvice({ ...estimate, findEmails: null })).toBeUndefined();
-  expect(buildEmailAddress('list', null)).toBe('/lists/list/add-column');
-  expect(buildEmailAddress('list', 'column')).toBe('/lists/list/run/column?scope=all');
 });
 
 test('leads with a detail are counted in words', () => {

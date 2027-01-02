@@ -1,22 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { addAudienceMember } from '@swift-wing/database';
-import {
-  audienceDetailSchema,
-  createdSchema,
-  estimateSchema,
-  importResultSchema,
-} from '@swift-wing/shared';
-import type { AdPlatform, TickNeeds } from '@swift-wing/shared';
-import { areas, collectActivities } from '@swift-wing/workflows';
-import { MockActivityEnvironment } from '@temporalio/testing';
+import { createdSchema, importResultSchema } from '@swift-wing/shared';
+import type { AdPlatform } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
-import { z } from 'zod';
+import { createAudiencePlans, tickEverything } from '../../tests/audience-plans.ts';
+import type { ShownChoices } from '../../tests/audience-plans.ts';
 import { answer, company, date, name } from '../../tests/import-agreement-file.ts';
 import { openAdsApi } from '../../tests/open-ads-api.ts';
-import type { AdsWorkspace, ApiLead } from '../../tests/open-ads-api.ts';
+import type { ApiLead } from '../../tests/open-ads-api.ts';
 import { createImportForm } from '../../tests/open-list-api.ts';
 
-const { access, database, environment, logLines, openWorkspace, query } = await openAdsApi();
+const api = await openAdsApi();
+const { database, logLines, openWorkspace, query } = api;
+const { openAudience, readEstimate, readNeeds } = createAudiencePlans(api);
 const email = { index: 4, target: { kind: 'field', field: 'work_email' } } as const;
 const country = { index: 5, target: { kind: 'field', field: 'country' } } as const;
 const byEmail = { name: false, email: true, phone: false };
@@ -25,12 +21,6 @@ const at = (person: string) => `${person}@shop.example`;
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 const german = { country: 'Germany', agreed_to_ads_on: '2026-04-03', ads_agreement: plugin };
 
-const { audiences: activities } = collectActivities(areas, {
-  ...{ database, dataSource: { mode: 'off' }, environment, signalDailyLimitMicros: 0 },
-  checkSite: () => Promise.reject(new Error('No website may be read')),
-  readCareers: () => Promise.reject(new Error('No website may be read')),
-  ...{ log: () => undefined, now: access.now, signalWithStart: () => Promise.resolve(true) },
-});
 const counted = {
   platform: 'meta',
   leftOut: 0,
@@ -39,88 +29,6 @@ const counted = {
   otherKept: 0,
   asks: null,
 };
-const startSchema = z.object({ status: z.literal('sync'), syncId: z.string() });
-const plannedSchema = z.object({ status: z.literal('planned') });
-
-function runActivity(called: string, input: unknown) {
-  const activity = activities[called];
-  if (activity === undefined) {
-    throw new Error(`There is no activity ${called}`);
-  }
-  return new MockActivityEnvironment().run(async (): Promise<unknown> => {
-    const answered: unknown = await Reflect.apply(activity, undefined, [input]);
-    return answered;
-  });
-}
-
-type Shown = { listId: string | null; platforms: AdPlatform[]; match?: typeof byEmail };
-
-async function readEstimate(
-  { send }: AdsWorkspace,
-  { match = byEmail, ...shown }: Shown,
-  id?: string,
-) {
-  const request = { ...shown, match, ...(id === undefined ? {} : { audienceId: id }) };
-  const { body } = await send('POST', '/audiences/estimate', request);
-  return estimateSchema.parse(body);
-}
-
-async function readNeeds(workspace: AdsWorkspace, shown: Shown, id?: string) {
-  return (await readEstimate(workspace, shown, id)).needs;
-}
-
-function tickEverything({ answers, hasGooglePeople, hasUsPeople }: TickNeeds) {
-  return {
-    answers: answers.map(({ how }) => how),
-    ...{ usNotice: hasUsPeople, google: hasGooglePeople },
-  };
-}
-
-async function openAudience(workspace: AdsWorkspace, { match = byEmail, ...shown }: Shown) {
-  for (const platform of shown.platforms) {
-    await workspace.connect(platform);
-  }
-  const input = { ...shown, match, name: 'Buyers' };
-  const { body } = await workspace.send('POST', '/audiences', {
-    ...input,
-    requestId: randomUUID(),
-  });
-  const { id } = createdSchema.parse(body);
-  const readTargets = () =>
-    query<{ id: string; platform: AdPlatform; left_out: { reason: string }[] }>(
-      'select id, platform, left_out from audience_targets where audience_id = $1 order by platform',
-      [id],
-    );
-  return {
-    id,
-    save: async (change: object) => {
-      const saved = await workspace.send('POST', `/audiences/${id}/settings`, {
-        ...input,
-        ...change,
-      });
-      expect(saved.status).toBe(204);
-    },
-    plan: async () => {
-      for (const target of await readTargets()) {
-        const { syncId } = startSchema.parse(await runActivity('beginAudienceSync', target.id));
-        plannedSchema.parse(await runActivity('planAudienceSync', { targetId: target.id, syncId }));
-      }
-    },
-    planned: async () => {
-      const members = await query<{ identifiers: string[] }>(
-        `select identifiers from audience_members where state = 'pending_add' and target_id in
-           (select id from audience_targets where audience_id = $1)`,
-        [id],
-      );
-      return members.flatMap(({ identifiers }) => identifiers).toSorted();
-    },
-    reasons: async () =>
-      (await readTargets()).map(({ left_out: groups }) => groups.map(({ reason }) => reason)),
-    unconfirmed: async () =>
-      audienceDetailSchema.parse((await workspace.send('GET', `/audiences/${id}`)).body)
-        .unconfirmed,
-  };
-}
 
 test('an answer in an imported file is asked for, ticked, stored, and then its people are planned', async () => {
   const workspace = await openWorkspace();
@@ -142,7 +50,7 @@ test('an answer in an imported file is asked for, ticked, stored, and then its p
   const { id: importId } = createdSchema.parse(imported.body);
   const { body } = await workspace.send('GET', `/imports/${importId}`);
   const { listId } = importResultSchema.parse(body);
-  const shown: Shown = { listId, platforms: ['meta'] };
+  const shown: ShownChoices = { listId, platforms: ['meta'] };
   const audience = await openAudience(workspace, shown);
 
   await audience.plan();
@@ -224,7 +132,7 @@ test.each(choices)(
 test('only the answers that were shown are confirmed when the list changes meanwhile', async () => {
   const workspace = await openWorkspace();
   const listId = await workspace.createList([{ ...german, work_email: at('bob') }]);
-  const shown: Shown = { listId, platforms: ['meta'] };
+  const shown: ShownChoices = { listId, platforms: ['meta'] };
   const audience = await openAudience(workspace, shown);
   const needs = await readNeeds(workspace, shown, audience.id);
   await query(
@@ -265,7 +173,7 @@ test('an audience without a list asks for the leads a workflow added', async () 
     await database.transaction((transaction) => addAudienceMember(transaction, added));
   }
 
-  const without: Shown = { listId: null, platforms: ['meta'] };
+  const without: ShownChoices = { listId: null, platforms: ['meta'] };
   expect(await readNeeds(workspace, without, audience.id)).toMatchObject({
     ...{ answers: [{ how: plugin, count: 1 }], hasUsPeople: false },
   });
@@ -283,7 +191,7 @@ test('the form and the sync agree about answers that nobody can confirm', async 
     ...{ ...german, ads_agreement: how, work_email: at(`p${index}`) },
   }));
   const american = { work_email: at('ada') };
-  const shown: Shown = {
+  const shown: ShownChoices = {
     listId: await workspace.createList([...leads, american]),
     platforms: ['linkedin', 'meta'],
   };

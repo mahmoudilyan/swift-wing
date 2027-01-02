@@ -8,8 +8,9 @@ import { canConfirm, describeUnconfirmed, isUncounted } from './describe-ticks.t
 import { permissionId } from './permission-id.ts';
 
 function ConfirmNotice({ audience }: { audience: AudienceDetail }) {
-  const { id, isDeleted, list, unconfirmed } = audience;
-  if (unconfirmed.length === 0 || isDeleted || list === null) {
+  const { closingCountries, id, isDeleted, list, unconfirmed } = audience;
+  const canHelp = unconfirmed.length > 0 && closingCountries.length === 0;
+  if (!canHelp || isDeleted || list === null) {
     return false;
   }
   if (isUncounted(unconfirmed)) {
@@ -45,6 +46,23 @@ function ConfirmNotice({ audience }: { audience: AudienceDetail }) {
   );
 }
 
+function CompanyNotice({ audience: { id, isPaused } }: { audience: AudienceDetail }) {
+  return (
+    <Notice
+      title="Say where your company works"
+      action={
+        <Button component={Link} to={`/ads/${id}/settings`}>
+          Answer
+        </Button>
+      }
+    >
+      {isPaused
+        ? 'The sync is paused. It adds nobody until you answer and resume it, and only people with a date when they agreed to ads stay in it.'
+        : 'Until then it adds nobody, and only people with a date when they agreed to ads stay in it.'}
+    </Notice>
+  );
+}
+
 type AudienceNoticesProps = {
   accounts: readonly PlatformConnection[];
   audience: AudienceDetail;
@@ -63,6 +81,7 @@ export function AudienceNotices({
   onRemove,
 }: AudienceNoticesProps) {
   const { hasCompanyCountries, id, isDeleted, isPaused, list, targets } = audience;
+  const needsAnswer = !hasCompanyCountries && !isDeleted && list?.isDeleted === false;
   return (
     <>
       {listFailureNotices(targets).map(({ id: targetId, isRemoved, link, text, title }) => (
@@ -97,19 +116,8 @@ export function AudienceNotices({
         returnTo={`/ads/${id}`}
         targets={isDeleted ? [] : targets.filter(({ isRemoved }) => !isRemoved)}
       />
-      {!hasCompanyCountries && !isDeleted && list?.isDeleted === false && (
-        <Notice
-          title="Say where your company works"
-          action={
-            <Button component={Link} to={`/ads/${id}/settings`}>
-              Answer
-            </Button>
-          }
-        >
-          Until then it adds nobody, and only people with a date when they agreed to ads stay in it.
-        </Notice>
-      )}
-      {isPaused && !isDeleted && (
+      {needsAnswer && <CompanyNotice audience={audience} />}
+      {isPaused && !isDeleted && !needsAnswer && (
         <Notice tone="plain" title="The sync is paused">
           It adds nobody, and still takes out people who may not be sent any more.
         </Notice>

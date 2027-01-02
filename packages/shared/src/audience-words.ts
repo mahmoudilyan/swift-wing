@@ -93,7 +93,7 @@ export function describeFailureNotice(notice: FailureNotice): string {
   return texts[notice.failure];
 }
 
-const adsManagers: Record<AdPlatform, string> = {
+export const adsManagers: Record<AdPlatform, string> = {
   linkedin: 'LinkedIn Campaign Manager',
   meta: 'Meta Ads Manager',
   google_ads: 'Google Ads',
@@ -129,10 +129,6 @@ export function describeDeletionRequest(day: string): string {
   return `On ${day} we removed people from the customer list audience [name] in the ad account [number], because they withdrew their agreement. Please delete every copy of their contact details that you still hold, and confirm this in writing.`;
 }
 
-function describeLeftOut(count: number) {
-  return `${numbers.format(count)} ${count === 1 ? 'was' : 'were'} left out`;
-}
-
 function describeProgress({ planned, added, removed, refused, notRemoved }: AudienceSync) {
   if (planned === null || planned === 0) {
     return 'Sending';
@@ -162,15 +158,12 @@ export function describeSync(sync: AudienceSync): StatusWords {
       words: describeSyncFailure(sync.platform, sync.failure ?? 'no_answer'),
     };
   }
-  const finished = describeFinished(sync);
-  const isSame = finished === 'Nothing had changed';
   const notes = [
     ...(sync.notRemoved > 0 ? [`${numbers.format(sync.notRemoved)} could not be taken out`] : []),
     ...(sync.refused > 0 ? [`${numbers.format(sync.refused)} were refused`] : []),
-    ...(sync.leftOut > 0 && !isSame ? [describeLeftOut(sync.leftOut)] : []),
   ];
   const badge = sync.notRemoved > 0 ? 'capped' : 'done';
-  return { badge, words: [finished, ...notes].join(', ') };
+  return { badge, words: [describeFinished(sync), ...notes].join(', ') };
 }
 
 export function roundToTwoDigits(count: number) {

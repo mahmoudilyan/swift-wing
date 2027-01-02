@@ -5,10 +5,15 @@
 }
 
 .form p,
+.news,
 .words {
   margin: 0;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+.news:empty {
+  margin-bottom: calc(var(--sw-space-l) * -1);
 }
 
 .accounts[data-long] {
@@ -56,4 +61,19 @@
   flex-shrink: 0;
   margin: 0.125rem 1px 0;
   color: var(--sw-color-ink-soft);
+}
+
+.news:not(:empty) {
+  margin-block: calc(var(--sw-space-s) * -1) calc(var(--sw-space-l) * -1);
+  padding-block: var(--sw-space-s) var(--sw-space-l);
+  background-color: var(--sw-color-paper);
+}
+
+.news[data-pinned]:not(:empty) {
+  position: sticky;
+  bottom: calc(var(--sw-space-l) * -1);
+}
+
+.form input[type='radio'] {
+  scroll-margin-bottom: 2rem;
 }

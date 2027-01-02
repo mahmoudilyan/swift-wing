@@ -1,5 +1,5 @@
 import { describeDeletionRequest } from '@swift-wing/shared';
-import { describeFullDay } from '../describe-time.ts';
+import { describeTomorrow } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
 import { formatCount } from '../format-count.ts';
 import type { PageNotice } from './list-context.tsx';
@@ -13,13 +13,13 @@ type BlockedLeads = {
 };
 
 const askPlatforms =
-  'We take them out of your audiences within a day. You also have to ask each ad platform to delete their details.';
+  'We take them out of your audiences within a day. You also have to ask each ad platform to delete their details. Send them this text from tomorrow on.';
 
 export function describeBlockedLeads({
   count,
   leadCount,
   listName,
-  moments: { now, timeZone },
+  moments,
   words,
 }: BlockedLeads): PageNotice {
   if (leadCount === 0) {
@@ -38,7 +38,7 @@ export function describeBlockedLeads({
     text: `${keeps} ${leavesOut} ${askPlatforms}`,
     copy: {
       words: 'Copy the text',
-      text: describeDeletionRequest(describeFullDay(now, timeZone)),
+      text: describeDeletionRequest(describeTomorrow(moments)),
     },
   };
 }

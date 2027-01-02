@@ -6,6 +6,8 @@ import type { Route } from './+types/estimate';
 
 const estimateFailure = 'We could not count these leads. Try again.';
 
+const olderTabs = { findEmails: null };
+
 export async function action(args: Route.ActionArgs) {
   const { data: input } = estimateInputSchema.safeParse(await args.request.json());
   if (input === undefined) {
@@ -17,7 +19,7 @@ export async function action(args: Route.ActionArgs) {
     schema: estimateSchema,
     init: writeJson(input),
   });
-  return value === undefined ? { error: estimateFailure } : { value };
+  return value === undefined ? { error: estimateFailure } : { value: { ...value, ...olderTabs } };
 }
 
 export function clientAction({ serverAction }: Route.ClientActionArgs) {

@@ -107,9 +107,9 @@ export function describeListUses({ audiences, signals, signalsLeavingOut, workfl
   return [
     ...describeUse(audiences, {
       one: (name) =>
-        `The audience ${name} stops updating. It adds nobody, and still takes out people who may not be sent any more.`,
+        `The audience ${name} stops updating. It adds nobody, and still takes out people who may not be sent any more. After 30 days, everybody from this list is taken out of it.`,
       more: (count, names) =>
-        `${count} audiences stop updating: ${names}. They add nobody, and still take out people who may not be sent any more.`,
+        `${count} audiences stop updating: ${names}. They add nobody, and still take out people who may not be sent any more. After 30 days, everybody from this list is taken out of these ${count} audiences.`,
     }),
     ...describeUse(workflows, {
       one: (name) => `The workflow ${name} uses this list and needs another one.`,

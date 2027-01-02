@@ -1,10 +1,10 @@
-import type { AudienceDetail, AudienceTarget } from '@swift-wing/shared';
+import type { AudienceDetail, AudienceSync, AudienceTarget } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import {
   describeBar,
   describeDeletion,
   describeMatchTitle,
-  describeMissingEmails,
+  describeSyncNote,
   describeWays,
   findSyncState,
   listFailureNotices,
@@ -40,9 +40,9 @@ const audience: AudienceDetail = {
   dailyMinute: 1000,
   createdByName: 'Ines Falk',
   createdAt: '2026-12-19T09:52:00Z',
-  withoutEmailCount: 242,
-  emailColumnId: null,
   hasCompanyCountries: true,
+  closingCountries: [],
+  leftOut: [],
   unconfirmed: [],
 };
 
@@ -66,14 +66,19 @@ test('the ways of matching read as one sentence', () => {
   expect(describeWays({ name: false, email: false, phone: true })).toBe('Phone');
 });
 
-test('missing emails matter to Meta alone', () => {
-  expect(describeMissingEmails(audience)).toEqual({
-    text: "242 of these leads have no email, so Meta can't look for them.",
-    action: 'Find 242 emails',
-  });
-  expect(describeMissingEmails({ ...audience, withoutEmailCount: 1 })?.action).toBe('Find 1 email');
-  expect(describeMissingEmails({ ...audience, withoutEmailCount: 0 })).toBeUndefined();
-  expect(describeMissingEmails({ ...audience, targets: [linkedin] })).toBeUndefined();
+test('a sync says how many were added, removed and left out, once it has counted', () => {
+  const sync: AudienceSync = {
+    ...{ id, platform: 'meta', kind: 'daily', status: 'finished', failure: null },
+    ...{ startedAt: '2027-01-02T10:00:00Z', planned: 6, added: 5, removed: 1 },
+    ...{ refused: 0, notRemoved: 0, leftOut: 1886 },
+  };
+  expect(describeSyncNote(sync)).toBe('Meta, 5 added, 1 removed, 1,886 left out');
+  expect(describeSyncNote({ ...sync, planned: 0, added: 0, removed: 0 })).toBe(
+    'Meta, 0 added, 0 removed, 1,886 left out',
+  );
+  expect(describeSyncNote({ ...sync, planned: null, added: 0, removed: 0, leftOut: 0 })).toBe(
+    'Meta, 0 added, 0 removed',
+  );
 });
 
 test('a sync needs a list, a usable account and no pause', () => {

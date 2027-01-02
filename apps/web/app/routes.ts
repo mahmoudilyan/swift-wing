@@ -68,6 +68,7 @@ export default [
       route('ads/new', 'routes/ads/new.tsx', [
         route('connect/:signInId', accountChooser, { id: 'choose-account-in-new-audience' }),
       ]),
+      route('ads/rules', 'routes/ads/rules.tsx'),
       route('ads/:audienceId', 'routes/ads/audience.tsx', [
         route('connect/:signInId', accountChooser, { id: 'choose-account-in-audience' }),
       ]),

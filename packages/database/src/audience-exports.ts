@@ -84,7 +84,6 @@ export type { SyncFailure, SyncKind } from './queries/audience-targets.ts';
 export {
   findAudience,
   findAudienceState,
-  findEmailColumn,
   hasAudience,
   listAudienceLists,
   listAudienceNames,
@@ -93,6 +92,7 @@ export {
   sumMatches,
 } from './queries/audience-view.ts';
 export type { AudiencePage, ShownAudience, ShownTarget } from './queries/audience-view.ts';
+export { countStaying } from './queries/leaving-people.ts';
 export {
   changeAudience,
   createAudience,
