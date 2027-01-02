@@ -201,7 +201,13 @@ export agreementQuestions = frame {
   readColumns = frame {
     width: 100%,
     layout: {stack: {direction: .column, item-gap: lengths.space.s}},
-    children: [readLabel, readNote, adsColumn, smsColumn, endColumn],
+    children: [listNote, readLabel, readNote, adsColumn, smsColumn, endColumn],
+
+    // Only when the list already holds dates. A file without a date also shows these columns then, and says "We take no date from this file. People who are already in this list lose their date when their row clearly says no or that they withdrew. A row that is older than their date changes nothing." in place of the note below.
+    listNote = text : styles.denseNote {
+      width: 100%,
+      contents: "People who are already in this list lose their date too, when their row clearly says no or that they withdrew. A row that is older than their date changes nothing."
+    }
 
     readLabel = text : styles.controlLabel {
       width: 100%,

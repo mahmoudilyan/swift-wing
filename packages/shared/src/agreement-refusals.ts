@@ -1,15 +1,21 @@
 import { readCell, saysNo } from './agreement-answer.ts';
 import { hasStarted, isEmptyDate, readDateReadings } from './agreement-date.ts';
-import { listWords, mentionsAgreement, readHeaderKinds } from './agreement-words.ts';
+import type { AgreementDateOrder } from './agreement-date.ts';
+import { isOnlyRefusal, listWords, mentionsAgreement, readHeaderKinds } from './agreement-words.ts';
 import type { RefusalKind } from './agreement-words.ts';
 import { foldText } from './lead-values.ts';
 
-export type RefusalColumn = { index: number; kinds: readonly RefusalKind[] };
+export type RefusalColumn = {
+  index: number;
+  kinds: readonly RefusalKind[];
+  order?: AgreementDateOrder | null;
+};
 type Agreed = { day: string | null; now: Date };
 
+export const ticks = 'x ✓ ✔ ✅ ☑';
 const given = new Set(
   listWords(
-    'yes y true 1 x ✓ ✔ ✅ ☑ ok agree agreed accept accepted consent consented opt_in opted_in optin double_opt_in single_opt_in subscribed granted given active confirmed allowed approved signed نعم موافق موافقة وافق وافقت اوافق مشترك مشتركة',
+    `yes y true 1 ${ticks} ok agree agreed accept accepted consent consented opt_in opted_in optin double_opt_in single_opt_in subscribed granted given active confirmed allowed approved signed نعم موافق موافقة وافق وافقت اوافق مشترك مشتركة`,
   ),
 );
 const notEnded = new Set(
@@ -53,6 +59,11 @@ function saysLeft(value: string) {
   }
   const text = foldText(readCell(value));
   return left.has(text) || (mentionsAgreement(text) && saysNo(value));
+}
+
+export function saysOnlyLeft(value: string) {
+  const text = foldText(readCell(value));
+  return saysLeft(value) && (left.has(text) || isOnlyRefusal(text));
 }
 
 export function readRefusalKinds(header: string, values: readonly string[]) {

@@ -1,5 +1,5 @@
 import { createLeadKeyIndex, isBlank, leadKeys } from '@swift-wing/shared';
-import type { LeadField, LeadKey } from '@swift-wing/shared';
+import type { LeadField, LeadKey, Withdrawal } from '@swift-wing/shared';
 
 export type ImportRow = {
   lineNumber: number;
@@ -7,9 +7,12 @@ export type ImportRow = {
   summary: string;
   original: readonly string[];
   dateProblem?: 'refused' | 'unanswered' | 'unread' | undefined;
+  withdrawal?: Withdrawal | undefined;
 };
 
-export type ImportRejection = Omit<ImportRow, 'cells' | 'dateProblem'> & { reason: string };
+export type ImportRejection = Omit<ImportRow, 'cells' | 'dateProblem' | 'withdrawal'> & {
+  reason: string;
+};
 export type PersonLines = { row: ImportRow; keys: readonly LeadKey[]; lines: ImportRow[] };
 
 function readRowKeys({ cells }: ImportRow, fields: readonly (LeadField | null)[]) {

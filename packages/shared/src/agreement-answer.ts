@@ -1,8 +1,8 @@
 import { endingWords, listWords, matchWords, notWords } from './agreement-words.ts';
 import { foldText, isBlank } from './lead-values.ts';
 
-const yesWords = listWords('yes y true 1 نعم');
-const onlyNoWords = listWords('no n false 0 لا');
+export const yesWords: readonly string[] = listWords('yes y true 1 نعم');
+export const onlyNoWords: readonly string[] = listWords('no n false 0 لا');
 const noes = matchWords(
   notWords,
   endingWords,
@@ -25,6 +25,10 @@ export function saysNo(value: string) {
   const text = readCell(value);
   const isMarked = crosses.test(text) || zero.test(text);
   return text !== '' && (isMarked || noes.test(foldText(text)));
+}
+
+export function isOnlyCross(value: string) {
+  return readCell(value).replace(crosses, '').trim() === '' && crosses.test(value);
 }
 
 export function findNo(value: string) {

@@ -2,6 +2,7 @@ import type { ImportCheck } from '@swift-wing/shared';
 import { SwiftwingProvider } from '@swift-wing/ui';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { startChoices } from './choose-columns.ts';
 import { ColumnsStep } from './columns-step.tsx';
@@ -49,7 +50,9 @@ const start = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Import 2 rows' }));
 };
 
-function Import({ check }: { check: ImportCheck }) {
+type OpenedList = ComponentProps<typeof ColumnsStep>['list'];
+
+function Import({ check, list = null }: { check: ImportCheck; list?: OpenedList }) {
   const [choices, setChoices] = useState(startChoices('leads.csv', check));
   return (
     <SwiftwingProvider>
@@ -59,7 +62,7 @@ function Import({ check }: { check: ImportCheck }) {
         error={undefined}
         fileName="leads.csv"
         isImporting={false}
-        list={null}
+        list={list}
         onBack={vi.fn()}
         onChange={setChoices}
         onClose={vi.fn()}
@@ -237,4 +240,37 @@ test('says in singular words what one column does', () => {
       'An empty cell changes nothing. Any other cell takes the date of its row away, unless it clearly says that the person still agrees.',
     ).id,
   ).toBe(group.getAttribute('aria-describedby'));
+});
+
+test('says before the import that people in the list can lose their date', () => {
+  const status = {
+    ...{ index: 2, header: 'Status', example: 'Unsubscribed' },
+    ...{ ...withoutAgreement, noCount: 1, refusalCount: 1 },
+    target: { kind: 'new' as const, name: 'Status' },
+  };
+  const [name, company] = consent.columns.slice(0, 2);
+  const columns = [name, company, status].filter((column) => column !== undefined);
+  const dated = { id: 'date', name: 'Agreed to ads on', field: 'agreed_to_ads_on' as const };
+  render(
+    <Import
+      check={{ rowCount: 2, columns }}
+      list={{ id: 'list', name: 'Shops', columns: [dated] }}
+    />,
+  );
+
+  const group = screen.getByRole('group', {
+    name: 'This column can take a date away. Untick it if it is not about ads.',
+  });
+  expect(
+    screen.getByText(
+      'We take no date from this file. People who are already in this list lose their date when their row clearly says no or that they withdrew. A row that is older than their date changes nothing.',
+    ).id,
+  ).toBe(group.getAttribute('aria-describedby'));
+  expect(screen.queryByRole('textbox', { name: 'How did they agree?' })).toBeNull();
+
+  fireEvent.click(within(group).getByRole('checkbox', { name: 'Status: up to 1 row' }));
+  start();
+  expect(onImport.mock.calls[0]?.[1]).toEqual({
+    ...{ purpose: 'ads', order: null, how: null, ignored: [2] },
+  });
 });

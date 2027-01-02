@@ -9,14 +9,15 @@ import { recordEvents } from './events.ts';
 import { readFoundOrigins } from './found-contacts.ts';
 import { splitIntoBatches } from './id-lists.ts';
 import {
+  changeAgreements,
   countDateProblems,
   keepDeletedDays,
+  keepsUnclearDate,
   listKnownLeads,
   prepareNewPeople,
   readDeletedDays,
-  updateAgreements,
 } from './import-agreements.ts';
-import type { DeletedDays, KnownLead, KnownLines } from './import-agreements.ts';
+import type { ChangedLines, DeletedDays, KnownLead, KnownLines } from './import-agreements.ts';
 import { addColumns, describeFieldColumns, listColumns } from './list-columns.ts';
 import type { ListColumn, NewColumn } from './list-columns.ts';
 import { appendRows } from './append-rows.ts';
@@ -26,6 +27,7 @@ import { createSheet } from './sheets.ts';
 
 const batchSize = 5000;
 const keptDate = 'No clear yes in the file, still has a date';
+const takenDate = 'Said no or withdrew, date taken away';
 
 export type ImportTarget =
   | { kind: 'field'; field: LeadField }
@@ -170,6 +172,7 @@ type ImportCounts = Record<
   | 'importedCount'
   | 'keptDateCount'
   | 'refusedCount'
+  | 'takenDateCount'
   | 'unansweredCount'
   | 'unreadDateCount'
   | 'updatedCount',
@@ -218,12 +221,29 @@ async function saveImport(
   return created.id;
 }
 
+function rejectKnown(
+  { lead, lines }: KnownLines,
+  { fields, changed }: { fields: readonly (LeadField | null)[]; changed: ChangedLines },
+) {
+  const isKept = keepsUnclearDate({ lead, lines }, { fields, changed });
+  return lines
+    .filter(({ lineNumber }) => !changed.updated.has(lineNumber))
+    .map((line) => {
+      if (changed.taken.has(line.lineNumber)) {
+        return rejectRow(line, takenDate);
+      }
+      const isReason = isKept && line.dateProblem === 'refused';
+      return rejectRow(line, isReason ? keptDate : 'Already in this list');
+    });
+}
+
 async function saveLeads(
   transaction: Transaction,
   request: LeadImport,
   {
     listId,
     columns,
+    existing,
     fields,
     accepted,
     known,
@@ -231,6 +251,7 @@ async function saveLeads(
   }: {
     listId: string;
     columns: readonly ListColumn[];
+    existing: readonly ListColumn[];
     fields: readonly (LeadField | null)[];
     accepted: readonly PersonLines[];
     known: readonly KnownLines[];
@@ -246,14 +267,17 @@ async function saveLeads(
   await recordEvents(transaction, [
     { kind: 'lead_joined_list', workspaceId, sheetId: listId, rowIds },
   ]);
-  const updatedLines = await updateAgreements(transaction, known, { columns, fields });
+  const changed = await changeAgreements(transaction, known, {
+    columns: [...existing, ...columns],
+    fields,
+  });
   await refreshSheetStats(transaction, { sheetId: listId });
   const dated = people.flatMap(({ agreement, line }) => (agreement === undefined ? [] : [line]));
   const counts = {
     importedCount: rowIds.length,
     datedCount: dated.length,
-    ...countDateProblems({ accepted, known }, fields),
-    updatedCount: updatedLines.size,
+    ...countDateProblems({ accepted, known }, { fields, changed }),
+    updatedCount: changed.updated.size,
   };
   const usedLines = new Set(dated);
   const repeated = accepted.flatMap(({ lines: [first, ...others] }) =>
@@ -262,15 +286,7 @@ async function saveLeads(
       return rejectRow(line, usedLines.has(line) ? `${reason}, date used` : reason);
     }),
   );
-  const inList = known
-    .flatMap(({ lead, lines }) => lines.map((line) => ({ lead, line })))
-    .filter(({ line }) => !updatedLines.has(line.lineNumber))
-    .map(({ lead, line }) =>
-      rejectRow(
-        line,
-        lead.hasDate && line.dateProblem === 'refused' ? keptDate : 'Already in this list',
-      ),
-    );
+  const inList = known.flatMap((person) => rejectKnown(person, { fields, changed }));
   const rejections = [...request.rejections, ...repeated, ...inList];
   const importId = await saveImport(transaction, { listId, request, counts, rejections });
   return { status: 'imported', importId, listId };
@@ -300,7 +316,10 @@ export function importLeads(database: Database, request: LeadImport): Promise<Le
     const name = 'name' in destination ? destination.name : '';
     const listId = found.listId ?? (await createSheet(transaction, { workspaceId, name }));
     const columns = await openColumns(transaction, listId, { targets, existing });
-    return saveLeads(transaction, request, { listId, columns, fields, findDeletedDay, ...chosen });
+    return saveLeads(transaction, request, {
+      ...{ listId, columns, existing, fields, findDeletedDay },
+      ...chosen,
+    });
   });
 }
 
@@ -324,6 +343,7 @@ async function findImport(database: Database, { workspaceId, importId }: ImportR
       unansweredCount: imports.unansweredCount,
       refusedCount: imports.refusedCount,
       keptDateCount: imports.keptDateCount,
+      takenDateCount: imports.takenDateCount,
       updatedCount: imports.updatedCount,
       canDownload: exists(kept).mapWith(Boolean),
     })
@@ -364,6 +384,7 @@ export async function findImportResult(
     unansweredCount: found.unansweredCount,
     refusedCount: found.refusedCount,
     keptDateCount: found.keptDateCount,
+    takenDateCount: found.takenDateCount,
     updatedCount: found.updatedCount,
     canDownload: found.canDownload,
     rejections,

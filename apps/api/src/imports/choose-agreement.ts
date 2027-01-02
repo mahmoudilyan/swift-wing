@@ -2,6 +2,7 @@ import { setImmediate } from 'node:timers/promises';
 import {
   countRefusals,
   createRefusalReader,
+  createWithdrawalReader,
   findAgreementColumns,
   findAgreementProblems,
   readAgreementFacts,
@@ -16,6 +17,7 @@ import type {
   ExistingColumn,
   ImportColumn,
   RefusalColumn,
+  Withdrawal,
 } from '@swift-wing/shared';
 import { HttpError } from '../http-error.ts';
 import type { CsvFile } from './read-csv.ts';
@@ -24,6 +26,7 @@ export type RowAgreement = {
   how: string | null;
   order: AgreementDateOrder | null;
   refuses: (values: readonly string[], day: string | null) => boolean;
+  findWithdrawal: (values: readonly string[], day: string | null) => Withdrawal | undefined;
 };
 
 function isDate(value: string) {
@@ -98,7 +101,7 @@ async function findRefusalColumns(
     const values = rows.map((row) => row[index] ?? '');
     const kinds = index === dateAt || index === answerAt ? [] : readRefusalKinds(header, values);
     if (kinds.length > 0) {
-      found.push({ index, kinds });
+      found.push({ index, kinds, order: readAgreementFacts(values).order });
     }
     await setImmediate();
   }
@@ -108,9 +111,13 @@ async function findRefusalColumns(
 async function chooseRefusalColumns(
   content: CsvFile,
   places: Pick<AgreementColumns, 'answerAt' | 'dateAt'>,
-  { ignored, purpose }: { ignored: readonly number[]; purpose: AgreementPart['purpose'] | null },
+  {
+    hasDates,
+    ignored,
+    purpose,
+  }: { hasDates: boolean; ignored: readonly number[]; purpose: AgreementPart['purpose'] | null },
 ) {
-  const isRead = purpose !== 'emails' && places.dateAt !== null;
+  const isRead = purpose !== 'emails' && hasDates;
   const known = isRead ? await findRefusalColumns(content, places) : [];
   if (ignored.some((ignoredAt) => !known.some(({ index }) => index === ignoredAt))) {
     throw new HttpError(400, 'The request is not valid.');
@@ -137,19 +144,24 @@ export async function chooseAgreement(
     isOnlyEmails ? addUnusedColumns(content, columns) : columns,
   );
   const found = findAgreementColumns(described, existingColumns);
-  const refusalColumns = await chooseRefusalColumns(content, found, answers);
+  const hasDates =
+    found.dateAt !== null || existingColumns.some(({ field }) => field === 'agreed_to_ads_on');
+  const refusalColumns = await chooseRefusalColumns(content, found, { ...answers, hasDates });
   const problems = Object.values(findAgreementProblems(described, found, answers));
   if (problems.length > 0) {
     throw new HttpError(400, problems.join(' '));
   }
   const date = described.find(({ index }) => index === found.dateAt);
+  const order = date?.order ?? answers.order;
+  const { answerAt, dateAt } = found;
+  const now = new Date();
   return {
     how: answers.how,
-    order: date?.order ?? answers.order,
-    refuses: createRefusalReader(refusalColumns, {
-      answerAt: found.answerAt,
-      now: new Date(),
-    }),
+    order,
+    refuses: createRefusalReader(refusalColumns, { answerAt, now }),
+    findWithdrawal: isOnlyEmails
+      ? () => undefined
+      : createWithdrawalReader(refusalColumns, { answerAt, dateAt, now, order }),
     leftOut: isOnlyEmails ? found.about : [],
   };
 }

@@ -314,6 +314,7 @@ export const importResult: ImportResult = {
   unansweredCount: 0,
   refusedCount: 0,
   keptDateCount: 0,
+  takenDateCount: 0,
   updatedCount: 0,
   canDownload: false,
   rejections: [],

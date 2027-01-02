@@ -9,6 +9,7 @@ import {
   chooseIgnored,
   chooseOrder,
   choosePurpose,
+  describeListDates,
   describeNoes,
   describeOrder,
   describePurpose,
@@ -90,26 +91,35 @@ function DateQuestion({ choices, error, nameAt, onChange, source, view }: DateQu
   );
 }
 
-type ReadColumnsProps = Pick<AgreementQuestionsProps, 'choices' | 'nameAt' | 'onChange' | 'view'>;
+type ReadColumnsProps = Pick<
+  AgreementQuestionsProps,
+  'choices' | 'nameAt' | 'onChange' | 'view'
+> & { listNoteId: string };
 
-function ReadColumns({ choices, nameAt, onChange, view }: ReadColumnsProps) {
+function ReadColumns({ choices, listNoteId, nameAt, onChange, view }: ReadColumnsProps) {
   const id = useId();
+  const notes = [
+    ...(view.listDates === 'only' ? [] : [`${id}-note`]),
+    ...(view.listDates === null ? [] : [listNoteId]),
+  ];
   return (
     <div
       role="group"
       className={classes['question']}
       aria-labelledby={id}
-      aria-describedby={`${id}-note`}
+      aria-describedby={notes.join(' ')}
     >
       <Text look="control-label" id={id}>
         {view.refusals.length === 1
           ? 'This column can take a date away. Untick it if it is not about ads.'
           : 'These columns can take a date away. Untick one that is not about ads.'}
       </Text>
-      <p id={`${id}-note`} className={classes['note']}>
-        An empty cell changes nothing. Any other cell takes the date of its row away, unless it
-        clearly says that the person still agrees.
-      </p>
+      {view.listDates !== 'only' && (
+        <p id={`${id}-note`} className={classes['note']}>
+          An empty cell changes nothing. Any other cell takes the date of its row away, unless it
+          clearly says that the person still agrees.
+        </p>
+      )}
       <div>
         {view.refusals.map(({ index, isIgnored, rowCount }) => (
           <div key={index} className={classes['choice']}>
@@ -146,6 +156,7 @@ export function AgreementQuestions({
 }: AgreementQuestionsProps) {
   const findProblem = (question: keyof AgreementProblems) =>
     shownQuestions.includes(question) ? view.problems[question] : undefined;
+  const listNoteId = useId();
   const order = view.unclearDate === null ? null : describeOrder(view.unclearDate);
   return (
     <>
@@ -203,8 +214,19 @@ export function AgreementQuestions({
           {describeNoes({ name: nameAt(view.noes.index), rowCount: view.noes.rowCount })}
         </p>
       )}
+      {view.listDates !== null && (
+        <p id={listNoteId} className={classes['note']}>
+          {describeListDates(view.listDates)}
+        </p>
+      )}
       {view.refusals.length > 0 && (
-        <ReadColumns choices={choices} nameAt={nameAt} view={view} onChange={onChange} />
+        <ReadColumns
+          choices={choices}
+          listNoteId={listNoteId}
+          nameAt={nameAt}
+          view={view}
+          onChange={onChange}
+        />
       )}
     </>
   );

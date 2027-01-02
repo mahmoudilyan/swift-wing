@@ -13,6 +13,7 @@ const result: ImportResult = {
   unansweredCount: 0,
   refusedCount: 0,
   keptDateCount: 0,
+  takenDateCount: 0,
   updatedCount: 0,
   canDownload: true,
   rejections: Array.from({ length: 4 }, (_row, index) => ({
@@ -117,6 +118,34 @@ test.each([
     expect(describeResult({ ...result, refusedCount, keptDateCount }).agreement).toBe(words);
   },
 );
+
+test.each([
+  [0, undefined],
+  [
+    1,
+    '1 person in this list said no or withdrew, so we took their date away. To stop ads for them everywhere, put them on do not contact.',
+  ],
+  [
+    2,
+    '2 people in this list said no or withdrew, so we took their date away. To stop ads for them everywhere, put them on do not contact.',
+  ],
+  [
+    1204,
+    '1,204 people in this list said no or withdrew, so we took their date away. To stop ads for them everywhere, put them on do not contact.',
+  ],
+])('says whose date the import took away: %j', (takenDateCount, words) => {
+  expect(describeResult({ ...result, takenDateCount }).agreement).toBe(words);
+});
+
+test('an import that only takes dates away says so first', () => {
+  const taken = { ...result, importedCount: 0, rejectedCount: 1, takenDateCount: 1 };
+
+  expect(describeResult(taken)).toMatchObject({ title: '1 person lost their date' });
+  expect(describeResult({ ...taken, takenDateCount: 2, rejectedCount: 2 })).toMatchObject({
+    title: '2 people lost their date',
+  });
+  expect(describeResult({ ...taken, updatedCount: 1 }).title).toBe('1 person got their date');
+});
 
 test('an import that only brings dates says so, and leaves nobody out', () => {
   const dates = { ...result, importedCount: 0, rejectedCount: 0, rejections: [], updatedCount: 2 };

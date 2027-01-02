@@ -5,11 +5,16 @@ function formatPeople(count: number) {
   return count === 1 ? '1 person' : `${formatNumber(count)} people`;
 }
 
-function describeTitle({ importedCount, updatedCount }: ImportResult) {
+function describeTitle({ importedCount, takenDateCount, updatedCount }: ImportResult) {
   if (importedCount > 0) {
     return `${formatCount(importedCount, 'lead')} imported`;
   }
-  return updatedCount > 0 ? `${formatPeople(updatedCount)} got their date` : 'No leads imported';
+  if (updatedCount > 0) {
+    return `${formatPeople(updatedCount)} got their date`;
+  }
+  return takenDateCount > 0
+    ? `${formatPeople(takenDateCount)} lost their date`
+    : 'No leads imported';
 }
 
 function describeNote(result: ImportResult) {
@@ -33,7 +38,7 @@ function describeRest({ canDownload, rejectedCount, rejections }: ImportResult) 
 
 function describeAgreement(result: ImportResult) {
   const { datedCount, keptDateCount, refusedCount, unansweredCount } = result;
-  const { unreadDateCount, updatedCount } = result;
+  const { takenDateCount, unreadDateCount, updatedCount } = result;
   const withDate = `${formatCount(datedCount, 'lead')} ${datedCount === 1 ? 'has' : 'have'}`;
   const inList = `${formatPeople(updatedCount)} ${updatedCount === 1 ? 'was' : 'were'}`;
   const withOldDate = `For ${formatPeople(keptDateCount)} the file does not clearly say yes, but they still have`;
@@ -46,6 +51,10 @@ function describeAgreement(result: ImportResult) {
     [
       keptDateCount,
       `${withOldDate} a date in this list. Delete it there, or put them on do not contact.`,
+    ],
+    [
+      takenDateCount,
+      `${formatPeople(takenDateCount)} in this list said no or withdrew, so we took their date away. To stop ads for them everywhere, put them on do not contact.`,
     ],
     [updatedCount, `${inList} already in the list and got their date.`],
   ];

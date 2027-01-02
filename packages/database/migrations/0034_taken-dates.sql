@@ -1,0 +1,1 @@
+ALTER TABLE "imports" ADD COLUMN "taken_date_count" integer DEFAULT 0 NOT NULL;

@@ -10,6 +10,7 @@ import {
   chooseTarget,
   describeAgreement,
   describeEmailsOnly,
+  describeListDates,
   describeNoes,
   describeOrder,
   describePurpose,
@@ -61,7 +62,7 @@ test('a file without an agreement asks nothing and sends nothing about it', () =
   expect(read(start)).toEqual({
     ...{ asksPurpose: false, leftOut: [], unclearDate: null, asksHow: false },
     ...{ hasAnswers: false, problems: {}, part: undefined, waiting: [] },
-    ...{ dateAt: null, dates: [], noes: null, refusals: [] },
+    ...{ dateAt: null, dates: [], listDates: null, noes: null, refusals: [] },
   });
 });
 
@@ -343,4 +344,58 @@ test('another date, answer column or purpose ticks every column again', () => {
   }
   const same = chooseTarget(source, unticked, { position: 0, key: 'field-job_title' });
   expect(read(same).part?.ignored).toEqual([4]);
+});
+
+test('a list with dates can lose some of them, which the page says before the import', () => {
+  const file = { 'Agreed to ads on': ['2026-04-03'] };
+  const fresh = open(file);
+  const known = open(file, [signed]);
+
+  expect(fresh.read(fresh.start).listDates).toBeNull();
+  expect(known.read(known.start).listDates).toBe('too');
+  expect(describeListDates('too')).toBe(
+    'People who are already in this list lose their date too, when their row clearly says no or that they withdrew. A row that is older than their date changes nothing.',
+  );
+  expect(describeListDates('only')).toBe(
+    'We take no date from this file. People who are already in this list lose their date when their row clearly says no or that they withdrew. A row that is older than their date changes nothing.',
+  );
+});
+
+test('a file without dates shows what can take the dates of the list away', () => {
+  const file = { Status: ['Subscribed', 'Unsubscribed'], Notes: ['', 'Met in May'] };
+  const fresh = open(file);
+  expect(fresh.read(fresh.start)).toMatchObject({ listDates: null, refusals: [], part: undefined });
+
+  const { read, start } = open(file, [signed]);
+  expect(read(start)).toMatchObject({
+    ...{ asksPurpose: false, asksHow: false, dateAt: null, listDates: 'only', problems: {} },
+    refusals: [{ index: 2, rowCount: 1, isIgnored: false }],
+    part: { purpose: 'ads', order: null, how: null, ignored: [] },
+  });
+  expect(read(chooseIgnored(start, { index: 2, isIgnored: true })).part?.ignored).toEqual([2]);
+
+  const plain = open({ Notes: ['Met in May'] }, [signed]);
+  expect(plain.read(plain.start)).toMatchObject({ listDates: null, part: undefined });
+});
+
+test('a consent date for emails, or one that is not chosen yet, takes nothing away', () => {
+  const { read, source, start } = open(
+    {
+      'Consent date': ['2026-04-03'],
+      'Opt-in date': ['2026-04-04'],
+      Status: ['Unsubscribed'],
+    },
+    [signed],
+  );
+  const ads = choosePurpose(source, start, 'ads');
+  const nothing = { listDates: null, refusals: [] };
+
+  expect(read(start)).toMatchObject(nothing);
+  expect(read(choosePurpose(source, start, 'emails'))).toMatchObject(nothing);
+  expect(read(ads)).toMatchObject(nothing);
+  expect(read(chooseDate(source, ads, 2)).listDates).toBe('too');
+  expect(read(chooseDate(source, ads, null))).toMatchObject({
+    listDates: 'only',
+    refusals: [{ index: 2 }, { index: 3 }, { index: 4, rowCount: 1 }],
+  });
 });

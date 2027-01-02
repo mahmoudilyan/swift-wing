@@ -1,71 +1,26 @@
-import { randomUUID } from 'node:crypto';
-import { listColumns, listLeads, listLiveColumns, renameColumn } from '@swift-wing/database';
+import { listColumns, renameColumn } from '@swift-wing/database';
 import {
   createdSchema,
-  emptyLeadView,
   importCheckSchema,
   importResultSchema,
   leftOutRowsSchema,
 } from '@swift-wing/shared';
 import type { AgreementPart, ImportColumn } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
+import {
+  answer,
+  company,
+  date,
+  how,
+  importFile,
+  name,
+  ordinary,
+  readLeads,
+  send,
+} from '../../tests/import-agreement-file.ts';
 import { createImportForm, openListApi } from '../../tests/open-list-api.ts';
-import type { TestWorkspace } from '../../tests/open-list-api.ts';
 
 const { database, openWorkspace } = await openListApi();
-const how = 'Tick box in our plugin, https://shop.example/terms';
-const name: ImportColumn = { index: 0, target: { kind: 'field', field: 'name' } };
-const company: ImportColumn = { index: 1, target: { kind: 'field', field: 'company' } };
-const date = (index: number): ImportColumn => ({
-  index,
-  target: { kind: 'field', field: 'agreed_to_ads_on' },
-});
-const answer = (index: number): ImportColumn => ({
-  index,
-  target: { kind: 'field', field: 'ads_agreement' },
-});
-const ordinary = (index: number, called: string): ImportColumn => ({
-  index,
-  target: { kind: 'new', name: called },
-});
-
-type Fields = {
-  columns: readonly ImportColumn[];
-  agreement?: Partial<AgreementPart> | undefined;
-  listId?: string;
-};
-
-function send(workspace: TestWorkspace, lines: readonly string[], fields: Fields) {
-  const { agreement, columns, listId } = fields;
-  const part = { purpose: 'ads', order: null, how: null, ignored: [], ...agreement };
-  const form = createImportForm(lines.join('\n'), {
-    ...{ requestId: randomUUID(), columns },
-    ...(listId === undefined ? { name: 'Shops' } : { listId }),
-    ...(agreement === undefined ? {} : { agreement: part }),
-  });
-  return workspace.send('POST', '/imports', form);
-}
-
-async function importFile(workspace: TestWorkspace, lines: readonly string[], fields: Fields) {
-  const answered = await send(workspace, lines, fields);
-  expect(answered).toMatchObject({ status: 201 });
-  const { id } = createdSchema.parse(answered.body);
-  return workspace.read(importResultSchema, 'GET', `/imports/${id}`);
-}
-
-async function readLeads({ workspaceId }: TestWorkspace, listId: string) {
-  const list = { workspaceId, sheetId: listId, view: emptyLeadView };
-  const columns = await listLiveColumns(database, listId);
-  const page = await listLeads(database, { ...list, offset: 0, limit: 100 });
-  return page?.leads.map(({ values }) =>
-    Object.fromEntries(
-      columns.flatMap(({ key, name: called }) =>
-        values[key] === undefined ? [] : [[called, values[key]]],
-      ),
-    ),
-  );
-}
-
 const refused = (error: string) => ({ status: 400, body: { error } });
 
 test('the check says which columns hold dates and answers, and which date is unclear', async () => {
@@ -126,7 +81,7 @@ test('stores the day and the typed answer, and counts what it could not read', a
     ...{ importedCount: 6, datedCount: 2, unreadDateCount: 2, updatedCount: 0 },
   });
   const agreed = (day: string) => ({ 'Agreed to ads on': day, 'How they agreed to ads': how });
-  expect(await readLeads(workspace, result.listId)).toEqual([
+  expect(await readLeads(database, workspace, result.listId)).toEqual([
     { Name: 'Ada', Company: 'Acme', ...agreed('2026-03-04') },
     { Name: 'Bob', Company: 'Birch' },
     { Name: 'Cleo', Company: 'Cedar' },
@@ -148,7 +103,7 @@ test('the answer of a row wins, and a row without any answer gets no date', asyn
   const columns = [name, company, date(2), answer(3)];
   const read = async (agreement?: Partial<AgreementPart>) => {
     const { datedCount, listId } = await importFile(workspace, lines, { columns, agreement });
-    const leads = await readLeads(workspace, listId);
+    const leads = await readLeads(database, workspace, listId);
     return [
       datedCount,
       ...(leads ?? []).map((lead) => [lead['Agreed to ads on'], lead['How they agreed to ads']]),
@@ -190,7 +145,7 @@ test('a row that says no gets no date, whatever was typed, also for people in th
 
   expect(fresh).toMatchObject({ importedCount: 6, datedCount: 2, refusedCount: 4 });
   const agreed = { 'Agreed to ads on': '2026-04-03', 'How they agreed to ads': how };
-  expect(await readLeads(workspace, fresh.listId)).toEqual([
+  expect(await readLeads(database, workspace, fresh.listId)).toEqual([
     { Name: 'Ada', Company: 'Acme', 'How they agreed to ads': 'No' },
     { Name: 'Bob', Company: 'Birch', 'How they agreed to ads': 'false' },
     { Name: 'Cleo', Company: 'Cedar', 'How they agreed to ads': 'لا' },
@@ -206,7 +161,7 @@ test('a row that says no gets no date, whatever was typed, also for people in th
     ...{ agreement, listId, columns: [name, company, date(2), answer(3)] },
   });
   expect(known).toMatchObject({ importedCount: 4, updatedCount: 1, refusedCount: 4 });
-  expect((await readLeads(workspace, listId))?.slice(0, 2)).toEqual([
+  expect((await readLeads(database, workspace, listId))?.slice(0, 2)).toEqual([
     { Name: 'Ada', Company: 'Acme' },
     { Name: 'Eve', Company: 'Elm', ...agreed },
   ]);
@@ -226,7 +181,7 @@ test('reads every column about consent, also one that is left out, unless it is 
     const result = await importFile(workspace, lines, {
       ...{ agreement: { how, ignored }, columns: [name, company, date(4)] },
     });
-    const leads = await readLeads(workspace, result.listId);
+    const leads = await readLeads(database, workspace, result.listId);
     return [
       result.datedCount,
       result.refusedCount,
@@ -322,17 +277,17 @@ test('takes only columns about consent for unticked ones', async () => {
 
 test('a no in other words gives no date, and no way of agreeing', async () => {
   const workspace = await openWorkspace();
-  const people = ['Ada,Acme', 'Bob,Birch', 'Cleo,Cedar', 'Dan,Dune', 'Eve,Elm'];
+  const rows = ['Ada,Acme', 'Bob,Birch', 'Cleo,Cedar', 'Dan,Dune', 'Eve,Elm'];
   const read = async (header: string, chosen: ImportColumn[], values: string[]) => {
     const lines = [
       `Name,Company,${header},Ads consent date`,
-      ...people.map((person, index) => `${person},${String(values[index])},2026-04-03`),
+      ...rows.map((row, index) => `${row},${String(values[index])},2026-04-03`),
     ];
     const result = await importFile(workspace, lines, {
       ...{ agreement: { how }, columns: [name, company, ...chosen, date(3)] },
     });
     expect(result).toMatchObject({ importedCount: 5, datedCount: 1, refusedCount: 4 });
-    const leads = await readLeads(workspace, result.listId);
+    const leads = await readLeads(database, workspace, result.listId);
     return leads?.map((lead) => lead['Agreed to ads on']);
   };
   const onlyLast = [undefined, undefined, undefined, undefined, '2026-04-03'];
@@ -376,12 +331,14 @@ test('says who is in the list with a date although the file does not clearly say
 
   const result = await importFile(
     workspace,
-    [header, 'Ada,Acme,2026-09-03,No', 'Bob,Birch,2026-09-03,Withdrawn'],
+    [header, 'Ada,Acme,2026-09-03,Not accepted', 'Bob,Birch,2026-09-03,"No, thanks"'],
     { columns, listId, agreement: { how } },
   );
 
-  expect(result).toMatchObject({ refusedCount: 0, keptDateCount: 2, updatedCount: 0 });
-  expect(await readLeads(workspace, listId)).toMatchObject([
+  expect(result).toMatchObject({
+    ...{ refusedCount: 0, keptDateCount: 2, takenDateCount: 0, updatedCount: 0 },
+  });
+  expect(await readLeads(database, workspace, listId)).toMatchObject([
     { 'Agreed to ads on': '2026-04-03' },
     { 'Agreed to ads on': '2026-04-03' },
   ]);
@@ -467,7 +424,7 @@ test('only emails stores nothing about it, not even in a column of its own', asy
     expect(result).toMatchObject({ importedCount: 1, datedCount: 0, unreadDateCount: 0 });
     const stored = await listColumns(database, result.listId);
     expect(stored.map(({ name: called }) => called)).toEqual(['Name', 'Company', 'Notes']);
-    expect(await readLeads(workspace, result.listId)).toEqual([
+    expect(await readLeads(database, workspace, result.listId)).toEqual([
       { Name: 'Ada', Company: 'Acme', Notes: 'Met in May' },
     ]);
   }
@@ -537,10 +494,9 @@ test('a clear date in the column decides the order, also against the answer', as
     { columns: [name, company, date(2)], agreement: { order: 'month_first', how } },
   );
 
-  expect((await readLeads(workspace, listId))?.map((lead) => lead['Agreed to ads on'])).toEqual([
-    '2026-04-03',
-    '2026-04-13',
-  ]);
+  expect(
+    (await readLeads(database, workspace, listId))?.map((lead) => lead['Agreed to ads on']),
+  ).toEqual(['2026-04-03', '2026-04-13']);
 });
 
 test('people who are in the list get their date, also under a name that somebody gave the column', async () => {
@@ -580,7 +536,7 @@ test('people who are in the list get their date, also under a name that somebody
     ...{ importedCount: 1, rejectedCount: 0, datedCount: 1, unreadDateCount: 0, updatedCount: 2 },
   });
   const agreed = { 'Newsletter opt-in date': '2026-04-03', 'How they agreed to ads': how };
-  expect(await readLeads(workspace, listId)).toEqual([
+  expect(await readLeads(database, workspace, listId)).toEqual([
     { Name: 'Ada', Company: 'Acme', ...agreed },
     { Name: 'Bob', Company: 'Birch', ...agreed },
     { Name: 'Cleo', Company: 'Cedar', ...agreed },

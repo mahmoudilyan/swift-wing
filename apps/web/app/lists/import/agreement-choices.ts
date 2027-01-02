@@ -16,6 +16,7 @@ import type { ImportChoices } from './choose-columns.ts';
 export type ImportSource = { check: ImportCheck; existingColumns: readonly ExistingColumn[] };
 type Purpose = AgreementPart['purpose'];
 type ReadRows = { index: number; rowCount: number };
+type ListDates = 'too' | 'only' | null;
 type OrderOption = { value: AgreementDateOrder; name: string };
 export type AgreementView = {
   asksPurpose: boolean;
@@ -23,6 +24,7 @@ export type AgreementView = {
   leftOut: readonly number[];
   dates: readonly number[];
   dateAt: number | null;
+  listDates: ListDates;
   refusals: readonly (ReadRows & { isIgnored: boolean })[];
   noes: ReadRows | null;
   unclearDate: string | null;
@@ -51,13 +53,19 @@ function findColumns(source: ImportSource, choices: ImportChoices) {
 }
 
 function choosePart(
-  { asked, dateAt }: AgreementColumns,
-  { how, ignored, order, purpose }: Pick<ImportChoices, 'how' | 'ignored' | 'order' | 'purpose'>,
+  { asked }: AgreementColumns,
+  {
+    hasPart,
+    how,
+    ignored,
+    order,
+    purpose,
+  }: Pick<ImportChoices, 'how' | 'ignored' | 'order' | 'purpose'> & { hasPart: boolean },
 ): AgreementPart | undefined {
   if (purpose === 'emails') {
     return { purpose, order: null, how: null, ignored: [] };
   }
-  const isSettled = asked.length === 0 ? dateAt !== null : purpose === 'ads';
+  const isSettled = asked.length === 0 ? hasPart : purpose === 'ads';
   return isSettled
     ? { purpose: 'ads', order, how: how.trim() || null, ignored: [...ignored] }
     : undefined;
@@ -72,7 +80,7 @@ function readPurpose({ asked }: AgreementColumns, purpose: Purpose | null) {
 
 const noDate = {
   ...{ asksHow: false, hasAnswers: false },
-  ...{ dateAt: null, noes: null, refusals: [], unclearDate: null },
+  ...{ dateAt: null, listDates: null, noes: null, refusals: [], unclearDate: null },
 };
 
 function findNoes({ check }: ImportSource, { answerAt }: AgreementColumns) {
@@ -92,19 +100,34 @@ function findRefusals(
   );
 }
 
+function findListDates(
+  source: ImportSource,
+  {
+    found,
+    ignored,
+  }: Pick<ReturnType<typeof findColumns>, 'found'> & Pick<ImportChoices, 'ignored'>,
+) {
+  const noes = findNoes(source, found);
+  const refusals = findRefusals(source, found, ignored);
+  const listDates: ListDates = noes === null && refusals.length === 0 ? null : 'only';
+  return { ...noDate, listDates, noes, refusals };
+}
+
 function describeDate(
   source: ImportSource,
   { columns, found, ignored }: ReturnType<typeof findColumns> & Pick<ImportChoices, 'ignored'>,
 ) {
   const date = columns.find(({ index }) => index === found.dateAt);
+  const hasListDates = source.existingColumns.some(({ field }) => field === 'agreed_to_ads_on');
   if (date === undefined) {
-    return noDate;
+    return hasListDates ? findListDates(source, { found, ignored }) : noDate;
   }
   const answers = columns.find(({ index }) => index === found.answerAt);
   return {
     asksHow: true,
     dateAt: date.index,
     hasAnswers: answers?.holdsAnswers === true,
+    listDates: hasListDates ? ('too' as const) : null,
     noes: findNoes(source, found),
     refusals: findRefusals(source, found, ignored),
     unclearDate: date.unclearDate,
@@ -116,16 +139,19 @@ function listDates({ asked, dateAt, dates }: AgreementColumns, state: string) {
   return state !== 'ads' || isAnswered || dates.length < 2 ? [] : dates;
 }
 
+function readState(found: AgreementColumns, { purpose, withoutDate }: ImportChoices) {
+  const state = readPurpose(found, purpose);
+  const dates = listDates(found, state);
+  const isDateOpen = dates.length > 0 && found.dateAt === null && !withoutDate;
+  const isRead = (state === 'settled' || state === 'ads') && !isDateOpen;
+  return { dates, isDateOpen, isRead, state };
+}
+
 export function describeAgreement(source: ImportSource, choices: ImportChoices): AgreementView {
   const { columns, found } = findColumns(source, choices);
   const asksPurpose = found.asked.length > 0;
-  const state = readPurpose(found, choices.purpose);
-  const isStored = state === 'settled' || state === 'ads';
-  const date = isStored
-    ? describeDate(source, { columns, found, ignored: choices.ignored })
-    : noDate;
-  const dates = listDates(found, state);
-  const isDateOpen = dates.length > 0 && found.dateAt === null && !choices.withoutDate;
+  const { dates, isDateOpen, isRead, state } = readState(found, choices);
+  const date = isRead ? describeDate(source, { columns, found, ignored: choices.ignored }) : noDate;
   const answers = {
     purpose: asksPurpose ? choices.purpose : null,
     order: date.unclearDate === null ? null : choices.order,
@@ -142,7 +168,10 @@ export function describeAgreement(source: ImportSource, choices: ImportChoices):
       ...findAgreementProblems(columns, found, answers),
       ...(isDateOpen ? { date: 'Choose a column.' } : {}),
     },
-    part: choosePart(found, answers),
+    part: choosePart(found, {
+      ...answers,
+      hasPart: found.dateAt !== null || date.listDates !== null,
+    }),
   };
 }
 
@@ -248,6 +277,13 @@ export function describeNoes({ name, rowCount }: { name: string; rowCount: numbe
   return rowCount === 1
     ? `${answers} reads like a no. This row gets no date.`
     : `${answers} read like a no. These rows get no date.`;
+}
+
+export function describeListDates(listDates: 'too' | 'only') {
+  const people = 'People who are already in this list lose their date';
+  const start =
+    listDates === 'too' ? `${people} too,` : `We take no date from this file. ${people}`;
+  return `${start} when their row clearly says no or that they withdrew. A row that is older than their date changes nothing.`;
 }
 
 export function describeOrder(date: string) {

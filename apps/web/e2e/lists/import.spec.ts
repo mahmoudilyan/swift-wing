@@ -481,4 +481,34 @@ test('asks which column has the day, and lets somebody untick a column about ano
     '2Cleo, CedarNo clear yes in the file, still has a date',
   ]);
   await expectAccessible(page);
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Import leads' }).click();
+  const unsubscribed = 'Name,Company,Status\nCleo,Cedar,Unsubscribed\nDan,Dune,Subscribed\n';
+  await chooseFile(page, csvFile('unsubscribed.csv', unsubscribed));
+  await expect(
+    dialog.getByRole('group', {
+      name: 'This column can take a date away. Untick it if it is not about ads.',
+    }),
+  ).toHaveAccessibleDescription(
+    'We take no date from this file. People who are already in this list lose their date when their row clearly says no or that they withdrew. A row that is older than their date changes nothing.',
+  );
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Status: up to 1 row', checked: true }),
+  ).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: wayQuestion })).toHaveCount(0);
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Import 2 rows' }).click();
+  await expect(page.getByRole('dialog', { name: '1 person lost their date' })).toBeVisible();
+  await expect(
+    dialog.getByText(
+      '1 person in this list said no or withdrew, so we took their date away. To stop ads for them everywhere, put them on do not contact.',
+    ),
+  ).toBeVisible();
+  await expect(findRows(page, leftOut)).toHaveText([
+    'LineRowWhy it was left out',
+    '2Cleo, CedarSaid no or withdrew, date taken away',
+    '3Dan, DuneAlready in this list',
+  ]);
+  await expectAccessible(page);
 });

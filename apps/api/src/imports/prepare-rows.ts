@@ -85,7 +85,7 @@ export function prepareRows(
   function prepare({ lineNumber, reason, ...row }: CsvRow) {
     const places = { columnCount: file.columns.length, leftOut };
     const { original, values } = hideValues(row.values, places);
-    const { cells, dateProblem } = readAgreement(
+    const { cells, dateProblem, withdrawal } = readAgreement(
       readers.map(({ read }) => read(values)),
       values,
     );
@@ -102,7 +102,7 @@ export function prepareRows(
       .join(', ')
       .slice(0, longestSummary);
     return {
-      row: { lineNumber, original, summary, cells, dateProblem },
+      row: { lineNumber, original, summary, cells, dateProblem, withdrawal },
       reason: reason ?? problems.find(([isProblem]) => isProblem)?.[1] ?? null,
     };
   }

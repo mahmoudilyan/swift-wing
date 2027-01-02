@@ -35,6 +35,7 @@ const consents = matchWords(consentNames);
 const permissions = matchWords(permissionNames);
 const agreementNames = `${consentNames} ${permissionNames} opt opts opted opting optout* optedout* subscri* unsub* agree* disagree* withdr* revo[ck]* *اشتراك* *مشترك* *انسح* *سحب*`;
 const agreements = matchWords(agreementNames);
+const agreementsOnly = new RegExp(agreements.source, 'gu');
 const agreementsOrAds = matchWords(agreementNames, adsNames);
 const acceptanceNames =
   'accept* allow* approv* permit* ok okay want* wish* interested receive receives receiving send can contactable signup* sign_up* signed_up preference* enabled use_for *قبول* *يقبل* *سماح* *سمح* *مسموح* *رغب* *راغب* *يريد* *تريد* *اريد* اقبل استقبل استلم *تلقى* *مهتم* *استقبال* *يستقبل* *استلام* *يستلم* *تلقي* *مصرح* *تصريح* *تفعيل* *مفعل*';
@@ -48,7 +49,8 @@ const keptOut = new Set(
 
 const refusedNames =
   'declin* refus* reject* deny* denied denies denial object objects objected objecting objection* suppress* blacklist* blocklist* *رفض* *رافض* *مرفوض*';
-export const endingWords = `${refusedNames} withdr* revo[ck]* disagree* unsub* opt_out* opted_out* opts_out opting_out optout* optedout* oppos* exclud* cancel* remov* delet* terminat* deactivat* disabl* suspend* paus* inactiv* invalid* void* withh* stop* block* lapse* retract* rescind* discontinu* abandon* eras* forget forbid* prohibit* ban banned barred halted ceased negative unapproved unauthori* unwilling lost missing expired ended off pending unconfirmed *ملغ* *الغ[ايىت]* *انسح* *سحب* *عترض* *حذف* *ازال* *توقف* *ايقاف* *تراجع* *استبعاد* *مستبعد* *استثن* *مستثن* *محظور* *حظر* *ممنوع* *امتنع* *موقوف* *منته*`;
+const leavingNames = `${refusedNames} withdr* revo[ck]* disagree* unsub* opt_out* opted_out* opts_out opting_out optout* optedout* oppos* exclud* retract* rescind* *ملغ* *الغ[ايىت]* *انسح* *سحب* *عترض* *تراجع* *مستبعد*`;
+export const endingWords = `${leavingNames} cancel* remov* delet* terminat* deactivat* disabl* suspend* paus* inactiv* invalid* void* withh* stop* block* lapse* discontinu* abandon* eras* forget forbid* prohibit* ban banned barred halted ceased negative unapproved unauthori* unwilling lost missing expired ended off pending unconfirmed *حذف* *ازال* *توقف* *ايقاف* *استبعاد* *استثن* *مستثن* *محظور* *حظر* *ممنوع* *امتنع* *موقوف* *منته*`;
 const negations =
   'not non never without except excluding cannot dnc [a-z]+n_t dont didnt doesnt isnt hasnt لا لم لن ولا ولم ليس* لست غير *عدم* بدون بلا دون';
 export const notWords = `no ${negations}`;
@@ -61,6 +63,7 @@ const endingNames = [
 const nots = matchWords(notWords);
 const negated = matchWords(negations);
 const endings = matchWords(...endingNames);
+const leavings = matchWords(leavingNames);
 const anyEndings = matchWords(...endingNames, expiryNames);
 const startsWithNoOrFor = new RegExp(`^(?:no(?: more| any)?|for)${topics.source}`, 'u');
 const leaveAlone = matchWords(
@@ -173,6 +176,17 @@ function isAboutConsent(text: string) {
 export function mentionsAgreement(text: string) {
   const isDecision = acceptances.test(text) || leaveAlone.test(text);
   return agreements.test(text) || (promotions.test(text) && isDecision);
+}
+
+function takeOut(text: string, words: RegExp) {
+  const every = new RegExp(words.source, 'gu');
+  return { count: text.match(every)?.length ?? 0, rest: text.replaceAll(every, '') };
+}
+
+export function isOnlyRefusal(text: string) {
+  const left = takeOut(text.replace(/^(?:do|does|did) (?=not )/, ''), leavings);
+  const not = takeOut(left.rest, nots);
+  return left.count + not.count === 1 && not.rest.replace(agreementsOnly, '').trim() === '';
 }
 
 function saysNot(text: string) {
