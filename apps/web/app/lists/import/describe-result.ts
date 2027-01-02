@@ -25,6 +25,20 @@ function describeRest({ canDownload, rejectedCount, rejections }: ImportResult) 
   return canDownload ? `${shown} The download has all ${formatNumber(rejectedCount)}.` : shown;
 }
 
+function describeAgreement({ datedCount, unreadDateCount, updatedCount }: ImportResult) {
+  const leads = `${formatCount(datedCount, 'lead')} ${datedCount === 1 ? 'has' : 'have'}`;
+  const people =
+    updatedCount === 1
+      ? '1 person was already in the list and got their date.'
+      : `${formatNumber(updatedCount)} people were already in the list and got their date.`;
+  const sentences = [
+    ...(datedCount > 0 ? [`${leads} a date when they agreed.`] : []),
+    ...(unreadDateCount > 0 ? [`${formatCount(unreadDateCount, 'date')} could not be read.`] : []),
+    ...(updatedCount > 0 ? [people] : []),
+  ];
+  return sentences.length === 0 ? undefined : sentences.join(' ');
+}
+
 export function describeResult(result: ImportResult) {
   const { canDownload, rejectedCount } = result;
   const download =
@@ -32,6 +46,7 @@ export function describeResult(result: ImportResult) {
   return {
     title: describeTitle(result.importedCount),
     note: describeNote(result),
+    agreement: describeAgreement(result),
     rest: describeRest(result),
     download: canDownload && rejectedCount > 0 ? download : undefined,
   };

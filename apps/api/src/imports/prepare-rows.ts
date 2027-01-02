@@ -1,7 +1,10 @@
 import type { ImportRejection, ImportRow, ImportTarget } from '@swift-wing/database';
 import { isBlank, readDomain } from '@swift-wing/shared';
 import type { ImportColumn, LeadField } from '@swift-wing/shared';
+import { cutValues } from './choose-agreement.ts';
+import type { RowAgreement } from './choose-agreement.ts';
 import type { CsvFile, CsvRow } from './read-csv.ts';
+import { createAgreementReader, findField } from './read-row-agreement.ts';
 
 const longestSummary = 200;
 const disarmedStart = /^'(?=[=@+-])/;
@@ -54,19 +57,33 @@ function createReaders(columns: readonly ImportColumn[]): Reader[] {
   });
 }
 
-export function prepareRows({ rows }: CsvFile, columns: readonly ImportColumn[]) {
-  const readers = createReaders(columns);
+function addAnswers(readers: readonly Reader[]): Reader[] {
   const targets = readers.map(({ target }) => target);
-  const nameAt = targets.findIndex((target) => target.kind === 'field' && target.field === 'name');
-  const companyAt = targets.findIndex(
-    (target) => target.kind === 'field' && target.field === 'company',
-  );
+  const dateAt = findField(targets, 'agreed_to_ads_on');
+  return dateAt === -1 || findField(targets, 'ads_agreement') !== -1
+    ? [...readers]
+    : readers.toSpliced(dateAt + 1, 0, {
+        target: { kind: 'field', field: 'ads_agreement' },
+        read: () => '',
+      });
+}
+
+export function prepareRows(
+  { rows }: CsvFile,
+  columns: readonly ImportColumn[],
+  { leftOut, ...agreement }: RowAgreement & { leftOut: readonly number[] },
+) {
+  const readers = addAnswers(createReaders(columns));
+  const targets = readers.map(({ target }) => target);
+  const readAgreement = createAgreementReader(targets, agreement);
+  const nameAt = findField(targets, 'name');
+  const companyAt = findField(targets, 'company');
   const website = columns.find(
     ({ target }) => target.kind === 'field' && target.field === 'company_domain',
   );
 
   function prepare({ lineNumber, values, reason }: CsvRow) {
-    const cells = readers.map(({ read }) => read(values));
+    const { cells, isDateUnread } = readAgreement(readers.map(({ read }) => read(values)));
     const name = cells[nameAt] ?? '';
     const company = cells[companyAt] ?? '';
     const address = website === undefined ? '' : readText(values[website.index]);
@@ -80,7 +97,7 @@ export function prepareRows({ rows }: CsvFile, columns: readonly ImportColumn[])
       .join(', ')
       .slice(0, longestSummary);
     return {
-      row: { lineNumber, original: values, summary, cells },
+      row: { lineNumber, original: cutValues(values, leftOut), summary, cells, isDateUnread },
       reason: reason ?? problems.find(([isProblem]) => isProblem)?.[1] ?? null,
     };
   }

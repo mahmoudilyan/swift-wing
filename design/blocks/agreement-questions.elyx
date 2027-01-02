@@ -1,0 +1,224 @@
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/option-row.elyx" as options
+import "design/components/text-field.elyx" as fields
+
+// A file with a date when people agreed, second step of an import. These questions stand under the columns, in this order, and only those that the file leaves open.
+export agreementQuestions = frame {
+  left: 0px,
+  top: 0px,
+  width: 712px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.l}},
+  children: [purposeQuestion, orderQuestion, wayQuestion],
+
+  // The name of the column does not say what people agreed to. Nothing can be imported before this has an answer.
+  purposeQuestion = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    children: [purposeLabel, adsChoice, emailsChoice],
+
+    purposeLabel = text : styles.controlLabel {
+      contents: "What did these people agree to?"
+    }
+
+    adsChoice = frame : options.chosenOptionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "Ads on social networks"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    emailsChoice = frame : options.optionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "Only emails"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+  }
+
+  // Asked only when a date can be read in two ways and no other date in the column decides it.
+  orderQuestion = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    children: [orderLabel, dayFirstChoice, monthFirstChoice],
+
+    orderLabel = text : styles.controlLabel {
+      contents: "How should we read 03/04/2026?"
+    }
+
+    dayFirstChoice = frame : options.chosenOptionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "3 April"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    monthFirstChoice = frame : options.optionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "4 March"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+  }
+
+  // Needed, unless a column of the file holds the answers.
+  wayQuestion = frame : fields.textField {
+    width: 100%,
+
+    fieldLabel {
+      contents: "How did they agree?"
+    }
+
+    fieldBox {
+      fieldValue {
+        contents: ""
+      }
+    }
+
+    fieldNote {
+      display: .visible,
+      contents: "For example: Tick box in our plugin, with a link to it"
+    }
+  }
+}
+
+// Only emails: the columns about it show Leave out, and the words under the choice say so before the import.
+export emailsOnly = frame {
+  left: 760px,
+  top: 0px,
+  width: 712px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  children: [emailsLabel, adsLeft, emailsChosen, emailsNote],
+
+  emailsLabel = text : styles.controlLabel {
+    contents: "What did these people agree to?"
+  }
+
+  adsLeft = frame : options.optionRow {
+    width: 100%,
+
+    optionNames {
+      optionName {
+        contents: "Ads on social networks"
+      }
+
+      optionNote {
+        display: .none
+      }
+    }
+
+    optionEnd {
+      display: .none
+    }
+  }
+
+  emailsChosen = frame : options.chosenOptionRow {
+    width: 100%,
+
+    optionNames {
+      optionName {
+        contents: "Only emails"
+      }
+
+      optionNote {
+        display: .none
+      }
+    }
+
+    optionEnd {
+      display: .none
+    }
+  }
+
+  emailsNote = text : styles.denseNote {
+    width: 100%,
+    contents: "We leave out Consent date, and store no agreement to ads."
+  }
+}
+
+// A column holds the answers, so the typed one is only for rows that have none.
+export wayFromColumn = frame : fields.textField {
+  left: 760px,
+  top: 200px,
+  width: 712px,
+
+  fieldLabel {
+    contents: "How did they agree?"
+  }
+
+  fieldBox {
+    fieldValue {
+      contents: ""
+    }
+  }
+
+  fieldNote {
+    display: .visible,
+    contents: "For example: Tick box in our plugin, with a link to it. We use it for rows without an answer. Without one, a row gets no date."
+  }
+}
+
+// Somebody pressed Import without an answer. The note says what is missing.
+export wayMissing = frame : fields.errorTextField {
+  left: 760px,
+  top: 320px,
+  width: 712px,
+
+  fieldLabel {
+    contents: "How did they agree?"
+  }
+
+  fieldBox {
+    fieldValue {
+      contents: ""
+    }
+  }
+
+  fieldNote {
+    contents: "Say how they agreed."
+  }
+}

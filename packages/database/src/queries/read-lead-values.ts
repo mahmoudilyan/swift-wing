@@ -10,7 +10,7 @@ import type { FieldKeys } from './list-columns.ts';
 
 export type LeadTexts = Record<LeadField, string | null>;
 
-function readClearDay(text: string) {
+export function readClearDay(text: string) {
   const day = readAgreementDate(text, { order: null, now: new Date() });
   return 'on' in day ? day.on : null;
 }

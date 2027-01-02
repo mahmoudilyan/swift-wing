@@ -1,5 +1,5 @@
 import { maximumNameLength } from '@swift-wing/shared';
-import type { ImportCheck } from '@swift-wing/shared';
+import type { AgreementPart, ImportCheck } from '@swift-wing/shared';
 import {
   Button,
   ChoiceCell,
@@ -16,6 +16,9 @@ import { useEffect, useRef, useState } from 'react';
 import { formatCount } from '../../format-count.ts';
 import { DialogError } from '../../settings/dialog-error.tsx';
 import { useMedia } from '../../use-media.ts';
+import { chooseTarget, describeAgreement } from './agreement-choices.ts';
+import type { AgreementView, ImportSource } from './agreement-choices.ts';
+import { AgreementQuestions } from './agreement-questions.tsx';
 import {
   findImportProblems,
   hasImportProblem,
@@ -89,11 +92,17 @@ function ColumnsList({ rows }: { rows: readonly ColumnRow[] }) {
   );
 }
 
+const problemField = [
+  'input[aria-invalid="true"]',
+  '[role="radiogroup"][aria-invalid="true"] input',
+  '[data-problem]',
+].join();
+
 function useProblemFocus(attempt: number) {
   const fields = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (attempt > 0) {
-      fields.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-problem]')?.focus();
+      fields.current?.querySelector<HTMLElement>(problemField)?.focus();
     }
   }, [attempt]);
   return fields;
@@ -109,26 +118,32 @@ type ColumnsStepProps = {
   onBack: () => void;
   onChange: (choices: ImportChoices) => void;
   onClose: () => void;
-  onImport: (columns: ReturnType<typeof readChosenColumns>) => void;
+  onImport: (
+    columns: ReturnType<typeof readChosenColumns>,
+    agreement: AgreementPart | undefined,
+  ) => void;
 };
 
-type RowOptions = Pick<ColumnsStepProps, 'check' | 'choices' | 'onChange'> & {
-  existingColumns: ImportList['columns'];
+type RowOptions = Pick<ColumnsStepProps, 'choices' | 'onChange'> & {
+  leftOut: readonly number[];
   problems: ReadonlyMap<number, string> | undefined;
+  source: ImportSource;
 };
 
-function listRows({ check, choices, existingColumns, onChange, problems }: RowOptions) {
+function nameColumn({ header, index }: FileColumn) {
+  return header.trim() === '' ? `Column ${index + 1}` : header;
+}
+
+function listRows({ choices, leftOut, onChange, problems, source }: RowOptions) {
+  const { check, existingColumns } = source;
   return check.columns.map((column, position): ColumnRow => ({
     ...column,
-    header: column.header.trim() === '' ? `Column ${column.index + 1}` : column.header,
+    header: nameColumn(column),
     options: listTargets(column, existingColumns).map(({ key, label }) => ({ value: key, label })),
-    value: choices.keys[position] ?? 'leave-out',
+    value: leftOut.includes(column.index) ? 'leave-out' : (choices.keys[position] ?? 'leave-out'),
     error: problems?.get(column.index),
     onChange: (key) => {
-      onChange({
-        ...choices,
-        keys: choices.keys.map((other, at) => (at === position ? key : other)),
-      });
+      onChange(chooseTarget(source, choices, { key, position }));
     },
   }));
 }
@@ -141,26 +156,35 @@ function ImportError({ error }: { error: string | undefined }) {
   return <DialogError error={title}>{text}</DialogError>;
 }
 
+function hasAgreementProblem({ problems }: AgreementView) {
+  return Object.keys(problems).length > 0;
+}
+
 function useMapping({ check, choices, list, onImport }: ColumnsStepProps) {
   const [attempt, setAttempt] = useState(0);
   const fields = useProblemFocus(attempt);
   const existingColumns = list?.columns ?? [];
+  const source = { check, existingColumns };
+  const agreement = describeAgreement(source, choices);
   const chosen = readChosenColumns(check.columns, choices, existingColumns);
-  const problems = findImportProblems(chosen, {
+  const kept = chosen.filter(({ index }) => !agreement.leftOut.includes(index));
+  const settled = kept.filter(({ index }) => !agreement.waiting.includes(index));
+  const problems = findImportProblems(settled, {
     existingColumns,
     name: list === null ? choices.name : null,
   });
   return {
-    chosenCount: chosen.length,
-    existingColumns,
+    agreement,
+    chosenCount: kept.length,
     fields,
     shown: attempt > 0 ? problems : undefined,
+    source,
     start: () => {
-      if (hasImportProblem(problems)) {
+      if (hasImportProblem(problems) || hasAgreementProblem(agreement)) {
         setAttempt((current) => current + 1);
         return;
       }
-      onImport(chosen);
+      onImport(chosen, agreement.part);
     },
   };
 }
@@ -186,7 +210,8 @@ function NameField({ choices, error, onChange }: NameFieldProps) {
 
 export function ColumnsStep(props: ColumnsStepProps) {
   const { check, choices, error, fileName, isImporting, list, onBack, onChange, onClose } = props;
-  const { chosenCount, existingColumns, fields, shown, start } = useMapping(props);
+  const { agreement, chosenCount, fields, shown, source, start } = useMapping(props);
+  const { leftOut } = agreement;
   const Columns = useMedia('(max-width: 47.99em)') ? ColumnsList : ColumnsTable;
   const rowCount = formatCount(check.rowCount, 'row');
 
@@ -219,7 +244,17 @@ export function ColumnsStep(props: ColumnsStepProps) {
           </div>
         ))}
         <Columns
-          rows={listRows({ check, choices, existingColumns, onChange, problems: shown?.columns })}
+          rows={listRows({ choices, leftOut, onChange, problems: shown?.columns, source })}
+        />
+        <AgreementQuestions
+          source={source}
+          choices={choices}
+          view={agreement}
+          leftOutNames={check.columns
+            .filter(({ index }) => leftOut.includes(index))
+            .map(nameColumn)}
+          isProblemShown={shown !== undefined}
+          onChange={onChange}
         />
       </div>
       <ImportError error={isImporting ? undefined : error} />

@@ -6,9 +6,10 @@ export type ImportRow = {
   cells: readonly string[];
   summary: string;
   original: readonly string[];
+  isDateUnread?: boolean;
 };
 
-export type ImportRejection = Omit<ImportRow, 'cells'> & { reason: string };
+export type ImportRejection = Omit<ImportRow, 'cells' | 'isDateUnread'> & { reason: string };
 
 function readRowKeys({ cells }: ImportRow, fields: readonly (LeadField | null)[]) {
   return leadKeys(
@@ -21,39 +22,38 @@ function readRowKeys({ cells }: ImportRow, fields: readonly (LeadField | null)[]
   );
 }
 
-export function chooseImportRows(
+export function rejectRow(
+  { lineNumber, summary, original }: ImportRow,
+  reason: string,
+): ImportRejection {
+  return { lineNumber, summary, original, reason };
+}
+
+export function chooseImportRows<Lead extends { keys: readonly LeadKey[] }>(
   rows: readonly ImportRow[],
-  {
-    fields,
-    existingKeys,
-  }: { fields: readonly (LeadField | null)[]; existingKeys: readonly (readonly LeadKey[])[] },
+  { fields, knownLeads }: { fields: readonly (LeadField | null)[]; knownLeads: readonly Lead[] },
 ) {
-  const inList = createLeadKeyIndex<number>();
-  for (const [index, keys] of existingKeys.entries()) {
-    inList.add(index, keys);
+  const inList = createLeadKeyIndex<Lead>();
+  for (const lead of knownLeads) {
+    inList.add(lead, lead.keys);
   }
   const inFile = createLeadKeyIndex<number>();
   const accepted: ImportRow[] = [];
+  const known: { row: ImportRow; lead: Lead }[] = [];
   const repeated: ImportRejection[] = [];
-
-  function findReason(keys: readonly LeadKey[]) {
-    const sameLine = inFile.find(keys);
-    if (sameLine !== undefined) {
-      return `Same person as line ${String(sameLine)}`;
-    }
-    return inList.find(keys) === undefined ? undefined : 'Already in this list';
-  }
 
   for (const row of rows) {
     const keys = readRowKeys(row, fields);
-    const reason = findReason(keys);
-    if (reason === undefined) {
+    const sameLine = inFile.find(keys);
+    const lead = sameLine === undefined ? inList.find(keys) : undefined;
+    if (sameLine !== undefined) {
+      repeated.push(rejectRow(row, `Same person as line ${String(sameLine)}`));
+    } else if (lead === undefined) {
       inFile.add(row.lineNumber, keys);
       accepted.push(row);
     } else {
-      const { lineNumber, summary, original } = row;
-      repeated.push({ lineNumber, summary, original, reason });
+      known.push({ row, lead });
     }
   }
-  return { accepted, repeated };
+  return { accepted, known, repeated };
 }

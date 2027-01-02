@@ -279,3 +279,101 @@ test('fits a phone, where every column is a block of its own', async ({ page }) 
     dialog.getByRole('list', { name: leftOut }).getByRole('listitem').first(),
   ).toHaveText('Line 41Halvorsen MarineNo name');
 });
+
+const purposeQuestion = 'What did these people agree to?';
+const wayQuestion = 'How did they agree?';
+const consentRows = [
+  'Name,Company,Consent date',
+  'Ada,Acme,03/04/2026',
+  'Bob,Birch,05/06/2026',
+  'Cleo,Cedar,last spring',
+  '',
+].join('\n');
+
+test('asks what people agreed to, how to read a date and how they agreed', async ({ page }) => {
+  let imports = 0;
+  page.on('request', (request) => {
+    imports += request.url().includes('step=import') ? 1 : 0;
+  });
+  await chooseFile(page, csvFile('signed.csv', consentRows));
+  const dialog = findDialog(page);
+  const start = dialog.getByRole('button', { name: 'Import 3 rows' });
+  const purpose = dialog.getByRole('radiogroup', { name: purposeQuestion });
+  const ads = purpose.getByRole('radio', { name: 'Ads on social networks' });
+  const way = dialog.getByRole('textbox', { name: wayQuestion });
+  await expect(purpose).toBeVisible();
+  await expect(way).toHaveCount(0);
+
+  await start.click();
+  await expect(ads).toBeFocused();
+  await expect(purpose).toHaveAccessibleDescription('Choose what they agreed to.');
+  await expectAccessible(page);
+  await page.keyboard.press('Space');
+  await expect(ads).toBeChecked();
+  expect(await readChoices(page)).toEqual(['Name', 'Company', 'Agreed to ads on']);
+
+  const order = dialog.getByRole('radiogroup', { name: 'How should we read 03/04/2026?' });
+  await expect(order.getByRole('radio')).toHaveCount(2);
+  await start.click();
+  await expect(order.getByRole('radio', { name: '3 April' })).toBeFocused();
+  await expect(way).toHaveAccessibleDescription('Say how they agreed.');
+  await expectAccessible(page);
+  await page.keyboard.press('ArrowDown');
+  await expect(order.getByRole('radio', { name: '4 March' })).toBeChecked();
+  await page.keyboard.press('ArrowUp');
+  await expect(order.getByRole('radio', { name: '3 April' })).toBeChecked();
+
+  await way.fill('Yes');
+  await start.click();
+  await expect(way).toBeFocused();
+  await expect(way).toHaveAccessibleDescription('Yes or no is not enough. Say how they agreed.');
+  expect(imports).toBe(0);
+  await way.fill('Tick box in our plugin');
+  await start.click();
+
+  await expect(page.getByRole('dialog', { name: '3 leads imported' })).toBeVisible();
+  await expect(
+    dialog.getByText('2 leads have a date when they agreed. 1 date could not be read.'),
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  await dialog.getByRole('link', { name: 'Open list' }).click();
+  await page.getByRole('link', { name: 'Import leads' }).click();
+  const later = 'Name,Company,Agreed to ads on\nAda,Acme,2026-07-01\nBob,Birch,2026-01-01\n';
+  await chooseFile(page, csvFile('later.csv', later));
+  await expect(purpose).toHaveCount(0);
+  await way.fill('Form at our fair');
+  await dialog.getByRole('button', { name: 'Import 2 rows' }).click();
+  await expect(
+    dialog.getByText('1 person was already in the list and got their date.'),
+  ).toBeVisible();
+  await expect(findRows(page, leftOut)).toHaveText([
+    'LineRowWhy it was left out',
+    '2Ada, AcmeAlready in this list, date added',
+    '3Bob, BirchAlready in this list',
+  ]);
+});
+
+test('leaves the agreement out when people agreed only to emails, and says so first', async ({
+  page,
+}) => {
+  await page.setViewportSize(phone);
+  await chooseFile(page, csvFile('signed.csv', consentRows));
+  const dialog = findDialog(page);
+  await dialog.getByRole('radio', { name: 'Only emails' }).check();
+  await expect(dialog.getByRole('status')).toHaveText(
+    'We leave out Consent date, and store no agreement to ads.',
+  );
+  expect(await readChoices(page)).toEqual(['Name', 'Company', 'Leave out']);
+  await expect(dialog.getByText('2 of 3 columns will be imported')).toBeVisible();
+  await expectAccessible(page);
+
+  await dialog.getByRole('button', { name: 'Import 3 rows' }).click();
+  await expect(page.getByRole('dialog', { name: '3 leads imported' })).toBeVisible();
+  await expect(dialog.getByText('a date when they agreed')).toHaveCount(0);
+  await dialog.getByRole('link', { name: 'Open list' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Signed' })).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByText('3 leads')).toBeVisible();
+  await expect(page.getByText('Consent date')).toHaveCount(0);
+});

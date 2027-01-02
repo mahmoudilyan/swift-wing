@@ -98,6 +98,7 @@ export type TestWorkspace = Awaited<
 
 type ImportFields = {
   columns?: readonly object[];
+  agreement?: object;
   requestId?: string;
   name?: string;
   listId?: string;
@@ -105,7 +106,7 @@ type ImportFields = {
 
 export function createImportForm(
   content: string,
-  { columns, ...fields }: ImportFields = {},
+  { agreement, columns, ...fields }: ImportFields = {},
   fileName = 'partner-referrals.csv',
 ): FormData {
   const form = new FormData();
@@ -114,6 +115,9 @@ export function createImportForm(
   }
   if (columns !== undefined) {
     form.set('columns', JSON.stringify(columns));
+  }
+  if (agreement !== undefined) {
+    form.set('agreement', JSON.stringify(agreement));
   }
   form.set('file', new File([content], fileName, { type: 'text/csv' }));
   return form;

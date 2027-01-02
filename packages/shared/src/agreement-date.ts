@@ -1,6 +1,8 @@
-export type AgreementDateOrder = 'day_first' | 'month_first';
+export const agreementDateOrders = ['day_first', 'month_first'] as const;
+export type AgreementDateOrder = (typeof agreementDateOrders)[number];
 export type AgreementDate = { on: string } | { problem: 'not_a_date' | 'two_ways' | 'future' };
 
+type DateReadings = { dayFirst?: string | undefined; monthFirst?: string | undefined };
 type WrittenDay = Partial<Record<'day' | 'month' | 'year', string | undefined>>;
 
 const earliestYear = 2000;
@@ -61,7 +63,8 @@ function toDay({ year = '', month = '', day = '' }: WrittenDay) {
   return isReal ? date.toISOString().slice(0, 10) : undefined;
 }
 
-function readDay(text: string) {
+export function readDateReadings(value: string): DateReadings {
+  const text = foldDate(value);
   const { first, second, year } = yearLast.exec(text)?.groups ?? {};
   const written = oneWayForms.map((form) => form.exec(text)?.groups).find(Boolean);
   const only = written === undefined ? undefined : toDay(written);
@@ -79,7 +82,7 @@ export function readAgreementDate(
   value: string,
   { order, now }: { order: AgreementDateOrder | null; now: Date },
 ): AgreementDate {
-  const { dayFirst, monthFirst } = readDay(foldDate(value));
+  const { dayFirst, monthFirst } = readDateReadings(value);
   const only = dayFirst ?? monthFirst;
   if (only === undefined) {
     return { problem: 'not_a_date' };

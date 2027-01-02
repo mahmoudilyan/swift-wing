@@ -8,6 +8,9 @@ const result: ImportResult = {
   fileName: 'partner-referrals.csv',
   importedCount: 314,
   rejectedCount: 4,
+  datedCount: 0,
+  unreadDateCount: 0,
+  updatedCount: 0,
   canDownload: true,
   rejections: Array.from({ length: 4 }, (_row, index) => ({
     lineNumber: index + 2,
@@ -20,6 +23,7 @@ test('counts imported and left-out rows', () => {
   expect(describeResult(result)).toEqual({
     title: '314 leads imported',
     note: '4 of the 318 rows in partner-referrals.csv were left out.',
+    agreement: undefined,
     rest: undefined,
     download: 'Download the 4 rows',
   });
@@ -37,6 +41,7 @@ test('says when every row was imported, or none', () => {
   expect(describeResult(whole)).toEqual({
     title: '1 lead imported',
     note: 'Every row in partner-referrals.csv was imported.',
+    agreement: undefined,
     rest: undefined,
     download: undefined,
   });
@@ -56,4 +61,23 @@ test('points to the download for the rows it does not show, until they are forgo
     rest: 'The first 4 are shown.',
     download: undefined,
   });
+});
+
+test.each([
+  [
+    [40, 3, 12],
+    '40 leads have a date when they agreed. 3 dates could not be read. 12 people were already in the list and got their date.',
+  ],
+  [
+    [1, 1, 1],
+    '1 lead has a date when they agreed. 1 date could not be read. 1 person was already in the list and got their date.',
+  ],
+  [[1204, 0, 0], '1,204 leads have a date when they agreed.'],
+  [[0, 2, 0], '2 dates could not be read.'],
+  [[0, 0, 1], '1 person was already in the list and got their date.'],
+  [[0, 0, 0], undefined],
+])('says who has a date: %j', ([datedCount = 0, unreadDateCount = 0, updatedCount = 0], words) => {
+  const counts = { datedCount, unreadDateCount, updatedCount };
+
+  expect(describeResult({ ...result, ...counts }).agreement).toBe(words);
 });

@@ -1,16 +1,18 @@
 import { maximumListLeads, readLeadField } from '@swift-wing/shared';
-import type { ImportResult, LeadField, LeadKey, LeftOutRows } from '@swift-wing/shared';
+import type { ImportResult, LeadField, LeftOutRows } from '@swift-wing/shared';
 import { and, asc, eq, exists, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { importRejections, imports, sheets } from '../schema/index.ts';
-import { chooseImportRows } from './choose-import-rows.ts';
+import { chooseImportRows, rejectRow } from './choose-import-rows.ts';
 import type { ImportRejection, ImportRow } from './choose-import-rows.ts';
 import { recordEvents } from './events.ts';
 import { readFoundOrigins } from './found-contacts.ts';
 import { splitIntoBatches } from './id-lists.ts';
+import { countAgreements, listKnownLeads, updateAgreements } from './import-agreements.ts';
+import type { KnownLead, KnownLine } from './import-agreements.ts';
 import { addColumns, describeFieldColumns, listColumns } from './list-columns.ts';
 import type { ListColumn, NewColumn } from './list-columns.ts';
-import { appendRows, listRowKeys } from './append-rows.ts';
+import { appendRows } from './append-rows.ts';
 import { refreshSheetStats } from './list-stats.ts';
 import { lockList, lockRequest } from './lock-list.ts';
 import { createSheet } from './sheets.ts';
@@ -60,7 +62,7 @@ async function findRequest(
 type Destination = {
   listId: string | undefined;
   existing: ListColumn[];
-  existingKeys: LeadKey[][];
+  knownLeads: KnownLead[];
 };
 
 async function readDestination(
@@ -68,7 +70,7 @@ async function readDestination(
   { workspaceId, destination }: LeadImport,
 ): Promise<Destination | 'not_found' | 'live_list'> {
   if ('name' in destination) {
-    return { listId: undefined, existing: [], existingKeys: [] };
+    return { listId: undefined, existing: [], knownLeads: [] };
   }
   const { listId } = destination;
   const list = await lockList(transaction, { workspaceId, sheetId: listId });
@@ -79,7 +81,7 @@ async function readDestination(
     return 'live_list';
   }
   const existing = await listColumns(transaction, listId);
-  return { listId, existing, existingKeys: await listRowKeys(transaction, listId, existing) };
+  return { listId, existing, knownLeads: await listKnownLeads(transaction, listId, existing) };
 }
 
 function matchTarget(target: ImportTarget, columns: readonly ListColumn[]) {
@@ -151,16 +153,21 @@ async function openColumns(
   });
 }
 
+type ImportCounts = Record<
+  'datedCount' | 'importedCount' | 'unreadDateCount' | 'updatedCount',
+  number
+>;
+
 async function saveImport(
   transaction: Transaction,
   {
     listId,
-    importedCount,
+    counts,
     rejections,
     request,
   }: {
     listId: string;
-    importedCount: number;
+    counts: ImportCounts;
     rejections: readonly ImportRejection[];
     request: LeadImport;
   },
@@ -172,7 +179,7 @@ async function saveImport(
       requestId: request.requestId,
       fileName: request.fileName,
       columns: [...request.fileColumns],
-      importedCount,
+      ...counts,
       rejectedCount: rejections.length,
     })
     .returning({ id: imports.id });
@@ -199,13 +206,17 @@ async function saveLeads(
   {
     listId,
     columns,
+    fields,
     accepted,
-    rejections,
+    known,
+    repeated,
   }: {
     listId: string;
     columns: readonly ListColumn[];
+    fields: readonly (LeadField | null)[];
     accepted: readonly ImportRow[];
-    rejections: readonly ImportRejection[];
+    known: readonly KnownLine[];
+    repeated: readonly ImportRejection[];
   },
 ): Promise<LeadImportResult> {
   const { workspaceId } = request;
@@ -215,9 +226,26 @@ async function saveLeads(
   await recordEvents(transaction, [
     { kind: 'lead_joined_list', workspaceId, sheetId: listId, rowIds },
   ]);
+  const updatedLines = await updateAgreements(transaction, known, { columns, fields });
   await refreshSheetStats(transaction, { sheetId: listId });
-  const importedCount = rowIds.length;
-  const importId = await saveImport(transaction, { listId, request, importedCount, rejections });
+  const counts = {
+    importedCount: rowIds.length,
+    datedCount: countAgreements(accepted, fields),
+    unreadDateCount: [...accepted, ...known.map(({ row }) => row)].filter(
+      ({ isDateUnread }) => isDateUnread === true,
+    ).length,
+    updatedCount: updatedLines.size,
+  };
+  const inList = known.map(({ row }) =>
+    rejectRow(
+      row,
+      updatedLines.has(row.lineNumber)
+        ? 'Already in this list, date added'
+        : 'Already in this list',
+    ),
+  );
+  const rejections = [...request.rejections, ...repeated, ...inList];
+  const importId = await saveImport(transaction, { listId, request, counts, rejections });
   return { status: 'imported', importId, listId };
 }
 
@@ -232,23 +260,20 @@ export function importLeads(database: Database, request: LeadImport): Promise<Le
     if (typeof found === 'string') {
       return { status: found };
     }
-    const { existing, existingKeys } = found;
+    const { existing, knownLeads } = found;
     if (targets.some((target) => isOutdated(target, existing))) {
       return { status: 'columns_changed' };
     }
-    const { accepted, repeated } = chooseImportRows(request.rows, {
-      fields: readFields(targets, existing),
-      existingKeys,
-    });
-    const room = maximumListLeads - existingKeys.length;
-    if (accepted.length > room) {
+    const fields = readFields(targets, existing);
+    const chosen = chooseImportRows(request.rows, { fields, knownLeads });
+    const room = maximumListLeads - knownLeads.length;
+    if (chosen.accepted.length > room) {
       return { status: 'no_room', room: Math.max(0, room) };
     }
     const name = 'name' in destination ? destination.name : '';
     const listId = found.listId ?? (await createSheet(transaction, { workspaceId, name }));
     const columns = await openColumns(transaction, listId, { targets, existing });
-    const rejections = [...request.rejections, ...repeated];
-    return saveLeads(transaction, request, { listId, columns, accepted, rejections });
+    return saveLeads(transaction, request, { listId, columns, fields, ...chosen });
   });
 }
 
@@ -267,6 +292,9 @@ async function findImport(database: Database, { workspaceId, importId }: ImportR
       columns: imports.columns,
       importedCount: imports.importedCount,
       rejectedCount: imports.rejectedCount,
+      datedCount: imports.datedCount,
+      unreadDateCount: imports.unreadDateCount,
+      updatedCount: imports.updatedCount,
       canDownload: exists(kept).mapWith(Boolean),
     })
     .from(imports)
@@ -285,7 +313,6 @@ export async function findImportResult(
   if (found === undefined) {
     return undefined;
   }
-  const { listId, listName, fileName, importedCount, rejectedCount, canDownload } = found;
   const rejections = await database
     .select({
       lineNumber: importRejections.lineNumber,
@@ -296,7 +323,18 @@ export async function findImportResult(
     .where(eq(importRejections.importId, request.importId))
     .orderBy(asc(importRejections.lineNumber))
     .limit(shownRejections);
-  return { listId, listName, fileName, importedCount, rejectedCount, canDownload, rejections };
+  return {
+    listId: found.listId,
+    listName: found.listName,
+    fileName: found.fileName,
+    importedCount: found.importedCount,
+    rejectedCount: found.rejectedCount,
+    datedCount: found.datedCount,
+    unreadDateCount: found.unreadDateCount,
+    updatedCount: found.updatedCount,
+    canDownload: found.canDownload,
+    rejections,
+  };
 }
 
 export async function findLeftOutRows(

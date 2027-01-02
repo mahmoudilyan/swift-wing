@@ -1,4 +1,4 @@
-import { importColumnSchema, nameSchema } from '@swift-wing/shared';
+import { agreementPartSchema, importColumnSchema, nameSchema } from '@swift-wing/shared';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
@@ -10,7 +10,7 @@ const jsonSchema = z.string().transform((text, context): unknown => {
   try {
     return JSON.parse(text);
   } catch {
-    context.addIssue({ code: 'custom', message: 'The columns are not valid JSON' });
+    context.addIssue({ code: 'custom', message: 'This part is not valid JSON' });
     return z.NEVER;
   }
 });
@@ -27,6 +27,7 @@ const leadImportSchema = previewFormSchema.extend({
     .pipe(z.array(importColumnSchema).min(1))
     .refine(hasDistinctIndexes)
     .transform((columns) => columns.toSorted((a, b) => a.index - b.index)),
+  agreement: jsonSchema.pipe(agreementPartSchema).optional(),
 });
 
 const leadImportFormSchema = z.union([

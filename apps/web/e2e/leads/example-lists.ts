@@ -275,6 +275,8 @@ export const estimate: RunEstimate = {
   usage,
 };
 
+const withoutAgreement = { holdsAnswers: false, holdsDates: false, unclearDate: null };
+
 export const importCheck: ImportCheck = {
   rowCount: 1,
   columns: [
@@ -283,12 +285,14 @@ export const importCheck: ImportCheck = {
       header: 'Name',
       example: 'Judith Whitlock',
       target: { kind: 'field', field: 'name' },
+      ...withoutAgreement,
     },
     {
       index: 1,
       header: 'Company',
       example: 'Alder & Rowe',
       target: { kind: 'field', field: 'company' },
+      ...withoutAgreement,
     },
   ],
 };
@@ -299,6 +303,9 @@ export const importResult: ImportResult = {
   fileName: 'one.csv',
   importedCount: 1,
   rejectedCount: 0,
+  datedCount: 0,
+  unreadDateCount: 0,
+  updatedCount: 0,
   canDownload: false,
   rejections: [],
 };

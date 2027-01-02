@@ -71,6 +71,27 @@ test('an option list chooses one option and explains each', () => {
   expect(change).toHaveBeenCalledExactlyOnceWith('phone');
 });
 
+test('an option list says what is wrong with the group', () => {
+  const list = (error?: string) => (
+    <OptionList
+      label="What they agreed to"
+      value={null}
+      error={error}
+      onChange={vi.fn()}
+      options={[{ value: 'ads', name: 'Ads' }]}
+    />
+  );
+  const { rerender } = renderUi(list('Choose what they agreed to.'));
+  const group = screen.getByRole('radiogroup', { name: 'What they agreed to' });
+
+  expect(group.getAttribute('aria-invalid')).toBe('true');
+  expect(describedBy(group)).toBe('Choose what they agreed to.');
+
+  rerender(list());
+  expect(group.hasAttribute('aria-invalid')).toBe(false);
+  expect(group.hasAttribute('aria-describedby')).toBe(false);
+});
+
 test('a switch is named by what it turns on, not by On or Off', () => {
   const change = vi.fn();
   renderUi(<Switch label="Enrich new leads" checked onChange={change} />);

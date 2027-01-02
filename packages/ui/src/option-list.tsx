@@ -15,7 +15,7 @@ export type OptionListProps = {
   options: readonly OptionListOption[];
   value: string | null;
   onChange: (value: string) => void;
-} & Optional<{ labelledBy: string; name: string; hasGaps: boolean }>;
+} & Optional<{ labelledBy: string; name: string; hasGaps: boolean; error: string }>;
 
 type OptionRowProps = {
   option: OptionListOption;
@@ -68,12 +68,21 @@ export function OptionList({
   value,
   onChange,
   hasGaps,
+  error,
 }: OptionListProps) {
   const id = useId();
   const naming =
     labelledBy === undefined ? { 'aria-label': label } : { 'aria-labelledby': labelledBy };
+  const problem =
+    error === undefined ? {} : { 'aria-invalid': true, 'aria-describedby': `${id}-error` };
   return (
-    <div role="radiogroup" className={classes['root']} data-gaps={flag(hasGaps)} {...naming}>
+    <div
+      role="radiogroup"
+      className={classes['root']}
+      data-gaps={flag(hasGaps)}
+      {...naming}
+      {...problem}
+    >
       {options.map((option) => (
         <OptionRow
           key={option.value}
@@ -85,6 +94,11 @@ export function OptionList({
           }}
         />
       ))}
+      {error !== undefined && (
+        <p id={`${id}-error`} className={classes['error']}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }
