@@ -9,7 +9,7 @@ const noes = matchWords(
   'n nope none nothing nobody neither nor nah nay false against wasnt havent cant wont wouldnt couldnt expir* unchecked unticked مش مو ما كلا ابدا *انته*',
 );
 const crosses = /[✗✘✖✕×☒☐⬜❌⛔🚫👎]/u;
-const zero = /(?:^|\s|[^\p{N}][:=])[0٠]+(?![\p{N}.:/-])/u;
+const zero = /(?:^|\s|[^\p{N}][:=])([0٠]+)(?![\p{N}.:/-])/u;
 
 export function readCell(value: string) {
   const text = value
@@ -28,10 +28,10 @@ export function saysNo(value: string) {
 }
 
 export function findNo(value: string) {
-  const sign = crosses.exec(value) ?? /[0٠]+$/.exec(zero.exec(value)?.[0] ?? '');
+  const sign = crosses.exec(value)?.[0] ?? zero.exec(value)?.[1];
   const words = value.match(/[\p{L}\p{M}\p{N}'’]+/gu) ?? [];
   const word = words.find((one) => noes.test(foldText(one)));
-  return word ?? noes.exec(foldText(value))?.[0].trim() ?? sign?.[0];
+  return word ?? noes.exec(foldText(value))?.[0].trim() ?? sign;
 }
 
 export function saysOnlyYesOrNo(value: string) {
