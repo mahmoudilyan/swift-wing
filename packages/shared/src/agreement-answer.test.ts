@@ -47,6 +47,16 @@ const ways = [
     'Off-site event form',
     'Knows us from a fair',
   ],
+  ...['Cookie banner with accept and reject buttons', 'Banner with Accept and Decline buttons'],
+  ...[
+    'Cookie banner: accept/reject',
+    'Cookie banner with a reject button',
+    'Banner: Decline / Accept all',
+  ],
+  ...['Lead form, no longer online', 'No. 5 form at our stand', 'Signed up, no double opt-in'],
+  ...['Tick box (they did not tick the SMS box)', 'Ads yes, SMS no', 'Tick box, SMS: no'],
+  ...['Stand opposite the hall', 'Tick box, as opposed to a pre-ticked one'],
+  ...['Asked to stop by our stand, signed a form', 'Form, said no problem with ads'],
   ...['مربع اختيار، بدون شرط', 'نموذج السحب في المعرض', 'نموذج مع رابط إلغاء الاشتراك'],
 ];
 
@@ -96,6 +106,32 @@ const noes = [
     'العميل لم يوافق',
     'لا، رفض',
   ],
+  ...['Consent was not obtained', 'Consent not provided', 'Permission was not received'],
+  ...[
+    'Said no at the till',
+    'Said no thanks',
+    'Opposes ads',
+    'Non-subscribed',
+    'Non-consenting',
+    'Opposed',
+    'Opposed to ads',
+  ],
+  ...[
+    'Asked to be removed',
+    'Asked us to stop',
+    'Requested removal',
+    'Please remove me',
+    'Take me off',
+    'Stop emailing me',
+    'Against ads',
+    'Ads: 0',
+    'طلب الحذف',
+  ],
+  ...['Ads: N', 'Ads = N', 'Ads: N, SMS: Y', 'Ads no, SMS yes', 'Ads, SMS: no'],
+  ...['Form, ads and SMS: no', 'Tick box, withdrew by SMS', 'Did not tick the SMS box'],
+  ...['Accept/decline: declined', 'Accept or decline: decline', 'Cookie banner: reject'],
+  ...['Form, no longer agrees', 'Agreed, no longer', 'No. 12/04/2026', 'No. 3 April 2026'],
+  ...['ألغت الاشتراك', 'رافض', 'رافضة'],
   ...['عدم الموافقة', 'إلغاء الاشتراك', 'معترض', 'ما وافق'],
 ];
 
@@ -144,6 +180,7 @@ const lasting = [
     'غير محدود',
     'سارية',
   ],
+  ...['No', 'No, never', 'No, still active', 'Until withdrawn', 'Nothing', 'كلا', 'ليس بعد'],
 ];
 
 test.each(lasting)(
@@ -157,6 +194,20 @@ test.each([
   ...['Yes', 'x', '✓', 'in May', 'Withdrawn', 'Not consented', 'No longer agrees', 'No, declined'],
   ...['Never agreed', 'Not valid any more', '3 months ago', 'Still unsubscribed', 'لم يوافق'],
 ])('does not take %j for somebody who still agrees', (value) => {
+  expect(saysStillAgrees(value)).toBe(false);
+});
+
+const leaving = [
+  ...['Not relevant to me', 'Do not contact', 'No more ads', 'No ads', 'No marketing'],
+  ...['No more emails', 'Do not email', 'Do not use for ads', 'Never contact again'],
+  ...['Not useful', 'No time', 'No thanks', 'Not interested', 'Too many emails, never again'],
+  ...['Could not unsubscribe', "Can't opt out", 'No purchase', 'Not a condition', 'No pressure'],
+  ...['Still annoyed by ads', 'Not relevant, still active', '❌ do not contact'],
+  ...['If I get more emails I complain', 'No. 5 in the survey', 'Never unsubscribed fast enough'],
+  ...['لا ترسل', 'غير مهتم', 'غير مناسب', 'لا أريد الإعلانات', 'لا يمكن إلغاء الاشتراك'],
+];
+
+test.each(leaving)('takes %j for somebody who left when a column names the end', (value) => {
   expect(saysStillAgrees(value)).toBe(false);
 });
 

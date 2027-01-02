@@ -9,15 +9,13 @@ const phoneWords =
 const mailWords =
   /(?:^| )(?:e ?mails?|mails?|mailings?|newsletters?|messages?|messaging)(?: |$)|بريد|ايميل|رسايل|رسالة|نشرة/u;
 const channelWords = new RegExp(`${phoneWords.source}|${mailWords.source}`, 'u');
-const otherMatters =
-  /(?:^| )(?:budgets?|prices?|pricing|spend|(?:phone|mail|email|sms|online) orders?|orders)(?: |$)|ميزانية|سعر|اسعار|طلبات/u;
 const marketingWords = /(?:^| )(?:marketing|promot|promo|offers|contact)|تسويق/u;
 const dateWords = /date|time|(?:^| )(?:on|at|when|day|since)(?: |$)|تاريخ|يوم|وقت/u;
 const consentWords = /(?:^| )(?:consent|opt(?:ed)? ?in)|وافق/u;
 const allowingWords = /(?:^| )(?:agree|accept|allow|permi|ok(?: |$)|okay|subscri)|وافق/;
 const optOutWords = /(?:^| )opt(?:ed|s)? ?out(?: |$)/;
 export const refusingStems =
-  'withdr[ae]w|revo[ck]|declin|refus|unsubscri|disagree|رفض|مرفوض|ملغ|الغا|انسحاب';
+  'withdr[ae]w|revo[ck]|declin|refus|unsubscri|disagree|رفض|رافض|مرفوض|ملغ|الغا|انسحاب';
 const leavingWords = new RegExp(`${refusingStems}|سحب`, 'u');
 const endingWords =
   /cancel|reject|expir|withh[eo]ld|terminat|deactivat|disabl|inactiv|suspend|paus|delet|(?:^| )(?:lost|void(?:ed)?|den(?:y|ied|ial)|remov(?:ed?|al)|end(?:s|ed|ing)?(?! user)|stop(?:s|ped)?|block(?:ed)?|object(?:ed|ion)?|lapsed?|until|valid (?:to|till)|not (?:given|granted|obtained|provided|received|valid))(?: |$)|عدم|انتها|منته|ملغ|توقف|ايقاف|ازالة|حذف|تراجع/u;
@@ -27,6 +25,42 @@ const notWords =
   /(?:^| )(?:no|not|non|never|without|except|excluding|[a-z]+n t|لا|لم|غير|بدون|دون)(?: |$)/u;
 const aloneLeavingWords = /(?:^| )unsubscri(?:bed|ption)(?: |$)|الغاء الاشتراك/u;
 const addressWords = /(?:^| )(?:links?|urls?)(?: |$)/;
+
+const channelWord =
+  '(?:sms|texts?|whats ?app|calls?|phone|push|notifications?|e ?mails?|mails?|newsletters?|messages?|messaging)';
+const arabicMatter = '(?:ميزانية|سعر|اسعار|طلبات)';
+const money = '(?:budgets?|spend(?:ing)?|(?:price|pricing)(?! (?:offer|alert|news|update|drop)))';
+const orders = `(?:(?:online|${channelWord}) orders?|orders|prices)`;
+const agreedTo = '(?:agree[ds]?|accept(?:s|ed)?|allow(?:s|ed)?|permit(?:s|ted)?|approve[ds]?)';
+const turnedDown = '(?:declined?|refused?|rejected|revoked|withdr[ae]wn?)';
+const sizes = '(?:(?:the|a|our|their|total|max|maximum|daily|weekly|monthly|yearly) )*';
+const places = '(?:(?:ads?|advertising|marketing|campaign|meta|facebook|google|tiktok) )*';
+const consentStems = 'consent|opt|permi|agree|accept|allow|subscri|unsubscri';
+const otherMatter = new RegExp(
+  [
+    String.raw`(?:^| )(?:${agreedTo}|${turnedDown}) ${sizes}${places}${money}(?! (?:and|or) )(?= |$)`,
+    String.raw`(?:^| )${agreedTo} (?:to|on) ${sizes}${money}(?! (?:and|or) )(?= |$)`,
+    String.raw`(?:^|(?<!(?:^| )(?:ads|advertising|marketing)) )(?:${agreedTo}(?: to)?|(?:consent(?:s|ed)?|permission) to|${turnedDown}) ${sizes}${orders}(?! (?:and|or) )(?= |$)`,
+    String.raw`^(?:(?!${consentStems})\p{L}+ )*${money}(?: (?:for|of) ${places.slice(0, -1)})? ?(?:${agreedTo}|${turnedDown})$`,
+    String.raw`^(?:(?!${consentStems}|ads|advert|marketing|promo)\p{L}+ )*${orders} (?:${agreedTo}|${turnedDown})$`,
+    String.raw`وافق\p{L}* على (?:استقبال |استلام )?(?:ال)?${arabicMatter}(?= |$)(?! و)`,
+    String.raw`${arabicMatter}(?: \p{L}+){0,2} (?:ال)?(?:موافق|متفق) علي(?:ه|ها)(?= |$)`,
+  ].join('|'),
+  'u',
+);
+const withdrawal = String.raw`(?:opt(?:ed|s)? ?out|withdr[ae]w\p{L}*|revo[ck]\p{L}*|refus\p{L}*|unsubscri\p{L}*|cancel\p{L}*|objection|removal)`;
+const howItReached = new RegExp(
+  [
+    `(?:^| )(?:by|via|on|over|through|per|using) (?:(?:a|an|the|our) )?${channelWord}(?:(?: and| or)? ${channelWord})*(?= |$)`,
+    `(?:^| )${channelWord} orders?(?= |$)`,
+    `(?<=(?:^| )${withdrawal}) (?:(?:${channelWord} )?(?:notifications?|texts?|messages?)|${channelWord}(?= (?:received|sent|date|on|at)(?: |$)))(?= |$)`,
+    `(?<=(?:^| )(?:consent|permission) (?:withdrawn|revoked|declined|refused)) ${channelWord}(?= |$)`,
+    `(?:^|(?<!push) )(?:notification|text|message)(?= (?:(?:of|about|with|for) )?${withdrawal}(?: |$))`,
+    String.raw`(?:عبر|بواسطة|خلال|طريق) \p{L}*(?:واتس|مكالم|اتصال|بريد|ايميل|رسايل|رسالة|نشرة)\p{L}*`,
+    'رسالة (?=سحب|الغاء|رفض|انسحاب)',
+  ].join('|'),
+  'gu',
+);
 
 const plainAgreed = new Set(
   'agreed on at date time when day since the to they has have he she person customer user not no of is'.split(
@@ -42,6 +76,13 @@ const plainAgreementToAds = new Set(
   ].flatMap((words) => words.split(' ')),
 );
 
+const agreementWords =
+  /(?:^| )(?:consent|opt|permission|subscri|unsubscri|agree|ads|advert|marketing|promo|offers)|وافق|انسحاب|اشتراك|اعلان/u;
+const onlyWithdrawal = new RegExp(
+  `^(?:(?:${[...plainAgreed].join('|')}|received|sent|${turnedDown}|${withdrawal})(?: |$))+$`,
+  'u',
+);
+
 function fold(header: string) {
   return foldText(header.replaceAll(/(\p{Ll})(\p{Lu})/gu, '$1 $2'));
 }
@@ -52,6 +93,12 @@ function hasOnly(text: string, words: ReadonlySet<string>) {
 
 function namesAds(text: string) {
   return adsWords.test(text) || platformWords.test(text);
+}
+
+function readWhat(header: string) {
+  const text = fold(header);
+  const what = text.replaceAll(howItReached, ' ').replaceAll(/ +/g, ' ').trim();
+  return agreementWords.test(what) || onlyWithdrawal.test(what) ? what : text;
 }
 
 function namesReason(text: string) {
@@ -71,9 +118,13 @@ export function namesPhone(header: string) {
   return phoneWords.test(fold(header));
 }
 
-export function namesOnlyPhone(header: string) {
-  const text = fold(header);
-  return phoneWords.test(text) && !mailWords.test(text) && !namesAds(text);
+export function isOnlyForOtherChannel(header: string) {
+  return channelWords.test(readWhat(header)) && !namesAds(fold(header));
+}
+
+export function isOnlyForPhone(header: string) {
+  const what = readWhat(header);
+  return phoneWords.test(what) && !mailWords.test(what) && !namesAds(fold(header));
 }
 
 export function namesAdsPlace(header: string) {
@@ -87,7 +138,7 @@ export function namesConsent(header: string, holdsDates = false) {
     return true;
   }
   if (/(?:^| )agreed(?: |$)/.test(text)) {
-    return hasOnly(text, plainAgreed) || (namesReason(text) && !otherMatters.test(text));
+    return hasOnly(text, plainAgreed) || (namesReason(text) && !otherMatter.test(text));
   }
   const isPermission = /(?:^| )permission/.test(text);
   return isPermission && (holdsDates || namesReason(text) || dateWords.test(text));
@@ -150,7 +201,7 @@ function readEndKind(text: string) {
 
 export function readRefusalKind(header: string): RefusalKind | undefined {
   const text = fold(header);
-  if (addressWords.test(text) || otherMatters.test(text)) {
+  if (addressWords.test(text) || otherMatter.test(text)) {
     return undefined;
   }
   const isGiven = givesAgreement(header);

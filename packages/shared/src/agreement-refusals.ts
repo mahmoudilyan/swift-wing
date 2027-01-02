@@ -1,9 +1,15 @@
 import { saysRefused, saysStillAgrees } from './agreement-answer.ts';
-import { hasStarted, isEmptyDate, readDateReadings } from './agreement-date.ts';
 import {
+  hasStarted,
+  isEmptyDate,
+  mayHoldPastDay,
+  readDateReadings,
+  readLastDays,
+} from './agreement-date.ts';
+import {
+  isOnlyForOtherChannel,
+  isOnlyForPhone,
   namesAdsPlace,
-  namesOnlyOtherChannel,
-  namesOnlyPhone,
   namesPhone,
   readRefusalKind,
 } from './agreement-words.ts';
@@ -14,24 +20,15 @@ type RefusalColumn = { index: number; kind: RefusalKind };
 type Places = { dateAt: number | null; answerAt: number | null };
 type Agreed = { day: string | null; now: Date };
 
-function wasInEarlierYear(value: string, { day, now }: Agreed) {
-  const year = /(?<!\d)20\d{2}(?!\d)/.exec(value)?.[0];
-  return (
-    year !== undefined &&
-    Number(year) < now.getUTCFullYear() &&
-    (day === null || year >= day.slice(0, 4))
-  );
-}
-
-function hasEnded(kind: RefusalKind, value: string, agreed: Agreed) {
+function hasEnded(kind: RefusalKind, value: string, { day, now }: Agreed) {
   if (isBlank(value) || isEmptyDate(value) || saysStillAgrees(value)) {
     return false;
   }
-  const { day, now } = agreed;
-  const { dayFirst, monthFirst } = readDateReadings(value);
-  const readings = [dayFirst, monthFirst].filter((reading) => reading !== undefined);
+  const isExpiry = kind === 'expires';
+  const days = isExpiry ? readLastDays(value) : Object.values(readDateReadings(value));
+  const readings = days.filter((reading) => reading !== undefined);
   if (readings.length === 0) {
-    return kind === 'ended' || saysRefused(value) || wasInEarlierYear(value, agreed);
+    return !isExpiry || saysRefused(value) || mayHoldPastDay(value, now);
   }
   return readings.some((reading) => hasStarted(reading, now) && (day === null || reading >= day));
 }
@@ -51,8 +48,8 @@ export function findRefusalColumns(
 ): RefusalColumn[] {
   const date = dateAt === null ? '' : (headers[dateAt] ?? '');
   const isOtherMatter = (header: string) =>
-    (namesAdsPlace(date) && namesOnlyOtherChannel(header)) ||
-    (namesOnlyPhone(header) && !namesPhone(date));
+    (namesAdsPlace(date) && isOnlyForOtherChannel(header)) ||
+    (isOnlyForPhone(header) && !namesPhone(date));
   return headers.flatMap((header, index): RefusalColumn[] => {
     if (index === dateAt) {
       return [];

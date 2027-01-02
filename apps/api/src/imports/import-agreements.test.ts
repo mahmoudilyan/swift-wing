@@ -270,6 +270,25 @@ test('an empty date or a never in a column about the end takes no date away', as
   expect(result).toMatchObject({ datedCount: 3, refusedCount: 1 });
 });
 
+test('a sentence with a no, a withdrawal by phone and an expiry written in short give no date', async () => {
+  const workspace = await openWorkspace();
+
+  const result = await importFile(
+    workspace,
+    [
+      'Name,Company,Opt-out reason,Consent withdrawn by phone on,Consent expires on,Ads consent date',
+      'Ada,Acme,Do not contact,,,2024-04-03',
+      'Bob,Birch,,2025-09-01,,2024-04-03',
+      'Cleo,Cedar,,,30/06/25,2024-04-03',
+      'Dan,Dune,,,20250630,2024-04-03',
+      'Eve,Elm,No,Not withdrawn,24 months,2024-04-03',
+    ],
+    { agreement: { how }, columns: [name, company, date(5)] },
+  );
+
+  expect(result).toMatchObject({ datedCount: 1, refusedCount: 4 });
+});
+
 test('says who is in the list with a date although the file says that they withdrew', async () => {
   const workspace = await openWorkspace();
   const columns = [name, company, date(2), answer(3)];
@@ -331,6 +350,9 @@ test('refuses a date as long as a question is open', async () => {
   expect(await open(dated, { order: 'day_first' })).toEqual(refused('Say how they agreed.'));
   expect(await open(dated, { order: 'day_first', how: 'Yes' })).toEqual(
     refused('Yes or no is not enough. Say how they agreed.'),
+  );
+  expect(await open(dated, { order: 'day_first', how: 'Not accepted' })).toEqual(
+    refused('This reads like a no. Say how they agreed.'),
   );
   const invalid = refused('The request is not valid.');
   expect(await open(dated, { order: 'day_first', how: ' ' })).toEqual(invalid);

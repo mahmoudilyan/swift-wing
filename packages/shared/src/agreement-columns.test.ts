@@ -45,6 +45,7 @@ test.each([
   ['Ad consent date'],
   ['Consent date, not for ads'],
   ['Agreed to ads (newsletter only) on'],
+  ['Agreed to ads in online orders'],
   ['Email advertising consent date'],
   ['Consent to advertising emails (date)'],
   ['SMS advertising consent date'],
@@ -244,7 +245,14 @@ test('says what is missing, one question after the other', () => {
   expect(problems({ purpose: 'ads', order: 'day_first', how: 'Yes' })).toEqual({
     how: 'Yes or no is not enough. Say how they agreed.',
   });
-  expect(problems({ purpose: 'ads', order: 'day_first', how: 'Tick box' })).toEqual({});
+  for (const how of ['Not accepted', 'Withdrawn', 'Opted out', 'لم يوافق']) {
+    expect(problems({ purpose: 'ads', order: 'day_first', how })).toEqual({
+      how: 'This reads like a no. Say how they agreed.',
+    });
+  }
+  for (const how of ['Tick box', 'Cookie banner with accept and reject buttons']) {
+    expect(problems({ purpose: 'ads', order: 'day_first', how })).toEqual({});
+  }
 });
 
 test('needs no typed answer when a column holds the answers', () => {

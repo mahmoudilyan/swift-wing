@@ -1,4 +1,4 @@
-import { readAgreementAnswer } from './agreement-answer.ts';
+import { readAgreementAnswer, saysOnlyYesOrNo, saysRefused } from './agreement-answer.ts';
 import { readDateReadings } from './agreement-date.ts';
 import type { AgreementDateOrder } from './agreement-date.ts';
 import {
@@ -161,7 +161,9 @@ export function findAgreementColumns(
 function findAnswerProblem(how: string | null, holdsAnswers: boolean) {
   const isGiven = how !== null && how.trim() !== '';
   if (isGiven && readAgreementAnswer(how) === null) {
-    return 'Yes or no is not enough. Say how they agreed.';
+    return saysRefused(how) && !saysOnlyYesOrNo(how)
+      ? 'This reads like a no. Say how they agreed.'
+      : 'Yes or no is not enough. Say how they agreed.';
   }
   return isGiven || holdsAnswers ? undefined : 'Say how they agreed.';
 }

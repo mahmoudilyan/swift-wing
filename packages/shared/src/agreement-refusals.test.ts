@@ -45,6 +45,20 @@ test.each([
   );
 });
 
+const reasons = [
+  ...['Not relevant to me', 'Do not contact', 'No more ads', 'No ads', 'No marketing', 'No time'],
+  ...['No more emails', 'Do not email', 'Do not use for ads', 'Never contact again', 'Not useful'],
+  ...['لا ترسل', 'غير مهتم', 'غير مناسب'],
+];
+
+test.each(['Opt-out reason', 'Opted out', 'Ads consent withdrawn', 'سبب سحب الموافقة'])(
+  'a sentence with a no under %s is a withdrawal',
+  (header) => {
+    expect(reasons.filter((value) => !isRefused({ [header]: value }))).toEqual([]);
+    expect(reasons.filter((value) => !holdsRefusals(header, [value], now))).toEqual([]);
+  },
+);
+
 const never = [
   ...['0000-00-00 00:00:00', '0000-00-00', '00/00/0000', '٠٠٠٠-٠٠-٠٠', '0001-01-01T00:00:00Z'],
   ...['1970-01-01 00:00:00', '01/01/1900', 'Never', 'Not withdrawn', 'No expiry', 'Unlimited'],
@@ -76,6 +90,44 @@ test.each(['Consent expires on', 'Consent expiry date', 'Ads consent valid until
   },
 );
 
+const agreedIn2024 = { on: '2024-04-03' };
+
+test.each(['Consent expires on', 'Consent expiry date', 'Ads consent valid until'])(
+  'a day or month that has passed ends the agreement under %s, however it is written',
+  (header) => {
+    const isOver = (value: string) => isRefused({ [header]: value }, agreedIn2024);
+
+    const passed = [
+      ...['30/06/25', '30.6.25', '06/30/25', '25-06-30', '20250630', '20250630 10:00', '1 Jun 25'],
+      ...['Jun 1, 25', '01-Jun-25', '30/06/2025', '46266', '46266.5', '٣٠/٠٦/٢٥', '٢٠٢٥٠٦٣٠'],
+      ...['09/2026', '2026-09', 'Sep 2026', 'September 2026', 'Sep-26', '09/26', '2025'],
+    ];
+    expect(passed.filter((value) => !isOver(value))).toEqual([]);
+    const toCome = [
+      ...['30/06/28', '20280630', '1 Jun 28', '47000', '12/2026', 'Dec 2026', 'Dec-26', '2026-12'],
+      ...['12/26', '2026', '2028', 'end of 2028', 'Q3 2028', '24 months', '12-month', '2 yrs'],
+      ...['24 months after the form', '٢٤ شهرًا', '00000000', '19700101', 'No end', 'No limit'],
+    ];
+    expect(toCome.filter(isOver)).toEqual([]);
+  },
+);
+
+test('an expiry with digits that nobody can read gives no date', () => {
+  const values = ['30/06', '1 Jun', '30062025', '1751241600', '1448-03-15', '31/02/2026', 'Q3 26'];
+  const read = (value: string) => isRefused({ 'Consent expires on': value }, agreedIn2024);
+
+  expect([...values, '3 months ago', 'until 30/06/2025', 'from 2024 to 2028'].every(read)).toBe(
+    true,
+  );
+});
+
+test('an expiry before they agreed belongs to an earlier agreement', () => {
+  const read = (value: string) => isRefused({ 'Consent expires on': value });
+
+  expect(['30/06/25', '20250630', '03/2026', 'Mar-26', '2025'].filter(read)).toEqual([]);
+  expect(['04/2026', '30/04/26'].filter(read)).toHaveLength(2);
+});
+
 test('a day in the Islamic calendar is no empty date', () => {
   expect(isRefused({ 'Consent withdrawn on': '1448-03-15' })).toBe(true);
 });
@@ -106,7 +158,10 @@ test('a no to emails does not touch a date that names ads', () => {
 test.each([
   ...['Accepts phone orders', 'Agreed ads budget', 'Agreed price for ads', 'Accepts calls'],
   ...['Accepts SMS Marketing', 'WhatsApp opt-in', 'Allows push notifications'],
-  ...['ميزانية الإعلانات الموافق عليها'],
+  ...['ميزانية الإعلانات الموافق عليها', 'الموافقة على طلبات الواتساب'],
+  ...['SMS consent', 'SMS opt-out', 'Opted out of texts', 'Push notification opt-out'],
+  ...['Consent to online orders', 'Ads budget approved', 'Agreed monthly ads spend'],
+  ...['Ads budget declined', 'Accepts email orders', 'Phone orders accepted'],
 ])('a no under %s does not touch a date of another matter', (header) => {
   for (const date of ['Consent date', 'Agreed to ads on', 'Email opt-in date']) {
     expect(isRefused({ [header]: 'No' }, { date })).toBe(false);
@@ -119,6 +174,65 @@ test.each([
   ...['Accepts email and SMS marketing', 'Agreed to ads by phone'],
 ])('a no under %s still counts', (header) => {
   expect(isRefused({ [header]: 'No' }, { date: 'Consent date' })).toBe(true);
+});
+
+test.each([
+  ...[
+    'Agreed to ads in online orders',
+    'Ads consent at online order',
+    'Agreed to ads at phone order',
+  ],
+  ...[
+    'Marketing consent (online orders)',
+    'Consent from online orders',
+    'Consent from phone orders',
+  ],
+  ...[
+    'Accepts ads and price offers',
+    'Accepts price offers by email',
+    'Online orders: ads consent',
+    'Agreed to ads (price list)',
+    'Marketing accepted, online orders',
+  ],
+  ...['موافقة على الاعلانات عند الطلبات', 'Consent by phone', 'Opted in via WhatsApp'],
+])('a no under %s counts, because it only says where they were asked', (header) => {
+  for (const date of ['Consent date', 'Agreed to ads on']) {
+    expect(isRefused({ [header]: 'No' }, { date })).toBe(true);
+  }
+});
+
+test.each([
+  ...['Consent withdrawn by phone on', 'Opted out by phone', 'Consent revoked by phone'],
+  ...[
+    'Withdrew consent via WhatsApp on',
+    'Consent withdrawn over the phone',
+    'Opted out on WhatsApp',
+  ],
+  ...['Opted out through SMS or email', 'Consent withdrawn by email on', 'Unsubscribed by email'],
+  ...[
+    'Opt-out notification date',
+    'Opt-out text received on',
+    'Withdrawal notification received',
+    'Consent withdrawn (phone)',
+    'Opted-out SMS notification date',
+    'Withdrew by text',
+  ],
+  ...['Opt-out email received on', 'Text about opt-out', 'Consent withdrawn in online orders'],
+  ...[
+    'تاريخ سحب الموافقة عبر الاتصال',
+    'تاريخ سحب الموافقة عبر الواتساب',
+    'سحب الموافقة عن طريق البريد',
+  ],
+])('a day under %s ends the agreement, whatever way they used', (header) => {
+  for (const date of ['Consent date', 'Agreed to ads on']) {
+    expect(isRefused({ [header]: '2026-09-01' }, { date })).toBe(true);
+    expect(findRefusalColumns([date, header], { dateAt: 0, answerAt: null })).toHaveLength(1);
+  }
+});
+
+test('how somebody answered about another matter says nothing', () => {
+  expect(isRefused({ 'Meeting accepted by email': 'No' })).toBe(false);
+  expect(isRefused({ 'Order refused by phone': 'Yes' }, { date: 'Consent date' })).toBe(false);
 });
 
 test('a no to SMS counts when the date is about SMS', () => {

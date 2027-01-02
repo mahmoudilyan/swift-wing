@@ -1,3 +1,5 @@
+import { foldText } from './lead-values.ts';
+
 export const agreementDateOrders = ['day_first', 'month_first'] as const;
 export type AgreementDateOrder = (typeof agreementDateOrders)[number];
 export type AgreementDate = { on: string } | { problem: 'not_a_date' | 'two_ways' | 'future' };
@@ -34,6 +36,32 @@ const oneWayForms = [
   String.raw`^(?<day>\d{1,2})${ordinal}[- ](?<month>[a-z]+)\.?,?[- ](?<year>\d{4})${end}`,
   String.raw`^(?<month>[a-z]+)\.? (?<day>\d{1,2})${ordinal},? (?<year>\d{4})${end}`,
 ].map((form) => new RegExp(form));
+
+const shortForms: readonly [RegExp, string][] = [
+  [/^(?<year>\d{4})(?<month>\d{2})(?<day>\d{2})(?=$|[ t])/, '$<year>-$<month>-$<day>'],
+  [
+    /^(?<first>\d{1,2})(?<mark>[-/.])(?<second>\d{1,2})\k<mark>(?<year>\d{2})(?=$|[ ,])/,
+    '$<first>/$<second>/20$<year>',
+  ],
+  [/^(?<date>\d{2}-\d{1,2}-\d{1,2})(?=$|[ t])/, '20$<date>'],
+  [
+    /^(?<day>\d{1,2}(?:st|nd|rd|th)?[- ][a-z]+\.?,?[- ]|[a-z]+\.? \d{1,2}(?:st|nd|rd|th)?,? )(?<year>\d{2})(?=$|[ ,])/,
+    '$<day>20$<year>',
+  ],
+];
+const monthForms = [
+  /^(?<month>\d{1,2})[-/. ](?<year>\d{4})$/,
+  /^(?<year>\d{4})[-/. ](?<month>\d{1,2})$/,
+  /^(?<month>[a-z]{3,9})\.?[-/, ]*(?<year>20\d{2})$/,
+  /^(?<month>\d{1,2})[-/](?<short>[2-9]\d)$/,
+  /^(?<month>[a-z]{3,9})\.?[-/ ]'?(?<short>[2-9]\d)$/,
+  /^(?<year>20\d{2})$/,
+];
+const firstSerialDay = Date.UTC(1899, 11, 30);
+const dayMs = 86_400_000;
+const lengths =
+  /(?:^| )\d+ ?(?:(?:d|w|m|y|mos?|yrs?|days?|weeks?|months?|years?)(?= |$)|(?:يوم|ايام|اسبوع|اسابيع|شهر|شهور|اشهر|سن|عام|اعوام)\p{L}*)/gu;
+const past = /(?:^| )ago(?: |$)|منذ|قبل/u;
 
 function foldDate(value: string) {
   return value
@@ -74,8 +102,50 @@ export function readDateReadings(value: string): DateReadings {
   };
 }
 
-export function isEmptyDate(value: string) {
+function readLastOfMonth(text: string) {
+  const {
+    month = 'december',
+    year,
+    short,
+  } = monthForms.map((form) => form.exec(text)?.groups).find(Boolean) ?? { month: '' };
+  const number = readMonth(month);
+  const full = year ?? `20${short ?? ''}`;
+  return number >= 1 && number <= 12 && Number(full) >= earliestYear
+    ? [new Date(Date.UTC(Number(full), number, 0)).toISOString().slice(0, 10)]
+    : [];
+}
+
+function readSerialDay(text: string) {
+  const days = /^\d{5}(?=$|\.\d+$)/.exec(text)?.[0];
+  const day = new Date(firstSerialDay + Number(days ?? 0) * dayMs).toISOString().slice(0, 10);
+  return day >= `${String(earliestYear)}-01-01` && day < '2100-01-01' ? [day] : [];
+}
+
+export function readLastDays(value: string) {
   const text = foldDate(value);
+  const written = [
+    text,
+    ...shortForms.flatMap(([form, day]) => (form.test(text) ? [text.replace(form, day)] : [])),
+  ];
+  const days = written.flatMap((day) => Object.values(readDateReadings(day)));
+  return [
+    ...days.filter((day) => day !== undefined),
+    ...readLastOfMonth(text),
+    ...readSerialDay(text),
+  ];
+}
+
+export function mayHoldPastDay(value: string, now: Date) {
+  const text = foldText(foldDate(value));
+  const years = text.match(/(?<!\d)\d{4}(?!\d)/g) ?? [];
+  const isToCome =
+    years.length > 0 &&
+    years.every((year) => year.startsWith('20') && Number(year) > now.getUTCFullYear());
+  return !isToCome && /\d/.test(past.test(text) ? text : text.replaceAll(lengths, ' '));
+}
+
+export function isEmptyDate(value: string) {
+  const text = foldDate(value).replace(/^(\d{4})(\d{2})(\d{2})(?=$|[ t])/, '$1-$2-$3');
   const [date = ''] = /^\d{1,4}([-/.])\d{1,2}\1\d{1,4}(?=$|[ t])/.exec(text) ?? [];
   return date.split(/[-/.]/).some((part) => /^(?:0+|0001|1899|1900|1970)$/.test(part));
 }
