@@ -237,6 +237,10 @@ test.each([
   ...['Email advertising consent date', 'Consent to advertising emails (date)'],
   ...['SMS advertising consent date', 'Newsletter & advertising opt-in time'],
   ...['تاريخ الموافقة على الرسائل الإعلانية', 'تاريخ الموافقة على استقبال الإعلانات عبر البريد'],
+  ...['Ads consent terminated on', 'Ads consent deactivated on', 'Ads consent disabled at'],
+  ...['Ads consent inactive since', 'Ads consent suspended on', 'Ads consent lost on'],
+  ...['Ads consent deleted on', 'Ads consent void since', 'تاريخ إيقاف الموافقة على الإعلانات'],
+  ...['تاريخ إزالة الموافقة على الإعلانات', 'تاريخ حذف الموافقة على الإعلانات'],
 ])('does not suggest the agreement for %s', (header) => {
   const days = [['2026-04-03'], ['2026-04-04'], ['2026-04-05']];
 

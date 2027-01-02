@@ -96,6 +96,17 @@ test.each([
   ['تاريخ إلغاء الموافقة على الإعلانات'],
   ['تاريخ سحب الموافقة على الإعلانات'],
   ['تاريخ انتهاء الموافقة على الإعلانات'],
+  ['Ads consent terminated on'],
+  ['Ads consent deactivated on'],
+  ['Ads consent disabled at'],
+  ['Ads consent inactive since'],
+  ['Ads consent suspended on'],
+  ['Ads consent lost on'],
+  ['Ads consent deleted on'],
+  ['Ads consent void since'],
+  ['تاريخ إيقاف الموافقة على الإعلانات'],
+  ['تاريخ إزالة الموافقة على الإعلانات'],
+  ['تاريخ حذف الموافقة على الإعلانات'],
 ])('never takes %s for the day when they agreed, and asks when somebody does', (header) => {
   expect(find([describe(3, header, ownColumn(header))])).toMatchObject({
     ...{ asked: [], dates: [], likelyDate: null },

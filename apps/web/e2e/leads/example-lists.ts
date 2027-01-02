@@ -312,6 +312,7 @@ export const importResult: ImportResult = {
   unreadDateCount: 0,
   unansweredCount: 0,
   refusedCount: 0,
+  keptDateCount: 0,
   updatedCount: 0,
   canDownload: false,
   rejections: [],

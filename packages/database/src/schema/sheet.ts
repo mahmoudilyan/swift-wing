@@ -121,6 +121,7 @@ export const imports = pgTable(
     unreadDateCount: integer().notNull().default(0),
     unansweredCount: integer().notNull().default(0),
     refusedCount: integer().notNull().default(0),
+    keptDateCount: integer().notNull().default(0),
     updatedCount: integer().notNull().default(0),
     createdAt: now(),
   },

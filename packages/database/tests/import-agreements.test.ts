@@ -219,6 +219,38 @@ test('somebody who says no in one line gets no date from another', async () => {
   ]);
 });
 
+test('somebody in the list who says no keeps their date, and the result says it', async () => {
+  const dated = { agreed_to_ads_on: '2026-04-03', ads_agreement: how };
+  const list = await openList([
+    { ...ada, ...dated },
+    bob,
+    { name: 'Cleo', company: 'Cedar', agreed_to_ads_on: 'yes' },
+  ]);
+
+  const result = await importInto(
+    list,
+    [
+      ['Ada', 'Acme', '', 'No'],
+      ['Ada', 'Acme', '2026-09-03', how],
+      ['Bob', 'Birch', '', 'No'],
+      ['Cleo', 'Cedar', '', 'No'],
+    ],
+    { 0: 'refused', 2: 'refused', 3: 'refused' },
+  );
+
+  const reason = 'Already in this list';
+  expect(result).toMatchObject({
+    ...{ updatedCount: 0, refusedCount: 2, keptDateCount: 1 },
+    rejections: [
+      { lineNumber: 2, reason: 'Said no or withdrew, still has a date' },
+      { lineNumber: 3, reason },
+      { lineNumber: 4, reason },
+      { lineNumber: 5, reason },
+    ],
+  });
+  expect((await listRowsByField(database, list.sheetId))[0]).toEqual({ ...ada, ...dated });
+});
+
 test('a date that somebody deleted stays away after the lead was deleted too', async () => {
   const list = await openList([ada, ada, bob]);
   const deletedAt = new Date();

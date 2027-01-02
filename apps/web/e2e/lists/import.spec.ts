@@ -432,4 +432,22 @@ test('asks which column has the day, and gives no date to people who said no or 
     ),
   ).toBeVisible();
   await expectAccessible(page);
+
+  await dialog.getByRole('link', { name: 'Open list' }).click();
+  await page.getByRole('link', { name: 'Import leads' }).click();
+  const withdrawn =
+    'Name,Company,Agreed to ads on,Ads consent\nCleo,Cedar,2026-06-01,Not accepted\n';
+  await chooseFile(page, csvFile('withdrawn.csv', withdrawn));
+  await dialog.getByRole('textbox', { name: wayQuestion }).fill('Tick box in our plugin');
+  await dialog.getByRole('button', { name: 'Import 1 row' }).click();
+  await expect(
+    dialog.getByText(
+      '1 person said no or withdrew, but still has a date in this list. Delete it there, or put them on do not contact.',
+    ),
+  ).toBeVisible();
+  await expect(findRows(page, leftOut)).toHaveText([
+    'LineRowWhy it was left out',
+    '2Cleo, CedarSaid no or withdrew, still has a date',
+  ]);
+  await expectAccessible(page);
 });

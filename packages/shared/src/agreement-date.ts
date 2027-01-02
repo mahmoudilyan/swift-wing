@@ -74,6 +74,12 @@ export function readDateReadings(value: string): DateReadings {
   };
 }
 
+export function isEmptyDate(value: string) {
+  const text = foldDate(value);
+  const [date = ''] = /^\d{1,4}([-/.])\d{1,2}\1\d{1,4}(?=$|[ t])/.exec(text) ?? [];
+  return date.split(/[-/.]/).some((part) => /^(?:0+|0001|1899|1900|1970)$/.test(part));
+}
+
 export function hasStarted(day: string, now: Date) {
   return day <= new Date(now.getTime() + firstTimeZoneMs).toISOString().slice(0, 10);
 }

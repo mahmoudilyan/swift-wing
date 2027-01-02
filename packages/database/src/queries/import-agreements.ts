@@ -15,6 +15,7 @@ export type KnownLead = {
   rowId: string;
   keys: LeadKey[];
   storedDay: string | null;
+  hasDate: boolean;
   lastDay: string | null;
 };
 
@@ -88,6 +89,7 @@ export async function listKnownLeads(
       rowId,
       keys,
       storedDay: values[dayKey] ?? null,
+      hasDate: lead.agreed_to_ads_on !== null,
       lastDay: findLatest([lead.agreed_to_ads_on, deletedOn, findDeletedDay(keys)]),
     };
   });
@@ -165,17 +167,24 @@ function chooseUpdates(people: readonly KnownLines[], fields: Fields) {
 }
 
 export function countDateProblems(
-  people: readonly { lines: readonly ImportRow[] }[],
+  { accepted, known }: { accepted: readonly PersonLines[]; known: readonly KnownLines[] },
   fields: Fields,
 ) {
+  const people = [
+    ...accepted.map(({ lines }) => ({ lines, hasDate: false })),
+    ...known.map(({ lead, lines }) => ({ lines, hasDate: lead.hasDate })),
+  ];
   const problems = people.map(({ lines }) => decideAgreement(lines, fields).problem);
+  const refused = people.filter((_, index) => problems[index] === 'refused');
+  const keptDateCount = refused.filter(({ hasDate }) => hasDate).length;
   const unread = people.flatMap(({ lines }) =>
     lines.filter(({ dateProblem }) => dateProblem === 'unread'),
   );
   return {
     unreadDateCount: unread.length,
     unansweredCount: problems.filter((problem) => problem === 'unanswered').length,
-    refusedCount: problems.filter((problem) => problem === 'refused').length,
+    refusedCount: refused.length - keptDateCount,
+    keptDateCount,
   };
 }
 

@@ -157,6 +157,7 @@ export const importResultSchema = z.object({
   unreadDateCount: count,
   unansweredCount: count,
   refusedCount: count,
+  keptDateCount: count,
   updatedCount: count,
   canDownload: z.boolean(),
   rejections: z.array(z.object({ lineNumber: count, summary: z.string(), reason: z.string() })),

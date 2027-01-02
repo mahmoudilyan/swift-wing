@@ -12,6 +12,7 @@ const result: ImportResult = {
   unreadDateCount: 0,
   unansweredCount: 0,
   refusedCount: 0,
+  keptDateCount: 0,
   updatedCount: 0,
   canDownload: true,
   rejections: Array.from({ length: 4 }, (_row, index) => ({
@@ -94,6 +95,23 @@ test.each([
   ],
 ])('says why a date was not used: %j', ([unansweredCount = 0, refusedCount = 0], words) => {
   expect(describeResult({ ...result, unansweredCount, refusedCount }).agreement).toBe(words);
+});
+
+test.each([
+  [
+    [0, 1],
+    '1 person said no or withdrew, but still has a date in this list. Delete it there, or put them on do not contact.',
+  ],
+  [
+    [0, 1204],
+    '1,204 people said no or withdrew, but still have a date in this list. Delete it there, or put them on do not contact.',
+  ],
+  [
+    [2, 1],
+    '2 leads got no date, because they said no or withdrew. 1 person said no or withdrew, but still has a date in this list. Delete it there, or put them on do not contact.',
+  ],
+])('says who keeps a date after a no: %j', ([refusedCount = 0, keptDateCount = 0], words) => {
+  expect(describeResult({ ...result, refusedCount, keptDateCount }).agreement).toBe(words);
 });
 
 test('an import that only brings dates says so, and leaves nobody out', () => {

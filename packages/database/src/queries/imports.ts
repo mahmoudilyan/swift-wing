@@ -25,6 +25,7 @@ import { lockList, lockRequest } from './lock-list.ts';
 import { createSheet } from './sheets.ts';
 
 const batchSize = 5000;
+const keptDate = 'Said no or withdrew, still has a date';
 
 export type ImportTarget =
   | { kind: 'field'; field: LeadField }
@@ -167,6 +168,7 @@ async function openColumns(
 type ImportCounts = Record<
   | 'datedCount'
   | 'importedCount'
+  | 'keptDateCount'
   | 'refusedCount'
   | 'unansweredCount'
   | 'unreadDateCount'
@@ -250,7 +252,7 @@ async function saveLeads(
   const counts = {
     importedCount: rowIds.length,
     datedCount: dated.length,
-    ...countDateProblems([...accepted, ...known], fields),
+    ...countDateProblems({ accepted, known }, fields),
     updatedCount: updatedLines.size,
   };
   const usedLines = new Set(dated);
@@ -261,9 +263,14 @@ async function saveLeads(
     }),
   );
   const inList = known
-    .flatMap(({ lines }) => lines)
-    .filter(({ lineNumber }) => !updatedLines.has(lineNumber))
-    .map((line) => rejectRow(line, 'Already in this list'));
+    .flatMap(({ lead, lines }) => lines.map((line) => ({ lead, line })))
+    .filter(({ line }) => !updatedLines.has(line.lineNumber))
+    .map(({ lead, line }) =>
+      rejectRow(
+        line,
+        lead.hasDate && line.dateProblem === 'refused' ? keptDate : 'Already in this list',
+      ),
+    );
   const rejections = [...request.rejections, ...repeated, ...inList];
   const importId = await saveImport(transaction, { listId, request, counts, rejections });
   return { status: 'imported', importId, listId };
@@ -316,6 +323,7 @@ async function findImport(database: Database, { workspaceId, importId }: ImportR
       unreadDateCount: imports.unreadDateCount,
       unansweredCount: imports.unansweredCount,
       refusedCount: imports.refusedCount,
+      keptDateCount: imports.keptDateCount,
       updatedCount: imports.updatedCount,
       canDownload: exists(kept).mapWith(Boolean),
     })
@@ -355,6 +363,7 @@ export async function findImportResult(
     unreadDateCount: found.unreadDateCount,
     unansweredCount: found.unansweredCount,
     refusedCount: found.refusedCount,
+    keptDateCount: found.keptDateCount,
     updatedCount: found.updatedCount,
     canDownload: found.canDownload,
     rejections,
