@@ -1,39 +1,41 @@
-import {
-  choosePeople,
-  countAsSent,
-  describeEveryWay,
-  findOptedOutLeads,
-} from '@swift-wing/connections';
+import { choosePeople, countAsSent } from '@swift-wing/connections';
 import type { MatchDetails } from '@swift-wing/connections';
 import {
-  listDoNotContactEmails,
   planMembers,
-  planOptOuts,
   readAudienceLeads,
   readClock,
   readCompanyCountries,
   readConfirmed,
   savePlan,
+  saveRemovalPlan,
   startPlan,
+  startRemovalPlan,
 } from '@swift-wing/database';
-import type { AudienceLead } from '@swift-wing/database';
+import type { TargetRecord } from '@swift-wing/database';
+import type { Confirmed } from '@swift-wing/shared';
 import { cancellationSignal, heartbeat } from '@temporalio/activity';
 import type { AudienceActivities, Reference } from './audience-activity-types.ts';
-import { findOpenTarget, isAwake, mayAddPeople, readPlanMark } from './audience-tools.ts';
+import {
+  findOpenTarget,
+  findPlannedTarget,
+  isAwake,
+  mayAddPeople,
+  readPlanMark,
+} from './audience-tools.ts';
 import type { AudienceTools, OpenTarget } from './audience-tools.ts';
 import { keepSentPeople } from './keep-people.ts';
-import { listEmailIdentifiers, planMember } from './member-details.ts';
+import { planMember } from './member-details.ts';
 
 const pageSize = 2000;
-const identifiersAtOnce = 5000;
 const dayMs = 86_400_000;
+const deletedListMs = 30 * dayMs;
 
 function reportPage() {
   heartbeat();
   cancellationSignal().throwIfAborted();
 }
 
-const nobodyConfirmed = { answers: new Set<string>(), hasUsNotice: false };
+const nobodyConfirmed: Confirmed = { answers: new Set<string>(), hasUsNotice: false };
 
 function chooseResendTime({ access }: AudienceTools, { adapter }: OpenTarget) {
   const { resendAfterDays } = adapter.limits;
@@ -42,32 +44,32 @@ function chooseResendTime({ access }: AudienceTools, { adapter }: OpenTarget) {
     : new Date(access.now().getTime() - resendAfterDays * dayMs);
 }
 
-function readEveryLead(
-  { database }: AudienceTools,
-  { audience, workspaceId }: OpenTarget,
-  options: { onPage: () => void; includesDeleted?: boolean },
-): Promise<AudienceLead[]> {
-  return readAudienceLeads(database, {
-    workspaceId,
-    audienceId: audience.id,
-    sheetId: audience.sheetId,
-    limit: pageSize,
-    ...options,
-  });
+async function readConfirmedPeople(tools: AudienceTools, target: TargetRecord) {
+  return (await mayAddPeople(tools, target))
+    ? readConfirmed(tools.database, target)
+    : nobodyConfirmed;
 }
 
-async function chooseMembers(tools: AudienceTools, target: OpenTarget, onPage: () => void) {
-  const { database } = tools;
-  const { matchesName, matchesEmail, matchesPhone } = target.audience;
-  const [companyCountries, confirmed] = await Promise.all([
-    readCompanyCountries(database, target.workspaceId),
-    mayAddPeople(tools, target).then((mayAdd) =>
-      mayAdd ? readConfirmed(database, target) : nobodyConfirmed,
-    ),
-  ]);
-  return choosePeople(await readEveryLead(tools, target, { onPage }), {
-    platform: target.platform,
-    match: { name: matchesName, email: matchesEmail, phone: matchesPhone },
+async function chooseMembers(
+  { database }: AudienceTools,
+  { audience, platform, workspaceId }: TargetRecord,
+  { confirmed, sheetId }: { confirmed: Confirmed; sheetId: string | null },
+) {
+  const companyCountries = await readCompanyCountries(database, workspaceId);
+  const leads = await readAudienceLeads(database, {
+    workspaceId,
+    audienceId: audience.id,
+    sheetId,
+    limit: pageSize,
+    onPage: reportPage,
+  });
+  return choosePeople(leads, {
+    platform,
+    match: {
+      name: audience.matchesName,
+      email: audience.matchesEmail,
+      phone: audience.matchesPhone,
+    },
     companyCountries: companyCountries ?? [],
     confirmed,
   });
@@ -106,11 +108,10 @@ export function createPlanAudienceSync(
     const listReadAt = await readClock(database);
     const mark = await readPlanMark(tools, target);
     reportPage();
-    const { people, unconfirmed, leadCount, leftOut } = await chooseMembers(
-      tools,
-      target,
-      reportPage,
-    );
+    const { people, unconfirmed, leadCount, leftOut } = await chooseMembers(tools, target, {
+      confirmed: await readConfirmedPeople(tools, target),
+      sheetId: target.audience.sheetId,
+    });
     await planPeople(tools, target, { ...reference, people });
     const kept = await keepSentPeople(tools, target, {
       ...reference,
@@ -129,37 +130,34 @@ export function createPlanAudienceSync(
   };
 }
 
-async function listOptedOutIdentifiers(tools: AudienceTools, target: OpenTarget) {
-  const { access, database } = tools;
-  const { adapter, platform, workspaceId } = target;
-  const emails = await listDoNotContactEmails(database, workspaceId);
-  const identifiers = new Set(emails.flatMap((email) => listEmailIdentifiers(adapter, email)));
-  const leads = await readEveryLead(tools, target, { onPage: reportPage, includesDeleted: true });
-  for (const lead of findOptedOutLeads(leads)) {
-    const details = describeEveryWay(lead, platform);
-    const [member] = details === undefined ? [] : planMember(access, target, details);
-    member?.identifiers.forEach((identifier) => identifiers.add(identifier));
-  }
-  return [...identifiers];
+function readChosenList({ access }: AudienceTools, { audience, listDeletedAt }: TargetRecord) {
+  const isOver =
+    listDeletedAt !== null && access.now().getTime() - listDeletedAt.getTime() >= deletedListMs;
+  return isOver ? null : audience.sheetId;
 }
 
-export function createPlanOptOutRemovals(
-  tools: AudienceTools,
-): AudienceActivities['planOptOutRemovals'] {
-  return async ({ targetId, planId }) => {
+export function createPlanRemovals(tools: AudienceTools): AudienceActivities['planRemovals'] {
+  return async ({ targetId }) => {
     const { database } = tools;
-    const listReadAt = await readClock(database);
-    const target = await findOpenTarget(tools, targetId);
-    if (target !== undefined) {
-      const identifiers = await listOptedOutIdentifiers(tools, target);
-      for (let start = 0; start < identifiers.length; start += identifiersAtOnce) {
-        await planOptOuts(database, {
-          targetId,
-          planId,
-          identifiers: identifiers.slice(start, start + identifiersAtOnce),
-        });
-      }
+    const target = await findPlannedTarget(tools, targetId);
+    const planId = target && (await startRemovalPlan(database, targetId));
+    if (target === undefined || planId === undefined) {
+      return { status: 'stopped' };
     }
-    return { listReadAt: listReadAt.toISOString() };
+    const reference = { targetId, planId };
+    const listReadAt = await readClock(database);
+    reportPage();
+    const { unconfirmed } = await chooseMembers(tools, target, {
+      confirmed: nobodyConfirmed,
+      sheetId: readChosenList(tools, target),
+    });
+    await keepSentPeople(tools, target, {
+      ...reference,
+      syncId: null,
+      people: unconfirmed,
+      onPage: reportPage,
+    });
+    const isSaved = await saveRemovalPlan(database, { ...reference, listReadAt });
+    return isSaved ? { status: 'planned', planId } : { status: 'stopped' };
   };
 }

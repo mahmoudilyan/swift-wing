@@ -28,6 +28,7 @@ const changeNames = [
   'meta_signed_out',
   'no_answer',
   'paused',
+  'people_to_take_out',
   'platform_in_use',
   'sample_data',
   'sending',
@@ -156,6 +157,13 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
       access_token = null, refresh_token = null where workspace_id = $1 and platform = 'meta'`,
   ],
   paused: [`update audiences set paused_at = now() where workspace_id = $1`],
+  people_to_take_out: [
+    `insert into audience_members (target_id, member_key, identifiers, state, sent_details, seen_in)
+      select audience_targets.id, key, array[key], 'pending_remove', key, audience_targets.id
+      from audience_targets join audiences on audiences.id = audience_id,
+        unnest(array['one', 'two', 'three']) as key
+      where audience_targets.workspace_id = $1 and platform = 'meta' and name = 'Freight buyers'`,
+  ],
   platform_in_use: [
     `update audience_targets set removed_at = now(), remove_failure = 'in_use'
       from audiences where audiences.id = audience_id and audiences.name = 'Freight buyers'

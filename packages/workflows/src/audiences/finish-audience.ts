@@ -1,8 +1,8 @@
 import {
   failSync,
+  finishRemovals,
   finishSync,
   forgetExternalAudience,
-  markOptOutsRead,
   readConnection,
   readTarget,
 } from '@swift-wing/database';
@@ -66,12 +66,11 @@ export function createFailAudienceSync(
 
 export function createRecordActivities({
   database,
-}: AudienceTools): Pick<AudienceActivities, 'finishOptOuts' | 'forgetAudience'> {
+}: AudienceTools): Pick<AudienceActivities, 'finishRemovals' | 'forgetAudience'> {
   return {
     forgetAudience: async (reference) => {
       await forgetExternalAudience(database, reference);
     },
-    finishOptOuts: ({ targetId, listReadAt }) =>
-      markOptOutsRead(database, { targetId, listReadAt: new Date(listReadAt) }),
+    finishRemovals: (reference) => finishRemovals(database, reference),
   };
 }

@@ -3,22 +3,18 @@ import { Notice } from '@swift-wing/ui';
 import type { Moments } from '../describe-time.ts';
 import { ConnectButton } from './connect-button.tsx';
 import { findAccountNotice } from './describe-accounts.ts';
+import type { LeavingPeople } from './describe-accounts.ts';
 
 type AccountNoticesProps = {
   accounts: readonly PlatformConnection[];
   moments: Moments;
   returnTo: string;
-  isForOne?: boolean;
+  targets?: readonly LeavingPeople[];
 };
 
-export function AccountNotices({
-  accounts,
-  moments,
-  returnTo,
-  isForOne = false,
-}: AccountNoticesProps) {
+export function AccountNotices({ accounts, moments, returnTo, targets }: AccountNoticesProps) {
   return accounts.map((account) => {
-    const notice = findAccountNotice(account, moments, isForOne);
+    const notice = findAccountNotice(account, moments, targets);
     return (
       notice !== undefined && (
         <Notice

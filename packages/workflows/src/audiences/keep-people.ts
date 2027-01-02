@@ -1,9 +1,8 @@
 import { readIdentifiers } from '@swift-wing/connections';
 import type { UnconfirmedPerson } from '@swift-wing/connections';
 import { keepMembers, listSentMembers } from '@swift-wing/database';
-import type { BatchMember } from '@swift-wing/database';
-import type { Reference } from './audience-activity-types.ts';
-import type { AudienceTools, OpenTarget } from './audience-tools.ts';
+import type { BatchMember, TargetRecord } from '@swift-wing/database';
+import type { AudienceTools } from './audience-tools.ts';
 import { readSent } from './member-details.ts';
 import type { SentMember } from './member-details.ts';
 
@@ -35,12 +34,14 @@ function createFinder(people: readonly UnconfirmedPerson[]) {
 
 export async function keepSentPeople(
   { access, database }: AudienceTools,
-  target: OpenTarget,
+  target: TargetRecord,
   {
     people,
     onPage,
     ...plan
-  }: Reference & {
+  }: {
+    targetId: string;
+    syncId: string | null;
     planId: string;
     people: readonly UnconfirmedPerson[];
     onPage: () => void;

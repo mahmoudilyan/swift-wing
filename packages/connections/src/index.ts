@@ -74,13 +74,7 @@ export type {
   ConnectionLog,
   SealedRecord,
 } from './connection-access.ts';
-export {
-  choosePeople,
-  countAsSent,
-  createPeopleChooser,
-  describeEveryWay,
-} from './choose-people.ts';
-export { findOptedOutLeads } from './opted-out-leads.ts';
+export { choosePeople, countAsSent, createPeopleChooser } from './choose-people.ts';
 export type { AudienceRequest, ChosenPeople, UnconfirmedPerson } from './choose-people.ts';
 export { matchingRules } from './matching-rules.ts';
 export type { MatchingRules } from './matching-rules.ts';
@@ -89,13 +83,7 @@ export type { Grant } from './revoke-grant.ts';
 export { withAccessToken } from './with-access-token.ts';
 export type { ConnectionStore, StoredConnection } from './with-access-token.ts';
 export { chooseWaitMs, splitIntoBatches } from './sending-limits.ts';
-export {
-  normalizeEmail,
-  normalizePhone,
-  readIdentifiers,
-  readMemberKey,
-  splitPersonName,
-} from './match-keys.ts';
+export { normalizePhone, readIdentifiers, readMemberKey, splitPersonName } from './match-keys.ts';
 export { isPublicAddress } from './webhook/is-public-address.ts';
 export { createSigningSecret, signWebhook } from './webhook/sign-webhook.ts';
 export { postWebhook } from './webhook/post-webhook.ts';

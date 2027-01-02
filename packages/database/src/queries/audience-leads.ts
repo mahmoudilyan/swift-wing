@@ -34,7 +34,6 @@ export type AudienceLeadsRequest = {
   audienceId?: string;
   after: string | null;
   limit: number;
-  includesDeleted?: boolean;
 };
 
 type Row = Pick<typeof sheetRows.$inferSelect, 'id' | 'origins' | 'sheetId' | 'values'> &
@@ -50,7 +49,7 @@ const rowFields = {
 };
 
 function listOwnRows(database: Reader, request: AudienceLeadsRequest): Promise<Row[]> {
-  const { sheetId, after, limit, includesDeleted = false } = request;
+  const { sheetId, after, limit } = request;
   if (sheetId === null) {
     return Promise.resolve([]);
   }
@@ -62,7 +61,7 @@ function listOwnRows(database: Reader, request: AudienceLeadsRequest): Promise<R
       and(
         eq(sheetRows.sheetId, sheetId),
         after === null ? undefined : gt(sheetRows.id, after),
-        includesDeleted ? undefined : isNull(sheetRows.deletedAt),
+        isNull(sheetRows.deletedAt),
       ),
     )
     .orderBy(asc(sheetRows.id))
@@ -70,7 +69,7 @@ function listOwnRows(database: Reader, request: AudienceLeadsRequest): Promise<R
 }
 
 function listAddedRows(database: Reader, request: AudienceLeadsRequest): Promise<Row[]> {
-  const { workspaceId, audienceId, after, limit, includesDeleted = false } = request;
+  const { workspaceId, audienceId, after, limit } = request;
   if (audienceId === undefined) {
     return Promise.resolve([]);
   }
@@ -86,7 +85,8 @@ function listAddedRows(database: Reader, request: AudienceLeadsRequest): Promise
       and(
         inArray(sheetRows.id, added),
         after === null ? undefined : gt(sheetRows.id, after),
-        ...(includesDeleted ? [] : [isNull(sheetRows.deletedAt), isNull(sheets.deletedAt)]),
+        isNull(sheetRows.deletedAt),
+        isNull(sheets.deletedAt),
       ),
     )
     .orderBy(asc(sheetRows.id))

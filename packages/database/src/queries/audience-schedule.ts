@@ -13,7 +13,7 @@ import {
   sheetStats,
   workspaces,
 } from '../schema/index.ts';
-import { hasNewOptOuts } from './audience-syncs.ts';
+import { areRemovalsDue, hasNewOptOuts } from './audience-removals.ts';
 import { raiseRevision } from './audience-targets.ts';
 
 type Reader = Pick<Database, 'select'>;
@@ -49,7 +49,11 @@ function hasLiveAudience(database: Reader, condition?: SQL) {
 const isActive = sql`${audiences.pausedAt} is null and ${sheets.id} is not null
   and ${sheets.deletedAt} is null`;
 
-function hasUsableAccount(database: Reader, platformsSetUp: readonly Platform[]) {
+function hasUsableAccount(
+  database: Reader,
+  platformsSetUp: readonly Platform[],
+  status: 'connected' | 'signed_out' = 'connected',
+) {
   const account = database
     .select({ id: connections.id })
     .from(connections)
@@ -58,7 +62,7 @@ function hasUsableAccount(database: Reader, platformsSetUp: readonly Platform[])
         eq(connections.workspaceId, audienceTargets.workspaceId),
         eq(connections.platform, audienceTargets.platform),
         eq(connections.externalAccountId, audienceTargets.externalAccountId),
-        eq(connections.status, 'connected'),
+        eq(connections.status, status),
         inArray(connections.platform, [...platformsSetUp]),
       ),
     );
@@ -163,33 +167,54 @@ export async function requestChangedLists(database: Database, at: Date): Promise
     );
 }
 
-export async function requestOptOuts(
+async function requestOptOutSyncs(
   database: Database,
   { at, platformsSetUp }: AudienceClock,
 ): Promise<string[]> {
-  const isWaiting = and(
-    isNull(audienceTargets.removedAt),
-    isNotNull(audienceTargets.externalAudienceId),
-    lte(audienceTargets.listReadAt, before(at, minute)),
-    hasNewOptOuts(database),
-    hasUsableAccount(database, platformsSetUp),
-  );
-  const active = await database
+  const requested = await database
     .update(audienceTargets)
     .set(raiseRevision('change'))
     .where(
       and(
-        isWaiting,
+        isNull(audienceTargets.removedAt),
+        isNotNull(audienceTargets.externalAudienceId),
+        lte(audienceTargets.listReadAt, before(at, minute)),
+        hasNewOptOuts(database),
+        hasUsableAccount(database, platformsSetUp),
         eq(audienceTargets.requestedRevision, audienceTargets.syncedRevision),
         hasLiveAudience(database, isActive),
       ),
     )
     .returning({ id: audienceTargets.id });
-  const resting = await database
+  return requested.map(({ id }) => id);
+}
+
+export async function requestRemovals(database: Database, clock: AudienceClock): Promise<string[]> {
+  const { at, platformsSetUp } = clock;
+  const isResting = hasLiveAudience(database, sql`not coalesce(${isActive}, false)`);
+  const active = await requestOptOutSyncs(database, clock);
+  const due = await database
     .select({ id: audienceTargets.id })
     .from(audienceTargets)
-    .where(and(isWaiting, hasLiveAudience(database, sql`not coalesce(${isActive}, false)`)));
-  return [...active, ...resting].map(({ id }) => id);
+    .where(
+      and(
+        isNull(audienceTargets.removedAt),
+        lte(audienceTargets.listReadAt, before(at, minute)),
+        or(
+          and(
+            isResting,
+            hasUsableAccount(database, platformsSetUp),
+            areRemovalsDue(database, { at, isSignedOut: false }),
+          ),
+          and(
+            hasLiveAudience(database),
+            hasUsableAccount(database, platformsSetUp, 'signed_out'),
+            areRemovalsDue(database, { at, isSignedOut: true }),
+          ),
+        ),
+      ),
+    );
+  return [...active, ...due.map(({ id }) => id)];
 }
 
 export async function listOpenTargets(

@@ -119,6 +119,7 @@ export const audienceTargets = pgTable(
     syncedRevision: integer().notNull().default(0),
     listReadAt: instant(),
     changeSeenAt: instant(),
+    removalPlanId: uuid(),
     leadCount: integer().notNull().default(0),
     usableCount: integer().notNull().default(0),
     leftOut: jsonb().$type<LeftOutGroup[]>().notNull().default([]),

@@ -2,6 +2,7 @@ import type { AccountAccess, AdPlatform, ConnectionAccess } from '@swift-wing/co
 import { PlatformError, chooseWaitMs } from '@swift-wing/connections';
 import {
   mayAdd,
+  mayPlan,
   mayRemove,
   readOptOutMark,
   readPermissionMark,
@@ -38,9 +39,19 @@ export async function findOpenTarget(
     : undefined;
 }
 
+export async function findPlannedTarget(
+  { access, database }: AudienceTools,
+  targetId: string,
+): Promise<TargetRecord | undefined> {
+  const target = await readTarget(database, targetId);
+  return target !== undefined && (await mayPlan(database, target, access.platformsSetUp))
+    ? target
+    : undefined;
+}
+
 export function mayAddPeople(
   { access, database }: AudienceTools,
-  target: OpenTarget,
+  target: TargetRecord,
 ): Promise<boolean> {
   return mayAdd(database, target, access.platformsSetUp);
 }

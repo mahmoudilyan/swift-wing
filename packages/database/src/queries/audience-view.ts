@@ -1,8 +1,9 @@
 import { isBlank, syncPageSize } from '@swift-wing/shared';
 import type { AdPlatform, AudienceMatch, Platform, TargetState } from '@swift-wing/shared';
-import { and, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
+  audienceMembers,
   audiences,
   audienceSyncs,
   audienceTargets,
@@ -14,6 +15,7 @@ import type { SyncFailure } from './audience-targets.ts';
 import { readAudienceLeads } from './audience-leads.ts';
 import { readDataSource } from './data-source.ts';
 import { byName } from './by-name.ts';
+import { isLiveConnection } from './live-connection.ts';
 import { listColumns } from './list-columns.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
@@ -31,6 +33,7 @@ export type ShownTarget = {
   failure: SyncFailure | null;
   matched: { count: number; isExact: boolean } | null;
   leadCount: number;
+  leavingCount: number;
   lastSyncedAt: Date | null;
   isRemoved: boolean;
 };
@@ -53,6 +56,7 @@ type TargetFacts = {
   account: { name: string; status: string } | undefined;
   isSetUp: boolean;
   isSending: boolean;
+  leavingCount: number;
   at: Date;
 };
 
@@ -113,7 +117,7 @@ function isBusy({ kind, plannedCount }: Pick<StoredSync, 'kind' | 'plannedCount'
 }
 
 function showTarget(facts: TargetFacts): ShownTarget[] {
-  const { account, target } = facts;
+  const { account, leavingCount, target } = facts;
   if (!isAdPlatform(target.platform)) {
     return [];
   }
@@ -133,6 +137,7 @@ function showTarget(facts: TargetFacts): ShownTarget[] {
               isExact: target.isMatchedExact ?? true,
             },
       leadCount: target.leadCount,
+      leavingCount,
       lastSyncedAt: target.lastSyncedAt,
       isRemoved: target.removedAt !== null,
     },
@@ -150,7 +155,7 @@ async function listShownTargets(
   database: Reader,
   { workspaceId, audienceId }: { workspaceId: string; audienceId?: string },
 ) {
-  const [targets, running, accounts] = await Promise.all([
+  const [targets, running, accounts, leaving] = await Promise.all([
     database
       .select()
       .from(audienceTargets)
@@ -179,14 +184,21 @@ async function listShownTargets(
         status: connections.status,
       })
       .from(connections)
+      .where(and(eq(connections.workspaceId, workspaceId), isLiveConnection)),
+    database
+      .select({ targetId: audienceMembers.targetId, count: count() })
+      .from(audienceMembers)
+      .innerJoin(audienceTargets, eq(audienceTargets.id, audienceMembers.targetId))
       .where(
         and(
-          eq(connections.workspaceId, workspaceId),
-          sql`${connections.status} in ('connected', 'signed_out')`,
+          eq(audienceTargets.workspaceId, workspaceId),
+          audienceId === undefined ? undefined : eq(audienceTargets.audienceId, audienceId),
+          eq(audienceMembers.state, 'pending_remove'),
         ),
-      ),
+      )
+      .groupBy(audienceMembers.targetId),
   ]);
-  return { targets, running, accounts };
+  return { targets, running, accounts, leaving };
 }
 
 function selectAudiences(
@@ -210,7 +222,7 @@ type StoredAudience = Awaited<ReturnType<typeof selectAudiences>>[number];
 
 async function readAudiences(database: Reader, request: AudienceRequest & { audienceId?: string }) {
   const { platformsSetUp, at } = request;
-  const [stored, { targets, running, accounts }, dataSource] = await Promise.all([
+  const [stored, { targets, running, accounts, leaving }, dataSource] = await Promise.all([
     selectAudiences(database, request),
     listShownTargets(database, request),
     readDataSource(database),
@@ -237,6 +249,7 @@ async function readAudiences(database: Reader, request: AudienceRequest & { audi
           audience: facts,
           account: accounts.find(({ platform }) => platform === target.platform),
           isSetUp: platformsSetUp.includes(target.platform),
+          leavingCount: leaving.find(({ targetId }) => targetId === target.id)?.count ?? 0,
           isSending: isWaitingForSync(target) || (sync !== undefined && isBusy(sync)),
           at,
         });

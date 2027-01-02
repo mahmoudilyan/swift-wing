@@ -1,0 +1,83 @@
+import "design/assets/icons/copy.svg" as copyIcon
+import "design/components/notice.elyx" as notices
+
+// A platform signed out while people still have to leave its audience. It says how many, and how to stop the ads by hand until somebody signs in.
+export leavingNotice = frame : notices.notice {
+  left: 0px,
+  top: 0px,
+  height: 76px,
+
+  noticeWords {
+    noticeTitle {
+      contents: "Meta signed you out"
+    }
+
+    noticeText {
+      width: 860px,
+      contents: "It stopped updating on 24 December. 3 people still have to be taken out at Meta. Sign in again, and we take them out first. Until then, pause the ads that use this audience in Meta Ads Manager."
+    }
+  }
+
+  noticeAction {
+    buttonLabel {
+      contents: "Sign in to Meta again"
+    }
+  }
+}
+
+// A paused audience. It needs nobody, so it has no mark and no action.
+export pausedNotice = frame : notices.notice {
+  left: 0px,
+  top: 116px,
+
+  noticeWords {
+    noticeIcon {
+      display: .none
+    }
+
+    noticeTitle {
+      contents: "The sync is paused"
+    }
+
+    noticeText {
+      contents: "It adds nobody, and still takes out people who may not be sent any more."
+    }
+  }
+
+  noticeAction {
+    display: .none
+  }
+}
+
+// Above the list, after somebody was put on do not contact. The button copies a text to send to each ad platform.
+export blockedNotice = frame : notices.notice {
+  left: 0px,
+  top: 208px,
+  height: 76px,
+
+  noticeWords {
+    noticeIcon {
+      display: .none
+    }
+
+    noticeTitle {
+      contents: "Ada Moss will not be contacted"
+    }
+
+    noticeText {
+      width: 800px,
+      contents: "Freight buyers keeps the lead. Workflows and ads leave it out. We take them out of your audiences within a day. You also have to ask each ad platform to delete their details."
+    }
+  }
+
+  noticeAction {
+    buttonIcon {
+      display: .visible,
+      contents: copyIcon
+    }
+
+    buttonLabel {
+      contents: "Copy the text"
+    }
+  }
+}

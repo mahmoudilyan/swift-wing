@@ -71,9 +71,6 @@ test('reads the live leads of a list and those added by workflows, once each', a
   expect(await read()).toEqual(['A', 'C', 'D']);
   await database.update(sheets).set({ deletedAt: new Date() }).where(eq(sheets.id, other.sheetId));
   expect(await read()).toEqual(['A', 'C']);
-  expect((await readAll(workspaceId, list.sheetId, { includesDeleted: true })).map(nameOf)).toEqual(
-    ['A', 'B', 'C'],
-  );
 });
 
 test('marks people who asked not to be contacted, in this workspace only', async () => {

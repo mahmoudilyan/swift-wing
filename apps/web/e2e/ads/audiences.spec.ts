@@ -200,6 +200,30 @@ test('settings are saved after new permission, and say what is deleted', async (
   );
 });
 
+test('a signed-out platform says who still has to leave, and how to stop the ads', async ({
+  page,
+  openScenario,
+}) => {
+  await page.setViewportSize(wide);
+  const { audienceIds } = await openScenario({
+    hasAudiences: true,
+    changes: ['meta_signed_out', 'paused', 'people_to_take_out'],
+  });
+  await page.goto(`/ads/${audienceIds['Freight buyers']}`);
+  await expect(
+    page.getByText(
+      '3 people still have to be taken out at Meta. Sign in again, and we take them out first. Until then, pause the ads that use this audience in Meta Ads Manager.',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText('It adds nobody, and still takes out people who may not be sent any more.'),
+  ).toBeVisible();
+
+  await page.goto(`/ads/${audienceIds['Verified contacts']}`);
+  await expect(page.getByText('Meta signed you out')).toBeVisible();
+  await expect(page.getByText(/still have to be taken out/)).toHaveCount(0);
+});
+
 test('an audience is deleted after saying what stops', async ({ page, openScenario }) => {
   await page.setViewportSize(wide);
   const { audienceIds } = await openScenario({ hasAudiences: true, changes: ['meta_signed_out'] });

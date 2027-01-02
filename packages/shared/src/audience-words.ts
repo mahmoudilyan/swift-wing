@@ -93,6 +93,28 @@ export function describeFailureNotice(notice: FailureNotice): string {
   return texts[notice.failure];
 }
 
+const adsManagers: Record<AdPlatform, string> = {
+  linkedin: 'LinkedIn Campaign Manager',
+  meta: 'Meta Ads Manager',
+  google_ads: 'Google Ads',
+};
+
+export function describeLeaving(platform: AdPlatform, leavingCount: number): string | null {
+  if (leavingCount === 0) {
+    return null;
+  }
+  const people = leavingCount === 1 ? 'person still has' : 'people still have';
+  return [
+    `${numbers.format(leavingCount)} ${people} to be taken out at ${platformLabels[platform]}.`,
+    'Sign in again, and we take them out first.',
+    `Until then, pause the ads that use this audience in ${adsManagers[platform]}.`,
+  ].join(' ');
+}
+
+export function describeDeletionRequest(day: string): string {
+  return `On ${day} we removed people from the customer list audience [name] in the ad account [number], because they withdrew their agreement. Please delete every copy of their contact details that you still hold, and confirm this in writing.`;
+}
+
 function describeLeftOut(count: number) {
   return `${numbers.format(count)} ${count === 1 ? 'was' : 'were'} left out`;
 }

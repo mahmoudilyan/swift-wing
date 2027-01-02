@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { normalizeEmail, readIdentifiers, readMemberKey } from '@swift-wing/connections';
-import type { AdPlatform, ConnectionAccess, MatchDetails } from '@swift-wing/connections';
+import { readIdentifiers, readMemberKey } from '@swift-wing/connections';
+import type { ConnectionAccess, MatchDetails } from '@swift-wing/connections';
 import type { BatchMember, KeptMember, PlannedMember, TargetRecord } from '@swift-wing/database';
 import { z } from 'zod';
 
@@ -114,22 +114,4 @@ export function readSent(access: ConnectionAccess, owner: Owner, member: BatchMe
     detailsHash,
     consentHash,
   };
-}
-
-export function listEmailIdentifiers(
-  { toMatchDetails }: Pick<AdPlatform, 'toMatchDetails'>,
-  email: string,
-): readonly string[] {
-  const details = toMatchDetails({
-    memberId: '',
-    lead: {
-      name: undefined,
-      company: undefined,
-      jobTitle: undefined,
-      phone: undefined,
-      countryCode: undefined,
-      email: normalizeEmail(email),
-    },
-  });
-  return details === undefined ? [] : readIdentifiers(details);
 }

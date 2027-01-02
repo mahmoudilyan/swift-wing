@@ -52,6 +52,7 @@ export const audienceTargetSchema = z.object({
   failure: z.enum(syncFailures).nullable(),
   matched: z.object({ count, isExact: z.boolean() }).nullable(),
   leadCount: count,
+  leavingCount: count,
   lastSyncedAt: time.nullable(),
   isRemoved: z.boolean(),
 });

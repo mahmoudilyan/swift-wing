@@ -74,7 +74,10 @@ const screens: Screen[] = [
   },
   {
     name: 'one audience that stopped',
-    scenario: { hasAudiences: true, changes: ['meta_signed_out', 'paused', 'list_deleted'] },
+    scenario: {
+      hasAudiences: true,
+      changes: ['meta_signed_out', 'paused', 'list_deleted', 'people_to_take_out'],
+    },
     address: freight,
     shows: 'The sync is paused',
   },

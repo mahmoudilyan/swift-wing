@@ -15,12 +15,12 @@ function isStopped(target: TargetRecord, platformsSetUp: readonly Platform[]) {
     target.removedAt !== null,
     target.audience.deletedAt !== null,
     target.isWorkspaceDeleted,
-    target.connectionId === null,
+    target.connectionId === null && !target.isSignedOut,
     !platformsSetUp.includes(target.platform),
   ].includes(true);
 }
 
-export async function mayRemove(
+export async function mayPlan(
   database: Reader,
   target: TargetRecord,
   platformsSetUp: readonly Platform[],
@@ -28,6 +28,14 @@ export async function mayRemove(
   return (
     !isStopped(target, platformsSetUp) && (await readDataSource(database))?.dataKind !== 'sample'
   );
+}
+
+export async function mayRemove(
+  database: Reader,
+  target: TargetRecord,
+  platformsSetUp: readonly Platform[],
+): Promise<boolean> {
+  return target.connectionId !== null && mayPlan(database, target, platformsSetUp);
 }
 
 function readMatch({ audience }: TargetRecord): AudienceMatch {

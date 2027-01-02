@@ -55,10 +55,24 @@ test('one notice says that a platform signed out, and since when', () => {
     text: '2 audiences stopped updating on 24 December.',
     action: 'Sign in to Meta again',
   });
-  expect(findAccountNotice(signedOut({ audienceCount: 2 }), moments, true)?.text).toBe(
+  expect(findAccountNotice(signedOut({ audienceCount: 2 }), moments, [])?.text).toBe(
     'It stopped updating on 24 December.',
   );
   expect(findAccountNotice(signedOut({}), moments)?.text).toBeUndefined();
+});
+
+test('the page of an audience says how many people still have to leave, and how to stop the ads', () => {
+  const leaving = [
+    { platform: 'linkedin' as const, leavingCount: 9 },
+    { platform: 'meta' as const, leavingCount: 3 },
+  ];
+  const people =
+    '3 people still have to be taken out at Meta. Sign in again, and we take them out first. Until then, pause the ads that use this audience in Meta Ads Manager.';
+  const read = (change: Partial<PlatformConnection>) =>
+    findAccountNotice({ ...signedOut({}), ...change }, moments, leaving)?.text;
+  expect(read({ audienceCount: 2 })).toBe(`It stopped updating on 24 December. ${people}`);
+  expect(read({ stoppedAt: null })).toBe(people);
+  expect(read({ platform: 'google_ads' })).toBeUndefined();
 });
 
 test('a disconnected platform matters only while audiences use it', () => {

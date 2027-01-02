@@ -1,5 +1,4 @@
-import type { AudienceLead } from '@swift-wing/database';
-import { findLinkedin, findMailbox, listNames, readKnownLead } from './known-leads.ts';
+import { findLinkedin, findMailbox, listNames } from './known-leads.ts';
 import type { KnownLead } from './known-leads.ts';
 
 export type BlockedDetails = Record<
@@ -54,8 +53,4 @@ export function splitOptedOut(known: readonly KnownLead[]) {
     blocked = collectDetails(optedOut);
   }
   return { optedOut, reachable, blocked };
-}
-
-export function findOptedOutLeads(leads: readonly AudienceLead[]): AudienceLead[] {
-  return splitOptedOut(leads.map(readKnownLead)).optedOut.map(({ source }) => source);
 }

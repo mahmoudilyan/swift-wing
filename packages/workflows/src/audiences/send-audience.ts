@@ -136,7 +136,9 @@ export function createSendAudienceBatch(
   };
 }
 
-export function createSendOptOutBatch(tools: AudienceTools): AudienceActivities['sendOptOutBatch'] {
+export function createSendRemovalBatch(
+  tools: AudienceTools,
+): AudienceActivities['sendRemovalBatch'] {
   return async ({ targetId, planId, earlierWaits }) => {
     const target = await findOpenTarget(tools, targetId);
     if (target === undefined || target.externalAudienceId === null) {
@@ -144,7 +146,7 @@ export function createSendOptOutBatch(tools: AudienceTools): AudienceActivities[
     }
     const members = await listMembersToRemove(tools.database, {
       targetId,
-      optOutPlanId: planId,
+      removalPlanId: planId,
       limit: target.adapter.limits.batchSize,
     });
     return members.length === 0

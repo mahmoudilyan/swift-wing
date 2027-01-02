@@ -5,7 +5,7 @@ import { audienceMembers, audienceSyncs, audienceTargets } from '../schema/index
 import { isOneOf } from './id-lists.ts';
 
 type SyncReference = { targetId: string; syncId: string };
-type PlanReference = SyncReference & { planId: string };
+type PlanReference = { targetId: string; syncId: string | null; planId: string };
 
 export type PlannedMember = {
   memberKey: string;
@@ -46,7 +46,7 @@ export async function startPlan(
   return started?.planId ?? undefined;
 }
 
-function whilePlanning(
+export function whilePlanning(
   database: Pick<Database, 'transaction'>,
   reference: PlanReference,
   change: (transaction: Transaction) => Promise<unknown>,
@@ -141,10 +141,11 @@ export function listSentMembers(
   database: Pick<Database, 'select'>,
   {
     targetId,
+    syncId,
     planId,
     after,
     limit,
-  }: Omit<PlanReference, 'syncId'> & { after: string | null; limit: number },
+  }: PlanReference & { after: string | null; limit: number },
 ): Promise<BatchMember[]> {
   return database
     .select(batchFields)
@@ -153,7 +154,7 @@ export function listSentMembers(
       and(
         eq(audienceMembers.targetId, targetId),
         ne(seenIn, planId),
-        wasSent,
+        syncId === null ? isNotNull(sentDetails) : wasSent,
         after === null ? undefined : gt(audienceMembers.id, after),
       ),
     )
@@ -172,7 +173,8 @@ export function keepMembers(
     transaction
       .update(audienceMembers)
       .set({
-        state: sql`(case when ${state} = 'refused' then 'refused' else 'sent' end)::audience_member_state`,
+        state: sql`(case when ${state} = 'refused' then 'refused'
+          when ${sentAt} is null then 'pending_add' else 'sent' end)::audience_member_state`,
         details: null,
         detailsHash: sql`case when ${state} in ('sent', 'refused') then ${detailsHash} else ${sentHash} end`,
         seenIn: plan.planId,
@@ -182,7 +184,7 @@ export function keepMembers(
         and(
           eq(audienceMembers.targetId, plan.targetId),
           eq(audienceMembers.id, sql`kept."id"`),
-          wasSent,
+          isNotNull(sentDetails),
         ),
       ),
   );
@@ -210,26 +212,6 @@ const removing = {
   details: null,
   detailsHash: sql`case when ${state} = 'pending_replace' then null else ${detailsHash} end`,
 };
-
-export async function planOptOuts(
-  database: Pick<Database, 'update'>,
-  {
-    targetId,
-    planId,
-    identifiers: optedOut,
-  }: Omit<PlanReference, 'syncId'> & { identifiers: readonly string[] },
-): Promise<void> {
-  await database
-    .update(audienceMembers)
-    .set({ ...removing, seenIn: planId })
-    .where(
-      and(
-        eq(audienceMembers.targetId, targetId),
-        isNotNull(sentDetails),
-        sql`${identifiers} && ${sql.param([...optedOut])}::text[]`,
-      ),
-    );
-}
 
 export async function removeUnseenMembers(
   transaction: Transaction,
@@ -268,7 +250,7 @@ export function listMembersToRemove(
     targetId,
     limit,
     ...round
-  }: { targetId: string; limit: number } & ({ syncId: string } | { optOutPlanId: string }),
+  }: { targetId: string; limit: number } & ({ syncId: string } | { removalPlanId: string }),
 ): Promise<BatchMember[]> {
   return database
     .select(batchFields)
@@ -276,12 +258,8 @@ export function listMembersToRemove(
     .where(
       and(
         eq(audienceMembers.targetId, targetId),
-        'optOutPlanId' in round
-          ? and(
-              eq(state, 'pending_remove'),
-              eq(seenIn, round.optOutPlanId),
-              wasNotRefusedIn(round.optOutPlanId),
-            )
+        'removalPlanId' in round
+          ? and(eq(state, 'pending_remove'), wasNotRefusedIn(round.removalPlanId))
           : and(
               inArray(state, ['pending_remove', 'pending_replace']),
               wasNotRefusedIn(round.syncId),
@@ -321,12 +299,15 @@ async function lockSync(
   { targetId, syncId, planId }: { targetId: string; syncId: string | null; planId?: string },
 ) {
   const [target] = await transaction
-    .select({ externalAudienceId: audienceTargets.externalAudienceId })
+    .select({
+      externalAudienceId: audienceTargets.externalAudienceId,
+      removalPlanId: audienceTargets.removalPlanId,
+    })
     .from(audienceTargets)
     .where(eq(audienceTargets.id, targetId))
     .for('no key update');
   if (syncId === null) {
-    return target;
+    return planId === undefined || target?.removalPlanId === planId ? target : undefined;
   }
   const [sync] = await transaction
     .select({ id: audienceSyncs.id })

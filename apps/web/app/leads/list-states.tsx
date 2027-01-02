@@ -2,6 +2,7 @@ import { isEmptyLeadView } from '@swift-wing/shared';
 import { Button, EmptyState, IconButton, Notice, VisuallyHidden } from '@swift-wing/ui';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { CopyButton } from '../websites/copy-button.tsx';
 import { BuildNotice } from './build-notice.tsx';
 import { describeCount } from './describe-count.ts';
 import { useList } from './list-context.tsx';
@@ -85,20 +86,23 @@ export function NoRows() {
 
 function MessageNotice({ message }: { message: PageMessage }) {
   const { say } = useList();
-  const { text, title, tone } = message;
+  const { copy, text, title, tone } = message;
   return (
     <div role={tone === 'failed' ? 'alert' : 'status'}>
       <Notice
         title={title}
         tone={tone}
         action={
-          <IconButton
-            icon="cross"
-            label="Dismiss"
-            onClick={() => {
-              say(null);
-            }}
-          />
+          <div className={classes['noticeActions']}>
+            {copy !== undefined && <CopyButton text={copy.text}>{copy.words}</CopyButton>}
+            <IconButton
+              icon="cross"
+              label="Dismiss"
+              onClick={() => {
+                say(null);
+              }}
+            />
+          </div>
         }
       >
         {text}

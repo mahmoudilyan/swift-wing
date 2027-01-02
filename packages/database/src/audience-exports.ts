@@ -18,7 +18,6 @@ export {
   listMembersToRemove,
   listSentMembers,
   planMembers,
-  planOptOuts,
   saveAddedMembers,
   saveRemovedMembers,
   startAddingMembers,
@@ -27,10 +26,12 @@ export {
 export type { BatchMember, KeptMember, PlannedMember } from './queries/audience-members.ts';
 export {
   mayAdd,
+  mayPlan,
   mayRemove,
   readConfirmed,
   readPermissionMark,
 } from './queries/audience-permissions.ts';
+export { finishRemovals, saveRemovalPlan, startRemovalPlan } from './queries/audience-removals.ts';
 export {
   endRunningSync,
   listRequestIds,
@@ -48,7 +49,7 @@ export {
   listWaitingTargets,
   requestChangedLists,
   requestDailyChecks,
-  requestOptOuts,
+  requestRemovals,
 } from './queries/audience-schedule.ts';
 export type { AudienceClock } from './queries/audience-schedule.ts';
 export {
@@ -56,7 +57,6 @@ export {
   failSync,
   finishSync,
   forgetExternalAudience,
-  markOptOutsRead,
   readClock,
   readOptOutMark,
   readTarget,

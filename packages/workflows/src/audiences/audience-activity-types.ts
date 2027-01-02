@@ -1,6 +1,7 @@
 import type { SyncFailure, SyncStart } from '@swift-wing/database';
 
 export type Reference = { targetId: string; syncId: string };
+export type RemovalReference = { targetId: string; planId: string };
 export type Retried = { earlierWaits: number };
 
 export type PlatformProblem =
@@ -24,14 +25,11 @@ export type AudienceActivities = {
   sendAudienceBatch: (request: Reference & Retried & { plan: Plan }) => Promise<BatchResult>;
   finishAudienceSync: (request: Reference & { isSent: boolean }) => Promise<void>;
   failAudienceSync: (request: Reference & { failure: SyncFailure }) => Promise<void>;
-  planOptOutRemovals: (request: {
+  planRemovals: (request: {
     targetId: string;
-    planId: string;
-  }) => Promise<{ listReadAt: string }>;
-  sendOptOutBatch: (
-    request: Retried & { targetId: string; planId: string },
-  ) => Promise<BatchResult>;
-  finishOptOuts: (request: { targetId: string; listReadAt: string }) => Promise<void>;
+  }) => Promise<Stopped | { status: 'planned'; planId: string }>;
+  sendRemovalBatch: (request: RemovalReference & Retried) => Promise<BatchResult>;
+  finishRemovals: (reference: RemovalReference) => Promise<void>;
   readAudienceAnswer: (request: Retried & { targetId: string }) => Promise<AnswerResult>;
   removeAudience: (request: Retried & { targetId: string }) => Promise<BatchResult>;
   failAudienceRemoval: (request: { targetId: string }) => Promise<void>;

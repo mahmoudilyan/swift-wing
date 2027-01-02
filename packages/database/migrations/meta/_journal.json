@@ -225,6 +225,13 @@
       "when": 1798852407844,
       "tag": "0031_stale-plans",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798854040318,
+      "tag": "0032_familiar_hellion",
+      "breakpoints": true
     }
   ]
 }

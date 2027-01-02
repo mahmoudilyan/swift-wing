@@ -7,7 +7,12 @@ import type { ListStore } from './store/create-list-store.ts';
 import type { ListState } from './store/list-state.ts';
 import type { ChangeView, SettleView } from './use-list-view.ts';
 
-export type PageMessage = { title: string; text?: string; tone: 'failed' | 'plain' };
+export type PageMessage = {
+  title: string;
+  text?: string;
+  tone: 'failed' | 'plain';
+  copy?: { words: string; text: string };
+};
 
 export type ListDialog =
   | { kind: 'filter' | 'sort' }

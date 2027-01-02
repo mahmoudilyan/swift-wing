@@ -3,18 +3,20 @@ import { asc, eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
   beginSync,
+  finishRemovals,
   hasMembersToAdd,
   keepMembers,
   listMembersToRemove,
   listSentMembers,
   planMembers,
-  planOptOuts,
   saveAddedMembers,
   saveExternalAudience,
   savePlan,
+  saveRemovalPlan,
   saveRemovedMembers,
   startAddingMembers,
   startPlan,
+  startRemovalPlan,
 } from '../src/index.ts';
 import type { PlannedMember } from '../src/index.ts';
 import { resendMembers } from '../src/queries/audience-members.ts';
@@ -40,7 +42,7 @@ function member(memberKey: string, change: Partial<PlannedMember> = {}): Planned
 
 async function openSync() {
   const { targetId } = await createLinkedAudience(database);
-  const start = await beginSync(database, { targetId, platformsSetUp: ['linkedin'] });
+  const start = await beginSync(database, { targetId, platformsSetUp: ['linkedin'], at });
   if (start.status !== 'sync') throw new Error(start.status);
   const { syncId } = start;
   await saveExternalAudience(database, {
@@ -68,7 +70,11 @@ async function openSync() {
 
   async function keep(keys: readonly string[]) {
     const planId = await startAgain();
-    const sent = await listSentMembers(database, { targetId, planId, after: null, limit: 100 });
+    const sent = await listSentMembers(database, {
+      ...{ targetId, syncId, planId },
+      after: null,
+      limit: 100,
+    });
     const kept = sent
       .filter(({ identifiers }) => keys.some((key) => identifiers.includes(key)))
       .map(({ id, sentDetails }) => {
@@ -228,21 +234,79 @@ test('takes back a removal when the person returns before it happened', async ()
   expect(await sync.readSync()).toMatchObject({ addedCount: 1, removedCount: 0 });
 });
 
-test('removes only the people who opted out, by any identifier', async () => {
+test('a removal plan takes out whoever it does not keep, and adds nobody', async () => {
   const sync = await openSync();
-  await sync.plan([member('a', { identifiers: ['a', 'old'] }), member('b'), member('c')]);
-  await sync.add();
-  const planId = randomUUID();
-  await planOptOuts(database, { ...sync, planId, identifiers: ['old', 'b', 'unknown'] });
-  const members = await listMembersToRemove(database, {
-    ...{ targetId: sync.targetId, optOutPlanId: planId, limit: 100 },
+  const { syncId, targetId } = sync;
+  await sync.plan(['a', 'b', 'refused', 'unsure', 'new'].map((key) => member(key)));
+  await sync.add(['refused']);
+  await database
+    .update(audienceMembers)
+    .set({ state: 'pending_add', sentAt: null })
+    .where(eq(audienceMembers.memberKey, 'unsure'));
+  await database
+    .update(audienceMembers)
+    .set({ state: 'pending_add', sentAt: null, sentDetails: null })
+    .where(eq(audienceMembers.memberKey, 'new'));
+
+  const planId = await startRemovalPlan(database, targetId);
+  if (planId === undefined) throw new Error('The target is gone');
+  const plan = { targetId, planId };
+  const sent = await listSentMembers(database, {
+    ...{ ...plan, syncId: null },
+    after: null,
+    limit: 100,
   });
-  expect(members).toHaveLength(2);
+  const keysOf = (members: readonly { identifiers: readonly string[] }[]) =>
+    members.flatMap(({ identifiers }) => identifiers).toSorted();
+  expect(keysOf(sent)).toEqual(['a', 'b', 'unsure']);
+  const kept = sent
+    .filter(({ identifiers }) => !identifiers.includes('b'))
+    .map(({ id }) => ({ id, detailsHash: null, consentHash: null }));
+  expect(await keepMembers(database, { ...plan, syncId: null, members: kept })).toBe(true);
+  expect(await saveRemovalPlan(database, { ...plan, listReadAt: at })).toBe(true);
+
   expect(await sync.read()).toEqual([
-    ['a', 'pending_remove'],
+    ['a', 'sent'],
     ['b', 'pending_remove'],
-    ['c', 'sent'],
+    ['unsure', 'pending_add'],
   ]);
+  const leaving = { targetId, removalPlanId: planId, limit: 100 };
+  const members = await listMembersToRemove(database, leaving);
+  expect(keysOf(members)).toEqual(['b']);
+  await saveRemovedMembers(database, {
+    ...{ ...sync.batch, syncId: null, roundId: planId },
+    memberIds: members.map(({ id }) => id),
+    refusedMemberIds: members.map(({ id }) => id),
+  });
+  expect(await listMembersToRemove(database, leaving)).toEqual([]);
+  expect(await sync.read()).toContainEqual(['b', 'pending_remove']);
+  expect(await listMembersToRemove(database, { targetId, syncId, limit: 100 })).toHaveLength(1);
+});
+
+test('only the newest removal plan writes, and a sync that was planning stops', async () => {
+  const sync = await openSync();
+  const { syncId, targetId } = sync;
+  await sync.plan([member('a')]);
+  await sync.add();
+  const oldSyncPlan = await sync.startAgain();
+
+  const [first = '', second = ''] = [
+    await startRemovalPlan(database, targetId),
+    await startRemovalPlan(database, targetId),
+  ];
+
+  const late = { targetId, members: [], listReadAt: at };
+  expect(await keepMembers(database, { ...late, syncId: null, planId: first })).toBe(false);
+  expect(await saveRemovalPlan(database, { ...late, planId: first })).toBe(false);
+  expect(await keepMembers(database, { ...late, syncId, planId: oldSyncPlan })).toBe(false);
+  expect(await sync.save(oldSyncPlan, 0)).toBe(false);
+  expect(await sync.read()).toEqual([['a', 'sent']]);
+
+  await finishRemovals(database, { targetId, planId: first });
+  expect(await saveRemovalPlan(database, { ...late, planId: second })).toBe(true);
+  expect(await sync.read()).toEqual([['a', 'pending_remove']]);
+  await finishRemovals(database, { targetId, planId: second });
+  expect(await saveRemovalPlan(database, { ...late, planId: second })).toBe(false);
 });
 
 test('ignores the answer of a batch that belongs to an audience made before', async () => {
@@ -351,7 +415,7 @@ test('a plan that starts again forgets whom it had planned, and only the newest 
   const second = await sync.startAgain();
   expect(await planPage(second, [member('b')])).toBe(true);
   const sent = await listSentMembers(database, {
-    ...{ targetId, planId: second, after: null, limit: 1 },
+    ...{ targetId, syncId, planId: second, after: null, limit: 1 },
   });
   const members = sent.map(({ id }) => ({ id, detailsHash: 'hash of a', consentHash: null }));
   const keepBy = { targetId, syncId, planId: first, members };

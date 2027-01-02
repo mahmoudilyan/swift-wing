@@ -46,13 +46,13 @@ export function describeAge(at: string, moments: Moments) {
   return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
 }
 
-function readDay(at: Date, timeZone: string) {
+export function describeFullDay(at: Date, timeZone: string) {
   const read = createReader(at, timeZone);
   return `${read('day')} ${read('month')} ${read('year')}`;
 }
 
 function startOfDay(at: Date, timeZone: string) {
-  return Date.parse(`${readDay(at, timeZone)} 00:00 UTC`);
+  return Date.parse(`${describeFullDay(at, timeZone)} 00:00 UTC`);
 }
 
 export function describeMoment(at: string, moments: Moments) {

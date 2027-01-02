@@ -261,11 +261,3 @@ export function choosePeople(
 ): ChosenPeople {
   return createPeopleChooser(leads).choose(request);
 }
-
-export function describeEveryWay(
-  lead: AudienceLead,
-  platform: AdPlatform,
-): MatchDetails | undefined {
-  const { plain } = readKnownLead(lead);
-  return hashDetails(matchingRules[platform].chooseDetails(plain), '');
-}

@@ -2,7 +2,9 @@ import { expect, test } from 'vitest';
 import { audienceInputSchema, syncFailures, targetStates } from './audience-contract.ts';
 import type { AudienceSync } from './audience-contract.ts';
 import {
+  describeDeletionRequest,
   describeFailureNotice,
+  describeLeaving,
   describeMatched,
   describePermission,
   describeSync,
@@ -201,4 +203,23 @@ test('returns only to the pages that connect an account', () => {
   ];
   expect(allowed.filter((path) => !returnToSchema.safeParse(path).success)).toEqual([]);
   expect(refused.filter((path) => returnToSchema.safeParse(path).success)).toEqual([]);
+});
+
+test('says how many people still have to leave a platform that signed out', () => {
+  expect(describeLeaving('meta', 0)).toBeNull();
+  expect(describeLeaving('meta', 3)).toBe(
+    '3 people still have to be taken out at Meta. Sign in again, and we take them out first. Until then, pause the ads that use this audience in Meta Ads Manager.',
+  );
+  expect(describeLeaving('linkedin', 1)).toBe(
+    '1 person still has to be taken out at LinkedIn. Sign in again, and we take them out first. Until then, pause the ads that use this audience in LinkedIn Campaign Manager.',
+  );
+  expect(describeLeaving('google_ads', 1200)).toBe(
+    '1,200 people still have to be taken out at Google Ads. Sign in again, and we take them out first. Until then, pause the ads that use this audience in Google Ads.',
+  );
+});
+
+test('asks an ad platform in writing to delete the details of people who withdrew', () => {
+  expect(describeDeletionRequest('2 January 2027')).toBe(
+    'On 2 January 2027 we removed people from the customer list audience [name] in the ad account [number], because they withdrew their agreement. Please delete every copy of their contact details that you still hold, and confirm this in writing.',
+  );
 });

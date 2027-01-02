@@ -10,7 +10,7 @@ import {
   isDoNotContact,
   readAudienceLeads,
   readOptOutMark,
-  requestOptOuts,
+  requestRemovals,
   saveAttemptOutcome,
 } from '../src/index.ts';
 import { findBlockedPhones } from '../src/queries/blocked-phones.ts';
@@ -286,7 +286,7 @@ test('a phone added to an old entry is something new for the audiences', async (
       listReadAt: new Date(Date.now() - 3_600_000),
     })
     .where(eq(audienceTargets.id, targetId));
-  const ask = () => requestOptOuts(database, { at: new Date(), platformsSetUp: ['linkedin'] });
+  const ask = () => requestRemovals(database, { at: new Date(), platformsSetUp: ['linkedin'] });
   const mark = await readOptOutMark(database, workspaceId);
   expect(await ask()).toEqual([]);
 

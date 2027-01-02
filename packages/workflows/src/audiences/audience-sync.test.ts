@@ -343,7 +343,7 @@ test('people who asked not to be contacted are never sent, and leave while pause
   await audience.optOut(grace.work_email);
   await sync(audience.targetId);
 
-  expect(audience.readPeople()).toEqual([[hash(linus.work_email)]]);
+  expect(audience.readPeople()).toEqual([[]]);
   expect(await audience.listSyncs()).toHaveLength(1);
   expect(fake.requests.some(({ body }) => body.includes(hash(ada.work_email)))).toBe(false);
 });

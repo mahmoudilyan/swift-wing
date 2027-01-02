@@ -3,14 +3,8 @@ import { adCountryRules, adPlatforms } from '@swift-wing/shared';
 import type { AdPlatform, LeadField } from '@swift-wing/shared';
 import { readPhoneDetails } from '@swift-wing/shared/phone';
 import { describe, expect, test } from 'vitest';
-import {
-  choosePeople,
-  countAsSent,
-  createPeopleChooser,
-  describeEveryWay,
-} from './choose-people.ts';
+import { choosePeople, countAsSent, createPeopleChooser } from './choose-people.ts';
 import { hashDetail } from './match-keys.ts';
-import { findOptedOutLeads } from './opted-out-leads.ts';
 
 type Texts = Partial<Record<LeadField, string>>;
 type Facts = Partial<Omit<AudienceLead, 'lead' | 'phone'>>;
@@ -376,7 +370,6 @@ describe('do not contact', () => {
     for (const platform of adPlatforms) {
       expect(groups(leads, { platform })).toEqual([['US', 'do_not_contact', 3]]);
     }
-    expect(findOptedOutLeads(leads)).toEqual(leads);
   });
 
   test('holds for a lead with the name and company of somebody on it and no email', () => {
@@ -403,7 +396,7 @@ describe('do not contact', () => {
       expect(sent(leads, { platform })).toEqual([email(grace.work_email)]);
       expect(groups(leads, { platform })).toEqual([['US', 'do_not_contact', 3]]);
     }
-    expect(findOptedOutLeads(leads)).toEqual(leads.slice(0, 3));
+    expect(sent(leads)).toEqual(sent(leads.slice(3)));
   });
 
   test('keeps the name of a namesake with another email from LinkedIn', () => {
@@ -412,17 +405,7 @@ describe('do not contact', () => {
       lead({ ...ada, ...us, work_email: 'ada.two@engines.example' }),
     ];
     expect(sent(leads, { platform: 'linkedin' })).toEqual([email('ada.two@engines.example')]);
-    expect(findOptedOutLeads(leads)).toEqual([leads[0]]);
-  });
-
-  test('gives every detail of a person to take out, also found ones', () => {
-    const facts = { isOptedOut: true, origins: { work_email: 'finder', phone: 'dialer' } };
-    const details = describeEveryWay(lead({ ...ada, ...saudi, phone: berlin }, facts), 'meta');
-    expect(details).toMatchObject({
-      ...email(ada.work_email),
-      phoneHash: hashDetail('4930901820'),
-    });
-    expect(describeEveryWay(lead({ name: 'Ada' }), 'google_ads')).toBeUndefined();
+    expect(groups(leads, { platform: 'linkedin' })).toEqual([['US', 'do_not_contact', 1]]);
   });
 });
 

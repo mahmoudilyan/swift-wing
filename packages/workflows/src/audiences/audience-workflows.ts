@@ -5,7 +5,6 @@ import {
   proxyActivities,
   setHandler,
   sleep,
-  uuid4,
 } from '@temporalio/workflow';
 import type { SyncFailure } from '@swift-wing/database';
 import type { AudienceActivities, Plan, Reference } from './audience-activity-types.ts';
@@ -114,12 +113,15 @@ async function runSync(reference: Reference): Promise<'ended' | 'stopped'> {
   return 'ended';
 }
 
-async function removeOptOuts(targetId: string, inbox: Inbox) {
-  const planId = uuid4();
-  const { listReadAt } = await plans.planOptOutRemovals({ targetId, planId });
+async function takePeopleOut(targetId: string, inbox: Inbox) {
+  const planned = await plans.planRemovals({ targetId });
+  if (planned.status === 'stopped') {
+    return;
+  }
+  const { planId } = planned;
   for (;;) {
     const result = await repeatRequest((retried) =>
-      requests.sendOptOutBatch({ targetId, planId, ...retried }),
+      requests.sendRemovalBatch({ targetId, planId, ...retried }),
     );
     if (result.status === 'failed') {
       await condition(() => inbox.isUrgent, '1 hour');
@@ -129,7 +131,7 @@ async function removeOptOuts(targetId: string, inbox: Inbox) {
       return;
     }
     if (result.status !== 'sent') {
-      await records.finishOptOuts({ targetId, listReadAt });
+      await records.finishRemovals({ targetId, planId });
       return;
     }
   }
@@ -143,8 +145,8 @@ async function syncUntilIdle(targetId: string, inbox: Inbox) {
     if (start.status === 'idle') {
       return;
     }
-    if (start.status === 'opt_outs') {
-      await removeOptOuts(targetId, inbox);
+    if (start.status === 'removals') {
+      await takePeopleOut(targetId, inbox);
       return;
     }
     const outcome = await runSync({ targetId, syncId: start.syncId });

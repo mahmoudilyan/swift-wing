@@ -159,5 +159,7 @@ test('nothing goes out for a stopped account, a deleted audience or sample data'
 test('a missing tick or country does not stop a sync, because people may have to leave', async () => {
   const { targetId, workspaceId } = await open('google_ads');
   await database.delete(companyCountries).where(eq(companyCountries.workspaceId, workspaceId));
-  expect(await beginSync(database, { targetId, platformsSetUp })).toMatchObject({ status: 'sync' });
+  expect(await beginSync(database, { targetId, platformsSetUp, at: new Date() })).toMatchObject({
+    status: 'sync',
+  });
 });

@@ -73,7 +73,6 @@ export {
   countDoNotContact,
   isDoNotContact,
   isRunLeadDoNotContact,
-  listDoNotContactEmails,
 } from './queries/do-not-contact.ts';
 export { cancelListBuild, findListBuild } from './queries/build-status.ts';
 export { recordEvents } from './queries/events.ts';

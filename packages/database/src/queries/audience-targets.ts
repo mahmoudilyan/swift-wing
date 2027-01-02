@@ -42,6 +42,7 @@ const startedOver = {
   waitingSince: null,
   listReadAt: null,
   lastSyncedAt: null,
+  removalPlanId: null,
 };
 
 async function startOver(
