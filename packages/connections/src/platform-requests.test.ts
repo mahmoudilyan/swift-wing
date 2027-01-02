@@ -187,8 +187,8 @@ describe('Meta', () => {
 });
 
 describe('Google Ads', () => {
-  test('gets consent and terms with additions only, and hashes alone', async () => {
-    const { access, details, platform, target } = await setUp('google_ads', 'Consent');
+  test('claims no agreement, and gets the terms with additions only and hashes alone', async () => {
+    const { access, details, platform, target } = await setUp('google_ads', 'Terms');
     const destinations = [
       {
         operatingAccount: { accountType: 'GOOGLE_ADS', accountId: access.accountId },
@@ -210,11 +210,46 @@ describe('Google Ads', () => {
       destinations,
       audienceMembers,
       encoding: 'HEX',
-      consent: { adUserData: 'CONSENT_GRANTED', adPersonalization: 'CONSENT_GRANTED' },
       termsOfService: { customerMatchTermsOfServiceStatus: 'ACCEPTED' },
     });
     await platform.removePeople({ ...target, people: [details] });
     expect(readLastBody()).toEqual({ destinations, audienceMembers, encoding: 'HEX' });
+  });
+
+  test('has a fake that takes only a yes, and only for a person', async () => {
+    const { access, details, target } = await setUp('google_ads', 'Strict');
+    const url = `${session.fake.environment.GOOGLE_DATA_MANAGER_URL}/v1/audienceMembers:ingest`;
+    const granted = { adUserData: 'CONSENT_GRANTED', adPersonalization: 'CONSENT_GRANTED' };
+    const person = { userData: { userIdentifiers: [{ emailAddress: details.emailHash }] } };
+    const ingest = async (member: object, extra: object = {}) => {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${access.accessToken}` },
+        body: JSON.stringify({
+          destinations: [
+            {
+              operatingAccount: { accountType: 'GOOGLE_ADS', accountId: access.accountId },
+              productDestinationId: target.audienceId,
+            },
+          ],
+          audienceMembers: [member],
+          encoding: 'HEX',
+          termsOfService: { customerMatchTermsOfServiceStatus: 'ACCEPTED' },
+          ...extra,
+        }),
+      });
+      return response.status;
+    };
+    await expect(ingest(person)).resolves.toBe(200);
+    await expect(ingest({ ...person, consent: granted })).resolves.toBe(200);
+    for (const consent of [
+      { ...granted, adUserData: 'CONSENT_DENIED' },
+      { ...granted, adPersonalization: 'CONSENT_DENIED' },
+      { adUserData: 'CONSENT_GRANTED' },
+    ]) {
+      await expect(ingest({ ...person, consent })).resolves.toBe(400);
+    }
+    await expect(ingest(person, { consent: granted })).resolves.toBe(400);
   });
 
   test('never receives found details by default', () => {

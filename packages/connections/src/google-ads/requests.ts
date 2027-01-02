@@ -234,15 +234,9 @@ export function createGoogleAdsRequests({
         .filter((person) => !isSendable(person))
         .map(({ memberId }) => memberId);
       if (sendable.length === 0) return { refusedMemberIds, requestId: undefined };
-      const promises =
+      const terms =
         action === 'add'
-          ? {
-              consent: {
-                adUserData: 'CONSENT_GRANTED',
-                adPersonalization: 'CONSENT_GRANTED',
-              },
-              termsOfService: { customerMatchTermsOfServiceStatus: 'ACCEPTED' },
-            }
+          ? { termsOfService: { customerMatchTermsOfServiceStatus: 'ACCEPTED' } }
           : {};
       const { data } = await send({
         operation: `${action}People`,
@@ -253,7 +247,7 @@ export function createGoogleAdsRequests({
           destinations: [toDestination(access, audienceId)],
           audienceMembers: sendable.map(toMember),
           encoding: 'HEX',
-          ...promises,
+          ...terms,
         },
         schema: sentSchema,
       });
