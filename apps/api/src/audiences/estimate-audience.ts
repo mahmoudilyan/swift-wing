@@ -116,7 +116,7 @@ export async function estimateAudience(options: Options, request: Request): Prom
     readRates(database, workspaceId),
   ]);
   const companyCountries = storedCountries ?? request.companyCountries ?? [];
-  const { counts, choose } = createPeopleChooser(leads);
+  const { counts, choose } = createPeopleChooser(leads, (text) => text);
   const { reachable, ...shownCounts } = counts;
   const platforms = request.platforms.map((platform) => {
     const { people, leftOut } = choose({

@@ -232,14 +232,17 @@ function choose(
   return { people: [...chosen.values()], unconfirmed, leadCount, leftOut: groups.list() };
 }
 
-export function createPeopleChooser(leads: readonly AudienceLead[]) {
+export function createPeopleChooser(
+  leads: readonly AudienceLead[],
+  hash: HashText = rememberHashes(),
+) {
   const known = leads.map(readKnownLead);
   const { blocked, optedOut, reachable } = splitOptedOut(known);
   const prepared = {
     optedOut,
     people: groupPeople(reachable),
     blocked,
-    hash: rememberHashes(),
+    hash,
     leadCount: leads.length,
   };
   const count = (detail: 'email' | 'nameAndCompany' | 'phone') =>
