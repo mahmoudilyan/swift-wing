@@ -1,5 +1,5 @@
 import type { LeadField } from '@swift-wing/shared';
-import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
   deleteColumn,
@@ -239,6 +239,10 @@ test('a column with 50,000 dates is deleted within 10 seconds', async () => {
       ]),
     ),
   });
+  await database
+    .update(sheetRows)
+    .set({ updatedAt: new Date() })
+    .where(and(eq(sheetRows.sheetId, sheetId), eq(sheetRows.position, 1)));
   const started = Date.now();
 
   expect(await removeColumn({ workspaceId, sheetId, rowIds: [] })).toMatchObject({
@@ -253,15 +257,20 @@ test('a column with 50,000 dates is deleted within 10 seconds', async () => {
 test('a workflow does not bring a deleted date back into its list', async () => {
   const source = await openList([{ ...ada, ...agreed('2026-04-03') }]);
   const { workspaceId } = source;
-  const copyTo = async (target: List) => {
+  const copyTo = async (target: List, from = source) => {
     await database.transaction((transaction) =>
       addLeadToList(transaction, {
-        ...{ workspaceId, sheetId: source.sheetId, targetSheetId: target.sheetId },
-        rowId: takeFirst(source.rowIds),
+        ...{ workspaceId, sheetId: from.sheetId, targetSheetId: target.sheetId },
+        rowId: takeFirst(from.rowIds),
       }),
     );
     return listRowsByField(database, target.sheetId);
   };
+  const readLiveMark = async ({ sheetId }: List) =>
+    database
+      .select({ on: sheetRows.deletedAgreementOn })
+      .from(sheetRows)
+      .where(and(eq(sheetRows.sheetId, sheetId), isNull(sheetRows.deletedAt)));
   const openTarget = async (day: string) => {
     const people = [{ ...ada, ...agreed(day) }];
     const target = await createLeadList(database, { workspaceId, fields, leads: people });
@@ -270,10 +279,25 @@ test('a workflow does not bring a deleted date back into its list', async () => 
     return target;
   };
 
-  expect(await copyTo(await openTarget('2026-04-03'))).toEqual([ada]);
-  expect(await copyTo(await openTarget('2026-03-01'))).toEqual([
-    { ...ada, ...agreed('2026-04-03') },
-  ]);
+  const same = await openTarget('2026-04-03');
+  expect(await copyTo(same)).toEqual([ada]);
+  expect(await readLiveMark(same)).toEqual([{ on: '2026-04-03' }]);
+  await database
+    .update(sheetRows)
+    .set({ values: {}, deletedAgreementOn: null })
+    .where(and(eq(sheetRows.sheetId, same.sheetId), isNotNull(sheetRows.deletedAt)));
+  expect(await importDates(same, [['Ada', 'Acme', '2026-04-03', how]])).toMatchObject({
+    updatedCount: 0,
+  });
+
+  const older = await openTarget('2026-03-01');
+  expect(await copyTo(older)).toEqual([{ ...ada, ...agreed('2026-04-03') }]);
+  expect(await readLiveMark(older)).toEqual([{ on: '2026-03-01' }]);
+
+  const plain = await createLeadList(database, { workspaceId, fields, leads: [ada] });
+  const undated = await openTarget('2026-05-06');
+  expect(await copyTo(undated, plain)).toEqual([ada]);
+  expect(await readLiveMark(undated)).toEqual([{ on: '2026-05-06' }]);
 });
 
 test('a deleted date leaves the index, and the audience reads the list again', async () => {

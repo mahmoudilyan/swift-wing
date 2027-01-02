@@ -110,27 +110,29 @@ async function keepDeleted(
   targetSheetId: string,
   mapped: Awaited<ReturnType<typeof mapValues>>,
 ) {
-  if (!mapped.some(({ column }) => column.field === 'agreed_to_ads_on')) {
-    return mapped;
-  }
   const columns = await listColumns(transaction, targetSheetId);
   const values = Object.fromEntries(mapped.map(({ column, value }) => [column.key, value]));
   const lead = readLeadValues(values, readFieldKeys(columns));
   const findDeletedDay = await readDeletedDays(transaction, targetSheetId, columns);
   const deletedOn = findDeletedDay(leadKeys(lead));
-  return deletedOn !== null && deletedOn >= (lead.agreed_to_ads_on ?? '')
-    ? mapped.filter(({ column: { field } }) => !isAgreement(field))
-    : mapped;
+  const hasDate = mapped.some(({ column }) => column.field === 'agreed_to_ads_on');
+  const isOver = hasDate && deletedOn !== null && deletedOn >= (lead.agreed_to_ads_on ?? '');
+  return {
+    deletedOn,
+    mapped: isOver ? mapped.filter(({ column: { field } }) => !isAgreement(field)) : mapped,
+  };
 }
 
 async function insertCopy(
   transaction: Transaction,
   targetSheetId: string,
   {
+    deletedOn,
     leadId,
     phoneTypedAt,
     mapped,
   }: {
+    deletedOn: string | null;
     leadId: string;
     phoneTypedAt: Date | null;
     mapped: Awaited<ReturnType<typeof mapValues>>;
@@ -146,6 +148,7 @@ async function insertCopy(
       sheetId: targetSheetId,
       leadId,
       phoneTypedAt,
+      deletedAgreementOn: deletedOn,
       position: (last?.position ?? 0) + 1,
       values: Object.fromEntries(mapped.map(({ column, value }) => [String(column.key), value])),
       origins: Object.fromEntries(
@@ -202,9 +205,9 @@ export async function addLeadToList(
     return 'list_full';
   }
   const filled = await mapValues(transaction, move, source);
-  const mapped = await keepDeleted(transaction, targetSheetId, filled);
+  const kept = await keepDeleted(transaction, targetSheetId, filled);
   const { leadId, phoneTypedAt } = source;
-  const rowId = await insertCopy(transaction, targetSheetId, { leadId, phoneTypedAt, mapped });
+  const rowId = await insertCopy(transaction, targetSheetId, { leadId, phoneTypedAt, ...kept });
   await recordEvents(transaction, [
     {
       kind: 'lead_joined_list',
