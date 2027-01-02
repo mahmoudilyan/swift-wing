@@ -1,7 +1,7 @@
 import { platformLabels } from '@swift-wing/shared';
 import type { AdPlatform, SignInAccounts } from '@swift-wing/shared';
 import { Button, Dialog, Icon, OptionList, SearchField, Skeleton } from '@swift-wing/ui';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Form, useNavigation, useSubmit } from 'react-router';
 import { DialogError } from '../settings/dialog-error.tsx';
@@ -13,7 +13,7 @@ import {
   describeNoAccounts,
   describePowers,
   describeReplacing,
-  findFirstUsable,
+  findFirstChoice,
   termsAddress,
 } from './describe-choice.ts';
 
@@ -46,15 +46,20 @@ type AccountListProps = {
   label: string;
   offer: SignInAccounts;
   onChoose: (id: string) => void;
+  warningId: string | undefined;
 };
 
-function AccountList({ chosen, label, offer, onChoose }: AccountListProps) {
+function AccountList({ chosen, label, offer, onChoose, warningId }: AccountListProps) {
   const [search, setSearch] = useState('');
+  const list = useRef<HTMLDivElement>(null);
   const wanted = search.trim().toLocaleLowerCase();
   const isLong = offer.accounts.length > mostWithoutSearch;
   const shown = offer.accounts.filter(({ id, name }) =>
     `${name} ${id}`.toLocaleLowerCase().includes(wanted),
   );
+  useEffect(() => {
+    list.current?.querySelector(':checked')?.scrollIntoView({ block: 'nearest' });
+  }, [warningId]);
   return (
     <>
       {isLong && (
@@ -65,7 +70,7 @@ function AccountList({ chosen, label, offer, onChoose }: AccountListProps) {
           onChange={setSearch}
         />
       )}
-      <div className={classes['accounts']} data-long={isLong ? true : undefined}>
+      <div ref={list} className={classes['accounts']} data-long={isLong ? true : undefined}>
         <OptionList
           label={label}
           name="accountId"
@@ -152,11 +157,13 @@ type AccountChooserProps = {
 export function AccountChooser({ error, offer, returnTo }: AccountChooserProps) {
   const { accounts, personName, platform } = offer;
   const formId = useId();
-  const [chosen, setChosen] = useState(findFirstUsable(accounts));
+  const newsId = useId();
+  const [chosen, setChosen] = useState(findFirstChoice(offer));
   const isConnecting = useNavigation().formData?.get('intent') === 'connect';
   const title = `Choose a ${platformLabels[platform]} ad account`;
   const lost = describeLostAccount(offer);
   const replacing = describeReplacing(offer, chosen);
+  const warningId = replacing === undefined ? undefined : newsId;
   const isEmpty = accounts.length === 0;
   return (
     <ChooserFrame
@@ -169,7 +176,13 @@ export function AccountChooser({ error, offer, returnTo }: AccountChooserProps) 
             Use another person
           </ConnectButton>
         ) : (
-          <Button type="submit" form={formId} variant="primary" isBusy={isConnecting}>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            isBusy={isConnecting}
+            aria-describedby={warningId}
+          >
             {isConnecting ? 'Connecting' : 'Connect account'}
           </Button>
         )
@@ -180,18 +193,26 @@ export function AccountChooser({ error, offer, returnTo }: AccountChooserProps) 
       ) : (
         <>
           {lost !== undefined && <p className={classes['words']}>{lost}</p>}
-          <Form
-            id={formId}
-            method="post"
-            replace
-            preventScrollReset
-            className={classes['form']}
-            aria-busy={isConnecting}
-          >
-            <input type="hidden" name="intent" value="connect" />
-            <AccountList label={title} offer={offer} chosen={chosen} onChoose={setChosen} />
-          </Form>
-          <div role="status" className={classes['news']}>
+          <div role="group" aria-label="Ad accounts" aria-describedby={warningId}>
+            <Form
+              id={formId}
+              method="post"
+              replace
+              preventScrollReset
+              className={classes['form']}
+              aria-busy={isConnecting}
+            >
+              <input type="hidden" name="intent" value="connect" />
+              <AccountList
+                label={title}
+                offer={offer}
+                chosen={chosen}
+                onChoose={setChosen}
+                warningId={warningId}
+              />
+            </Form>
+          </div>
+          <div id={newsId} role="status" className={classes['news']}>
             {replacing}
           </div>
           <Powers platform={platform} />

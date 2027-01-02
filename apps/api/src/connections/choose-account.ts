@@ -2,7 +2,7 @@ import { PlatformError, revokeSignIn } from '@swift-wing/connections';
 import type { AdAccount, Tokens } from '@swift-wing/connections';
 import {
   countAudiencesOn,
-  countLeavingOn,
+  countStaying,
   endSignIn,
   findLastDisconnect,
   findLiveConnection,
@@ -77,13 +77,17 @@ async function findReplaced(
   const owner = { workspaceId, platform };
   const live = await findLiveConnection(database, owner);
   const earlier = live ?? (await findLastDisconnect(database, owner));
-  const audienceCount = await countAudiencesOn(database, owner);
-  if (earlier === undefined || (live === undefined && audienceCount === 0)) {
+  if (earlier === undefined) {
     return null;
   }
-  const { externalAccountId, externalAccountName } = earlier;
-  const leavingCount = await countLeavingOn(database, { ...owner, externalAccountId });
-  return { id: externalAccountId, name: externalAccountName, audienceCount, leavingCount };
+  const { externalAccountId: id, externalAccountName: name } = earlier;
+  const [audienceCount, { stayingCount, leavingCount }] = await Promise.all([
+    countAudiencesOn(database, owner),
+    countStaying(database, { ...owner, externalAccountId: id }),
+  ]);
+  return live === undefined && audienceCount + stayingCount === 0
+    ? null
+    : { id, name, audienceCount, stayingCount, leavingCount };
 }
 
 export async function listSignInAccounts(

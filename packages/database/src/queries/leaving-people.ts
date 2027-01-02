@@ -1,8 +1,8 @@
 import type { Platform } from '@swift-wing/shared';
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNotNull } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
-import { audienceMembers, audiences, audienceTargets } from '../schema/index.ts';
+import { audienceMembers, audienceTargets } from '../schema/index.ts';
 
 type Reader = Pick<Database, 'select'>;
 
@@ -11,28 +11,30 @@ export function countLeaving(database: Reader, condition: SQL | undefined) {
     .select({ targetId: audienceMembers.targetId, count: count() })
     .from(audienceMembers)
     .innerJoin(audienceTargets, eq(audienceTargets.id, audienceMembers.targetId))
-    .innerJoin(audiences, eq(audiences.id, audienceTargets.audienceId))
     .where(and(condition, eq(audienceMembers.state, 'pending_remove')))
     .groupBy(audienceMembers.targetId);
 }
 
-export async function countLeavingOn(
+export async function countStaying(
   database: Reader,
   {
     workspaceId,
     platform,
     externalAccountId,
   }: { workspaceId: string; platform: Platform; externalAccountId: string },
-): Promise<number> {
-  const leaving = await countLeaving(
-    database,
-    and(
-      eq(audienceTargets.workspaceId, workspaceId),
-      eq(audienceTargets.platform, platform),
-      eq(audienceTargets.externalAccountId, externalAccountId),
-      isNull(audienceTargets.removedAt),
-      isNull(audiences.deletedAt),
-    ),
+): Promise<{ stayingCount: number; leavingCount: number }> {
+  const isThere = and(
+    eq(audienceTargets.workspaceId, workspaceId),
+    eq(audienceTargets.platform, platform),
+    eq(audienceTargets.externalAccountId, externalAccountId),
+    isNotNull(audienceTargets.externalAudienceId),
   );
-  return leaving.reduce((total, target) => total + target.count, 0);
+  const [[staying], leaving] = await Promise.all([
+    database.select({ count: count() }).from(audienceTargets).where(isThere),
+    countLeaving(database, isThere),
+  ]);
+  return {
+    stayingCount: staying?.count ?? 0,
+    leavingCount: leaving.reduce((total, target) => total + target.count, 0),
+  };
 }

@@ -40,8 +40,10 @@ export function describeAccounts(accounts: readonly AdAccount[]): OptionListOpti
   });
 }
 
-export function findFirstUsable(accounts: readonly AdAccount[]) {
-  return accounts.find(({ unusable }) => unusable === null)?.id ?? null;
+export function findFirstChoice({ accounts, replacesAccount }: SignInAccounts) {
+  const usable = accounts.filter(({ unusable }) => unusable === null);
+  const earlier = usable.find(({ id }) => id === replacesAccount?.id);
+  return (earlier ?? usable[0])?.id ?? null;
 }
 
 export function describePowers(platform: AdPlatform) {
@@ -66,6 +68,33 @@ export function describeLostAccount({ accounts, replacesAccount }: SignInAccount
     : undefined;
 }
 
+function describeStaying(
+  platform: AdPlatform,
+  {
+    audienceCount,
+    leavingCount,
+    name,
+    stayingCount,
+  }: NonNullable<SignInAccounts['replacesAccount']>,
+) {
+  if (stayingCount === 0) {
+    return [];
+  }
+  const [ones, stay, them] = stayingCount === 1 ? ['one', 'stays', 'it'] : ['ones', 'stay', 'them'];
+  const old =
+    stayingCount === audienceCount ? `The old ${ones}` : formatCount(stayingCount, 'audience');
+  const people = leavingCount === 1 ? 'person' : 'people';
+  return [
+    `${old} ${stay} in ${name}, and Swiftwing can't take anybody out of ${them} any more.`,
+    `Delete ${them} in ${adsManagers[platform]}.`,
+    ...(leavingCount === 0
+      ? []
+      : [
+          `${formatNumber(leavingCount)} ${people} in ${them} may no longer be there, so do this soon.`,
+        ]),
+  ];
+}
+
 export function describeReplacing(
   { platform, replacesAccount }: SignInAccounts,
   chosen: string | null,
@@ -73,22 +102,14 @@ export function describeReplacing(
   if (chosen === null || replacesAccount === null || replacesAccount.id === chosen) {
     return undefined;
   }
-  const { audienceCount, leavingCount, name } = replacesAccount;
-  if (audienceCount === 0) {
-    return undefined;
-  }
-  const [old, them] = audienceCount === 1 ? ['one stays', 'it'] : ['ones stay', 'them'];
-  const people = leavingCount === 1 ? 'person' : 'people';
-  return [
-    `${formatCount(audienceCount, 'audience')} will be made again in this account.`,
-    `The old ${old} in ${name}, and Swiftwing can't take anybody out of ${them} any more.`,
-    `Delete ${them} in ${adsManagers[platform]}.`,
-    ...(leavingCount === 0
+  const { audienceCount } = replacesAccount;
+  const words = [
+    ...(audienceCount === 0
       ? []
-      : [
-          `${formatNumber(leavingCount)} ${people} in ${them} may no longer be there, so do this soon.`,
-        ]),
-  ].join(' ');
+      : [`${formatCount(audienceCount, 'audience')} will be made again in this account.`]),
+    ...describeStaying(platform, replacesAccount),
+  ];
+  return words.length === 0 ? undefined : words.join(' ');
 }
 
 export function describeNoAccounts(platform: AdPlatform) {

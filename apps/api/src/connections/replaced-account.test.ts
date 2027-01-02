@@ -12,19 +12,14 @@ const { approveSignIn, openWorkspace, query } = await openAdsApi();
 const old = { id: '508211946', name: 'Kestrel Robotics EMEA' };
 const otherId = '508377102';
 
-async function makeAudience({ send }: AdsWorkspace, listId: string, people: readonly string[]) {
+async function makeAudience({ send }: AdsWorkspace, listId: string) {
   const requestId = randomUUID();
   const { status } = await send('POST', '/audiences', {
     ...{ requestId, listId, name: `Buyers ${requestId}`, platforms: ['linkedin'] },
     match: { name: false, email: true, phone: false },
   });
   expect(status).toBe(201);
-  await query(
-    `insert into audience_members (target_id, member_key, identifiers, state, sent_details, seen_in)
-     select t.id, key, array[key], 'pending_remove', key, t.id from audience_targets t
-     join audiences a on a.id = t.audience_id, unnest($2::text[]) as key where a.request_id = $1`,
-    [requestId, people],
-  );
+  return requestId;
 }
 
 async function openAudiences(audiences: readonly (readonly string[])[]) {
@@ -32,9 +27,16 @@ async function openAudiences(audiences: readonly (readonly string[])[]) {
   await workspace.connect('linkedin');
   const listId = await workspace.createList([{ work_email: 'ada@kestrel.example' }]);
   for (const people of audiences) {
-    await makeAudience(workspace, listId, people);
+    const requestId = await makeAudience(workspace, listId);
+    await query(
+      `with made as (update audience_targets t set external_audience_id = a.request_id::text
+         from audiences a where a.id = t.audience_id and a.request_id = $1 returning t.id)
+       insert into audience_members (target_id, member_key, identifiers, state, sent_details, seen_in)
+       select id, key, array[key], 'pending_remove', key, id from made, unnest($2::text[]) as key`,
+      [requestId, people],
+    );
   }
-  return workspace;
+  return { ...workspace, listId };
 }
 
 async function disconnect({ workspaceId }: AdsWorkspace) {
@@ -56,8 +58,8 @@ async function offerAccounts({ send }: AdsWorkspace) {
 }
 
 test.each([
-  ['the same account keeps them', old.id, 3],
-  ['another account forgets them', otherId, 0],
+  ['the same account keeps them', old.id, { stayingCount: 2, leavingCount: 3 }],
+  ['another account forgets them', otherId, { stayingCount: 0, leavingCount: 0 }],
 ])(
   'the choice says how many people still have to leave the old account: %s',
   async (_, id, kept) => {
@@ -66,14 +68,44 @@ test.each([
     await disconnect(workspace);
 
     const { replacesAccount, signInId } = await offerAccounts(workspace);
-    expect(replacesAccount).toEqual({ ...old, audienceCount: 2, leavingCount: 3 });
+    expect(replacesAccount).toEqual({
+      ...old,
+      ...{ audienceCount: 2, stayingCount: 2, leavingCount: 3 },
+    });
 
     const path = `/connections/sign-ins/${signInId}/account`;
     expect((await workspace.send('POST', path, { accountId: id })).status).toBe(201);
     await disconnect(workspace);
     expect((await offerAccounts(workspace)).replacesAccount).toMatchObject({
       id,
-      leavingCount: kept,
+      audienceCount: 2,
+      ...kept,
     });
   },
 );
+
+test('an audience that was never made is made again, but does not stay in the old account', async () => {
+  const workspace = await openAudiences([['one']]);
+  await makeAudience(workspace, workspace.listId);
+  await disconnect(workspace);
+
+  expect((await offerAccounts(workspace)).replacesAccount).toEqual({
+    ...old,
+    ...{ audienceCount: 2, stayingCount: 1, leavingCount: 1 },
+  });
+});
+
+test('audiences that were removed but that the platform kept are named too', async () => {
+  const workspace = await openAudiences([['one', 'two']]);
+  await query(
+    `update audience_targets set removed_at = now(), remove_failure = 'in_use'
+     where workspace_id = $1`,
+    [workspace.workspaceId],
+  );
+  await disconnect(workspace);
+
+  expect((await offerAccounts(workspace)).replacesAccount).toEqual({
+    ...old,
+    ...{ audienceCount: 0, stayingCount: 1, leavingCount: 2 },
+  });
+});

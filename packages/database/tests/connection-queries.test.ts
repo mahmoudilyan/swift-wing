@@ -6,7 +6,7 @@ import {
   claimSignIn,
   claimTokenRefresh,
   countAudiencesOn,
-  countLeavingOn,
+  countStaying,
   countWorkflowsUsing,
   createSignIn,
   endSignIn,
@@ -337,9 +337,9 @@ test('counts audiences that still use a platform', async () => {
   expect(await countAudiencesOn(database, { workspaceId, platform: 'linkedin' })).toBe(0);
 });
 
-test('counts who still has to leave the audiences in one ad account', async () => {
+test('counts the audiences that stay in one ad account, and who still has to leave them', async () => {
   const workspaceId = await createWorkspace();
-  const old = { workspaceId, platform: 'linkedin', externalAccountId: '5001' } as const;
+  const old = { workspaceId, platform: 'linkedin' as const, externalAccountId: '5001' };
   const addAudience = async (
     people: Partial<Record<string, typeof audienceMembers.$inferInsert.state>>,
     {
@@ -362,27 +362,35 @@ test('counts who still has to leave the audiences in one ad account', async () =
     );
   };
   const leaves = { ada: 'pending_remove' } as const;
-  expect(await countLeavingOn(database, old)).toBe(0);
+  const count = (change: Partial<typeof old> | { platform: 'meta' } = {}) =>
+    countStaying(database, { ...old, ...change });
+  expect(await count()).toEqual({ stayingCount: 0, leavingCount: 0 });
 
   await addAudience({ ...leaves, ben: 'pending_remove', cleo: 'sent', dan: 'pending_replace' });
   await addAudience({ ...leaves, eve: 'pending_add', finn: 'refused' });
+  await addAudience({ gus: 'sent' });
+  await addAudience({ gus: 'sent' }, { externalAudienceId: null, makeStartedAt: at });
+  await addAudience({ gus: 'sent' }, { externalAudienceId: null, removedAt: at, goneAt: at });
   await addAudience(leaves, { platform: 'meta' });
   await addAudience(leaves, { externalAccountId: '5002' });
-  await addAudience(leaves, { removedAt: at, removeFailure: 'in_use' });
   await addAudience(leaves, { owner: await createWorkspace() });
+  expect(await count()).toEqual({ stayingCount: 3, leavingCount: 3 });
 
-  expect(await countLeavingOn(database, old)).toBe(3);
-  expect(await countLeavingOn(database, { ...old, platform: 'meta' })).toBe(1);
-  expect(await countLeavingOn(database, { ...old, externalAccountId: '5002' })).toBe(1);
+  await addAudience(leaves, { removedAt: at, removeFailure: 'in_use' });
+  await addAudience({ gus: 'sent' }, { removedAt: at });
+  expect(await count()).toEqual({ stayingCount: 5, leavingCount: 4 });
+  expect(await count({ platform: 'meta' })).toEqual({ stayingCount: 1, leavingCount: 1 });
+  const elsewhere = { externalAccountId: '5002' };
+  expect(await count(elsewhere)).toEqual({ stayingCount: 1, leavingCount: 1 });
 
   await connect(workspaceId);
-  expect(await countLeavingOn(database, { ...old, externalAccountId: '5002' })).toBe(0);
-  expect(await countLeavingOn(database, old)).toBe(3);
+  expect(await count(elsewhere)).toEqual({ stayingCount: 0, leavingCount: 0 });
+  expect(await count()).toEqual({ stayingCount: 5, leavingCount: 4 });
 
   const account = { id: '7007', name: 'Second', currency: undefined, loginAccountId: undefined };
   await connect(workspaceId, { account });
-  expect(await countLeavingOn(database, old)).toBe(0);
-  expect(await countLeavingOn(database, { ...old, externalAccountId: '7007' })).toBe(0);
+  expect(await count()).toEqual({ stayingCount: 2, leavingCount: 1 });
+  expect(await count({ externalAccountId: '7007' })).toEqual({ stayingCount: 0, leavingCount: 0 });
 });
 
 test('closes and wipes an account of its own workspace only', async () => {

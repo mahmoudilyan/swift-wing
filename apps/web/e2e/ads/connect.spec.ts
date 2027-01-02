@@ -9,6 +9,7 @@ import { expect, phone, test, wide } from './open-ads.ts';
 
 const accounts = '/settings/integrations';
 const wholePage = 4200;
+const smallPhone = { width: 320, height: 640 };
 
 function findPlatform(page: Page, button: string) {
   return page.getByRole('main').getByRole('button', { name: button });
@@ -34,6 +35,21 @@ async function pressAndWaitForWindow(button: Locator) {
   if (!popup.isClosed()) {
     await popup.waitForEvent('close');
   }
+}
+
+function findSidewaysScroll(dialog: Locator) {
+  return dialog.evaluate((element) =>
+    Math.max(
+      ...Array.from(element.querySelectorAll('*'))
+        .filter((part) => getComputedStyle(part).overflowY === 'auto')
+        .map((part) => part.scrollWidth - part.clientWidth),
+    ),
+  );
+}
+
+async function findGap(upper: Locator, lower: Locator) {
+  const [first, second] = await Promise.all([upper.boundingBox(), lower.boundingBox()]);
+  return first === null || second === null ? NaN : second.y - first.y - first.height;
 }
 
 test('an ad platform is connected in its own window, then its account is chosen', async ({
@@ -240,7 +256,7 @@ test('another ad account warns that nobody can be taken out of the old audiences
 
   await page.keyboard.press('ArrowDown');
   await expect(dialog.getByRole('radio', { name: /North America/ })).toBeChecked();
-  for (const size of [wide, phone, { width: 320, height: 640 }]) {
+  for (const size of [wide, phone, smallPhone]) {
     await page.setViewportSize(size);
     await expect(news).toHaveText(
       "3 audiences will be made again in this account. The old ones stay in Kestrel Robotics EMEA, and Swiftwing can't take anybody out of them any more. Delete them in LinkedIn Campaign Manager. 3 people in them may no longer be there, so do this soon.",
@@ -256,6 +272,62 @@ test('another ad account warns that nobody can be taken out of the old audiences
   await page.setViewportSize(wide);
   await page.goto(accounts);
   await expect(page.getByText('Kestrel Robotics North America. 3 audiences')).toBeVisible();
+});
+
+test('the warning and the chosen account stay in sight in a long list', async ({
+  page,
+  openScenario,
+}) => {
+  test.slow();
+  await page.setViewportSize(wide);
+  await openScenario({
+    hasAudiences: true,
+    changes: ['linkedin_disconnected', 'linkedin_people_to_take_out'],
+  });
+  const longName = 'KestrelRoboticsEuropeMiddleEastAndAfricaRetargetingAccountNumberSeventeen_2026';
+  await setSignIn({
+    platform: 'linkedin',
+    linkedinAccounts: [
+      ...Array.from({ length: 8 }, (_, index) => ({
+        id: `50000000${index}`,
+        name: `Shop ${index}`,
+      })),
+      { id: '508211946', name: longName },
+    ].map((account) => ({ ...account, currency: 'USD', state: 'open' as const })),
+  });
+  await page.goto('/ads');
+  await pressAndWaitForWindow(findPlatform(page, 'Connect LinkedIn').first());
+  const dialog = page.getByRole('dialog', { name: 'Choose a LinkedIn ad account' });
+  const news = dialog.getByRole('status');
+  const old = dialog.getByRole('radio', { name: longName });
+  await expect(old).toBeChecked();
+
+  for (const size of [wide, phone, smallPhone]) {
+    const width = `${size.width} px`;
+    await page.setViewportSize(size);
+    await old.check();
+    await old.focus();
+    await expect(old).toBeInViewport({ ratio: 1 });
+    await expect(news).toBeEmpty();
+    expect(await findSidewaysScroll(dialog), width).toBe(0);
+
+    for (const name of ['Shop 7', 'Shop 6', 'Shop 5']) {
+      await page.keyboard.press('ArrowUp');
+      const chosen = dialog.getByRole('radio', { name });
+      await expect(chosen).toBeChecked();
+      await expect(chosen).toBeInViewport({ ratio: 1 });
+      await expect(news).toBeInViewport({ ratio: 1 });
+      expect(await findGap(chosen, news), `${name}, ${width}`).toBeGreaterThanOrEqual(0);
+    }
+    await dialog.getByRole('radio', { name: 'Shop 0' }).check();
+    await expect(news).toBeInViewport({ ratio: 1 });
+    await expect(
+      dialog.getByRole('button', { name: 'Connect account' }),
+    ).toHaveAccessibleDescription(/^3 audiences will be made again in this account\./);
+    expect(await findSidewaysScroll(dialog), width).toBe(0);
+    await page.setViewportSize({ ...size, height: wholePage });
+    expect(await findWcagViolations(page), width).toEqual([]);
+  }
 });
 
 test('signing in again removes the notice and starts the audiences', async ({

@@ -291,6 +291,7 @@ test('somebody who cannot open the account chooses another one', async () => {
     id: '4417820936',
     name: 'Kestrel Robotics',
     audienceCount: 0,
+    stayingCount: 0,
     leavingCount: 0,
   });
   expect(accounts.at(-1)).toMatchObject({ id: '9000000001', unusable: 'test' });
