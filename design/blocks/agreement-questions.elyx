@@ -197,7 +197,7 @@ export agreementQuestions = frame {
     }
   }
 
-  // Every other column about consent, while a column is used as the date. All are ticked at first, also those with 0 rows and those that are left out of the import. The number is the most it can be: a row without a date, or a day before they agreed, loses nothing.
+  // Every other column whose name is about consent, or that holds a clear no such as Unsubscribed, while a column is used as the date. All are ticked at first, also those with 0 rows and those that are left out of the import. With one column the label is "This column can take a date away. Untick it if it is not about ads." The number is the most it can be: a row without a date, or a day before they agreed, loses nothing.
   readColumns = frame {
     width: 100%,
     layout: {stack: {direction: .column, item-gap: lengths.space.s}},
@@ -210,7 +210,7 @@ export agreementQuestions = frame {
 
     readNote = text : styles.denseNote {
       width: 100%,
-      contents: "A row gets no date when one of them does not clearly say yes, or says that the agreement ended."
+      contents: "An empty cell changes nothing. Any other cell takes the date of its row away, unless it clearly says that the person still agrees."
     }
 
     adsColumn = frame {
@@ -351,7 +351,7 @@ export wayMissing = frame : fields.errorTextField {
   }
 }
 
-// The answer has a word of no. Nothing else in the text is weighed, so the note asks for other words.
+// The answer has a word or a sign of no. Nothing else in the text is weighed, so the note names what was found and asks for other words.
 export wayReadsLikeNo = frame : fields.errorTextField {
   left: 760px,
   top: 420px,
@@ -363,12 +363,12 @@ export wayReadsLikeNo = frame : fields.errorTextField {
 
   fieldBox {
     fieldValue {
-      contents: "Cookie banner with accept and reject"
+      contents: "Pop-up with 10% off"
     }
   }
 
   fieldNote {
-    contents: "This reads like a no, because of a word such as no, not, reject or withdraw. Say it in other words."
+    contents: "This reads like a no, because of \"off\". Say it in other words."
   }
 }
 

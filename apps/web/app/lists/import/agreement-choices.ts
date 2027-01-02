@@ -1,9 +1,4 @@
-import {
-  findAgreementColumns,
-  findAgreementProblems,
-  findRefusalColumns,
-  readDateReadings,
-} from '@swift-wing/shared';
+import { findAgreementColumns, findAgreementProblems, readDateReadings } from '@swift-wing/shared';
 import type {
   AgreementColumns,
   AgreementDateOrder,
@@ -87,15 +82,14 @@ function findNoes({ check }: ImportSource, { answerAt }: AgreementColumns) {
 
 function findRefusals(
   { check: { columns } }: ImportSource,
-  places: AgreementColumns,
+  { answerAt, dateAt }: AgreementColumns,
   ignored: readonly number[],
 ) {
-  const headers = columns.map(({ header }) => header);
-  return findRefusalColumns(headers, places).map((index) => ({
-    index,
-    rowCount: columns.find((column) => column.index === index)?.refusalCount ?? 0,
-    isIgnored: ignored.includes(index),
-  }));
+  return columns.flatMap(({ index, refusalCount }) =>
+    refusalCount === null || index === dateAt || index === answerAt
+      ? []
+      : [{ index, rowCount: refusalCount, isIgnored: ignored.includes(index) }],
+  );
 }
 
 function describeDate(

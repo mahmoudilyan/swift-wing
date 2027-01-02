@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { readAgreementAnswer, saysNo } from './agreement-answer.ts';
+import { findNo, readAgreementAnswer, saysNo } from './agreement-answer.ts';
 
 test.each([
   ...['Tick box in our plugin', 'Notice at checkout', 'Newsletter form', 'Note at the till'],
@@ -39,6 +39,10 @@ const noes = [
   ...['رفضت', 'رفض', 'لا توافق', 'لا أوافق', 'لم توافق', 'لم يوافق', 'غير موافقة', 'غير موافق'],
   ...['مرفوضة', 'مرفوض', 'ملغاة', 'انسحبت', 'سحب الموافقة', 'لا، شكرا', 'العميل لم يوافق'],
   ...['ألغت الاشتراك', 'رافض', 'عدم الموافقة', 'إلغاء الاشتراك', 'معترض', 'ما وافق', 'كلا'],
+  ...['Void', 'Voided', 'Disabled', 'Withheld', 'Paused', 'Lost', 'Missing', 'Invalid', 'Denying'],
+  ...['Pending', 'Unconfirmed', 'optedout', 'OPTEDOUT', 'Excluded', 'Suppressed', 'Blacklisted'],
+  ...['Banned', 'Halted', 'Retracted', 'Forget me', 'Unauthorised', 'Unwilling', 'Nah'],
+  ...['مستبعد', 'محظور', 'ممنوع', 'عدم التواصل', 'بلا موافقة'],
   ...['طلب الحذف', 'ليس موافقا', 'لن يوافق', 'مش موافق', 'مو موافق', 'بدون موافقة', 'منتهية'],
 ];
 
@@ -55,4 +59,21 @@ test.each([
 ])('asks for other words than %j, because it makes no exceptions', (value) => {
   expect(readAgreementAnswer(value)).toBeNull();
   expect(saysNo(value)).toBe(true);
+});
+
+test.each([
+  ['Pop-up with 10% off', 'off'],
+  ['Kick-off event form', 'off'],
+  ['One-stop shop form', 'stop'],
+  ['Form, he didn’t mind', 'didn’t'],
+  ['Opt-out form', 'opt out'],
+  ['https://shop.example/NO/terms', 'NO'],
+  ['Form at our fair, 0 to 5 stars', '0'],
+  ['Stars: ٠', '٠'],
+  ['2 × tick box', '×'],
+  ['نموذج ما بعد الشراء', 'ما'],
+  ['صفحة إلغاء الطلب', 'إلغاء'],
+  ['Tick box in our plugin', undefined],
+])('finds what makes %j read like a no', (value, found) => {
+  expect(findNo(value)).toBe(found);
 });

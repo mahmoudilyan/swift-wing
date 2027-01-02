@@ -1,17 +1,14 @@
 import { expect, test } from 'vitest';
-import { countRefusals, createRefusalReader, findRefusalColumns } from './agreement-refusals.ts';
+import { countRefusals, createRefusalReader, readRefusalKinds } from './agreement-refusals.ts';
 
 const now = new Date('2026-12-01T00:00:00Z');
 const day = '2026-04-03';
-const alone = { dateAt: null, answerAt: null };
 
-function isRefused(
-  row: Record<string, string>,
-  { ignored = [], on = day }: { ignored?: readonly number[]; on?: string | null } = {},
-) {
-  const headers = ['Agreed to ads on', ...Object.keys(row)];
-  const refuses = createRefusalReader(headers, { dateAt: 0, answerAt: null, ignored, now });
-  return refuses([on ?? '', ...Object.values(row)], on);
+function isRefused(row: Record<string, string>, { on = day }: { on?: string | null } = {}) {
+  const columns = Object.entries(row).map(([header, value], index) => ({
+    ...{ index, kinds: readRefusalKinds(header, [value]) },
+  }));
+  return createRefusalReader(columns, { answerAt: null, now })(Object.values(row), on);
 }
 
 const under =
@@ -105,15 +102,22 @@ test.each([
   expect(over.filter((value) => !under(header)(value))).toEqual([]);
 });
 
-test.each(['Consent not withdrawn', 'Opt-in/opt-out', 'Do not contact (unsubscribed)'])(
-  'neither yes nor no is clear under %s, which says both',
-  (header) => {
-    expect(['Yes', 'No', 'true', '0', day, 'Opted out'].map(under(header))).toEqual(
-      Array.from({ length: 6 }, () => true),
-    );
-    expect(['', '-', 'Opted in'].map(under(header))).toEqual([false, false, false]);
-  },
-);
+test.each([
+  ...[
+    'Consent not withdrawn',
+    'Opt-in/opt-out',
+    'Opt-in/out',
+    'Opted in or out',
+    'Do not contact (unsubscribed)',
+  ],
+  ...['Consent or no consent', 'Agreed/Not agreed', 'موافق / غير موافق', 'Accepted/declined ads'],
+  ...['No: not agreed, yes: agreed', 'Ads, not emails'],
+])('neither yes nor no is clear under %s, which says both', (header) => {
+  expect(['Yes', 'No', 'true', '0', day, 'Opted out'].map(under(header))).toEqual(
+    Array.from({ length: 6 }, () => true),
+  );
+  expect(['', '-', 'Opted in'].map(under(header))).toEqual([false, false, false]);
+});
 
 test.each([
   ...['Name', 'Company', 'Notes', 'Runs Meta ads', 'Ad group', 'Ads budget', 'Created at'],
@@ -121,7 +125,7 @@ test.each([
   ...['Unsubscribe link', 'Consent URL', 'optin_ip', 'Consent ID', 'Consent version'],
   ...['Consent source', 'Opt-in method', 'Subscriber name'],
 ])('a column named %s is not read', (header) => {
-  expect(findRefusalColumns([header], alone)).toEqual([]);
+  expect(readRefusalKinds(header, ['No', 'Yes', ''])).toEqual([]);
   expect(isRefused({ [header]: 'No' })).toBe(false);
 });
 
@@ -130,36 +134,82 @@ test.each([
   ...['Agreed ads budget', 'Price agreed', 'Permission level', 'Subscription cancelled at'],
   ...['Ads stopped on', 'Agreement end date', 'Meeting accepted by email', 'End user consent'],
 ])('a column named %s is read until the customer unticks it', (header) => {
-  const value = 'something';
-
-  expect(findRefusalColumns(['Agreed to ads on', header], { ...alone, dateAt: 0 })).toEqual([1]);
-  expect(isRefused({ [header]: value })).toBe(true);
-  expect(isRefused({ [header]: value }, { ignored: [1] })).toBe(false);
+  expect(isRefused({ [header]: 'something' })).toBe(true);
 });
 
-test('an unticked column leaves the other ones in place', () => {
-  const row = { 'SMS consent': 'No', 'Ads consent': 'No' };
-
-  expect(isRefused(row, { ignored: [1] })).toBe(true);
-  expect(isRefused(row, { ignored: [1, 2] })).toBe(false);
+test.each([
+  ...['الموافقة (نعم/لا)', 'الموافقة (لا / نعم)', 'موافق على الإعلانات نعم / لا'],
+  ...['هل وافق على الإعلانات أم لا', 'موافق أم لا', 'الموافقة: نعم أو لا', 'Agreed to ads or not'],
+  ...['Consent (1 = yes, 0 = no)', 'Consent (yes=1, no=0)', 'Consent Y/N', 'Consent (no/yes)'],
+  ...['الموافقة (1 نعم، 0 لا)', 'Consent: yes, no or unknown', 'Ads (yes/no)'],
+])('reads %s, which spells out both answers, as a question about a yes', (header) => {
+  expect(['No', 'لا', '0', 'false'].map(under(header))).toEqual([true, true, true, true]);
+  expect(['Yes', 'نعم', '1', ''].map(under(header))).toEqual([false, false, false, false]);
 });
 
-test('a no in the answers counts, and the date and the answers are no columns to untick', () => {
-  const headers = ['Ads consent withdrawn on', 'How they agreed to ads', 'Ads consent'];
-  const places = { dateAt: 0, answerAt: 1 };
-  const refuses = createRefusalReader(headers, { ...places, ignored: [], now });
+test.each([
+  ...['Opted out (yes/no)', 'Unsubscribed Y/N', 'إلغاء الاشتراك (نعم/لا)', 'Withdrew or not'],
+  ...['Exclude from ads', 'Exclude from marketing', 'Excluded', 'Suppressed', 'Blacklisted'],
+  ...['Email Suppressions', 'emailBlacklisted', 'Declined', 'Refused', 'Rejected', 'Objected on'],
+  ...['رفض', 'مرفوض', 'مستبعد من الإعلانات', 'optedout', 'OPTEDOUT', 'email_optedout'],
+  ...['Not for ads', 'ليس للإعلانات', 'Does not want ads', 'لا يريد إعلانات', 'لا يرغب بالإعلانات'],
+  ...['No ads', 'بدون إعلانات', 'Not interested in ads', 'غير مهتم بالإعلانات', 'No emails'],
+  ...['Do not contact', 'عدم التواصل', 'لا تتواصل', 'Do not call', 'لا تتصل', 'عدم الاتصال'],
+  ...['Do not disturb', 'عدم الإزعاج', 'Do not send ads', 'لا ترسل إعلانات', 'Pending consent'],
+])('a yes under %s takes the date away, and a no keeps it', (header) => {
+  expect(['Yes', 'TRUE', 'نعم', 'UNSUBSCRIBED'].filter((value) => !under(header)(value))).toEqual(
+    [],
+  );
+  expect(['No', 'لا', ''].filter(under(header))).toEqual([]);
+});
+
+test.each([
+  ...['Ads allowed', 'السماح بالإعلانات', 'يسمح بالإعلانات', 'Wants ads', 'يرغب بالإعلانات'],
+  ...['يريد الإعلانات', 'Receives marketing emails', 'استقبال الإعلانات', 'استلام الرسائل'],
+  ...['Interested in ads', 'Newsletter signup', 'Can contact', 'Contactable', 'optedin'],
+  ...['Ads', 'Marketing', 'Newsletter', 'E-mail marketing', 'النشرة البريدية', 'الإعلانات'],
+  ...['Email status', 'Ads status', 'Marketing status', 'Email Marketing Status', 'حالة البريد'],
+])('a no under %s takes the date away, and a yes keeps it', (header) => {
+  expect(['No', 'لا', 'Unsubscribed', '0'].filter((value) => !under(header)(value))).toEqual([]);
+  expect(['Yes', 'نعم', 'Subscribed', ''].filter(under(header))).toEqual([]);
+});
+
+test.each([
+  ...['Unsubscribed', 'UNSUBSCRIBED', 'Opted out', 'opted_out', 'optedout', 'Withdrawn'],
+  ...['Consent withdrawn', 'Never subscribed', 'NEVER_SUBSCRIBED', 'Not subscribed', 'Suppressed'],
+  ...['Do not contact', 'DNC', 'No consent', 'Refused', 'ألغى الاشتراك', 'انسحب', 'انسحبت'],
+  ...['غير مشترك', 'غير موافق', 'رفض', 'عدم التواصل'],
+])('one cell with %s is enough to read a column under any name', (left) => {
+  for (const header of ['Status', 'Lifecycle', 'الحالة', 'Consent source', '']) {
+    expect(readRefusalKinds(header, ['', 'Lead', ` ${left} `])).toEqual(['given']);
+    expect(isRefused({ [header]: left })).toBe(true);
+  }
+});
+
+test('a cell that only mentions a withdrawal does not make a column about consent', () => {
+  const cells = ['Unsubscribed from Netflix last year', 'Subscribed', 'No', 'Active', 'Cancelled'];
+
+  expect(readRefusalKinds('Notes', cells)).toEqual([]);
+  expect(readRefusalKinds('Opted out', ['Unsubscribed'])).toEqual(['ended']);
+});
+
+test('reads only the columns that it gets, and a no in the answers', () => {
+  const kinds = readRefusalKinds('Ads consent', []);
+  const refuses = createRefusalReader([{ index: 2, kinds }], { answerAt: 1, now });
 
   expect(refuses([day, 'No', ''], day)).toBe(true);
   expect(refuses([day, 'Accept/reject banner', ''], day)).toBe(true);
   expect(refuses([day, 'Tick box', ''], day)).toBe(false);
   expect(refuses([day, 'Yes', ''], day)).toBe(false);
   expect(refuses([day, '', 'No'], day)).toBe(true);
-  expect(findRefusalColumns(headers, places)).toEqual([2]);
+  expect(refuses([day, '', '', 'No'], day)).toBe(false);
 });
 
 test('counts the rows that a column can take a date from', () => {
   expect(countRefusals('Ads consent', ['Yes', 'No', '', 'Pending'], now)).toBe(2);
   expect(countRefusals('Consent withdrawn on', ['', day, 'No', '2028-01-01'], now)).toBe(1);
   expect(countRefusals('Consent expires on', ['Never', '2028-01-01'], now)).toBe(0);
-  expect(countRefusals('Notes', ['No'], now)).toBe(0);
+  expect(countRefusals('Status', ['Subscribed', 'Unsubscribed', 'Cleaned', ''], now)).toBe(2);
+  expect(countRefusals('Ads consent', [''], now)).toBe(0);
+  expect(countRefusals('Notes', ['No'], now)).toBeNull();
 });

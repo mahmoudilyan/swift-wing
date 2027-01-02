@@ -389,15 +389,17 @@ test('asks which column has the day, and lets somebody untick a column about ano
   page,
 }) => {
   const lines = [
-    'Name,Company,Consent withdrawn on,Consent date,Opt-in date,Ads consent,Opted out of SMS',
-    'Ada,Acme,2026-09-01,2026-04-03,2026-04-04,Yes,',
-    'Bob,Birch,,2026-04-03,2026-04-04,No,',
-    'Cleo,Cedar,,2026-04-03,2026-04-04,Yes,By phone',
+    'Name,Company,Consent withdrawn on,Consent date,Opt-in date,Ads consent,Opted out of SMS,Status',
+    'Ada,Acme,2026-09-01,2026-04-03,2026-04-04,Yes,,',
+    'Bob,Birch,,2026-04-03,2026-04-04,No,,',
+    'Cleo,Cedar,,2026-04-03,2026-04-04,Yes,By phone,',
+    'Dan,Dune,,2026-04-03,2026-04-04,,,',
+    'Eve,Elm,,2026-04-03,2026-04-04,Yes,,Unsubscribed',
     '',
   ];
   await chooseFile(page, csvFile('history.csv', lines.join('\n')));
   const dialog = findDialog(page);
-  const start = dialog.getByRole('button', { name: 'Import 3 rows' });
+  const start = dialog.getByRole('button', { name: 'Import 5 rows' });
   await dialog.getByRole('radio', { name: 'Ads on social networks' }).check();
   const day = dialog.getByRole('radiogroup', {
     name: 'Which column says when they agreed to ads?',
@@ -416,26 +418,28 @@ test('asks which column has the day, and lets somebody untick a column about ano
     'Agreed to ads on',
     'New column, Ads consent',
     'New column, Opted out of SMS',
+    'New column, Status',
   ]);
   const read = dialog.getByRole('group', {
     name: 'These columns can take a date away. Untick one that is not about ads.',
   });
   await expect(read).toHaveAccessibleDescription(
-    'A row gets no date when one of them does not clearly say yes, or says that the agreement ended.',
+    'An empty cell changes nothing. Any other cell takes the date of its row away, unless it clearly says that the person still agrees.',
   );
-  await expect(read.getByRole('checkbox', { checked: true })).toHaveCount(4);
+  await expect(read.getByRole('checkbox', { checked: true })).toHaveCount(5);
   await expect(read.locator('label')).toHaveText([
     'Consent withdrawn on: up to 1 row',
     'Consent date: 0 rows',
     'Ads consent: up to 1 row',
     'Opted out of SMS: up to 1 row',
+    'Status: up to 1 row',
   ]);
   const way = dialog.getByRole('textbox', { name: wayQuestion });
   await way.fill('Banner with accept and reject');
   await start.click();
   await expect(way).toBeFocused();
   await expect(way).toHaveAccessibleDescription(
-    'This reads like a no, because of a word such as no, not, reject or withdraw. Say it in other words.',
+    'This reads like a no, because of "reject". Say it in other words.',
   );
   await expectAccessible(page);
   await way.fill('Tick box in our plugin');
@@ -449,10 +453,10 @@ test('asks which column has the day, and lets somebody untick a column about ano
   await expectAccessible(page);
 
   await start.click();
-  await expect(page.getByRole('dialog', { name: '3 leads imported' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '5 leads imported' })).toBeVisible();
   await expect(
     dialog.getByText(
-      '1 lead has a date when they agreed. 2 leads got no date, because the file does not clearly say yes.',
+      '2 leads have a date when they agreed. 3 leads got no date, because the file does not clearly say yes.',
     ),
   ).toBeVisible();
   await expectAccessible(page);

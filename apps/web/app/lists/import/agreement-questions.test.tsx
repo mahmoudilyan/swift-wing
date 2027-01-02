@@ -10,7 +10,7 @@ const withoutAgreement = {
   holdsAnswers: false,
   holdsDates: false,
   noCount: 0,
-  refusalCount: 0,
+  refusalCount: null,
   unclearDate: null,
 };
 const consent: ImportCheck = {
@@ -211,4 +211,30 @@ test('asks which column has the day, and lets somebody untick a column about con
   expect(screen.queryByRole('checkbox')).toBeNull();
   start();
   expect(onImport.mock.calls[1]?.[1]).toMatchObject({ purpose: 'ads', ignored: [] });
+});
+
+test('says in singular words what one column does', () => {
+  const dated = {
+    ...consent,
+    columns: [
+      ...consent.columns.map((column) => ({ ...column, unclearDate: null })),
+      {
+        ...{ index: 3, header: 'Ads consent', example: '', unclearDate: null },
+        ...{ holdsAnswers: false, holdsDates: false, noCount: 1, refusalCount: 1 },
+        target: { kind: 'new' as const, name: 'Ads consent' },
+      },
+    ],
+  };
+  render(<Import check={dated} />);
+  fireEvent.click(screen.getByRole('radio', { name: 'Ads on social networks' }));
+
+  const group = screen.getByRole('group', {
+    name: 'This column can take a date away. Untick it if it is not about ads.',
+  });
+  expect(within(group).getAllByRole('checkbox')).toHaveLength(1);
+  expect(
+    screen.getByText(
+      'An empty cell changes nothing. Any other cell takes the date of its row away, unless it clearly says that the person still agrees.',
+    ).id,
+  ).toBe(group.getAttribute('aria-describedby'));
 });

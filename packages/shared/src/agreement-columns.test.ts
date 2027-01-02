@@ -248,15 +248,15 @@ test('says what is missing, one question after the other', () => {
   expect(problems({ purpose: 'ads', order: 'day_first', how: 'Yes' })).toEqual({
     how: 'Yes or no is not enough. Say how they agreed.',
   });
-  for (const how of [
-    'Not accepted',
-    'Withdrawn',
-    'Opted out',
-    'لم يوافق',
-    'Accept/reject banner',
-  ]) {
+  for (const [how, found] of [
+    ['Not accepted', 'Not'],
+    ['Withdrawn', 'Withdrawn'],
+    ['Opted out', 'opted out'],
+    ['لم يوافق', 'لم'],
+    ['Pop-up with 10% off', 'off'],
+  ] as const) {
     expect(problems({ purpose: 'ads', order: 'day_first', how })).toEqual({
-      how: 'This reads like a no, because of a word such as no, not, reject or withdraw. Say it in other words.',
+      how: `This reads like a no, because of "${found}". Say it in other words.`,
     });
   }
   expect(problems({ purpose: 'ads', order: 'day_first', how: 'Tick box' })).toEqual({});

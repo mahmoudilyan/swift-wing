@@ -1,4 +1,4 @@
-import { readAgreementAnswer, saysNo, saysOnlyYesOrNo } from './agreement-answer.ts';
+import { findNo, readAgreementAnswer, saysNo, saysOnlyYesOrNo } from './agreement-answer.ts';
 import { readDateReadings } from './agreement-date.ts';
 import type { AgreementDateOrder } from './agreement-date.ts';
 import {
@@ -162,7 +162,7 @@ function findAnswerProblem(how: string | null, holdsAnswers: boolean) {
   const isGiven = how !== null && how.trim() !== '';
   if (isGiven && readAgreementAnswer(how) === null) {
     return saysNo(how) && !saysOnlyYesOrNo(how)
-      ? 'This reads like a no, because of a word such as no, not, reject or withdraw. Say it in other words.'
+      ? `This reads like a no, because of "${findNo(how) ?? how}". Say it in other words.`
       : 'Yes or no is not enough. Say how they agreed.';
   }
   return isGiven || holdsAnswers ? undefined : 'Say how they agreed.';

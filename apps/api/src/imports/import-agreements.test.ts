@@ -71,10 +71,10 @@ const refused = (error: string) => ({ status: 400, body: { error } });
 test('the check says which columns hold dates and answers, and which date is unclear', async () => {
   const workspace = await openWorkspace();
   const lines = [
-    'Name,Company,Consent date,Changed,How,Opted out of SMS',
-    'Ada,Acme,03/04/2026,03/04/2026,Yes,Yes',
-    'Bob,Birch,05/06/2026,13/04/2026,No,No',
-    'Cleo,Cedar,05/06/2026,13/04/2026,,By phone',
+    'Name,Company,Consent date,Changed,How,Opted out of SMS,Status',
+    'Ada,Acme,03/04/2026,03/04/2026,Yes,Yes,Subscribed',
+    'Bob,Birch,05/06/2026,13/04/2026,No,No,Unsubscribed',
+    'Cleo,Cedar,05/06/2026,13/04/2026,,By phone,Cleaned',
     'Dan,Dune,13/04/2026',
   ];
 
@@ -94,11 +94,12 @@ test('the check says which columns hold dates and answers, and which date is unc
       refusalCount,
     ]),
   ).toEqual([
-    [true, false, null, 0, 0],
-    [true, false, null, 0, 0],
+    [true, false, null, 0, null],
+    [true, false, null, 0, null],
     [true, true, '03/04/2026', 0, 0],
-    [true, true, null, 0, 0],
-    [false, false, null, 1, 0],
+    [true, true, null, 0, null],
+    [false, false, null, 1, null],
+    [true, false, null, 1, 2],
     [true, false, null, 1, 2],
   ]);
 });
@@ -239,6 +240,37 @@ test('reads every column about consent, also one that is left out, unless it is 
   expect(await read([2, 3, 5])).toEqual([5, 0, 0, ['Ada', 'Bob', 'Cleo', 'Dan', 'Eve']]);
 });
 
+test('a clear no in a cell makes a column count under any name, for the check and the import', async () => {
+  const workspace = await openWorkspace();
+  const lines = [
+    'Name,Company,Ads consent date,Status,Stage,السماح بالإعلانات',
+    'Ada,Acme,2026-04-03,Subscribed,Won,نعم',
+    'Bob,Birch,2026-04-03,Unsubscribed,Lost,نعم',
+    'Cleo,Cedar,2026-04-03,,Won,لا',
+    'Dan,Dune,2026-04-03,,Won,',
+  ];
+  const columns = [name, company, date(2)];
+  const read = async (ignored: number[]) => {
+    const result = await importFile(workspace, lines, { columns, agreement: { how, ignored } });
+    return [result.datedCount, result.refusedCount];
+  };
+
+  const check = await workspace.read(
+    importCheckSchema,
+    'POST',
+    '/imports/check',
+    createImportForm(lines.join('\n')),
+  );
+
+  expect(check.columns.slice(3).map(({ refusalCount }) => refusalCount)).toEqual([1, null, 1]);
+  expect(await read([])).toEqual([2, 2]);
+  expect(await read([3])).toEqual([3, 1]);
+  expect(await read([3, 5])).toEqual([4, 0]);
+  expect(await send(workspace, lines, { columns, agreement: { how, ignored: [4] } })).toEqual(
+    refused('The request is not valid.'),
+  );
+});
+
 test('takes only columns about consent for unticked ones', async () => {
   const workspace = await openWorkspace();
   const lines = [
@@ -374,9 +406,7 @@ test('refuses a date as long as a question is open', async () => {
     refused('Yes or no is not enough. Say how they agreed.'),
   );
   expect(await open(dated, { order: 'day_first', how: 'Not accepted' })).toEqual(
-    refused(
-      'This reads like a no, because of a word such as no, not, reject or withdraw. Say it in other words.',
-    ),
+    refused('This reads like a no, because of "Not". Say it in other words.'),
   );
   const invalid = refused('The request is not valid.');
   expect(await open(dated, { order: 'day_first', how: ' ' })).toEqual(invalid);

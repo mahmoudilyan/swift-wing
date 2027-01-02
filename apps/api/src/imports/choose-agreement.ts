@@ -4,9 +4,9 @@ import {
   createRefusalReader,
   findAgreementColumns,
   findAgreementProblems,
-  findRefusalColumns,
   readAgreementFacts,
   readDateReadings,
+  readRefusalKinds,
   saysNo,
 } from '@swift-wing/shared';
 import type {
@@ -15,6 +15,7 @@ import type {
   AgreementPart,
   ExistingColumn,
   ImportColumn,
+  RefusalColumn,
 } from '@swift-wing/shared';
 import { HttpError } from '../http-error.ts';
 import type { CsvFile } from './read-csv.ts';
@@ -87,16 +88,34 @@ function addUnusedColumns({ columns }: CsvFile, used: readonly ImportColumn[]): 
   return [...used, ...unused];
 }
 
-function checkIgnored(
-  { columns }: CsvFile,
+async function findRefusalColumns(
+  content: CsvFile,
+  { answerAt, dateAt }: Pick<AgreementColumns, 'answerAt' | 'dateAt'>,
+) {
+  const rows = listCompleteRows(content);
+  const found: RefusalColumn[] = [];
+  for (const [index, header] of content.columns.entries()) {
+    const values = rows.map((row) => row[index] ?? '');
+    const kinds = index === dateAt || index === answerAt ? [] : readRefusalKinds(header, values);
+    if (kinds.length > 0) {
+      found.push({ index, kinds });
+    }
+    await setImmediate();
+  }
+  return found;
+}
+
+async function chooseRefusalColumns(
+  content: CsvFile,
   places: Pick<AgreementColumns, 'answerAt' | 'dateAt'>,
   { ignored, purpose }: { ignored: readonly number[]; purpose: AgreementPart['purpose'] | null },
 ) {
-  const isRead = purpose === 'ads' && places.dateAt !== null;
-  const known = isRead ? findRefusalColumns(columns, places) : [];
-  if (ignored.some((index) => !known.includes(index))) {
+  const isRead = purpose !== 'emails' && places.dateAt !== null;
+  const known = isRead ? await findRefusalColumns(content, places) : [];
+  if (ignored.some((ignoredAt) => !known.some(({ index }) => index === ignoredAt))) {
     throw new HttpError(400, 'The request is not valid.');
   }
+  return known.filter(({ index }) => !ignored.includes(index));
 }
 
 export async function chooseAgreement(
@@ -118,7 +137,7 @@ export async function chooseAgreement(
     isOnlyEmails ? addUnusedColumns(content, columns) : columns,
   );
   const found = findAgreementColumns(described, existingColumns);
-  checkIgnored(content, found, answers);
+  const refusalColumns = await chooseRefusalColumns(content, found, answers);
   const problems = Object.values(findAgreementProblems(described, found, answers));
   if (problems.length > 0) {
     throw new HttpError(400, problems.join(' '));
@@ -127,9 +146,8 @@ export async function chooseAgreement(
   return {
     how: answers.how,
     order: date?.order ?? answers.order,
-    refuses: createRefusalReader(content.columns, {
-      ...found,
-      ignored: answers.ignored,
+    refuses: createRefusalReader(refusalColumns, {
+      answerAt: found.answerAt,
       now: new Date(),
     }),
     leftOut: isOnlyEmails ? found.about : [],

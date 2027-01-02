@@ -129,7 +129,7 @@ export const importCheckSchema = z.object({
       holdsAnswers: z.boolean(),
       holdsDates: z.boolean(),
       noCount: count,
-      refusalCount: count,
+      refusalCount: count.nullable(),
       unclearDate: z.string().nullable(),
     }),
   ),

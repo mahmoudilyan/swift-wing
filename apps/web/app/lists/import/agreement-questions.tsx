@@ -102,11 +102,13 @@ function ReadColumns({ choices, nameAt, onChange, view }: ReadColumnsProps) {
       aria-describedby={`${id}-note`}
     >
       <Text look="control-label" id={id}>
-        These columns can take a date away. Untick one that is not about ads.
+        {view.refusals.length === 1
+          ? 'This column can take a date away. Untick it if it is not about ads.'
+          : 'These columns can take a date away. Untick one that is not about ads.'}
       </Text>
       <p id={`${id}-note`} className={classes['note']}>
-        A row gets no date when one of them does not clearly say yes, or says that the agreement
-        ended.
+        An empty cell changes nothing. Any other cell takes the date of its row away, unless it
+        clearly says that the person still agrees.
       </p>
       <div>
         {view.refusals.map(({ index, isIgnored, rowCount }) => (

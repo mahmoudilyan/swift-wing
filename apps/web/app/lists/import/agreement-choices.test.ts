@@ -289,14 +289,19 @@ const withSms = {
   'Consent source': ['Web', 'Fair'],
 };
 
-test('lists every column about consent before the import, also one that is left out', () => {
-  const { read, source, start } = open(withSms);
+test('lists every column about consent or with a clear no before the import, also one that is left out', () => {
+  const { read, source, start } = open({
+    ...withSms,
+    Status: ['Subscribed', 'Unsubscribed'],
+    Stage: ['Won', 'Lost'],
+  });
   const without = chooseTarget(source, start, { position: 4, key: 'leave-out' });
   const view = {
     noes: { index: 3, rowCount: 1 },
     refusals: [
       { index: 4, rowCount: 1, isIgnored: false },
       { index: 5, rowCount: 1, isIgnored: false },
+      { index: 7, rowCount: 1, isIgnored: false },
     ],
   };
 
