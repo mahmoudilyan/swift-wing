@@ -61,6 +61,31 @@ const screens: Screen[] = [
     shows: 'About 1,600 people',
   },
   {
+    name: 'the first audience, which asks where the company works',
+    scenario: { companyCountries: [] },
+    address: ({ listIds }) => `/ads/new?list=${listIds['Food producers, DACH']}`,
+    shows: 'No country yet',
+  },
+  {
+    name: 'an audience from before the question about the company',
+    scenario: { companyCountries: [], hasAudiences: true },
+    address: freight,
+    shows: 'Say where your company works',
+  },
+  {
+    name: 'the settings of the workspace',
+    scenario: { companyCountries: ['DE', 'GS', 'UM', 'VC'] },
+    address: () => '/settings',
+    shows: 'Where your company works',
+    isLong: true,
+  },
+  {
+    name: 'changing where the company works',
+    scenario: { companyCountries: ['DE', 'GS', 'UM', 'VC'] },
+    address: () => '/settings/countries',
+    shows: 'Where does your company work?',
+  },
+  {
     name: 'no lists',
     scenario: { hasLists: false },
     address: () => '/ads/new',

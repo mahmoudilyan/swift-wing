@@ -2,6 +2,7 @@ import type { AudienceDetail, PlatformConnection } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import {
   checkValues,
+  isAudienceField,
   listKeptPlatforms,
   readDraft,
   readValues,
@@ -32,6 +33,7 @@ const context: DraftContext = {
   accounts: [account('linkedin'), account('meta'), account('google_ads', 'signed_out')],
   lists: [{ id: listId, name: 'Freight buyers', leadCount: 400 }],
   names: ['freight buyers'],
+  companyCountries: ['US'],
   kept: null,
   withPhone: 0,
 };
@@ -94,6 +96,7 @@ const detail: AudienceDetail = {
   createdAt: '2026-12-19T08:52:00Z',
   withoutEmailCount: 0,
   emailColumnId: null,
+  hasCompanyCountries: true,
 };
 
 test('settings keep a platform that signed out, and ask again only for something new', () => {
@@ -158,4 +161,21 @@ test('every rule has its own words', () => {
   );
   const nothing = { name: false, email: false, phone: false };
   expect(checkValues({ ...values, match: nothing }, []).match).toBe('Choose at least one.');
+});
+
+test('the countries of the company are asked for only while no answer is stored', () => {
+  const draft = grant({ ...startDraft(listId), companyCountries: ['DE'] });
+  const unanswered = { ...context, companyCountries: null };
+  const missing = readValues({ ...draft, companyCountries: [] }, unanswered);
+  expect(missing.companyCountries).toEqual([]);
+  expect(checkValues(missing, [])).toEqual({ companyCountries: 'Choose at least one country.' });
+
+  const chosen = readValues(draft, unanswered);
+  expect(chosen.companyCountries).toEqual(['DE']);
+  expect(checkValues(chosen, [])).toEqual({});
+
+  const answered = readValues(draft, context);
+  expect(answered).not.toHaveProperty('companyCountries');
+  expect(checkValues(answered, [])).toEqual({});
+  expect(isAudienceField('companyCountries')).toBe(true);
 });

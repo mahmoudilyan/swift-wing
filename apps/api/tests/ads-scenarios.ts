@@ -39,6 +39,7 @@ const changeNames = [
 export const adsScenarioSchema = z.object({
   accounts: z.array(z.enum(platformNames)).default([...platformNames]),
   changes: z.array(z.enum(changeNames)).default([]),
+  companyCountries: z.array(z.string()).default(['US']),
   hasAudiences: z.boolean().default(false),
   hasLists: z.boolean().default(true),
 });
@@ -60,6 +61,7 @@ type ExampleAudience = {
 
 const fields = ['name', 'company', 'work_email', 'country'] as const;
 const person = { userId: 'user_example', userName: 'Ines Falk' };
+const forgetAnswer = 'delete from company_countries where workspace_id = $1';
 const ticks = [
   { kind: 'agreement', answers: ['Tick box on our website'] },
   { kind: 'us_notice', answers: [] },
@@ -186,6 +188,13 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
 
 type AdsScenarioOptions = { access: ConnectionAccess; database: Database };
 
+function listStatements({ changes, companyCountries }: AdsScenario) {
+  return [
+    ...(companyCountries.length === 0 ? [forgetAnswer] : []),
+    ...changes.flatMap((name) => changeStatements[name]),
+  ];
+}
+
 export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
   const query = (text: string, values: readonly unknown[]) =>
     database.$client.query(text, [...values]);
@@ -282,6 +291,7 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       hasGooglePermission: true,
       dailyMinute: 1000,
       nextCheckAt: new Date(Date.now() + day),
+      at: new Date(),
       person,
     });
     if (created.status !== 'created') {
@@ -312,16 +322,20 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
     return created.audienceId;
   }
 
+  function saveAnswer(workspaceId: string, countries: readonly string[]) {
+    return database.transaction((transaction) =>
+      saveCompanyCountries(transaction, { workspaceId, countries, person, at: new Date() }),
+    );
+  }
+
   async function prepare(organizationId: string, scenario: AdsScenario) {
-    const { accounts, changes, hasAudiences, hasLists } = scenario;
+    const { accounts, changes, companyCountries, hasAudiences, hasLists } = scenario;
     await removeWorkspace(organizationId);
     const workspaceId = await ensureWorkspace(database, {
       clerkOrganizationId: organizationId,
       monthlyAllowanceMicros: null,
     });
-    await database.transaction((transaction) =>
-      saveCompanyCountries(transaction, { workspaceId, countries: ['US'], person, at: new Date() }),
-    );
+    await saveAnswer(workspaceId, companyCountries.length === 0 ? ['US'] : companyCountries);
     const listIds: Record<string, string> = {};
     for (const list of hasLists ? lists : []) {
       listIds[list.name] = await makeList(workspaceId, list);
@@ -334,7 +348,7 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
       const sheetId = listIds[example.list] ?? '';
       audienceIds[example.name] = await makeAudience(workspaceId, sheetId, example);
     }
-    for (const statement of changes.flatMap((name) => changeStatements[name])) {
+    for (const statement of listStatements(scenario)) {
       await query(statement, [workspaceId]);
     }
     await query('update data_source set mode = $1::text, data_kind = $1::text::data_kind', [

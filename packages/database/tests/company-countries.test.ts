@@ -1,8 +1,10 @@
 import { asc, eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import {
+  answerCompanyCountries,
   listOpenTargets,
   pauseAudience,
+  readCompanyAnswer,
   readCompanyCountries,
   saveCompanyCountries,
 } from '../src/index.ts';
@@ -153,4 +155,71 @@ test('a deleted audience is not asked', async () => {
   await save(workspaceId, { countries: ['US'] });
 
   expect(await readTarget(targetId)).toMatchObject({ requested: 1 });
+});
+
+function answer(
+  workspaceId: string,
+  change: { countries: string[]; previous: string[] | null; isAdmin?: boolean },
+) {
+  return answerCompanyCountries(database, { workspaceId, person, at, isAdmin: false, ...change });
+}
+
+test('any member gives the first answer, and only an admin changes it', async () => {
+  const workspaceId = await createWorkspace(database);
+  expect(await readCompanyAnswer(database, workspaceId)).toBeNull();
+
+  expect(await answer(workspaceId, { countries: ['SA', 'DE'], previous: null })).toEqual({
+    status: 'saved',
+  });
+  expect(await readCompanyAnswer(database, workspaceId)).toEqual({
+    countries: ['DE', 'SA'],
+    givenByName: 'Ines Falk',
+    givenAt: at,
+  });
+
+  const change = { countries: ['US'], previous: ['DE', 'SA'] };
+  expect(await answer(workspaceId, change)).toEqual({
+    status: 'admin_only',
+    stored: ['DE', 'SA'],
+  });
+  expect(await listAnswers(workspaceId)).toHaveLength(1);
+
+  expect(await answer(workspaceId, { ...change, isAdmin: true })).toEqual({ status: 'saved' });
+  expect(await readCompanyCountries(database, workspaceId)).toEqual(['US']);
+  expect(await listAnswers(workspaceId)).toHaveLength(2);
+});
+
+test('an admin who saw an older answer does not overwrite the newer one', async () => {
+  const workspaceId = await createWorkspace(database);
+  await save(workspaceId, { countries: ['DE'] });
+  const late = { countries: ['US'], isAdmin: true };
+
+  for (const previous of [null, ['FR']]) {
+    expect(await answer(workspaceId, { ...late, previous })).toEqual({
+      status: 'answered_meanwhile',
+      stored: ['DE'],
+    });
+  }
+
+  expect(await listAnswers(workspaceId)).toHaveLength(1);
+  expect(await answer(workspaceId, { countries: ['DE'], previous: null })).toEqual({
+    status: 'saved',
+  });
+  expect(await listAnswers(workspaceId)).toHaveLength(1);
+});
+
+test('of two first answers at the same time only one is stored', async () => {
+  const workspaceId = await createWorkspace(database);
+
+  const answers = await Promise.all(
+    ['AE', 'DE', 'FR', 'US'].map((code) =>
+      answer(workspaceId, { countries: [code], previous: null, isAdmin: code === 'US' }),
+    ),
+  );
+
+  expect(answers.filter(({ status }) => status === 'saved')).toHaveLength(1);
+  const stored = await readCompanyCountries(database, workspaceId);
+  const refused = answers.filter(({ status }) => status !== 'saved');
+  expect(refused.map((one) => 'stored' in one && one.stored)).toEqual([stored, stored, stored]);
+  expect(await listAnswers(workspaceId)).toHaveLength(1);
 });

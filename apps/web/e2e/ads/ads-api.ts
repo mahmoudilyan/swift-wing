@@ -9,6 +9,7 @@ export type PlatformName = 'calendly' | 'google_ads' | 'hubspot' | 'linkedin' | 
 export type Scenario = {
   accounts?: PlatformName[];
   changes?: string[];
+  companyCountries?: string[];
   hasAudiences?: boolean;
   hasLists?: boolean;
 };

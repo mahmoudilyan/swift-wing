@@ -290,6 +290,7 @@ export async function openTenants() {
     );
     const { connectionId } = await connect(person);
     const { id: audienceId } = await send(createdSchema, '/audiences', {
+      companyCountries: ['US'],
       requestId: randomUUID(),
       listId,
       name: `${name} audience`,

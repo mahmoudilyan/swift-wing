@@ -32,6 +32,7 @@ export async function startBillingServer({ isBillingSetUp = true }: ServerOption
     database,
     directory,
     findOrganizationName: () => Promise.resolve('Kestrel Robotics'),
+    findUserName: () => Promise.resolve('Ada Lovelace'),
     isEmailSetUp: true,
     logger: { stream: { write: (line) => logLines.push(line) } },
     monthlyAllowanceMicros: 10_000_000,

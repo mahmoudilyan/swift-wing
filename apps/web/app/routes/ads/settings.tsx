@@ -76,7 +76,7 @@ export function clientAction({ serverAction }: Route.ClientActionArgs) {
 }
 
 export default function AudienceSettings({ actionData, loaderData }: Route.ComponentProps) {
-  const { audience, lists, loadedAt, names, platforms } = loaderData;
+  const { audience, companyCountries, lists, loadedAt, names, platforms } = loaderData;
   const { id, list, name, targets } = audience;
   const [start] = useState(() => readDraft(audience));
   const moments = useMoments(loadedAt);
@@ -84,6 +84,7 @@ export default function AudienceSettings({ actionData, loaderData }: Route.Compo
     answer: actionData,
     context: {
       accounts: platforms,
+      companyCountries,
       kept: listKeptPlatforms(targets),
       lists,
       names: names.filter((other) => other !== name),

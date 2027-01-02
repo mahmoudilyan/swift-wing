@@ -5,15 +5,16 @@ import {
   requestAudienceSync,
 } from '@swift-wing/database';
 import type { ChangedAudience, SignInOwner } from '@swift-wing/database';
-import { findAudienceProblems, platformLabels } from '@swift-wing/shared';
+import { countriesMissing, findAudienceProblems, platformLabels } from '@swift-wing/shared';
 import type { AudienceInput, CreateAudience, TargetState } from '@swift-wing/shared';
 import { signalAudienceRemovals, signalAudienceSyncs } from '@swift-wing/workflows/client';
 import { HttpError } from '../http-error.ts';
 import { noList } from '../leads/list-request.ts';
+import { describeStoredCountries } from '../settings/describe-stored-countries.ts';
 import type { AudienceOptions } from './audience-options.ts';
 import { chooseDailyCheck } from './choose-daily-check.ts';
 
-type Owner = SignInOwner;
+type Owner = SignInOwner & { isAdmin: boolean };
 type State = NonNullable<Awaited<ReturnType<typeof findAudienceState>>>;
 type Problem = Extract<ChangedAudience, { status: 'refused' }>['problem'];
 
@@ -26,12 +27,29 @@ function requirePermission(input: AudienceInput) {
   }
 }
 
-function refuse(problem: Problem): never {
+function refuseCountries(stored: readonly string[], isAdmin: boolean): never {
+  const change = isAdmin
+    ? 'You can change the countries in the settings.'
+    : 'Only an admin can change the countries, in the settings.';
+  throw new HttpError(
+    isAdmin ? 409 : 403,
+    `${describeStoredCountries(stored)} Look at the numbers again, then save. ${change}`,
+    { code: isAdmin ? 'countries_stored' : 'admin_only', field: 'companyCountries' },
+  );
+}
+
+function refuse(problem: Problem, isAdmin: boolean): never {
+  if (problem === 'countries_missing') {
+    throw new HttpError(422, countriesMissing, { field: 'companyCountries' });
+  }
   if (problem === 'name_taken') {
     throw new HttpError(409, 'You already have an audience with this name.', {
       code: 'name_taken',
       field: 'name',
     });
+  }
+  if ('storedCountries' in problem) {
+    return refuseCountries(problem.storedCountries, isAdmin);
   }
   throw new HttpError(409, `${platformLabels[problem.notConnected]} isn't connected.`, {
     code: 'not_connected',
@@ -41,13 +59,15 @@ function refuse(problem: Problem): never {
 
 export async function addAudience(
   { access, database, findUserName, signalWithStart }: AudienceOptions,
-  { workspaceId, userId }: Owner,
+  { isAdmin, workspaceId, userId }: Owner,
   { listId: sheetId, ...input }: CreateAudience,
 ): Promise<{ id: string; isNew: boolean }> {
   requirePermission(input);
+  const at = access.now();
   const created = await createAudience(database, {
     ...input,
-    ...chooseDailyCheck(access.now()),
+    ...chooseDailyCheck(at),
+    at,
     workspaceId,
     sheetId,
     person: { userId, userName: await findUserName(userId) },
@@ -61,13 +81,13 @@ export async function addAudience(
     case 'list_not_found':
       throw new HttpError(404, noList);
     case 'refused':
-      return refuse(created.problem);
+      return refuse(created.problem, isAdmin);
   }
 }
 
 export async function saveAudience(
   { access, database, findUserName, signalWithStart }: AudienceOptions,
-  { workspaceId, userId }: Owner,
+  { isAdmin, workspaceId, userId }: Owner,
   { audienceId, ...input }: AudienceInput & { audienceId: string },
 ): Promise<void> {
   requirePermission(input);
@@ -82,7 +102,7 @@ export async function saveAudience(
     throw new HttpError(404, noAudience);
   }
   if (changed.status === 'refused') {
-    return refuse(changed.problem);
+    return refuse(changed.problem, isAdmin);
   }
   await Promise.all([
     signalAudienceSyncs(signalWithStart, changed.targetIds),

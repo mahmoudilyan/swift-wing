@@ -230,6 +230,7 @@ export async function openAudiences() {
       hasGooglePermission: false,
       dailyMinute: 360,
       nextCheckAt: new Date(Date.now() + 86_400_000),
+      at: now(),
       person: { userId: 'user_ada', userName: 'Ada' },
     });
     const targetId = created.status === 'created' ? created.targetIds[0] : undefined;

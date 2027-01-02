@@ -242,18 +242,15 @@ test.each(['the tick for Google', 'the countries of the company'])(
     const dated = ['ada', 'grace', 'linus'].map((name) => ({ ...mail(name), ...agreed }));
     const audience = await createSynced({ platform: 'google_ads', leads: dated });
     await sync(audience.targetId);
+    await audience.leads.setDeleted(0, true);
+    await audience.leads.setEmail(1, at('grace-new'));
+    await addByWorkflow(audience, [{ ...mail('new'), ...agreed }]);
     await query(
       missing === 'the tick for Google'
         ? `delete from audience_permissions where workspace_id = $1 and kind = 'google_first_party'`
         : 'delete from company_countries where workspace_id = $1',
       [audience.workspaceId],
     );
-    await audience.leads.setDeleted(0, true);
-    await audience.leads.setEmail(1, at('grace-new'));
-    await addByWorkflow(audience, [{ ...mail('new'), ...agreed }]);
-    if (missing === 'the countries of the company') {
-      await query('delete from company_countries where workspace_id = $1', [audience.workspaceId]);
-    }
 
     await syncAgain(audience);
 

@@ -42,6 +42,7 @@ const audience: AudienceDetail = {
   createdAt: '2026-12-19T09:52:00Z',
   withoutEmailCount: 242,
   emailColumnId: null,
+  hasCompanyCountries: true,
 };
 
 test('a bar shows the people matched, or why there is no number', () => {

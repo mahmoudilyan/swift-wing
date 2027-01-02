@@ -186,7 +186,10 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     ['POST /connections/sign-ins/complete', { stranger: 403, body: openSignIn.callback }],
     ['POST /connections/sign-ins/:signInId/account', { owner: 409, body: { accountId: 'none' } }],
     ['POST /connections/sign-ins/:signInId/cancel', { owner: 204, stranger: 204 }],
-    ['POST /audiences', { owner: 201, body: { ...audience, listId, requestId } }],
+    [
+      'POST /audiences',
+      { owner: 201, body: { ...audience, companyCountries: ['US'], listId, requestId } },
+    ],
     ['POST /audiences/:audienceId/pause', { owner: 204 }],
     ['POST /audiences/:audienceId/resume', { owner: 204 }],
     ['POST /audiences/:audienceId/syncs', { owner: 202 }],

@@ -68,8 +68,10 @@ function describeAudience(
     match: { name: true, email: true, phone: false },
     hasPermission: true,
     hasGooglePermission: false,
+    companyCountries: ['US'],
     dailyMinute: 1060,
     nextCheckAt: at,
+    at,
     person,
     ...change,
   };

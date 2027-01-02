@@ -6,6 +6,7 @@ import { createRoutesStub } from 'react-router';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { BillingMessage, BillingProblem } from './billing-messages.tsx';
 import { billingExample } from '../../tests/billing-example.ts';
+import { CompanyCountriesDialog } from './company-countries-dialog.tsx';
 import { CreditsPart } from './credits-part.tsx';
 import { InvoicesPart } from './invoices-part.tsx';
 import { PlanPart } from './plan-part.tsx';
@@ -141,6 +142,11 @@ const settings: Settings = {
     lowCredits: true,
     firstVisit: true,
   },
+  companyCountries: {
+    countries: ['DE', 'US'],
+    givenByName: 'Ines Falk',
+    givenAt: '2027-01-02T09:30:00Z',
+  },
 };
 
 function showSettings(change: Partial<Settings>) {
@@ -177,7 +183,7 @@ test('a member can change only the emails', () => {
   const isOff = (field: HTMLElement) => field.matches(':disabled');
   expect(screen.getAllByRole('textbox').map(isOff)).toEqual([true, true, true]);
   expect(screen.getAllByRole('checkbox').map(isOff)).toEqual([false, false, false, false, false]);
-  expect(screen.getAllByText('Only an admin of this workspace can change this.')).toHaveLength(2);
+  expect(screen.getAllByText('Only an admin of this workspace can change this.')).toHaveLength(3);
   expect(screen.queryByRole('link', { name: 'Delete workspace' })).toBeNull();
 });
 
@@ -187,4 +193,95 @@ test('emails cannot be chosen on a server that sends none', () => {
   expect(screen.getByText('Emails are not set up on this server.')).toBeDefined();
   expect(screen.getAllByRole('checkbox').every((choice) => choice.matches(':disabled'))).toBe(true);
   expect(screen.getByRole('group', { name: 'Emails to you' })).toBeDefined();
+});
+
+function readPart(title: string) {
+  const part = screen.getByRole('heading', { name: title }).closest('section');
+  if (part === null) {
+    throw new Error(`There is no part ${title}`);
+  }
+  return within(part);
+}
+
+test('the settings show where the company works, who said so and when', () => {
+  showSettings({});
+
+  const part = readPart('Where your company works');
+  expect(part.getByText('Germany and United States')).toBeDefined();
+  expect(part.getByText('Answered by Ines Falk, 2 January 2027')).toBeDefined();
+  expect(part.getByRole('link', { name: 'Change countries' }).getAttribute('href')).toBe(
+    '/settings/countries',
+  );
+});
+
+test('a member sees the answer and who can change it, and nothing to press', () => {
+  showSettings({ isAdmin: false });
+
+  const part = readPart('Where your company works');
+  expect(part.getByText('Germany and United States')).toBeDefined();
+  expect(part.getByText('Only an admin of this workspace can change this.')).toBeDefined();
+  expect(part.queryByRole('link')).toBeNull();
+});
+
+test('every member can give the first answer in the settings', () => {
+  showSettings({ isAdmin: false, companyCountries: null });
+
+  const part = readPart('Where your company works');
+  expect(part.getByText('Nobody has answered yet. Your first audience asks too.')).toBeDefined();
+  expect(part.getByRole('link', { name: 'Choose countries' })).toBeDefined();
+  expect(part.queryByText('Only an admin of this workspace can change this.')).toBeNull();
+});
+
+function showCountries(change: Partial<Settings>, error?: string) {
+  return show(
+    <CompanyCountriesDialog
+      error={error}
+      isSaving={false}
+      onClose={() => undefined}
+      settings={{ ...settings, ...change }}
+    />,
+  );
+}
+
+test('the countries are not saved empty', async () => {
+  const action = showCountries({ companyCountries: null });
+  const field = screen.getByRole('combobox', { name: 'Countries' });
+  fireEvent.click(screen.getByRole('button', { name: 'Save countries' }));
+
+  await waitFor(() => {
+    expect(screen.getByText('Choose at least one country.')).toBeDefined();
+  });
+  expect(document.activeElement).toBe(field);
+  expect(action).not.toHaveBeenCalled();
+});
+
+test('a change says what happens, and is sent with the answer it replaces', async () => {
+  const action = showCountries({});
+  const dialog = within(screen.getByRole('dialog', { name: 'Where does your company work?' }));
+  expect(
+    dialog.getByText('We check every audience again, and people may be taken out.'),
+  ).toBeDefined();
+  const field = dialog.getByRole('combobox', { name: 'Countries' });
+  fireEvent.change(field, { target: { value: 'KSA' } });
+  fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
+  expect(
+    dialog.getByText('Your company works in Saudi Arabia, so nobody can be sent to ad platforms.'),
+  ).toBeDefined();
+  fireEvent.click(dialog.getByRole('button', { name: 'Save countries' }));
+
+  await waitFor(() => {
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+});
+
+test('a member who came second reads what was stored, without a field', () => {
+  const words = 'The countries of your company are already saved: Germany.';
+  showCountries({ isAdmin: false }, words);
+
+  const dialog = within(screen.getByRole('dialog', { name: 'Where does your company work?' }));
+  expect(dialog.getByText(words)).toBeDefined();
+  expect(dialog.getByText('Germany and United States')).toBeDefined();
+  expect(dialog.getByText('Only an admin of this workspace can change this.')).toBeDefined();
+  expect(dialog.queryByRole('combobox')).toBeNull();
+  expect(dialog.queryByRole('button', { name: 'Save countries' })).toBeNull();
 });

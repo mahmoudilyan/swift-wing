@@ -13,12 +13,17 @@ type AudienceFormOptions = {
   start: AudienceDraft;
 };
 
-function readRefusal(answer: FormAnswer): { errors: AudienceErrors; problem?: string } {
+function readRefusal(
+  answer: FormAnswer,
+  isAsked: boolean,
+): { errors: AudienceErrors; problem?: string } {
   if (answer === undefined) {
     return { errors: {} };
   }
   const { error, field } = answer;
-  return isAudienceField(field) ? { errors: { [field]: error } } : { errors: {}, problem: error };
+  return isAudienceField(field) && (field !== 'companyCountries' || isAsked)
+    ? { errors: { [field]: error } }
+    : { errors: {}, problem: error };
 }
 
 export function useAudienceForm({ answer, context, start }: AudienceFormOptions) {
@@ -35,7 +40,9 @@ export function useAudienceForm({ answer, context, start }: AudienceFormOptions)
   }
 
   const body = JSON.stringify(values);
-  const refusal = readRefusal(sent === body ? answer : undefined);
+  const shown = JSON.stringify({ ...values, companyCountries: draft.companyCountries });
+  const isAsked = values.companyCountries !== undefined;
+  const refusal = readRefusal(sent === shown ? answer : undefined, isAsked);
   const ownErrors = pressCount === 0 ? {} : checkValues(values, context.names);
   const errors: AudienceErrors = { ...refusal.errors, ...ownErrors };
   const refusedField = Object.keys(refusal.errors)[0];
@@ -64,6 +71,7 @@ export function useAudienceForm({ answer, context, start }: AudienceFormOptions)
     }),
     body,
     change,
+    chosenCountries: draft.companyCountries,
     consent,
     context,
     counting,
@@ -82,7 +90,7 @@ export function useAudienceForm({ answer, context, start }: AudienceFormOptions)
         setPressCount((count) => count + 1);
         return;
       }
-      setSent(body);
+      setSent(shown);
     },
   };
 }

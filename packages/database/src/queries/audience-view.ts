@@ -17,6 +17,7 @@ import { readAudienceLeads } from './audience-leads.ts';
 import { readDataSource } from './data-source.ts';
 import { byName } from './by-name.ts';
 import { isLiveConnection } from './live-connection.ts';
+import { readCompanyCountries } from './company-countries.ts';
 import { listColumns } from './list-columns.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
@@ -333,6 +334,7 @@ export type AudiencePage = ShownAudience & {
   createdAt: Date;
   withoutEmailCount: number;
   emailColumnId: string | null;
+  hasCompanyCountries: boolean;
 };
 
 export async function findAudience(
@@ -347,9 +349,10 @@ export async function findAudience(
   const { audience } = found.record;
   const { sheetId } = audience;
   const hasList = found.shown.list?.isDeleted === false;
-  const [withoutEmailCount, emailColumnId] = await Promise.all([
+  const [withoutEmailCount, emailColumnId, companyCountries] = await Promise.all([
     hasList ? countWithoutEmail(database, { workspaceId, audienceId, sheetId }) : 0,
     findEmailColumn(database, hasList ? sheetId : null),
+    readCompanyCountries(database, workspaceId),
   ]);
   return {
     ...found.shown,
@@ -365,6 +368,7 @@ export async function findAudience(
     createdAt: audience.createdAt,
     withoutEmailCount,
     emailColumnId,
+    hasCompanyCountries: companyCountries !== null,
   };
 }
 

@@ -8,6 +8,8 @@ import type { AdPlatform, AudienceMatch, PlatformConnection } from '@swift-wing/
 import { ChoiceRow, PlatformRow, SelectField } from '@swift-wing/ui';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
+import { CompanyCountriesField, companyQuestion } from '../company/company-countries-field.tsx';
+import { describeStop } from '../company/describe-countries.ts';
 import { ConnectButton } from '../connect/connect-button.tsx';
 import { findAccountAction } from '../connect/describe-accounts.ts';
 import { platformLogos } from '../connect/platform-logos.ts';
@@ -176,6 +178,32 @@ export function MatchFields({ form }: FieldProps) {
       ))}
       <FieldError id={errorId} error={errors.match} />
     </FormPart>
+  );
+}
+
+export function CountriesPart({ form }: FieldProps) {
+  const { companyCountries: stored } = form.context;
+  const stop = describeStop(stored ?? []);
+  if (stored === null) {
+    return (
+      <FormPart>
+        <CompanyCountriesField
+          label={companyQuestion}
+          values={form.chosenCountries}
+          error={form.errors.companyCountries}
+          onChange={(companyCountries) => {
+            form.change({ companyCountries });
+          }}
+        />
+      </FormPart>
+    );
+  }
+  return (
+    stop !== undefined && (
+      <FormPart>
+        <FormNote>{stop}</FormNote>
+      </FormPart>
+    )
   );
 }
 

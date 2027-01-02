@@ -7,7 +7,14 @@ export * from './agreement-withdrawals.ts';
 export * from './audience-contract.ts';
 export * from './audience-words.ts';
 export { findCompanyDomain, findCompanyOfEmail } from './company-of-email.ts';
-export { companyCountriesSchema } from './company-countries.ts';
+export {
+  chosenCountriesSchema,
+  companyAnswerSchema,
+  companyCountriesSchema,
+  countriesMissing,
+  listCountryNames,
+} from './company-countries.ts';
+export type { CompanyAnswer } from './company-countries.ts';
 export * from './company-search.ts';
 export * from './connection-contract.ts';
 export * from './connection-words.ts';

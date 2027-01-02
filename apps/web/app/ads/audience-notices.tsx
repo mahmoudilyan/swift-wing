@@ -1,5 +1,6 @@
 import type { AudienceDetail, PlatformConnection } from '@swift-wing/shared';
 import { Button, Notice } from '@swift-wing/ui';
+import { Link } from 'react-router';
 import { AccountNotices } from '../connect/account-notices.tsx';
 import type { Moments } from '../describe-time.ts';
 import { listFailureNotices } from './describe-audience.ts';
@@ -21,7 +22,7 @@ export function AudienceNotices({
   onDelete,
   onRemove,
 }: AudienceNoticesProps) {
-  const { id, isDeleted, isPaused, targets } = audience;
+  const { hasCompanyCountries, id, isDeleted, isPaused, list, targets } = audience;
   return (
     <>
       {listFailureNotices(targets).map(({ id: targetId, isRemoved, link, text, title }) => (
@@ -56,6 +57,18 @@ export function AudienceNotices({
         returnTo={`/ads/${id}`}
         targets={isDeleted ? [] : targets.filter(({ isRemoved }) => !isRemoved)}
       />
+      {!hasCompanyCountries && !isDeleted && list?.isDeleted === false && (
+        <Notice
+          title="Say where your company works"
+          action={
+            <Button component={Link} to={`/ads/${id}/settings`}>
+              Answer
+            </Button>
+          }
+        >
+          Until then it adds nobody, and only people with a date when they agreed to ads stay in it.
+        </Notice>
+      )}
       {isPaused && !isDeleted && (
         <Notice tone="plain" title="The sync is paused">
           It adds nobody, and still takes out people who may not be sent any more.

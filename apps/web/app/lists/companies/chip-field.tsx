@@ -12,6 +12,7 @@ import classes from './company-fields.module.css';
 type ChipFieldProps<Value extends string> = {
   children?: ReactNode;
   choices: readonly ChipChoice<Value>[];
+  error?: string | undefined;
   label: string;
   maximum: number;
   note?: string;
@@ -74,13 +75,25 @@ function useTyping<Value extends string>({
   };
 }
 
+type FieldWords = { id: string } & Partial<
+  Record<'error' | 'note' | 'problem', string | undefined>
+>;
+
+function listMessages({ error, id, note, problem }: FieldWords) {
+  return [
+    { id: `${id}-failure`, tone: 'failed' as const, words: problem ?? error },
+    { id: `${id}-note`, tone: 'soft' as const, words: problem === undefined ? note : undefined },
+  ].filter(({ words }) => words !== undefined);
+}
+
 export function ChipField<Value extends string>(props: ChipFieldProps<Value>) {
-  const { children, choices, label, maximum, note, placeholder, values } = props;
+  const { children, choices, error, label, maximum, note, placeholder, values } = props;
   const id = useId();
   const marker = useRef<HTMLSpanElement>(null);
   const typing = useTyping(props);
   const { offered, problem, text } = typing;
-  const message = problem ?? note;
+  const isFailed = (problem ?? error) !== undefined;
+  const messages = listMessages({ error, id, note, problem });
   const combobox = useCombobox({
     onDropdownClose: () => {
       combobox.resetSelectedOption();
@@ -114,7 +127,7 @@ export function ChipField<Value extends string>(props: ChipFieldProps<Value>) {
       <label htmlFor={id} className={classes['label']}>
         {label}
       </label>
-      <RuleValue isFailed={problem !== undefined}>
+      <RuleValue isFailed={isFailed}>
         {values.map((value) => (
           <Chip
             key={value}
@@ -150,8 +163,8 @@ export function ChipField<Value extends string>(props: ChipFieldProps<Value>) {
               type="text"
               dir="auto"
               autoComplete="off"
-              aria-describedby={message === undefined ? undefined : `${id}-message`}
-              aria-invalid={problem === undefined ? undefined : true}
+              aria-describedby={messages.map((message) => message.id).join(' ') || undefined}
+              aria-invalid={isFailed || undefined}
               placeholder={values.length === 0 ? placeholder : undefined}
               value={text}
               onBlur={() => {
@@ -195,15 +208,11 @@ export function ChipField<Value extends string>(props: ChipFieldProps<Value>) {
         </Combobox>
         <span ref={marker} hidden />
       </RuleValue>
-      {message !== undefined && (
-        <Text
-          id={`${id}-message`}
-          look="dense-note"
-          tone={problem === undefined ? 'soft' : 'failed'}
-        >
-          {message}
+      {messages.map(({ id: messageId, tone, words }) => (
+        <Text key={messageId} id={messageId} look="dense-note" tone={tone}>
+          {words}
         </Text>
-      )}
+      ))}
       {children}
     </div>
   );

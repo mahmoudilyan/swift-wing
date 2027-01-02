@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { companyCountriesSchema } from './company-countries.ts';
+import { chosenCountriesSchema, companyCountriesSchema } from './company-countries.ts';
 import { adPlatformSchema, platformConnectionSchema } from './connection-contract.ts';
 import { creditAmountSchema } from './credits.ts';
 import { leftOutReasons } from './decide-ad-lead.ts';
@@ -77,6 +77,7 @@ export const audienceDetailSchema = audienceSummarySchema.extend({
   createdAt: time,
   withoutEmailCount: count,
   emailColumnId: z.uuid().nullable(),
+  hasCompanyCountries: z.boolean(),
 });
 export type AudienceDetail = z.output<typeof audienceDetailSchema>;
 
@@ -84,6 +85,7 @@ export const audienceOptionsSchema = z.object({
   lists: z.array(z.object({ id: z.uuid(), name: z.string(), leadCount: count })),
   platforms: z.array(platformConnectionSchema),
   names: z.array(z.string()),
+  companyCountries: z.array(z.string()).nullable(),
 });
 export type AudienceOptions = z.output<typeof audienceOptionsSchema>;
 
@@ -99,6 +101,7 @@ export const audienceInputSchema = z.object({
   match: matchSchema,
   hasPermission: z.boolean(),
   hasGooglePermission: z.boolean(),
+  companyCountries: chosenCountriesSchema.optional(),
 });
 export type AudienceInput = z.output<typeof audienceInputSchema>;
 

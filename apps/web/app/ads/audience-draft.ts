@@ -1,4 +1,9 @@
-import { adPlatforms, findAudienceProblems, longestAudienceName } from '@swift-wing/shared';
+import {
+  adPlatforms,
+  countriesMissing,
+  findAudienceProblems,
+  longestAudienceName,
+} from '@swift-wing/shared';
 import type {
   AdPlatform,
   AudienceDetail,
@@ -23,6 +28,7 @@ export type AudienceDraft = {
   match: Partial<AudienceMatch>;
   permission: Consent | null;
   googlePermission: Consent | null;
+  companyCountries: readonly string[];
 };
 
 export type DraftContext = {
@@ -30,15 +36,17 @@ export type DraftContext = {
   lists: AudienceOptions['lists'];
   names: readonly string[];
   kept: readonly AdPlatform[] | null;
+  companyCountries: readonly string[] | null;
   withPhone: number;
 };
 
-export type AudienceField = AudienceProblem['field'] | 'list' | 'name';
+export type AudienceField = AudienceProblem['field'] | 'companyCountries' | 'list' | 'name';
 export type AudienceErrors = Partial<Record<AudienceField, string>>;
 const audienceFields = [
   'list',
   'platforms',
   'match',
+  'companyCountries',
   'permission',
   'googlePermission',
   'name',
@@ -52,6 +60,7 @@ export function startDraft(listId: string | null): AudienceDraft {
     match: {},
     permission: null,
     googlePermission: null,
+    companyCountries: [],
   };
 }
 
@@ -69,6 +78,7 @@ export function readDraft({ list, match, name, targets }: AudienceDetail): Audie
     match,
     permission: consent,
     googlePermission: consent.platforms.includes('google_ads') ? consent : null,
+    companyCountries: [],
   };
 }
 
@@ -134,6 +144,7 @@ export function readValues(draft: AudienceDraft, context: DraftContext): Audienc
     name: draft.name ?? (list === undefined ? '' : suggestName(list.name, context.names)),
     hasPermission: covers(draft.permission, wanted, isNew),
     hasGooglePermission: covers(draft.googlePermission, wanted, isNew),
+    ...(context.companyCountries === null && { companyCountries: [...draft.companyCountries] }),
   };
 }
 
@@ -156,6 +167,9 @@ export function checkValues(values: AudienceValues, names: readonly string[]): A
   }
   for (const { field, message } of findAudienceProblems(values)) {
     errors[field] = [errors[field], message].filter(Boolean).join(' ');
+  }
+  if (values.companyCountries?.length === 0) {
+    errors.companyCountries = countriesMissing;
   }
   const nameError = checkName(values.name, names);
   return nameError === undefined ? errors : { ...errors, name: nameError };

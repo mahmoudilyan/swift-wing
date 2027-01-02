@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
-import { companyCountriesSchema } from './company-countries.ts';
+import {
+  chosenCountriesSchema,
+  companyCountriesSchema,
+  listCountryNames,
+} from './company-countries.ts';
 
 test('keeps each country once, as a code in order', () => {
   expect(companyCountriesSchema.parse(['us', ' SA ', 'DE', 'US'])).toEqual(['DE', 'SA', 'US']);
@@ -12,3 +16,14 @@ test.each([[[]], [['XX']], [['US', '']], [['Germany']], [['USA']], [['EU']], [[n
     expect(companyCountriesSchema.safeParse(countries).success).toBe(false);
   },
 );
+
+test('a choice can still be empty, and is cleaned in the same way', () => {
+  expect(chosenCountriesSchema.parse([])).toEqual([]);
+  expect(chosenCountriesSchema.parse(['us', ' SA ', 'US'])).toEqual(['SA', 'US']);
+  expect(chosenCountriesSchema.safeParse(['XX']).success).toBe(false);
+});
+
+test('names the countries as one list', () => {
+  expect(listCountryNames(['DE'])).toBe('Germany');
+  expect(listCountryNames(['DE', 'EG', 'SA'])).toBe('Germany, Egypt and Saudi Arabia');
+});

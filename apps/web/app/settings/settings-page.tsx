@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import classes from './settings-page.module.css';
 
+export const adminNote = 'Only an admin of this workspace can change this.';
+
 const places = [
   { address: '/settings', name: 'Workspace', phoneTitle: 'Workspace settings' },
   { address: '/settings/plan', name: 'Plan and credits', phoneTitle: 'Plan and invoices' },

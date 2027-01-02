@@ -3,7 +3,12 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Form, useNavigation } from 'react-router';
 import type { Moments } from '../describe-time.ts';
-import { MatchFields, PermissionFields, PlatformFields } from './audience-fields.tsx';
+import {
+  CountriesPart,
+  MatchFields,
+  PermissionFields,
+  PlatformFields,
+} from './audience-fields.tsx';
 import classes from './audience-form.module.css';
 import { describeWait } from './describe-estimate.ts';
 import { EstimatePanel } from './estimate-panel.tsx';
@@ -73,6 +78,7 @@ export function AudienceFormPage({
           {children}
           <PlatformFields form={form} moments={moments} returnTo={returnTo} />
           <MatchFields form={form} />
+          <CountriesPart form={form} />
           <PermissionFields form={form} />
         </div>
         <div className={classes['right']}>

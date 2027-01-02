@@ -7,6 +7,7 @@ import {
   listAudiences,
   listAudienceSyncs,
   pauseAudience,
+  readCompanyCountries,
   repeatRemovals,
   resumeAudience,
 } from '@swift-wing/database';
@@ -22,7 +23,7 @@ import { z } from 'zod';
 import { describeConnections } from '../connections/describe-connections.ts';
 import { HttpError } from '../http-error.ts';
 import { requireFound, requireParameters } from '../leads/list-request.ts';
-import { requireUser } from '../require-workspace.ts';
+import { isAdmin, requireUser } from '../require-workspace.ts';
 import type { AudienceOptions } from './audience-options.ts';
 import { addAudience, noAudience, saveAudience, syncAudience } from './change-audiences.ts';
 import { estimateAudience } from './estimate-audience.ts';
@@ -38,6 +39,7 @@ function createReaders({ access, requireWorkspace }: AudienceOptions) {
   });
   const readOwner = async (request: FastifyRequest) => ({
     userId: requireUser(request),
+    isAdmin: isAdmin(request),
     workspaceId: await requireWorkspace(request),
   });
   const readReference = async (request: FastifyRequest) => ({
@@ -60,13 +62,14 @@ function registerReadRoutes(server: FastifyInstance, options: AudienceOptions) {
   server.get('/audiences/options', async (request, reply) => {
     const { workspaceId } = await readView(request);
     const { platformsSetUp } = access;
-    const [lists, platforms, names] = await Promise.all([
+    const [lists, platforms, names, companyCountries] = await Promise.all([
       listAudienceLists(database, workspaceId),
       describeConnections(database, { workspaceId, platformsSetUp, names: adPlatforms }),
       listAudienceNames(database, workspaceId),
+      readCompanyCountries(database, workspaceId),
     ]);
     reply.header('cache-control', 'no-store');
-    return { lists, platforms, names };
+    return { lists, platforms, names, companyCountries };
   });
 
   server.post('/audiences/estimate', async (request) => {
