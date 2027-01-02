@@ -80,6 +80,8 @@ function hideQueryValues(logger: NonNullable<FastifyServerOptions['logger']>) {
     : { ...(logger === true ? {} : logger), serializers: requestSerializers };
 }
 
+const longerThanTheWebServer = 15_000;
+
 export function buildServer({
   billing: billingSettings = null,
   clerk,
@@ -139,8 +141,13 @@ export function buildServer({
   registerStripeWebhook(server, billing);
   registerCalendlyWebhook(server, areaOptions);
   registerCollectRoutes(server, areaOptions);
+  const sessionOptions = {
+    ...clerk,
+    hookName: 'onRequest' as const,
+    clockSkewInMs: longerThanTheWebServer,
+  };
   server.register(async (authenticated) => {
-    await authenticated.register(clerkPlugin, { ...clerk, hookName: 'onRequest' });
+    await authenticated.register(clerkPlugin, sessionOptions);
     await authenticated.register(multipart, {
       attachFieldsToBody: true,
       limits: { fields: 4, files: 1, fileSize: maximumFileSize },
