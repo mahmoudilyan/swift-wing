@@ -3,7 +3,9 @@ import type { Lead, ListColumn } from '@swift-wing/shared';
 import { Button, Notice, TextField } from '@swift-wing/ui';
 import { useEffect, useId, useState } from 'react';
 import { isLookingUp, readCell, readValue } from '../describe-cell.ts';
+import { describeAgreementEdit, mergeValue } from '../describe-agreement.ts';
 import { useList } from '../list-context.tsx';
+import { saveFailure } from '../store/create-list-store.ts';
 import classes from './phone-lead.module.css';
 
 type EditValuesProps = { lead: Lead; onDone: () => void };
@@ -20,17 +22,26 @@ function listChanges(
 }
 
 export function EditValues({ lead, onDone }: EditValuesProps) {
-  const { state, store } = useList();
+  const { say, state, store } = useList();
   const { columns } = state.head;
   const id = useId();
   const [texts, setTexts] = useState<ReadonlyMap<string, string>>(new Map());
-  const [failed, setFailed] = useState<string[]>([]);
+  const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map());
   const [isBusy, setIsBusy] = useState(false);
+  const unsaved = columns.filter(({ id: columnId }) => problems.get(columnId) === saveFailure);
   const isTooLong = [...texts.values()].some((text) => text.length > longestCellValue);
 
   useEffect(() => {
     document.getElementById(id)?.querySelector<HTMLElement>('input:enabled')?.focus();
   }, [id]);
+  useEffect(() => {
+    if (problems.size > 0) {
+      document
+        .getElementById(id)
+        ?.querySelector<HTMLElement>('input[aria-invalid="true"]')
+        ?.focus();
+    }
+  }, [id, problems]);
 
   async function save() {
     if (isTooLong) {
@@ -38,21 +49,42 @@ export function EditValues({ lead, onDone }: EditValuesProps) {
     }
     setIsBusy(true);
     const answers = await Promise.all(
-      listChanges(lead, columns, texts).map(async ({ column, text }) => {
-        const isSaved = await store.saveCell({ leadId: lead.id, columnId: column.id, value: text });
-        if (!isSaved) {
-          store.dropDraft(lead.id, column.id);
-        }
-        return isSaved ? [] : [column.name];
-      }),
+      listChanges(lead, columns, texts).map(async ({ column, text }) => ({
+        column,
+        answer: await store.saveCell({ leadId: lead.id, columnId: column.id, value: text }),
+      })),
     );
-    const names = answers.flat();
-    if (names.length === 0) {
+    const saved = answers.flatMap(({ answer, column }) =>
+      answer.problem === undefined ? [{ ...answer, column }] : [],
+    );
+    const edited = saved.reduce(
+      (all, { column, lead: fresh }) => mergeValue(all, column, fresh),
+      lead,
+    );
+    for (const { column, isDateDeleted } of saved) {
+      say(describeAgreementEdit({ lead: edited, column, columns, isDateDeleted }));
+    }
+    if (saved.length === answers.length) {
       onDone();
       return;
     }
-    setFailed(names);
+    const refused = answers.flatMap(({ answer, column }): [string, string][] =>
+      answer.problem === undefined ? [] : [[column.id, answer.problem]],
+    );
+    for (const [columnId] of refused) {
+      store.dropDraft(lead.id, columnId);
+    }
+    setProblems(new Map(refused));
     setIsBusy(false);
+  }
+
+  function findProblem({ id: columnId }: ListColumn, text: string) {
+    const problem = problems.get(columnId);
+    return text.length > longestCellValue
+      ? 'Use 5,000 characters or fewer.'
+      : problem === saveFailure
+        ? undefined
+        : problem;
   }
 
   return (
@@ -64,8 +96,12 @@ export function EditValues({ lead, onDone }: EditValuesProps) {
         void save();
       }}
     >
-      {failed.length > 0 && (
-        <Notice tone="failed" title={`${failed.join(', ')} not saved`}>
+      {unsaved.length > 0 && (
+        <Notice
+          isAnnounced
+          tone="failed"
+          title={`${unsaved.map(({ name }) => name).join(', ')} not saved`}
+        >
           Check your connection and save again.
         </Notice>
       )}
@@ -80,7 +116,7 @@ export function EditValues({ lead, onDone }: EditValuesProps) {
             autoComplete="off"
             disabled={isLocked}
             note={isLocked ? 'A run is looking this up.' : undefined}
-            error={text.length > longestCellValue ? 'Use 5,000 characters or fewer.' : undefined}
+            error={findProblem(column, text)}
             onChange={(event) => {
               const { value } = event.currentTarget;
               setTexts((current) => new Map(current).set(column.id, value));

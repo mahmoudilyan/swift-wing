@@ -158,7 +158,7 @@ export function findAgreementColumns(
   };
 }
 
-function findAnswerProblem(how: string | null, holdsAnswers: boolean) {
+export function findAnswerProblem(how: string | null, holdsAnswers: boolean) {
   const isGiven = how !== null && how.trim() !== '';
   if (isGiven && readAgreementAnswer(how) === null) {
     return saysNo(how) && !saysOnlyYesOrNo(how)

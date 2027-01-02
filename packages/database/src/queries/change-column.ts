@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { sheetColumns } from '../schema/index.ts';
+import { markDeletedColumn } from './agreement-marks.ts';
 import { listReaders, lockSheet } from './enrichment-columns.ts';
 import { listLiveColumns } from './lead-filters.ts';
 import type { SheetReference } from './lead-filters.ts';
@@ -9,7 +10,7 @@ import { endSheetRuns } from './run-control.ts';
 type ColumnReference = SheetReference & { columnId: string };
 
 export type DeleteColumnResult =
-  | { status: 'deleted'; endedRunIds: string[] }
+  | { status: 'deleted'; endedRunIds: string[]; deletedDateCount: number }
   | { status: 'in_use'; columnName: string; readerName: string }
   | { status: 'not_found' | 'live_list' };
 
@@ -64,10 +65,14 @@ export function deleteColumn(
       return { status: 'in_use', columnName: column.name, readerName: reader.name };
     }
     const endedRunIds = await endSheetRuns(transaction, { ...reference, columnId });
+    const deletedDateCount =
+      column.field === 'agreed_to_ads_on'
+        ? await markDeletedColumn(transaction, reference.sheetId, column)
+        : 0;
     await transaction
       .update(sheetColumns)
       .set({ deletedAt: sql`clock_timestamp()` })
       .where(and(eq(sheetColumns.id, columnId), isNull(sheetColumns.deletedAt)));
-    return { status: 'deleted', endedRunIds };
+    return { status: 'deleted', endedRunIds, deletedDateCount };
   });
 }

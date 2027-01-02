@@ -2,7 +2,6 @@ import { longestCellValue } from '@swift-wing/shared';
 import { Button, TextField } from '@swift-wing/ui';
 import { useEffect, useId, useState } from 'react';
 import { useList } from '../list-context.tsx';
-import { saveFailure } from '../store/create-list-store.ts';
 import classes from './panel.module.css';
 
 type ValueEditorProps = {
@@ -34,13 +33,13 @@ export function ValueEditor({ label, leadId, columnId, value, onDone }: ValueEdi
       return;
     }
     setIsBusy(true);
-    const isSaved = await store.saveCell({ leadId, columnId, value: text });
-    if (isSaved) {
+    const saved = await store.saveCell({ leadId, columnId, value: text });
+    if (saved.problem === undefined) {
       onDone();
       return;
     }
     store.dropDraft(leadId, columnId);
-    setProblem(saveFailure);
+    setProblem(saved.problem);
     setIsBusy(false);
   }
 

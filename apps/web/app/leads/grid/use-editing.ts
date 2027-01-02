@@ -1,6 +1,7 @@
 import type { Lead, ListColumn } from '@swift-wing/shared';
 import { useState } from 'react';
 import { readValue } from '../describe-cell.ts';
+import { describeAgreementEdit } from '../describe-agreement.ts';
 import { useList } from '../list-context.tsx';
 import { draftKey } from '../store/list-state.ts';
 import type { EditEnd } from './cell-editor.tsx';
@@ -17,13 +18,17 @@ export function useEditing({
   cursor,
   moveTo,
 }: Pick<ReturnType<typeof useGridPlaces>, 'cursor' | 'moveTo'>) {
-  const { state, store } = useList();
+  const { say, state, store } = useList();
   const [editor, setEditor] = useState<OpenEditor | null>(null);
 
-  function save(lead: Lead, column: ListColumn, value: string) {
+  async function save(lead: Lead, column: ListColumn, value: string) {
     const isUnsaved = state.drafts.has(draftKey(lead.id, column.id));
-    if (isUnsaved || value !== readValue(lead, column)) {
-      void store.saveCell({ leadId: lead.id, columnId: column.id, value });
+    if (!isUnsaved && value === readValue(lead, column)) {
+      return;
+    }
+    const saved = await store.saveCell({ leadId: lead.id, columnId: column.id, value });
+    if (saved.problem === undefined) {
+      say(describeAgreementEdit({ ...saved, column, columns: state.head.columns }));
     }
   }
 
@@ -39,7 +44,7 @@ export function useEditing({
     },
     save: ({ column, index, lead }: CellReference, value: string, end: EditEnd) => {
       setEditor(null);
-      save(lead, column, value);
+      void save(lead, column, value);
       if (end !== 'stay') {
         const step = steps[end];
         const position = state.head.columns.findIndex(({ id }) => id === column.id) + 1;
@@ -50,7 +55,7 @@ export function useEditing({
       if (lead === undefined || column?.kind !== 'text') {
         return false;
       }
-      save(lead, column, '');
+      void save(lead, column, '');
       return true;
     },
   };

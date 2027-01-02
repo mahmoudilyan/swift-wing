@@ -164,11 +164,13 @@ test('renames and deletes columns', async () => {
     body: { code: 'column_in_use', error: 'Company is used to look up Mail. Delete Mail first.' },
   });
   signalWithStart.mockClear();
-  expect((await list.send('DELETE', list.columnUrl)).status).toBe(204);
+  expect(await list.send('DELETE', list.columnUrl)).toMatchObject({
+    ...{ status: 200, body: { deletedDateCount: 0 } },
+  });
   expect((await list.send('DELETE', list.columnUrl)).status).toBe(404);
   expect((await findRun(database, run))?.run.status).toBe('ending');
   expect(signalWithStart).toHaveBeenCalledTimes(1);
-  expect((await list.send('DELETE', companyUrl)).status).toBe(204);
+  expect((await list.send('DELETE', companyUrl)).status).toBe(200);
 });
 
 test('estimates, starts and signals a run', async () => {

@@ -1,5 +1,6 @@
 import type { Lead, LeadView, ListColumn } from '@swift-wing/shared';
 import { createContext, useContext } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import type { Moments } from '../describe-time.ts';
 import type { RunControls } from '../runs/use-run-controls.ts';
 import type { Selection } from './selection.ts';
@@ -12,6 +13,8 @@ export type PageMessage = {
   text?: string;
   tone: 'failed' | 'plain';
   copy?: { words: string; text: string };
+  withoutDate?: readonly Lead[];
+  uncountedLeadId?: string;
 };
 
 export type ListDialog =
@@ -36,7 +39,8 @@ export type ListPage = {
   selectedCount: number;
   select: (change: (selection: Selection) => Selection) => void;
   ask: (dialog: ListDialog) => void;
-  say: (message: PageMessage | null) => void;
+  message: PageMessage | null;
+  say: Dispatch<SetStateAction<PageMessage | null>>;
   runs: ListRuns;
 };
 

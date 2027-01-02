@@ -1,5 +1,5 @@
 import { leadPageSize } from '@swift-wing/shared';
-import type { LeadView } from '@swift-wing/shared';
+import type { EditedLead, LeadView } from '@swift-wing/shared';
 import { isSameView } from '../list-address.ts';
 import type { CellEdit, ListApi } from './list-api.ts';
 import {
@@ -8,6 +8,7 @@ import {
   changeDraft,
   draftKey,
   findLeadAt,
+  findLoadedLead,
   isChanging,
   hasGrown,
   keepShownBlocks,
@@ -21,6 +22,7 @@ import {
 import type { LeadRange, ListState, LoadedList } from './list-state.ts';
 import { createPoller } from '../../poller.ts';
 
+type SavedCell = (EditedLead & { problem?: never }) | { problem: string };
 export type ListStore = ReturnType<typeof createListStore>;
 
 const activePause = 1000;
@@ -159,26 +161,28 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
     return answer;
   }
 
-  async function saveCell(edit: CellEdit) {
+  async function saveCell(edit: CellEdit): Promise<SavedCell> {
     const key = draftKey(edit.leadId, edit.columnId);
     const draft = { value: edit.value, problem: null };
     set(changeDraft(state, key, draft));
     const savedBefore = savedCount;
-    const { value } = await sendInOrder(edit);
+    const answer = await sendInOrder(edit);
     const isLatest = state.drafts.get(key) === draft;
-    if (value === undefined) {
+    if (answer.value === undefined) {
+      const problem = answer.code === 'not_a_date' ? answer.error : saveFailure;
       if (isLatest) {
-        set(changeDraft(state, key, { ...draft, problem: saveFailure }));
+        set(changeDraft(state, key, { ...draft, problem }));
       }
-      return false;
+      return { problem };
     }
+    const { value } = answer;
     const isNewest = savedBefore === savedCount;
     savedCount += 1;
     const saved = isNewest
       ? replaceLeads(state, [value.lead])
       : replaceCell(state, value.lead, edit.columnId);
     set(isLatest ? changeDraft(saved, key, null) : saved);
-    return true;
+    return { ...value, lead: findLoadedLead(state, edit.leadId)?.lead ?? value.lead };
   }
 
   async function listLeadIds({ first, last }: LeadRange) {

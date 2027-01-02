@@ -1,4 +1,4 @@
-import { maximumListLeads, readLeadField } from '@swift-wing/shared';
+import { leadKeys, maximumListLeads, readLeadField } from '@swift-wing/shared';
 import type { ColumnField, LeadField } from '@swift-wing/shared';
 import { and, eq, isNull, max, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -7,9 +7,11 @@ import { enrichedCells, liveListLeads, sheetRows } from '../schema/index.ts';
 import { countRows } from './append-rows.ts';
 import { recordEvents } from './events.ts';
 import type { EventCause } from './events.ts';
-import { ensureFieldColumns, listColumns } from './list-columns.ts';
+import { readDeletedDays } from './import-agreements.ts';
+import { ensureFieldColumns, listColumns, readFieldKeys } from './list-columns.ts';
 import type { ListColumn } from './list-columns.ts';
 import { lockList } from './lock-list.ts';
+import { readLeadValues } from './read-lead-values.ts';
 
 export type LeadMove = {
   workspaceId: string;
@@ -64,6 +66,10 @@ function readFilled(columns: readonly ListColumn[], { origins, values }: SourceC
   });
 }
 
+function isAgreement(field: ColumnField | null) {
+  return field === 'agreed_to_ads_on' || field === 'ads_agreement';
+}
+
 type FilledCell = {
   field: ColumnField | null;
   name: string;
@@ -97,6 +103,24 @@ async function mapValues(
     return source === undefined ? [] : [{ column, value: source.value, origin: source.origin }];
   });
   return mapped;
+}
+
+async function keepDeleted(
+  transaction: Transaction,
+  targetSheetId: string,
+  mapped: Awaited<ReturnType<typeof mapValues>>,
+) {
+  if (!mapped.some(({ column }) => column.field === 'agreed_to_ads_on')) {
+    return mapped;
+  }
+  const columns = await listColumns(transaction, targetSheetId);
+  const values = Object.fromEntries(mapped.map(({ column, value }) => [column.key, value]));
+  const lead = readLeadValues(values, readFieldKeys(columns));
+  const findDeletedDay = await readDeletedDays(transaction, targetSheetId, columns);
+  const deletedOn = findDeletedDay(leadKeys(lead));
+  return deletedOn !== null && deletedOn >= (lead.agreed_to_ads_on ?? '')
+    ? mapped.filter(({ column: { field } }) => !isAgreement(field))
+    : mapped;
 }
 
 async function insertCopy(
@@ -177,7 +201,8 @@ export async function addLeadToList(
   if ((await countRows(transaction, targetSheetId)) >= maximumListLeads) {
     return 'list_full';
   }
-  const mapped = await mapValues(transaction, move, source);
+  const filled = await mapValues(transaction, move, source);
+  const mapped = await keepDeleted(transaction, targetSheetId, filled);
   const { leadId, phoneTypedAt } = source;
   const rowId = await insertCopy(transaction, targetSheetId, { leadId, phoneTypedAt, mapped });
   await recordEvents(transaction, [

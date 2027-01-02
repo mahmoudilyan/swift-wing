@@ -124,10 +124,11 @@ export const cellEditSchema = z.object({
     .nullable(),
 });
 
-export const editedLeadSchema = z.object({ lead: leadSchema });
+export const editedLeadSchema = z.object({ lead: leadSchema, isDateDeleted: z.boolean() });
 
 export const selectionRequestSchema = z.object({ selection: leadSelectionSchema });
 export const deletedLeadsSchema = z.object({ deletedCount: count });
+export const deletedColumnSchema = z.object({ deletedDateCount: count });
 
 export const inputChoices = ['name', 'company', 'domain', 'linkedin_url'] as const;
 export type InputChoice = (typeof inputChoices)[number];
@@ -186,6 +187,8 @@ export const newRunSchema = estimateRequestSchema.extend({
 export type LeadCell = z.output<typeof cellSchema>;
 export type LatestSignal = z.output<typeof latestSignalSchema>;
 export type Lead = z.output<typeof leadSchema>;
+export type EditedLead = z.output<typeof editedLeadSchema>;
+export type DeletedColumn = z.output<typeof deletedColumnSchema>;
 export type ColumnProgress = z.output<typeof columnProgressSchema>;
 export type ListColumn = z.output<typeof listColumnSchema>;
 export type ListHead = z.output<typeof listHeadSchema>;

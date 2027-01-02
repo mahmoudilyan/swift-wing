@@ -160,14 +160,17 @@ test('a typed day counts in the same way, and is gone when the cell is emptied',
     await indexAll();
     return (await readAgreements(sheetId))[0]?.[0];
   };
-  const days = ['2026-05-06', ...unclear, '3 April 2026', null];
+  const days = ['2026-05-06', ...unclear, '3 April 2026', null, ...unclear];
 
   const read = [];
   for (const day of days) {
     read.push(await edit(day));
   }
 
-  expect(read).toEqual(['2026-05-06', ...unclear.map(() => null), '2026-04-03', null]);
+  expect(read).toEqual([
+    ...['2026-05-06', ...unclear.map(() => '2026-05-06')],
+    ...['2026-04-03', null, ...unclear.map(() => null)],
+  ]);
 });
 
 test('a day that has started nowhere yet is no agreement', async () => {

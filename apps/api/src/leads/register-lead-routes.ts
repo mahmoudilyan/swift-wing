@@ -18,7 +18,7 @@ import {
   readLeadView,
   selectionRequestSchema,
 } from '@swift-wing/shared';
-import type { Lead, LeadDetail, LeadPage, ListHead, LiveLeads } from '@swift-wing/shared';
+import type { EditedLead, LeadDetail, LeadPage, ListHead, LiveLeads } from '@swift-wing/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
@@ -110,7 +110,7 @@ export function registerLeadRoutes(server: FastifyInstance, options: AreaOptions
 
   server.patch(
     '/lists/:listId/rows/:rowId/cells/:columnId',
-    async (request): Promise<{ lead: Lead }> => {
+    async (request): Promise<EditedLead> => {
       const [rowId, columnId] = [readRowId(request), readColumnId(request)];
       const list = await readListRequest(options, request);
       const { value } = cellEditSchema.parse(request.body);
@@ -120,16 +120,22 @@ export function registerLeadRoutes(server: FastifyInstance, options: AreaOptions
         return requireFound(lead, noLead);
       };
       await readLead();
-      const isSaved = await editCell(database, {
+      const result = await editCell(database, {
         workspaceId: list.workspaceId,
         rowId,
         columnId,
         value: value === '' ? null : value,
       });
-      if (!isSaved) {
-        throw new HttpError(404, noColumn);
+      switch (result.status) {
+        case 'saved':
+          return { lead: await readLead(), isDateDeleted: result.isDateDeleted };
+        case 'not_a_date':
+          throw new HttpError(400, 'Enter a day that is not in the future, like 2026-04-03.', {
+            code: 'not_a_date',
+          });
+        case 'not_found':
+          throw new HttpError(404, noColumn);
       }
-      return { lead: await readLead() };
     },
   );
 

@@ -1,5 +1,5 @@
 import { leadPageSchema, liveLeadsSchema, writeLeadView } from '@swift-wing/shared';
-import type { Lead, LeadPage, LeadView, LiveLeads } from '@swift-wing/shared';
+import type { EditedLead, LeadPage, LeadView, LiveLeads } from '@swift-wing/shared';
 import { readJson, sendCommand } from '../../send-command.ts';
 import type { Answer } from '../../send-command.ts';
 import { listAnswerSchemas } from '../list-commands.ts';
@@ -12,7 +12,7 @@ type RowsRequest = { view: LeadView; offset: number; limit: number };
 export type ListApi = {
   loadRows: (request: RowsRequest, signal: AbortSignal) => Promise<LeadPage | undefined>;
   loadLive: (leadIds: readonly string[], signal: AbortSignal) => Promise<LiveLeads | undefined>;
-  saveCell: (edit: CellEdit) => Promise<Answer<{ lead: Lead }>>;
+  saveCell: (edit: CellEdit) => Promise<Answer<EditedLead>>;
 };
 
 export function sendListCommand<Intent extends ListIntent>(

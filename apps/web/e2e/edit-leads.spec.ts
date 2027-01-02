@@ -146,6 +146,154 @@ test('exports, keeps a lead from being contacted, and deletes', async ({ context
   await expect(page.getByRole('main').getByText(name)).toHaveCount(0);
 });
 
+const dated = [
+  'Name,Company,Agreed to ads on,How they agreed to ads',
+  'Ada Moss,Kestrel,2026-04-03,Form at our fair',
+  'Ben Hart,Alder & Rowe,2026-04-04,Form at our fair',
+  'Cleo Ruiz,Juniper,,',
+  'Dan Webb,Osprey,2026-04-05,Form at our fair',
+].join('\n');
+const wrongDay = 'Enter a day that is not in the future, like 2026-04-03.';
+const fillIn = "Fill in 'How they agreed to ads' too. Without it the date does not count.";
+const oneGone =
+  'The date is gone from this list only. Did this person withdraw? Put them on do not contact.';
+const twoGone =
+  'The dates are gone from this list only. Did these 2 people withdraw? Put them on do not contact.';
+const sizes = [
+  { width: 320, height: 640 },
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+];
+
+async function expectFitsEverywhere(page: Page, words: string) {
+  for (const size of sizes) {
+    const where = `${size.width} px`;
+    await page.setViewportSize(size);
+    await expect(page.getByText(words).filter({ visible: true }), where).toBeVisible();
+    expect(await findOverflow(page), where).toBe(0);
+    expect(await findWcagViolations(page), where).toEqual([]);
+  }
+}
+
+async function expectFitsPhones(page: Page) {
+  for (const size of [
+    { width: 320, height: 640 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    expect(await findOverflow(page), `${size.width} px`).toBe(0);
+    expect(await findWcagViolations(page), `${size.width} px`).toEqual([]);
+  }
+}
+
+test('refuses a day that cannot be read, and says when a date does not count', async ({ page }, {
+  testId,
+}) => {
+  await importLeads(page, { content: dated, name: `Days ${testId}` });
+  const day = cellOf(page, 3, 3);
+  await day.click();
+  await page.keyboard.type('03/04/2026');
+  await page.keyboard.press('Enter');
+  await expect(day.getByRole('alert')).toHaveText(wrongDay);
+  await expect(day.getByRole('textbox')).toHaveAccessibleDescription(wrongDay);
+  expect(await findWcagViolations(page)).toEqual([]);
+
+  await day.getByRole('textbox').fill('3 April 2026');
+  await page.keyboard.press('Enter');
+  await expect(day).toHaveText('2026-04-03');
+  const words = page.getByRole('status').filter({ hasText: 'the date does not count' });
+  await expect(words).toHaveText(fillIn);
+  await expectFitsEverywhere(page, fillIn);
+
+  await cellOf(page, 3, 4).click();
+  await page.keyboard.type('Yes');
+  await page.keyboard.press('Enter');
+  await expect(words).toHaveText(
+    'Yes or no is not enough. Say how they agreed. Until then the date does not count.',
+  );
+  await cellOf(page, 3, 4).dblclick();
+  await page.keyboard.type(', on our form');
+  await page.keyboard.press('Enter');
+  await expect(cellOf(page, 3, 4)).toHaveText('Yes, on our form');
+  await expect(words).toHaveCount(0);
+});
+
+test('empties several dates in a row, and offers do not contact for these people', async ({
+  page,
+}, { testId }) => {
+  await importLeads(page, { content: dated, name: `Withdrawn ${testId}` });
+  await cellOf(page, 1, 3).click();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('status').filter({ hasText: 'The date' })).toHaveText(oneGone);
+  await expect(cellOf(page, 2, 3)).toBeFocused();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('status').filter({ hasText: 'The date' })).toHaveText(twoGone);
+  await expect(cellOf(page, 3, 3)).toBeFocused();
+  await expectFitsEverywhere(page, twoGone);
+
+  await page.getByRole('button', { name: "Don't contact" }).click();
+  const question = page.getByRole('dialog', { name: "Don't contact 2 leads?" });
+  await question.getByRole('button', { name: "Don't contact" }).click();
+  await expect(page.getByText('2 leads will not be contacted')).toBeVisible();
+  await expect(cellOf(page, 3, 3)).toBeFocused();
+  await page.reload();
+  await expect(cellOf(page, 4, 3)).toHaveText('2026-04-05');
+  await expect(cellOf(page, 1, 3)).toHaveText('');
+  await expect(cellOf(page, 2, 3)).toHaveText('');
+
+  await page.getByRole('columnheader', { name: 'Agreed to ads on' }).getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Delete column' }).click();
+  await expect(question.or(page.getByRole('dialog'))).toContainText(
+    'The dates go from this list only. To stop ads for somebody everywhere, put them on do not contact.',
+  );
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete column' }).click();
+  await expect(page.getByRole('columnheader', { name: 'Agreed to ads on' })).toHaveCount(0);
+  await expectFitsEverywhere(page, `${oneGone} Tick their row, then choose Don't contact.`);
+});
+
+test('a phone says the same about a wrong, an uncounted and a deleted date', async ({ page }, {
+  testId,
+}) => {
+  await importLeads(page, { content: dated, name: `Phone ${testId}` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('link', { name: /Cleo Ruiz/ }).click();
+  const title = page.getByRole('heading', { level: 1, name: 'Lead 3 of 4' });
+  await expect(title).toBeFocused();
+  const edit = async (label: string, value: string) => {
+    await page.getByRole('textbox', { name: label }).fill(value);
+    await page.getByRole('button', { name: 'Save' }).click();
+  };
+  const openValues = async () => {
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Edit values' }).click();
+  };
+  await openValues();
+  await edit('Agreed to ads on', 'last spring');
+  const day = page.getByRole('textbox', { name: 'Agreed to ads on' });
+  await expect(day).toBeFocused();
+  await expect(day).toHaveAccessibleDescription(wrongDay);
+  await expect(page.getByText('Check your connection')).toHaveCount(0);
+  await expectFitsPhones(page);
+
+  await edit('Agreed to ads on', '3 April 2026');
+  await expect(page.getByText(fillIn).filter({ visible: true })).toBeVisible();
+  await expectFitsPhones(page);
+
+  await openValues();
+  await edit('Agreed to ads on', '');
+  await expect(page.getByText(oneGone).filter({ visible: true })).toBeVisible();
+  await expectFitsPhones(page);
+  await page.getByRole('button', { name: "Don't contact" }).click();
+  await page.getByRole('dialog').getByRole('button', { name: "Don't contact" }).click();
+  await expect(
+    page.getByText('Cleo Ruiz will not be contacted').filter({ visible: true }),
+  ).toBeVisible();
+  await expect(title).toBeFocused();
+  await expectFitsPhones(page);
+});
+
 test('reaches the last of many leads at once', async ({ page }, { testId }) => {
   test.slow();
   const rows = Array.from({ length: 5000 }, (_, index) => `Lead number ${index + 1},Alder`);

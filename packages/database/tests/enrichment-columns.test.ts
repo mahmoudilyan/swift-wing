@@ -205,6 +205,7 @@ test('ends the run of a deleted column and writes no more results', async () => 
   expect(await deleteColumn(database, column)).toEqual({
     status: 'deleted',
     endedRunIds: [run.runId],
+    deletedDateCount: 0,
   });
   expect((await findRun(database, run))?.run.status).toBe('ending');
   expect(

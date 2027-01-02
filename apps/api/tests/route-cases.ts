@@ -250,7 +250,7 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     ['POST /sites/:siteId/check'],
     ['DELETE /sites/:siteId', { owner: 204, isAdminOnly: true }],
     ['DELETE /workflows/:workflowId', { owner: 204 }],
-    ['DELETE /lists/:listId/columns/:columnId', { owner: 204 }],
+    ['DELETE /lists/:listId/columns/:columnId'],
     ['POST /lists/:listId/rows/delete', { body: { selection: { kind: 'rows', rowIds: [rowId] } } }],
     ['POST /lists/:listId/stop-adding', { owner: 204 }],
     ['DELETE /lists/:listId', { owner: 204 }],

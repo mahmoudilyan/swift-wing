@@ -23,6 +23,7 @@ import {
   sheetRows,
   sheets,
 } from '../schema/index.ts';
+import { markDeleted, readTypedDate } from './agreement-marks.ts';
 import { chooseTypedOrigins, withOrigin } from './cell-origins.ts';
 import type { TypedOrigins } from './cell-origins.ts';
 import { rememberAnswer, rememberAttempt } from './found-answers.ts';
@@ -48,6 +49,9 @@ export type CellResult =
 type CellResultRequest = CellKey & { result: CellResult };
 
 type CellEdit = { workspaceId: string; rowId: string; columnId: string; value: string | null };
+
+export type CellEditResult =
+  { status: 'saved'; isDateDeleted: boolean } | { status: 'not_found' | 'not_a_date' };
 
 export const doNotContactReason = 'do_not_contact';
 
@@ -187,7 +191,13 @@ async function lockRow(transaction: Transaction, rowId: string) {
 async function writeValue(
   transaction: Transaction,
   rowId: string,
-  { key, value, origins, isNewPhone = false }: TypedOrigins & { key: number; value: string | null },
+  {
+    key,
+    value,
+    origins,
+    deletedOn = null,
+    isNewPhone = false,
+  }: TypedOrigins & { key: number; value: string | null; deletedOn?: string | null },
 ) {
   const name = sql`${String(key)}::text`;
   const values =
@@ -199,6 +209,7 @@ async function writeValue(
     .set({
       ...{ values, origins, updatedAt: sql`clock_timestamp()` },
       ...(isNewPhone ? { phoneTypedAt: sql`clock_timestamp()` } : {}),
+      ...(deletedOn === null ? {} : markDeleted(deletedOn)),
     })
     .where(
       and(
@@ -368,19 +379,35 @@ async function markEdited(
     .onConflictDoUpdate({ target: [enrichedCells.rowId, enrichedCells.columnId], set: state });
 }
 
-export function editCell(database: Database, edit: CellEdit): Promise<boolean> {
-  return database.transaction(async (transaction) => {
+function readTyped(
+  { field, key, values }: NonNullable<Awaited<ReturnType<typeof findEditedColumn>>>,
+  value: string | null,
+) {
+  return field === 'agreed_to_ads_on'
+    ? readTypedDate(values[key] ?? '', value)
+    : { value, deletedOn: null, isDateDeleted: false };
+}
+
+export function editCell(database: Database, edit: CellEdit): Promise<CellEditResult> {
+  return database.transaction(async (transaction): Promise<CellEditResult> => {
     await lockRow(transaction, edit.rowId);
     const column = await findEditedColumn(transaction, edit);
     if (column === undefined) {
-      return false;
+      return { status: 'not_found' };
     }
-    const { workspaceId, rowId, value } = edit;
-    const typed = await chooseTypedOrigins(transaction, { ...column, workspaceId, column, value });
-    await writeValue(transaction, rowId, { ...typed, key: column.key, value });
+    const typed = readTyped(column, edit.value);
+    if (typed === undefined) {
+      return { status: 'not_a_date' };
+    }
+    const { workspaceId, rowId } = edit;
+    const { deletedOn, isDateDeleted, value } = typed;
+    const origins = await chooseTypedOrigins(transaction, {
+      ...{ ...column, workspaceId, column, value },
+    });
+    await writeValue(transaction, rowId, { ...origins, key: column.key, value, deletedOn });
     if (column.kind === 'waterfall') {
       await markEdited(transaction, edit, column.sheetId);
     }
-    return true;
+    return { status: 'saved', isDateDeleted };
   });
 }

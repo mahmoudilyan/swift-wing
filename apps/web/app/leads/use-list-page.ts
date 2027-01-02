@@ -100,12 +100,12 @@ export function useListPage(loaded: LoadedList) {
     selectedCount: countSelected(selection, state.matchCount),
     select,
     ask: setDialog,
+    message,
     say: setMessage,
     runs: { ...controls, retryCell },
   };
   return {
     list,
-    message,
     dialog,
     closeDialog: () => {
       setDialog(null);

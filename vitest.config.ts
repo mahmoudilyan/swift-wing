@@ -10,7 +10,7 @@ const databaseTests = [
   'apps/api/src/connect-to-temporal.test.ts',
   'apps/api/src/settings/**/*.test.ts',
   'apps/api/src/{columns,data-source,runs}/**/*.test.ts',
-  'apps/api/src/leads/lead-routes.test.ts',
+  'apps/api/src/leads/{lead-routes,typed-dates}.test.ts',
   'apps/api/src/imports/import-{agreements,files,routes,withdrawals}.test.ts',
   'apps/api/src/lists/{list,tool}-routes.test.ts',
   'apps/api/src/people/**/*.test.ts',

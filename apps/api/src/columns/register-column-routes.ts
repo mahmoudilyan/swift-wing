@@ -22,7 +22,7 @@ import {
   newEnrichmentColumnSchema,
   newRunSchema,
 } from '@swift-wing/shared';
-import type { EnrichmentOptions, RunEstimate } from '@swift-wing/shared';
+import type { DeletedColumn, EnrichmentOptions, RunEstimate } from '@swift-wing/shared';
 import { signalRun } from '@swift-wing/workflows/client';
 import type { FastifyInstance } from 'fastify';
 import { HttpError } from '../http-error.ts';
@@ -122,7 +122,7 @@ function registerChangeRoutes(server: FastifyInstance, options: AreaOptions) {
     }
   });
 
-  server.delete('/lists/:listId/columns/:columnId', async (request, reply) => {
+  server.delete('/lists/:listId/columns/:columnId', async (request): Promise<DeletedColumn> => {
     const columnId = readColumnId(request);
     const list = await readListRequest(options, request);
     const result = await deleteColumn(database, { ...list, columnId });
@@ -131,7 +131,7 @@ function registerChangeRoutes(server: FastifyInstance, options: AreaOptions) {
         for (const runId of result.endedRunIds) {
           await signalRun(signalWithStart, { workspaceId: list.workspaceId, runId });
         }
-        return reply.code(204).send();
+        return { deletedDateCount: result.deletedDateCount };
       case 'in_use': {
         const { columnName, readerName } = result;
         throw new HttpError(

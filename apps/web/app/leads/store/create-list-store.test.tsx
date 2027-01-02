@@ -35,7 +35,9 @@ function openStore(change: Partial<ListApi> = {}, loaded = makeList()) {
     ),
     loadLive: vi.fn<ListApi['loadLive']>(() => Promise.resolve(makeLive())),
     saveCell: vi.fn<ListApi['saveCell']>(({ value }) =>
-      Promise.resolve({ value: { lead: makeLead(0, { values: { 1: value } }) } }),
+      Promise.resolve({
+        value: { lead: makeLead(0, { values: { 1: value } }), isDateDeleted: false },
+      }),
     ),
     ...change,
   };
@@ -255,7 +257,7 @@ test('shows an edit at once and an older answer never brings the old value back'
   const saved = store.saveCell({ leadId: idOf(1, 1), columnId: nameColumn, value: 'Ada' });
   expect(store.getState().drafts.get(draftKey(idOf(1, 1), nameColumn))?.value).toBe('Ada');
 
-  expect(await saved).toBe(true);
+  expect(await saved).toMatchObject({ lead: { values: { 1: 'Ada' } }, isDateDeleted: false });
   live.resolve(makeLive({ leads: [makeLead(0)], leadCount: 501 }));
   await refreshed;
   expect(store.getState().drafts.size).toBe(0);
@@ -265,7 +267,7 @@ test('shows an edit at once and an older answer never brings the old value back'
 
 test('sends edits of two cells at once, and a slow answer never undoes the later one', async () => {
   const first = hold<Awaited<ReturnType<ListApi['saveCell']>>>();
-  const second = { lead: makeLead(0, { values: { 3: 'ada@b.co' } }) };
+  const second = { lead: makeLead(0, { values: { 3: 'ada@b.co' } }), isDateDeleted: false };
   const saveCell = vi.fn<ListApi['saveCell']>(({ columnId }) =>
     columnId === nameColumn ? first.promise : Promise.resolve({ value: second }),
   );
@@ -275,9 +277,11 @@ test('sends edits of two cells at once, and a slow answer never undoes the later
   const quick = store.saveCell({ leadId, columnId: emailColumn, value: 'ada@b.co' });
   expect(saveCell).toHaveBeenCalledTimes(2);
   await quick;
-  first.resolve({ value: { lead: makeLead(0, { values: { 1: 'Ada' } }) } });
+  first.resolve({
+    value: { lead: makeLead(0, { values: { 1: 'Ada' } }), isDateDeleted: false },
+  });
 
-  expect(await slow).toBe(true);
+  expect(await slow).toMatchObject({ lead: { values: { 1: 'Ada', 3: 'ada@b.co' } } });
   expect(findLeadAt(store.getState(), 0)?.values).toEqual({ 1: 'Ada', 3: 'ada@b.co' });
   expect(store.getState().drafts.size).toBe(0);
 });
@@ -287,7 +291,9 @@ test('keeps the order of several edits of one cell, also after one failed', asyn
   const saveCell = vi.fn<ListApi['saveCell']>(({ value }) =>
     value === 'A'
       ? first.promise
-      : Promise.resolve({ value: { lead: makeLead(0, { values: { 1: value } }) } }),
+      : Promise.resolve({
+          value: { lead: makeLead(0, { values: { 1: value } }), isDateDeleted: false },
+        }),
   );
   const { store } = openStore({ saveCell });
   const save = (value: string) =>
@@ -307,20 +313,34 @@ test('keeps a value that was not saved, with the reason, until it is saved or dr
   let isDown = true;
   const lead: Lead = makeLead(0, { values: { 3: 'ada@example.com' } });
   const { store } = openStore({
-    saveCell: () => Promise.resolve(isDown ? { error: 'down' } : { value: { lead } }),
+    saveCell: () =>
+      Promise.resolve(isDown ? { error: 'down' } : { value: { lead, isDateDeleted: false } }),
   });
   const edit = { leadId: idOf(1, 1), columnId: emailColumn, value: 'ada@example.com' };
   const key = draftKey(edit.leadId, edit.columnId);
-  expect(await store.saveCell(edit)).toBe(false);
+  expect(await store.saveCell(edit)).toEqual({ problem: saveFailure });
   expect(store.getState().drafts.get(key)).toEqual({ value: edit.value, problem: saveFailure });
 
   isDown = false;
-  expect(await store.saveCell(edit)).toBe(true);
+  expect(await store.saveCell(edit)).toEqual({ lead, isDateDeleted: false });
   expect(store.getState().drafts.size).toBe(0);
   isDown = true;
   await store.saveCell(edit);
   store.dropDraft(edit.leadId, edit.columnId);
   expect(store.getState().drafts.size).toBe(0);
+});
+
+test('shows why a day was refused, in the words of the server', async () => {
+  const error = 'Enter a day that is not in the future, like 2026-04-03.';
+  const { store } = openStore({
+    saveCell: () => Promise.resolve({ error, code: 'not_a_date' }),
+  });
+  const edit = { leadId: idOf(1, 1), columnId: nameColumn, value: '03/04/2026' };
+
+  expect(await store.saveCell(edit)).toEqual({ problem: error });
+
+  const key = draftKey(edit.leadId, edit.columnId);
+  expect(store.getState().drafts.get(key)).toEqual({ value: edit.value, problem: error });
 });
 
 test('lists the leads between two places, also those not loaded', async () => {

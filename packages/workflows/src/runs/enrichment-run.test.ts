@@ -398,7 +398,7 @@ test('ends the run of a deleted column', async () => {
     );
     const { columnId, sheetId, workspaceId } = list;
     const deleted = await deleteColumn(database, { workspaceId, sheetId, columnId });
-    expect(deleted).toEqual({ status: 'deleted', endedRunIds: [run.runId] });
+    expect(deleted).toMatchObject({ status: 'deleted', endedRunIds: [run.runId] });
     await signal(run);
     await handle.result();
   });

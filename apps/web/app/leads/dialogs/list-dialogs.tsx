@@ -1,8 +1,10 @@
 import type { Lead, ListColumn } from '@swift-wing/shared';
+import { useEffect } from 'react';
 import { useNavigate, useRevalidator } from 'react-router';
 import { ConfirmDialog } from '../../components/confirm-dialog.tsx';
 import { formatCount, formatNumber } from '../../format-count.ts';
 import { describeBlockedLeads } from '../describe-blocked-leads.ts';
+import { describeDeletedDates } from '../describe-agreement.ts';
 import { nameLead } from '../describe-cell.ts';
 import { useList } from '../list-context.tsx';
 import type { ListDialog } from '../list-context.tsx';
@@ -47,7 +49,7 @@ function RenameColumn({ column, onClose }: DialogProps<{ column: ListColumn }>) 
 const finalStatuses: readonly string[] = ['finished', 'ended', 'ending'];
 
 function DeleteColumn({ column, onClose }: DialogProps<{ column: ListColumn }>) {
-  const { changeView, listId, state, store } = useList();
+  const { changeView, listId, say, state, store } = useList();
   const isFilled = state.head.runBar?.runs.some(
     ({ columnId, status }) => columnId === column.id && !finalStatuses.includes(status),
   );
@@ -59,18 +61,20 @@ function DeleteColumn({ column, onClose }: DialogProps<{ column: ListColumn }>) 
       isDanger
       onClose={onClose}
       onConfirm={async () => {
-        const { error } = await sendListCommand(listId, {
+        const { error, value } = await sendListCommand(listId, {
           intent: 'delete-column',
           columnId: column.id,
         });
         await store.refresh();
-        if (error === undefined) {
-          changeView((view) => dropColumn(view, column.key));
+        if (value === undefined) {
+          return error;
         }
-        return error ?? null;
+        changeView((view) => dropColumn(view, column.key));
+        say((message) => describeDeletedDates(value.deletedDateCount) ?? message);
+        return null;
       }}
     >
-      {`Its values go too. Credits already used are not given back.${isFilled === true ? ' Its run ends.' : ''}`}
+      {`Its values go too. Credits already used are not given back.${isFilled === true ? ' Its run ends.' : ''}${column.field === 'agreed_to_ads_on' ? ' The dates go from this list only. To stop ads for somebody everywhere, put them on do not contact.' : ''}`}
     </ConfirmDialog>
   );
 }
@@ -132,9 +136,20 @@ function DeleteLeads({ leads, onClose }: LeadsProps) {
 
 export const mostNotContacted = 1000;
 
+function keepFocus() {
+  for (const places of ['[role="grid"] [tabindex="0"]', 'main h1[tabindex]']) {
+    for (const place of document.querySelectorAll<HTMLElement>(places)) {
+      if (document.activeElement === document.body) {
+        place.focus({ preventScroll: true });
+      }
+    }
+  }
+}
+
 function DoNotContact({ leads, onClose }: LeadsProps) {
   const { listId, moments, say, state } = useList();
   const { chosen, count, words } = useChosenLeads(leads);
+  useEffect(() => keepFocus, []);
   return (
     <ConfirmDialog
       title={`Don't contact ${words}?`}
