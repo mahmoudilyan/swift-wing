@@ -24,10 +24,7 @@ export function createRetries(): Retries {
     }),
     stop: async () => {
       isStopped = true;
-      const leftMs = lastRetryAt + marginMs - performance.now();
-      if (leftMs > 0) {
-        await wait(leftMs);
-      }
+      await wait(Math.max(0, lastRetryAt + marginMs - performance.now()));
     },
   };
 }
