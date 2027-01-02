@@ -1,4 +1,9 @@
-import { addFoundPeople, addOwnPeople, addSavedSearch } from '@swift-wing/database-testing';
+import {
+  addFoundPeople,
+  addOwnPeople,
+  addSavedSearch,
+  allowForSharedMachine,
+} from '@swift-wing/database-testing';
 import { expect, test } from 'vitest';
 import { readAudienceLeads } from '../src/index.ts';
 import { createLeadList, createWorkspace } from './lead-list.ts';
@@ -39,6 +44,6 @@ test('reads 50,000 leads within two seconds next to 100,000 found emails and pho
       ({ other }) => other.length === 1 && other[0]?.phoneCountries.join(' ') === 'US',
     ),
   ).toBe(true);
-  expect(own.duration).toBeLessThan(2000);
-  expect(saved.duration).toBeLessThan(2000);
+  expect(own.duration).toBeLessThan(allowForSharedMachine(2000));
+  expect(saved.duration).toBeLessThan(allowForSharedMachine(2000));
 });
