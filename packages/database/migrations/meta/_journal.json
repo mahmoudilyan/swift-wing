@@ -218,6 +218,13 @@
       "when": 1798850159847,
       "tag": "0030_one-left-out-count",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798852407844,
+      "tag": "0031_stale-plans",
+      "breakpoints": true
     }
   ]
 }

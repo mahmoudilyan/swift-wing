@@ -11,9 +11,13 @@ export type CompanyAnswer = {
   at: Date;
 };
 
-async function findNewestAnswer(database: Pick<Database, 'select'>, workspaceId: string) {
+export async function findNewestAnswer(database: Pick<Database, 'select'>, workspaceId: string) {
   const [newest] = await database
-    .select({ countries: companyCountries.countries, givenAt: companyCountries.givenAt })
+    .select({
+      id: companyCountries.id,
+      countries: companyCountries.countries,
+      givenAt: companyCountries.givenAt,
+    })
     .from(companyCountries)
     .where(eq(companyCountries.workspaceId, workspaceId))
     .orderBy(desc(companyCountries.givenAt), desc(companyCountries.id))

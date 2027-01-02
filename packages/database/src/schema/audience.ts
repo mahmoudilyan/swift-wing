@@ -171,6 +171,7 @@ export const audienceMembers = pgTable(
     sentDetails: text(),
     seenIn: uuid().notNull(),
     sentAt: instant(),
+    refusedIn: uuid(),
   },
   (t) => [
     unique().on(t.targetId, t.memberKey),
@@ -199,6 +200,8 @@ export const audienceSyncs = pgTable(
     removedCount: integer().notNull().default(0),
     refusedCount: integer().notNull().default(0),
     leftOutCount: integer().notNull().default(0),
+    notRemovedCount: integer().notNull().default(0),
+    planId: uuid(),
     externalRequestIds: text()
       .array()
       .notNull()

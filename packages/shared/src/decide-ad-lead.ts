@@ -88,7 +88,7 @@ export function listPlatformWays(platform: AdPlatform, match: AudienceMatch) {
   return details.filter((way) => platformWays[platform][way] && match[way]);
 }
 
-function hasAgreed({ agreement }: Pick<AdLead, 'agreement'>) {
+export function hasAgreed({ agreement }: Pick<AdLead, 'agreement'>) {
   return agreement !== null && agreement.on.trim() !== '' && agreement.how.trim() !== '';
 }
 

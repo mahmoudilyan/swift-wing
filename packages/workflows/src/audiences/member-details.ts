@@ -48,13 +48,16 @@ export function planMember(
   if (memberKey === undefined) {
     return [];
   }
-  const stored = JSON.stringify(detailsSchema.parse(details));
+  const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+  const { agreedOn, ...person } = detailsSchema.parse(details);
+  const stored = JSON.stringify({ ...person, agreedOn });
   return [
     {
       memberKey,
       identifiers: readIdentifiers(details),
       details: requireVault(access).seal(stored, placeOf(owner)),
-      detailsHash: createHash('sha256').update(stored).digest('hex'),
+      detailsHash: hash(JSON.stringify(person)),
+      consentHash: agreedOn === undefined ? null : hash(stored),
     },
   ];
 }
@@ -87,13 +90,16 @@ export function openDetails(
   );
 }
 
-export function readSentIdentifiers(
+export function readSent(
   access: ConnectionAccess,
   owner: Owner,
   member: BatchMember,
-): readonly string[] {
+): { identifiers: readonly string[]; hasAgreed: boolean } {
   const details = unseal(access, owner, member);
-  return details === undefined ? member.identifiers : readIdentifiers(details);
+  return {
+    identifiers: details === undefined ? member.identifiers : readIdentifiers(details),
+    hasAgreed: details?.agreedOn !== undefined,
+  };
 }
 
 export function listEmailIdentifiers(

@@ -439,14 +439,30 @@ describe('who needs a confirmation', () => {
     const { people, unconfirmed, leftOut } = choose(leads, { confirmed });
     expect(people).toEqual([]);
     expect(unconfirmed).toMatchObject([
-      { details: email(ada.work_email), country: 'US', reasons: ['not_confirmed'] },
-      { details: email(grace.work_email), country: 'DE', reasons: ['not_confirmed'] },
+      { waiting: [email(ada.work_email)], country: 'US', hasAgreed: false },
+      { waiting: [email(grace.work_email)], country: 'DE', hasAgreed: true },
+    ]);
+    expect(unconfirmed.map(({ reasons }) => reasons)).toEqual([
+      ['not_confirmed'],
+      ['not_confirmed'],
     ]);
     expect(leftOut).toEqual([
       { country: 'US', reason: 'not_confirmed', count: 2 },
       { country: 'DE', reason: 'not_confirmed', count: 1 },
       { country: 'DE', reason: 'no_agreement', count: 1 },
     ]);
+  });
+
+  test('has the details of every lead that may be sent, each on its own', () => {
+    const leads = [
+      lead({ ...ada, ...germany, phone: berlin }, { agreement }),
+      lead({ ...grace, ...germany, phone: berlin }, { agreement }),
+      lead({ ...germany, work_email: 'other@engines.example', phone: berlin }),
+    ];
+    const both = { name: false, email: true, phone: true };
+    const { unconfirmed } = choose(leads, { confirmed, match: both });
+    expect(unconfirmed).toHaveLength(1);
+    expect(unconfirmed[0]?.waiting).toMatchObject([email(ada.work_email), email(grace.work_email)]);
   });
 
   test('is nobody once the answer and the notice are given', () => {

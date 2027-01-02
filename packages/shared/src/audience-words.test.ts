@@ -89,6 +89,7 @@ const sync: AudienceSync = {
   added: 0,
   removed: 0,
   refused: 0,
+  notRemoved: 0,
   leftOut: 0,
 };
 
@@ -105,6 +106,17 @@ test.each<[string, Partial<AudienceSync>, string]>([
   ['no difference', { leftOut: 7 }, 'Nothing had changed'],
   ['changes', { added: 1 }, 'Up to date'],
   ['changes with some left out', { removed: 1, leftOut: 7 }, 'Up to date, 7 were left out'],
+  [
+    'people who stay by mistake',
+    { removed: 2, notRemoved: 1204, leftOut: 7 },
+    'Updated, 1,204 could not be taken out, 7 were left out',
+  ],
+  ['only people who stay by mistake', { notRemoved: 1 }, 'Updated, 1 could not be taken out'],
+  [
+    'running with people who stay by mistake',
+    { status: 'running', planned: 9, removed: 2, notRemoved: 3 },
+    'Sending, 5 of 9',
+  ],
   ['refused', { added: 9, refused: 3 }, 'Up to date, 3 were refused'],
   ['failed', { status: 'failed', failure: 'refused' }, 'Meta refused it'],
 ])('says how a sync went: %s', (_, change, words) => {

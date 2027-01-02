@@ -1,5 +1,5 @@
 import type { AudienceLead } from '@swift-wing/database';
-import { decideAdLead, findAdLevel, hasConfirmedAgreement } from '@swift-wing/shared';
+import { decideAdLead, findAdLevel, hasAgreed, hasConfirmedAgreement } from '@swift-wing/shared';
 import type {
   AdCountryRule,
   AdLead,
@@ -28,7 +28,8 @@ export type AudienceRequest = {
 };
 
 export type UnconfirmedPerson = {
-  details: MatchDetails;
+  waiting: readonly MatchDetails[];
+  hasAgreed: boolean;
   country: string | null;
   reasons: readonly LeftOutReason[];
 };
@@ -125,7 +126,7 @@ function createGroups(counted: readonly LeftOutGroup[] = []) {
 
 export function countAsSent(
   leftOut: readonly LeftOutGroup[],
-  people: readonly Omit<UnconfirmedPerson, 'details'>[],
+  people: readonly Pick<UnconfirmedPerson, 'country' | 'reasons'>[],
 ): LeftOutGroup[] {
   const groups = createGroups(leftOut);
   for (const { country, reasons } of people) {
@@ -167,8 +168,8 @@ function decide(
   return { details: agreedOn === undefined ? hashed : { ...hashed, agreedOn } };
 }
 
-function findDetails(answers: readonly Answer[]) {
-  return answers.flatMap((answer) => ('details' in answer ? [answer.details] : []))[0];
+function listDetails(answers: readonly Answer[]) {
+  return answers.flatMap((answer) => ('details' in answer ? [answer.details] : []));
 }
 
 function decidePerson(
@@ -186,10 +187,11 @@ function decidePerson(
   return {
     country,
     reasons,
-    details: findDetails(answers),
-    unconfirmed: isWaiting
-      ? findDetails(candidates.map((candidate) => decide(candidate, assumed, tools)))
-      : undefined,
+    details: listDetails(answers)[0],
+    waiting: isWaiting
+      ? listDetails(candidates.map((candidate) => decide(candidate, assumed, tools)))
+      : [],
+    hasAgreed: candidates.some(({ lead }) => hasAgreed(lead)),
   };
 }
 
@@ -214,13 +216,14 @@ function choose(
     groups.add(findLevel([lead]).country, 'do_not_contact');
   }
   for (const leads of people) {
-    const { country, details, reasons, unconfirmed: waiting } = decidePerson(leads, request, tools);
+    const { details, ...person } = decidePerson(leads, request, tools);
+    const { country, reasons } = person;
     const key = details && readMemberKey(details);
     if (details === undefined || key === undefined) {
       reasons.forEach((reason) => {
         groups.add(country, reason);
       });
-      unconfirmed.push(...(waiting === undefined ? [] : [{ details: waiting, country, reasons }]));
+      unconfirmed.push(...(person.waiting.length === 0 ? [] : [person]));
     } else {
       groups.add(country, 'same_person', leads.length - Number(!chosen.has(key)));
       chosen.set(key, chosen.get(key) ?? details);

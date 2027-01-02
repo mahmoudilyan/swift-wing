@@ -97,15 +97,18 @@ function describeLeftOut(count: number) {
   return `${numbers.format(count)} ${count === 1 ? 'was' : 'were'} left out`;
 }
 
-function describeProgress({ planned, added, removed, refused }: AudienceSync) {
+function describeProgress({ planned, added, removed, refused, notRemoved }: AudienceSync) {
   if (planned === null || planned === 0) {
     return 'Sending';
   }
-  const done = Math.min(added + removed + refused, planned);
+  const done = Math.min(added + removed + refused + notRemoved, planned);
   return `Sending, ${numbers.format(done)} of ${numbers.format(planned)}`;
 }
 
 function describeFinished(sync: AudienceSync) {
+  if (sync.notRemoved > 0) {
+    return 'Updated';
+  }
   if (sync.kind === 'first') {
     return sync.added === 0 ? 'Nobody was sent' : 'Audience made';
   }
@@ -126,10 +129,12 @@ export function describeSync(sync: AudienceSync): StatusWords {
   const finished = describeFinished(sync);
   const isSame = finished === 'Nothing had changed';
   const notes = [
+    ...(sync.notRemoved > 0 ? [`${numbers.format(sync.notRemoved)} could not be taken out`] : []),
     ...(sync.refused > 0 ? [`${numbers.format(sync.refused)} were refused`] : []),
     ...(sync.leftOut > 0 && !isSame ? [describeLeftOut(sync.leftOut)] : []),
   ];
-  return { badge: 'done', words: [finished, ...notes].join(', ') };
+  const badge = sync.notRemoved > 0 ? 'capped' : 'done';
+  return { badge, words: [finished, ...notes].join(', ') };
 }
 
 export function roundToTwoDigits(count: number) {

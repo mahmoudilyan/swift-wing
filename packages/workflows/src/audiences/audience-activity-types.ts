@@ -12,18 +12,16 @@ type Stopped = { status: 'stopped' };
 export type BatchResult =
   PlatformProblem | Stopped | { status: 'sent' } | { status: 'done' } | { status: 'replan' };
 
+export type Plan = { mark: string; madeAt: string };
+
 export type AudienceActivities = {
   beginAudienceSync: (targetId: string) => Promise<SyncStart>;
   ensureAudience: (
     request: Reference & Retried,
   ) => Promise<PlatformProblem | Stopped | { status: 'ready'; settleMs: number }>;
   forgetAudience: (reference: Reference) => Promise<void>;
-  planAudienceSync: (
-    request: Reference & { planId: string },
-  ) => Promise<Stopped | { status: 'planned'; optOutMark: string }>;
-  sendAudienceBatch: (
-    request: Reference & Retried & { optOutMark: string },
-  ) => Promise<BatchResult>;
+  planAudienceSync: (request: Reference) => Promise<Stopped | { status: 'planned'; plan: Plan }>;
+  sendAudienceBatch: (request: Reference & Retried & { plan: Plan }) => Promise<BatchResult>;
   finishAudienceSync: (request: Reference & { isSent: boolean }) => Promise<void>;
   failAudienceSync: (request: Reference & { failure: SyncFailure }) => Promise<void>;
   planOptOutRemovals: (request: {

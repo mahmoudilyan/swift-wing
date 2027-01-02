@@ -82,6 +82,8 @@ With live lookups, two daily jobs compare the spending that treg reports with th
 The queue `audiences` runs four workflows: `audienceSync` sends the changes of a list to one platform, `audienceResult` asks how many people were matched, `audienceRemove` deletes the audience at the platform, and `connectionClose` signs an account out. Each works on one record and gets only its ID.
 
 - A sync compares the leads with the people sent before, and sends only the difference in batches. It saves who is about to be added before each request and the result after it, so a sync that was cut off continues where it stopped.
+- A plan is checked again before each batch that adds people. When somebody asked not to be contacted, or the countries of the company, a tick or the ways to match changed, or the plan is older than 15 minutes, the sync plans again first. Only the newest try of planning can write.
+- When a platform does not take somebody out, they stay on record with what was sent. The history says how many, and the next sync tries again.
 - The people to send are chosen in Postgres. Sample data, people without a matching detail and people who asked not to be contacted are left out, and the last ones are removed even while the audience is paused.
 - Call platforms only through `withAccessToken` from `packages/connections`. It opens the stored token and refreshes it once, however many callers need it. A token never reaches the Temporal history or a log.
 - `saveConnection` decides under its lock whether an account replaces another one. The API lets only admins do that, so a member who finishes a sign-in late cannot swap the account either.

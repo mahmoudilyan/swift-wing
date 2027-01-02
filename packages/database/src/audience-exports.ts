@@ -25,7 +25,12 @@ export {
   startPlan,
 } from './queries/audience-members.ts';
 export type { BatchMember, PlannedMember } from './queries/audience-members.ts';
-export { mayAdd, mayRemove, readConfirmed } from './queries/audience-permissions.ts';
+export {
+  mayAdd,
+  mayRemove,
+  readConfirmed,
+  readPermissionMark,
+} from './queries/audience-permissions.ts';
 export {
   endRunningSync,
   listRequestIds,

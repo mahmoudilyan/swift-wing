@@ -159,7 +159,10 @@ export function beginSync(
   });
 }
 
-async function lockRunningSync(transaction: Transaction, { targetId, syncId }: SyncReference) {
+async function lockRunningSync(
+  transaction: Transaction,
+  { targetId, syncId, planId }: SyncReference & { planId?: string },
+) {
   await lockTarget(transaction, targetId);
   const [sync] = await transaction
     .select()
@@ -169,6 +172,7 @@ async function lockRunningSync(transaction: Transaction, { targetId, syncId }: S
         eq(audienceSyncs.id, syncId),
         eq(audienceSyncs.targetId, targetId),
         eq(audienceSyncs.status, 'running'),
+        planId === undefined ? undefined : eq(audienceSyncs.planId, planId),
       ),
     )
     .for('no key update');
@@ -177,7 +181,7 @@ async function lockRunningSync(transaction: Transaction, { targetId, syncId }: S
 
 function whileRunning(
   database: Database,
-  reference: SyncReference,
+  reference: SyncReference & { planId?: string },
   change: (transaction: Transaction, sync: typeof audienceSyncs.$inferSelect) => Promise<void>,
 ): Promise<boolean> {
   return database.transaction(async (transaction) => {
@@ -252,9 +256,9 @@ export type FinishedPlan = {
 
 export function savePlan(
   database: Database,
-  { planId, leadCount, leftOut, listReadAt, ...reference }: SyncReference & FinishedPlan,
+  { leadCount, leftOut, listReadAt, ...reference }: SyncReference & FinishedPlan,
 ): Promise<boolean> {
-  const { targetId, syncId } = reference;
+  const { targetId, syncId, planId } = reference;
   return whileRunning(database, reference, async (transaction) => {
     await removeUnseenMembers(transaction, { targetId, planId });
     const { usable, changes } = await countPlannedMembers(transaction, { targetId, planId });
@@ -337,7 +341,7 @@ export function finishSync(
     if (target === undefined) {
       return;
     }
-    const counted = sync.addedCount + sync.removedCount + sync.refusedCount;
+    const counted = sync.addedCount + sync.removedCount + sync.refusedCount + sync.notRemovedCount;
     const hasSent = isSent || counted > 0 || sync.externalRequestIds.length > 0;
     await changeTarget(transaction, targetId, {
       ...describeResult(target, { isSent: hasSent, minimumPeople }),

@@ -167,6 +167,7 @@ export const audienceSyncSchema = z.object({
   added: count,
   removed: count,
   refused: count,
+  notRemoved: count,
   leftOut: count,
 });
 export type AudienceSync = z.output<typeof audienceSyncSchema>;

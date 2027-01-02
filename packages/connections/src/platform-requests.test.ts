@@ -92,6 +92,23 @@ describe('LinkedIn', () => {
     });
   });
 
+  test('names the people it did not take out, but not those who were not there', async () => {
+    const { details, platform, target } = await setUp('linkedin');
+    const people = [400, 404, 201].map((status) => ({ ...details, memberId: `status ${status}` }));
+    const body = { elements: [{ status: 400 }, { status: 404 }, { status: 201 }] };
+    for (const [send, refusedMemberIds] of [
+      [platform.removePeople, ['status 400']],
+      [platform.addPeople, ['status 400', 'status 404']],
+    ] as const) {
+      session.fake.interrupt({
+        platform: 'linkedin',
+        path: /users/,
+        answer: { status: 200, body },
+      });
+      await expect(send({ ...target, people })).resolves.toMatchObject({ refusedMemberIds });
+    }
+  });
+
   test.each([
     { elements: [{ status: 201 }] },
     { elements: [{ status: 201 }, { status: 503 }] },

@@ -377,6 +377,7 @@ export async function listAudienceSyncs(
       added: audienceSyncs.addedCount,
       removed: audienceSyncs.removedCount,
       refused: audienceSyncs.refusedCount,
+      notRemoved: audienceSyncs.notRemovedCount,
       leftOut: audienceSyncs.leftOutCount,
     })
     .from(audienceSyncs)

@@ -4,7 +4,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import { audiencePermissions } from '../schema/index.ts';
 import type { TargetRecord } from './audience-syncs.ts';
-import { readCompanyCountries } from './company-countries.ts';
+import { findNewestAnswer, readCompanyCountries } from './company-countries.ts';
 import { readDataSource } from './data-source.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinctOn'>;
@@ -38,11 +38,10 @@ function readMatch({ audience }: TargetRecord): AudienceMatch {
   };
 }
 
-async function readTicks(database: Reader, target: TargetRecord) {
-  const { audience, platform, workspaceId } = target;
+function listNewestTicks(database: Reader, { audience, workspaceId }: TargetRecord) {
   const { answers, givenAt, id, kind, matchedBy, platforms } = audiencePermissions;
-  const newest = await database
-    .selectDistinctOn([kind], { answers, kind, matchedBy, platforms })
+  return database
+    .selectDistinctOn([kind], { answers, id, kind, matchedBy, platforms })
     .from(audiencePermissions)
     .where(
       and(
@@ -51,8 +50,12 @@ async function readTicks(database: Reader, target: TargetRecord) {
       ),
     )
     .orderBy(kind, desc(givenAt), desc(id));
+}
+
+async function readTicks(database: Reader, target: TargetRecord) {
+  const { platform } = target;
   const ways = listPlatformWays(platform, readMatch(target));
-  const covering = newest.filter(
+  const covering = (await listNewestTicks(database, target)).filter(
     (tick) =>
       tick.platforms.includes(platform) && ways.every((way) => tick.matchedBy.includes(way)),
   );
@@ -91,4 +94,16 @@ export async function mayAdd(
     (await readCompanyCountries(database, workspaceId)) !== null &&
     (await hasPlatformTick(database, target))
   );
+}
+
+export async function readPermissionMark(database: Reader, target: TargetRecord): Promise<string> {
+  const [answer, ticks] = await Promise.all([
+    findNewestAnswer(database, target.workspaceId),
+    listNewestTicks(database, target),
+  ]);
+  return [
+    answer?.id ?? 'no countries',
+    ...ticks.map(({ id }) => id),
+    ...listPlatformWays(target.platform, readMatch(target)),
+  ].join(' ');
 }

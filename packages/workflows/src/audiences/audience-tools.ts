@@ -1,6 +1,12 @@
 import type { AccountAccess, AdPlatform, ConnectionAccess } from '@swift-wing/connections';
 import { PlatformError, chooseWaitMs } from '@swift-wing/connections';
-import { mayAdd, mayRemove, readTarget } from '@swift-wing/database';
+import {
+  mayAdd,
+  mayRemove,
+  readOptOutMark,
+  readPermissionMark,
+  readTarget,
+} from '@swift-wing/database';
 import type { Database, TargetRecord } from '@swift-wing/database';
 import { ApplicationFailure } from '@temporalio/activity';
 import type { SignalWithStart } from '../client/create-signaler.ts';
@@ -37,6 +43,14 @@ export function mayAddPeople(
   target: OpenTarget,
 ): Promise<boolean> {
   return mayAdd(database, target, access.platformsSetUp);
+}
+
+export async function readPlanMark({ database }: AudienceTools, target: TargetRecord) {
+  const marks = [
+    readOptOutMark(database, target.workspaceId),
+    readPermissionMark(database, target),
+  ];
+  return (await Promise.all(marks)).join(' ');
 }
 
 export function isAwake({ audience, isListDeleted }: TargetRecord) {

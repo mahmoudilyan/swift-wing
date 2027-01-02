@@ -2,16 +2,23 @@ import type { AdAccountAccess, SendResult } from '@swift-wing/connections';
 import {
   hasMembersToAdd,
   listMembersToRemove,
-  readOptOutMark,
   saveAddedMembers,
   saveRemovedMembers,
   startAddingMembers,
 } from '@swift-wing/database';
 import type { BatchMember } from '@swift-wing/database';
-import type { AudienceActivities, BatchResult } from './audience-activity-types.ts';
-import { callPlatform, findOpenTarget, isAwake, mayAddPeople } from './audience-tools.ts';
+import type { AudienceActivities, BatchResult, Plan } from './audience-activity-types.ts';
+import {
+  callPlatform,
+  findOpenTarget,
+  isAwake,
+  mayAddPeople,
+  readPlanMark,
+} from './audience-tools.ts';
 import type { AudienceTools, OpenTarget } from './audience-tools.ts';
 import { openDetails } from './member-details.ts';
+
+const longestPlanMs = 15 * 60_000;
 
 type Batch = {
   target: OpenTarget;
@@ -47,15 +54,20 @@ function describeBatch(
   };
 }
 
-async function removeBatch(tools: AudienceTools, batch: Batch): Promise<BatchResult> {
+async function removeBatch(
+  tools: AudienceTools,
+  batch: Batch & { roundId: string },
+): Promise<BatchResult> {
   const result = await sendMembers(tools, batch, 'removePeople');
   if (result.status !== 'answered') {
     return result;
   }
-  const isSaved = await saveRemovedMembers(
-    tools.database,
-    describeBatch(tools, batch, result.answer.requestId),
-  );
+  const { refusedMemberIds, requestId } = result.answer;
+  const isSaved = await saveRemovedMembers(tools.database, {
+    ...describeBatch(tools, batch, requestId),
+    refusedMemberIds,
+    roundId: batch.roundId,
+  });
   return { status: isSaved ? 'sent' : 'stopped' };
 }
 
@@ -74,20 +86,24 @@ async function addBatch(tools: AudienceTools, batch: Batch): Promise<BatchResult
 
 type AddRequest = {
   batch: Omit<Batch, 'members'> & { syncId: string };
-  optOutMark: string;
+  plan: Plan;
   limit: number;
 };
 
+async function isOutdated(tools: AudienceTools, target: OpenTarget, { mark, madeAt }: Plan) {
+  const ageMs = tools.access.now().getTime() - new Date(madeAt).getTime();
+  return ageMs > longestPlanMs || (await readPlanMark(tools, target)) !== mark;
+}
+
 async function addNextBatch(
   tools: AudienceTools,
-  { batch, optOutMark, limit }: AddRequest,
+  { batch, plan, limit }: AddRequest,
 ): Promise<BatchResult> {
-  const { id, workspaceId } = batch.target;
-  if ((await readOptOutMark(tools.database, workspaceId)) !== optOutMark) {
+  if (await isOutdated(tools, batch.target, plan)) {
     return { status: 'replan' };
   }
   const members = await startAddingMembers(tools.database, {
-    targetId: id,
+    targetId: batch.target.id,
     syncId: batch.syncId,
     limit,
   });
@@ -98,7 +114,7 @@ export function createSendAudienceBatch(
   tools: AudienceTools,
 ): AudienceActivities['sendAudienceBatch'] {
   const { database } = tools;
-  return async ({ targetId, syncId, optOutMark, earlierWaits }) => {
+  return async ({ targetId, syncId, plan, earlierWaits }) => {
     const target = await findOpenTarget(tools, targetId);
     if (target === undefined || !isAwake(target)) {
       return { status: 'stopped' };
@@ -112,11 +128,11 @@ export function createSendAudienceBatch(
     }
     const batch = { target, syncId, earlierWaits, audienceId: target.externalAudienceId };
     const limit = target.adapter.limits.batchSize;
-    const leaving = await listMembersToRemove(database, { targetId, limit });
+    const leaving = await listMembersToRemove(database, { targetId, syncId, limit });
     if (leaving.length > 0) {
-      return removeBatch(tools, { ...batch, members: leaving });
+      return removeBatch(tools, { ...batch, members: leaving, roundId: syncId });
     }
-    return mayAdd ? addNextBatch(tools, { batch, optOutMark, limit }) : { status: 'done' };
+    return mayAdd ? addNextBatch(tools, { batch, plan, limit }) : { status: 'done' };
   };
 }
 
@@ -128,7 +144,7 @@ export function createSendOptOutBatch(tools: AudienceTools): AudienceActivities[
     }
     const members = await listMembersToRemove(tools.database, {
       targetId,
-      planId,
+      optOutPlanId: planId,
       limit: target.adapter.limits.batchSize,
     });
     return members.length === 0
@@ -138,6 +154,7 @@ export function createSendOptOutBatch(tools: AudienceTools): AudienceActivities[
           members,
           earlierWaits,
           syncId: null,
+          roundId: planId,
           audienceId: target.externalAudienceId,
         });
   };
