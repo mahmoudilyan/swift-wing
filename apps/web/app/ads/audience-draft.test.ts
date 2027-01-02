@@ -77,9 +77,9 @@ const detail: AudienceDetail = {
   dailyMinute: 0,
   createdByName: 'Ines Falk',
   createdAt: '2026-12-19T08:52:00Z',
-  withoutEmailCount: 0,
-  emailColumnId: null,
   hasCompanyCountries: true,
+  closingCountries: [],
+  leftOut: [],
   unconfirmed: [],
 };
 

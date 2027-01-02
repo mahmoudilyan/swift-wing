@@ -34,6 +34,13 @@ test('says how many people wait for a tick, and where', () => {
   expect(describeWaiting({ ...tick, kind: 'google_first_party' })).toBe(
     '154 people are left out at Google Ads until you tick this.',
   );
+  const notice = { ...tick, kind: 'us_notice' as const };
+  expect(describeWaiting(notice)).toBe(
+    '154 people in the United States are left out until you tick this.',
+  );
+  expect(describeWaiting({ ...notice, waiting: 1 })).toBe(
+    '1 person in the United States is left out until you tick this.',
+  );
   const stays = 'Anybody who was sent before stays as they are.';
   expect(
     describeWaiting({ ...tick, given, news: { ...nothingNew, platforms: ['linkedin'] } }),

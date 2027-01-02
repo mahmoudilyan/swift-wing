@@ -8,19 +8,13 @@ import type { AudienceDetail } from '@swift-wing/shared';
 import { Button, CrumbLink, MatchBar, Notice, Page, PageBar, PhoneAction } from '@swift-wing/ui';
 import { data, Link, Outlet, redirect, useFetcher } from 'react-router';
 import { z } from 'zod';
-import { AdviceCard } from '../../ads/advice-card.tsx';
 import { AudienceFacts } from '../../ads/audience-facts.tsx';
 import { requireAudienceId } from '../../ads/audience-id.server.ts';
 import { AudienceNotices } from '../../ads/audience-notices.tsx';
 import classes from '../../ads/audience-page.module.css';
 import { isWaiting } from '../../ads/audience-rows.ts';
-import {
-  describeBar,
-  describeMatchTitle,
-  describeMissingEmails,
-  findSyncState,
-} from '../../ads/describe-audience.ts';
-import { buildEmailAddress } from '../../ads/describe-estimate.ts';
+import { describeBar, describeMatchTitle, findSyncState } from '../../ads/describe-audience.ts';
+import { LeftOutPart } from '../../ads/left-out-part.tsx';
 import { SyncHistory } from '../../ads/sync-history.tsx';
 import { loadFromApi, submitToApi } from '../../call-api.server.ts';
 import { catchSendFailure } from '../../catch-send-failure.ts';
@@ -31,6 +25,7 @@ import type { Route } from './+types/audience';
 
 const changeFailure = 'We could not change the audience. Check your connection and try again.';
 const intentSchema = z.enum(['sync', 'pause', 'resume', 'remove', 'delete']);
+const olderTabs = { withoutEmailCount: 0 };
 type Intent = z.output<typeof intentSchema>;
 const paths: Record<Intent, string> = {
   sync: 'syncs',
@@ -57,7 +52,13 @@ export async function loader(args: Route.LoaderArgs) {
     audience.targets.some((target) => target.platform === platform),
   );
   return data(
-    { accounts, audience, history, isOlder: before !== undefined, loadedAt: Date.now() },
+    {
+      accounts,
+      audience: { ...audience, ...olderTabs },
+      history,
+      isOlder: before !== undefined,
+      loadedAt: Date.now(),
+    },
     { headers: { 'cache-control': 'no-store' } },
   );
 }
@@ -150,21 +151,13 @@ function SyncButton({ actions, isWide = false }: { actions: Actions; isWide?: bo
   );
 }
 
-function Matched({ audience }: { audience: AudienceDetail }) {
-  const { emailColumnId, list, targets } = audience;
-  const missing = describeMissingEmails(audience);
-  const hasList = list !== null && !list.isDeleted;
+function Matched({ targets }: Pick<AudienceDetail, 'targets'>) {
   return (
-    <section className={classes['matched']}>
+    <section className={classes['part']}>
       <h2 className={classes['title']}>{describeMatchTitle(targets)}</h2>
       {targets.map((target) => (
         <MatchBar key={target.id} name={platformLabels[target.platform]} {...describeBar(target)} />
       ))}
-      {missing !== undefined && hasList && !audience.isDeleted && (
-        <AdviceCard isWide action={missing.action} to={buildEmailAddress(list.id, emailColumnId)}>
-          {missing.text}
-        </AdviceCard>
-      )}
     </section>
   );
 }
@@ -206,7 +199,8 @@ export default function Audience({ loaderData }: Route.ComponentProps) {
         />
         <div className={classes['root']}>
           <div className={classes['main']}>
-            <Matched audience={audience} />
+            <Matched targets={targets} />
+            <LeftOutPart audience={audience} moments={moments} />
             <SyncHistory history={history} isOlder={isOlder} moments={moments} />
           </div>
           <div className={classes['side']}>

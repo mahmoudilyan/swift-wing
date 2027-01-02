@@ -14,6 +14,7 @@ export {
   companyCountriesSchema,
   countriesMissing,
   listCountryNames,
+  nameCountry,
 } from './company-countries.ts';
 export type { CompanyAnswer } from './company-countries.ts';
 export * from './company-search.ts';
@@ -72,6 +73,7 @@ export * from './lead-keys.ts';
 export * from './lead-name.ts';
 export * from './lead-values.ts';
 export * from './lead-view.ts';
+export * from './left-out.ts';
 export * from './list-contract.ts';
 export * from './list-rules.ts';
 export { canBeConfirmed, offerAnswers } from './offer-answers.ts';

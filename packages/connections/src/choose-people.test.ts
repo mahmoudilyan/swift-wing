@@ -362,7 +362,7 @@ describe('do not contact', () => {
     for (const platform of adPlatforms) {
       expect(groups(leads, { platform })).toEqual([['US', 'do_not_contact', 2]]);
     }
-    expect(createPeopleChooser(leads).counts.reachable).toBe(0);
+    expect(createPeopleChooser(leads).counts.withNameAndCompany).toBe(0);
   });
 
   test('holds for a lead with the LinkedIn address of somebody on it, also with another email', () => {
@@ -411,10 +411,10 @@ describe('who needs a confirmation', () => {
       ['not_confirmed'],
     ]);
     expect(leftOut).toEqual([
-      { country: 'US', reason: 'not_confirmed', count: 1 },
-      { country: 'DE', reason: 'not_confirmed', count: 1 },
-      { country: 'US', reason: 'no_details', count: 1 },
       { country: 'DE', reason: 'no_agreement', count: 1 },
+      { country: 'US', reason: 'no_details', count: 1 },
+      { country: 'DE', reason: 'not_confirmed', count: 1 },
+      { country: 'US', reason: 'not_confirmed', count: 1 },
     ]);
   });
 
@@ -578,12 +578,7 @@ test('counts the details of the leads that may be contacted', () => {
     lead({ phone: '123' }),
     lead(grace, { isOptedOut: true }),
   ]);
-  expect(counts).toEqual({
-    reachable: 5,
-    withNameAndCompany: 3,
-    withEmail: 2,
-    withPhone: 1,
-  });
+  expect(counts).toEqual({ withNameAndCompany: 3, withEmail: 2, withPhone: 1 });
 });
 
 test('says for a list of nobody that nobody is sent', () => {

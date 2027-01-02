@@ -14,15 +14,16 @@ import { platformLogos } from '../connect/platform-logos.ts';
 import { describeMoment } from '../describe-time.ts';
 import type { Moments } from '../describe-time.ts';
 import { formatNumber } from '../format-count.ts';
-import { describeSyncNote } from './describe-audience.ts';
+import { describeSyncLeftOut, describeSyncNote } from './describe-audience.ts';
 import classes from './sync-history.module.css';
 
 const columns = [
-  { key: 'synced', width: 188 },
-  { key: 'platform', width: 160 },
-  { key: 'added', width: 100 },
-  { key: 'removed', width: 100 },
-  { key: 'result', width: 344 },
+  { key: 'synced', width: 176 },
+  { key: 'platform', width: 148 },
+  { key: 'added', width: 84 },
+  { key: 'removed', width: 92 },
+  { key: 'leftOut', width: 92 },
+  { key: 'result', width: 300 },
 ];
 
 type SyncProps = { moments: Moments; sync: AudienceSync };
@@ -39,6 +40,7 @@ function SyncRow({ moments, sync }: SyncProps) {
       <LogoCell logo={platformLogos[sync.platform]} name={platformLabels[sync.platform]} />
       <TableCell align="end">{formatNumber(sync.added)}</TableCell>
       <TableCell align="end">{formatNumber(sync.removed)}</TableCell>
+      <TableCell align="end">{describeSyncLeftOut(sync)}</TableCell>
       <TableCell title={describeSync(sync).words}>
         <Result sync={sync} />
       </TableCell>
@@ -63,6 +65,7 @@ export function SyncHistory({ history, isOlder, moments }: SyncHistoryProps) {
             <ColumnHeader>Platform</ColumnHeader>
             <ColumnHeader align="end">Added</ColumnHeader>
             <ColumnHeader align="end">Removed</ColumnHeader>
+            <ColumnHeader align="end">Left out</ColumnHeader>
             <ColumnHeader>Result</ColumnHeader>
           </tr>
         </thead>

@@ -24,8 +24,8 @@ export function describeAnswerCount(count: number) {
   return `${formatNumber(count)} ${count === 1 ? 'person' : 'people'}`;
 }
 
-function describeLeftOut(count: number) {
-  return `${describeAnswerCount(count)} ${count === 1 ? 'is' : 'are'} left out`;
+function describeLeftOut(count: number, where = '') {
+  return `${describeAnswerCount(count)}${where} ${count === 1 ? 'is' : 'are'} left out`;
 }
 
 function describePlace({ given, kind, news }: ShownTick) {
@@ -42,11 +42,12 @@ function describeStay(given: TickState['given']) {
 }
 
 export function describeWaiting(tick: ShownTick): string | undefined {
-  const { given, status, waiting } = tick;
+  const { given, kind, status, waiting } = tick;
   if (waiting === 0 || status !== 'open') {
     return undefined;
   }
-  return `${describeLeftOut(waiting)}${describePlace(tick)} until you tick this.${describeStay(given)}`;
+  const where = kind === 'us_notice' ? ' in the United States' : '';
+  return `${describeLeftOut(waiting, where)}${describePlace(tick)} until you tick this.${describeStay(given)}`;
 }
 
 function joinNews(ticks: readonly ShownTick[]) {
@@ -150,7 +151,11 @@ function describePlaces(
 }
 
 function describeMissing(unconfirmed: Unconfirmed) {
-  const places = describePlaces(unconfirmed, ({ leftOut }) => leftOut, describeLeftOut);
+  const places = describePlaces(
+    unconfirmed,
+    ({ leftOut }) => leftOut,
+    (count) => describeLeftOut(count),
+  );
   return places === undefined ? [] : [`${places} until you confirm them.`];
 }
 

@@ -9,6 +9,10 @@ export function listCountryNames(codes: readonly string[]) {
   return sentence.format(codes.map((code) => names.get(code) ?? code));
 }
 
+export function nameCountry(code: string | null) {
+  return code === 'EU' ? 'European Union' : (names.get(code ?? '') ?? 'Not known');
+}
+
 const countryListSchema = z.array(
   z
     .string()

@@ -261,8 +261,8 @@ test('changing the platforms removes one target and makes another', async () => 
   ).toMatchObject({
     name: 'Buyers',
     targets: [{ platform: 'google_ads', state: 'sending' }],
-    withoutEmailCount: 1,
-    emailColumnId: null,
+    closingCountries: [],
+    leftOut: [],
     isPaused: false,
   });
   expect(await changeAudience(database, { ...change, platforms: ['meta'] })).toEqual({

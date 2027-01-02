@@ -1,33 +1,39 @@
 import { createPeopleChooser } from '@swift-wing/connections';
+import type { GoingPerson } from '@swift-wing/connections';
 import {
-  findDefaultLimits,
-  findEmailColumn,
   findListKind,
   hasAudience,
   listNewestTicks,
-  mostForOneLead,
   readAudienceLeads,
   readCompanyCountries,
   sumMatches,
 } from '@swift-wing/database';
 import type { AudienceLead, Database } from '@swift-wing/database';
-import { roundCreditsUp, roundToTwoDigits } from '@swift-wing/shared';
+import {
+  canBeConfirmed,
+  findMissingTicks,
+  listTickGaps,
+  readGivenTicks,
+  roundToTwoDigits,
+  tickKinds,
+} from '@swift-wing/shared';
 import type {
   AdPlatform,
   AudienceMatch,
   Confirmed,
   Estimate,
   EstimateInput,
+  GivenTicks,
   LeftOutGroup,
   LeftOutReason,
   NobodyReason,
+  TickKind,
 } from '@swift-wing/shared';
 import { HttpError } from '../http-error.ts';
 import { noList } from '../leads/list-request.ts';
 import { noAudience } from './change-audiences.ts';
 import { describeNeeds } from './describe-needs.ts';
 
-type Options = { database: Database; isEnrichmentAvailable: () => Promise<boolean> };
 type Request = EstimateInput & { workspaceId: string };
 
 const leadsAtOnce = 10_000;
@@ -72,12 +78,10 @@ function explainNobody(
   return reasons.has('found_details') ? 'found_details' : findMissingDetail(platform, match);
 }
 
-async function requireListKind(database: Database, { listId: sheetId, workspaceId }: Request) {
-  const list = sheetId === null ? null : await findListKind(database, { workspaceId, sheetId });
-  if (list === undefined) {
+async function requireList(database: Database, { listId: sheetId, workspaceId }: Request) {
+  if (sheetId !== null && !(await findListKind(database, { workspaceId, sheetId }))) {
     throw new HttpError(404, noList);
   }
-  return list;
 }
 
 function listTicks(database: Database, { audienceId, workspaceId }: Request) {
@@ -101,26 +105,39 @@ async function readRates(database: Database, workspaceId: string) {
   };
 }
 
-async function describeSearch(
-  { database, isEnrichmentAvailable }: Options,
-  { workspaceId, listId }: Request,
-  leadCount: number,
-): Promise<Estimate['findEmails']> {
-  if (leadCount === 0 || !(await isEnrichmentAvailable())) {
-    return null;
-  }
-  const [{ leadMicros }, columnId] = await Promise.all([
-    findDefaultLimits(database, workspaceId),
-    findEmailColumn(database, listId),
-  ]);
-  const maxCreditsEach = roundCreditsUp(mostForOneLead('work_email', leadMicros));
-  return { leadCount, maxCreditsEach, columnId };
+type PlatformFacts = {
+  going: readonly GoingPerson[];
+  given: GivenTicks;
+  offered: ReadonlySet<string>;
+  platform: AdPlatform;
+};
+
+function listAskedTicks({ given, going, offered, platform }: PlatformFacts) {
+  const missing = new Set(
+    going
+      .filter((person) => canBeConfirmed(person, offered))
+      .flatMap((person) => findMissingTicks(person, platform, given)),
+  );
+  return tickKinds.filter((kind) => missing.has(kind));
 }
 
-export async function estimateAudience(options: Options, request: Request): Promise<Estimate> {
-  const { database } = options;
+const nobodyConfirmed: Confirmed = { answers: new Set<string>(), hasUsNotice: false };
+
+function confirmWithout(
+  missing: readonly TickKind[],
+  { given, offered }: PlatformFacts,
+): Confirmed {
+  return missing.includes('google_first_party')
+    ? nobodyConfirmed
+    : {
+        answers: missing.includes('agreement') ? given.answers : offered,
+        hasUsNotice: given.hasUsNotice || !missing.includes('us_notice'),
+      };
+}
+
+export async function estimateAudience(database: Database, request: Request): Promise<Estimate> {
   const { workspaceId, match } = request;
-  const list = await requireListKind(database, request);
+  await requireList(database, request);
   await requireAudience(database, request);
   const [leads, storedCountries, estimateMatches, newest] = await Promise.all([
     readLeads(database, request),
@@ -128,31 +145,36 @@ export async function estimateAudience(options: Options, request: Request): Prom
     readRates(database, workspaceId),
     listTicks(database, request),
   ]);
-  const companyCountries = storedCountries ?? request.companyCountries ?? [];
+  const companyCountries = storedCountries ?? request.companyCountries;
   const { counts, decide } = createPeopleChooser(leads, (text) => text);
-  const { reachable, ...shownCounts } = counts;
-  const decided = request.platforms.map((platform) => ({
-    platform,
-    choose: decide({ platform, match, companyCountries }),
-  }));
-  const chooseFor = (confirmed: Confirmed) =>
-    decided.map(({ choose, platform }) => ({ platform, ...choose(confirmed) }));
-  const chosen = chooseFor('assumed');
+  const platforms = companyCountries === undefined ? [] : request.platforms;
+  const chosen = platforms.map((platform) => {
+    const chooser = decide({ platform, match, companyCountries: companyCountries ?? [] });
+    const { going, leftOut, people } = chooser.choose('assumed');
+    return { platform, chooser, going, assumed: { leftOut, upTo: people.length } };
+  });
   const needs = describeNeeds({ chosen, match, newest });
   const offered = new Set(needs.answers.map(({ how }) => how));
-  const reached =
-    needs.otherAnswers === 0 ? chosen : chooseFor({ answers: offered, hasUsNotice: true });
-  const platforms = reached.map(({ leftOut, people, platform }) => {
-    const upTo = people.length;
-    const nobodyBecause = upTo > 0 ? null : explainNobody(platform, match, leftOut);
-    return { platform, upTo, about: estimateMatches(platform, upTo), nobodyBecause, leftOut };
-  });
-  const withoutEmail = list?.isLive === false ? reachable - counts.withEmail : 0;
-  return {
-    leadCount: leads.length,
-    ...shownCounts,
-    platforms,
-    needs,
-    findEmails: await describeSearch(options, request, withoutEmail),
-  };
+
+  function countPlatform({ assumed, chooser, going, platform }: (typeof chosen)[number]) {
+    const facts = { going, given: readGivenTicks(newest, platform, match), offered, platform };
+    const describe = ({ leftOut, upTo }: typeof assumed) => ({
+      upTo,
+      about: estimateMatches(platform, upTo),
+      nobodyBecause: upTo > 0 ? null : explainNobody(platform, match, leftOut),
+      leftOut,
+    });
+    const withEveryTick =
+      needs.otherAnswers === 0 ? assumed : chooser.count({ answers: offered, hasUsNotice: true });
+    return {
+      platform,
+      ...describe(withEveryTick),
+      withoutTicks: listTickGaps(listAskedTicks(facts)).map((missing) => ({
+        missing,
+        ...describe(chooser.count(confirmWithout(missing, facts))),
+      })),
+    };
+  }
+
+  return { leadCount: leads.length, ...counts, platforms: chosen.map(countPlatform), needs };
 }

@@ -17,6 +17,10 @@ const answers = {
   'Arabic, different': mixed(arabic, 'نموذج على موقعنا'),
   'English, a few': few(plugin),
   'Arabic, a few': few(arabic),
+  'two countries': few(arabic),
+};
+const countries: Record<string, string> = {
+  'two countries': `case when position % 2 = 0 then 'Germany' else 'United States' end`,
 };
 const agreed: Record<string, string> = {};
 let clerkOrganizationId = '';
@@ -34,7 +38,7 @@ beforeAll(async () => {
       `with keys as (select jsonb_object_agg(field, key::text) as of from sheet_columns
          where sheet_id = $1 and field is not null)
        insert into sheet_rows (sheet_id, position, values)
-       select $1, position, values || jsonb_build_object(of->>'country', 'Germany',
+       select $1, position, values || jsonb_build_object(of->>'country', ${countries[name] ?? "'Germany'"},
          of->>'agreed_to_ads_on', '2026-04-03', of->>'ads_agreement', ${answer})
        from keys, sheet_rows where sheet_id = $2`,
       [agreed[name], lists.own],
@@ -105,6 +109,17 @@ test.each([['English, a few'], ['Arabic, a few']])(
     expect(counted?.platforms.map(({ upTo }) => upTo)).toEqual([50_000, 50_000, 50_000]);
   },
 );
+
+test('counts 50,000 leads that need every tick within two seconds', async () => {
+  const counted = await measureAgreed('two countries', 2000);
+  expect(
+    counted?.platforms.map(({ upTo, withoutTicks }) => [upTo, ...withoutTicks.map((c) => c.upTo)]),
+  ).toEqual([
+    [50_000, 25_000, 25_000, 0],
+    [50_000, 25_000, 25_000, 0],
+    [50_000, 0, 25_000, 25_000, 0],
+  ]);
+});
 
 test('leaves out everybody Swiftwing found the details of', async () => {
   const { counted } = await measure(lists.found);

@@ -25,6 +25,7 @@ const changeNames = [
   'linkedin_ends_soon',
   'list_deleted',
   'many_answers',
+  'many_groups',
   'meta_disconnected',
   'meta_signed_out',
   'no_answer',
@@ -138,12 +139,12 @@ const exampleAudiences: ExampleAudience[] = [
 ];
 
 const history = [
-  { platform: 'linkedin', kind: 'daily', daysAgo: 0, added: 12, removed: 3, without: 0 },
-  { platform: 'meta', kind: 'daily', daysAgo: 0, added: 5, removed: 1, without: 7 },
-  { platform: 'linkedin', kind: 'daily', daysAgo: 1, added: 0, removed: 0, without: 0 },
-  { platform: 'meta', kind: 'daily', daysAgo: 1, added: 0, removed: 0, without: 0 },
-  { platform: 'linkedin', kind: 'first', daysAgo: 8, added: 391, removed: 0, without: 0 },
-  { platform: 'meta', kind: 'first', daysAgo: 8, added: 154, removed: 0, without: 237 },
+  { platform: 'linkedin', kind: 'daily', daysAgo: 0, added: 12, removed: 3, leftOut: 0 },
+  { platform: 'meta', kind: 'daily', daysAgo: 0, added: 5, removed: 1, leftOut: 242 },
+  { platform: 'linkedin', kind: 'daily', daysAgo: 1, added: 0, removed: 0, leftOut: 9 },
+  { platform: 'meta', kind: 'daily', daysAgo: 1, added: 0, removed: 0, leftOut: 246 },
+  { platform: 'linkedin', kind: 'first', daysAgo: 8, added: 391, removed: 0, leftOut: 9 },
+  { platform: 'meta', kind: 'first', daysAgo: 8, added: 154, removed: 0, leftOut: 246 },
 ];
 
 const signedOutTwoDaysAgo = `update connections set status = 'signed_out',
@@ -177,6 +178,15 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
     `update sheets set deleted_at = now() where workspace_id = $1 and name = 'Freight buyers'`,
   ],
   many_answers: [],
+  many_groups: [
+    `update audience_targets set left_out = '[
+        {"country":"SA","reason":"closed","count":121},{"country":null,"reason":"no_agreement","count":44},
+        {"country":"GS","reason":"no_agreement","count":31},{"country":"DE","reason":"not_confirmed","count":20},
+        {"country":"US","reason":"no_details","count":12},{"country":"US","reason":"same_person","count":9},
+        {"country":"FR","reason":"found_details","count":5}]'
+      from audiences where audiences.id = audience_id and audiences.name = 'Freight buyers'
+      and audience_targets.workspace_id = $1 and platform = 'meta'`,
+  ],
   meta_signed_out: [
     signedOutTwoDaysAgo,
     `update audience_targets set last_synced_at = now() - interval '2 days'
@@ -191,14 +201,16 @@ const changeStatements: Record<ChangeName, readonly string[]> = {
     `update audience_targets set list_read_at = clock_timestamp(),
       needs_counted_at = clock_timestamp(), tick_needs = jsonb_build_array(
       jsonb_build_object('kind', 'us_notice', 'needed', lead_count, 'leftOut', lead_count, 'kept', 0,
-        'otherAnswers', 0, 'otherKept', 0))
+        'otherAnswers', 0, 'otherKept', 0)), left_out = jsonb_build_array(
+      jsonb_build_object('country', 'US', 'reason', 'not_confirmed', 'count', lead_count))
       where workspace_id = $1`,
   ],
   other_answers: [
     `update audience_targets set list_read_at = clock_timestamp(),
       needs_counted_at = clock_timestamp(), tick_needs = jsonb_build_array(
       jsonb_build_object('kind', 'agreement', 'needed', 0, 'leftOut', 0, 'kept', 0,
-        'otherAnswers', 20, 'otherKept', 3)) where workspace_id = $1`,
+        'otherAnswers', 20, 'otherKept', 3)), left_out = jsonb_build_array(
+      jsonb_build_object('country', 'DE', 'reason', 'not_confirmed', 'count', 20)) where workspace_id = $1`,
   ],
   paused: [`update audiences set paused_at = now() where workspace_id = $1`],
   people_to_take_out: [
@@ -317,6 +329,12 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
 
   async function saveHistory(audienceId: string) {
     const lastCheck = new Date(Date.now() - 65 * minute);
+    await query(
+      `update audience_targets set needs_counted_at = $2::timestamptz, left_out =
+         case when platform = 'meta' then '[{"country":"US","reason":"no_details","count":242}]'::jsonb
+         else '[]' end where audience_id = $1`,
+      [audienceId, lastCheck],
+    );
     for (const [index, sync] of [...history.entries()].toReversed()) {
       const at = new Date(lastCheck.getTime() - sync.daysAgo * day - index);
       await query(
@@ -325,7 +343,7 @@ export function createAdsScenarios({ access, database }: AdsScenarioOptions) {
          select id, $3::audience_sync_kind, 1, 'finished', $4::int + $5::int, $4::int, $5::int,
            $6::int, $7::timestamptz, $7::timestamptz
          from audience_targets where audience_id = $1 and platform = $2::platform`,
-        [audienceId, sync.platform, sync.kind, sync.added, sync.removed, sync.without, at],
+        [audienceId, sync.platform, sync.kind, sync.added, sync.removed, sync.leftOut, at],
       );
     }
   }

@@ -67,10 +67,10 @@ test('says for each platform who is left out, by country and reason', async () =
   expect(counted.leftOut).toEqual([
     ['SA', 'closed', 2],
     ['US', 'do_not_contact', 1],
-    ['US', 'same_person', 1],
     ['DE', 'no_agreement', 1],
     [null, 'no_agreement', 1],
     ['US', 'no_details', 1],
+    ['US', 'same_person', 1],
   ]);
 });
 
@@ -98,13 +98,12 @@ test('takes the countries of the company from the form until they are stored', a
     const { leftOut, upTo } = await estimate(send, listId, { companyCountries });
     return [upTo, leftOut];
   };
-  const withoutDate = [0, [['US', 'no_agreement', 1]]];
 
-  expect(await count()).toEqual(withoutDate);
+  expect((await ask(send, listId)).body).toMatchObject({ leadCount: 1, platforms: [] });
   expect(await count(['us'])).toEqual([1, []]);
   expect(await count(['US', 'EG'])).toEqual([0, [['US', 'closed', 1]]]);
   await saveCountries(['US', 'DE']);
-  expect(await count(['US'])).toEqual(withoutDate);
+  expect(await count(['US'])).toEqual([0, [['US', 'no_agreement', 1]]]);
   await saveCountries(['US']);
   expect(await count(['EG'])).toEqual([1, []]);
   expect((await ask(send, listId, { companyCountries: ['XX'] })).status).toBe(400);

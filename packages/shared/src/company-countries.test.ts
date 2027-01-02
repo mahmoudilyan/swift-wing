@@ -3,6 +3,7 @@ import {
   chosenCountriesSchema,
   companyCountriesSchema,
   listCountryNames,
+  nameCountry,
 } from './company-countries.ts';
 
 test('keeps each country once, as a code in order', () => {
@@ -26,4 +27,13 @@ test('a choice can still be empty, and is cleaned in the same way', () => {
 test('names the countries as one list', () => {
   expect(listCountryNames(['DE'])).toBe('Germany');
   expect(listCountryNames(['DE', 'EG', 'SA'])).toBe('Germany, Egypt and Saudi Arabia');
+});
+
+test('names one country, and says when it is not known', () => {
+  expect(['DE', 'EU', null, 'XX'].map(nameCountry)).toEqual([
+    'Germany',
+    'European Union',
+    'Not known',
+    'Not known',
+  ]);
 });

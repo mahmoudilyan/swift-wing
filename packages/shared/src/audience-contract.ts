@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { tickKinds } from './ad-ticks.ts';
 import { chosenCountriesSchema, companyCountriesSchema } from './company-countries.ts';
 import { adPlatformSchema, platformConnectionSchema } from './connection-contract.ts';
-import { creditAmountSchema } from './credits.ts';
 import { leftOutReasons } from './decide-ad-lead.ts';
 import { isBlank } from './lead-values.ts';
 import { longestAgreementAnswer } from './list-contract.ts';
@@ -72,6 +71,23 @@ export const audienceSummarySchema = z.object({
 export type AudienceSummary = z.output<typeof audienceSummarySchema>;
 export const audienceListSchema = z.object({ audiences: z.array(audienceSummarySchema) });
 
+export const leftOutGroupSchema = z.object({
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .nullable(),
+  reason: z.enum(leftOutReasons),
+  count,
+});
+export type LeftOutGroup = z.output<typeof leftOutGroupSchema>;
+
+const syncedLeftOutSchema = z.object({
+  platform: adPlatformSchema,
+  countedAt: time,
+  groups: z.array(leftOutGroupSchema),
+});
+export type SyncedLeftOut = z.output<typeof syncedLeftOutSchema>;
+
 export const audienceDetailSchema = audienceSummarySchema.extend({
   match: matchSchema,
   isPaused: z.boolean(),
@@ -79,9 +95,9 @@ export const audienceDetailSchema = audienceSummarySchema.extend({
   dailyMinute: z.number().int().min(0).max(1439),
   createdByName: z.string(),
   createdAt: time,
-  withoutEmailCount: count,
-  emailColumnId: z.uuid().nullable(),
   hasCompanyCountries: z.boolean(),
+  closingCountries: z.array(z.string()),
+  leftOut: z.array(syncedLeftOutSchema),
   unconfirmed: z.array(
     z.object({
       platform: adPlatformSchema,
@@ -161,16 +177,6 @@ export const nobodyReasons = [
 ] as const;
 export type NobodyReason = (typeof nobodyReasons)[number];
 
-export const leftOutGroupSchema = z.object({
-  country: z
-    .string()
-    .regex(/^[A-Z]{2}$/)
-    .nullable(),
-  reason: z.enum(leftOutReasons),
-  count,
-});
-export type LeftOutGroup = z.output<typeof leftOutGroupSchema>;
-
 const tickStateSchema = z.object({
   waiting: count,
   given: z
@@ -196,24 +202,27 @@ export const tickNeedsSchema = z.object({
 });
 export type TickNeeds = z.output<typeof tickNeedsSchema>;
 
+const platformCountSchema = z.object({
+  upTo: count,
+  about: count.nullable(),
+  nobodyBecause: z.enum(nobodyReasons).nullable(),
+  leftOut: z.array(leftOutGroupSchema),
+});
+export type PlatformCount = z.output<typeof platformCountSchema>;
+
+const platformEstimateSchema = platformCountSchema.extend({
+  platform: adPlatformSchema,
+  withoutTicks: z.array(platformCountSchema.extend({ missing: z.array(z.enum(tickKinds)) })),
+});
+export type PlatformEstimate = z.output<typeof platformEstimateSchema>;
+
 export const estimateSchema = z.object({
   leadCount: count,
   withNameAndCompany: count,
   withEmail: count,
   withPhone: count,
-  platforms: z.array(
-    z.object({
-      platform: adPlatformSchema,
-      upTo: count,
-      about: count.nullable(),
-      nobodyBecause: z.enum(nobodyReasons).nullable(),
-      leftOut: z.array(leftOutGroupSchema),
-    }),
-  ),
+  platforms: z.array(platformEstimateSchema),
   needs: tickNeedsSchema,
-  findEmails: z
-    .object({ leadCount: count, maxCreditsEach: creditAmountSchema, columnId: z.uuid().nullable() })
-    .nullable(),
 });
 export type Estimate = z.output<typeof estimateSchema>;
 

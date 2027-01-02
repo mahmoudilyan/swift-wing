@@ -1,86 +1,80 @@
-import { platformLabels } from '@swift-wing/shared';
-import type { Estimate } from '@swift-wing/shared';
+import { findCount, platformLabels } from '@swift-wing/shared';
+import type { Estimate, PlatformCount } from '@swift-wing/shared';
 import { Button, MatchBar, Skeleton } from '@swift-wing/ui';
-import { AdviceCard } from './advice-card.tsx';
-import {
-  buildEmailAddress,
-  describeEmailAdvice,
-  describeMinimums,
-  describePlatformReach,
-  describeReach,
-} from './describe-estimate.ts';
+import { describeMinimums, describePlatformReach, describeReach } from './describe-estimate.ts';
 import classes from './estimate-panel.module.css';
+import { FormNote } from './form-part.tsx';
+import { LeftOutGroups, RulesLink } from './left-out-groups.tsx';
 import type { AudienceForm } from './use-audience-form.ts';
 
-function NoNumbers({ children, title }: { children: string; title: string }) {
-  return (
-    <div className={classes['root']}>
-      <div className={classes['summary']}>
-        <h2 className={classes['title']}>{title}</h2>
-        <p className={classes['text']}>{children}</p>
-      </div>
-    </div>
-  );
+type FormProps = { form: AudienceForm };
+type Summary = { text?: string; title: string };
+
+function listCounts({ ticks, values }: AudienceForm, { platforms }: Estimate) {
+  const open = ticks.filter(({ status }) => status === 'open').map(({ kind }) => kind);
+  return platforms
+    .filter(({ platform }) => values.platforms.includes(platform))
+    .map((estimate) => ({ ...findCount(estimate, open), platform: estimate.platform }));
 }
 
-type NumbersProps = { estimate: Estimate; form: AudienceForm };
-
-function Numbers({ estimate, form }: NumbersProps) {
-  const { counting, values } = form;
-  const shown = estimate.platforms.filter(({ platform }) => values.platforms.includes(platform));
-  return (
-    <>
-      <div className={classes['summary']}>
-        <div role="status" aria-busy={counting.isCounting}>
-          <h2 className={classes['title']}>{describeReach(shown)}</h2>
-        </div>
-        <p className={classes['text']}>{describeMinimums(values.platforms)}</p>
-      </div>
-      {shown.length > 0 && (
-        <div className={classes['bars']} aria-busy={counting.isCounting}>
-          {shown.map((reach) => (
-            <MatchBar
-              key={reach.platform}
-              name={platformLabels[reach.platform]}
-              {...describePlatformReach(reach, estimate.leadCount)}
-            />
-          ))}
-        </div>
-      )}
-    </>
-  );
+function describeMissing({ closedLine, values }: AudienceForm): Summary | undefined {
+  if (closedLine !== undefined) {
+    return { title: closedLine };
+  }
+  if (values.listId === null) {
+    return { title: 'No list yet', text: 'Choose a list to see how many people it can reach.' };
+  }
+  if (values.companyCountries?.length === 0) {
+    return {
+      title: 'No country yet',
+      text: 'Say where your company works to see how many people can be sent.',
+    };
+  }
+  return undefined;
 }
 
-function EmailAdvice({ estimate, form }: NumbersProps) {
-  const { accounts, values } = form;
-  const usesMeta =
-    values.platforms.includes('meta') ||
-    accounts.some(({ account, platform }) => platform === 'meta' && account.state === 'connected');
-  const advice = usesMeta ? describeEmailAdvice(estimate) : undefined;
+function describeNumber(form: AudienceForm): Summary | undefined {
+  const { estimate } = form.counting;
+  return estimate === undefined
+    ? undefined
+    : {
+        title: describeReach(listCounts(form, estimate)),
+        text: describeMinimums(form.values.platforms),
+      };
+}
+
+function waitsForTick({ leftOut }: PlatformCount) {
+  return leftOut.some(({ reason }) => reason === 'not_confirmed');
+}
+
+function Numbers({ estimate, form }: FormProps & { estimate: Estimate }) {
+  const counts = listCounts(form, estimate);
+  const canHaveMore = form.context.kept !== null && counts.some(waitsForTick);
   return (
-    advice !== undefined &&
-    values.listId !== null && (
-      <AdviceCard
-        action="Find emails first"
-        to={buildEmailAddress(values.listId, estimate.findEmails?.columnId ?? null)}
-      >
-        {advice}
-      </AdviceCard>
+    counts.length > 0 && (
+      <div className={classes['bars']} aria-busy={form.counting.isCounting}>
+        {counts.map((count) => (
+          <MatchBar
+            key={count.platform}
+            name={platformLabels[count.platform]}
+            {...describePlatformReach(count, estimate.leadCount)}
+          />
+        ))}
+        {canHaveMore && (
+          <FormNote>
+            Anybody who was sent before and only needs your confirmation stays, so the real number
+            can be higher.
+          </FormNote>
+        )}
+        <LeftOutGroups
+          counts={counts.map(({ leftOut, platform }) => ({ platform, groups: leftOut }))}
+        />
+      </div>
     )
   );
 }
 
-function LoadingNumbers() {
-  return (
-    <div role="status" aria-label="Counting leads" className={classes['bars']}>
-      <Skeleton width="60%" height="1.5rem" />
-      <Skeleton width="100%" height="2rem" />
-      <Skeleton width="100%" height="2rem" />
-    </div>
-  );
-}
-
-function FailedNumbers({ form: { counting } }: { form: AudienceForm }) {
+function FailedNumbers({ form: { counting } }: FormProps) {
   return (
     counting.error !== undefined && (
       <div className={classes['failed']}>
@@ -93,32 +87,47 @@ function FailedNumbers({ form: { counting } }: { form: AudienceForm }) {
   );
 }
 
-export function EstimatePanel({ form }: { form: AudienceForm }) {
-  const { counting, values } = form;
-  const { estimate, isCounting } = counting;
-  if (values.listId === null) {
-    return (
-      <NoNumbers title="No list yet">Choose a list to see how many people it can reach.</NoNumbers>
-    );
-  }
-  if (values.companyCountries?.length === 0) {
-    return (
-      <NoNumbers title="No country yet">
-        Say where your company works to see how many people can be sent.
-      </NoNumbers>
-    );
-  }
+function LoadingNumbers() {
   return (
-    <div className={classes['root']}>
+    <div className={classes['bars']}>
+      <Skeleton width="100%" height="2rem" />
+      <Skeleton width="100%" height="2rem" />
+    </div>
+  );
+}
+
+function Counted({ form }: FormProps) {
+  const { estimate, isCounting } = form.counting;
+  return (
+    <>
       <FailedNumbers form={form} />
       {estimate === undefined ? (
         isCounting && <LoadingNumbers />
       ) : (
-        <>
-          <Numbers estimate={estimate} form={form} />
-          <EmailAdvice estimate={estimate} form={form} />
-        </>
+        <Numbers estimate={estimate} form={form} />
       )}
+    </>
+  );
+}
+
+export function EstimatePanel({ form }: FormProps) {
+  const { isCounting } = form.counting;
+  const missing = describeMissing(form);
+  const summary = missing ?? describeNumber(form);
+  return (
+    <div className={classes['root']}>
+      <div className={classes['summary']}>
+        <div role="status" aria-busy={missing === undefined && isCounting}>
+          {summary === undefined ? (
+            isCounting && <p className={classes['text']}>Counting leads</p>
+          ) : (
+            <h2 className={classes['title']}>{summary.title}</h2>
+          )}
+        </div>
+        {summary?.text !== undefined && <p className={classes['text']}>{summary.text}</p>}
+      </div>
+      {form.closedLine !== undefined && <RulesLink />}
+      {missing === undefined && <Counted form={form} />}
     </div>
   );
 }

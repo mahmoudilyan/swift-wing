@@ -48,21 +48,6 @@ export function describeWays({ email, name, phone }: AudienceMatch) {
   return `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
 }
 
-export function describeMissingEmails({ targets, withoutEmailCount }: AudienceDetail) {
-  const hasMeta = targets.some(({ isRemoved, platform }) => !isRemoved && platform === 'meta');
-  if (!hasMeta || withoutEmailCount === 0) {
-    return undefined;
-  }
-  const isOne = withoutEmailCount === 1;
-  const count = formatNumber(withoutEmailCount);
-  return {
-    text: isOne
-      ? "1 of these leads has no email, so Meta can't look for them."
-      : `${count} of these leads have no email, so Meta can't look for them.`,
-    action: isOne ? 'Find 1 email' : `Find ${count} emails`,
-  };
-}
-
 export function findSyncState({ isPaused, list, targets }: AudienceDetail) {
   const isListGone = list === null || list.isDeleted;
   const kept = targets.filter(({ isRemoved }) => !isRemoved);
@@ -114,8 +99,18 @@ export function listFailureNotices(targets: readonly AudienceTarget[]): TargetNo
   });
 }
 
-export function describeSyncNote({ added, platform, removed }: AudienceSync) {
-  return `${platformLabels[platform]}, ${formatNumber(added)} added, ${formatNumber(removed)} removed`;
+export function describeSyncLeftOut({ leftOut, planned }: AudienceSync) {
+  return planned === null ? undefined : formatNumber(leftOut);
+}
+
+export function describeSyncNote(sync: AudienceSync) {
+  const leftOut = describeSyncLeftOut(sync);
+  return [
+    platformLabels[sync.platform],
+    `${formatNumber(sync.added)} added`,
+    `${formatNumber(sync.removed)} removed`,
+    ...(leftOut === undefined ? [] : [`${leftOut} left out`]),
+  ].join(', ');
 }
 
 const outOfReach: readonly TargetState[] = ['signed_out', 'disconnected'];

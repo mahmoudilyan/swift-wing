@@ -50,6 +50,15 @@ function findStrictest(levels: readonly AdLevel[]) {
   );
 }
 
+export function findCountryLevel(
+  country: string | null,
+  platform: AdPlatform,
+  rules: readonly AdCountryRule[] = adCountryRules,
+): AdLevel {
+  const { isOff, level, platforms } = findAdCountryRule(country, rules);
+  return isOff || (platforms !== null && !platforms.includes(platform)) ? 'closed' : level;
+}
+
 export function findAdLevel({
   platform,
   people,
@@ -61,10 +70,7 @@ export function findAdLevel({
   companyCountries: readonly string[];
   rules?: readonly AdCountryRule[];
 }): { level: AdLevel; country: string | null } {
-  const levelOf = (country: string | null): AdLevel => {
-    const { isOff, level, platforms } = findAdCountryRule(country, rules);
-    return isOff || (platforms !== null && !platforms.includes(platform)) ? 'closed' : level;
-  };
+  const levelOf = (country: string | null) => findCountryLevel(country, platform, rules);
   const own = people.map(({ lead, isLeadFound }) => ({
     country: cleanCountryCode(lead),
     level: isLeadFound ? findStrictest(['agreement', levelOf(lead)]) : levelOf(lead),

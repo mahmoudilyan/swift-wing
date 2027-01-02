@@ -121,9 +121,9 @@ test('without a tick nobody is sent, and the groups say why', async () => {
   expect(await audience.readTargetRow()).toMatchObject({
     ...{ lead_count: 3, usable_count: 0, synced_revision: 1 },
     left_out: [
-      { country: 'US', reason: 'not_confirmed', count: 1 },
-      { country: 'DE', reason: 'not_confirmed', count: 1 },
       { country: 'DE', reason: 'no_agreement', count: 1 },
+      { country: 'DE', reason: 'not_confirmed', count: 1 },
+      { country: 'US', reason: 'not_confirmed', count: 1 },
     ],
     tick_needs: [
       { kind: 'agreement', needed: 1, leftOut: 1, kept: 0, otherAnswers: 0, otherKept: 0 },
@@ -288,8 +288,8 @@ test('without the tick for Google nothing is made or sent there', async () => {
   expect(await audience.readTargetRow()).toMatchObject({
     ...{ external_audience_id: null, synced_revision: 1, usable_count: 0 },
     left_out: [
-      { country: 'US', reason: 'not_confirmed', count: 1 },
       { country: 'DE', reason: 'not_confirmed', count: 1 },
+      { country: 'US', reason: 'not_confirmed', count: 1 },
     ],
     tick_needs: [
       { kind: 'agreement', needed: 1, leftOut: 0, kept: 0, otherAnswers: 0, otherKept: 0 },

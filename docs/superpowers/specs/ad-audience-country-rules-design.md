@@ -116,7 +116,7 @@ How did they agree?                            Reach them without a list
 
 ## Story 5: say how many are left out, and why
 
-- [ ] The form shows for each platform how many people it gets, and how many leads are left out, grouped by country and reason, the largest group first. Five groups are shown, then "and 12 more".
+- [ ] The form shows for each platform how many people it gets, and how many leads are left out, grouped by country and reason, the largest group first. Five groups are shown, then "and 12 more groups", which opens the rest. People who wait for a tick are the group "Needs your confirmation", and giving the tick moves them at once.
 - [ ] Each lead counts once for a platform. The reasons, in this order: "On do not contact", "Can't be sent for now", "No date when they agreed", "Swiftwing found these details", "No email or phone", "Needs your confirmation", "Same person as another lead".
 - [ ] For the same leads, the number of people in the form is the number the next sync plans to have at the platform.
 - [ ] The page of an audience shows the same groups from its last sync, and the history says how many were left out.

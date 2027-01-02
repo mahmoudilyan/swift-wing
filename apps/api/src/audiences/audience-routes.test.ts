@@ -17,16 +17,8 @@ import { z } from 'zod';
 import { openAdsApi } from '../../tests/open-ads-api.ts';
 import type { AdsWorkspace, ApiLead } from '../../tests/open-ads-api.ts';
 
-const {
-  database,
-  findUserName,
-  isEnrichmentAvailable,
-  logLines,
-  openWorkspace,
-  query,
-  signals,
-  temporal,
-} = await openAdsApi();
+const { database, findUserName, logLines, openWorkspace, query, signals, temporal } =
+  await openAdsApi();
 
 const idSchema = z.object({ id: z.uuid() });
 const buyers = [
@@ -105,8 +97,8 @@ test('makes an audience with its targets, its daily time and the ticks given', a
     isPaused: false,
     isDeleted: false,
     createdByName: 'Ada Lovelace',
-    withoutEmailCount: 1,
-    emailColumnId: null,
+    closingCountries: [],
+    leftOut: [],
   });
   const platforms = ['google_ads', 'linkedin'];
   const given = { platforms, matched_by: ['email'], given_by_name: 'Ada Lovelace' };
@@ -292,18 +284,35 @@ test('estimates how many people each platform can look for', async () => {
   });
 
   const people = { about: null, nobodyBecause: null };
+  const unconfirmed = (count: number) => ({ country: 'US', reason: 'not_confirmed', count });
   const nobody = { waiting: 0, given: null };
   const optedOut = { country: 'US', reason: 'do_not_contact', count: 1 };
-  const leftOut = [optedOut, { country: 'US', reason: 'no_details', count: 1 }];
+  const noDetails = { country: 'US', reason: 'no_details', count: 1 };
+  const without = (missing: string[], groups: unknown[]) => ({
+    ...{ ...people, missing, upTo: 0, leftOut: groups },
+  });
+  const oneOfEach = [optedOut, noDetails, unconfirmed(1)];
   expect(await estimate(send, listId)).toEqual({
     leadCount: 3,
     withNameAndCompany: 2,
     withEmail: 1,
     withPhone: 0,
     platforms: [
-      { ...people, platform: 'linkedin', upTo: 2, leftOut: [optedOut] },
-      { ...people, platform: 'meta', upTo: 1, leftOut },
-      { ...people, platform: 'google_ads', upTo: 1, leftOut },
+      {
+        ...{ ...people, platform: 'linkedin', upTo: 2, leftOut: [optedOut] },
+        withoutTicks: [without(['us_notice'], [unconfirmed(2), optedOut])],
+      },
+      {
+        ...{ ...people, platform: 'meta', upTo: 1, leftOut: [optedOut, noDetails] },
+        withoutTicks: [without(['us_notice'], oneOfEach)],
+      },
+      {
+        ...{ ...people, platform: 'google_ads', upTo: 1, leftOut: [optedOut, noDetails] },
+        withoutTicks: [
+          without(['google_first_party'], oneOfEach),
+          without(['us_notice'], oneOfEach),
+        ],
+      },
     ],
     needs: {
       ...{ answers: [], otherAnswers: 0, hasUsPeople: true, hasGooglePeople: true },
@@ -314,7 +323,6 @@ test('estimates how many people each platform can look for', async () => {
         { kinds: ['us_notice'], count: 1 },
       ],
     },
-    findEmails: null,
   });
 });
 
@@ -327,24 +335,24 @@ test('says "about" once the workspace has results for 300 people', async () => {
          matched_count = $3, is_matched_exact = true where audience_id = $1`,
       [id, usable, matched],
     );
-  const readAbout = async () => (await estimate(send, listId)).platforms.map(({ about }) => about);
+  const readAbout = async () =>
+    (await estimate(send, listId)).platforms.map(({ about, withoutTicks }) => [
+      about,
+      ...withoutTicks.map((count) => count.about),
+    ]);
 
   await setResult(299, 299);
-  expect(await readAbout()).toEqual([null, null, null]);
+  expect(await readAbout()).toEqual([
+    [null, null],
+    [null, null],
+    [null, null, null],
+  ]);
   await setResult(300, 150);
-  expect(await readAbout()).toEqual([1, null, null]);
-});
-
-test('offers to find missing emails while lookups are on', async () => {
-  const { listId, send } = await openAds([]);
-  isEnrichmentAvailable.mockResolvedValue(true);
-
-  const { findEmails } = await estimate(send, listId);
-  isEnrichmentAvailable.mockResolvedValue(false);
-
-  expect(findEmails).toMatchObject({ leadCount: 1, columnId: null });
-  expect(findEmails?.maxCreditsEach).toBeGreaterThan(0);
-  expect(findEmails?.maxCreditsEach).toBeLessThanOrEqual(25);
+  expect(await readAbout()).toEqual([
+    [1, null],
+    [null, null],
+    [null, null, null],
+  ]);
 });
 
 test('estimates nothing for the list of another workspace', async () => {

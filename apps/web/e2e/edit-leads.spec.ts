@@ -99,7 +99,7 @@ test('exports, keeps a lead from being contacted, and deletes', async ({ context
   await expect(question).toHaveCount(0);
   await expect(page.getByText('Ada Moss will not be contacted')).toBeVisible();
   await expect(page.getByRole('main')).toContainText(
-    'We take them out of your audiences within a day. You also have to ask each ad platform to delete their details.',
+    'We take them out of your audiences within a day. You also have to ask each ad platform to delete their details. Send them this text from tomorrow on.',
   );
   for (const size of [
     { width: 320, height: 640 },

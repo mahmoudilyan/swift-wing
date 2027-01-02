@@ -57,13 +57,18 @@ test('an audience is made after its estimate and its checks', async ({ page, ope
   expect(await findWcagViolations(page)).toEqual([]);
 
   await chooseList(page, 'Food producers, DACH');
-  await expect(page.getByRole('heading', { name: 'About 1,600 people' })).toBeVisible();
-  await expect(page.getByText('About 1,600 of 2,100')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nobody yet' })).toBeVisible();
+  await page.getByRole('checkbox', { name: notice }).press('Space');
+  await expect(page.getByRole('heading', { name: 'Up to 2,100 people' })).toBeVisible();
+  await expect(page.getByText('Up to 2,100 of 2,100, about 1,600 matched')).toBeVisible();
   await expect(page.getByText('Nobody, there are no emails')).toHaveCount(2);
   await expect(page.getByText('2,100 leads have them')).toBeVisible();
-  await expect(
-    page.getByText('With work emails, Meta could match this list too.', { exact: false }),
-  ).toBeVisible();
+  const leftOut = page.getByRole('list', {
+    name: '2,100 leads are left out at Meta and Google Ads',
+  });
+  await expect(leftOut.getByRole('listitem')).toHaveText(['United States 2,100 No email or phone']);
+  await expect(page.getByRole('link', { name: /Find .*emails/ })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: notice }).press('Space');
   const name = page.getByRole('textbox', { name: 'Audience name' });
   await expect(name).toHaveValue('Food producers, DACH 2');
 
@@ -120,7 +125,7 @@ test('a count that fails can be asked for again', async ({ page, openScenario })
   await expect(page.getByRole('alert')).toHaveText('We could not count these leads. Try again.');
   await page.unroute('**/ads/estimate.data*');
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { name: 'Up to 400 people' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '400 leads are left out' })).toBeVisible();
 });
 
 test('one audience shows its history and can be paused', async ({ page, openScenario }) => {
@@ -130,12 +135,18 @@ test('one audience shows its history and can be paused', async ({ page, openScen
   await page.goto(address);
 
   await expect(page.getByText('About 68, 17%')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Find 242 emails' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Find .*emails/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'No leads are left out at LinkedIn' }),
+  ).toBeVisible();
+  const leftOut = page.getByRole('list', { name: '242 leads are left out at Meta' });
+  await expect(leftOut.getByRole('listitem')).toHaveText(['United States 242 No email or phone']);
+  await expect(page.getByText(/^Last sync: (Today|Yesterday), \d\d:\d\d$/)).toHaveCount(2);
   const syncs = page.getByRole('region', { name: 'Syncs' }).getByRole('row');
   await expect(syncs).toHaveCount(7);
-  await expect(syncs.nth(2)).toHaveText(/Meta51Up to date, 7 were left out$/);
-  await expect(syncs.nth(3)).toHaveText(/LinkedIn00Nothing had changed$/);
-  await expect(syncs.nth(6)).toHaveText(/Meta1540Audience made, 237 were left out$/);
+  await expect(syncs.nth(2)).toHaveText(/Meta51242Up to date$/);
+  await expect(syncs.nth(3)).toHaveText(/LinkedIn009Nothing had changed$/);
+  await expect(syncs.nth(6)).toHaveText(/Meta1540246Audience made$/);
   const facts = page.getByRole('complementary', { name: 'Settings' });
   await expect(facts).toContainText('Made by Ines Falk');
   await expect(facts).toContainText('Email, name and company');
@@ -144,6 +155,7 @@ test('one audience shows its history and can be paused', async ({ page, openScen
   await page.getByRole('button', { name: 'Pause sync' }).press('Enter');
   await expect(page.getByText('The sync is paused')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sync now' })).toBeDisabled();
+  await expect(leftOut).toBeVisible();
   await page.getByRole('button', { name: 'Resume sync' }).press('Enter');
   await expect(page.getByText('The sync is paused')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Syncing' })).toBeVisible();
@@ -162,7 +174,7 @@ test('a phone keeps every action of an audience', async ({ page, openScenario })
 
   await page.goto(`/ads/${audienceIds['Freight buyers']}`);
   await expect(page.getByRole('list', { name: 'Syncs' }).getByRole('listitem')).toHaveCount(6);
-  await expect(page.getByText('LinkedIn, 12 added, 3 removed')).toBeVisible();
+  await expect(page.getByText('Meta, 5 added, 1 removed, 242 left out')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pause sync' })).toBeVisible();
   await page.getByRole('button', { name: 'Sync now' }).click();
   await expect(page.getByRole('button', { name: 'Syncing' })).toBeVisible();
@@ -190,7 +202,7 @@ test('settings show who confirmed, and ask again only for something new', async 
   await expect(page.getByText('Confirm again. New: phone.')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: notice })).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: notice })).toHaveAccessibleDescription(
-    '158 people are left out until you tick this. Anybody who was sent before stays as they are.',
+    '158 people in the United States are left out until you tick this. Anybody who was sent before stays as they are.',
   );
   await page.getByRole('checkbox', { name: notice }).press('Space');
   await page.getByRole('checkbox', { name: 'Meta' }).press('Space');

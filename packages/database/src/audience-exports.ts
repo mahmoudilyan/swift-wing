@@ -84,7 +84,6 @@ export type { SyncFailure, SyncKind } from './queries/audience-targets.ts';
 export {
   findAudience,
   findAudienceState,
-  findEmailColumn,
   hasAudience,
   listAudienceLists,
   listAudienceNames,

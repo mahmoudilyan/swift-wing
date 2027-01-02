@@ -1,5 +1,5 @@
 import { describeTick } from '@swift-wing/shared';
-import type { Estimate, TickNeeds } from '@swift-wing/shared';
+import type { Estimate, LeftOutGroup, TickNeeds } from '@swift-wing/shared';
 import { SwiftwingProvider } from '@swift-wing/ui';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createRoutesStub } from 'react-router';
@@ -26,14 +26,29 @@ const needs: TickNeeds = {
 };
 const agreementWords = describeTick('agreement', ['linkedin']);
 const noticeWords = describeTick('us_notice', ['linkedin']);
+const closedGroup: LeftOutGroup = { country: 'SA', reason: 'closed', count: 7 };
+const german: LeftOutGroup = { country: 'DE', reason: 'not_confirmed', count: 90 };
+const american: LeftOutGroup = { country: 'US', reason: 'not_confirmed', count: 3 };
+const count = (...leftOut: LeftOutGroup[]) => ({
+  upTo: leftOut.reduce((rest, group) => rest - group.count, 400),
+  ...{ about: null, nobodyBecause: null, leftOut },
+});
 const estimate: Estimate = {
   leadCount: 400,
   withNameAndCompany: 400,
   withEmail: 400,
   withPhone: 0,
-  platforms: [],
+  platforms: [
+    {
+      ...{ platform: 'linkedin', ...count(closedGroup) },
+      withoutTicks: [
+        { missing: ['agreement'], ...count(german, closedGroup) },
+        { missing: ['us_notice'], ...count(closedGroup, american) },
+        { missing: ['agreement', 'us_notice'], ...count(german, closedGroup, american) },
+      ],
+    },
+  ],
   needs,
-  findEmails: null,
 };
 
 beforeAll(() => {
@@ -197,6 +212,77 @@ test('an audience is saved without a tick too', async () => {
   });
   const ticks = { answers: [], usNotice: false, google: false };
   expect(sent).toHaveBeenCalledWith(expect.objectContaining({ ticks }));
+});
+
+function readGroups() {
+  return screen
+    .getAllByRole('listitem')
+    .filter((item) => item.closest('section') !== null)
+    .map(({ textContent }) => textContent);
+}
+
+test('a tick moves its people at once, without counting again', async () => {
+  const counted = vi.fn(() => ({ value: estimate }));
+  openAnswered(counted);
+  const agreement = await screen.findByRole('checkbox', { name: agreementWords });
+  const number = screen.getByRole('heading', { level: 2, name: 'Up to 300 people' });
+  const region = number.closest('[role="status"]');
+  expect(screen.getByRole('heading', { name: '100 leads are left out' })).toBeDefined();
+  expect(readGroups()).toEqual([
+    'Germany 90 Needs your confirmation',
+    "Saudi Arabia 7 Can't be sent for now",
+    'United States 3 Needs your confirmation',
+  ]);
+  await screen.findByText('90 people are left out until you tick this.');
+  const asked = counted.mock.calls.length;
+
+  fireEvent.click(agreement);
+  expect(region?.textContent).toBe('Up to 390 people');
+  fireEvent.click(screen.getByRole('checkbox', { name: noticeWords }));
+  expect(region?.textContent).toBe('Up to 393 people');
+  expect(readGroups()).toEqual(["Saudi Arabia 7 Can't be sent for now"]);
+  fireEvent.click(agreement);
+  expect(region?.textContent).toBe('Up to 303 people');
+  expect(region?.isConnected).toBe(true);
+  expect(counted).toHaveBeenCalledTimes(asked);
+});
+
+test('a country of the company that closes everything leaves one line and nothing to do', async () => {
+  const { field, type } = openAnswered();
+  await screen.findByRole('checkbox', { name: agreementWords });
+  const title = screen.getByRole('heading', { name: 'Up to 300 people' });
+  const region = title.closest('[role="status"]');
+  type('egypt');
+  fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
+
+  const line = 'Your company works in Egypt, so nobody can be sent for now.';
+  expect(region?.textContent).toBe(line);
+  expect(screen.getAllByText(line)).toHaveLength(1);
+  expect(screen.queryByRole('group', { name: 'Permission' })).toBeNull();
+  expect(screen.queryByText(/left out|still need|not counted|Up to|to match\./)).toBeNull();
+  expect(screen.getByRole('link', { name: /^Why these rules\?/ })).toBeDefined();
+});
+
+test('the settings say that people who were sent before can make the number higher', async () => {
+  const before = /^Anybody who was sent before and only needs your confirmation stays/;
+  openAnswered();
+  await screen.findByRole('heading', { name: '100 leads are left out' });
+  expect(screen.queryByText(before)).toBeNull();
+  cleanup();
+
+  const options = {
+    ...first,
+    context: { ...first.context, companyCountries: ['US'], kept: ['linkedin' as const] },
+  };
+  const Stub = createRoutesStub([
+    { path: '/ads/new', Component: () => <FormOf options={options} /> },
+    { path: '/ads/estimate', action: () => ({ value: estimate }) },
+  ]);
+  render(<Stub initialEntries={['/ads/new']} />);
+  expect(await screen.findByText(before)).toBeDefined();
+  fireEvent.click(screen.getByRole('checkbox', { name: agreementWords }));
+  fireEvent.click(screen.getByRole('checkbox', { name: noticeWords }));
+  expect(screen.queryByText(before)).toBeNull();
 });
 
 const openNote =

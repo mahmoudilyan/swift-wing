@@ -28,7 +28,7 @@ test('an audience is made with both ticks, and a new platform asks again', async
   await page.goto(`/ads/new?list=${listIds['Fair visitors']}`);
   await expect(findTick(page, agreement('Meta and LinkedIn'))).not.toBeChecked();
   await page.getByRole('checkbox', { name: 'LinkedIn', exact: true }).press('Space');
-  await expect(page.getByRole('heading', { name: 'Up to 400 people' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nobody yet' })).toBeVisible();
 
   const answers = page.getByRole('region', { name: 'How they agreed' });
   await expect(answers.getByRole('listitem')).toHaveCount(5);
@@ -38,8 +38,25 @@ test('an audience is made with both ticks, and a new platform asks again', async
   await expect(findTick(page, agreement('Meta'))).toHaveAccessibleDescription(
     '200 people are left out until you tick this.',
   );
+  await expect(findTick(page, notice)).toHaveAccessibleDescription(
+    '200 people in the United States are left out until you tick this.',
+  );
+  const counts: string[] = [];
+  page.on('request', (request) => {
+    counts.push(...(request.url().includes('/ads/estimate') ? [request.url()] : []));
+  });
+  const groups = page.getByRole('list', { name: /left out/ }).getByRole('listitem');
+  await expect(groups).toHaveText([
+    'Germany 200 Needs your confirmation',
+    'United States 200 Needs your confirmation',
+  ]);
   await findTick(page, agreement('Meta')).press('Space');
+  await expect(page.getByRole('heading', { name: 'Up to 200 people' })).toBeVisible();
+  await expect(groups).toHaveText(['United States 200 Needs your confirmation']);
   await findTick(page, notice).press('Space');
+  await expect(page.getByRole('heading', { name: 'Up to 400 people' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No leads are left out' })).toBeVisible();
+  expect(counts).toEqual([]);
   await expect(findTick(page, notice)).toBeChecked();
   await expect(page.getByText(/are left out until you tick this/)).toHaveCount(0);
   expect(await findWcagViolations(page)).toEqual([]);

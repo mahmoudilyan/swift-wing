@@ -1,5 +1,11 @@
-import { isBlank, syncPageSize } from '@swift-wing/shared';
-import type { AdPlatform, AudienceMatch, Platform, TargetState } from '@swift-wing/shared';
+import { listClosingCountries, syncPageSize } from '@swift-wing/shared';
+import type {
+  AdPlatform,
+  AudienceMatch,
+  LeftOutGroup,
+  Platform,
+  TargetState,
+} from '@swift-wing/shared';
 import { and, count, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
@@ -13,14 +19,12 @@ import {
 } from '../schema/index.ts';
 import { isKeptTarget } from './audience-targets.ts';
 import type { SyncFailure } from './audience-targets.ts';
-import { readAudienceLeads } from './audience-leads.ts';
 import { listNewestTicks, listUnconfirmed, readMatch } from './audience-ticks.ts';
 import type { UnconfirmedPlatform } from './audience-ticks.ts';
 import { readDataSource } from './data-source.ts';
 import { byName } from './by-name.ts';
 import { isLiveConnection } from './live-connection.ts';
 import { readCompanyCountries } from './company-countries.ts';
-import { listColumns } from './list-columns.ts';
 
 type Reader = Pick<Database, 'select' | 'selectDistinct'>;
 type PageReader = Pick<Database, 'select' | 'selectDistinct' | 'selectDistinctOn'>;
@@ -305,15 +309,6 @@ export async function listAudienceNames(database: Reader, workspaceId: string): 
   return found.map(({ name }) => name);
 }
 
-async function countWithoutEmail(
-  database: Reader,
-  request: { workspaceId: string; audienceId: string; sheetId: string | null },
-) {
-  const leads = await readAudienceLeads(database, { ...request, limit: 10_000 });
-  return leads.filter(({ isOptedOut, lead }) => !isOptedOut && isBlank(lead.work_email ?? ''))
-    .length;
-}
-
 export async function findAudienceState(
   database: Reader,
   request: AudienceRequest & { audienceId: string },
@@ -343,6 +338,8 @@ export async function hasAudience(
   return found.length > 0;
 }
 
+type SyncedLeftOut = { platform: AdPlatform; countedAt: Date; groups: LeftOutGroup[] };
+
 export type AudiencePage = ShownAudience & {
   match: AudienceMatch;
   isPaused: boolean;
@@ -350,11 +347,17 @@ export type AudiencePage = ShownAudience & {
   dailyMinute: number;
   createdByName: string;
   createdAt: Date;
-  withoutEmailCount: number;
-  emailColumnId: string | null;
   hasCompanyCountries: boolean;
+  closingCountries: string[];
+  leftOut: SyncedLeftOut[];
   unconfirmed: UnconfirmedPlatform[];
 };
+
+function listLeftOut(targets: readonly StoredTarget[]): SyncedLeftOut[] {
+  return targets.flatMap(({ leftOut: groups, needsCountedAt: countedAt, platform }) =>
+    countedAt === null || !isAdPlatform(platform) ? [] : [{ platform, countedAt, groups }],
+  );
+}
 
 export async function findAudience(
   database: PageReader,
@@ -365,39 +368,28 @@ export async function findAudience(
   if (found === undefined) {
     return undefined;
   }
-  const { audience } = found.record;
-  const { sheetId } = audience;
-  const hasList = found.shown.list?.isDeleted === false;
+  const { live, record, shown } = found;
+  const { audience } = record;
+  const hasList = shown.list?.isDeleted === false;
   const match = readMatch(audience);
-  const [withoutEmailCount, emailColumnId, companyCountries, newest] = await Promise.all([
-    hasList ? countWithoutEmail(database, { workspaceId, audienceId, sheetId }) : 0,
-    findEmailColumn(database, hasList ? sheetId : null),
+  const [companyCountries, newest] = await Promise.all([
     readCompanyCountries(database, workspaceId),
     listNewestTicks(database, { workspaceId, audienceId }),
   ]);
+  const platforms = live.map(({ platform }) => platform).filter(isAdPlatform);
   return {
-    ...found.shown,
+    ...shown,
     match,
     isPaused: audience.pausedAt !== null,
     isDeleted: audience.deletedAt !== null,
     dailyMinute: audience.dailyMinute,
     createdByName: audience.createdByName,
     createdAt: audience.createdAt,
-    withoutEmailCount,
-    emailColumnId,
     hasCompanyCountries: companyCountries !== null,
-    unconfirmed: hasList ? listUnconfirmed({ newest, match }, found.live) : [],
+    closingCountries: listClosingCountries(companyCountries ?? [], platforms),
+    leftOut: listLeftOut(live),
+    unconfirmed: hasList ? listUnconfirmed({ newest, match }, live) : [],
   };
-}
-
-export async function findEmailColumn(
-  database: Reader,
-  sheetId: string | null,
-): Promise<string | null> {
-  const columns = sheetId === null ? [] : await listColumns(database, sheetId);
-  return (
-    columns.find(({ field, kind }) => field === 'work_email' && kind === 'waterfall')?.id ?? null
-  );
 }
 
 export async function listAudienceSyncs(

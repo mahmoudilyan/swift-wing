@@ -75,7 +75,7 @@ function registerReadRoutes(server: FastifyInstance, options: AudienceOptions) {
   server.post('/audiences/estimate', async (request) => {
     const { workspaceId } = await readView(request);
     const input = estimateInputSchema.parse(request.body);
-    return estimateAudience(options, { ...input, workspaceId });
+    return estimateAudience(database, { ...input, workspaceId });
   });
 
   server.get('/audiences/:audienceId', async (request, reply) => {

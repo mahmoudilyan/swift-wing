@@ -50,7 +50,8 @@ export function AudienceFormPage({
   const fields = useInvalidFocus(form.focusKey);
   const formId = `audience-${intent}`;
   const noteId = useId();
-  const wait = !form.isListGone && <FormNote>{describeWait(form.values.platforms)}</FormNote>;
+  const isCountable = !form.isListGone && form.closedLine === undefined;
+  const wait = isCountable && <FormNote>{describeWait(form.values.platforms)}</FormNote>;
   const nameNote = (isWide: boolean) => `${noteId}-${isWide ? 'phone' : 'page'}`;
   const unsentNote = (isWide: boolean) =>
     form.unsentNote !== undefined && <FormNote id={nameNote(isWide)}>{form.unsentNote}</FormNote>;
@@ -81,7 +82,7 @@ export function AudienceFormPage({
           <PlatformFields form={form} moments={moments} returnTo={returnTo} />
           <MatchFields form={form} />
           <CountriesPart form={form} />
-          {!form.isListGone && <PermissionPart form={form} moments={moments} />}
+          {isCountable && <PermissionPart form={form} moments={moments} />}
         </div>
         <div className={classes['right']}>
           {!form.isListGone && <EstimatePanel form={form} />}

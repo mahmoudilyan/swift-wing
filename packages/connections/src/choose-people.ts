@@ -5,6 +5,7 @@ import {
   hasAgreed,
   hasConfirmedAgreement,
   isLeadConfirmed,
+  sortLeftOut,
 } from '@swift-wing/shared';
 import type {
   AdCountryRule,
@@ -126,10 +127,7 @@ function createGroups(counted: readonly LeftOutGroup[] = []) {
       }
       groups.set(key, { country, reason, count: (groups.get(key)?.count ?? 0) + count });
     },
-    list: () =>
-      [...groups.values()]
-        .filter(({ count }) => count > 0)
-        .toSorted((left, right) => right.count - left.count),
+    list: () => sortLeftOut([...groups.values()].filter(({ count }) => count > 0)),
   };
 }
 
@@ -224,22 +222,29 @@ function confirm(
 }
 
 function confirmPerson(
-  { candidates, country, level, possible }: DecidedPerson,
+  { candidates, level, possible }: DecidedPerson,
   platform: AdPlatform,
   confirmed: Confirmed,
-) {
-  const answers = possible.map((answer, index) =>
+): Answer[] {
+  return possible.map((answer, index) =>
     confirm(answer, candidates[index]?.lead, { confirmed, level, platform }),
   );
-  const reasons = answers.flatMap((answer) => ('reason' in answer ? [answer.reason] : []));
-  const isWaiting = reasons.length === answers.length && reasons.includes('not_confirmed');
+}
+
+function listReasons(answers: readonly Answer[]) {
+  return answers.flatMap((answer) => ('reason' in answer ? [answer.reason] : []));
+}
+
+function describeStaying(
+  { candidates, country, level, possible }: DecidedPerson,
+  answers: readonly Answer[],
+): Omit<UnconfirmedPerson, 'person'> {
   return {
     country,
     level,
-    reasons,
-    answers: listAnswers(candidates, isWaiting ? possible : answers, level),
-    details: listDetails(answers)[0],
-    waiting: isWaiting ? listDetails(possible) : [],
+    reasons: listReasons(answers),
+    answers: listAnswers(candidates, possible, level),
+    waiting: listDetails(possible),
     hasAgreed: candidates.some(({ lead }) => hasAgreed(lead)),
   };
 }
@@ -252,37 +257,60 @@ type PreparedPeople = {
   leadCount: number;
 };
 
+type Visit = (one: DecidedPerson, person: number, answers: readonly Answer[]) => void;
+
 function decidePeople(
   { blocked, hash, leadCount, optedOut, people }: PreparedPeople,
   conditions: Conditions,
-): (confirmed: Confirmed) => ChosenPeople {
+) {
   const findLevel = createLevelFinder(conditions);
   const tools = { blocked, findLevel, hash };
   const decided = people.map((leads) => decidePerson(leads, conditions, tools));
-  return (confirmed) => {
+
+  function sortPeople(confirmed: Confirmed, visit?: { going: Visit; staying: Visit }) {
     const groups = createGroups();
     const chosen = new Map<string, MatchDetails>();
-    const going: GoingPerson[] = [];
-    const unconfirmed: UnconfirmedPerson[] = [];
     for (const lead of optedOut) {
       groups.add(findLevel([lead]).country, 'do_not_contact');
     }
     for (const [person, one] of decided.entries()) {
-      const { details, ...asked } = confirmPerson(one, conditions.platform, confirmed);
-      const { answers, country, level, reasons, waiting } = asked;
+      const answers = confirmPerson(one, conditions.platform, confirmed);
+      const details = answers.find((answer) => 'details' in answer)?.details;
       const key = details && readMemberKey(details);
       if (details === undefined || key === undefined) {
-        reasons.forEach((reason) => {
-          groups.add(country, reason);
+        listReasons(answers).forEach((reason) => {
+          groups.add(one.country, reason);
         });
-        unconfirmed.push(...(waiting.length === 0 ? [] : [{ ...asked, person }]));
+        visit?.staying(one, person, answers);
       } else {
-        groups.add(country, 'same_person', one.candidates.length - Number(!chosen.has(key)));
+        groups.add(one.country, 'same_person', answers.length - Number(!chosen.has(key)));
         chosen.set(key, chosen.get(key) ?? details);
-        going.push({ person, level, answers });
+        visit?.going(one, person, answers);
       }
     }
-    return { people: [...chosen.values()], going, unconfirmed, leadCount, leftOut: groups.list() };
+    return { chosen, leftOut: groups.list() };
+  }
+
+  return {
+    choose(confirmed: Confirmed): ChosenPeople {
+      const going: GoingPerson[] = [];
+      const unconfirmed: UnconfirmedPerson[] = [];
+      const { chosen, leftOut } = sortPeople(confirmed, {
+        going({ candidates, level }, person, answers) {
+          going.push({ person, level, answers: listAnswers(candidates, answers, level) });
+        },
+        staying(one, person, answers) {
+          if (answers.some((answer) => 'reason' in answer && answer.reason === 'not_confirmed')) {
+            unconfirmed.push({ ...describeStaying(one, answers), person });
+          }
+        },
+      });
+      return { people: [...chosen.values()], going, unconfirmed, leadCount, leftOut };
+    },
+    count(confirmed: Confirmed) {
+      const { chosen, leftOut } = sortPeople(confirmed);
+      return { upTo: chosen.size, leftOut };
+    },
   };
 }
 
@@ -303,7 +331,6 @@ export function createPeopleChooser(
     reachable.filter(({ plain }) => plain[detail] !== undefined).length;
   return {
     counts: {
-      reachable: reachable.length,
       withNameAndCompany: count('nameAndCompany'),
       withEmail: count('email'),
       withPhone: count('phone'),
@@ -316,5 +343,5 @@ export function choosePeople(
   leads: readonly AudienceLead[],
   request: AudienceRequest,
 ): ChosenPeople {
-  return createPeopleChooser(leads).decide(request)(request.confirmed);
+  return createPeopleChooser(leads).decide(request).choose(request.confirmed);
 }

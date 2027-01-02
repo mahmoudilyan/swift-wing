@@ -71,7 +71,6 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
   const settings = readConnectionSettings(environment);
   const logLines: string[] = [];
   const findUserName = vi.fn(() => Promise.resolve('Ada Lovelace'));
-  const isEnrichmentAvailable = vi.fn(() => Promise.resolve(false));
   const signals: string[] = [];
   const temporal = { isAway: false };
   const signalWithStart: SignalWithStart = (_workflow, { workflowId }) => {
@@ -88,7 +87,6 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
     billing: null,
     database,
     findUserName,
-    isEnrichmentAvailable,
     log,
     now,
     requireWorkspace: createRequireWorkspace({
@@ -216,7 +214,6 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
     environment,
     fake,
     findUserName,
-    isEnrichmentAvailable,
     logLines,
     openWorkspace,
     query,
