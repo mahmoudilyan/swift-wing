@@ -57,12 +57,19 @@ test.each([
   ['is missing', undefined],
   ['is malformed', 'not-a-token'],
   ['has expired', createToken({ lifetime: -60 })],
+  ['ended 20 seconds ago', createToken({ lifetime: -20 })],
   ['has an unknown signature', createToken({ key: unknownPrivateKey })],
 ])('rejects a session that %s', async (_reason, token) => {
   const response = await getCurrentUser(token);
 
   expect(response.statusCode).toBe(401);
   expect(response.json()).toEqual({ error: 'Unauthenticated' });
+});
+
+test('takes a session that ended while the web server was still asking', async () => {
+  const response = await getCurrentUser(createToken({ lifetime: -12 }));
+
+  expect(response.statusCode).toBe(200);
 });
 
 test('logs an unexpected failure without the query values, and hides it from the user', async () => {
