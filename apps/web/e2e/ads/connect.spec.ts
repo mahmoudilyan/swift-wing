@@ -10,6 +10,8 @@ import { expect, phone, test, wide } from './open-ads.ts';
 const accounts = '/settings/integrations';
 const wholePage = 4200;
 const smallPhone = { width: 320, height: 640 };
+const lowPhone = { width: 320, height: 480 };
+const longName = 'KestrelRoboticsEuropeMiddleEastAndAfricaRetargetingAccountNumberSeventeen_2026';
 
 function findPlatform(page: Page, button: string) {
   return page.getByRole('main').getByRole('button', { name: button });
@@ -50,6 +52,36 @@ function findSidewaysScroll(dialog: Locator) {
 async function findGap(upper: Locator, lower: Locator) {
   const [first, second] = await Promise.all([upper.boundingBox(), lower.boundingBox()]);
   return first === null || second === null ? NaN : second.y - first.y - first.height;
+}
+
+function nameAccount(id: string, name: string) {
+  return { id, name, currency: 'USD', state: 'open' as const };
+}
+
+function nameShops(count: number) {
+  return Array.from({ length: count }, (_, index) =>
+    nameAccount(`50000000${index}`, `Shop ${index}`),
+  );
+}
+
+function seesFocus(page: Page) {
+  return page.evaluate(() => {
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body) {
+      return false;
+    }
+    const { bottom, left, right, top } = focused.getBoundingClientRect();
+    return [top + 2, bottom - 2].every((height) =>
+      focused.contains(document.elementFromPoint((left + right) / 2, height)),
+    );
+  });
+}
+
+function findHiddenPart(radio: Locator) {
+  return radio.evaluate((element) => {
+    const frame = element.closest('[role="radiogroup"]')?.parentElement;
+    return element.getBoundingClientRect().bottom - (frame?.getBoundingClientRect().bottom ?? NaN);
+  });
 }
 
 test('an ad platform is connected in its own window, then its account is chosen', async ({
@@ -284,30 +316,21 @@ test('the warning and the chosen account stay in sight in a long list', async ({
     hasAudiences: true,
     changes: ['linkedin_disconnected', 'linkedin_people_to_take_out'],
   });
-  const longName = 'KestrelRoboticsEuropeMiddleEastAndAfricaRetargetingAccountNumberSeventeen_2026';
-  await setSignIn({
-    platform: 'linkedin',
-    linkedinAccounts: [
-      ...Array.from({ length: 8 }, (_, index) => ({
-        id: `50000000${index}`,
-        name: `Shop ${index}`,
-      })),
-      { id: '508211946', name: longName },
-    ].map((account) => ({ ...account, currency: 'USD', state: 'open' as const })),
-  });
+  const old = nameAccount('508211946', longName);
+  await setSignIn({ platform: 'linkedin', linkedinAccounts: [...nameShops(8), old] });
   await page.goto('/ads');
   await pressAndWaitForWindow(findPlatform(page, 'Connect LinkedIn').first());
   const dialog = page.getByRole('dialog', { name: 'Choose a LinkedIn ad account' });
   const news = dialog.getByRole('status');
-  const old = dialog.getByRole('radio', { name: longName });
-  await expect(old).toBeChecked();
+  const earlier = dialog.getByRole('radio', { name: longName });
+  await expect(earlier).toBeChecked();
 
   for (const size of [wide, phone, smallPhone]) {
     const width = `${size.width} px`;
     await page.setViewportSize(size);
-    await old.check();
-    await old.focus();
-    await expect(old).toBeInViewport({ ratio: 1 });
+    await earlier.check();
+    await earlier.focus();
+    await expect(earlier).toBeInViewport({ ratio: 1 });
     await expect(news).toBeEmpty();
     expect(await findSidewaysScroll(dialog), width).toBe(0);
 
@@ -327,6 +350,65 @@ test('the warning and the chosen account stay in sight in a long list', async ({
     expect(await findSidewaysScroll(dialog), width).toBe(0);
     await page.setViewportSize({ ...size, height: wholePage });
     expect(await findWcagViolations(page), width).toEqual([]);
+  }
+});
+
+for (const { lowest, name, size } of [
+  { name: 'the account of before', size: phone, lowest: '508211946' },
+  { name: 'the account of before', size: smallPhone, lowest: '508211946' },
+  { name: 'the account of before', size: lowPhone, lowest: '508211946' },
+  { name: 'the warning', size: smallPhone, lowest: '500000009' },
+  { name: 'the warning', size: lowPhone, lowest: '500000009' },
+]) {
+  test(`a long list opens at its search with ${name} at ${size.width} x ${size.height}`, async ({
+    page,
+    openScenario,
+  }) => {
+    await page.setViewportSize(size);
+    await openScenario({ hasAudiences: true, changes: ['linkedin_disconnected'] });
+    const linkedinAccounts = [...nameShops(8), nameAccount(lowest, 'Kestrel Robotics')];
+    await setSignIn({ platform: 'linkedin', linkedinAccounts });
+    await page.goto('/ads');
+    await pressOnceClerkLoaded(findPlatform(page, 'Connect LinkedIn').first());
+    const dialog = page.getByRole('dialog', { name: 'Choose a LinkedIn ad account' });
+    await expect(dialog.getByRole('searchbox', { name: 'Search accounts' })).toBeFocused();
+    expect(await seesFocus(page)).toBe(true);
+
+    const chosen = dialog.getByRole('radio', { checked: true });
+    await expect(chosen).toHaveValue(lowest === '508211946' ? lowest : '500000000');
+    expect(await findHiddenPart(chosen)).toBeLessThanOrEqual(0);
+  });
+}
+
+test('the focus is never under the warning on a low phone', async ({ page, openScenario }) => {
+  test.slow();
+  await page.setViewportSize(wide);
+  await openScenario({
+    hasAudiences: true,
+    changes: ['meta_disconnected', 'people_to_take_out'],
+  });
+  const closed = { ...nameAccount('1', 'Kestrel Terms'), state: 'terms_not_accepted' as const };
+  const old = nameAccount('20411873', longName);
+  await setSignIn({ platform: 'meta', metaAccounts: [closed, ...nameShops(4), old] });
+  await page.goto('/ads');
+  await pressAndWaitForWindow(findPlatform(page, 'Connect Meta').first());
+  const dialog = page.getByRole('dialog', { name: 'Choose a Meta ad account' });
+  await expect(dialog.getByRole('radio', { name: longName })).toBeChecked();
+
+  for (const height of [844, 664, 640, 568, 480, 360]) {
+    for (const width of [390, 320]) {
+      const size = `${width} x ${height}`;
+      await page.setViewportSize({ width, height });
+      await dialog.getByRole('radio', { name: longName }).check();
+      await dialog.getByRole('radio', { name: longName }).focus();
+      await expect.poll(() => seesFocus(page), size).toBe(true);
+      for (const key of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'Tab']) {
+        await page.keyboard.press(key);
+        await expect.poll(() => seesFocus(page), `${key}, ${size}`).toBe(true);
+      }
+      await expect(dialog.getByRole('link', { name: /Custom Audience terms/ })).toBeFocused();
+      await expect(dialog.getByRole('status')).not.toBeEmpty();
+    }
   }
 });
 

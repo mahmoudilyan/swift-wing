@@ -90,7 +90,24 @@ test('the account of before is chosen first, and the chosen one stays in sight',
   expect(scroll.mock.contexts).toEqual([radio(old)]);
 
   choose(other);
-  expect(scroll.mock.contexts.at(-1)).toBe(radio(other));
+  expect(scroll.mock.contexts).toEqual([radio(old), radio(other)]);
+
+  choose(old);
+  expect(scroll.mock.calls).toHaveLength(2);
+});
+
+test('a long list opens at its search, which has the focus, not at the chosen account', () => {
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  const many = Array.from({ length: 7 }, (_, index) => ({ id: `9${index}`, name: `S ${index}` }));
+  openChooser({ ...old, ...one }, [...many, old]);
+
+  const search = screen.getByRole('searchbox');
+  expect(screen.getByRole('radio', { checked: true })).toBe(
+    screen.getByRole('radio', { name: old.name }),
+  );
+  expect(scroll.mock.contexts).toEqual([search]);
+  expect(document.activeElement).toBe(search);
 });
 
 test.each([

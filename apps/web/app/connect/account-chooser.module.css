@@ -63,16 +63,17 @@
   color: var(--sw-color-ink-soft);
 }
 
-@media (min-height: 30rem), (min-width: 40rem) and (min-height: 22rem) {
-  .news:not(:empty) {
-    position: sticky;
-    bottom: calc(var(--sw-space-l) * -1);
-    margin-block: calc(var(--sw-space-s) * -1) calc(var(--sw-space-l) * -1);
-    padding-block: var(--sw-space-s) var(--sw-space-l);
-    background-color: var(--sw-color-paper);
-  }
+.news:not(:empty) {
+  margin-block: calc(var(--sw-space-s) * -1) calc(var(--sw-space-l) * -1);
+  padding-block: var(--sw-space-s) var(--sw-space-l);
+  background-color: var(--sw-color-paper);
+}
 
-  .form input {
-    scroll-margin-bottom: min(10rem, 25dvh);
-  }
+.news[data-pinned]:not(:empty) {
+  position: sticky;
+  bottom: calc(var(--sw-space-l) * -1);
+}
+
+.form input[type='radio'] {
+  scroll-margin-bottom: 2rem;
 }

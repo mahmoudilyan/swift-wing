@@ -14,16 +14,19 @@ export type Scenario = {
   hasLists?: boolean;
 };
 
+type OfferedAccount = {
+  id: string;
+  name: string;
+  currency: string;
+  state: 'open' | 'view_only' | 'terms_not_accepted';
+};
+
 export type SignIn = {
   platform: PlatformName;
   outcome?: 'approved' | 'cancelled';
   withheldScopes?: string[];
-  linkedinAccounts?: {
-    id: string;
-    name: string;
-    currency: string;
-    state: 'open' | 'view_only';
-  }[];
+  linkedinAccounts?: OfferedAccount[];
+  metaAccounts?: OfferedAccount[];
 };
 
 export type PreparedScenario = {

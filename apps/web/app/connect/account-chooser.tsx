@@ -16,8 +16,19 @@ import {
   findFirstChoice,
   termsAddress,
 } from './describe-choice.ts';
+import { ReplacingWarning } from './replacing-warning.tsx';
 
 const mostWithoutSearch = 6;
+
+function showStart(list: HTMLElement) {
+  const row = list.querySelector(':checked')?.closest('label');
+  if (row) {
+    const hidden = row.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
+    list.scrollTop += Math.max(0, hidden);
+  }
+  const start = list.closest('form')?.querySelector('[type="search"], :checked');
+  start?.scrollIntoView({ block: 'nearest' });
+}
 
 function Powers({ platform }: { platform: AdPlatform }) {
   const id = useId();
@@ -46,11 +57,11 @@ type AccountListProps = {
   label: string;
   offer: SignInAccounts;
   onChoose: (id: string) => void;
-  warningId: string | undefined;
 };
 
-function AccountList({ chosen, label, offer, onChoose, warningId }: AccountListProps) {
+function AccountList({ chosen, label, offer, onChoose }: AccountListProps) {
   const [search, setSearch] = useState('');
+  const [first] = useState(chosen);
   const list = useRef<HTMLDivElement>(null);
   const wanted = search.trim().toLocaleLowerCase();
   const isLong = offer.accounts.length > mostWithoutSearch;
@@ -58,8 +69,15 @@ function AccountList({ chosen, label, offer, onChoose, warningId }: AccountListP
     `${name} ${id}`.toLocaleLowerCase().includes(wanted),
   );
   useEffect(() => {
-    list.current?.querySelector(':checked')?.scrollIntoView({ block: 'nearest' });
-  }, [warningId]);
+    if (list.current) {
+      showStart(list.current);
+    }
+  }, []);
+  useEffect(() => {
+    if (chosen !== first) {
+      list.current?.querySelector(':checked')?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [chosen, first]);
   return (
     <>
       {isLong && (
@@ -203,18 +221,10 @@ export function AccountChooser({ error, offer, returnTo }: AccountChooserProps) 
               aria-busy={isConnecting}
             >
               <input type="hidden" name="intent" value="connect" />
-              <AccountList
-                label={title}
-                offer={offer}
-                chosen={chosen}
-                onChoose={setChosen}
-                warningId={warningId}
-              />
+              <AccountList label={title} offer={offer} chosen={chosen} onChoose={setChosen} />
             </Form>
           </div>
-          <div id={newsId} role="status" className={classes['news']}>
-            {replacing}
-          </div>
+          <ReplacingWarning id={newsId} words={replacing} />
           <Powers platform={platform} />
         </>
       )}
