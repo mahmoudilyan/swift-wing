@@ -3,6 +3,7 @@ import {
   findCountryCode,
   leadKeys,
   readDomain,
+  readLinkedinSlug,
   readMailbox,
   strongKeyKinds,
 } from '@swift-wing/shared';
@@ -82,6 +83,10 @@ export function listNames({ source }: KnownLead) {
 
 export function findMailbox({ plain: { email } }: KnownLead) {
   return email === undefined ? undefined : readMailbox(email);
+}
+
+export function findLinkedin({ source: { lead } }: KnownLead) {
+  return lead.linkedin_url === null ? undefined : readLinkedinSlug(lead.linkedin_url);
 }
 
 function listPersonKeys(lead: KnownLead) {

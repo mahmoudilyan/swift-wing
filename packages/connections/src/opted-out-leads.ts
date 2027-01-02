@@ -1,13 +1,22 @@
 import type { AudienceLead } from '@swift-wing/database';
-import { findMailbox, listNames, readKnownLead } from './known-leads.ts';
+import { findLinkedin, findMailbox, listNames, readKnownLead } from './known-leads.ts';
 import type { KnownLead } from './known-leads.ts';
 
-export type BlockedDetails = Record<'mailboxes' | 'names' | 'phones', ReadonlySet<string>>;
+export type BlockedDetails = Record<
+  'linkedins' | 'mailboxes' | 'names' | 'phones',
+  ReadonlySet<string>
+>;
 
-const nothing: BlockedDetails = { mailboxes: new Set(), names: new Set(), phones: new Set() };
+const nothing: BlockedDetails = {
+  linkedins: new Set(),
+  mailboxes: new Set(),
+  names: new Set(),
+  phones: new Set(),
+};
 
 function collectDetails(optedOut: readonly KnownLead[]): BlockedDetails {
   return {
+    linkedins: new Set(optedOut.flatMap((lead) => findLinkedin(lead) ?? [])),
     mailboxes: new Set(optedOut.flatMap((lead) => findMailbox(lead) ?? [])),
     names: new Set(optedOut.flatMap(listNames).map(({ key }) => key)),
     phones: new Set(optedOut.flatMap(({ plain }) => plain.phone ?? [])),
@@ -18,7 +27,14 @@ export function hasBlockedName(lead: KnownLead, { names }: BlockedDetails) {
   return names.size > 0 && listNames(lead).some(({ key }) => names.has(key));
 }
 
+function hasBlockedLinkedin(lead: KnownLead, { linkedins }: BlockedDetails) {
+  return linkedins.size > 0 && linkedins.has(findLinkedin(lead) ?? '');
+}
+
 function isSamePerson(lead: KnownLead, blocked: BlockedDetails) {
+  if (hasBlockedLinkedin(lead, blocked)) {
+    return true;
+  }
   const mailbox = findMailbox(lead);
   return mailbox === undefined ? hasBlockedName(lead, blocked) : blocked.mailboxes.has(mailbox);
 }

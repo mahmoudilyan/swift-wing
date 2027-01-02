@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { addAudienceMember, addLeadsToDoNotContact } from '@swift-wing/database';
+import { addAudienceMember, addLeadsToDoNotContact, indexLeadChanges } from '@swift-wing/database';
 import { expect, test } from 'vitest';
 import { hash, hashEmails, openAudiences } from '../../tests/open-audiences.ts';
 
@@ -137,6 +137,32 @@ test.each(['linkedin', 'meta', 'google_ads'] as const)(
 
     expect(audience.readPeople()).toEqual([[hash(grace.work_email)]]);
     for (const secret of [hash('tim@k.example'), hash(officePhone), 'Smith', 'Jones']) {
+      expect(wasSent(secret)).toBe(false);
+    }
+  },
+);
+
+test.each(['linkedin', 'meta', 'google_ads'] as const)(
+  '%s gets no lead by phone that shares the name of somebody on do not contact in another list',
+  async (platform) => {
+    const names = { name: 'Tim Smith', company: 'Acme' };
+    const match = everyWay;
+    const first = await createSynced({
+      ...{ platform, match },
+      leads: [{ ...names, work_email: 'tim@k.example' }],
+    });
+    while ((await indexLeadChanges(database)).hasMore) {
+      await Promise.resolve();
+    }
+    await first.optOut('tim@k.example');
+    const { workspaceId } = first;
+    const leads = [{ ...names, phone: officePhone }, grace];
+    const audience = await createSynced({ platform, match, workspaceId, leads });
+
+    await sync(audience.targetId);
+
+    expect(audience.readPeople()).toEqual([[hash(grace.work_email)]]);
+    for (const secret of [hash(officePhone), hash(officePhone.slice(1)), 'Smith']) {
       expect(wasSent(secret)).toBe(false);
     }
   },

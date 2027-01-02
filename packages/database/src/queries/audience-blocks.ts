@@ -66,14 +66,17 @@ export async function addAudienceBlocks<Lead extends KnownLead>(
   return keyed.map(({ lead, keys: own }) => {
     const isPhoneBlocked = blockedPhones.has(lead.phone?.e164 ?? '');
     const names = own.filter((key) => !isStrongKey(key));
+    const isNameBlocked = names.some((key) => entries.isListed(key) || isKnown(key));
+    const hasEmail = own.some(({ kind }) => kind === 'email');
     return {
       ...lead,
       isOptedOut:
         entries.find(own) !== undefined ||
         optedOut.rowIds.has(lead.rowId) ||
         own.some((key) => isStrongKey(key) && isKnown(key)) ||
+        (isNameBlocked && !hasEmail) ||
         (isPhoneBlocked && own.length === 0),
-      isNameBlocked: names.some((key) => entries.isListed(key) || isKnown(key)),
+      isNameBlocked,
       isPhoneBlocked,
     };
   });

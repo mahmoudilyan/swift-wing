@@ -386,6 +386,21 @@ describe('do not contact', () => {
     expect(createPeopleChooser(leads).counts.reachable).toBe(0);
   });
 
+  test('holds for a lead with the LinkedIn address of somebody on it, also with another email', () => {
+    const address = (path: string) => ({ ...us, linkedin_url: `linkedin.com/in/${path}` });
+    const leads = [
+      lead({ ...address('ada'), work_email: 'ada@k.example' }, { isOptedOut: true }),
+      lead({ ...address('Ada/?trk=x'), work_email: 'ada2@x.example' }),
+      lead({ ...us, work_email: 'ada2@x.example', phone: newYork }),
+      lead({ ...address('grace'), work_email: grace.work_email }),
+    ];
+    for (const platform of ['meta', 'google_ads'] as const) {
+      expect(sent(leads, { platform })).toEqual([email(grace.work_email)]);
+      expect(groups(leads, { platform })).toEqual([['US', 'do_not_contact', 3]]);
+    }
+    expect(findOptedOutLeads(leads)).toEqual(leads.slice(0, 3));
+  });
+
   test('keeps the name of a namesake with another email from LinkedIn', () => {
     const leads = [
       lead({ ...ada, ...us }, { isOptedOut: true }),

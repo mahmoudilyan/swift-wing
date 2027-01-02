@@ -313,6 +313,37 @@ test('knows a lead that is not indexed yet by the other details of a blocked per
   ]);
 });
 
+test('knows a lead that is not indexed yet and has no email by the name of a blocked person', async () => {
+  const workspaceId = await createWorkspace(database);
+  const names = { name: 'Ada Lane', company: 'Acme' };
+  await createList(workspaceId, [
+    { ...names, work_email: 'ada@k.example', company_domain: 'acme.example' },
+  ]);
+  await indexAll(database);
+  await addToDoNotContact(database, {
+    workspaceId,
+    leadKeys: [{ kind: 'email', key: 'ada@k.example' }],
+  });
+  const phone = '+12127365000';
+  const list = await createList(workspaceId, [
+    { ...names, phone },
+    { name: 'ada lane', company_domain: 'www.acme.example', phone },
+    { ...names, phone, work_email: 'none' },
+    { ...names, phone, linkedin_url: 'linkedin.com/in/ada' },
+    { ...names, phone, work_email: 'two@k.example' },
+    { ...names, phone, company: 'Birch' },
+  ]);
+  const before = await readBlocks(workspaceId, list.sheetId);
+
+  expect(before).toEqual([
+    ...Array.from({ length: 4 }, () => ({ isNameBlocked: true, isOptedOut: true })),
+    { isNameBlocked: true, isOptedOut: false },
+    { isNameBlocked: false, isOptedOut: false },
+  ]);
+  await indexAll(database);
+  expect(await readBlocks(workspaceId, list.sheetId)).toEqual(before);
+});
+
 test.each([true, false])(
   'a list made from leads names the places of the other leads of each person (live: %s)',
   async (isLive) => {
