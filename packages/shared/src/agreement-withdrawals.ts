@@ -48,9 +48,8 @@ function readClearNo(
   agreed: Agreed,
 ): ClearNo | undefined {
   const end = kind === 'given' ? undefined : readEnd(kind, value, agreed);
-  return end !== undefined || isPlain(kind, value) || saysOnlyLeft(value, { isNamed })
-    ? { kind, on: end ?? null }
-    : undefined;
+  const isNo = (isNamed && isPlain(kind, value)) || saysOnlyLeft(value, { isNamed });
+  return end !== undefined || isNo ? { kind, on: end ?? null } : undefined;
 }
 
 function readCellNo({ isNamed, kinds }: Place, value: string, agreed: Agreed) {

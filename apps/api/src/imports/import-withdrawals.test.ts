@@ -213,6 +213,16 @@ test('the status of an order or a payment takes no date away', async () => {
     const result = await importFile(workspace, lines, { columns: [name, company], listId });
     expect(result).toMatchObject({ takenDateCount: 0, keptDateCount: 1 });
   }
+  for (const [header, no, declined] of [
+    ['Paid', 'No', 'Declined'],
+    ['Delivered', '0', 'Refused'],
+    ['تم الدفع', 'لا', 'مرفوض'],
+  ] as const) {
+    const lines = [`Ada,Ada shop,${no}`, `Bob,Bob shop,${declined}`, 'Cleo,Cleo shop,Yes'];
+    const file = [`Name,Company,${header}`, ...lines];
+    const result = await importFile(workspace, file, { columns: [name, company], listId });
+    expect(result).toMatchObject({ takenDateCount: 0, keptDateCount: 2 });
+  }
   expect(await readDated(workspace, listId)).toEqual(people);
 });
 

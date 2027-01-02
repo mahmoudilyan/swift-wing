@@ -30,6 +30,7 @@ const isClear =
 const left = [
   ...['Unsubscribed', 'UNSUBSCRIBED', 'opted_out', 'Opted out', 'optedout', 'Withdrawn', 'Revoked'],
   ...['Consent withdrawn', 'Withdrew consent', 'Never subscribed', 'NOT_SUBSCRIBED', 'No consent'],
+  ...['Opt-in withdrawn', 'Opt-in revoked', 'Opt-in declined', 'Opt-in refused', 'Revoked opt-in'],
   ...['Never opted in', 'Not agreed', 'Do not agree', 'Did not agree'],
   ...['Do not contact', 'DNC', 'Blacklisted', 'No ads', 'No marketing', 'Permission denied'],
   ...['ألغى الاشتراك', 'انسحبت', 'سحب الموافقة', 'غير مشترك', 'غير موافق', 'لا أوافق', 'لم توافق'],
@@ -46,6 +47,7 @@ const unclear = [
   ...['Not withdrawn', 'Never unsubscribed', 'No, thanks', 'Not yet', 'yes, but no emails'],
   ...['Unsubscribed from Netflix', 'Told us that she unsubscribed', 'Runs no ads', 'Cancelled'],
   ...['Opted out, opted in', 'Opt-in/Opt-out', 'Opt-out consent', 'Unsubscribed, subscribed'],
+  ...['Opted in, declined', 'Opt-out, opt-in', 'Subscribed, withdrawn'],
   ...['Was not unsubscribed', '☒', 'تم'],
   ...['Ads rejected by Meta', 'in May', 'Yes', 'Subscribed', day, '30/06/26', '1448-03-15', '2'],
 ];
@@ -72,6 +74,27 @@ test('a word that can be about an order is clear only in a column about consent'
 
 test('a plain no is clear in a column about a yes', () => {
   expect(plainNoes.filter((value) => !isClear('Ads consent')(value))).toEqual([]);
+});
+
+test('a plain no says nothing about consent in another column, also next to a clear no', () => {
+  for (const header of ['Paid', 'Delivered', 'Payment accepted', 'Status', 'تم الدفع']) {
+    for (const other of ['Declined', 'مرفوض', 'Unsubscribed']) {
+      const columns = [
+        ...[
+          { index: 0, kinds: readRefusalKinds(header, [other]), isNamed: speaksOfConsent(header) },
+        ],
+      ];
+      const read = createWithdrawalReader(columns, {
+        answerAt: null,
+        dateAt: null,
+        now,
+        order: null,
+      });
+      expect(columns[0]?.kinds).toEqual(['given']);
+      expect(plainNoes.filter((value) => read([value], day) !== undefined)).toEqual([]);
+      expect(read(['Unsubscribed'], day)).toEqual({ on: day });
+    }
+  }
 });
 
 test.each(['Consent withdrawn on', 'Opted out', 'Do not contact', 'إلغاء الاشتراك'])(
