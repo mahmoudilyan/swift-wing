@@ -43,6 +43,9 @@ test('says how many people a platform still refuses to take out', () => {
   );
   expect(describeStillThere('linkedin', 1)).toMatch(/^1 person still has to be taken out/);
   expect(describeStillThere('meta', 0)).toBeNull();
+  expect(describeStillThere('meta', 3, { isConnected: false })).toBe(
+    '3 people still have to be taken out at Meta. Until then, pause the ads that use this audience in Meta Ads Manager.',
+  );
 });
 
 test('names the limits of LinkedIn and Google Ads', () => {

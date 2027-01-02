@@ -21,6 +21,7 @@ const linkedin: AudienceTarget = {
   leadCount: 400,
   leavingCount: 0,
   lastSyncedAt: null,
+  isConnected: true,
   isRemoved: false,
 };
 const meta: AudienceTarget = {
@@ -115,6 +116,24 @@ test('a failure also counts the people who still have to leave', () => {
   const text = listFailureNotices([stuck])[0]?.text;
   expect(text).toMatch(/^Meta is using this in an ad\..* 2 people still have to be taken out/);
 });
+
+test.each(['in_use', 'refused'] as const)(
+  'does not promise to keep trying while nobody is signed in (%s)',
+  (failure) => {
+    const stuck = {
+      ...meta,
+      state: 'failed',
+      failure,
+      leavingCount: 2,
+      isConnected: false,
+    } as const;
+    const [notice] = listFailureNotices([stuck]);
+    expect(notice?.text).toMatch(
+      / 2 people still have to be taken out at Meta\. Until then, pause the ads that use this audience in Meta Ads Manager\.$/,
+    );
+    expect(notice?.text).not.toContain('We keep trying');
+  },
+);
 
 test('deleting names what goes and what stays', () => {
   expect(describeDeletion(audience.targets)).toEqual([

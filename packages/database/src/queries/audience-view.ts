@@ -36,6 +36,7 @@ export type ShownTarget = {
   leadCount: number;
   leavingCount: number;
   lastSyncedAt: Date | null;
+  isConnected: boolean;
   isRemoved: boolean;
 };
 
@@ -107,8 +108,13 @@ function readState(facts: TargetFacts): TargetState {
 
 const restingStates: readonly TargetState[] = ['paused', 'list_deleted'];
 
-function readFailure({ leavingCount, target }: TargetFacts, state: TargetState) {
-  const isStillThere = restingStates.includes(state) && leavingCount > 0;
+function isConnected(facts: TargetFacts) {
+  return readAccountState(facts) === undefined;
+}
+
+function readFailure(facts: TargetFacts, state: TargetState) {
+  const { leavingCount, target } = facts;
+  const isStillThere = restingStates.includes(state) && leavingCount > 0 && isConnected(facts);
   return state === 'failed' || isStillThere ? (target.removeFailure ?? target.failure) : null;
 }
 
@@ -147,6 +153,7 @@ function showTarget(facts: TargetFacts): ShownTarget[] {
       leadCount: target.leadCount,
       leavingCount,
       lastSyncedAt: target.lastSyncedAt,
+      isConnected: isConnected(facts),
       isRemoved: target.removedAt !== null,
     },
   ];

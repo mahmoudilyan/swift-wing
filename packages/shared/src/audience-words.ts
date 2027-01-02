@@ -99,7 +99,7 @@ const adsManagers: Record<AdPlatform, string> = {
   google_ads: 'Google Ads',
 };
 
-function describeWaiting(platform: AdPlatform, leavingCount: number, next: string) {
+function describeWaiting(platform: AdPlatform, leavingCount: number, next: string | null) {
   if (leavingCount === 0) {
     return null;
   }
@@ -108,15 +108,21 @@ function describeWaiting(platform: AdPlatform, leavingCount: number, next: strin
     `${numbers.format(leavingCount)} ${people} to be taken out at ${platformLabels[platform]}.`,
     next,
     `Until then, pause the ads that use this audience in ${adsManagers[platform]}.`,
-  ].join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export function describeLeaving(platform: AdPlatform, leavingCount: number): string | null {
   return describeWaiting(platform, leavingCount, 'Sign in again, and we take them out first.');
 }
 
-export function describeStillThere(platform: AdPlatform, leavingCount: number): string | null {
-  return describeWaiting(platform, leavingCount, 'We keep trying.');
+export function describeStillThere(
+  platform: AdPlatform,
+  leavingCount: number,
+  { isConnected } = { isConnected: true },
+): string | null {
+  return describeWaiting(platform, leavingCount, isConnected ? 'We keep trying.' : null);
 }
 
 export function describeDeletionRequest(day: string): string {

@@ -82,6 +82,7 @@ const detail: AudienceDetail = {
     matched: null,
     leadCount: 0,
     leavingCount: 0,
+    isConnected: true,
     lastSyncedAt: null,
     isRemoved: false,
   })),

@@ -54,6 +54,7 @@ export const audienceTargetSchema = z.object({
   leadCount: count,
   leavingCount: count,
   lastSyncedAt: time.nullable(),
+  isConnected: z.boolean(),
   isRemoved: z.boolean(),
 });
 export type AudienceTarget = z.output<typeof audienceTargetSchema>;

@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import {
   beginSync,
   failRemovals,
+  findAudience,
   finishRemovals,
   requestRemovals,
   saveRemovalPlan,
@@ -195,6 +196,50 @@ test('a finished plan clears the reason, and people who are still there give a n
   await empty(linked);
   await finishRemovals(database, { targetId, planId: next, minimumPeople: 300 });
   expect(await read()).toMatchObject({ status: 'too_small', failure: null, matchedCount: 0 });
+});
+
+test.each<[string, Change[], { failure: string | null; isConnected: boolean }]>([
+  [
+    'a deleted list of a connected account',
+    [deleteItsList],
+    { failure: 'no_permission', isConnected: true },
+  ],
+  [
+    'a deleted list of a signed-out account',
+    [deleteItsList, signOut],
+    { failure: null, isConnected: false },
+  ],
+  [
+    'a deleted list of a disconnected account',
+    [deleteItsList, setAccount('closed')],
+    { failure: null, isConnected: false },
+  ],
+  ['an audience that an ad keeps', [stuck], { failure: 'in_use', isConnected: true }],
+  [
+    'an audience that an ad keeps in a signed-out account',
+    [stuck, signOut],
+    { failure: 'in_use', isConnected: false },
+  ],
+  [
+    'an audience that an ad keeps in a disconnected account',
+    [stuck, setAccount('closed')],
+    { failure: 'in_use', isConnected: false },
+  ],
+])('says why people are still there: %s', async (_, changes, expected) => {
+  const linked = await openAudience(1);
+  const { workspaceId, audienceId, targetId } = linked;
+  await changeTarget({ status: 'failed', failure: 'no_permission' })(linked);
+  await database
+    .update(audienceMembers)
+    .set({ state: 'pending_remove' })
+    .where(eq(audienceMembers.targetId, targetId));
+  for (const change of changes) {
+    await change(linked);
+  }
+
+  const shown = await findAudience(database, { workspaceId, audienceId, platformsSetUp, at });
+
+  expect(shown?.targets).toMatchObject([{ ...expected, leavingCount: 1 }]);
 });
 
 test('a sync after a removal plan takes over, so that the plan cannot write any more', async () => {
