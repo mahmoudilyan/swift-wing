@@ -128,8 +128,7 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     name: 'New',
     platforms,
     match,
-    hasPermission: true,
-    hasGooglePermission: false,
+    ticks: { answers: ['Tick box'], usNotice: true },
   };
   const purchase = { credits: 1000, amount: 1000, requestId, useSavedMethod: false };
   return [
@@ -186,7 +185,10 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     ['POST /connections/sign-ins/complete', { stranger: 403, body: openSignIn.callback }],
     ['POST /connections/sign-ins/:signInId/account', { owner: 409, body: { accountId: 'none' } }],
     ['POST /connections/sign-ins/:signInId/cancel', { owner: 204, stranger: 204 }],
-    ['POST /audiences', { owner: 201, body: { ...audience, listId, requestId } }],
+    [
+      'POST /audiences',
+      { owner: 201, body: { ...audience, companyCountries: ['US'], listId, requestId } },
+    ],
     ['POST /audiences/:audienceId/pause', { owner: 204 }],
     ['POST /audiences/:audienceId/resume', { owner: 204 }],
     ['POST /audiences/:audienceId/syncs', { owner: 202 }],
@@ -250,7 +252,7 @@ function changingCases(tenant: Tenant): [string, Details?][] {
     ['POST /sites/:siteId/check'],
     ['DELETE /sites/:siteId', { owner: 204, isAdminOnly: true }],
     ['DELETE /workflows/:workflowId', { owner: 204 }],
-    ['DELETE /lists/:listId/columns/:columnId', { owner: 204 }],
+    ['DELETE /lists/:listId/columns/:columnId'],
     ['POST /lists/:listId/rows/delete', { body: { selection: { kind: 'rows', rowIds: [rowId] } } }],
     ['POST /lists/:listId/stop-adding', { owner: 204 }],
     ['DELETE /lists/:listId', { owner: 204 }],

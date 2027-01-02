@@ -64,7 +64,7 @@ function GridMenus({ menu, onClose, onFilter }: GridMenusProps) {
 }
 
 export function ListView({ loaded }: { loaded: LoadedList }) {
-  const { closeDialog, dialog, list, message } = useListPage(loaded);
+  const { closeDialog, dialog, list } = useListPage(loaded);
   const [menu, setMenu] = useState<GridMenu | null>(null);
   const [filter, setFilter] = useState<FilterOpening>({ isOpen: false, column: null });
   const navigate = useNavigate();
@@ -80,7 +80,7 @@ export function ListView({ loaded }: { loaded: LoadedList }) {
       <Page isFilled>
         <div className={classes['root']} data-lead-open={isLeadOpen ? true : undefined}>
           <ListToolbar filter={filter} onFilterChange={setFilter} />
-          <ListNotices message={message} />
+          <ListNotices />
           <ViewStatus />
           <div className={classes['body']}>
             <LeadGrid
@@ -117,7 +117,7 @@ export function ListView({ loaded }: { loaded: LoadedList }) {
           <RunBar />
           <PhoneRunLine />
         </div>
-        {!isLeadOpen && (
+        {child !== undefined && !isLeadOpen && (
           <div className={classes['panel']} data-full="">
             <Outlet />
           </div>

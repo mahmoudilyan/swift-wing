@@ -256,7 +256,7 @@ test('a result that waited for an edit keeps the edit', async () => {
     return { results: Promise.all([edited, saved]), releasedAt: await readClock() };
   });
 
-  expect(await pending.results).toEqual([true, 'kept_edit']);
+  expect(await pending.results).toEqual([{ status: 'saved', isDateDeleted: false }, 'kept_edit']);
   const { row, enriched, cell } = await readRow(run);
   expect(row?.values['1']).toBe('typed');
   expect(enriched).toMatchObject({ status: null, valueEndpointId: null });
@@ -284,7 +284,7 @@ test('a result that waited has the time it was written', async () => {
 test('keeps a cell the user cleared during the run', async () => {
   const run = await startRunningRun(database);
 
-  expect(await edit(run, null)).toBe(true);
+  expect(await edit(run, null)).toMatchObject({ status: 'saved' });
   expect(await save(run)).toBe('kept_edit');
 
   const { row, cell } = await readRow(run);
@@ -336,7 +336,7 @@ test('editing removes the provider from the cell', async () => {
   await save(run);
   const before = await readRow(run);
 
-  expect(await edit(run, 'typed')).toBe(true);
+  expect(await edit(run, 'typed')).toMatchObject({ status: 'saved' });
 
   const { row, enriched } = await readRow(run);
   expect(row?.values['1']).toBe('typed');
@@ -355,7 +355,9 @@ test('editing removes the provider from the cell', async () => {
 test('editing an ordinary column creates no enriched cell', async () => {
   const fixture = await createSheetFixture(database);
 
-  expect(await edit(fixture, 'typed.com', fixture.domainColumnId)).toBe(true);
+  expect(await edit(fixture, 'typed.com', fixture.domainColumnId)).toMatchObject({
+    status: 'saved',
+  });
 
   const { rows, enriched } = await readSheet(fixture);
   expect(rows.map(({ values }) => values)).toEqual([
@@ -422,7 +424,7 @@ test.each([
   await database.update(table).set({ deletedAt: new Date() }).where(isDeleted(fixture));
   const before = await readSheet(fixture);
 
-  expect(await edit(fixture, 'typed')).toBe(false);
+  expect(await edit(fixture, 'typed')).toEqual({ status: 'not_found' });
   expect(await readSheet(fixture)).toEqual(before);
 });
 
@@ -440,7 +442,7 @@ test('an edit that waited while its row was deleted does nothing', async () => {
     return { edited };
   });
 
-  expect(await pending.edited).toBe(false);
+  expect(await pending.edited).toEqual({ status: 'not_found' });
   expect(await readSheet(fixture)).toEqual(before);
 });
 
@@ -520,8 +522,8 @@ test('ignores another workspace', async () => {
   const attempt = { workspaceId, runId: run.runId, rowId: rowIdAt(run, 0), pass: 1 };
   const before = await readRow(run);
 
-  expect(await edit(stranger, 'typed')).toBe(false);
-  expect(await edit(run, 'typed', emailColumnId)).toBe(false);
+  expect(await edit(stranger, 'typed')).toEqual({ status: 'not_found' });
+  expect(await edit(run, 'typed', emailColumnId)).toEqual({ status: 'not_found' });
   expect(await save(stranger)).toBe('not_held');
   expect(await saveAttemptOutcome(database, { ...attempt, position: 1, outcome: 'accepted' })).toBe(
     false,

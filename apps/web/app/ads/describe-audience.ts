@@ -84,7 +84,8 @@ export type TargetNotice = {
 
 export function listFailureNotices(targets: readonly AudienceTarget[]): TargetNotice[] {
   return targets.flatMap((target) => {
-    const { accountName, failure, id, isRemoved, leavingCount, platform, state } = target;
+    const { accountName, failure, id, isConnected, isRemoved, leavingCount, platform, state } =
+      target;
     if (failure === null) {
       return [];
     }
@@ -100,7 +101,7 @@ export function listFailureNotices(targets: readonly AudienceTarget[]): TargetNo
         text: [
           state === 'failed' &&
             describeFailureNotice({ accountName, failure, personName: null, platform }),
-          describeStillThere(platform, leavingCount),
+          describeStillThere(platform, leavingCount, { isConnected }),
         ]
           .filter(Boolean)
           .join(' '),

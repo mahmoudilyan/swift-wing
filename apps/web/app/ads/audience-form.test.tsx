@@ -1,0 +1,289 @@
+import { describeTick } from '@swift-wing/shared';
+import type { Estimate, TickNeeds } from '@swift-wing/shared';
+import { SwiftwingProvider } from '@swift-wing/ui';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createRoutesStub } from 'react-router';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+import { useMoments } from '../use-moments.ts';
+import { startDraft } from './audience-draft.ts';
+import { AudienceFormPage } from './audience-form.tsx';
+import { readSentAudience } from './read-sent-audience.server.ts';
+import { useAudienceForm } from './use-audience-form.ts';
+
+const listId = '0193b4c0-0000-7000-8000-000000000001';
+const nobody = { waiting: 0, given: null };
+const needs: TickNeeds = {
+  answers: ['Tick box', 'On paper', 'By phone', 'At a fair', 'Webinar', 'Form ', 'form'].map(
+    (how, index) => ({ how, count: 20 - index, isNew: false }),
+  ),
+  ...{ otherAnswers: 0, hasUsPeople: true, hasGooglePeople: false },
+  ...{ agreement: { waiting: 90, given: null }, usNotice: { waiting: 3, given: null } },
+  google: nobody,
+  waitingFor: [
+    { kinds: ['agreement'], count: 90 },
+    { kinds: ['us_notice'], count: 3 },
+  ],
+};
+const agreementWords = describeTick('agreement', ['linkedin']);
+const noticeWords = describeTick('us_notice', ['linkedin']);
+const estimate: Estimate = {
+  leadCount: 400,
+  withNameAndCompany: 400,
+  withEmail: 400,
+  withPhone: 0,
+  platforms: [],
+  needs,
+  findEmails: null,
+};
+
+beforeAll(() => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+});
+
+afterEach(cleanup);
+
+type Options = Parameters<typeof useAudienceForm>[0];
+const first: Options = {
+  answer: undefined,
+  context: {
+    accounts: [
+      {
+        platform: 'linkedin',
+        state: 'connected',
+        connection: null,
+        needsSignIn: false,
+        meetingsOf: null,
+        audienceCount: 0,
+        workflowCount: 0,
+        stoppedAt: null,
+      },
+    ],
+    companyCountries: null,
+    kept: null,
+    lists: [{ id: listId, name: 'Freight buyers', leadCount: 400 }],
+    names: [],
+  },
+  start: startDraft(listId),
+};
+const withoutList: Options = {
+  ...first,
+  audienceId: '0193b4c0-0000-7000-8000-000000000002',
+  context: { ...first.context, companyCountries: ['US'], kept: ['linkedin'] },
+  start: { ...startDraft(null), name: 'Freight buyers' },
+};
+
+function FormOf({ options }: { options: Options }) {
+  const form = useAudienceForm(options);
+  return (
+    <SwiftwingProvider>
+      <AudienceFormPage
+        form={form}
+        intent="create"
+        moments={useMoments(0)}
+        returnTo="/ads/new"
+        words="Create audience"
+        busyWords="Creating audience"
+      >
+        {null}
+      </AudienceFormPage>
+    </SwiftwingProvider>
+  );
+}
+
+type Counted = { error: string } | { value: Estimate };
+
+function openForm(count: () => Counted | Promise<Counted> = () => ({ value: estimate })) {
+  const sent = vi.fn<(audience: Record<string, unknown>) => void>();
+  const Stub = createRoutesStub([
+    {
+      path: '/ads/new',
+      Component: () => <FormOf options={first} />,
+      action: async ({ request }) => {
+        sent(readSentAudience(await request.formData()));
+        return null;
+      },
+    },
+    { path: '/ads/estimate', action: count },
+  ]);
+  render(<Stub initialEntries={['/ads/new']} />);
+  const field = screen.getByRole('combobox', { name: 'Where does your company work?' });
+  return {
+    field,
+    sent,
+    type: (value: string) => {
+      fireEvent.change(field, { target: { value } });
+    },
+    save: () => {
+      const [button] = screen.getAllByRole('button', { name: 'Create audience' });
+      if (button !== undefined) {
+        fireEvent.click(button);
+      }
+    },
+  };
+}
+
+test.each([
+  ['after the field was left', true],
+  ['while the field still has the focus', false],
+])('a country that was only half typed stops the save, %s', async (_, isLeft) => {
+  const { field, save, sent, type } = openForm();
+  type('united states');
+  fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
+  type('Germ');
+  if (isLeft) {
+    fireEvent.blur(field);
+  }
+  save();
+
+  await waitFor(() => {
+    expect(document.activeElement).toBe(field);
+  });
+  expect(screen.getByText('Choose one from the list.')).toBeDefined();
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  type('Germa');
+  expect(field.getAttribute('aria-invalid')).toBeNull();
+  expect(sent).not.toHaveBeenCalled();
+
+  type('');
+  save();
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+  expect(sent).toHaveBeenCalledWith(expect.objectContaining({ companyCountries: ['US'] }));
+});
+
+function openAnswered(count?: () => Counted | Promise<Counted>) {
+  const opened = openForm(count);
+  opened.type('united states');
+  fireEvent.keyDown(opened.field, { key: 'Enter', code: 'Enter' });
+  return opened;
+}
+
+test('both ticks are shown once the leads are counted, and are sent with every answer', async () => {
+  const { save, sent } = openAnswered();
+  const agreement = await screen.findByRole('checkbox', { name: agreementWords });
+  const answers = screen.getByRole('region', { name: 'How they agreed' });
+  expect(answers.querySelectorAll('li')).toHaveLength(5);
+  expect(answers.textContent).toContain('Tick box, 20 people');
+  const more = screen.getByRole('button', { name: 'and 2 more' });
+  expect(more.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(more);
+  expect(answers.querySelectorAll('li')).toHaveLength(7);
+  expect(screen.getByRole('button', { name: 'Show fewer' })).toBe(more);
+
+  await screen.findByText('90 people are left out until you tick this.');
+  fireEvent.click(agreement);
+  fireEvent.click(screen.getByRole('checkbox', { name: noticeWords }));
+  expect(screen.queryByText(/are left out until/)).toBeNull();
+  save();
+
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+  const ticks = { answers: needs.answers.map(({ how }) => how), usNotice: true, google: false };
+  expect(sent).toHaveBeenCalledWith(expect.objectContaining({ ticks }));
+});
+
+test('an audience is saved without a tick too', async () => {
+  const { save, sent } = openAnswered();
+  await screen.findByRole('checkbox', { name: agreementWords });
+  save();
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+  const ticks = { answers: [], usNotice: false, google: false };
+  expect(sent).toHaveBeenCalledWith(expect.objectContaining({ ticks }));
+});
+
+const openNote =
+  '93 people still need a tick under Permission. Nothing new is sent for them without it.';
+
+test('a change that empties the ticks says so in a region that was there before', async () => {
+  const { save, sent } = openAnswered();
+  const isOn = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name }).checked;
+  await screen.findByRole('checkbox', { name: agreementWords });
+  const region = screen.getByRole('group', { name: 'Permission' }).querySelector('[role="status"]');
+  expect(region?.textContent).toBe('');
+  const press = (name: string) => {
+    fireEvent.click(screen.getByRole('checkbox', { name }));
+  };
+  press('Name and company');
+  await screen.findAllByText(openNote);
+  press(agreementWords);
+  press(noticeWords);
+  press('Phone');
+  expect([isOn(agreementWords), isOn(noticeWords), region?.textContent]).toEqual([true, true, '']);
+
+  press('Name and company');
+  expect([isOn(agreementWords), isOn(noticeWords)]).toEqual([false, false]);
+  expect(region?.isConnected).toBe(true);
+  expect(region?.textContent).toBe('You added name and company. Please tick again.');
+  const [button] = await screen.findAllByRole('button', {
+    name: 'Create audience',
+    description: openNote,
+  });
+  expect(button).toBeDefined();
+
+  press(agreementWords);
+  press(noticeWords);
+  expect(region?.textContent).toBe('');
+  expect(screen.queryByText(openNote)).toBeNull();
+  save();
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+  expect(sent.mock.calls[0]?.[0]).toMatchObject({ ticks: { usNotice: true } });
+});
+
+test.each([
+  ['failed', () => ({ error: 'We could not count these leads.' })],
+  ['still runs', () => new Promise<Counted>(() => undefined)],
+])('the form says who is not sent when the count %s', async (_, count) => {
+  openForm(count);
+  const note = /^The leads are not counted yet\. If you save now, people who need/;
+  expect(screen.queryByText(note)).toBeNull();
+  cleanup();
+
+  const { save, sent } = openAnswered(count);
+  expect(await screen.findAllByText(note)).toHaveLength(2);
+  save();
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+});
+
+test('the form of an audience whose list was deleted counts nobody and asks for nothing', async () => {
+  const count = vi.fn(() => ({ value: estimate }));
+  const sent = vi.fn<(audience: Record<string, unknown>) => void>();
+  const Stub = createRoutesStub([
+    {
+      path: '/ads/new',
+      Component: () => <FormOf options={withoutList} />,
+      action: async ({ request }) => {
+        sent(readSentAudience(await request.formData()));
+        return null;
+      },
+    },
+    { path: '/ads/estimate', action: count },
+  ]);
+  render(<Stub initialEntries={['/ads/new']} />);
+  const [save] = screen.getAllByRole('button', { name: 'Create audience', description: '' });
+  if (save !== undefined) {
+    fireEvent.click(save);
+  }
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+  expect(sent.mock.calls[0]?.[0]).toMatchObject({
+    ticks: { answers: [], usNotice: false, google: false },
+  });
+  expect(count).not.toHaveBeenCalled();
+  expect(screen.queryByRole('group', { name: 'Permission' })).toBeNull();
+  expect(
+    screen.queryByText(/left out|still need|not counted|Nobody yet|Up to|to match\./),
+  ).toBeNull();
+});

@@ -1,0 +1,306 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/chip.elyx" as chips
+import "design/components/notice.elyx" as notices
+import "design/components/dialog.elyx" as dialogs
+import "design/components/toolbar-button.elyx" as buttons
+import "design/blocks/settings-tabs.elyx" as parts
+
+// Stands under Match people by, in the form of an audience, while the workspace has no answer. It goes away once one is stored. Type a name or a code such as SA to find a country. The list closes after each choice, and opens again on typing, a click or arrow down.
+@variants(closedQuestion, missingQuestion)
+export countriesQuestion = frame {
+  left: 0px,
+  top: 0px,
+  width: 688px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  children: [countriesLabel, countriesBox, countriesError, countriesNote, countriesEffect],
+
+  countriesLabel = text : styles.controlLabel {
+    contents: "Where does your company work?"
+  }
+
+  countriesBox = frame {
+    width: 100%,
+    min-height: lengths.size.control,
+    layout: {
+      stack: {
+        align-items: .center,
+        item-gap: lengths.space.xs,
+        wrap: .true,
+        line-gap: lengths.space.xs
+      }
+    },
+    fill: colors.color.paper,
+    border: colors.color.ink-soft,
+    corner-radius: lengths.radius.control,
+    padding: 4px,
+    children: [country1, country2],
+
+    country1 = frame : chips.chip {
+      chipLabel {
+        contents: "United States"
+      }
+    }
+
+    country2 = frame : chips.chip {
+      display: .none
+    }
+  }
+
+  // Stands right under the field. "Choose one from the list." when text is left that is not a country, and then the note goes away. Nothing is saved until the text is gone, and the focus goes back to the field.
+  countriesError = text : styles.denseNote {
+    width: 100%,
+    display: .none,
+    fill[0].color: colors.status.failed,
+    contents: "Choose at least one country."
+  }
+
+  countriesNote = text : styles.denseNote {
+    width: 100%,
+    contents: "Every country where it is registered, has an office, or has people working on these ads"
+  }
+
+  // Nothing stands here while only the United States is chosen. With a country such as Germany: "Your company works in Germany, so only people with a date when they agreed to ads can be sent."
+  countriesEffect = text : styles.denseNote {
+    width: 100%,
+    display: .none,
+    contents: "Your company works in Germany, so only people with a date when they agreed to ads can be sent."
+  }
+}
+
+// A country that is closed, or that is off for now, stops everybody. The form says so before anything is saved.
+export closedQuestion = frame : countriesQuestion {
+  left: 0px,
+  top: 160px,
+
+  countriesBox {
+    country2 {
+      display: .visible,
+
+      chipLabel {
+        contents: "Saudi Arabia"
+      }
+    }
+  }
+
+  countriesEffect {
+    display: .visible,
+    contents: "Your company works in Saudi Arabia, so nobody can be sent to ad platforms."
+  }
+}
+
+// Somebody pressed Create audience without an answer.
+export missingQuestion = frame : countriesQuestion {
+  left: 0px,
+  top: 340px,
+
+  countriesBox {
+    border[0].color: colors.status.failed,
+
+    country1 {
+      display: .none
+    }
+  }
+
+  countriesError {
+    display: .visible
+  }
+}
+
+// On the right of the form until a country is chosen, in place of the numbers.
+export countWaiting = frame {
+  left: 760px,
+  top: 0px,
+  width: 480px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  children: [waitingTitle, waitingText],
+
+  waitingTitle = text : styles.itemTitle {
+    contents: "No country yet"
+  }
+
+  waitingText = text : styles.denseCell {
+    width: 100%,
+    contents: "Say where your company works to see how many people can be sent.",
+    fill[0].color: colors.color.ink-soft
+  }
+}
+
+// Somebody else gave the first answer while this form was open. Theirs stays, the numbers are counted again with it, and nothing was saved yet. A member reads "Only an admin can change the countries, in the settings." at the end.
+export answeredNotice = frame : notices.notice {
+  left: 760px,
+  top: 120px,
+  height: 76px,
+
+  noticeWords {
+    noticeTitle {
+      contents: "The countries of your company are already saved: Germany. Look at the numbers again, then save. You can change the countries in the settings."
+    }
+
+    noticeText {
+      display: .none
+    }
+  }
+
+  noticeAction {
+    display: .none
+  }
+}
+
+// On the page of an audience from before this question, until somebody answers it.
+export unansweredNotice = frame : notices.notice {
+  left: 760px,
+  top: 236px,
+
+  noticeWords {
+    noticeTitle {
+      contents: "Say where your company works"
+    }
+
+    noticeText {
+      contents: "Until then it adds nobody, and only people with a date when they agreed to ads stay in it."
+    }
+  }
+
+  noticeAction {
+    buttonLabel {
+      contents: "Answer"
+    }
+  }
+}
+
+// In the settings of the workspace, under Limits. It has its own button, so saving the page never changes it.
+@variants(memberPart, unansweredPart)
+export countriesPart = frame : parts.settingPart {
+  left: 0px,
+  top: 520px,
+
+  settingNames {
+    settingTitle {
+      contents: "Where your company works"
+    }
+
+    settingNote {
+      contents: "It decides who can be sent to ad platforms, in every audience."
+    }
+  }
+
+  settingFields {
+    layout.stack.item-gap: lengths.space.s,
+    overrides: [
+      insert(storedCountries, after = .nil),
+      insert(storedBy, after = storedCountries),
+      insert(adminLine, after = storedBy),
+      insert(changeCountries, after = adminLine)
+    ]
+  }
+
+  storedCountries = text : styles.denseCell {
+    width: 480px,
+    contents: "Germany and United States"
+  }
+
+  storedBy = text : styles.denseNote {
+    width: 480px,
+    contents: "Answered by Ines Falk, 2 January 2027"
+  }
+
+  adminLine = text : styles.denseCell {
+    width: 480px,
+    display: .none,
+    contents: "Only an admin of this workspace can change this."
+  }
+
+  changeCountries = frame : buttons.toolbarButton {
+    buttonIcon {
+      display: .none
+    }
+
+    buttonLabel {
+      contents: "Change countries"
+    }
+  }
+}
+
+// A member sees the answer and who can change it, and has nothing to press.
+export memberPart = frame : countriesPart {
+  left: 0px,
+  top: 680px,
+
+  adminLine {
+    display: .visible
+  }
+
+  changeCountries {
+    display: .none
+  }
+}
+
+// Nobody answered yet. Every member can, here or with the first audience.
+export unansweredPart = frame : countriesPart {
+  left: 0px,
+  top: 840px,
+
+  storedCountries {
+    contents: "Nobody has answered yet. Your first audience asks too."
+  }
+
+  storedBy {
+    display: .none
+  }
+
+  changeCountries {
+    buttonLabel {
+      contents: "Choose countries"
+    }
+  }
+}
+
+// An admin changes the answer. What happens next is said before it is saved.
+export changeDialog = frame : dialogs.dialog {
+  left: 0px,
+  top: 1000px,
+
+  dialogBox {
+    width: 480px,
+
+    dialogHeader {
+      dialogNames {
+        dialogTitle {
+          contents: "Where does your company work?"
+        }
+
+        dialogNote {
+          contents: "We check every audience again, and people may be taken out."
+        }
+      }
+    }
+
+    dialogBody {
+      overrides: [insert(dialogCountries, after = .nil)]
+    }
+
+    dialogFooter {
+      footerNote {
+        display: .none
+      }
+
+      footerActions {
+        confirm {
+          buttonLabel {
+            contents: "Save countries"
+          }
+        }
+      }
+    }
+  }
+
+  dialogCountries = frame : closedQuestion {
+    width: 432px,
+
+    countriesLabel {
+      contents: "Countries"
+    }
+  }
+}

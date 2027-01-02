@@ -12,6 +12,7 @@ import { FixedList } from '../../ads/audience-fields.tsx';
 import { AudienceFormPage, FixedListName } from '../../ads/audience-form.tsx';
 import { requireAudienceId } from '../../ads/audience-id.server.ts';
 import { DeleteAudience } from '../../ads/delete-audience.tsx';
+import { FormNote } from '../../ads/form-part.tsx';
 import { LeaveDialog } from '../../ads/leave-dialog.tsx';
 import { readSentAudience } from '../../ads/read-sent-audience.server.ts';
 import { useAudienceForm } from '../../ads/use-audience-form.ts';
@@ -76,14 +77,16 @@ export function clientAction({ serverAction }: Route.ClientActionArgs) {
 }
 
 export default function AudienceSettings({ actionData, loaderData }: Route.ComponentProps) {
-  const { audience, lists, loadedAt, names, platforms } = loaderData;
+  const { audience, companyCountries, lists, loadedAt, names, platforms } = loaderData;
   const { id, list, name, targets } = audience;
   const [start] = useState(() => readDraft(audience));
   const moments = useMoments(loadedAt);
   const form = useAudienceForm({
     answer: actionData,
+    audienceId: id,
     context: {
       accounts: platforms,
+      companyCountries,
       kept: listKeptPlatforms(targets),
       lists,
       names: names.filter((other) => other !== name),
@@ -113,7 +116,8 @@ export default function AudienceSettings({ actionData, loaderData }: Route.Compo
           end={<DeleteAudience audience={audience} />}
         >
           <FixedList>
-            <FixedListName>{list?.name ?? 'The list was deleted'}</FixedListName>
+            {list !== null && <FixedListName>{list.name}</FixedListName>}
+            {form.isListGone && <FormNote>The list was deleted, so nobody new is sent.</FormNote>}
           </FixedList>
         </AudienceFormPage>
         <LeaveDialog

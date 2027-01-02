@@ -61,6 +61,44 @@ const screens: Screen[] = [
     shows: 'About 1,600 people',
   },
   {
+    name: 'the first audience, which asks where the company works',
+    scenario: { companyCountries: [] },
+    address: ({ listIds }) => `/ads/new?list=${listIds['Food producers, DACH']}`,
+    shows: 'No country yet',
+  },
+  {
+    name: 'an audience from before the question about the company',
+    scenario: { companyCountries: [], hasAudiences: true },
+    address: freight,
+    shows: 'Say where your company works',
+  },
+  {
+    name: 'the settings of the workspace',
+    scenario: { companyCountries: ['DE', 'GS', 'UM', 'VC'] },
+    address: () => '/settings',
+    shows: 'Where your company works',
+    isLong: true,
+  },
+  {
+    name: 'changing where the company works',
+    scenario: { companyCountries: ['DE', 'GS', 'UM', 'VC'] },
+    address: () => '/settings/countries',
+    shows: 'Where does your company work?',
+  },
+  {
+    name: 'a new audience with people who agreed in many ways',
+    scenario: { changes: ['many_answers'] },
+    address: ({ listIds }) => `/ads/new?list=${listIds['Fair visitors']}`,
+    shows: 'How they agreed',
+    isLong: true,
+  },
+  {
+    name: 'an audience with people who need a confirmation',
+    scenario: { hasAudiences: true, changes: ['not_confirmed', 'paused'] },
+    address: freight,
+    shows: 'Some people need your confirmation',
+  },
+  {
     name: 'no lists',
     scenario: { hasLists: false },
     address: () => '/ads/new',
@@ -95,6 +133,12 @@ const screens: Screen[] = [
     scenario: { hasAudiences: true, changes: ['meta_signed_out'] },
     address: (prepared) => `${freight(prepared)}/settings`,
     shows: 'Audience settings',
+  },
+  {
+    name: 'the settings of an audience whose list was deleted',
+    scenario: { hasAudiences: true, changes: ['not_confirmed', 'list_deleted'] },
+    address: (prepared) => `${freight(prepared)}/settings`,
+    shows: 'The list was deleted, so nobody new is sent.',
   },
   {
     name: 'integrations',

@@ -1,0 +1,387 @@
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/option-row.elyx" as options
+import "design/components/checkbox.elyx" as checkboxes
+import "design/components/text-field.elyx" as fields
+
+// A file with a date when people agreed, second step of an import. These questions stand under the columns, in this order, and only those that the file leaves open.
+export agreementQuestions = frame {
+  left: 0px,
+  top: 0px,
+  width: 712px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.l}},
+  children: [purposeQuestion, dateQuestion, orderQuestion, wayQuestion, readColumns],
+
+  // The name of the column does not say what people agreed to. Nothing can be imported before this has an answer.
+  purposeQuestion = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    children: [purposeLabel, adsChoice, emailsChoice, usedDate],
+
+    purposeLabel = text : styles.controlLabel {
+      contents: "What did these people agree to?"
+    }
+
+    adsChoice = frame : options.chosenOptionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "Ads on social networks"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    emailsChoice = frame : options.optionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "Only emails"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    // Ads: the page names the column with the day. Without one it says "We use no column as the day when they agreed, so we store no agreement to ads."
+    usedDate = text : styles.denseNote {
+      width: 100%,
+      contents: "We use Consent date as the day when they agreed."
+    }
+  }
+
+  // Asked only when more than one column may hold the day. A column that names ads is chosen first, one that names emails only when it is the only one.
+  dateQuestion = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    children: [dateLabel, firstDate, secondDate, noDate],
+
+    dateLabel = text : styles.controlLabel {
+      contents: "Which column says when they agreed to ads?"
+    }
+
+    firstDate = frame : options.optionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "Email opt-in date"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    secondDate = frame : options.chosenOptionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "Consent date"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    noDate = frame : options.optionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "None of these"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+  }
+
+  // Asked only when a date can be read in two ways and no other date in the column decides it.
+  orderQuestion = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    children: [orderLabel, dayFirstChoice, monthFirstChoice],
+
+    orderLabel = text : styles.controlLabel {
+      contents: "How should we read 03/04/2026?"
+    }
+
+    dayFirstChoice = frame : options.chosenOptionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "3 April"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+
+    monthFirstChoice = frame : options.optionRow {
+      width: 100%,
+
+      optionNames {
+        optionName {
+          contents: "4 March"
+        }
+
+        optionNote {
+          display: .none
+        }
+      }
+
+      optionEnd {
+        display: .none
+      }
+    }
+  }
+
+  // Needed, unless a column of the file holds the answers.
+  wayQuestion = frame : fields.textField {
+    width: 100%,
+
+    fieldLabel {
+      contents: "How did they agree?"
+    }
+
+    fieldBox {
+      fieldValue {
+        contents: ""
+      }
+    }
+
+    fieldNote {
+      display: .visible,
+      contents: "For example: Tick box in our plugin, with a link to it"
+    }
+  }
+
+  // Every other column whose name is about consent, or that holds a clear no such as Unsubscribed, while a column is used as the date. All are ticked at first, also those with 0 rows and those that are left out of the import. With one column the label is "This column can take a date away. Untick it if it is not about ads." The number is the most it can be: a row without a date, or a day before they agreed, loses nothing.
+  readColumns = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    children: [listNote, readLabel, readNote, adsColumn, smsColumn, endColumn],
+
+    // Only when the list already holds dates. A file without a date also shows these columns then, and says "We take no date from this file. People who are already in this list lose their date when their row clearly says no or that they withdrew. A row that is older than their date changes nothing." in place of the note below.
+    listNote = text : styles.denseNote {
+      width: 100%,
+      contents: "People who are already in this list lose their date too, when their row clearly says no or that they withdrew. A row that is older than their date changes nothing."
+    }
+
+    readLabel = text : styles.controlLabel {
+      width: 100%,
+      contents: "These columns can take a date away. Untick one that is not about ads."
+    }
+
+    readNote = text : styles.denseNote {
+      width: 100%,
+      contents: "An empty cell changes nothing. Any other cell takes the date of its row away, unless it clearly says that the person still agrees."
+    }
+
+    adsColumn = frame {
+      width: 100%,
+      layout: {stack: {item-gap: lengths.space.s}},
+      padding: [lengths.space.xs, 0px],
+      children: [columnBox, columnName],
+
+      columnBox = frame : checkboxes.checkedCheckbox {}
+
+      columnName = text : styles.denseCell {
+        contents: "Ads consent: up to 4 rows"
+      }
+    }
+
+    smsColumn = frame {
+      width: 100%,
+      layout: {stack: {item-gap: lengths.space.s}},
+      padding: [lengths.space.xs, 0px],
+      children: [columnBox, columnName],
+
+      columnBox = frame : checkboxes.checkbox {}
+
+      columnName = text : styles.denseCell {
+        contents: "Opted out of SMS: up to 12 rows"
+      }
+    }
+
+    endColumn = frame {
+      width: 100%,
+      layout: {stack: {item-gap: lengths.space.s}},
+      padding: [lengths.space.xs, 0px],
+      children: [columnBox, columnName],
+
+      columnBox = frame : checkboxes.checkedCheckbox {}
+
+      columnName = text : styles.denseCell {
+        contents: "Consent withdrawn on: 0 rows"
+      }
+    }
+  }
+}
+
+// Only emails: the columns about it show Leave out, and the words under the choice say so before the import.
+export emailsOnly = frame {
+  left: 760px,
+  top: 0px,
+  width: 712px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  children: [emailsLabel, adsLeft, emailsChosen, emailsNote],
+
+  emailsLabel = text : styles.controlLabel {
+    contents: "What did these people agree to?"
+  }
+
+  adsLeft = frame : options.optionRow {
+    width: 100%,
+
+    optionNames {
+      optionName {
+        contents: "Ads on social networks"
+      }
+
+      optionNote {
+        display: .none
+      }
+    }
+
+    optionEnd {
+      display: .none
+    }
+  }
+
+  emailsChosen = frame : options.chosenOptionRow {
+    width: 100%,
+
+    optionNames {
+      optionName {
+        contents: "Only emails"
+      }
+
+      optionNote {
+        display: .none
+      }
+    }
+
+    optionEnd {
+      display: .none
+    }
+  }
+
+  emailsNote = text : styles.denseNote {
+    width: 100%,
+    contents: "We leave out Consent date, and store no agreement to ads."
+  }
+}
+
+// A column holds the answers, so the typed one is only for rows that have none.
+export wayFromColumn = frame : fields.textField {
+  left: 760px,
+  top: 200px,
+  width: 712px,
+
+  fieldLabel {
+    contents: "How did they agree?"
+  }
+
+  fieldBox {
+    fieldValue {
+      contents: ""
+    }
+  }
+
+  fieldNote {
+    display: .visible,
+    contents: "For example: Tick box in our plugin, with a link to it. We use it for rows without an answer. Without one, a row gets no date."
+  }
+}
+
+// Somebody pressed Import without an answer. The note says what is missing.
+export wayMissing = frame : fields.errorTextField {
+  left: 760px,
+  top: 320px,
+  width: 712px,
+
+  fieldLabel {
+    contents: "How did they agree?"
+  }
+
+  fieldBox {
+    fieldValue {
+      contents: ""
+    }
+  }
+
+  fieldNote {
+    contents: "Say how they agreed."
+  }
+}
+
+// The answer has a word or a sign of no. Nothing else in the text is weighed, so the note names what was found and asks for other words.
+export wayReadsLikeNo = frame : fields.errorTextField {
+  left: 760px,
+  top: 420px,
+  width: 712px,
+
+  fieldLabel {
+    contents: "How did they agree?"
+  }
+
+  fieldBox {
+    fieldValue {
+      contents: "Pop-up with 10% off"
+    }
+  }
+
+  fieldNote {
+    contents: "This reads like a no, because of \"off\". Say it in other words."
+  }
+}
+
+// A column holds the answers, and some of them read like a no. It stands under the field and cannot be switched off.
+export answersReadLikeNo = text : styles.denseNote {
+  left: 760px,
+  top: 520px,
+  width: 712px,
+  contents: "3 answers in How they agreed read like a no. These rows get no date."
+}

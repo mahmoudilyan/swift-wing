@@ -1,4 +1,9 @@
-import { adPlatforms, findAudienceProblems, longestAudienceName } from '@swift-wing/shared';
+import {
+  adPlatforms,
+  countriesMissing,
+  findAudienceProblems,
+  longestAudienceName,
+} from '@swift-wing/shared';
 import type {
   AdPlatform,
   AudienceDetail,
@@ -9,20 +14,15 @@ import type {
   Estimate,
   PlatformConnection,
 } from '@swift-wing/shared';
-
-type Consent = {
-  listId: string | null;
-  platforms: readonly AdPlatform[];
-  match: AudienceMatch;
-};
+import type { SeenTicks } from './audience-ticks.ts';
 
 export type AudienceDraft = {
   listId: string | null;
   name: string | null;
   platforms: Partial<Record<AdPlatform, boolean>>;
   match: Partial<AudienceMatch>;
-  permission: Consent | null;
-  googlePermission: Consent | null;
+  ticks: SeenTicks;
+  companyCountries: readonly string[];
 };
 
 export type DraftContext = {
@@ -30,17 +30,17 @@ export type DraftContext = {
   lists: AudienceOptions['lists'];
   names: readonly string[];
   kept: readonly AdPlatform[] | null;
+  companyCountries: readonly string[] | null;
   withPhone: number;
 };
 
-export type AudienceField = AudienceProblem['field'] | 'list' | 'name';
+export type AudienceField = AudienceProblem['field'] | 'companyCountries' | 'list' | 'name';
 export type AudienceErrors = Partial<Record<AudienceField, string>>;
 const audienceFields = [
   'list',
   'platforms',
   'match',
-  'permission',
-  'googlePermission',
+  'companyCountries',
   'name',
 ] as const satisfies readonly AudienceField[];
 
@@ -50,8 +50,8 @@ export function startDraft(listId: string | null): AudienceDraft {
     name: null,
     platforms: {},
     match: {},
-    permission: null,
-    googlePermission: null,
+    ticks: {},
+    companyCountries: [],
   };
 }
 
@@ -59,16 +59,14 @@ export function listKeptPlatforms(targets: AudienceDetail['targets']) {
   return targets.filter(({ isRemoved }) => !isRemoved).map(({ platform }) => platform);
 }
 
-export function readDraft({ list, match, name, targets }: AudienceDetail): AudienceDraft {
-  const listId = list?.id ?? null;
-  const consent = { listId, match, platforms: listKeptPlatforms(targets) };
+export function readDraft({ list, match, name }: AudienceDetail): AudienceDraft {
   return {
-    listId,
+    listId: list === null || list.isDeleted ? null : list.id,
     name,
     platforms: {},
     match,
-    permission: consent,
-    googlePermission: consent.platforms.includes('google_ads') ? consent : null,
+    ticks: {},
+    companyCountries: [],
   };
 }
 
@@ -96,21 +94,6 @@ function chooseMatch(
   };
 }
 
-function includesAll<Value>(wider: readonly Value[], narrower: readonly Value[]) {
-  return narrower.every((value) => wider.includes(value));
-}
-
-function covers(consent: Consent | null, wanted: Consent, isNew: boolean) {
-  if (consent?.listId !== wanted.listId || !includesAll(consent.platforms, wanted.platforms)) {
-    return false;
-  }
-  return isNew
-    ? includesAll(wanted.platforms, consent.platforms)
-    : (!wanted.match.name || consent.match.name) &&
-        (!wanted.match.email || consent.match.email) &&
-        (!wanted.match.phone || consent.match.phone);
-}
-
 export function suggestName(name: string, taken: readonly string[]) {
   const used = new Set(taken.map((other) => other.toLocaleLowerCase()));
   let suggestion = name.slice(0, longestAudienceName).trim();
@@ -121,19 +104,18 @@ export function suggestName(name: string, taken: readonly string[]) {
   return suggestion;
 }
 
-export type AudienceValues = AudienceInput & { listId: string | null };
+export type AudienceValues = Omit<AudienceInput, 'ticks'> & { listId: string | null };
 
 export function readValues(draft: AudienceDraft, context: DraftContext): AudienceValues {
   const platforms = choosePlatforms(draft, context);
   const match = chooseMatch(draft, platforms, context.withPhone);
   const list = context.lists.find(({ id }) => id === draft.listId);
-  const wanted = { listId: draft.listId, platforms, match };
-  const isNew = context.kept === null;
   return {
-    ...wanted,
+    listId: draft.listId,
+    platforms,
+    match,
     name: draft.name ?? (list === undefined ? '' : suggestName(list.name, context.names)),
-    hasPermission: covers(draft.permission, wanted, isNew),
-    hasGooglePermission: covers(draft.googlePermission, wanted, isNew),
+    ...(context.companyCountries === null && { companyCountries: [...draft.companyCountries] }),
   };
 }
 
@@ -149,13 +131,19 @@ function checkName(name: string, names: readonly string[]) {
   return isTaken ? 'You already have an audience with this name.' : undefined;
 }
 
-export function checkValues(values: AudienceValues, names: readonly string[]): AudienceErrors {
+export function checkValues(
+  values: AudienceValues,
+  { kept, names }: Pick<DraftContext, 'kept' | 'names'>,
+): AudienceErrors {
   const errors: AudienceErrors = {};
-  if (values.listId === null) {
+  if (values.listId === null && kept === null) {
     errors.list = 'Choose a list.';
   }
   for (const { field, message } of findAudienceProblems(values)) {
     errors[field] = [errors[field], message].filter(Boolean).join(' ');
+  }
+  if (values.companyCountries?.length === 0) {
+    errors.companyCountries = countriesMissing;
   }
   const nameError = checkName(values.name, names);
   return nameError === undefined ? errors : { ...errors, name: nameError };

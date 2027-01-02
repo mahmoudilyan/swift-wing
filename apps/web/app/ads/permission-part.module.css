@@ -1,0 +1,46 @@
+.tick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-s);
+  min-width: 0;
+  padding-bottom: var(--sw-space-s);
+}
+
+.news {
+  color: var(--sw-color-ink);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.news:empty {
+  margin-bottom: calc(var(--sw-space-s) * -1);
+}
+
+.waiting {
+  margin-top: var(--sw-space-xs);
+}
+
+.given {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sw-space-s);
+}
+
+.given > :first-child {
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-xs);
+  min-width: 0;
+}
+
+.text {
+  margin: 0;
+  color: var(--sw-color-ink);
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+}

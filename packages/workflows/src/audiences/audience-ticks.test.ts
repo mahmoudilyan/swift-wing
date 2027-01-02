@@ -125,6 +125,10 @@ test('without a tick nobody is sent, and the groups say why', async () => {
       { country: 'DE', reason: 'not_confirmed', count: 1 },
       { country: 'DE', reason: 'no_agreement', count: 1 },
     ],
+    tick_needs: [
+      { kind: 'agreement', needed: 1, leftOut: 1, kept: 0, otherAnswers: 0, otherKept: 0 },
+      { kind: 'us_notice', needed: 1, leftOut: 1, kept: 0, otherAnswers: 0, otherKept: 0 },
+    ],
   });
   expect(await audience.listSyncs()).toMatchObject([{ status: 'finished', left_out_count: 3 }]);
 
@@ -153,6 +157,61 @@ test('an answer that nobody ticked sends nobody, and the newest tick counts', as
   expect(await audience.readTargetRow()).toMatchObject({
     ...{ lead_count: 3, usable_count: 2 },
     left_out: [{ country: 'DE', reason: 'not_confirmed', count: 1 }],
+    tick_needs: [
+      { kind: 'agreement', needed: 3, leftOut: 1, kept: 1, otherAnswers: 0, otherKept: 0 },
+    ],
+  });
+});
+
+test('people whose answer nobody can confirm are counted alone, and no tick is asked for them', async () => {
+  const leads = Array.from({ length: 502 }, (_, index) => ({
+    ...{ ...mail(`p${index}`), ...germany, ...agreed },
+    ads_agreement: index === 501 ? 'a'.repeat(301) : `Form ${1000 + index}`,
+  }));
+  const audience = await createSynced({ platform: 'meta', ticks: [], leads });
+  await sync(audience.targetId);
+  const counted = {
+    kind: 'agreement',
+    needed: 500,
+    leftOut: 500,
+    kept: 0,
+    otherAnswers: 2,
+    otherKept: 0,
+  };
+  expect(await audience.readTargetRow()).toMatchObject({
+    ...{ usable_count: 0, tick_needs: [counted] },
+    left_out: [{ country: 'DE', reason: 'not_confirmed', count: 502 }],
+  });
+
+  const answers = leads.slice(0, 500).map((lead) => lead.ads_agreement);
+  await audience.tick({ kind: 'agreement', answers });
+  await syncAgain(audience);
+  expect(await audience.readTargetRow()).toMatchObject({
+    ...{ usable_count: 500, tick_needs: [{ ...counted, leftOut: 0 }] },
+    left_out: [{ country: 'DE', reason: 'not_confirmed', count: 2 }],
+  });
+});
+
+test('somebody who was sent and whose answer nobody can confirm now is kept, not left out', async () => {
+  const long = { ads_agreement: 'a'.repeat(301) };
+  const audience = await createSynced({
+    platform: 'meta',
+    leads: [{ ...mail('dated'), ...germany, ...agreed }],
+  });
+  await sync(audience.targetId);
+  await audience.leads.setField(0, 'ads_agreement', long.ads_agreement);
+  await addByWorkflow(audience, [{ ...mail('new'), ...germany, ...agreed, ...long }]);
+
+  await syncAgain(audience);
+
+  expect(audience.readPeople()).toEqual([[hash(at('dated'))]]);
+  expect(listSends()).toEqual([]);
+  expect(await audience.readTargetRow()).toMatchObject({
+    ...{ lead_count: 2, usable_count: 1 },
+    left_out: [{ country: 'DE', reason: 'not_confirmed', count: 1 }],
+    tick_needs: [
+      { kind: 'agreement', needed: 0, leftOut: 0, kept: 0, otherAnswers: 1, otherKept: 1 },
+    ],
   });
 });
 
@@ -176,6 +235,9 @@ test('a phone switched on without a new tick is not sent, and nobody is taken ou
   expect(await audience.readTargetRow()).toMatchObject({
     ...{ lead_count: 4, usable_count: 3 },
     left_out: [{ country: 'US', reason: 'not_confirmed', count: 1 }],
+    tick_needs: [
+      { kind: 'us_notice', needed: 4, leftOut: 1, kept: 3, otherAnswers: 0, otherKept: 0 },
+    ],
   });
 
   await audience.leads.setEmail(1, at('grace-new'));
@@ -229,10 +291,18 @@ test('without the tick for Google nothing is made or sent there', async () => {
       { country: 'US', reason: 'not_confirmed', count: 1 },
       { country: 'DE', reason: 'not_confirmed', count: 1 },
     ],
+    tick_needs: [
+      { kind: 'agreement', needed: 1, leftOut: 0, kept: 0, otherAnswers: 0, otherKept: 0 },
+      { kind: 'us_notice', needed: 1, leftOut: 0, kept: 0, otherAnswers: 0, otherKept: 0 },
+      { kind: 'google_first_party', needed: 2, leftOut: 2, kept: 0, otherAnswers: 0, otherKept: 0 },
+    ],
   });
 
   await audience.tick({ kind: 'google_first_party' });
   await syncAgain(audience);
+  expect(await audience.readTargetRow()).toMatchObject({
+    tick_needs: [{ leftOut: 0 }, { leftOut: 0 }, { needed: 2, leftOut: 0, kept: 0 }],
+  });
   expect(audience.readPeople()).toEqual([hashEmails([at('ada'), at('dated')])]);
 });
 
@@ -242,18 +312,15 @@ test.each(['the tick for Google', 'the countries of the company'])(
     const dated = ['ada', 'grace', 'linus'].map((name) => ({ ...mail(name), ...agreed }));
     const audience = await createSynced({ platform: 'google_ads', leads: dated });
     await sync(audience.targetId);
+    await audience.leads.setDeleted(0, true);
+    await audience.leads.setEmail(1, at('grace-new'));
+    await addByWorkflow(audience, [{ ...mail('new'), ...agreed }]);
     await query(
       missing === 'the tick for Google'
         ? `delete from audience_permissions where workspace_id = $1 and kind = 'google_first_party'`
         : 'delete from company_countries where workspace_id = $1',
       [audience.workspaceId],
     );
-    await audience.leads.setDeleted(0, true);
-    await audience.leads.setEmail(1, at('grace-new'));
-    await addByWorkflow(audience, [{ ...mail('new'), ...agreed }]);
-    if (missing === 'the countries of the company') {
-      await query('delete from company_countries where workspace_id = $1', [audience.workspaceId]);
-    }
 
     await syncAgain(audience);
 

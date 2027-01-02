@@ -1,21 +1,32 @@
 import { maximumListLeads, readLeadField } from '@swift-wing/shared';
-import type { ImportResult, LeadField, LeadKey, LeftOutRows } from '@swift-wing/shared';
+import type { ImportResult, LeadField, LeftOutRows } from '@swift-wing/shared';
 import { and, asc, eq, exists, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { importRejections, imports, sheets } from '../schema/index.ts';
-import { chooseImportRows } from './choose-import-rows.ts';
-import type { ImportRejection, ImportRow } from './choose-import-rows.ts';
+import { chooseImportRows, rejectRow } from './choose-import-rows.ts';
+import type { ImportRejection, ImportRow, PersonLines } from './choose-import-rows.ts';
 import { recordEvents } from './events.ts';
 import { readFoundOrigins } from './found-contacts.ts';
 import { splitIntoBatches } from './id-lists.ts';
+import {
+  changeAgreements,
+  countDateProblems,
+  keepDeletedDays,
+  listKnownLeads,
+  prepareNewPeople,
+  readDeletedDays,
+} from './import-agreements.ts';
+import type { ChangedLines, DeletedDays, KnownLead, KnownLines } from './import-agreements.ts';
 import { addColumns, describeFieldColumns, listColumns } from './list-columns.ts';
 import type { ListColumn, NewColumn } from './list-columns.ts';
-import { appendRows, listRowKeys } from './append-rows.ts';
+import { appendRows } from './append-rows.ts';
 import { refreshSheetStats } from './list-stats.ts';
 import { lockList, lockRequest } from './lock-list.ts';
 import { createSheet } from './sheets.ts';
 
 const batchSize = 5000;
+const keptDate = 'No clear yes in the file, still has a date';
+const takenDate = 'Said no or withdrew, date taken away';
 
 export type ImportTarget =
   | { kind: 'field'; field: LeadField }
@@ -60,7 +71,8 @@ async function findRequest(
 type Destination = {
   listId: string | undefined;
   existing: ListColumn[];
-  existingKeys: LeadKey[][];
+  knownLeads: KnownLead[];
+  findDeletedDay: DeletedDays;
 };
 
 async function readDestination(
@@ -68,7 +80,7 @@ async function readDestination(
   { workspaceId, destination }: LeadImport,
 ): Promise<Destination | 'not_found' | 'live_list'> {
   if ('name' in destination) {
-    return { listId: undefined, existing: [], existingKeys: [] };
+    return { listId: undefined, existing: [], knownLeads: [], findDeletedDay: () => null };
   }
   const { listId } = destination;
   const list = await lockList(transaction, { workspaceId, sheetId: listId });
@@ -79,7 +91,10 @@ async function readDestination(
     return 'live_list';
   }
   const existing = await listColumns(transaction, listId);
-  return { listId, existing, existingKeys: await listRowKeys(transaction, listId, existing) };
+  const findDeletedDay = await readDeletedDays(transaction, listId, existing);
+  const known = { columns: existing, findDeletedDay };
+  const knownLeads = await listKnownLeads(transaction, listId, known);
+  return { listId, existing, knownLeads, findDeletedDay };
 }
 
 function matchTarget(target: ImportTarget, columns: readonly ListColumn[]) {
@@ -151,16 +166,28 @@ async function openColumns(
   });
 }
 
+type ImportCounts = Record<
+  | 'datedCount'
+  | 'importedCount'
+  | 'keptDateCount'
+  | 'refusedCount'
+  | 'takenDateCount'
+  | 'unansweredCount'
+  | 'unreadDateCount'
+  | 'updatedCount',
+  number
+>;
+
 async function saveImport(
   transaction: Transaction,
   {
     listId,
-    importedCount,
+    counts,
     rejections,
     request,
   }: {
     listId: string;
-    importedCount: number;
+    counts: ImportCounts;
     rejections: readonly ImportRejection[];
     request: LeadImport;
   },
@@ -172,7 +199,7 @@ async function saveImport(
       requestId: request.requestId,
       fileName: request.fileName,
       columns: [...request.fileColumns],
-      importedCount,
+      ...counts,
       rejectedCount: rejections.length,
     })
     .returning({ id: imports.id });
@@ -193,31 +220,78 @@ async function saveImport(
   return created.id;
 }
 
+function describeRejection(
+  { kept, taken }: ChangedLines,
+  { lineNumber }: ImportRow,
+  other: string,
+) {
+  if (taken.has(lineNumber)) {
+    return takenDate;
+  }
+  return kept.has(lineNumber) ? keptDate : other;
+}
+
 async function saveLeads(
   transaction: Transaction,
   request: LeadImport,
   {
     listId,
     columns,
+    existing,
+    fields,
     accepted,
-    rejections,
+    known,
+    findDeletedDay,
   }: {
     listId: string;
     columns: readonly ListColumn[];
-    accepted: readonly ImportRow[];
-    rejections: readonly ImportRejection[];
+    existing: readonly ListColumn[];
+    fields: readonly (LeadField | null)[];
+    accepted: readonly PersonLines[];
+    known: readonly KnownLines[];
+    findDeletedDay: DeletedDays;
   },
 ): Promise<LeadImportResult> {
   const { workspaceId } = request;
-  const rows = accepted.map(({ cells }) => cells);
+  const people = prepareNewPeople(accepted, { fields, findDeletedDay });
+  const rows = people.map(({ cells }) => cells);
   const origins = await readFoundOrigins(transaction, { workspaceId, columns, rows });
   const rowIds = await appendRows(transaction, listId, { columns, rows, origins });
+  await keepDeletedDays(transaction, rowIds, people);
   await recordEvents(transaction, [
     { kind: 'lead_joined_list', workspaceId, sheetId: listId, rowIds },
   ]);
+  const changed = await changeAgreements(transaction, known, {
+    columns: [...existing, ...columns],
+    fields,
+  });
   await refreshSheetStats(transaction, { sheetId: listId });
-  const importedCount = rowIds.length;
-  const importId = await saveImport(transaction, { listId, request, importedCount, rejections });
+  const dated = people.flatMap(({ agreement, line }) => (agreement === undefined ? [] : [line]));
+  const counts = {
+    importedCount: rowIds.length,
+    datedCount: dated.length,
+    ...countDateProblems({ accepted, known }, { fields, changed }),
+    updatedCount: changed.updated.size,
+  };
+  const usedLines = new Set(dated);
+  const repeated = accepted.flatMap(({ lines: [first, ...others] }) =>
+    others.map((line) => {
+      const reason = `Same person as line ${String(first?.lineNumber)}`;
+      const words = usedLines.has(line) ? `${reason}, date used` : reason;
+      return rejectRow(line, describeRejection(changed, line, words));
+    }),
+  );
+  const inList = known
+    .flatMap(({ lines }) => lines)
+    .filter(({ lineNumber }) => !changed.updated.has(lineNumber))
+    .map((line) => rejectRow(line, describeRejection(changed, line, 'Already in this list')));
+  const leftOut = request.rejections.map(({ row, ...rejection }) =>
+    row === undefined
+      ? rejection
+      : { ...rejection, reason: describeRejection(changed, row, rejection.reason) },
+  );
+  const rejections = [...leftOut, ...repeated, ...inList];
+  const importId = await saveImport(transaction, { listId, request, counts, rejections });
   return { status: 'imported', importId, listId };
 }
 
@@ -232,23 +306,23 @@ export function importLeads(database: Database, request: LeadImport): Promise<Le
     if (typeof found === 'string') {
       return { status: found };
     }
-    const { existing, existingKeys } = found;
+    const { existing, findDeletedDay, knownLeads } = found;
     if (targets.some((target) => isOutdated(target, existing))) {
       return { status: 'columns_changed' };
     }
-    const { accepted, repeated } = chooseImportRows(request.rows, {
-      fields: readFields(targets, existing),
-      existingKeys,
-    });
-    const room = maximumListLeads - existingKeys.length;
-    if (accepted.length > room) {
+    const fields = readFields(targets, existing);
+    const chosen = chooseImportRows(request, { fields, knownLeads });
+    const room = maximumListLeads - knownLeads.length;
+    if (chosen.accepted.length > room) {
       return { status: 'no_room', room: Math.max(0, room) };
     }
     const name = 'name' in destination ? destination.name : '';
     const listId = found.listId ?? (await createSheet(transaction, { workspaceId, name }));
     const columns = await openColumns(transaction, listId, { targets, existing });
-    const rejections = [...request.rejections, ...repeated];
-    return saveLeads(transaction, request, { listId, columns, accepted, rejections });
+    return saveLeads(transaction, request, {
+      ...{ listId, columns, existing, fields, findDeletedDay },
+      ...chosen,
+    });
   });
 }
 
@@ -267,6 +341,13 @@ async function findImport(database: Database, { workspaceId, importId }: ImportR
       columns: imports.columns,
       importedCount: imports.importedCount,
       rejectedCount: imports.rejectedCount,
+      datedCount: imports.datedCount,
+      unreadDateCount: imports.unreadDateCount,
+      unansweredCount: imports.unansweredCount,
+      refusedCount: imports.refusedCount,
+      keptDateCount: imports.keptDateCount,
+      takenDateCount: imports.takenDateCount,
+      updatedCount: imports.updatedCount,
       canDownload: exists(kept).mapWith(Boolean),
     })
     .from(imports)
@@ -285,7 +366,6 @@ export async function findImportResult(
   if (found === undefined) {
     return undefined;
   }
-  const { listId, listName, fileName, importedCount, rejectedCount, canDownload } = found;
   const rejections = await database
     .select({
       lineNumber: importRejections.lineNumber,
@@ -296,7 +376,22 @@ export async function findImportResult(
     .where(eq(importRejections.importId, request.importId))
     .orderBy(asc(importRejections.lineNumber))
     .limit(shownRejections);
-  return { listId, listName, fileName, importedCount, rejectedCount, canDownload, rejections };
+  return {
+    listId: found.listId,
+    listName: found.listName,
+    fileName: found.fileName,
+    importedCount: found.importedCount,
+    rejectedCount: found.rejectedCount,
+    datedCount: found.datedCount,
+    unreadDateCount: found.unreadDateCount,
+    unansweredCount: found.unansweredCount,
+    refusedCount: found.refusedCount,
+    keptDateCount: found.keptDateCount,
+    takenDateCount: found.takenDateCount,
+    updatedCount: found.updatedCount,
+    canDownload: found.canDownload,
+    rejections,
+  };
 }
 
 export async function findLeftOutRows(

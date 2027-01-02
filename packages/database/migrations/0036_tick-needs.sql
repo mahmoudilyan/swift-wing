@@ -1,0 +1,1 @@
+ALTER TABLE "audience_targets" ADD COLUMN "tick_needs" jsonb DEFAULT '[]'::jsonb NOT NULL;

@@ -64,11 +64,6 @@
 
 @media (max-width: 47.99em) {
   .statement {
-    align-items: center;
-    min-height: 2.75rem;
-  }
-
-  .statement > :first-child {
-    margin-top: 0;
+    padding: 0.625rem 0;
   }
 }

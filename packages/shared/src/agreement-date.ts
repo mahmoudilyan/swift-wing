@@ -1,6 +1,8 @@
-export type AgreementDateOrder = 'day_first' | 'month_first';
+export const agreementDateOrders = ['day_first', 'month_first'] as const;
+export type AgreementDateOrder = (typeof agreementDateOrders)[number];
 export type AgreementDate = { on: string } | { problem: 'not_a_date' | 'two_ways' | 'future' };
 
+type DateReadings = { dayFirst?: string | undefined; monthFirst?: string | undefined };
 type WrittenDay = Partial<Record<'day' | 'month' | 'year', string | undefined>>;
 
 const earliestYear = 2000;
@@ -33,11 +35,23 @@ const oneWayForms = [
   String.raw`^(?<month>[a-z]+)\.? (?<day>\d{1,2})${ordinal},? (?<year>\d{4})${end}`,
 ].map((form) => new RegExp(form));
 
+export function foldDigits(value: string) {
+  return value.replaceAll(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) =>
+    String(digit.charCodeAt(0) % 16),
+  );
+}
+
+export function findLatestDay(days: readonly (string | null | undefined)[]) {
+  return days.reduce<string | null>(
+    (latest, day) => ((day ?? '') > (latest ?? '') ? (day ?? null) : latest),
+    null,
+  );
+}
+
 function foldDate(value: string) {
-  return value
+  return foldDigits(value)
     .normalize('NFKC')
     .replaceAll(/\p{Cf}/gu, '')
-    .replaceAll(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) % 16))
     .replaceAll(/\s+/g, ' ')
     .trim()
     .toLowerCase();
@@ -61,7 +75,8 @@ function toDay({ year = '', month = '', day = '' }: WrittenDay) {
   return isReal ? date.toISOString().slice(0, 10) : undefined;
 }
 
-function readDay(text: string) {
+export function readDateReadings(value: string): DateReadings {
+  const text = foldDate(value);
   const { first, second, year } = yearLast.exec(text)?.groups ?? {};
   const written = oneWayForms.map((form) => form.exec(text)?.groups).find(Boolean);
   const only = written === undefined ? undefined : toDay(written);
@@ -71,7 +86,13 @@ function readDay(text: string) {
   };
 }
 
-function hasStarted(day: string, now: Date) {
+export function isEmptyDate(value: string) {
+  const text = foldDate(value).replace(/^(\d{4})(\d{2})(\d{2})(?=$|[ t])/, '$1-$2-$3');
+  const [date = ''] = /^\d{1,4}([-/.])\d{1,2}\1\d{1,4}(?=$|[ t])/.exec(text) ?? [];
+  return date.split(/[-/.]/).some((part) => /^(?:0+|0001|1899|1900|1970)$/.test(part));
+}
+
+export function hasStarted(day: string, now: Date) {
   return day <= new Date(now.getTime() + firstTimeZoneMs).toISOString().slice(0, 10);
 }
 
@@ -79,7 +100,7 @@ export function readAgreementDate(
   value: string,
   { order, now }: { order: AgreementDateOrder | null; now: Date },
 ): AgreementDate {
-  const { dayFirst, monthFirst } = readDay(foldDate(value));
+  const { dayFirst, monthFirst } = readDateReadings(value);
   const only = dayFirst ?? monthFirst;
   if (only === undefined) {
     return { problem: 'not_a_date' };

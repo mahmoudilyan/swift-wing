@@ -226,10 +226,10 @@ export async function openAudiences() {
       requestId: randomUUID(),
       name: `Freight buyers ${randomUUID()}`,
       platforms: [platform],
-      hasPermission: true,
-      hasGooglePermission: false,
+      ticks: { answers: [], usNotice: false, google: false },
       dailyMinute: 360,
       nextCheckAt: new Date(Date.now() + 86_400_000),
+      at: now(),
       person: { userId: 'user_ada', userName: 'Ada' },
     });
     const targetId = created.status === 'created' ? created.targetIds[0] : undefined;

@@ -5,9 +5,8 @@ import { Link } from 'react-router';
 import { BuildNotice } from './build-notice.tsx';
 import { describeCount } from './describe-count.ts';
 import { useList } from './list-context.tsx';
-import type { PageMessage } from './list-context.tsx';
 import classes from './list-states.module.css';
-import { MessageNotice } from './message-notice.tsx';
+import { ListMessage } from './message-notice.tsx';
 
 function EmptyList() {
   const { addressOf, listId, state } = useList();
@@ -84,8 +83,8 @@ export function NoRows() {
   );
 }
 
-export function ListNotices({ message }: { message: PageMessage | null }) {
-  const { say, state, store, view } = useList();
+export function ListNotices() {
+  const { state, store, view } = useList();
   return (
     <>
       {state.head.isLive && (
@@ -111,14 +110,7 @@ export function ListNotices({ message }: { message: PageMessage | null }) {
         </Notice>
       )}
       <BuildNotice />
-      {message !== null && (
-        <MessageNotice
-          message={message}
-          onDismiss={() => {
-            say(null);
-          }}
-        />
-      )}
+      <ListMessage />
     </>
   );
 }

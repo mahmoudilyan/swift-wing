@@ -1,4 +1,4 @@
-import type { LeftOutGroup } from '@swift-wing/shared';
+import type { LeftOutGroup, TickNeed } from '@swift-wing/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -123,6 +123,8 @@ export const audienceTargets = pgTable(
     leadCount: integer().notNull().default(0),
     usableCount: integer().notNull().default(0),
     leftOut: jsonb().$type<LeftOutGroup[]>().notNull().default([]),
+    tickNeeds: jsonb().$type<TickNeed[]>().notNull().default([]),
+    needsCountedAt: instant(),
     matchedCount: integer(),
     isMatchedExact: boolean(),
     waitingSince: instant(),

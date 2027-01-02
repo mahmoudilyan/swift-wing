@@ -6,6 +6,7 @@ import { formatNumber } from '../../format-count.ts';
 import { nameLead, readCell, readField, readValue } from '../describe-cell.ts';
 import { describeLatestSignal } from '../describe-latest-signal.ts';
 import { useList } from '../list-context.tsx';
+import { ListMessage } from '../message-notice.tsx';
 import { describeLookup, listFacts } from '../panels/describe-lookup.ts';
 import { RetryButton } from '../panels/retry-button.tsx';
 import { useClosing } from '../panels/use-closing.ts';
@@ -162,7 +163,8 @@ function LeadActions({ detail: { lead }, onEdit }: { detail: LeadDetail; onEdit:
 }
 
 export function PhoneLead({ detail, onChanged }: PhoneLeadProps) {
-  const { state } = useList();
+  const { message, state } = useList();
+  const [messageBefore] = useState(message);
   const close = useClosing();
   const root = useRef<HTMLDivElement>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -217,6 +219,7 @@ export function PhoneLead({ detail, onChanged }: PhoneLeadProps) {
         />
       ) : (
         <>
+          {message !== messageBefore && <ListMessage />}
           <div className={classes['person']}>
             <h2 className={classes['name']}>{nameLead(lead, columns)}</h2>
             {role !== '' && <p className={classes['role']}>{role}</p>}

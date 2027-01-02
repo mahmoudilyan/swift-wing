@@ -38,8 +38,7 @@ async function createAudience({ connect, send }: AdsWorkspace, listId: string) {
     name: 'Buyers',
     platforms: ['meta'],
     match: { name: false, email: true, phone: false },
-    hasPermission: true,
-    hasGooglePermission: false,
+    ticks: { usNotice: true },
   });
   return idSchema.parse(body).id;
 }

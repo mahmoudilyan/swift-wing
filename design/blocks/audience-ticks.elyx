@@ -1,0 +1,416 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/assets/icons/check.svg" as checkIcon
+import "design/components/type.elyx" as styles
+import "design/components/checkbox.elyx" as checkboxes
+import "design/components/toolbar-button.elyx" as buttons
+import "design/components/notice.elyx" as notices
+
+// Stands under Where does your company work?, in the form of an audience. Each tick is there only when somebody can be sent with it, and goes away when nobody needs it. Saving without a tick is allowed.
+@variants(newPlatform, emptiedTicks, givenTicks)
+export permissionPart = frame {
+  left: 0px,
+  top: 0px,
+  width: 688px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.l}},
+  children: [partTitle, news, agreement, usNotice, googlePolicy, hashedNote],
+
+  partTitle = text : styles.controlLabel {
+    contents: "Permission"
+  }
+
+  // One sentence for every tick under it. It is there only while a box is open that was ticked or given before, and a screen reader says it at once.
+  news = text : styles.denseCell {
+    width: 100%,
+    display: .none,
+    contents: "Confirm again. New: LinkedIn, phone and 2 answers."
+  }
+
+  // For people who need an agreement. The answers are the text that stands in the list, the most common first.
+  agreement = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    children: [answersLabel, answers, moreAnswers, otherAnswers, tickRow, waitingNote, givenBy],
+
+    answersLabel = text : styles.denseNote {
+      contents: "How they agreed"
+    }
+
+    answers = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: lengths.space.xs}},
+      border: colors.color.rule-soft,
+      corner-radius: lengths.radius.control,
+      padding: lengths.space.s,
+      children: [answer1, answer2, answer3, answer4, answer5],
+
+      answer1 = text : styles.denseCell {
+        width: 100%,
+        contents: "Tick box in our plugin, 96 people"
+      }
+
+      answer2 = text : styles.denseCell {
+        width: 100%,
+        contents: "Form on our website, 41 people"
+      }
+
+      answer3 = text : styles.denseCell {
+        width: 100%,
+        contents: "Signed paper at the fair in Riyadh, 12 people"
+      }
+
+      answer4 = text : styles.denseCell {
+        width: 100%,
+        contents: "Webinar sign-up, 4 people"
+      }
+
+      answer5 = text : styles.denseCell {
+        width: 100%,
+        contents: "Phone call, written down by us, 1 person"
+      }
+    }
+
+    // Opens the rest in the same box, and then says Show fewer. The box gets its own scroll when it is long.
+    moreAnswers = frame : buttons.quietToolbarButton {
+      buttonIcon {
+        display: .none
+      }
+
+      buttonLabel {
+        contents: "and 3 more"
+      }
+    }
+
+    // Only when answers can't be confirmed here, because there are more than 500 or one has more than 300 characters.
+    otherAnswers = text : styles.denseNote {
+      width: 100%,
+      display: .none,
+      contents: "12 people with other answers are left out, because we can confirm at most 500 answers of up to 300 characters each. Use fewer or shorter answers in the list."
+    }
+
+    tickRow = frame {
+      width: 100%,
+      layout: {stack: {item-gap: lengths.space.s}},
+      children: [tickBox, tickWords],
+
+      tickBox = frame : checkboxes.checkbox {}
+
+      // The platforms are those that are chosen.
+      tickWords = text : styles.denseCell {
+        width: 660px,
+        contents: "They gave us these details themselves and agreed to ads on Meta. It was their choice, not a condition."
+      }
+    }
+
+    // Goes away when the box is ticked.
+    waitingNote = text : styles.denseNote {
+      width: 100%,
+      contents: "154 people are left out until you tick this."
+    }
+
+    givenBy = text : styles.denseNote {
+      width: 100%,
+      display: .none,
+      contents: "Confirmed by Ines Falk, 2 January"
+    }
+  }
+
+  // For people in the United States while the company works only there.
+  usNotice = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    children: [tickRow, waitingNote, givenBy],
+
+    tickRow = frame {
+      width: 100%,
+      layout: {stack: {item-gap: lengths.space.s}},
+      children: [tickBox, tickWords],
+
+      tickBox = frame : checkboxes.checkbox {}
+
+      tickWords = text : styles.denseCell {
+        width: 660px,
+        contents: "Our privacy notice says that we share contact details with ad platforms. We follow opt-outs, including \"Do not sell or share\" requests, and put them on do not contact. The list has no sensitive details, such as health, religion, race or exact location, and nobody under 16."
+      }
+    }
+
+    waitingNote = text : styles.denseNote {
+      width: 100%,
+      contents: "320 people are left out until you tick this."
+    }
+
+    givenBy = text : styles.denseNote {
+      width: 100%,
+      display: .none,
+      contents: "Confirmed by Ines Falk, 2 January"
+    }
+  }
+
+  // Only with Google Ads. A link to the policy stands under it.
+  googlePolicy = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    children: [tickRow, waitingNote, policyLink],
+
+    tickRow = frame {
+      width: 100%,
+      layout: {stack: {item-gap: lengths.space.s}},
+      children: [tickBox, tickWords],
+
+      tickBox = frame : checkboxes.checkbox {}
+
+      tickWords = text : styles.denseCell {
+        width: 660px,
+        contents: "These people gave us their details directly, and we accept Google's Customer Match policy"
+      }
+    }
+
+    waitingNote = text : styles.denseNote {
+      width: 100%,
+      contents: "474 people are left out at Google Ads until you tick this."
+    }
+
+    policyLink = text : styles.denseNote {
+      contents: "Read Google's Customer Match policy"
+    }
+  }
+
+  hashedNote = text : styles.denseNote {
+    width: 100%,
+    contents: "Emails and phones are hashed before they leave Swiftwing. People who asked not to be contacted are never sent."
+  }
+}
+
+// Settings of an audience, after LinkedIn was ticked. The older tick keeps covering what it covered, and the new box is empty. Each new answer also has the word new at its end.
+export newPlatform = frame : permissionPart {
+  left: 0px,
+  top: 760px,
+
+  news {
+    display: .visible,
+    contents: "Confirm again. New: LinkedIn."
+  }
+
+  agreement {
+    tickRow {
+      tickWords {
+        contents: "They gave us these details themselves and agreed to ads on Meta and LinkedIn. It was their choice, not a condition."
+      }
+    }
+
+    waitingNote {
+      contents: "154 people are left out at LinkedIn until you tick this. Anybody who was sent before stays as they are."
+    }
+  }
+
+  usNotice {
+    display: .none
+  }
+
+  googlePolicy {
+    display: .none
+  }
+}
+
+// A new audience, after both boxes were ticked and LinkedIn was added. The boxes are empty again. Another list says: You chose another list. Please tick again.
+export emptiedTicks = frame : permissionPart {
+  left: 760px,
+  top: 760px,
+
+  news {
+    display: .visible,
+    contents: "You added LinkedIn. Please tick again."
+  }
+
+  agreement {
+    tickRow {
+      tickWords {
+        contents: "They gave us these details themselves and agreed to ads on Meta and LinkedIn. It was their choice, not a condition."
+      }
+    }
+  }
+
+  googlePolicy {
+    display: .none
+  }
+}
+
+// The older ticks cover everything. Nothing is asked, and nothing can be unticked: pausing or deleting the audience stops it.
+export givenTicks = frame : permissionPart {
+  left: 760px,
+  top: 0px,
+
+  agreement {
+    tickRow {
+      tickBox {
+        border[0].color: colors.color.paper,
+
+        checkMark {
+          display: .visible,
+          fill: colors.color.ink,
+          contents: checkIcon
+        }
+      }
+    }
+
+    waitingNote {
+      display: .none
+    }
+
+    givenBy {
+      display: .visible
+    }
+  }
+
+  usNotice {
+    tickRow {
+      tickBox {
+        border[0].color: colors.color.paper,
+
+        checkMark {
+          display: .visible,
+          fill: colors.color.ink,
+          contents: checkIcon
+        }
+      }
+    }
+
+    waitingNote {
+      display: .none
+    }
+
+    givenBy {
+      display: .visible
+    }
+  }
+
+  googlePolicy {
+    display: .none
+  }
+}
+
+// In place of the ticks until the leads are counted.
+export countingNote = text : styles.denseNote {
+  left: 760px,
+  top: 560px,
+  width: 688px,
+  contents: "What you have to confirm shows here once the leads are counted."
+}
+
+// In place of the whole part and of the numbers, in the settings of an audience whose list was deleted. It stands under the name of the list, and there is no note at the button.
+export listGoneNote = text : styles.denseNote {
+  left: 760px,
+  top: 590px,
+  width: 688px,
+  contents: "The list was deleted, so nobody new is sent."
+}
+
+// Next to the button that saves, while a tick is open. One number of different people, also when somebody needs two ticks. While the tick for Google Ads is open next to another one, it ends with: for them where it is missing. On a phone it stands in place of the note about credits. Saving is still allowed.
+@variants(uncountedNote)
+export openTicksNote = text : styles.denseNote {
+  left: 760px,
+  top: 620px,
+  width: 420px,
+  contents: "474 people still need a tick under Permission. Nothing new is sent for them without it."
+}
+
+// While the leads are counted, and when the count failed.
+export uncountedNote = text : openTicksNote {
+  left: 760px,
+  top: 680px,
+  contents: "The leads are not counted yet. If you save now, people who need your confirmation are not sent until you give it."
+}
+
+// On the page of an audience, under the notice that it is paused. It is there only while a tick is missing and the list still exists, and the button opens the settings at the ticks.
+@variants(keptNotice, changedNotice, firstNotice, answersNotice)
+export confirmNotice = frame : notices.notice {
+  left: 0px,
+  top: 1460px,
+
+  noticeWords {
+    noticeTitle {
+      contents: "Some people need your confirmation"
+    }
+
+    noticeText {
+      width: 860px,
+      contents: "3 people are left out at Meta and 2 people at LinkedIn until you confirm them."
+    }
+  }
+
+  noticeAction {
+    buttonLabel {
+      contents: "Confirm"
+    }
+  }
+}
+
+// Everybody was sent before, and only something new waits for the tick.
+export keptNotice = frame : confirmNotice {
+  left: 0px,
+  top: 1560px,
+
+  noticeWords {
+    noticeText {
+      contents: "Nothing new is sent for 200 people who are already at Meta until you confirm them."
+    }
+  }
+}
+
+// The platforms or the ways to match changed after the last tick, and nothing was counted since.
+export changedNotice = frame : confirmNotice {
+  left: 0px,
+  top: 1660px,
+
+  noticeWords {
+    noticeText {
+      contents: "Your last confirmation does not cover every platform and every way to match. People who need a new one are left out until you give it."
+    }
+  }
+}
+
+// Nobody ever gave a tick, and the first sync did not count yet. Nobody knows if a tick is needed, so it asks for nothing and has no icon.
+export firstNotice = frame : confirmNotice {
+  left: 0px,
+  top: 1760px,
+
+  noticeWords {
+    noticeIcon {
+      display: .none
+    }
+
+    noticeTitle {
+      contents: "The leads are not counted yet"
+    }
+
+    noticeText {
+      contents: "After the first sync, this page says if anybody needs your confirmation."
+    }
+  }
+
+  noticeAction {
+    display: .none
+  }
+}
+
+// No tick can help these people, so the button opens the list. People who were sent before stay, and come first: Nothing new is sent for 3 people with other answers who are already at Meta.
+export answersNotice = frame : confirmNotice {
+  left: 0px,
+  top: 1860px,
+
+  noticeWords {
+    noticeTitle {
+      contents: "Some answers can't be confirmed"
+    }
+
+    noticeText {
+      contents: "20 people with other answers are left out at Meta, because we can confirm at most 500 answers of up to 300 characters each. Use fewer or shorter answers in the list."
+    }
+  }
+
+  noticeAction {
+    buttonLabel {
+      contents: "Open the list"
+    }
+  }
+}

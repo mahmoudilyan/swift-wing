@@ -7,6 +7,8 @@ import {
   readLeadField,
 } from '@swift-wing/shared';
 import type {
+  AgreementDateOrder,
+  AgreementPart,
   ColumnTarget,
   ExistingColumn,
   ImportCheck,
@@ -16,7 +18,15 @@ import type {
 
 export type ImportList = { id: string; name: string; columns: readonly ExistingColumn[] };
 export type FileColumn = ImportCheck['columns'][number];
-export type ImportChoices = { name: string; keys: readonly string[] };
+export type ImportChoices = {
+  name: string;
+  keys: readonly string[];
+  purpose: AgreementPart['purpose'] | null;
+  order: AgreementDateOrder | null;
+  how: string;
+  ignored: readonly number[];
+  withoutDate: boolean;
+};
 export type ImportProblems = {
   name: string | undefined;
   general: readonly string[];
@@ -67,7 +77,7 @@ export function listTargets(
   ];
 }
 
-function keyOf(target: ColumnTarget | null) {
+export function keyOf(target: ColumnTarget | null) {
   switch (target?.kind) {
     case undefined:
       return leaveOut.key;
@@ -92,7 +102,15 @@ function suggestName(fileName: string) {
 }
 
 export function startChoices(fileName: string, { columns }: ImportCheck): ImportChoices {
-  return { name: suggestName(fileName), keys: columns.map(({ target }) => keyOf(target)) };
+  return {
+    name: suggestName(fileName),
+    keys: columns.map(({ target }) => keyOf(target)),
+    purpose: null,
+    order: null,
+    how: '',
+    ignored: [],
+    withoutDate: false,
+  };
 }
 
 export function readChosenColumns(

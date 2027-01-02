@@ -6,6 +6,8 @@ const pause = 300;
 
 type Answer = { value?: Estimate | undefined; error?: string | undefined };
 type EstimateRequest = {
+  audienceId?: string | undefined;
+  companyCountries?: readonly string[] | undefined;
   listId: string | null;
   match: AudienceMatch;
   platforms: readonly AdPlatform[];
@@ -18,15 +20,23 @@ export type EstimateState = {
   retry: () => void;
 };
 
-export function useEstimate({ listId, match, platforms }: EstimateRequest): EstimateState {
+function writeRequest(request: EstimateRequest) {
+  const { audienceId, companyCountries = [], listId, match, platforms } = request;
+  const chosen = companyCountries.length === 0 ? {} : { companyCountries };
+  return listId === null && audienceId === undefined
+    ? null
+    : JSON.stringify({ audienceId, listId, match, platforms, ...chosen });
+}
+
+export function useEstimate(request: EstimateRequest): EstimateState {
   const { data, state, submit } = useFetcher<Answer>({ key: 'audience-estimate' });
-  const wanted = listId === null ? null : JSON.stringify({ listId, match, platforms });
+  const wanted = writeRequest(request);
   const [asked, setAsked] = useState<string | null>(null);
 
   const ask = useCallback(
-    (request: string) => {
-      setAsked(request);
-      void submit(request, {
+    (text: string) => {
+      setAsked(text);
+      void submit(text, {
         action: '/ads/estimate',
         defaultShouldRevalidate: false,
         encType: 'application/json',

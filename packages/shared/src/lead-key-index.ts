@@ -6,6 +6,7 @@ export type LeadKeyIndex<Owner> = {
   merge: (from: Owner, into: Owner) => void;
   findByStrongKey: (keys: readonly LeadKey[]) => Owner[];
   find: (keys: readonly LeadKey[]) => Owner | undefined;
+  findByWeakKey: (keys: readonly LeadKey[]) => Owner[];
 };
 
 function isStrong({ kind }: LeadKey) {
@@ -43,6 +44,9 @@ export function createLeadKeyIndex<Owner>(): LeadKeyIndex<Owner> {
     return keys.some((key) => isStrong(key) && owned.some(({ kind }) => kind === key.kind));
   }
 
+  const weakOwnersOf = (keys: readonly LeadKey[]) =>
+    keys.filter((key) => !isStrong(key)).flatMap(ownersOf);
+
   return {
     add,
     merge(from, into) {
@@ -59,13 +63,10 @@ export function createLeadKeyIndex<Owner>(): LeadKeyIndex<Owner> {
         return undefined;
       }
       const [sameByStrongKey] = findByStrongKey(keys);
-      return (
-        sameByStrongKey ??
-        keys
-          .filter((key) => !isStrong(key))
-          .flatMap(ownersOf)
-          .find((owner) => !disagrees(owner, keys))
-      );
+      return sameByStrongKey ?? weakOwnersOf(keys).find((owner) => !disagrees(owner, keys));
     },
+    findByWeakKey: (keys) => [
+      ...new Set(weakOwnersOf(keys).filter((owner) => !disagrees(owner, keys))),
+    ],
   };
 }

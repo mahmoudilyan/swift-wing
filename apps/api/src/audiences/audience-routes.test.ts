@@ -4,9 +4,12 @@ import {
   audienceDetailSchema,
   audienceListSchema,
   audienceOptionsSchema,
+  describeTick,
   estimateSchema,
+  googleTick,
   leadKeys,
   syncsSchema,
+  usNoticeTick,
 } from '@swift-wing/shared';
 import type { AdPlatform } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
@@ -14,8 +17,16 @@ import { z } from 'zod';
 import { openAdsApi } from '../../tests/open-ads-api.ts';
 import type { AdsWorkspace, ApiLead } from '../../tests/open-ads-api.ts';
 
-const { database, findUserName, isEnrichmentAvailable, openWorkspace, query, signals, temporal } =
-  await openAdsApi();
+const {
+  database,
+  findUserName,
+  isEnrichmentAvailable,
+  logLines,
+  openWorkspace,
+  query,
+  signals,
+  temporal,
+} = await openAdsApi();
 
 const idSchema = z.object({ id: z.uuid() });
 const buyers = [
@@ -31,8 +42,7 @@ function input({ listId, ...change }: { listId: string } & Record<string, unknow
     name: `Freight buyers ${randomUUID()}`,
     platforms: ['linkedin'],
     match: byEmail,
-    hasPermission: true,
-    hasGooglePermission: false,
+    ticks: { answers: ['Tick box'], usNotice: true },
     ...change,
   };
 }
@@ -55,16 +65,24 @@ async function create(send: AdsWorkspace['send'], body: ReturnType<typeof input>
   return idSchema.parse(response.body).id;
 }
 
+function listTicks(audienceId: string) {
+  return query<Record<string, unknown>>(
+    `select kind::text, answers, wording, platforms::text[], matched_by, given_by_name
+     from audience_permissions where audience_id = $1 order by kind::text`,
+    [audienceId],
+  );
+}
+
 async function readAudience(send: AdsWorkspace['send'], id: string) {
   return audienceDetailSchema.parse((await send('GET', `/audiences/${id}`)).body);
 }
 
-test('makes an audience with its targets, its daily time and the permission given', async () => {
+test('makes an audience with its targets, its daily time and the ticks given', async () => {
   const { listId, send } = await openAds(['linkedin', 'google_ads']);
   const body = input({
     listId,
     platforms: ['google_ads', 'linkedin'],
-    hasGooglePermission: true,
+    ticks: { answers: ['Tick box', 'tick box '], usNotice: true, google: true },
   });
 
   const id = await create(send, body);
@@ -90,12 +108,62 @@ test('makes an audience with its targets, its daily time and the permission give
     withoutEmailCount: 1,
     emailColumnId: null,
   });
-  const permissions = await query<{ kind: string; wording: string; given_by_name: string }>(
-    'select kind, wording, given_by_name from audience_permissions where audience_id = $1 order by kind',
-    [id],
-  );
-  expect(permissions.map(({ kind }) => kind)).toEqual(['ads_use', 'google_first_party']);
-  expect(permissions[0]?.wording).toContain('go to LinkedIn as they are');
+  const platforms = ['google_ads', 'linkedin'];
+  const given = { platforms, matched_by: ['email'], given_by_name: 'Ada Lovelace' };
+  expect(await listTicks(id)).toEqual([
+    {
+      ...{ ...given, kind: 'agreement', answers: ['Tick box', 'tick box '] },
+      wording: describeTick('agreement', ['linkedin', 'google_ads']),
+    },
+    {
+      ...{ ...given, platforms: ['google_ads'], kind: 'google_first_party' },
+      ...{ answers: [], wording: googleTick },
+    },
+    { ...given, kind: 'us_notice', answers: [], wording: usNoticeTick },
+  ]);
+});
+
+const wrongTicks: [string, object][] = [
+  ['the same answer twice', { answers: ['Tick box', 'Tick box'] }],
+  ['an empty answer', { answers: [' '] }],
+  ['an answer that is too long', { answers: ['a'.repeat(301)] }],
+  ['too many answers', { answers: Array.from({ length: 501 }, (_, index) => `Answer ${index}`) }],
+  ['something that is no answer', { answers: [7] }],
+];
+
+test.each(wrongTicks)('refuses %s and stores nothing', async (_, ticks) => {
+  const { listId, send } = await openAds();
+  const answer = await send('POST', '/audiences', input({ listId, ticks }));
+  expect(answer.status).toBe(400);
+  expect(JSON.stringify(answer.body) + logLines.join('')).not.toContain('Tick box');
+  expect((await send('GET', '/audiences')).body).toEqual({ audiences: [] });
+});
+
+test('takes as many long answers as the form may show', async () => {
+  const { listId, send } = await openAds();
+  const answers = Array.from({ length: 500 }, (_, index) => String(index).padEnd(300, 'م'));
+  const id = await create(send, input({ listId, ticks: { answers } }));
+  expect(await listTicks(id)).toMatchObject([{ kind: 'agreement', answers }]);
+});
+
+test('an old open page gives no tick, and nothing it says about the words is taken', async () => {
+  const { listId, send } = await openAds(['google_ads']);
+  const old = {
+    ...{ listId, requestId: randomUUID(), name: 'Buyers' },
+    ...{ match: byEmail, platforms: ['google_ads'] },
+  };
+  const sent = { ...old, hasPermission: true, hasGooglePermission: true };
+  const { body, status } = await send('POST', '/audiences', sent);
+  expect(status).toBe(201);
+  const { id } = idSchema.parse(body);
+  expect(await listTicks(id)).toEqual([]);
+
+  const ticks = { usNotice: true, wording: 'Anything', platforms: ['meta'] };
+  const settings = { ...old, ticks, wording: 'Anything' };
+  expect((await send('POST', `/audiences/${id}/settings`, settings)).status).toBe(204);
+  expect(await listTicks(id)).toMatchObject([
+    { kind: 'us_notice', platforms: ['google_ads'], wording: usNoticeTick },
+  ]);
 });
 
 test('saves everything while Temporal is away', async () => {
@@ -127,8 +195,6 @@ test('makes one audience for the same request, also when sent ten times at once'
 });
 
 test.each([
-  [{ hasPermission: false }, 'permission'],
-  [{ platforms: ['google_ads'] }, 'googlePermission'],
   [{ match: { name: false, email: false, phone: true } }, 'match'],
   [{ match: { name: false, email: false, phone: false } }, 'match'],
 ])('refuses %o and stores nothing', async (change, field) => {
@@ -226,6 +292,7 @@ test('estimates how many people each platform can look for', async () => {
   });
 
   const people = { about: null, nobodyBecause: null };
+  const nobody = { waiting: 0, given: null };
   const optedOut = { country: 'US', reason: 'do_not_contact', count: 1 };
   const leftOut = [optedOut, { country: 'US', reason: 'no_details', count: 1 }];
   expect(await estimate(send, listId)).toEqual({
@@ -238,6 +305,15 @@ test('estimates how many people each platform can look for', async () => {
       { ...people, platform: 'meta', upTo: 1, leftOut },
       { ...people, platform: 'google_ads', upTo: 1, leftOut },
     ],
+    needs: {
+      ...{ answers: [], otherAnswers: 0, hasUsPeople: true, hasGooglePeople: true },
+      ...{ agreement: nobody, usNotice: { waiting: 2, given: null } },
+      google: { waiting: 1, given: null },
+      waitingFor: [
+        { kinds: ['us_notice', 'google_first_party'], count: 1 },
+        { kinds: ['us_notice'], count: 1 },
+      ],
+    },
     findEmails: null,
   });
 });
@@ -348,16 +424,13 @@ test('changes the name, the platforms and the ways of matching', async () => {
     send('POST', `/audiences/${id}/settings`, { ...input({ listId, name: 'Buyers' }), ...change });
 
   const taken = await save({ name: other.name });
-  const unticked = await save({ hasPermission: false });
-  const missing = await save({ platforms: ['google_ads'], hasGooglePermission: true });
+  const missing = await save({ platforms: ['google_ads'] });
   const saved = await save({
     platforms: ['meta'],
     match: { name: false, email: true, phone: true },
   });
 
-  expect([taken.status, unticked.status, missing.status, saved.status]).toEqual([
-    409, 422, 409, 204,
-  ]);
+  expect([taken.status, missing.status, saved.status]).toEqual([409, 409, 204]);
   expect(await readAudience(send, id)).toMatchObject({
     name: 'Buyers',
     match: { name: false, email: true, phone: true },

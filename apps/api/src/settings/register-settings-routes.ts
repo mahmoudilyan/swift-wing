@@ -1,26 +1,44 @@
 import { describeFailure } from '@swift-wing/billing';
 import type { Directory } from '@swift-wing/billing';
-import { findBillingAccount, findSettings, saveSettings } from '@swift-wing/database';
+import {
+  answerCompanyCountries,
+  findBillingAccount,
+  findSettings,
+  readCompanyAnswer,
+  saveSettings,
+} from '@swift-wing/database';
 import type { Database } from '@swift-wing/database';
-import { settingsChangeSchema } from '@swift-wing/shared';
-import type { Settings } from '@swift-wing/shared';
+import { listCountryNames, settingsChangeSchema } from '@swift-wing/shared';
+import type { CountriesChange, Settings } from '@swift-wing/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ConnectedBilling } from '../billing/connect-billing.ts';
+import type { FindUserName } from '../create-user-names.ts';
 import { HttpError } from '../http-error.ts';
 import { isAdmin, requireAdmin, requireOrganization, requireUser } from '../require-workspace.ts';
 import type { RequireWorkspace } from '../require-workspace.ts';
+import { describeStoredCountries } from './describe-stored-countries.ts';
 
 type SettingsRouteOptions = {
   billing: ConnectedBilling | null;
   database: Database;
   directory: Directory;
+  findUserName: FindUserName;
   isEmailSetUp: boolean;
+  now: () => Date;
   requireWorkspace: RequireWorkspace;
 };
 
 export function registerSettingsRoutes(
   server: FastifyInstance,
-  { billing, database, directory, isEmailSetUp, requireWorkspace }: SettingsRouteOptions,
+  {
+    billing,
+    database,
+    directory,
+    findUserName,
+    isEmailSetUp,
+    now,
+    requireWorkspace,
+  }: SettingsRouteOptions,
 ) {
   async function readSettings(workspaceId: string, clerkUserId: string) {
     const settings = await findSettings(database, { workspaceId, clerkUserId });
@@ -44,14 +62,16 @@ export function registerSettingsRoutes(
 
   async function describeSettings(request: FastifyRequest, workspaceId: string): Promise<Settings> {
     const clerkUserId = requireUser(request);
-    const [{ emails, ...workspace }, address] = await Promise.all([
+    const [{ emails, ...workspace }, address, answer] = await Promise.all([
       readSettings(workspaceId, clerkUserId),
       findAddress(request, clerkUserId),
+      readCompanyAnswer(database, workspaceId),
     ]);
     return {
       ...workspace,
       isAdmin: isAdmin(request),
       emails: { ...emails, isSetUp: isEmailSetUp, address },
+      companyCountries: answer && { ...answer, givenAt: answer.givenAt.toISOString() },
     };
   }
 
@@ -78,6 +98,34 @@ export function registerSettingsRoutes(
     }
   }
 
+  async function saveCountries(
+    request: FastifyRequest,
+    { workspaceId, ...change }: CountriesChange & { workspaceId: string },
+  ) {
+    const userId = requireUser(request);
+    const saved = await answerCompanyCountries(database, {
+      ...change,
+      workspaceId,
+      isAdmin: isAdmin(request),
+      person: { userId, userName: await findUserName(userId) },
+      at: now(),
+    });
+    if (saved.status === 'admin_only') {
+      throw new HttpError(
+        403,
+        `${describeStoredCountries(saved.stored)} Only an admin can change them.`,
+        { code: 'admin_only' },
+      );
+    }
+    if (saved.status === 'answered_meanwhile') {
+      throw new HttpError(
+        409,
+        `Somebody else just saved these countries: ${listCountryNames(saved.stored)}. Look at them, then save again.`,
+        { code: 'countries_changed' },
+      );
+    }
+  }
+
   server.get('/workspace/settings', async (request, reply) => {
     reply.header('cache-control', 'no-store');
     return describeSettings(request, await requireWorkspace(request));
@@ -85,7 +133,11 @@ export function registerSettingsRoutes(
 
   server.patch('/workspace/settings', async (request) => {
     const workspaceId = await requireWorkspace(request);
-    const change = settingsChangeSchema.parse(request.body);
+    const { companyCountries, ...change } = settingsChangeSchema.parse(request.body);
+    if (companyCountries !== undefined) {
+      await saveCountries(request, { ...companyCountries, workspaceId });
+      return describeSettings(request, workspaceId);
+    }
     const clerkUserId = requireUser(request);
     if (change.workspace !== undefined) {
       requireAdmin(request);

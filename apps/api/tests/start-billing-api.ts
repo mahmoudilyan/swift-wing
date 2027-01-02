@@ -39,6 +39,7 @@ const server = buildServer({
     known.organizationId = organizationId;
     return Promise.resolve('Kestrel Robotics');
   },
+  findUserName: () => Promise.resolve('Ines Falk'),
   isEmailSetUp: true,
   monthlyAllowanceMicros,
   now,

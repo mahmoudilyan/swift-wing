@@ -1,4 +1,5 @@
 import { createServer } from 'node:net';
+import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
@@ -138,3 +139,25 @@ test('says whether Temporal answers for the namespace', async () => {
 
   await Promise.all([known, missing, away].map(({ close }) => close()));
 });
+
+function keepBusy(ms: number) {
+  const end = performance.now() + ms;
+  while (performance.now() < end);
+}
+
+test.each([0, 1000])(
+  'closes while a call is still being tried again, after %i ms of other work',
+  async (busyMs) => {
+    const { client, close } = connect('127.0.0.1:1');
+    const answer = createTemporalPing(client)().then(
+      () => 'answered',
+      () => 'failed',
+    );
+    await wait(400);
+    keepBusy(busyMs);
+
+    await close();
+
+    expect(await Promise.race([answer, wait(3000, 'never ended')])).toBe('failed');
+  },
+);

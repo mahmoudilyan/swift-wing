@@ -93,3 +93,27 @@ test.each([
 ])('finds a country by %s', (typed, name) => {
   expect(filterChoices(countryChoices, typed).map(({ label }) => label)).toContain(name);
 });
+
+test('an error from the form is read out beside the note', () => {
+  render(
+    <SwiftwingProvider>
+      <ChipField
+        label="Countries"
+        placeholder="Germany"
+        note="Every country"
+        error="Choose at least one country."
+        choices={countryChoices}
+        maximum={3}
+        values={[]}
+        onChange={() => undefined}
+      />
+    </SwiftwingProvider>,
+  );
+  const input = screen.getByRole('combobox', { name: 'Countries' });
+  const described = (input.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent);
+
+  expect(described).toEqual(['Choose at least one country.', 'Every country']);
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+});

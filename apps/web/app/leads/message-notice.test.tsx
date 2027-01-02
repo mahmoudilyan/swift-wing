@@ -41,3 +41,20 @@ test.each([
     expect(spoken?.contains(screen.getByText('Copied.'))).toBe(false);
   },
 );
+
+test('a message about a deleted date offers do not contact next to its words', () => {
+  const onBlock = vi.fn();
+  render(
+    <MessageNotice
+      message={{ title: 'The date is gone from this list only.', tone: 'plain' }}
+      onBlock={onBlock}
+      onDismiss={vi.fn()}
+    />,
+    { wrapper: SwiftwingProvider },
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: "Don't contact" }));
+
+  expect(onBlock).toHaveBeenCalledOnce();
+  expect(screen.getByRole('status').textContent).toBe('The date is gone from this list only.');
+});

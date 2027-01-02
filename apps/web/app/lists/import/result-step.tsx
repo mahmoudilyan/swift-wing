@@ -56,7 +56,7 @@ type ResultStepProps = { importId: string; result: ImportResult; onClose: () => 
 
 export function ResultStep({ importId, result, onClose }: ResultStepProps) {
   const isPhone = useMedia('(max-width: 47.99em)');
-  const { title, note, rest, download } = describeResult(result);
+  const { agreement, download, note, rest, title } = describeResult(result);
   const LeftOut = isPhone ? LeftOutList : LeftOutTable;
   return (
     <Dialog
@@ -80,6 +80,7 @@ export function ResultStep({ importId, result, onClose }: ResultStepProps) {
         </>
       }
     >
+      {agreement !== undefined && <p className={classes['agreement']}>{agreement}</p>}
       {result.rejections.length > 0 && <LeftOut rejections={result.rejections} />}
       {rest !== undefined && <p className={classes['rest']}>{rest}</p>}
     </Dialog>

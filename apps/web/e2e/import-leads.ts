@@ -19,6 +19,19 @@ export async function openImport(page: Page) {
   await expect(page.getByRole('dialog').getByRole('heading')).toBeFocused();
 }
 
+export async function importMore(page: Page, content: string) {
+  await page.getByRole('link', { name: 'Import leads' }).click();
+  await chooseFile(page, {
+    name: 'more.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(content),
+  });
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /^Import \d/ }).click();
+  await dialog.getByRole('link', { name: 'Open list' }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 export async function importLeads(
   page: Page,
   { content, name }: { content: string; name: string },

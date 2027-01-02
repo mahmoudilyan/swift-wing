@@ -203,3 +203,46 @@ test('guesses nothing from the values of a column that holds the agreement in th
     { index: 3, message: 'Agreement source is used twice.' },
   ]);
 });
+
+test('suggests the agreement for a column that mentions ads and holds dates', () => {
+  const column = (header: string, ...values: string[]) =>
+    guess(
+      [header],
+      values.map((value) => [value]),
+    )[0];
+  const agreement = { kind: 'field', field: 'agreed_to_ads_on' };
+  const days = ['2026-04-03', '03/04/2026', '3 April 2026'];
+
+  expect(column('OK with ads since', ...days)).toEqual(agreement);
+  expect(column('Advertising permission', ...days, '5 May 2026', 'later')).toEqual(agreement);
+  expect(column('الإعلانات', ...days)).toEqual(agreement);
+  expect(column('OK with ads since', ...days.slice(1))).toMatchObject({ kind: 'new' });
+  expect(column('OK with ads since', ...days, 'yes')).toMatchObject({ kind: 'new' });
+  expect(column('No ads since', ...days)).toMatchObject({ kind: 'new' });
+  expect(column('OK with ads since', ...Array.from({ length: 60 }, () => ''), ...days)).toEqual(
+    agreement,
+  );
+  expect(column('Created at', ...days)).toMatchObject({ kind: 'new' });
+  expect(column('Runs Meta ads', 'Yes', 'No', 'Yes')).toMatchObject({ kind: 'new' });
+  expect(column('Ad group', 'Brand', 'Shoes', 'Sale')).toMatchObject({ kind: 'new' });
+  expect(column('Ad spend', '1200', '900', '15')).toMatchObject({ kind: 'new' });
+});
+
+test.each([
+  ...['Ads consent withdrawn on', 'Ads consent revoked date', 'Ads consent expired on'],
+  ...['Ads opt-in cancelled on', 'Consent to ads declined on', 'Declined ads on'],
+  ...['Ads unsubscribe date', "Didn't agree to ads (date)", 'Agreement to ads ended on'],
+  ...['تاريخ سحب الموافقة على الإعلانات', 'تاريخ عدم الموافقة على الإعلانات'],
+  ...['تاريخ رفض الإعلانات', 'Agreed to ads (newsletter only) on'],
+  ...['Email advertising consent date', 'Consent to advertising emails (date)'],
+  ...['SMS advertising consent date', 'Newsletter & advertising opt-in time'],
+  ...['تاريخ الموافقة على الرسائل الإعلانية', 'تاريخ الموافقة على استقبال الإعلانات عبر البريد'],
+  ...['Ads consent terminated on', 'Ads consent deactivated on', 'Ads consent disabled at'],
+  ...['Ads consent inactive since', 'Ads consent suspended on', 'Ads consent lost on'],
+  ...['Ads consent deleted on', 'Ads consent void since', 'تاريخ إيقاف الموافقة على الإعلانات'],
+  ...['تاريخ إزالة الموافقة على الإعلانات', 'تاريخ حذف الموافقة على الإعلانات'],
+])('does not suggest the agreement for %s', (header) => {
+  const days = [['2026-04-03'], ['2026-04-04'], ['2026-04-05']];
+
+  expect(guess([header], days)).toMatchObject([{ kind: 'new' }]);
+});

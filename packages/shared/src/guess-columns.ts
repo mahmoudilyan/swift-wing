@@ -1,3 +1,5 @@
+import { readDateReadings } from './agreement-date.ts';
+import { mentionsAds } from './agreement-words.ts';
 import { leadFields, readLeadField } from './lead-fields.ts';
 import type { ColumnField, LeadField } from './lead-fields.ts';
 import { foldText, isBlank, readDomain, readEmail, readLinkedinSlug } from './lead-values.ts';
@@ -62,7 +64,18 @@ const targetsByHeader = new Map<string, ColumnTarget | null>([
   [foldText(leftOutColumn), null],
 ]);
 
-const valueReaders: { field: LeadField; matches: (value: string) => boolean }[] = [
+type ValueReader = {
+  field: LeadField;
+  fits?: (header: string) => boolean;
+  matches: (value: string) => boolean;
+};
+
+function isDate(value: string) {
+  const { dayFirst, monthFirst } = readDateReadings(value);
+  return dayFirst !== undefined || monthFirst !== undefined;
+}
+
+const valueReaders: ValueReader[] = [
   { field: 'linkedin_url', matches: (value) => readLinkedinSlug(value) !== undefined },
   { field: 'work_email', matches: (value) => readEmail(value) !== undefined },
   {
@@ -70,6 +83,7 @@ const valueReaders: { field: LeadField; matches: (value: string) => boolean }[] 
     matches: (value) =>
       !value.includes('@') && !/(^|\.)linkedin\.com$/.test(readDomain(value) ?? 'linkedin.com'),
   },
+  { field: 'agreed_to_ads_on', fits: mentionsAds, matches: isDate },
 ];
 
 function createClaims(columnCount: number) {
@@ -114,13 +128,19 @@ function findExistingColumn(header: string, columns: readonly ExistingColumn[]) 
     : ({ kind: 'field', field } as const);
 }
 
-function guessFromValues(values: readonly string[]) {
-  const filled = values.filter((value) => !isBlank(value));
-  const reader = valueReaders.find(
-    ({ matches }) =>
+function guessFromValues(header: string, values: readonly string[]) {
+  const isFilled = (value: string) => !isBlank(value);
+  const firstRows = values.slice(0, sampleSize).filter(isFilled);
+  const reader = valueReaders.find(({ fits, matches }) => {
+    if (fits?.(header) === false) {
+      return false;
+    }
+    const filled = fits === undefined ? firstRows : values.filter(isFilled).slice(0, sampleSize);
+    return (
       filled.length >= smallestSample &&
-      filled.filter(matches).length >= filled.length * neededShare,
-  );
+      filled.filter(matches).length >= filled.length * neededShare
+    );
+  });
   return reader === undefined ? undefined : ({ kind: 'field', field: reader.field } as const);
 }
 
@@ -134,7 +154,7 @@ export function guessColumns({ headers, rows, existingColumns = [] }: ImportedFi
   const valuesAt = (index: number) => rows.map((row) => row[index] ?? '');
   claims.claimEach((index) => targetsByHeader.get(foldText(headers[index] ?? '')));
   claims.claimEach((index) => findExistingColumn(headers[index] ?? '', existingColumns));
-  claims.claimEach((index) => guessFromValues(valuesAt(index).slice(0, sampleSize)));
+  claims.claimEach((index) => guessFromValues(headers[index] ?? '', valuesAt(index)));
   claims.claimEach((index) =>
     [headers[index] ?? '', ...valuesAt(index)].every(isBlank) ? null : undefined,
   );

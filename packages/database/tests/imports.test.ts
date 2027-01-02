@@ -83,6 +83,13 @@ test('puts Name first and the other columns in file order', async () => {
     fileName: 'leads.csv',
     importedCount: 2,
     rejectedCount: 1,
+    datedCount: 0,
+    unreadDateCount: 0,
+    unansweredCount: 0,
+    refusedCount: 0,
+    keptDateCount: 0,
+    takenDateCount: 0,
+    updatedCount: 0,
     canDownload: true,
     rejections: [{ lineNumber: 9, summary: 'Bob', reason: tooShort.reason }],
   });

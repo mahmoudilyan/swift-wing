@@ -1,13 +1,10 @@
-import {
-  describePermission,
-  googlePermissionLabel,
-  permissionLabel,
-  platformLabels,
-} from '@swift-wing/shared';
+import { platformLabels } from '@swift-wing/shared';
 import type { AdPlatform, AudienceMatch, PlatformConnection } from '@swift-wing/shared';
 import { ChoiceRow, PlatformRow, SelectField } from '@swift-wing/ui';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
+import { CompanyCountriesField, companyQuestion } from '../company/company-countries-field.tsx';
+import { describeStop } from '../company/describe-countries.ts';
 import { ConnectButton } from '../connect/connect-button.tsx';
 import { findAccountAction } from '../connect/describe-accounts.ts';
 import { platformLogos } from '../connect/platform-logos.ts';
@@ -19,10 +16,8 @@ import {
   describeMatchLimits,
   describePlatformChoice,
 } from './describe-platform-choice.ts';
-import { FieldError, FormNote, FormPart, FormRows, Statement } from './form-part.tsx';
+import { FieldError, FormNote, FormPart, FormRows } from './form-part.tsx';
 import type { AudienceForm } from './use-audience-form.ts';
-
-const googlePolicyAddress = 'https://support.google.com/adspolicy/answer/6299717';
 
 type FieldProps = { form: AudienceForm };
 
@@ -179,41 +174,30 @@ export function MatchFields({ form }: FieldProps) {
   );
 }
 
-export function PermissionFields({ form }: FieldProps) {
-  const noteId = useId();
-  const policyId = useId();
-  const { change, consent, errors, values } = form;
+export function CountriesPart({ form }: FieldProps) {
+  const { companyCountries: stored } = form.context;
+  const stop = describeStop(stored ?? []);
+  if (stored === null) {
+    return (
+      <FormPart>
+        <CompanyCountriesField
+          label={companyQuestion}
+          values={form.chosenCountries}
+          typed={form.typedCountry}
+          error={form.errors.companyCountries}
+          onChange={(companyCountries) => {
+            form.change({ companyCountries });
+          }}
+        />
+      </FormPart>
+    );
+  }
   return (
-    <FormPart title="Permission">
-      <Statement
-        label={permissionLabel}
-        checked={values.hasPermission}
-        describedBy={noteId}
-        error={errors.permission}
-        onChange={(checked) => {
-          change({ permission: checked ? consent : null });
-        }}
-      />
-      <FormNote id={noteId}>{describePermission(values.platforms)}</FormNote>
-      {values.platforms.includes('google_ads') && (
-        <>
-          <Statement
-            label={googlePermissionLabel}
-            checked={values.hasGooglePermission}
-            describedBy={policyId}
-            error={errors.googlePermission}
-            onChange={(checked) => {
-              change({ googlePermission: checked ? consent : null });
-            }}
-          />
-          <FormNote id={policyId}>
-            <a href={googlePolicyAddress} target="_blank" rel="noreferrer">
-              Read Google&apos;s Customer Match policy
-            </a>
-          </FormNote>
-        </>
-      )}
-    </FormPart>
+    stop !== undefined && (
+      <FormPart>
+        <FormNote>{stop}</FormNote>
+      </FormPart>
+    )
   );
 }
 

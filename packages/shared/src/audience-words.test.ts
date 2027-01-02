@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest';
-import { audienceInputSchema, syncFailures, targetStates } from './audience-contract.ts';
+import {
+  audienceInputSchema,
+  estimateInputSchema,
+  mostAnswers,
+  syncFailures,
+  targetStates,
+} from './audience-contract.ts';
 import type { AudienceSync } from './audience-contract.ts';
 import {
   describeDeletionRequest,
@@ -14,6 +20,7 @@ import {
   findAudienceProblems,
 } from './audience-words.ts';
 import { returnToSchema } from './connection-contract.ts';
+import { longestAgreementAnswer } from './list-contract.ts';
 
 const all = { name: true, email: true, phone: true };
 
@@ -43,6 +50,9 @@ test('says how many people a platform still refuses to take out', () => {
   );
   expect(describeStillThere('linkedin', 1)).toMatch(/^1 person still has to be taken out/);
   expect(describeStillThere('meta', 0)).toBeNull();
+  expect(describeStillThere('meta', 3, { isConnected: false })).toBe(
+    '3 people still have to be taken out at Meta. Until then, pause the ads that use this audience in Meta Ads Manager.',
+  );
 });
 
 test('names the limits of LinkedIn and Google Ads', () => {
@@ -149,27 +159,21 @@ const input = {
   name: 'Buyers',
   platforms: ['linkedin' as const, 'google_ads' as const],
   match: { name: true, email: false, phone: false },
-  hasPermission: false,
-  hasGooglePermission: false,
 };
 
-test('asks for permission and for a way every platform can use', () => {
-  expect(findAudienceProblems(input).map(({ field }) => field)).toEqual([
-    'match',
-    'permission',
-    'googlePermission',
+test('asks for a way every platform can use, and never for a tick', () => {
+  expect(findAudienceProblems(input)).toEqual([
+    { field: 'match', message: 'Google Ads needs work email or phone.' },
   ]);
-  expect(findAudienceProblems(input)[0]?.message).toBe('Google Ads needs work email or phone.');
-  const allowed = { ...input, hasPermission: true, hasGooglePermission: true };
-  expect(findAudienceProblems({ ...allowed, match: all })).toEqual([]);
+  expect(findAudienceProblems({ ...input, match: all })).toEqual([]);
   expect(
-    findAudienceProblems({ ...allowed, platforms: [], match: { ...input.match, name: false } }),
+    findAudienceProblems({ ...input, platforms: [], match: { ...input.match, name: false } }),
   ).toEqual([
     { field: 'platforms', message: 'Choose where to send it.' },
     { field: 'match', message: 'Choose at least one.' },
   ]);
   const phoneOnly = { name: false, email: false, phone: true };
-  expect(findAudienceProblems({ ...allowed, match: phoneOnly })).toEqual([
+  expect(findAudienceProblems({ ...input, match: phoneOnly })).toEqual([
     { field: 'match', message: 'LinkedIn needs work email, or name and company.' },
   ]);
 });
@@ -179,6 +183,45 @@ test('says that names go to LinkedIn as they are, only when they do', () => {
   expect(describePermission(['meta', 'linkedin'])).toContain(
     'Names, companies and job titles go to LinkedIn as they are.',
   );
+});
+
+const noTicks = { answers: [], usNotice: false, google: false };
+
+function readTicks(ticks?: object) {
+  return audienceInputSchema.safeParse({ ...input, ticks }).data?.ticks;
+}
+
+test('an old form that still sends its own tick gives none', () => {
+  const old = { ...input, hasPermission: true, hasGooglePermission: true };
+  expect(audienceInputSchema.parse(old)).toEqual({ ...input, ticks: noTicks });
+});
+
+test('takes the answers as they are written, and refuses what no lead can hold', () => {
+  const longest = 'x'.repeat(longestAgreementAnswer);
+  const answers = ['On paper', 'on paper', 'On  paper', longest, 'على ورقة'];
+  expect(readTicks({ answers })).toEqual({ ...noTicks, answers });
+  const most = Array.from({ length: mostAnswers }, (_, index) => `Answer ${index}`);
+  expect(readTicks({ answers: most })?.answers).toHaveLength(500);
+  for (const refused of [
+    ['On paper', 'On paper'],
+    [' '],
+    [''],
+    ['On\0paper'],
+    [`${longest}x`],
+    [1],
+    [...most, 'One more'],
+  ]) {
+    expect(readTicks({ answers: refused })).toBeUndefined();
+  }
+});
+
+test('an estimate is for a list, or for the people of an audience without one', () => {
+  const request = { platforms: ['meta'], match: all };
+  const id = '018f3a3e-1111-7000-8000-000000000000';
+  const isRead = (change: object) =>
+    estimateInputSchema.safeParse({ ...request, ...change }).success;
+  expect([isRead({ listId: id }), isRead({ listId: null, audienceId: id })]).toEqual([true, true]);
+  expect([isRead({ listId: null }), isRead({ audienceId: id })]).toEqual([false, false]);
 });
 
 test('refuses a platform given twice', () => {

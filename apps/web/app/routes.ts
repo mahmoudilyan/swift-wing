@@ -84,6 +84,7 @@ export default [
       route('workflows/:workflowId', 'routes/workflows/workflow.tsx'),
       route('more', 'routes/more.tsx'),
       route('settings', 'routes/settings/workspace.tsx', [
+        route('countries', 'routes/settings/countries.tsx'),
         route('delete', 'routes/settings/delete.tsx'),
       ]),
       route('settings/plan', 'routes/settings/plan.tsx', [

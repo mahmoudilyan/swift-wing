@@ -79,7 +79,7 @@ test('edits the values of a lead', async ({ page, open }) => {
 
   const lead = { ...ruth, values: { ...ruth?.values, 3: 'Plant Manager' } };
   await changeAnswers({
-    [place]: { body: { lead } },
+    [place]: { body: { lead, isDateDeleted: false } },
     [`GET ${listAddress}/rows/${ruthId}`]: { body: { ...ruthDetail, lead } },
   });
   await page.getByRole('button', { name: 'Save' }).click();

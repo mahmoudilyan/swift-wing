@@ -100,7 +100,12 @@ test('saves an edited cell and keeps what was typed when it cannot', async ({ pa
 
   const [judith] = exampleLeads;
   await changeAnswers({
-    [place]: { body: { lead: { ...judith, values: { ...judith?.values, 2: 'Alder' } } } },
+    [place]: {
+      body: {
+        lead: { ...judith, values: { ...judith?.values, 2: 'Alder' } },
+        isDateDeleted: false,
+      },
+    },
   });
   await editor.focus();
   await page.keyboard.press('Enter');

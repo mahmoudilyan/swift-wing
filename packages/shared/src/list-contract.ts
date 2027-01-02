@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { companyQuerySchema, maximumCompaniesAdded } from './company-search.ts';
 import { creditAmountSchema } from './credits.ts';
+import { agreementDateOrders } from './agreement-date.ts';
 import { leadFieldSchema } from './lead-fields.ts';
 import { leadRulesSchema, peopleRulesSchema } from './list-rules.ts';
 import { nameSchema } from './sheet-contract.ts';
@@ -125,6 +126,11 @@ export const importCheckSchema = z.object({
       header: z.string(),
       example: z.string(),
       target: columnTargetSchema.nullable(),
+      holdsAnswers: z.boolean(),
+      holdsDates: z.boolean(),
+      noCount: count,
+      refusalCount: count.nullable(),
+      unclearDate: z.string().nullable(),
     }),
   ),
 });
@@ -133,12 +139,32 @@ export type ImportCheck = z.output<typeof importCheckSchema>;
 export const importColumnSchema = z.object({ index: count, target: columnTargetSchema });
 export type ImportColumn = z.output<typeof importColumnSchema>;
 
+export const agreementPurposes = ['ads', 'emails'] as const;
+export const longestAgreementAnswer = 300;
+export const agreementPartSchema = z.object({
+  purpose: z.enum(agreementPurposes),
+  order: z.enum(agreementDateOrders).nullable(),
+  how: z.string().trim().min(1).max(longestAgreementAnswer).nullable(),
+  ignored: z
+    .array(count)
+    .refine((indexes) => new Set(indexes).size === indexes.length)
+    .default([]),
+});
+export type AgreementPart = z.output<typeof agreementPartSchema>;
+
 export const importResultSchema = z.object({
   listId: z.uuid(),
   listName: z.string(),
   fileName: z.string(),
   importedCount: count,
   rejectedCount: count,
+  datedCount: count,
+  unreadDateCount: count,
+  unansweredCount: count,
+  refusedCount: count,
+  keptDateCount: count,
+  takenDateCount: count,
+  updatedCount: count,
   canDownload: z.boolean(),
   rejections: z.array(z.object({ lineNumber: count, summary: z.string(), reason: z.string() })),
 });

@@ -104,13 +104,13 @@ function NoLists() {
 type NewAudienceProps = Pick<Route.ComponentProps, 'loaderData'> & { answer: FormAnswer };
 
 function NewAudience({ answer, loaderData }: NewAudienceProps) {
-  const { lists, loadedAt, names, platforms } = loaderData;
+  const { companyCountries, lists, loadedAt, names, platforms } = loaderData;
   const [requestId] = useState(loaderData.requestId);
   const [start] = useState(() => startDraft(loaderData.listId));
   const moments = useMoments(loadedAt);
   const form = useAudienceForm({
     answer,
-    context: { accounts: platforms, kept: null, lists, names },
+    context: { accounts: platforms, companyCountries, kept: null, lists, names },
     start,
   });
   const { listId } = form.values;

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import multipart from '@fastify/multipart';
 import { clerkPlugin } from '@clerk/fastify';
 import { createConnectionAccess, readConnectionSettings } from '@swift-wing/connections';
 import type { PlatformName } from '@swift-wing/connections';
@@ -19,6 +20,7 @@ import { afterAll, beforeEach, vi } from 'vitest';
 import { answerError } from '../src/answer-error.ts';
 import { registerAudienceRoutes } from '../src/audiences/register-audience-routes.ts';
 import { registerConnectionRoutes } from '../src/connections/register-connection-routes.ts';
+import { registerImportRoutes } from '../src/imports/register-import-routes.ts';
 import { registerCalendlyWebhook } from '../src/signals/register-calendly-webhook.ts';
 import { createRequireWorkspace } from '../src/require-workspace.ts';
 import { registerWorkspaceRoutes } from '../src/workspaces/register-workspace-routes.ts';
@@ -55,7 +57,7 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
   const clock = { aheadMs: 0 };
   const now = () => new Date(Date.now() + clock.aheadMs);
   const fake = await startFakePlatforms({ now });
-  const settings = readConnectionSettings({
+  const environment = {
     APP_URL: 'http://localhost:5173',
     CONNECTION_KEY: Buffer.alloc(32, 7).toString('base64'),
     ...Object.fromEntries(
@@ -65,7 +67,8 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
           platforms.some((platform) => name.startsWith(variables[platform])),
       ),
     ),
-  });
+  };
+  const settings = readConnectionSettings(environment);
   const logLines: string[] = [];
   const findUserName = vi.fn(() => Promise.resolve('Ada Lovelace'));
   const isEnrichmentAvailable = vi.fn(() => Promise.resolve(false));
@@ -97,8 +100,10 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
   };
   server.setErrorHandler(answerError);
   registerCalendlyWebhook(server, options);
+  await server.register(multipart, { attachFieldsToBody: true });
   await server.register(clerkPlugin, { ...clerk, hookName: 'onRequest' });
   registerAudienceRoutes(server, options);
+  registerImportRoutes(server, options);
   registerConnectionRoutes(server, options);
   registerWorkspaceRoutes(server, options);
 
@@ -208,6 +213,7 @@ export async function openAdsApi({ platforms = everyPlatform }: Options = {}) {
     clock,
     database,
     deliver,
+    environment,
     fake,
     findUserName,
     isEnrichmentAvailable,

@@ -12,6 +12,17 @@ import {
 import classes from './estimate-panel.module.css';
 import type { AudienceForm } from './use-audience-form.ts';
 
+function NoNumbers({ children, title }: { children: string; title: string }) {
+  return (
+    <div className={classes['root']}>
+      <div className={classes['summary']}>
+        <h2 className={classes['title']}>{title}</h2>
+        <p className={classes['text']}>{children}</p>
+      </div>
+    </div>
+  );
+}
+
 type NumbersProps = { estimate: Estimate; form: AudienceForm };
 
 function Numbers({ estimate, form }: NumbersProps) {
@@ -87,12 +98,14 @@ export function EstimatePanel({ form }: { form: AudienceForm }) {
   const { estimate, isCounting } = counting;
   if (values.listId === null) {
     return (
-      <div className={classes['root']}>
-        <div className={classes['summary']}>
-          <h2 className={classes['title']}>No list yet</h2>
-          <p className={classes['text']}>Choose a list to see how many people it can reach.</p>
-        </div>
-      </div>
+      <NoNumbers title="No list yet">Choose a list to see how many people it can reach.</NoNumbers>
+    );
+  }
+  if (values.companyCountries?.length === 0) {
+    return (
+      <NoNumbers title="No country yet">
+        Say where your company works to see how many people can be sent.
+      </NoNumbers>
     );
   }
   return (

@@ -60,7 +60,9 @@ async function openSync() {
   }
 
   const save = (planId: string, leadCount: number) =>
-    savePlan(database, { targetId, syncId, planId, leadCount, leftOut: [], listReadAt: at });
+    savePlan(database, {
+      ...{ targetId, syncId, planId, leadCount, leftOut: [], tickNeeds: [], listReadAt: at },
+    });
 
   async function plan(members: readonly PlannedMember[], resendBefore: Date | null = null) {
     const planId = await startAgain();
@@ -483,17 +485,20 @@ test('somebody who was not taken out stays on record for the next sync', async (
 
 test('stores who was left out, as groups and as one number', async () => {
   const { targetId, syncId, startAgain, readSync } = await openSync();
+  const counted = { needed: 1822, leftOut: 1822, kept: 0, otherAnswers: 0, otherKept: 0 };
+  const tickNeeds = [{ kind: 'us_notice' as const, ...counted }];
   const leftOut = [
     { country: 'SA', reason: 'closed' as const, count: 1702 },
     { country: null, reason: 'no_agreement' as const, count: 120 },
   ];
   await savePlan(database, {
     ...{ targetId, syncId, planId: await startAgain(), leadCount: 1822, leftOut, listReadAt: at },
+    tickNeeds,
   });
   expect(await readSync()).toMatchObject({ leftOutCount: 1822 });
   const [target] = await database
     .select()
     .from(audienceTargets)
     .where(eq(audienceTargets.id, targetId));
-  expect(target).toMatchObject({ leadCount: 1822, usableCount: 0, leftOut });
+  expect(target).toMatchObject({ leadCount: 1822, usableCount: 0, leftOut, tickNeeds });
 });

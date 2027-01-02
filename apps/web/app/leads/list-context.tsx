@@ -1,5 +1,6 @@
 import type { Lead, LeadView, ListColumn } from '@swift-wing/shared';
 import { createContext, useContext } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import type { Moments } from '../describe-time.ts';
 import type { RunControls } from '../runs/use-run-controls.ts';
 import type { Selection } from './selection.ts';
@@ -7,12 +8,19 @@ import type { ListStore } from './store/create-list-store.ts';
 import type { ListState } from './store/list-state.ts';
 import type { ChangeView, SettleView } from './use-list-view.ts';
 
-export type PageMessage = {
+export type AgreementNotes = Record<'gone' | 'uncounted', readonly Lead[]>;
+
+export type PageNotice = {
   title: string;
-  text?: string;
+  text?: string | undefined;
   tone: 'failed' | 'plain';
   copy?: { words: string; text: string };
 };
+
+export type PageMessage =
+  (PageNotice & { agreement?: AgreementNotes }) | { title?: never; agreement?: AgreementNotes };
+
+export type Say = Dispatch<SetStateAction<PageMessage | null>>;
 
 export type ListDialog =
   | { kind: 'filter' | 'sort' }
@@ -36,7 +44,8 @@ export type ListPage = {
   selectedCount: number;
   select: (change: (selection: Selection) => Selection) => void;
   ask: (dialog: ListDialog) => void;
-  say: (message: PageMessage | null) => void;
+  message: PageMessage | null;
+  say: Say;
   runs: ListRuns;
 };
 

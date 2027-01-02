@@ -33,6 +33,13 @@ const estimate: Estimate = {
   withEmail: 0,
   withPhone: 0,
   platforms: [linkedin, meta],
+  needs: {
+    ...{ answers: [], otherAnswers: 0, hasUsPeople: false, hasGooglePeople: false },
+    agreement: { waiting: 0, given: null },
+    usNotice: { waiting: 0, given: null },
+    google: { waiting: 0, given: null },
+    waitingFor: [],
+  },
   findEmails: { leadCount: 2100, maxCreditsEach: 9, columnId: null },
 };
 

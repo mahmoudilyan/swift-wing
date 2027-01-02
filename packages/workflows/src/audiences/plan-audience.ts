@@ -1,18 +1,21 @@
-import { choosePeople, countAsSent } from '@swift-wing/connections';
+import { countAsSent, createPeopleChooser } from '@swift-wing/connections';
 import type { MatchDetails } from '@swift-wing/connections';
 import {
+  listAudiencePlatforms,
+  listNewestTicks,
   planMembers,
   readAudienceLeads,
   readClock,
   readCompanyCountries,
-  readConfirmed,
+  readGivenTicksOf,
   savePlan,
   saveRemovalPlan,
   startPlan,
   startRemovalPlan,
 } from '@swift-wing/database';
-import type { TargetRecord } from '@swift-wing/database';
-import type { Confirmed } from '@swift-wing/shared';
+import type { AudienceLead, TargetRecord } from '@swift-wing/database';
+import { canConfirmAnswer, mostAnswers, offerAnswers } from '@swift-wing/shared';
+import type { AdPlatform, Confirmed } from '@swift-wing/shared';
 import { cancellationSignal, heartbeat } from '@temporalio/activity';
 import type { AudienceActivities, Reference } from './audience-activity-types.ts';
 import {
@@ -23,6 +26,7 @@ import {
   readPlanMark,
 } from './audience-tools.ts';
 import type { AudienceTools, OpenTarget } from './audience-tools.ts';
+import { countTickNeeds } from './count-tick-needs.ts';
 import { keepSentPeople } from './keep-people.ts';
 import { planMember } from './member-details.ts';
 
@@ -44,12 +48,6 @@ function chooseResendTime({ access }: AudienceTools, { adapter }: OpenTarget) {
     : new Date(access.now().getTime() - resendAfterDays * dayMs);
 }
 
-async function readConfirmedPeople(tools: AudienceTools, target: TargetRecord) {
-  return (await mayAddPeople(tools, target))
-    ? readConfirmed(tools.database, target)
-    : nobodyConfirmed;
-}
-
 async function chooseMembers(
   { database }: AudienceTools,
   { audience, platform, workspaceId }: TargetRecord,
@@ -63,16 +61,40 @@ async function chooseMembers(
     limit: pageSize,
     onPage: reportPage,
   });
-  return choosePeople(leads, {
-    platform,
+  const { decide } = createPeopleChooser(leads);
+  const conditions = {
     match: {
       name: audience.matchesName,
       email: audience.matchesEmail,
       phone: audience.matchesPhone,
     },
     companyCountries: companyCountries ?? [],
-    confirmed,
+  };
+  return {
+    ...decide({ ...conditions, platform })(confirmed),
+    answers: new Set(leads.flatMap(({ agreement }: AudienceLead) => agreement?.how ?? [])),
+    listGoing: (other: AdPlatform) => decide({ ...conditions, platform: other })('assumed').going,
+  };
+}
+
+async function findOfferedAnswers(
+  { database }: AudienceTools,
+  { audience, workspaceId }: TargetRecord,
+  { answers, listGoing, unconfirmed }: Awaited<ReturnType<typeof chooseMembers>>,
+): Promise<ReadonlySet<string>> {
+  if (unconfirmed.length === 0 || answers.size <= mostAnswers) {
+    return new Set([...answers].filter(canConfirmAnswer));
+  }
+  const [platforms, newest] = await Promise.all([
+    listAudiencePlatforms(database, audience.id),
+    listNewestTicks(database, { workspaceId, audienceId: audience.id }),
+  ]);
+  const going = platforms.flatMap((platform) => {
+    reportPage();
+    return listGoing(platform);
   });
+  const confirmed = newest.find(({ kind }) => kind === 'agreement')?.answers;
+  return new Set(offerAnswers(going, confirmed).map(({ how }) => how));
 }
 
 async function planPeople(
@@ -108,10 +130,13 @@ export function createPlanAudienceSync(
     const listReadAt = await readClock(database);
     const mark = await readPlanMark(tools, target);
     reportPage();
-    const { people, unconfirmed, leadCount, leftOut } = await chooseMembers(tools, target, {
-      confirmed: await readConfirmedPeople(tools, target),
+    const given = await readGivenTicksOf(database, target);
+    const chosen = await chooseMembers(tools, target, {
+      confirmed: (await mayAddPeople(tools, target)) ? given : nobodyConfirmed,
       sheetId: target.audience.sheetId,
     });
+    const { going, people, unconfirmed, leadCount, leftOut } = chosen;
+    const offered = await findOfferedAnswers(tools, target, chosen);
     await planPeople(tools, target, { ...reference, people });
     const kept = await keepSentPeople(tools, target, {
       ...reference,
@@ -123,6 +148,7 @@ export function createPlanAudienceSync(
       leadCount,
       listReadAt,
       leftOut: countAsSent(leftOut, kept),
+      tickNeeds: countTickNeeds({ going, unconfirmed, kept, offered }, target.platform, given),
     });
     return isSaved
       ? { status: 'planned', plan: { mark, madeAt: access.now().toISOString() } }

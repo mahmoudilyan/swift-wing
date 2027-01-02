@@ -1,5 +1,5 @@
 import { maximumFileSize } from '@swift-wing/shared';
-import type { ImportCheck, ImportColumn } from '@swift-wing/shared';
+import type { AgreementPart, ImportCheck, ImportColumn } from '@swift-wing/shared';
 import { useState } from 'react';
 import { useFetcher } from 'react-router';
 import { startChoices } from './choose-columns.ts';
@@ -95,7 +95,7 @@ export function ImportDialog({ action, list, onClose }: ImportDialogProps) {
   }
 
   const { check, choices, file, requestId } = checked;
-  function start(columns: readonly ImportColumn[]) {
+  function start(columns: readonly ImportColumn[], agreement: AgreementPart | undefined) {
     const body = new FormData();
     body.set('requestId', requestId);
     if (list === null) {
@@ -104,6 +104,9 @@ export function ImportDialog({ action, list, onClose }: ImportDialogProps) {
       body.set('listId', list.id);
     }
     body.set('columns', JSON.stringify(columns));
+    if (agreement !== undefined) {
+      body.set('agreement', JSON.stringify(agreement));
+    }
     body.set('file', file);
     void importer.submit(body, {
       action: `${action}?step=import`,

@@ -1,3 +1,4 @@
+import { allowForSharedMachine } from '@swift-wing/database-testing';
 import { eq, sql } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import { listWorkflows } from '../src/index.ts';
@@ -65,5 +66,5 @@ test('lists 100 workflows with 500,000 step results within half a second', async
     expect(shown.workflows[0]?.state).toMatchObject({ kind: 'failed', leadCount: 20 });
   }
 
-  expect(Math.min(...times)).toBeLessThan(500);
+  expect(Math.min(...times)).toBeLessThan(allowForSharedMachine(500));
 });

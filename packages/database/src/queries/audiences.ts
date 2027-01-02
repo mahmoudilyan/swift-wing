@@ -1,20 +1,23 @@
-import type { AdPlatform, AudienceInput, AudienceMatch } from '@swift-wing/shared';
-import { describePermission, googlePermissionLabel, permissionLabel } from '@swift-wing/shared';
+import { listUsedWays } from '@swift-wing/shared';
+import type { AdPlatform, AudienceInput } from '@swift-wing/shared';
 import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
-import {
-  audiencePermissions,
-  audiences,
-  audienceTargets,
-  connections,
-  sheets,
-} from '../schema/index.ts';
+import { audiences, audienceTargets, connections, sheets } from '../schema/index.ts';
 import { raiseRevision } from './audience-targets.ts';
+import {
+  findUnstoredTicks,
+  giveTicks,
+  listAudiencePlatforms,
+  readMatch,
+} from './audience-ticks.ts';
+import { hasAudience } from './audience-view.ts';
+import { findOtherAnswer, saveFirstAnswer } from './company-countries.ts';
+import type { FirstAnswerProblem } from './company-countries.ts';
 import { lockRequest } from './lock-list.ts';
 
 type AudienceReference = { workspaceId: string; audienceId: string };
 type Person = { userId: string; userName: string };
-type Problem = 'name_taken' | { notConnected: AdPlatform };
+type Problem = 'name_taken' | { notConnected: AdPlatform } | FirstAnswerProblem;
 
 export type NewAudience = AudienceInput & {
   workspaceId: string;
@@ -23,11 +26,12 @@ export type NewAudience = AudienceInput & {
   dailyMinute: number;
   nextCheckAt: Date;
   person: Person;
+  at: Date;
 };
 
 export type CreatedAudience =
   | { status: 'created'; audienceId: string; targetIds: string[] }
-  | { status: 'repeated'; audienceId: string }
+  | { status: 'repeated'; audienceId: string; targetIds: string[] }
   | { status: 'list_not_found' }
   | { status: 'refused'; problem: Problem };
 
@@ -108,43 +112,6 @@ async function addTargets(
   return { targetIds: added.map(({ id }) => id) };
 }
 
-function listWays({ name, email, phone }: AudienceMatch) {
-  return [...(name ? ['name'] : []), ...(email ? ['email'] : []), ...(phone ? ['phone'] : [])];
-}
-
-async function givePermission(
-  transaction: Transaction,
-  {
-    workspaceId,
-    audienceId,
-    name,
-    platforms,
-    match,
-    hasGooglePermission,
-    person,
-  }: AudienceReference & AudienceInput & { person: Person },
-) {
-  const record = {
-    workspaceId,
-    audienceId,
-    audienceName: name,
-    platforms,
-    matchedBy: listWays(match),
-    givenBy: person.userId,
-    givenByName: person.userName,
-  };
-  const wording = `${permissionLabel}. ${describePermission(platforms)}`;
-  const isForGoogle = hasGooglePermission && platforms.includes('google_ads');
-  await transaction
-    .insert(audiencePermissions)
-    .values([
-      { ...record, kind: 'ads_use', wording },
-      ...(isForGoogle
-        ? [{ ...record, kind: 'google_first_party' as const, wording: `${googlePermissionLabel}.` }]
-        : []),
-    ]);
-}
-
 async function findRequest(
   transaction: Transaction,
   { workspaceId, requestId }: { workspaceId: string; requestId: string },
@@ -179,6 +146,30 @@ class Refusal extends Error {
   }
 }
 
+class AudienceGone extends Error {}
+
+type AnswerRequest = Pick<AudienceInput, 'companyCountries' | 'platforms'> & {
+  workspaceId: string;
+  person: Person;
+  at: Date;
+};
+
+async function requireAnswer(
+  transaction: Transaction,
+  { workspaceId, platforms, companyCountries, person, at }: AnswerRequest,
+) {
+  await listAccounts(transaction, { workspaceId, platforms });
+  const problem = await saveFirstAnswer(transaction, {
+    workspaceId,
+    countries: companyCountries,
+    person,
+    at,
+  });
+  if (problem !== undefined) {
+    throw new Refusal(problem);
+  }
+}
+
 async function takeTargets(transaction: Transaction, request: TargetPlatforms) {
   const added = await addTargets(transaction, request);
   if ('notConnected' in added) {
@@ -198,6 +189,30 @@ async function answerRefusal<Result>(change: Promise<Result>) {
   }
 }
 
+async function giveMissedTicks(
+  transaction: Transaction,
+  request: AudienceReference & AudienceInput & { person: Person; sheetId: string },
+): Promise<string[]> {
+  const audience = await lockAudience(transaction, request);
+  if (audience?.sheetId !== request.sheetId) {
+    return [];
+  }
+  const platforms = await listAudiencePlatforms(transaction, audience.id);
+  const match = readMatch(audience);
+  const seenWays = listUsedWays(request.platforms, request.match);
+  const wasSeen =
+    platforms.every((platform) => request.platforms.includes(platform)) &&
+    listUsedWays(platforms, match).every((way) => seenWays.includes(way));
+  const stored = { ...request, name: audience.name, match, platforms };
+  const ticks = await findUnstoredTicks(transaction, stored);
+  const hasNew = ticks.answers.length > 0 || ticks.usNotice || ticks.google;
+  if (!wasSeen || !hasNew) {
+    return [];
+  }
+  await giveTicks(transaction, { ...stored, ticks });
+  return requestTargets(transaction, audience.id);
+}
+
 export function createAudience(
   database: Database,
   { requestId, sheetId, dailyMinute, nextCheckAt, ...request }: NewAudience,
@@ -207,7 +222,16 @@ export function createAudience(
     await lockRequest(transaction, requestId);
     const earlier = await findRequest(transaction, { workspaceId, requestId });
     if (earlier !== undefined) {
-      return { status: 'repeated', audienceId: earlier };
+      const problem = await findOtherAnswer(transaction, {
+        workspaceId,
+        countries: request.companyCountries,
+      });
+      if (problem !== undefined) {
+        return { status: 'refused', problem };
+      }
+      const reference = { workspaceId, audienceId: earlier };
+      const targetIds = await giveMissedTicks(transaction, { ...request, ...reference, sheetId });
+      return { status: 'repeated', audienceId: earlier, targetIds };
     }
     if (!(await isLiveList(transaction, { workspaceId, sheetId }))) {
       return { status: 'list_not_found' };
@@ -216,6 +240,7 @@ export function createAudience(
     if (await isNameTaken(transaction, { workspaceId, name })) {
       return { status: 'refused', problem: 'name_taken' };
     }
+    await requireAnswer(transaction, request);
     const [audience] = await transaction
       .insert(audiences)
       .values({
@@ -237,7 +262,7 @@ export function createAudience(
     }
     const reference = { workspaceId, audienceId: audience.id };
     const targetIds = await takeTargets(transaction, { ...reference, platforms });
-    await givePermission(transaction, { ...request, ...reference });
+    await giveTicks(transaction, { ...request, ...reference });
     return { status: 'created', audienceId: audience.id, targetIds };
   });
   return answerRefusal(created);
@@ -328,19 +353,22 @@ async function changeTargets(
   };
 }
 
-export function changeAudience(
+export async function changeAudience(
   database: Database,
-  { at, ...request }: AudienceReference & AudienceInput & { person: Person; at: Date },
+  request: AudienceReference & AudienceInput & { person: Person; at: Date },
 ): Promise<ChangedAudience> {
-  const { workspaceId, audienceId, name, platforms, match } = request;
+  const { workspaceId, audienceId, name, platforms, match, at } = request;
   const changed = database.transaction(async (transaction): Promise<ChangedAudience> => {
     await lockNames(transaction, workspaceId);
-    await listAccounts(transaction, { workspaceId, platforms });
-    if ((await lockAudience(transaction, request)) === undefined) {
+    if (!(await hasAudience(transaction, request))) {
       return { status: 'not_found' };
     }
     if (await isNameTaken(transaction, { workspaceId, name, exceptId: audienceId })) {
       return { status: 'refused', problem: 'name_taken' };
+    }
+    await requireAnswer(transaction, request);
+    if ((await lockAudience(transaction, request)) === undefined) {
+      throw new AudienceGone();
     }
     await transaction
       .update(audiences)
@@ -352,10 +380,17 @@ export function changeAudience(
       })
       .where(eq(audiences.id, audienceId));
     const targets = await changeTargets(transaction, { workspaceId, audienceId, platforms, at });
-    await givePermission(transaction, request);
+    await giveTicks(transaction, request);
     return { status: 'changed', ...targets };
   });
-  return answerRefusal(changed);
+  try {
+    return await answerRefusal(changed);
+  } catch (error) {
+    if (error instanceof AudienceGone) {
+      return { status: 'not_found' };
+    }
+    throw error;
+  }
 }
 
 export async function pauseAudience(

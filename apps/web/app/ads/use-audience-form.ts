@@ -1,60 +1,96 @@
 import { adPlatforms } from '@swift-wing/shared';
+import type { Estimate, TickKind, TickNeeds } from '@swift-wing/shared';
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
+import { useTypedCountry } from '../company/use-typed-country.ts';
 import { checkValues, findNobody, isAudienceField, readValues } from './audience-draft.ts';
-import type { AudienceDraft, AudienceErrors, DraftContext } from './audience-draft.ts';
+import type {
+  AudienceDraft,
+  AudienceErrors,
+  AudienceValues,
+  DraftContext,
+} from './audience-draft.ts';
+import { keepSeenTicks, listShownTicks, readTicks, seeTick } from './audience-ticks.ts';
+import type { ShownTick } from './audience-ticks.ts';
+import { describeOpenTicks, notCounted } from './describe-ticks.ts';
 import { useEstimate } from './use-estimate.ts';
 
 export type FormAnswer = { error: string; field?: string | undefined } | undefined;
 
 type AudienceFormOptions = {
   answer: FormAnswer;
+  audienceId?: string;
   context: Omit<DraftContext, 'withPhone'>;
   start: AudienceDraft;
 };
 
-function readRefusal(answer: FormAnswer): { errors: AudienceErrors; problem?: string } {
+function readRefusal(
+  answer: FormAnswer,
+  isAsked: boolean,
+): { errors: AudienceErrors; problem?: string } {
   if (answer === undefined) {
     return { errors: {} };
   }
   const { error, field } = answer;
-  return isAudienceField(field) ? { errors: { [field]: error } } : { errors: {}, problem: error };
+  return isAudienceField(field) && (field !== 'companyCountries' || isAsked)
+    ? { errors: { [field]: error } }
+    : { errors: {}, problem: error };
 }
 
-export function useAudienceForm({ answer, context, start }: AudienceFormOptions) {
+function readNeeds({ companyCountries }: AudienceValues, estimate: Estimate | undefined) {
+  return companyCountries?.length === 0 ? undefined : estimate?.needs;
+}
+
+function hasLostList({ listId }: AudienceValues, { kept }: Pick<DraftContext, 'kept'>) {
+  return kept !== null && listId === null;
+}
+
+type Counting = { isCounted: boolean; needs: TickNeeds | undefined; ticks: readonly ShownTick[] };
+
+function describeUnsent(
+  { companyCountries, listId }: AudienceValues,
+  { isCounted, needs, ticks }: Counting,
+) {
+  const canCount = companyCountries?.length !== 0 && listId !== null;
+  return isCounted || !canCount ? describeOpenTicks(ticks, needs?.waitingFor ?? []) : notCounted;
+}
+
+export function useAudienceForm({ answer, audienceId, context, start }: AudienceFormOptions) {
   const [draft, setDraft] = useState(start);
   const [withPhone, setWithPhone] = useState(0);
   const [pressCount, setPressCount] = useState(0);
   const [sent, setSent] = useState<string | null>(null);
+  const typedCountry = useTypedCountry();
 
   const values = readValues(draft, { ...context, withPhone });
-  const counting = useEstimate(values);
+  const isListGone = hasLostList(values, context);
+  const counting = useEstimate(isListGone ? values : { ...values, audienceId });
   const { estimate } = counting;
   if (estimate !== undefined && estimate.withPhone !== withPhone) {
     setWithPhone(estimate.withPhone);
   }
 
-  const body = JSON.stringify(values);
-  const refusal = readRefusal(sent === body ? answer : undefined);
-  const ownErrors = pressCount === 0 ? {} : checkValues(values, context.names);
+  const needs = readNeeds(values, estimate);
+  const ticks = listShownTicks(needs, values, draft.ticks);
+  const isCounted = needs !== undefined && !counting.isCounting;
+  const body = JSON.stringify({ ...values, ticks: readTicks(needs, values, draft.ticks) });
+  const shown = JSON.stringify({ ...values, companyCountries: draft.companyCountries });
+  const isAsked = values.companyCountries !== undefined;
+  const refusal = readRefusal(sent === shown ? answer : undefined, isAsked);
+  const ownErrors = pressCount === 0 ? {} : checkValues(values, context);
   const errors: AudienceErrors = { ...refusal.errors, ...ownErrors };
   const refusedField = Object.keys(refusal.errors)[0];
 
-  const consent = {
-    listId: values.listId,
-    match: values.match,
-    platforms: values.platforms,
-  };
   const change = (changes: Partial<AudienceDraft>) => {
     setDraft((current) => {
       const next = { ...current, ...changes };
-      const { hasGooglePermission, hasPermission } = readValues(next, { ...context, withPhone });
-      return {
-        ...next,
-        permission: hasPermission ? next.permission : null,
-        googlePermission: hasGooglePermission ? next.googlePermission : null,
-      };
+      const choices = readValues(next, { ...context, withPhone });
+      return { ...next, ticks: keepSeenTicks(next.ticks, choices) };
     });
+  };
+  const changeTick = (kind: TickKind, isTicked: boolean) => {
+    const seen = needs === undefined || !isTicked ? undefined : seeTick(values, needs);
+    change({ ticks: { ...draft.ticks, [kind]: seen } });
   };
 
   return {
@@ -64,25 +100,33 @@ export function useAudienceForm({ answer, context, start }: AudienceFormOptions)
     }),
     body,
     change,
-    consent,
+    changeTick,
+    chosenCountries: draft.companyCountries,
     context,
     counting,
     errors,
     focusKey:
       pressCount === 0 && refusedField === undefined ? null : `${pressCount} ${refusedField ?? ''}`,
     hasNobody: findNobody(estimate),
+    isListGone,
     matchChoices: draft.match,
+    needs,
+    ticks,
+    unsentNote: describeUnsent(values, { isCounted, needs, ticks }),
     platformChoices: draft.platforms,
     isChanged: JSON.stringify(draft) !== JSON.stringify(start),
     problem: refusal.problem,
+    typedCountry,
     values,
     submit: (event: SubmitEvent<HTMLFormElement>) => {
-      if (Object.keys(checkValues(values, context.names)).length > 0) {
+      const isCountryLeft = isAsked && typedCountry.isLeft;
+      if (isCountryLeft || Object.keys(checkValues(values, context)).length > 0) {
         event.preventDefault();
+        typedCountry.refuse();
         setPressCount((count) => count + 1);
         return;
       }
-      setSent(body);
+      setSent(shown);
     },
   };
 }

@@ -1,9 +1,12 @@
 import type { Lead, ListColumn } from '@swift-wing/shared';
+import { useEffect } from 'react';
 import { useNavigate, useRevalidator } from 'react-router';
 import { ConfirmDialog } from '../../components/confirm-dialog.tsx';
 import { formatCount, formatNumber } from '../../format-count.ts';
 import { describeBlockedLeads } from '../describe-blocked-leads.ts';
+import { describeDeletedDates, forgetLeads } from '../describe-agreement.ts';
 import { nameLead } from '../describe-cell.ts';
+import { keepFocus } from '../keep-focus.ts';
 import { useList } from '../list-context.tsx';
 import type { ListDialog } from '../list-context.tsx';
 import { noSelection, setSelected, writeSelection } from '../selection.ts';
@@ -44,13 +47,24 @@ function RenameColumn({ column, onClose }: DialogProps<{ column: ListColumn }>) 
   );
 }
 
+function describeLostAgreement({ field }: ListColumn, columns: readonly ListColumn[]) {
+  if (field === 'agreed_to_ads_on') {
+    return ' The dates go from this list only. To stop ads for somebody everywhere, put them on do not contact.';
+  }
+  const hasDates = columns.some((column) => column.field === 'agreed_to_ads_on');
+  return field === 'ads_agreement' && hasDates
+    ? ' Without it, the dates in this list do not count.'
+    : '';
+}
+
 const finalStatuses: readonly string[] = ['finished', 'ended', 'ending'];
 
 function DeleteColumn({ column, onClose }: DialogProps<{ column: ListColumn }>) {
-  const { changeView, listId, state, store } = useList();
+  const { changeView, listId, say, state, store } = useList();
   const isFilled = state.head.runBar?.runs.some(
     ({ columnId, status }) => columnId === column.id && !finalStatuses.includes(status),
   );
+  useEffect(() => keepFocus, []);
   return (
     <ConfirmDialog
       title={`Delete ${column.name}?`}
@@ -59,18 +73,20 @@ function DeleteColumn({ column, onClose }: DialogProps<{ column: ListColumn }>) 
       isDanger
       onClose={onClose}
       onConfirm={async () => {
-        const { error } = await sendListCommand(listId, {
+        const { error, value } = await sendListCommand(listId, {
           intent: 'delete-column',
           columnId: column.id,
         });
         await store.refresh();
-        if (error === undefined) {
-          changeView((view) => dropColumn(view, column.key));
+        if (value === undefined) {
+          return error;
         }
-        return error ?? null;
+        changeView((view) => dropColumn(view, column.key));
+        say((message) => describeDeletedDates(value.deletedDateCount) ?? message);
+        return null;
       }}
     >
-      {`Its values go too. Credits already used are not given back.${isFilled === true ? ' Its run ends.' : ''}`}
+      {`Its values go too. Credits already used are not given back.${isFilled === true ? ' Its run ends.' : ''}${describeLostAgreement(column, state.head.columns)}`}
     </ConfirmDialog>
   );
 }
@@ -119,7 +135,10 @@ function DeleteLeads({ leads, onClose }: LeadsProps) {
         select(() => noSelection);
         await navigate(addressOf(''), { replace: true });
         await revalidate();
-        say({ tone: 'plain', title: `${formatCount(value.deletedCount, 'lead')} deleted` });
+        say((message) => ({
+          ...{ tone: 'plain', title: `${formatCount(value.deletedCount, 'lead')} deleted` },
+          ...(chosen.kind === 'rows' ? forgetLeads(message?.agreement, [...chosen.rowIds]) : {}),
+        }));
         return null;
       }}
     >
@@ -135,6 +154,7 @@ export const mostNotContacted = 1000;
 function DoNotContact({ leads, onClose }: LeadsProps) {
   const { listId, moments, say, state } = useList();
   const { chosen, count, words } = useChosenLeads(leads);
+  useEffect(() => keepFocus, []);
   return (
     <ConfirmDialog
       title={`Don't contact ${words}?`}
@@ -151,7 +171,11 @@ function DoNotContact({ leads, onClose }: LeadsProps) {
           return error;
         }
         const { leadCount } = value;
-        say(describeBlockedLeads({ count, leadCount, listName: state.head.name, moments, words }));
+        const blocked = { count, leadCount, listName: state.head.name, moments, words };
+        say((message) => ({
+          ...describeBlockedLeads(blocked),
+          ...forgetLeads(message?.agreement, leadCount === 0 ? [] : leadIds),
+        }));
         return null;
       }}
     >

@@ -9,13 +9,38 @@ import {
   startChoices,
 } from './choose-columns.ts';
 
+const withoutAgreement = {
+  holdsAnswers: false,
+  holdsDates: false,
+  noCount: 0,
+  refusalCount: 0,
+  unclearDate: null,
+};
 const check: ImportCheck = {
   rowCount: 2,
   columns: [
-    { index: 0, header: 'full_name', example: 'Ada', target: { kind: 'field', field: 'name' } },
-    { index: 1, header: 'surname', example: '', target: { kind: 'name_part', part: 'last' } },
-    { index: 2, header: 'partner', example: '', target: { kind: 'new', name: 'Partner' } },
-    { index: 3, header: '', example: '', target: null },
+    {
+      index: 0,
+      header: 'full_name',
+      example: 'Ada',
+      target: { kind: 'field', field: 'name' },
+      ...withoutAgreement,
+    },
+    {
+      index: 1,
+      header: 'surname',
+      example: '',
+      target: { kind: 'name_part', part: 'last' },
+      ...withoutAgreement,
+    },
+    {
+      index: 2,
+      header: 'partner',
+      example: '',
+      target: { kind: 'new', name: 'Partner' },
+      ...withoutAgreement,
+    },
+    { index: 3, header: '', example: '', target: null, ...withoutAgreement },
   ],
 };
 const notes: ExistingColumn = {
@@ -33,6 +58,11 @@ test('starts with the guesses and a readable list name', () => {
   expect(startChoices('partner-referrals_2026.final.csv', check)).toEqual({
     name: 'Partner referrals 2026.final',
     keys: ['field-name', 'last', 'new', 'leave-out'],
+    purpose: null,
+    order: null,
+    how: '',
+    ignored: [],
+    withoutDate: false,
   });
   expect(startChoices(`${'a'.repeat(300)}.csv`, check).name).toHaveLength(200);
 });
@@ -98,7 +128,7 @@ test('a new column keeps the name of the check, so it conflicts with the column 
   const existingColumns = [agreement];
   const targets = guessColumns({ headers, rows: [], existingColumns });
   const columns = headers.map((header, index) => ({
-    ...{ header, index, example: '' },
+    ...{ header, index, example: '', ...withoutAgreement },
     target: targets[index] ?? null,
   }));
   const { keys } = startChoices('leads.csv', { rowCount: 1, columns });

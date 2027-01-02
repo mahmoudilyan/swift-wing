@@ -1,10 +1,21 @@
 export * from './ad-country-rules.ts';
+export * from './ad-ticks.ts';
 export * from './agreement-answer.ts';
+export * from './agreement-columns.ts';
 export * from './agreement-date.ts';
+export * from './agreement-refusals.ts';
+export * from './agreement-withdrawals.ts';
 export * from './audience-contract.ts';
 export * from './audience-words.ts';
 export { findCompanyDomain, findCompanyOfEmail } from './company-of-email.ts';
-export { companyCountriesSchema } from './company-countries.ts';
+export {
+  chosenCountriesSchema,
+  companyAnswerSchema,
+  companyCountriesSchema,
+  countriesMissing,
+  listCountryNames,
+} from './company-countries.ts';
+export type { CompanyAnswer } from './company-countries.ts';
 export * from './company-search.ts';
 export * from './connection-contract.ts';
 export * from './connection-words.ts';
@@ -63,6 +74,7 @@ export * from './lead-values.ts';
 export * from './lead-view.ts';
 export * from './list-contract.ts';
 export * from './list-rules.ts';
+export { canBeConfirmed, offerAnswers } from './offer-answers.ts';
 export { chooseAdvice, listRemovals } from './rule-advice.ts';
 export type { RuleRemoval } from './rule-advice.ts';
 export * from './run-contract.ts';

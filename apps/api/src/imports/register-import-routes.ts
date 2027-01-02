@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { HttpError } from '../http-error.ts';
 import { describeRefusal, readListId, requireList } from '../lists/refusals.ts';
 import type { ListRouteOptions } from '../lists/register-list-routes.ts';
+import { chooseAgreement, describeColumns, listCompleteRows } from './choose-agreement.ts';
 import { prepareRows } from './prepare-rows.ts';
 import { readFile, readForm, readLeadImportForm, readPreviewForm } from './read-import-form.ts';
 
@@ -94,22 +95,33 @@ export function registerImportRoutes(
     const { listId } = checkSchema.parse(request.query);
     const { file } = readPreviewForm(await readForm(request));
     const existingColumns = await checkDestination(await requireWorkspace(request), listId);
-    const { columns, rows } = await readFile(file);
-    const complete = rows.flatMap(({ values, reason }) => (reason === null ? [values] : []));
-    const targets = guessColumns({ headers: columns, rows: complete, existingColumns });
+    const content = await readFile(file);
+    const { columns, rows } = content;
+    const targets = guessColumns({
+      headers: columns,
+      rows: listCompleteRows(content),
+      existingColumns,
+    });
+    const described = await describeColumns(
+      content,
+      columns.map((_, index) => ({ index })),
+    );
     return {
       rowCount: rows.length,
-      columns: columns.map((header, index) => ({
-        index,
-        header,
-        example: (rows[0]?.values[index] ?? '').slice(0, longestExample),
-        target: targets[index] ?? null,
+      columns: described.map((column) => ({
+        ...{ index: column.index, header: column.header, unclearDate: column.unclearDate },
+        ...{ holdsAnswers: column.holdsAnswers, holdsDates: column.holdsDates },
+        ...{ noCount: column.noCount, refusalCount: column.refusalCount },
+        example: (rows[0]?.values[column.index] ?? '').slice(0, longestExample),
+        target: targets[column.index] ?? null,
       })),
     };
   });
 
   server.post('/imports', async (request, reply) => {
-    const { file, requestId, destination, columns } = readLeadImportForm(await readForm(request));
+    const { agreement, file, requestId, destination, columns } = readLeadImportForm(
+      await readForm(request),
+    );
     const workspaceId = await requireWorkspace(request);
     const content = await readFile(file);
     if (columns.some(({ index }) => index >= content.columns.length)) {
@@ -119,7 +131,16 @@ export function registerImportRoutes(
       'listId' in destination
         ? await findExistingColumns(workspaceId, destination.listId)
         : undefined;
-    const chosen = useFields(columns, existing?.columns ?? []);
+    const existingColumns = existing?.columns ?? [];
+    const answers = await chooseAgreement(content, {
+      agreement,
+      columns,
+      existingColumns,
+    });
+    const chosen = useFields(
+      columns.filter(({ index }) => !answers.leftOut.includes(index)),
+      existingColumns,
+    );
     if (findMappingProblems({ columns: chosen }).length > 0) {
       throw new HttpError(400, 'The request is not valid.');
     }
@@ -128,8 +149,8 @@ export function registerImportRoutes(
       requestId,
       destination,
       fileName: file.name,
-      fileColumns: content.columns,
-      ...prepareRows(content, chosen),
+      fileColumns: content.columns.filter((_, index) => !answers.leftOut.includes(index)),
+      ...prepareRows(content, chosen, answers),
     });
     if (result.status !== 'imported') {
       throw describeRefusal(result);

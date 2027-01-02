@@ -13,7 +13,9 @@ import { afterAll } from 'vitest';
 import type { z } from 'zod';
 import { answerError } from '../src/answer-error.ts';
 import { registerCompanySearchRoutes } from '../src/companies/register-company-search-routes.ts';
+import { registerColumnRoutes } from '../src/columns/register-column-routes.ts';
 import { registerImportRoutes } from '../src/imports/register-import-routes.ts';
+import { registerLeadRoutes } from '../src/leads/register-lead-routes.ts';
 import { registerListRoutes } from '../src/lists/register-list-routes.ts';
 import type { ListRouteOptions } from '../src/lists/register-list-routes.ts';
 import { registerToolRoutes } from '../src/lists/register-tool-routes.ts';
@@ -48,6 +50,9 @@ export async function openListApi({ longestWaitMs = 1000 } = {}) {
   registerSearchRoutes(server, options);
   registerToolRoutes(server, options);
   registerCompanySearchRoutes(server, options);
+  const areaOptions = { ...options, isEnrichmentAvailable: () => Promise.resolve(false) };
+  registerLeadRoutes(server, areaOptions);
+  registerColumnRoutes(server, areaOptions);
   const address = await server.listen({ host: '127.0.0.1', port: 0 });
   afterAll(async () => {
     await server.close();
@@ -98,6 +103,7 @@ export type TestWorkspace = Awaited<
 
 type ImportFields = {
   columns?: readonly object[];
+  agreement?: object;
   requestId?: string;
   name?: string;
   listId?: string;
@@ -105,7 +111,7 @@ type ImportFields = {
 
 export function createImportForm(
   content: string,
-  { columns, ...fields }: ImportFields = {},
+  { agreement, columns, ...fields }: ImportFields = {},
   fileName = 'partner-referrals.csv',
 ): FormData {
   const form = new FormData();
@@ -114,6 +120,9 @@ export function createImportForm(
   }
   if (columns !== undefined) {
     form.set('columns', JSON.stringify(columns));
+  }
+  if (agreement !== undefined) {
+    form.set('agreement', JSON.stringify(agreement));
   }
   form.set('file', new File([content], fileName, { type: 'text/csv' }));
   return form;
