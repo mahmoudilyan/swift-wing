@@ -17,6 +17,7 @@ import {
   startPlan,
 } from '../src/index.ts';
 import type { PlannedMember } from '../src/index.ts';
+import { resendMembers } from '../src/queries/audience-members.ts';
 import { audienceMembers, audienceSyncs, audienceTargets } from '../src/schema/index.ts';
 import { createLinkedAudience } from './audience-fixture.ts';
 import { openTestDatabase } from './open-test-database.ts';
@@ -68,10 +69,13 @@ async function openSync() {
   async function keep(keys: readonly string[]) {
     const planId = await startAgain();
     const sent = await listSentMembers(database, { targetId, planId, after: null, limit: 100 });
-    const memberIds = sent
+    const kept = sent
       .filter(({ identifiers }) => keys.some((key) => identifiers.includes(key)))
-      .map(({ id }) => id);
-    await keepMembers(database, { targetId, syncId, planId, memberIds });
+      .map(({ id, sentDetails }) => {
+        const [, , memberKey = '', consentHash = null] = sentDetails?.split('.') ?? [];
+        return { id, detailsHash: `hash of ${memberKey}`, consentHash };
+      });
+    await keepMembers(database, { targetId, syncId, planId, members: kept });
     await save(planId, keys.length);
     return sent.length;
   }
@@ -291,7 +295,47 @@ test('does not send a kept person again when somebody with the same phone leaves
   expect(await sync.add()).toBe(0);
 
   await sync.plan([withPhone('b')]);
-  expect(await sync.read()).toEqual([['b', 'pending_replace']]);
+  expect(await sync.read()).toEqual([['b', 'pending_add']]);
+});
+
+test('takes what was really sent to a kept person for the truth, not what was planned', async () => {
+  const sync = await openSync();
+  const dated = (day: string | null) => {
+    const details = `v1.key.a${day === null ? '' : `.${day}`}`;
+    return [member('a', { details, consentHash: day })];
+  };
+  await sync.plan(dated('3 April'));
+  await sync.add();
+  await sync.plan(dated('4 May'));
+  expect(await sync.read()).toEqual([['a', 'pending_add']]);
+  await sync.keep(['a']);
+  expect(await sync.read()).toEqual([['a', 'sent']]);
+
+  for (const day of ['5 June', '3 April']) {
+    await sync.plan(dated(day));
+    expect(await sync.read()).toEqual([['a', 'pending_add']]);
+    await sync.keep(['a']);
+  }
+  await sync.plan(dated(null));
+  expect(await sync.read()).toEqual([['a', 'pending_replace']]);
+  await sync.keep(['a']);
+  await sync.plan([member('a', { detailsHash: 'other' })]);
+  expect(await sync.read()).toEqual([['a', 'pending_replace']]);
+});
+
+test('a kept person who was to be sent again is sent again later, and is never removed', async () => {
+  const sync = await openSync();
+  await sync.plan([member('a')]);
+  await sync.add();
+  await database.transaction((transaction) => resendMembers(transaction, sync.targetId));
+  await sync.keep(['a']);
+  await sync.keep(['a']);
+
+  await sync.plan([member('a')]);
+  expect(await sync.read()).toEqual([['a', 'pending_add']]);
+  await sync.add();
+  await sync.plan([member('a')]);
+  expect(await sync.read()).toEqual([['a', 'sent']]);
 });
 
 test('a plan that starts again forgets whom it had planned, and only the newest one writes', async () => {
@@ -306,10 +350,11 @@ test('a plan that starts again forgets whom it had planned, and only the newest 
 
   const second = await sync.startAgain();
   expect(await planPage(second, [member('b')])).toBe(true);
-  const [sent] = await listSentMembers(database, {
+  const sent = await listSentMembers(database, {
     ...{ targetId, planId: second, after: null, limit: 1 },
   });
-  const keepBy = { targetId, syncId, planId: first, memberIds: [sent?.id ?? ''] };
+  const members = sent.map(({ id }) => ({ id, detailsHash: 'hash of a', consentHash: null }));
+  const keepBy = { targetId, syncId, planId: first, members };
   expect(await planPage(first, [member('late')])).toBe(false);
   expect(await keepMembers(database, keepBy)).toBe(false);
   expect(await sync.save(first, 1)).toBe(false);

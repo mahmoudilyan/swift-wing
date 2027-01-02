@@ -290,6 +290,43 @@ test.each([
   expect(fake.requests.filter(({ path }) => path.includes(':remove'))).toEqual([]);
 });
 
+test.each(['in the same sync', 'after another sync'])(
+  'a changed date takes nobody out of Google when the tick is lost in a sync and comes back (%s)',
+  async (when) => {
+    const audience = await createSynced({
+      platform: 'google_ads',
+      leads: [{ ...mail('dated'), ...agreed }, mail('ada')],
+    });
+    await sync(audience.targetId);
+    await audience.leads.setField(0, 'agreed_to_ads_on', '2026-05-04');
+    await syncAgain(
+      audience,
+      afterPlanning(() =>
+        query(
+          `delete from audience_permissions where audience_id = $1 and kind = 'google_first_party'`,
+          [audience.audienceId],
+        ),
+      ),
+    );
+    expect(countSends()).toBe(0);
+    if (when === 'after another sync') {
+      await syncAgain(audience);
+    }
+    await audience.tick({ kind: 'google_first_party' });
+
+    await syncAgain(
+      audience,
+      afterBatch('sent', () =>
+        query('update audiences set paused_at = now() where id = $1', [audience.audienceId]),
+      ),
+    );
+
+    expect(audience.readPeople()).toEqual([hashEmails([at('dated'), at('ada')])]);
+    expect(fake.requests.filter(({ path }) => path.includes(':remove'))).toEqual([]);
+    expect(wasSent('CONSENT_GRANTED')).toBe(true);
+  },
+);
+
 test('a deleted date replaces the agreement that Google was told about', async () => {
   const audience = await createSynced({
     platform: 'google_ads',

@@ -5,6 +5,7 @@ import type { BatchMember } from '@swift-wing/database';
 import type { Reference } from './audience-activity-types.ts';
 import type { AudienceTools, OpenTarget } from './audience-tools.ts';
 import { readSent } from './member-details.ts';
+import type { SentMember } from './member-details.ts';
 
 const membersAtOnce = 2000;
 
@@ -22,7 +23,7 @@ function createFinder(people: readonly UnconfirmedPerson[]) {
       }
     }
   }
-  return (sent: ReturnType<typeof readSent>) =>
+  return (sent: Pick<SentMember, 'hasAgreed' | 'identifiers'>) =>
     byIdentifier
       .get(sent.identifiers[0] ?? '')
       ?.find(
@@ -57,15 +58,16 @@ export async function keepSentPeople(
       after,
       limit: membersAtOnce,
     });
-    const memberIds = members.flatMap((member) => {
-      const person = findPerson(readSent(access, target, member));
+    const staying = members.flatMap((member) => {
+      const { consentHash, detailsHash, id, ...sent } = readSent(access, target, member);
+      const person = findPerson(sent);
       if (person === undefined) {
         return [];
       }
       kept.add(person);
-      return [member.id];
+      return [{ id, detailsHash, consentHash }];
     });
-    const isSaved = await keepMembers(database, { ...plan, memberIds });
+    const isSaved = await keepMembers(database, { ...plan, members: staying });
     onPage();
     after = members.at(-1)?.id ?? null;
     if (!isSaved || members.length < membersAtOnce) {

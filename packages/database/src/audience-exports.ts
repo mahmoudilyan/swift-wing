@@ -24,7 +24,7 @@ export {
   startAddingMembers,
   startPlan,
 } from './queries/audience-members.ts';
-export type { BatchMember, PlannedMember } from './queries/audience-members.ts';
+export type { BatchMember, KeptMember, PlannedMember } from './queries/audience-members.ts';
 export {
   mayAdd,
   mayRemove,

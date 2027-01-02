@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { normalizeEmail, readIdentifiers, readMemberKey } from '@swift-wing/connections';
 import type { AdPlatform, ConnectionAccess, MatchDetails } from '@swift-wing/connections';
-import type { BatchMember, PlannedMember, TargetRecord } from '@swift-wing/database';
+import type { BatchMember, KeptMember, PlannedMember, TargetRecord } from '@swift-wing/database';
 import { z } from 'zod';
 
 type Owner = Pick<TargetRecord, 'id' | 'workspaceId'>;
@@ -39,6 +39,20 @@ function requireVault({ vault }: ConnectionAccess) {
   return vault;
 }
 
+function hash(text: string) {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+function describeMember(details: MatchDetails) {
+  const { agreedOn, ...person } = detailsSchema.parse(details);
+  const stored = JSON.stringify({ ...person, agreedOn });
+  return {
+    stored,
+    detailsHash: hash(JSON.stringify(person)),
+    consentHash: agreedOn === undefined ? null : hash(stored),
+  };
+}
+
 export function planMember(
   access: ConnectionAccess,
   owner: Owner,
@@ -48,16 +62,13 @@ export function planMember(
   if (memberKey === undefined) {
     return [];
   }
-  const hash = (text: string) => createHash('sha256').update(text).digest('hex');
-  const { agreedOn, ...person } = detailsSchema.parse(details);
-  const stored = JSON.stringify({ ...person, agreedOn });
+  const { stored, ...hashes } = describeMember(details);
   return [
     {
       memberKey,
       identifiers: readIdentifiers(details),
       details: requireVault(access).seal(stored, placeOf(owner)),
-      detailsHash: hash(JSON.stringify(person)),
-      consentHash: agreedOn === undefined ? null : hash(stored),
+      ...hashes,
     },
   ];
 }
@@ -90,15 +101,18 @@ export function openDetails(
   );
 }
 
-export function readSent(
-  access: ConnectionAccess,
-  owner: Owner,
-  member: BatchMember,
-): { identifiers: readonly string[]; hasAgreed: boolean } {
+export type SentMember = KeptMember & { identifiers: readonly string[]; hasAgreed: boolean };
+
+export function readSent(access: ConnectionAccess, owner: Owner, member: BatchMember): SentMember {
   const details = unseal(access, owner, member);
+  const { consentHash, detailsHash } =
+    details === undefined ? { consentHash: null, detailsHash: null } : describeMember(details);
   return {
+    id: member.id,
     identifiers: details === undefined ? member.identifiers : readIdentifiers(details),
-    hasAgreed: details?.agreedOn !== undefined,
+    hasAgreed: consentHash !== null,
+    detailsHash,
+    consentHash,
   };
 }
 

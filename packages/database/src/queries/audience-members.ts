@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { audienceMembers, audienceSyncs, audienceTargets } from '../schema/index.ts';
 import { isOneOf } from './id-lists.ts';
@@ -13,6 +14,8 @@ export type PlannedMember = {
   detailsHash: string;
   consentHash: string | null;
 };
+
+export type KeptMember = { id: string; detailsHash: string | null; consentHash: string | null };
 
 export type BatchMember = {
   id: string;
@@ -57,12 +60,17 @@ function whilePlanning(
   });
 }
 
-const consentMark = ':';
+const consentMark = sql.raw("':'");
 const plannedHash = sql`concat_ws(${consentMark}, planned."detailsHash", planned."consentHash")`;
-const isOnlyConsentNew = sql`(
+const canBeAddedOver = sql`(
   split_part(${detailsHash}, ${consentMark}, 1) = split_part(excluded.details_hash, ${consentMark}, 1)
-  and split_part(excluded.details_hash, ${consentMark}, 2) <> ''
+  and (split_part(excluded.details_hash, ${consentMark}, 2) <> ''
+    or split_part(${detailsHash}, ${consentMark}, 2) = '')
 )`;
+
+function markForSending(personHash: SQL, consentHash: SQL) {
+  return sql`concat(${personHash}, ${consentMark}, ${consentHash}, ${consentMark}, 'again')`;
+}
 
 function chooseState(resendBefore: Date | null) {
   const isSame = sql`${detailsHash} is not distinct from excluded.details_hash`;
@@ -72,7 +80,7 @@ function chooseState(resendBefore: Date | null) {
     when ${state} = 'sent' and ${isSame} then 'pending_add'
     when ${state} = 'refused' and ${isSame} then 'refused'
     when ${state} = 'pending_replace' then 'pending_replace'
-    when ${isSame} or ${isOnlyConsentNew} or ${sentDetails} is null then 'pending_add'
+    when ${isSame} or ${canBeAddedOver} or ${sentDetails} is null then 'pending_add'
     else 'pending_replace'
   end)::audience_member_state`;
 }
@@ -155,21 +163,25 @@ export function listSentMembers(
 
 export function keepMembers(
   database: Pick<Database, 'transaction'>,
-  { memberIds, ...plan }: PlanReference & { memberIds: readonly string[] },
+  { members, ...plan }: PlanReference & { members: readonly KeptMember[] },
 ): Promise<boolean> {
+  const kept = sql`jsonb_to_recordset(${JSON.stringify(members)}::jsonb)
+    as kept("id" uuid, "detailsHash" text, "consentHash" text)`;
+  const sentHash = markForSending(sql`kept."detailsHash"`, sql`kept."consentHash"`);
   return whilePlanning(database, plan, (transaction) =>
     transaction
       .update(audienceMembers)
       .set({
         state: sql`(case when ${state} = 'refused' then 'refused' else 'sent' end)::audience_member_state`,
         details: null,
-        detailsHash: sql`case when ${state} in ('sent', 'refused') then ${detailsHash} end`,
+        detailsHash: sql`case when ${state} in ('sent', 'refused') then ${detailsHash} else ${sentHash} end`,
         seenIn: plan.planId,
       })
+      .from(kept)
       .where(
         and(
           eq(audienceMembers.targetId, plan.targetId),
-          isOneOf(audienceMembers.id, memberIds),
+          eq(audienceMembers.id, sql`kept."id"`),
           wasSent,
         ),
       ),
@@ -384,6 +396,11 @@ function saveBatch(
   });
 }
 
+const sentAgain = markForSending(
+  sql`split_part(${detailsHash}, ${consentMark}, 1)`,
+  sql`split_part(${detailsHash}, ${consentMark}, 2)`,
+);
+
 function areInBatch({ targetId, memberIds }: SentBatch) {
   return and(eq(audienceMembers.targetId, targetId), isOneOf(audienceMembers.id, memberIds));
 }
@@ -426,7 +443,8 @@ export function saveRemovedMembers(
       .update(audienceMembers)
       .set({
         state: sql`(case when ${details} is null then 'sent' else 'pending_add' end)::audience_member_state`,
-        detailsHash: sql`case when ${details} is not null then ${detailsHash} end`,
+        detailsHash: sql`case when ${details} is not null then ${detailsHash}
+          when ${detailsHash} is not null then ${sentAgain} end`,
       })
       .where(
         and(
