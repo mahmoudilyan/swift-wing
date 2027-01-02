@@ -196,3 +196,8 @@ test('a list needs an email or a phone only when somebody who can be contacted h
   expect(findNobody(countWithoutDetails(3, { do_not_contact: 3 }))).toBe(false);
   expect(findNobody({ ...countWithoutDetails(3, {}), withPhone: 1 })).toBe(false);
 });
+
+test('the reason stays open while no platform is counted, unless the list is empty', () => {
+  expect(findNobody({ ...countWithoutDetails(3, {}), platforms: [] })).toBe(false);
+  expect(findNobody({ ...countWithoutDetails(0, {}), platforms: [] })).toBe(true);
+});
