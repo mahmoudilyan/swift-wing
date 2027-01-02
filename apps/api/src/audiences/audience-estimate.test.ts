@@ -189,6 +189,39 @@ test('says which details are missing when nobody can be matched', async () => {
   expect(await read(closed, match)).toEqual([null, null, null]);
 });
 
+test('gives no missing detail as the reason when everybody is on do not contact', async () => {
+  const { createList, send, workspaceId } = await openWorkspace();
+  const emails = ['a@x.example', 'b@x.example'];
+  const blocked = await createList(emails.map((email) => ({ work_email: email })));
+  for (const email of emails) {
+    await addToDoNotContact(database, { workspaceId, leadKeys: leadKeys({ work_email: email }) });
+  }
+  expect(await estimate(send, blocked)).toMatchObject({
+    upTo: 0,
+    nobodyBecause: null,
+    leftOut: [['US', 'do_not_contact', 2]],
+  });
+});
+
+test('gives no missing name as the reason when the leads have names that may not be used', async () => {
+  const { createList, send } = await openWorkspace(undefined, { companyCountries: ['DE'] });
+  const dated = await createList([{ ...ada, ...agreed, country: 'Germany' }]);
+  const { body } = await ask(send, dated, {
+    platforms: ['linkedin'],
+    match: { name: true, email: false, phone: false },
+  });
+  expect(estimateSchema.parse(body)).toMatchObject({
+    withNameAndCompany: 1,
+    platforms: [
+      {
+        upTo: 0,
+        nobodyBecause: null,
+        leftOut: [{ country: 'DE', reason: 'no_details', count: 1 }],
+      },
+    ],
+  });
+});
+
 test('says when Swiftwing found every detail', async () => {
   const { createList, send } = await openWorkspace();
   const listId = await createList([{ work_email: ada.work_email }]);

@@ -1,3 +1,4 @@
+import { getCountries } from 'libphonenumber-js';
 import { expect, test } from 'vitest';
 import {
   chosenCountriesSchema,
@@ -34,6 +35,17 @@ test('names one country, and says when it is not known', () => {
     'Germany',
     'European Union',
     'Not known',
-    'Not known',
+    'XX',
   ]);
+});
+
+test('every country a phone number can point to has a name of its own', () => {
+  expect(['XK', 'AC', 'TA'].map(nameCountry)).toEqual([
+    'Kosovo',
+    'Ascension Island',
+    'Tristan da Cunha',
+  ]);
+  const codes = getCountries();
+  expect(codes.filter((code) => nameCountry(code) === code)).toEqual([]);
+  expect(new Set(codes.map(nameCountry)).size).toBe(codes.length);
 });

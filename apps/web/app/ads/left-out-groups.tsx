@@ -1,4 +1,5 @@
 import { leftOutWords, nameCountry } from '@swift-wing/shared';
+import type { AdPlatform } from '@swift-wing/shared';
 import { Button } from '@swift-wing/ui';
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -22,12 +23,17 @@ export function RulesLink() {
   );
 }
 
-type GroupListProps = { children: ReactNode; shared: SharedGroups; title: string };
+type GroupListProps = {
+  children: ReactNode;
+  isOpen: boolean;
+  onToggle: () => void;
+  shared: SharedGroups;
+  title: string;
+};
 
-function GroupList({ children, shared: { groups }, title }: GroupListProps) {
+function GroupList({ children, isOpen, onToggle, shared: { groups }, title }: GroupListProps) {
   const titleId = useId();
   const listId = useId();
-  const [isOpen, setIsOpen] = useState(false);
   const hiddenCount = Math.max(0, groups.length - shownAtFirst);
   return (
     <section className={classes['root']} aria-labelledby={titleId}>
@@ -48,14 +54,7 @@ function GroupList({ children, shared: { groups }, title }: GroupListProps) {
       )}
       {hiddenCount > 0 && (
         <div>
-          <Button
-            variant="quiet"
-            aria-expanded={isOpen}
-            aria-controls={listId}
-            onClick={() => {
-              setIsOpen(!isOpen);
-            }}
-          >
+          <Button variant="quiet" aria-expanded={isOpen} aria-controls={listId} onClick={onToggle}>
             {isOpen ? 'Show fewer' : describeMore(hiddenCount)}
           </Button>
         </div>
@@ -67,12 +66,23 @@ function GroupList({ children, shared: { groups }, title }: GroupListProps) {
 type LeftOutGroupsProps = { counts: readonly PlatformGroups[]; moments?: Moments };
 
 export function LeftOutGroups({ counts, moments }: LeftOutGroupsProps) {
+  const [opened, setOpened] = useState<readonly AdPlatform[]>([]);
+  const isOpen = ({ platforms }: SharedGroups) =>
+    platforms.some((platform) => opened.includes(platform));
+  const toggle = (shared: SharedGroups) => {
+    const others = opened.filter((platform) => !shared.platforms.includes(platform));
+    setOpened(isOpen(shared) ? others : [...others, ...shared.platforms]);
+  };
   return (
     counts.length > 0 && (
       <>
-        {joinSameGroups(counts).map((shared) => (
+        {joinSameGroups(counts, moments).map((shared) => (
           <GroupList
             key={shared.platforms.join()}
+            isOpen={isOpen(shared)}
+            onToggle={() => {
+              toggle(shared);
+            }}
             shared={shared}
             title={describeLeftOutTitle(shared, counts.length)}
           >

@@ -21,12 +21,21 @@ const groups = countries.map((country, index): LeftOutGroup => ({
   count: 90 - index,
 }));
 
-function show(...counts: Parameters<typeof LeftOutGroups>[0]['counts']) {
-  render(
+type Counts = Parameters<typeof LeftOutGroups>[0]['counts'];
+
+function GroupsOf({ counts }: { counts: Counts }) {
+  return (
     <SwiftwingProvider>
       <LeftOutGroups counts={counts} />
-    </SwiftwingProvider>,
+    </SwiftwingProvider>
   );
+}
+
+function show(...counts: Counts) {
+  const { rerender } = render(<GroupsOf counts={counts} />);
+  return (...later: Counts) => {
+    rerender(<GroupsOf counts={later} />);
+  };
 }
 
 const readItems = (name: string) =>
@@ -59,6 +68,27 @@ test('shows a list for each platform that differs, and the link to the rules onc
   const link = screen.getByRole('link', { name: 'Why these rules? (opens in a new tab)' });
   expect(link.getAttribute('href')).toBe('/ads/rules');
   expect(link.getAttribute('target')).toBe('_blank');
+});
+
+test('a list stays open when other platforms share it after a tick', () => {
+  const [linkedin, meta] = [
+    { platform: 'linkedin' as const, groups },
+    { platform: 'meta' as const, groups },
+  ];
+  const change = show(linkedin, meta);
+  fireEvent.click(screen.getByRole('button', { name: 'and 2 more groups' }));
+  change(linkedin, { ...meta, groups: groups.slice(0, 6) });
+  expect(readItems('609 leads are left out at LinkedIn')).toHaveLength(7);
+  expect(readItems('525 leads are left out at Meta')).toHaveLength(6);
+
+  const [first] = screen.getAllByRole('button', { name: 'Show fewer' });
+  if (first !== undefined) {
+    fireEvent.click(first);
+  }
+  expect(readItems('609 leads are left out at LinkedIn')).toHaveLength(5);
+  expect(readItems('525 leads are left out at Meta')).toHaveLength(6);
+  change(linkedin, meta);
+  expect(readItems('609 leads are left out at Meta and LinkedIn')).toHaveLength(7);
 });
 
 test('shows nothing when nothing was counted', () => {

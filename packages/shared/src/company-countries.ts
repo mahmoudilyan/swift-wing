@@ -3,6 +3,12 @@ import { cleanCountryCode } from './ad-country-rules.ts';
 import { countries } from './countries.ts';
 
 const names: ReadonlyMap<string, string> = new Map(countries.map(({ code, name }) => [code, name]));
+const otherNames: ReadonlyMap<string, string> = new Map([
+  ['EU', 'European Union'],
+  ['XK', 'Kosovo'],
+  ['AC', 'Ascension Island'],
+  ['TA', 'Tristan da Cunha'],
+]);
 const sentence = new Intl.ListFormat('en-GB');
 
 export function listCountryNames(codes: readonly string[]) {
@@ -10,7 +16,7 @@ export function listCountryNames(codes: readonly string[]) {
 }
 
 export function nameCountry(code: string | null) {
-  return code === 'EU' ? 'European Union' : (names.get(code ?? '') ?? 'Not known');
+  return code === null ? 'Not known' : (names.get(code) ?? otherNames.get(code) ?? code);
 }
 
 const countryListSchema = z.array(

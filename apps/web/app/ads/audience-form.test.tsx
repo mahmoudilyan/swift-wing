@@ -263,6 +263,76 @@ test('a country of the company that closes everything leaves one line and nothin
   expect(screen.getByRole('link', { name: /^Why these rules\?/ })).toBeDefined();
 });
 
+function openWith(options: Options, count: () => Counted | Promise<Counted>) {
+  const Stub = createRoutesStub([
+    { path: '/ads/new', Component: () => <FormOf options={options} /> },
+    { path: '/ads/estimate', action: count },
+  ]);
+  render(<Stub initialEntries={['/ads/new']} />);
+}
+
+test('the stored country of the company closes the form in the same way', async () => {
+  const counted = vi.fn(() => ({ value: estimate }));
+  openWith({ ...first, context: { ...first.context, companyCountries: ['EG'] } }, counted);
+  await waitFor(() => {
+    expect(counted).toHaveBeenCalled();
+  });
+  const line = 'Your company works in Egypt, so nobody can be sent for now.';
+  expect(screen.getByRole('heading', { level: 2, name: line })).toBeDefined();
+  expect(screen.queryByRole('group', { name: 'Permission' })).toBeNull();
+  expect(screen.queryByText(/left out|still need|not counted|Up to|to match\./)).toBeNull();
+});
+
+test('leads that are still counted for the first country are not called nobody', async () => {
+  const answers = [Promise.resolve({ value: { ...estimate, platforms: [] } })];
+  const count = vi.fn(() => answers.shift() ?? new Promise<Counted>(() => undefined));
+  const { field, type } = openForm(count);
+  await screen.findAllByText('400 leads have them');
+  const titles: string[] = [];
+  const region = screen.getByRole('heading', { name: 'No country yet' }).closest('[role="status"]');
+  const watcher = new MutationObserver(() => titles.push(region?.textContent ?? ''));
+  watcher.observe(document.body, { childList: true, characterData: true, subtree: true });
+  type('united states');
+  fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
+  await waitFor(() => {
+    expect(count).toHaveBeenCalledTimes(2);
+  });
+  watcher.disconnect();
+  expect(titles).not.toContain('Nobody yet');
+  expect(region?.textContent).toBe('Counting leads');
+});
+
+test('a tick that moves people at one platform only is announced too', async () => {
+  const [linkedin] = estimate.platforms;
+  const waiting = { upTo: 0, about: null, nobodyBecause: null, leftOut: [] };
+  const google = {
+    ...waiting,
+    ...{ platform: 'google_ads' as const, upTo: 300 },
+    withoutTicks: [{ ...waiting, missing: ['google_first_party' as const] }],
+  };
+  const value: Estimate = {
+    ...estimate,
+    platforms: linkedin === undefined ? [] : [{ ...linkedin, withoutTicks: [] }, google],
+    needs: { ...needs, hasGooglePeople: true, google: { waiting: 300, given: null } },
+  };
+  const [account] = first.context.accounts;
+  const accounts =
+    account === undefined ? [] : [account, { ...account, platform: 'google_ads' as const }];
+  const context = { ...first.context, accounts, companyCountries: ['US'] };
+  openWith({ ...first, context }, () => ({ value }));
+  const title = await screen.findByRole('heading', { level: 2, name: 'Up to 393 people' });
+  const region = title.closest('[role="status"]');
+  expect(region?.textContent).toContain('LinkedIn: Up to 393 of 400. Google Ads: Nobody yet.');
+  const tick = screen.getByRole('checkbox', {
+    name: describeTick('google_first_party', ['google_ads']),
+  });
+  fireEvent.click(tick);
+  expect(region?.textContent).toContain(
+    'LinkedIn: Up to 393 of 400. Google Ads: Up to 300 of 400.',
+  );
+  expect(region?.isConnected).toBe(true);
+});
+
 test('the settings say that people who were sent before can make the number higher', async () => {
   const before = /^Anybody who was sent before and only needs your confirmation stays/;
   openAnswered();
@@ -274,11 +344,7 @@ test('the settings say that people who were sent before can make the number high
     ...first,
     context: { ...first.context, companyCountries: ['US'], kept: ['linkedin' as const] },
   };
-  const Stub = createRoutesStub([
-    { path: '/ads/new', Component: () => <FormOf options={options} /> },
-    { path: '/ads/estimate', action: () => ({ value: estimate }) },
-  ]);
-  render(<Stub initialEntries={['/ads/new']} />);
+  openWith(options, () => ({ value: estimate }));
   expect(await screen.findByText(before)).toBeDefined();
   fireEvent.click(screen.getByRole('checkbox', { name: agreementWords }));
   fireEvent.click(screen.getByRole('checkbox', { name: noticeWords }));

@@ -12,7 +12,7 @@ const agreement =
 
 test('says in words who can be sent', () => {
   const who = (change: Partial<AdCountryRule>) => describeRule({ ...rule, ...change }).who;
-  expect(who({})).toBe('Everybody who did not say no');
+  expect(who({})).toBe('Everybody who did not say no, but only with details you have yourself');
   expect(who({ level: 'agreement' })).toBe(agreement);
   expect(who({ level: 'agreement', platforms: ['meta'] })).toBe(`${agreement}, at Meta only`);
   expect(who({ level: 'agreement', platforms: ['meta'], isOff: true })).toBe(

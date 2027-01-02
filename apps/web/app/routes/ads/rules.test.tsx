@@ -55,5 +55,14 @@ test('says that it is no legal advice, and what counts for a country that is not
   expect(
     screen.getByText(/A country that is not named here follows the rule for every other country\./),
   ).toBeDefined();
+  for (const sentence of [
+    'Contact details that Swiftwing found are not sent in any country.',
+    'A phone number or a website from another country can make the rule stricter, never looser.',
+    'The same is true for a country that Swiftwing found.',
+  ]) {
+    expect(screen.getByText((words) => words.includes(sentence))).toBeDefined();
+  }
+  const american = within(screen.getByRole('region', { name: 'United States' }));
+  expect(american.getByText(/but only with details you have yourself$/)).toBeDefined();
   expect(screen.getByRole('link', { name: 'Ad audiences' }).getAttribute('href')).toBe('/ads');
 });

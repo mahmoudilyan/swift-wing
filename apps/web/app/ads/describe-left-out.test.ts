@@ -13,13 +13,21 @@ test('platforms that leave out the same leads are shown once', () => {
     { platforms: ['linkedin'], groups: [closed] },
     { platforms: ['meta', 'google_ads'], groups: [closed, undated] },
   ]);
-  const at = (countedAt: string) => ({ ...meta, countedAt });
-  const morning = '2027-01-02T08:00:00Z';
-  const evening = '2027-01-02T20:00:00Z';
-  expect(
-    joinSameGroups([at(morning), { ...google, countedAt: morning }]).map((one) => one.platforms),
-  ).toEqual([['meta', 'google_ads']]);
-  expect(joinSameGroups([at(morning), { ...google, countedAt: evening }])).toHaveLength(2);
+});
+
+test('platforms that were counted in the same minute share a list, as the page shows minutes', () => {
+  const moments = { now: new Date('2027-01-02T21:00:00Z'), timeZone: 'Europe/Berlin' };
+  const join = (googleAt: string) =>
+    joinSameGroups(
+      [
+        { ...meta, countedAt: '2027-01-02T13:24:10.100Z' },
+        { ...google, countedAt: googleAt },
+      ],
+      moments,
+    ).map(({ platforms }) => platforms);
+  expect(join('2027-01-02T13:24:10.137Z')).toEqual([['meta', 'google_ads']]);
+  expect(join('2027-01-02T13:25:10.100Z')).toEqual([['meta'], ['google_ads']]);
+  expect(join('2027-01-01T13:24:10.100Z')).toEqual([['meta'], ['google_ads']]);
 });
 
 test('the title counts the leads, and names the platforms when there are more', () => {

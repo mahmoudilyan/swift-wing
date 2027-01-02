@@ -1,5 +1,7 @@
 import { namePlatforms } from '@swift-wing/shared';
 import type { AdPlatform, LeftOutGroup } from '@swift-wing/shared';
+import { describeMoment } from '../describe-time.ts';
+import type { Moments } from '../describe-time.ts';
 import { formatCount, formatNumber } from '../format-count.ts';
 
 export type PlatformGroups = {
@@ -9,10 +11,19 @@ export type PlatformGroups = {
 };
 export type SharedGroups = Omit<PlatformGroups, 'platform'> & { platforms: AdPlatform[] };
 
-export function joinSameGroups(counts: readonly PlatformGroups[]): SharedGroups[] {
+function describeCountedAt(countedAt: string | undefined, moments: Moments | undefined) {
+  return countedAt === undefined || moments === undefined
+    ? countedAt
+    : describeMoment(countedAt, moments);
+}
+
+export function joinSameGroups(
+  counts: readonly PlatformGroups[],
+  moments?: Moments,
+): SharedGroups[] {
   const shared = new Map<string, SharedGroups>();
   for (const { platform, ...counted } of counts) {
-    const key = JSON.stringify([counted.countedAt, counted.groups]);
+    const key = JSON.stringify([describeCountedAt(counted.countedAt, moments), counted.groups]);
     const platforms = [...(shared.get(key)?.platforms ?? []), platform];
     shared.set(key, { ...counted, platforms });
   }

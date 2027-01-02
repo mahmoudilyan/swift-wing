@@ -60,8 +60,10 @@ test('an audience is made after its estimate and its checks', async ({ page, ope
   await expect(page.getByRole('heading', { name: 'Nobody yet' })).toBeVisible();
   await page.getByRole('checkbox', { name: notice }).press('Space');
   await expect(page.getByRole('heading', { name: 'Up to 2,100 people' })).toBeVisible();
-  await expect(page.getByText('Up to 2,100 of 2,100, about 1,600 matched')).toBeVisible();
-  await expect(page.getByText('Nobody, there are no emails')).toHaveCount(2);
+  await expect(
+    page.getByText('Up to 2,100 of 2,100, about 1,600 matched', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('Nobody, there are no emails', { exact: true })).toHaveCount(2);
   await expect(page.getByText('2,100 leads have them')).toBeVisible();
   const leftOut = page.getByRole('list', {
     name: '2,100 leads are left out at Meta and Google Ads',

@@ -28,7 +28,7 @@
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .count {
@@ -45,4 +45,14 @@
   margin: 0;
   font-size: 0.8125rem;
   line-height: 1.5rem;
+}
+
+@media (max-width: 23.99em) {
+  .list {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .reason {
+    grid-column: 1 / -1;
+  }
 }

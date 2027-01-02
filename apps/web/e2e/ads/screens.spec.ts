@@ -198,3 +198,25 @@ for (const { address, isLong = false, name, scenario, shows } of screens) {
     }
   });
 }
+
+test('the words of a group are not broken on a narrow phone', async ({ page, openScenario }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const { audienceIds } = await openScenario({ hasAudiences: true, changes: ['not_confirmed'] });
+  await page.goto(`/ads/${audienceIds['Food producers, DACH']}`);
+  await expect(page.getByText('United States 2,100 Needs your confirmation')).toBeVisible();
+  const reasons = page.getByRole('listitem').getByText('Needs your confirmation', { exact: true });
+  await expect(reasons.first()).toBeVisible();
+  const rowsOfWord = await reasons.evaluateAll((elements) =>
+    elements.map((element) => {
+      const range = document.createRange();
+      const text = element.firstChild;
+      const words = text?.textContent ?? '';
+      if (text !== null) {
+        range.setStart(text, words.indexOf('confirmation'));
+        range.setEnd(text, words.length);
+      }
+      return range.getClientRects().length;
+    }),
+  );
+  expect(new Set(rowsOfWord)).toEqual(new Set([1]));
+});

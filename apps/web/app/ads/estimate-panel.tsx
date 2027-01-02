@@ -1,20 +1,30 @@
 import { findCount, platformLabels } from '@swift-wing/shared';
 import type { Estimate, PlatformCount } from '@swift-wing/shared';
-import { Button, MatchBar, Skeleton } from '@swift-wing/ui';
-import { describeMinimums, describePlatformReach, describeReach } from './describe-estimate.ts';
+import { Button, MatchBar, Skeleton, VisuallyHidden } from '@swift-wing/ui';
+import {
+  describeEachReach,
+  describeMinimums,
+  describePlatformReach,
+  describeReach,
+} from './describe-estimate.ts';
 import classes from './estimate-panel.module.css';
 import { FormNote } from './form-part.tsx';
 import { LeftOutGroups, RulesLink } from './left-out-groups.tsx';
 import type { AudienceForm } from './use-audience-form.ts';
 
 type FormProps = { form: AudienceForm };
-type Summary = { text?: string; title: string };
+type Summary = { eachPlatform?: string; text?: string; title: string };
 
 function listCounts({ ticks, values }: AudienceForm, { platforms }: Estimate) {
   const open = ticks.filter(({ status }) => status === 'open').map(({ kind }) => kind);
   return platforms
     .filter(({ platform }) => values.platforms.includes(platform))
     .map((estimate) => ({ ...findCount(estimate, open), platform: estimate.platform }));
+}
+
+function readCounted({ counting: { estimate, isCounting }, values }: AudienceForm) {
+  const hasChosen = estimate?.platforms.some(({ platform }) => values.platforms.includes(platform));
+  return isCounting && hasChosen !== true ? undefined : estimate;
 }
 
 function describeMissing({ closedLine, values }: AudienceForm): Summary | undefined {
@@ -34,13 +44,16 @@ function describeMissing({ closedLine, values }: AudienceForm): Summary | undefi
 }
 
 function describeNumber(form: AudienceForm): Summary | undefined {
-  const { estimate } = form.counting;
-  return estimate === undefined
-    ? undefined
-    : {
-        title: describeReach(listCounts(form, estimate)),
-        text: describeMinimums(form.values.platforms),
-      };
+  const estimate = readCounted(form);
+  if (estimate === undefined) {
+    return undefined;
+  }
+  const counts = listCounts(form, estimate);
+  return {
+    title: describeReach(counts),
+    text: describeMinimums(form.values.platforms),
+    ...(counts.length > 1 && { eachPlatform: describeEachReach(counts, estimate.leadCount) }),
+  };
 }
 
 function waitsForTick({ leftOut }: PlatformCount) {
@@ -97,7 +110,8 @@ function LoadingNumbers() {
 }
 
 function Counted({ form }: FormProps) {
-  const { estimate, isCounting } = form.counting;
+  const { isCounting } = form.counting;
+  const estimate = readCounted(form);
   return (
     <>
       <FailedNumbers form={form} />
@@ -106,6 +120,15 @@ function Counted({ form }: FormProps) {
       ) : (
         <Numbers estimate={estimate} form={form} />
       )}
+    </>
+  );
+}
+
+function SummaryTitle({ eachPlatform, title }: Summary) {
+  return (
+    <>
+      <h2 className={classes['title']}>{title}</h2>
+      {eachPlatform !== undefined && <VisuallyHidden>{eachPlatform}</VisuallyHidden>}
     </>
   );
 }
@@ -121,7 +144,7 @@ export function EstimatePanel({ form }: FormProps) {
           {summary === undefined ? (
             isCounting && <p className={classes['text']}>Counting leads</p>
           ) : (
-            <h2 className={classes['title']}>{summary.title}</h2>
+            <SummaryTitle {...summary} />
           )}
         </div>
         {summary?.text !== undefined && <p className={classes['text']}>{summary.text}</p>}

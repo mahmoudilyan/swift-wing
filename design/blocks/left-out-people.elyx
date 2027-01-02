@@ -3,7 +3,7 @@ import "design/tokens/lengths.elyx" as lengths
 import "design/components/type.elyx" as styles
 import "design/components/toolbar-button.elyx" as buttons
 
-// One country and one reason, with its number of leads. The name of the country and the reason wrap, the number does not.
+// One country and one reason, with its number of leads. The name of the country and the reason wrap, the number does not. On a phone narrower than 384 px the reason stands on its own line under the country and the number.
 export leftOutRow = frame {
   left: 560px,
   top: 0px,

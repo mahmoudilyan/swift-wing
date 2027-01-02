@@ -3,7 +3,7 @@ import type { AdCountryRule, AdLevel } from '@swift-wing/shared';
 import { describeFullDay } from '../describe-time.ts';
 
 const levelWords: Record<AdLevel, string> = {
-  opt_out: 'Everybody who did not say no',
+  opt_out: 'Everybody who did not say no, but only with details you have yourself',
   agreement:
     'Only people with a date when they agreed to ads, and only with details they gave themselves',
   closed: 'Nobody',

@@ -1,7 +1,13 @@
-import type { AudienceDetail, PlatformConnection } from '@swift-wing/shared';
+import type {
+  AudienceDetail,
+  Estimate,
+  LeftOutReason,
+  PlatformConnection,
+} from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import {
   checkValues,
+  findNobody,
   isAudienceField,
   listKeptPlatforms,
   readDraft,
@@ -162,4 +168,31 @@ test('the countries of the company are asked for only while no answer is stored'
   expect(answered).not.toHaveProperty('companyCountries');
   expect(checkValues(answered, fresh)).toEqual({});
   expect(isAudienceField('companyCountries')).toBe(true);
+});
+
+function countWithoutDetails(
+  leadCount: number,
+  groups: Partial<Record<LeftOutReason, number>>,
+): Estimate {
+  const leftOut = (['do_not_contact', 'no_details'] as const).map((reason) => ({
+    ...{ country: 'US', reason, count: groups[reason] ?? 0 },
+  }));
+  const nobody = { waiting: 0, given: null };
+  const counted = { upTo: 0, about: null, nobodyBecause: null, leftOut, withoutTicks: [] };
+  return {
+    ...{ leadCount, withNameAndCompany: 0, withEmail: 0, withPhone: 0 },
+    platforms: [{ platform: 'meta', ...counted }],
+    needs: {
+      ...{ answers: [], otherAnswers: 0, hasUsPeople: false, hasGooglePeople: false },
+      ...{ agreement: nobody, usNotice: nobody, google: nobody, waitingFor: [] },
+    },
+  };
+}
+
+test('a list needs an email or a phone only when somebody who can be contacted has none', () => {
+  expect(findNobody(undefined)).toBe(false);
+  expect(findNobody(countWithoutDetails(0, {}))).toBe(true);
+  expect(findNobody(countWithoutDetails(3, { no_details: 2, do_not_contact: 1 }))).toBe(true);
+  expect(findNobody(countWithoutDetails(3, { do_not_contact: 3 }))).toBe(false);
+  expect(findNobody({ ...countWithoutDetails(3, {}), withPhone: 1 })).toBe(false);
 });

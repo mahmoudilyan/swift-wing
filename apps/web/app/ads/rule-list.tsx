@@ -48,6 +48,11 @@ export function RuleList() {
           The strictest rule counts. A country that is not named here follows the rule for every
           other country.
         </p>
+        <p>
+          A phone number or a website from another country can make the rule stricter, never looser.
+          The same is true for a country that Swiftwing found.
+        </p>
+        <p>Contact details that Swiftwing found are not sent in any country.</p>
         <p>Links to a source open in a new tab.</p>
       </div>
       {adCountryRules.map((rule) => (

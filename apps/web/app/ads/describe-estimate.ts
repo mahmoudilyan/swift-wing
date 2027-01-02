@@ -51,6 +51,18 @@ export function describePlatformReach(
   };
 }
 
+export function describeEachReach(
+  counts: readonly (PlatformCount & { platform: AdPlatform })[],
+  leadCount: number,
+) {
+  return counts
+    .map((count) => {
+      const { value } = describePlatformReach(count, leadCount);
+      return `${platformLabels[count.platform]}: ${value}.`;
+    })
+    .join(' ');
+}
+
 const slowestFirst: readonly AdPlatform[] = ['linkedin', 'google_ads', 'meta'];
 
 export function describeWait(platforms: readonly AdPlatform[]) {

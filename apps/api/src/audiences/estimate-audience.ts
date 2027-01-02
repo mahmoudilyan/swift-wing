@@ -1,5 +1,4 @@
 import { createPeopleChooser } from '@swift-wing/connections';
-import type { GoingPerson } from '@swift-wing/connections';
 import {
   findListKind,
   hasAudience,
@@ -9,29 +8,20 @@ import {
   sumMatches,
 } from '@swift-wing/database';
 import type { AudienceLead, Database } from '@swift-wing/database';
-import {
-  canBeConfirmed,
-  findMissingTicks,
-  listTickGaps,
-  readGivenTicks,
-  roundToTwoDigits,
-  tickKinds,
-} from '@swift-wing/shared';
+import { readGivenTicks, roundToTwoDigits } from '@swift-wing/shared';
 import type {
   AdPlatform,
   AudienceMatch,
-  Confirmed,
   Estimate,
   EstimateInput,
-  GivenTicks,
   LeftOutGroup,
   LeftOutReason,
   NobodyReason,
-  TickKind,
 } from '@swift-wing/shared';
 import { HttpError } from '../http-error.ts';
 import { noList } from '../leads/list-request.ts';
 import { noAudience } from './change-audiences.ts';
+import { countWithoutTicks } from './count-without-ticks.ts';
 import { describeNeeds } from './describe-needs.ts';
 
 type Request = EstimateInput & { workspaceId: string };
@@ -59,23 +49,33 @@ function findMissingDetail(platform: AdPlatform, match: AudienceMatch): NobodyRe
   return match.email ? 'no_emails' : 'no_emails_or_phones';
 }
 
-const reasonsWithoutDetails: readonly LeftOutReason[] = [
-  'do_not_contact',
+const reasonsAboutDetails: readonly LeftOutReason[] = [
   'found_details',
   'no_details',
   'same_person',
 ];
+type DetailCounts = Pick<Estimate, 'withEmail' | 'withNameAndCompany' | 'withPhone'>;
+const countedDetails: Record<NobodyReason, readonly (keyof DetailCounts)[]> = {
+  no_emails: ['withEmail'],
+  no_emails_or_phones: ['withEmail', 'withPhone'],
+  no_phones: ['withPhone'],
+  no_names: ['withNameAndCompany'],
+  found_details: [],
+};
 
 function explainNobody(
-  platform: AdPlatform,
-  match: AudienceMatch,
+  missing: NobodyReason,
+  counts: DetailCounts,
   leftOut: readonly LeftOutGroup[],
 ): NobodyReason | null {
   const reasons = new Set(leftOut.map(({ reason }) => reason));
-  if ([...reasons].some((reason) => !reasonsWithoutDetails.includes(reason))) {
+  if ([...reasons].some((reason) => !reasonsAboutDetails.includes(reason))) {
     return null;
   }
-  return reasons.has('found_details') ? 'found_details' : findMissingDetail(platform, match);
+  if (reasons.has('found_details')) {
+    return 'found_details';
+  }
+  return countedDetails[missing].every((detail) => counts[detail] === 0) ? missing : null;
 }
 
 async function requireList(database: Database, { listId: sheetId, workspaceId }: Request) {
@@ -105,36 +105,6 @@ async function readRates(database: Database, workspaceId: string) {
   };
 }
 
-type PlatformFacts = {
-  going: readonly GoingPerson[];
-  given: GivenTicks;
-  offered: ReadonlySet<string>;
-  platform: AdPlatform;
-};
-
-function listAskedTicks({ given, going, offered, platform }: PlatformFacts) {
-  const missing = new Set(
-    going
-      .filter((person) => canBeConfirmed(person, offered))
-      .flatMap((person) => findMissingTicks(person, platform, given)),
-  );
-  return tickKinds.filter((kind) => missing.has(kind));
-}
-
-const nobodyConfirmed: Confirmed = { answers: new Set<string>(), hasUsNotice: false };
-
-function confirmWithout(
-  missing: readonly TickKind[],
-  { given, offered }: PlatformFacts,
-): Confirmed {
-  return missing.includes('google_first_party')
-    ? nobodyConfirmed
-    : {
-        answers: missing.includes('agreement') ? given.answers : offered,
-        hasUsNotice: given.hasUsNotice || !missing.includes('us_notice'),
-      };
-}
-
 export async function estimateAudience(database: Database, request: Request): Promise<Estimate> {
   const { workspaceId, match } = request;
   await requireList(database, request);
@@ -161,7 +131,8 @@ export async function estimateAudience(database: Database, request: Request): Pr
     const describe = ({ leftOut, upTo }: typeof assumed) => ({
       upTo,
       about: estimateMatches(platform, upTo),
-      nobodyBecause: upTo > 0 ? null : explainNobody(platform, match, leftOut),
+      nobodyBecause:
+        upTo > 0 ? null : explainNobody(findMissingDetail(platform, match), counts, leftOut),
       leftOut,
     });
     const withEveryTick =
@@ -169,10 +140,7 @@ export async function estimateAudience(database: Database, request: Request): Pr
     return {
       platform,
       ...describe(withEveryTick),
-      withoutTicks: listTickGaps(listAskedTicks(facts)).map((missing) => ({
-        missing,
-        ...describe(chooser.count(confirmWithout(missing, facts))),
-      })),
+      withoutTicks: countWithoutTicks(facts, (confirmed) => describe(chooser.count(confirmed))),
     };
   }
 
