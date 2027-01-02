@@ -1,9 +1,15 @@
+import { listUsedWays } from '@swift-wing/shared';
 import type { AdPlatform, AudienceInput } from '@swift-wing/shared';
 import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../create-database.ts';
 import { audiences, audienceTargets, connections, sheets } from '../schema/index.ts';
 import { raiseRevision } from './audience-targets.ts';
-import { giveTicks } from './audience-ticks.ts';
+import {
+  findUnstoredTicks,
+  giveTicks,
+  listAudiencePlatforms,
+  readMatch,
+} from './audience-ticks.ts';
 import { hasAudience } from './audience-view.ts';
 import { findOtherAnswer, saveFirstAnswer } from './company-countries.ts';
 import type { FirstAnswerProblem } from './company-countries.ts';
@@ -25,7 +31,7 @@ export type NewAudience = AudienceInput & {
 
 export type CreatedAudience =
   | { status: 'created'; audienceId: string; targetIds: string[] }
-  | { status: 'repeated'; audienceId: string }
+  | { status: 'repeated'; audienceId: string; targetIds: string[] }
   | { status: 'list_not_found' }
   | { status: 'refused'; problem: Problem };
 
@@ -183,6 +189,30 @@ async function answerRefusal<Result>(change: Promise<Result>) {
   }
 }
 
+async function giveMissedTicks(
+  transaction: Transaction,
+  request: AudienceReference & AudienceInput & { person: Person; sheetId: string },
+): Promise<string[]> {
+  const audience = await lockAudience(transaction, request);
+  if (audience?.sheetId !== request.sheetId) {
+    return [];
+  }
+  const platforms = await listAudiencePlatforms(transaction, audience.id);
+  const match = readMatch(audience);
+  const seenWays = listUsedWays(request.platforms, request.match);
+  const wasSeen =
+    platforms.every((platform) => request.platforms.includes(platform)) &&
+    listUsedWays(platforms, match).every((way) => seenWays.includes(way));
+  const stored = { ...request, name: audience.name, match, platforms };
+  const ticks = await findUnstoredTicks(transaction, stored);
+  const hasNew = ticks.answers.length > 0 || ticks.usNotice || ticks.google;
+  if (!wasSeen || !hasNew) {
+    return [];
+  }
+  await giveTicks(transaction, { ...stored, ticks });
+  return requestTargets(transaction, audience.id);
+}
+
 export function createAudience(
   database: Database,
   { requestId, sheetId, dailyMinute, nextCheckAt, ...request }: NewAudience,
@@ -196,9 +226,12 @@ export function createAudience(
         workspaceId,
         countries: request.companyCountries,
       });
-      return problem === undefined
-        ? { status: 'repeated', audienceId: earlier }
-        : { status: 'refused', problem };
+      if (problem !== undefined) {
+        return { status: 'refused', problem };
+      }
+      const reference = { workspaceId, audienceId: earlier };
+      const targetIds = await giveMissedTicks(transaction, { ...request, ...reference, sheetId });
+      return { status: 'repeated', audienceId: earlier, targetIds };
     }
     if (!(await isLiveList(transaction, { workspaceId, sheetId }))) {
       return { status: 'list_not_found' };

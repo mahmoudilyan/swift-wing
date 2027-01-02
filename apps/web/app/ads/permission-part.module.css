@@ -7,10 +7,13 @@
 }
 
 .news {
-  margin: 0 0 var(--sw-space-s);
   color: var(--sw-color-ink);
   font-size: 0.875rem;
   line-height: 1.5;
+}
+
+.news:empty {
+  margin-bottom: calc(var(--sw-space-s) * -1);
 }
 
 .waiting {

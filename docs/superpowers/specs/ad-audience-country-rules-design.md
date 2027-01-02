@@ -105,7 +105,8 @@ How did they agree?                            Reach them without a list
 - [ ] When an audience has people who need an agreement, the form shows the stored answers to "How did they agree?" and the tick from the picture above, with the chosen platforms.
 - [ ] When it has people in the United States at the opt-out level, it shows this tick instead: "Our privacy notice says that we share contact details with ad platforms. We follow opt-outs, including 'Do not sell or share' requests, and put them on do not contact. The list has no sensitive details, such as health, religion, race or exact location, and nobody under 16."
 - [ ] Answer, wording, platforms, person and time are stored, and stay when the audience is deleted. A new platform or a new answer asks for the tick again.
-- [ ] When somebody joins the list later and needs a tick nobody gave, they are left out as "Needs your confirmation", and the page asks for it.
+- [ ] When somebody joins the list later and needs a tick nobody gave, they are left out as "Needs your confirmation", and the page asks for it. It does not ask after the list was deleted, because nobody joins any more.
+- [ ] At most 500 answers of up to 300 characters each can be confirmed for one audience, the most common first. People with other answers are left out, and the form and the page say so instead of asking for a tick.
 
 ## Story 4: say where the company works
 
@@ -116,7 +117,7 @@ How did they agree?                            Reach them without a list
 ## Story 5: say how many are left out, and why
 
 - [ ] The form shows for each platform how many people it gets, and how many leads are left out, grouped by country and reason, the largest group first. Five groups are shown, then "and 12 more".
-- [ ] Each lead counts once for a platform. The reasons, in this order: "On do not contact", "Can't be sent for now", "No date when they agreed", "Swiftwing found these details", "Needs your confirmation", "No email or phone", "Same person as another lead".
+- [ ] Each lead counts once for a platform. The reasons, in this order: "On do not contact", "Can't be sent for now", "No date when they agreed", "Swiftwing found these details", "No email or phone", "Needs your confirmation", "Same person as another lead".
 - [ ] For the same leads, the number of people in the form is the number the next sync plans to have at the platform.
 - [ ] The page of an audience shows the same groups from its last sync, and the history says how many were left out.
 - [ ] "Why these rules?" opens a page with every level, the reason, how certain it is, a link to the source or "We have not read the law", the day it was last checked, and the sentence that this is not legal advice. Page and rule come from one table in the code, so they can't differ.

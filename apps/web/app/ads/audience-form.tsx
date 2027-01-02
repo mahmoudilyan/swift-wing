@@ -1,5 +1,5 @@
 import { Button, Notice, PhoneAction, TextField } from '@swift-wing/ui';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Form, useNavigation } from 'react-router';
 import type { Moments } from '../describe-time.ts';
@@ -49,6 +49,11 @@ export function AudienceFormPage({
   const isSending = useNavigation().formData?.get('intent') === intent;
   const fields = useInvalidFocus(form.focusKey);
   const formId = `audience-${intent}`;
+  const noteId = useId();
+  const wait = describeWait(form.values.platforms);
+  const nameNote = (isWide: boolean) => `${noteId}-${isWide ? 'phone' : 'page'}`;
+  const unsentNote = (isWide: boolean) =>
+    form.unsentNote !== undefined && <FormNote id={nameNote(isWide)}>{form.unsentNote}</FormNote>;
   const button = (isWide: boolean) => (
     <Button
       type="submit"
@@ -57,6 +62,7 @@ export function AudienceFormPage({
       size={isWide ? 'form' : 'action'}
       isWide={isWide}
       isBusy={isSending}
+      aria-describedby={form.unsentNote === undefined ? undefined : nameNote(isWide)}
     >
       {isSending ? busyWords : words}
     </Button>
@@ -91,7 +97,10 @@ export function AudienceFormPage({
               }}
             />
             <div className={classes['finish']}>
-              <FormNote>{describeWait(form.values.platforms)}</FormNote>
+              <div className={classes['notes']}>
+                {unsentNote(false)}
+                <FormNote>{wait}</FormNote>
+              </div>
               {button(false)}
             </div>
           </div>
@@ -99,7 +108,7 @@ export function AudienceFormPage({
         {end}
       </div>
       <PhoneAction>
-        <FormNote>{describeWait(form.values.platforms)}</FormNote>
+        {form.unsentNote === undefined ? <FormNote>{wait}</FormNote> : unsentNote(true)}
         {button(true)}
       </PhoneAction>
     </>

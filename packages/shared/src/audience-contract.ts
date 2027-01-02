@@ -81,7 +81,15 @@ export const audienceDetailSchema = audienceSummarySchema.extend({
   withoutEmailCount: count,
   emailColumnId: z.uuid().nullable(),
   hasCompanyCountries: z.boolean(),
-  unconfirmed: z.array(z.object({ platform: adPlatformSchema, leftOut: count, kept: count })),
+  unconfirmed: z.array(
+    z.object({
+      platform: adPlatformSchema,
+      leftOut: count,
+      kept: count,
+      otherAnswers: count,
+      asks: z.enum(['first', 'again']).nullable(),
+    }),
+  ),
 });
 export type AudienceDetail = z.output<typeof audienceDetailSchema>;
 

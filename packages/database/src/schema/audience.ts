@@ -124,6 +124,7 @@ export const audienceTargets = pgTable(
     usableCount: integer().notNull().default(0),
     leftOut: jsonb().$type<LeftOutGroup[]>().notNull().default([]),
     tickNeeds: jsonb().$type<TickNeed[]>().notNull().default([]),
+    needsCountedAt: instant(),
     matchedCount: integer(),
     isMatchedExact: boolean(),
     waitingSince: instant(),

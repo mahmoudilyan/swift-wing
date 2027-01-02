@@ -12,6 +12,10 @@ function findTick(page: Page, name: RegExp | string) {
   return page.getByRole('checkbox', { name });
 }
 
+function findNews(page: Page) {
+  return page.getByRole('group', { name: 'Permission' }).locator('[role="status"]');
+}
+
 test('an audience is made with both ticks, and a new platform asks again', async ({
   page,
   openScenario,
@@ -51,7 +55,7 @@ test('an audience is made with both ticks, and a new platform asks again', async
   await page.getByRole('link', { name: 'Change settings' }).click();
   await expect(page.getByText(/^Confirmed by Ines Falk, /)).toHaveCount(2);
   await page.getByRole('checkbox', { name: 'LinkedIn', exact: true }).press('Space');
-  await expect(page.getByText('Confirm again. New: LinkedIn.')).toHaveCount(2);
+  await expect(findNews(page)).toHaveText('Confirm again. New: LinkedIn.');
   await expect(findTick(page, agreement('Meta and LinkedIn'))).toHaveAccessibleDescription(
     '200 people are left out at LinkedIn until you tick this. Anybody who was sent before stays as they are.',
   );
@@ -64,9 +68,10 @@ test('an audience is made with both ticks, and a new platform asks again', async
   expect(await findWcagViolations(page)).toEqual([]);
   await page.getByRole('link', { name: 'Confirm' }).press('Enter');
   await expect(page.getByRole('group', { name: 'Permission' })).toBeFocused();
-  await expect(page.getByText('Confirm again. New: LinkedIn.')).toHaveCount(2);
+  await expect(findNews(page)).toHaveText('Confirm again. New: LinkedIn.');
   await findTick(page, agreement('Meta and LinkedIn')).press('Space');
   await findTick(page, notice).press('Space');
+  await expect(findNews(page)).toBeEmpty();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Fair visitors' })).toBeVisible();
   await expect(page.getByText(title)).toHaveCount(0);
@@ -98,28 +103,91 @@ test('a paused audience says first that it is paused, then who needs a confirmat
   await expect(page.getByText(title)).toHaveCount(0);
 });
 
-test('an audience that only a workflow fills can be confirmed too', async ({
+test('a changed choice empties the ticks of a new audience and says why', async ({
+  page,
+  openScenario,
+}) => {
+  await page.setViewportSize(phone);
+  const { listIds } = await openScenario({ accounts: ['linkedin', 'meta'] });
+  await page.goto(`/ads/new?list=${listIds['Freight buyers']}`);
+  await expect(findTick(page, notice)).not.toBeChecked();
+  const linkedin = page.getByRole('checkbox', { name: 'LinkedIn', exact: true });
+  await linkedin.press('Space');
+  await findTick(page, notice).press('Space');
+  await expect(findTick(page, notice)).toBeChecked();
+  await expect(findNews(page)).toBeEmpty();
+  const create = page.getByRole('button', { name: 'Create audience' });
+  await expect(create).not.toHaveAccessibleDescription(/./);
+
+  await linkedin.press('Space');
+  await expect(findNews(page)).toHaveText('You added LinkedIn. Please tick again.');
+  await expect(linkedin).toBeFocused();
+  await expect(findTick(page, notice)).not.toBeChecked();
+  await expect(create).toHaveAccessibleDescription(
+    /^\d+ people still need a tick under Permission\. Nothing new is sent for them without it\.$/,
+  );
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 2400 });
+    expect(await findOverflow(page), `${width} px`).toBe(0);
+    expect(await findWcagViolations(page), `${width} px`).toEqual([]);
+  }
+});
+
+test('an audience saved before its leads were counted says what is missing', async ({
   page,
   openScenario,
 }) => {
   await page.setViewportSize(wide);
-  const { audienceIds } = await openScenario({
+  const { listIds } = await openScenario({ accounts: ['linkedin', 'meta'] });
+  const held = Promise.withResolvers<true>();
+  await page.route(/\/ads\/estimate/, async (route) => {
+    await held.promise;
+    await route.abort();
+  });
+  await page.goto(`/ads/new?list=${listIds['Freight buyers']}`);
+  const create = page.getByRole('button', { name: 'Create audience' });
+  await expect(create).toHaveAccessibleDescription(/^The leads are not counted yet\./);
+  await create.click();
+  await expect(page).toHaveURL('/ads');
+  held.resolve(true);
+
+  await findRow(page, /Freight buyers/)
+    .getByRole('link', { name: 'Freight buyers' })
+    .first()
+    .click();
+  await expect(page.getByText(title)).toBeVisible();
+  await expect(
+    page.getByText('Some people may need your confirmation for Meta and LinkedIn.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+});
+
+test('the page asks for no confirmation that changes nothing', async ({ page, openScenario }) => {
+  await page.setViewportSize(wide);
+  const deleted = await openScenario({
     hasAudiences: true,
     changes: ['not_confirmed', 'list_deleted', 'workflow_fills'],
   });
-  await page.goto(`/ads/${audienceIds['Freight buyers']}`);
-  await expect(page.getByText(title)).toBeVisible();
-  await expect(
-    page.getByText('The list was deleted, so this audience adds nobody.', { exact: false }),
-  ).toBeVisible();
-  await page.getByRole('link', { name: 'Confirm' }).click();
-  await expect(findTick(page, notice)).toHaveAccessibleDescription(
-    '3 people are left out until you tick this.',
-  );
-  await findTick(page, notice).press('Space');
-  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.goto(`/ads/${deleted.audienceIds['Freight buyers']}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Freight buyers' })).toBeVisible();
   await expect(page.getByText(title)).toHaveCount(0);
+
+  const { audienceIds, listIds } = await openScenario({
+    hasAudiences: true,
+    changes: ['other_answers'],
+  });
+  await page.goto(`/ads/${audienceIds['Freight buyers']}`);
+  await expect(page.getByText("Some answers can't be confirmed")).toBeVisible();
+  await expect(
+    page.getByText('20 people with other answers are left out at Meta and 20 people at LinkedIn', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(title)).toHaveCount(0);
+  expect(await findWcagViolations(page)).toEqual([]);
+  await page.getByRole('link', { name: 'Open the list' }).click();
+  await expect(page).toHaveURL(`/lists/${listIds['Freight buyers']}`);
 });
 
 test('very long answers never scroll sideways, also when all of them are open', async ({

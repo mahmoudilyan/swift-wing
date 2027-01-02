@@ -1,21 +1,26 @@
+import type { AudienceDetail } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import type { ShownTick } from './audience-ticks.ts';
 import {
+  canConfirm,
   describeAnswerCount,
+  describeChange,
   describeGiven,
-  describeNews,
+  describeOpenTicks,
   describeOtherAnswers,
   describeUnconfirmed,
   describeWaiting,
 } from './describe-ticks.ts';
 
-const nothingNew = { platforms: [], ways: [], answerCount: 0 };
+type Asks = AudienceDetail['unconfirmed'][number]['asks'];
+const nothingNew = { platforms: [], ways: [], answerCount: 0, isOtherList: false };
 const given = {
   ...{ byName: 'Ines Falk', at: '2027-01-02T10:00:00Z' },
   ...{ platforms: ['meta' as const], ways: ['email' as const] },
 };
 const tick: ShownTick = {
-  ...{ kind: 'agreement', status: 'open', given: null, news: nothingNew, waiting: 154 },
+  ...{ kind: 'agreement', status: 'open', given: null, isEmptied: false },
+  ...{ news: nothingNew, waiting: 154 },
 };
 
 test('says how many people wait for a tick, and where', () => {
@@ -40,21 +45,64 @@ test('says how many people wait for a tick, and where', () => {
   ).toBe(`154 people are left out until you tick this. ${stays}`);
 });
 
-test('says what is new, and who confirmed before', () => {
-  expect(describeNews(tick)).toBeUndefined();
-  expect(describeNews({ ...tick, given })).toBeUndefined();
-  expect(
-    describeNews({
-      ...tick,
-      given,
-      news: { platforms: ['linkedin'], ways: ['phone'], answerCount: 2 },
-    }),
-  ).toBe('Confirm again. New: LinkedIn, phone and 2 answers.');
-  expect(
-    describeNews({ ...tick, given, news: { ...nothingNew, ways: ['name'], answerCount: 1 } }),
-  ).toBe('Confirm again. New: name and company and 1 answer.');
+test('says what is new, while the tick is open, and who confirmed before', () => {
+  const again = (news: Partial<typeof tick.news>, change = {}) => ({
+    ...{ ...tick, given, news: { ...nothingNew, ...news }, ...change },
+  });
+  expect(describeChange([tick])).toBeUndefined();
+  expect(describeChange([again({})])).toBeUndefined();
+  const wider = { platforms: ['linkedin' as const], ways: ['phone' as const] };
+  expect(describeChange([again({ ...wider, answerCount: 2 }), again(wider)])).toBe(
+    'Confirm again. New: LinkedIn, phone and 2 answers.',
+  );
+  expect(describeChange([again({ ways: ['name'], answerCount: 1 })])).toBe(
+    'Confirm again. New: name and company and 1 answer.',
+  );
+  expect(describeChange([again(wider, { status: 'ticked' })])).toBeUndefined();
   const moments = { now: new Date('2027-01-05T10:00:00Z'), timeZone: 'UTC' };
   expect(describeGiven(given, moments)).toBe('Confirmed by Ines Falk, 2 January');
+});
+
+test('says why a tick is empty again', () => {
+  const emptied = (news: Partial<typeof tick.news>) => ({
+    ...{ ...tick, isEmptied: true, news: { ...nothingNew, ...news } },
+  });
+  const linkedin = emptied({ platforms: ['linkedin'] });
+  expect(describeChange([linkedin, linkedin])).toBe('You added LinkedIn. Please tick again.');
+  expect(describeChange([linkedin, emptied({ ways: ['phone'] })])).toBe(
+    'You added LinkedIn and phone. Please tick again.',
+  );
+  expect(describeChange([emptied({ isOtherList: true })])).toBe(
+    'You chose another list. Please tick again.',
+  );
+  expect(describeChange([emptied({ answerCount: 1 })])).toBe(
+    'The list has 1 new answer. Please tick again.',
+  );
+  expect(describeChange([emptied({})])).toBe('Your choices changed. Please tick again.');
+  const again = { ...tick, given, news: { ...nothingNew, platforms: ['meta' as const] } };
+  expect(describeChange([again, linkedin])).toBe(
+    'Confirm again. New: Meta. You added LinkedIn. Please tick again.',
+  );
+});
+
+test('says next to the button how many people need a tick that is open', () => {
+  const end = 'a tick under Permission. Nothing new is sent for them without it.';
+  const notice: ShownTick = { ...tick, kind: 'us_notice', waiting: 46 };
+  const google: ShownTick = { ...tick, kind: 'google_first_party', waiting: 200 };
+  expect(describeOpenTicks([tick, notice])).toBe(`200 people still need ${end}`);
+  expect(describeOpenTicks([{ ...tick, waiting: 1 }])).toBe(`1 person still needs ${end}`);
+  expect(describeOpenTicks([google])).toBe(`200 people at Google Ads still need ${end}`);
+  expect(describeOpenTicks([tick, google])).toBe(
+    `154 people and 200 people at Google Ads still need ${end}`,
+  );
+  const settled: ShownTick[] = [
+    ...[
+      { ...tick, status: 'ticked' as const },
+      { ...notice, status: 'given' as const },
+    ],
+    { ...google, waiting: 0 },
+  ];
+  expect(describeOpenTicks(settled)).toBeUndefined();
 });
 
 test('counts the people of an answer, and those whose answer is not offered', () => {
@@ -66,8 +114,8 @@ test('counts the people of an answer, and those whose answer is not offered', ()
 });
 
 test('the page says who waits for a confirmation', () => {
-  const at = (platform: 'linkedin' | 'meta', leftOut: number, kept = 0) => ({
-    ...{ platform, leftOut, kept },
+  const at = (platform: 'linkedin' | 'meta', leftOut: number, kept = 0, asks: Asks = null) => ({
+    ...{ platform, leftOut, kept, asks, otherAnswers: 0 },
   });
   expect(describeUnconfirmed([at('linkedin', 2), at('meta', 3)])).toBe(
     '3 people are left out at Meta and 2 people at LinkedIn until you confirm them.',
@@ -83,8 +131,31 @@ test('the page says who waits for a confirmation', () => {
   );
   const changed =
     'Your last confirmation does not cover every platform and every way to match. People who need a new one are left out until you give it.';
-  expect(describeUnconfirmed([at('meta', 0)])).toBe(changed);
-  expect(describeUnconfirmed([at('linkedin', 0), at('meta', 3)])).toBe(
+  expect(describeUnconfirmed([at('meta', 0, 0, 'again')])).toBe(changed);
+  expect(describeUnconfirmed([at('linkedin', 0, 0, 'again'), at('meta', 3)])).toBe(
     `3 people are left out at Meta until you confirm them. ${changed}`,
+  );
+  expect(describeUnconfirmed([at('linkedin', 0, 0, 'first'), at('meta', 3)])).toBe(
+    '3 people are left out at Meta until you confirm them. Some people may need your confirmation for LinkedIn too. They are left out until you give it.',
+  );
+  expect(describeUnconfirmed([at('linkedin', 0, 0, 'first'), at('meta', 0, 0, 'first')])).toBe(
+    'Some people may need your confirmation for Meta and LinkedIn. They are left out until you give it.',
+  );
+});
+
+test('the page never asks for a confirmation that nobody can give', () => {
+  const nobody = { leftOut: 0, kept: 0, asks: null };
+  const meta = { platform: 'meta' as const, ...nobody, otherAnswers: 1 };
+  const linkedin = { platform: 'linkedin' as const, ...nobody, otherAnswers: 20 };
+  const why =
+    'because we can confirm at most 500 answers of up to 300 characters each. Use fewer or shorter answers in the list.';
+  expect(canConfirm([meta, linkedin])).toBe(false);
+  expect(describeUnconfirmed([linkedin, meta])).toBe(
+    `1 person with another answer is left out at Meta and 20 people at LinkedIn, ${why}`,
+  );
+  const waiting = { ...linkedin, otherAnswers: 0, leftOut: 2 };
+  expect(canConfirm([meta, waiting])).toBe(true);
+  expect(describeUnconfirmed([meta, waiting])).toBe(
+    `2 people are left out at LinkedIn until you confirm them. 1 person with another answer is left out at Meta, ${why}`,
   );
 });

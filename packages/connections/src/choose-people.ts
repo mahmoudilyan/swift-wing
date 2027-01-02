@@ -1,5 +1,11 @@
 import type { AudienceLead } from '@swift-wing/database';
-import { decideAdLead, findAdLevel, hasAgreed, hasConfirmedAgreement } from '@swift-wing/shared';
+import {
+  decideAdLead,
+  findAdLevel,
+  hasAgreed,
+  hasConfirmedAgreement,
+  isLeadConfirmed,
+} from '@swift-wing/shared';
 import type {
   AdCountryRule,
   AdLead,
@@ -58,7 +64,7 @@ type FindLevel = (leads: readonly KnownLead[]) => Level;
 
 const lostPerson: Level = { level: 'closed', country: null };
 
-function createLevelFinder({ platform, companyCountries, rules }: AudienceRequest): FindLevel {
+function createLevelFinder({ platform, companyCountries, rules }: Conditions): FindLevel {
   const known = new Map<string, Level>();
   return (leads) => {
     if (leads.some(({ source }) => source.isPersonLost)) {
@@ -141,19 +147,14 @@ export function countAsSent(
   return groups.list();
 }
 
-function readAgreedOn({ agreement }: AdLead, { platform, confirmed }: AudienceRequest) {
-  return platform === 'google_ads' && hasConfirmedAgreement(confirmed, { agreement })
-    ? agreement?.on
-    : undefined;
-}
+type Conditions = Omit<AudienceRequest, 'confirmed'>;
 
 function decide(
   { details, lead }: Candidate,
-  request: AudienceRequest,
+  { platform, match }: Conditions,
   { level, hash }: { level: AdLevel; hash: HashText },
 ): Answer {
-  const { platform, match, confirmed } = request;
-  const decision = decideAdLead({ platform, level, match, lead, confirmed });
+  const decision = decideAdLead({ platform, level, match, lead, confirmed: 'assumed' });
   if ('reason' in decision) {
     return decision;
   }
@@ -164,11 +165,7 @@ function decide(
     nameAndCompany: ways.name ? details.nameAndCompany : undefined,
   };
   const hashed = hashDetails(sent, '', hash);
-  if (hashed === undefined) {
-    return { reason: 'no_details' };
-  }
-  const agreedOn = readAgreedOn(lead, request);
-  return { details: agreedOn === undefined ? hashed : { ...hashed, agreedOn } };
+  return hashed === undefined ? { reason: 'no_details' } : { details: hashed };
 }
 
 function listDetails(answers: readonly Answer[]) {
@@ -184,29 +181,63 @@ function listAnswers(
     const decision = decisions[index];
     return decision !== undefined && 'details' in decision ? (lead.agreement?.how ?? []) : [];
   });
-  return level === 'agreement' ? [...new Set(answers)] : [];
+  if (level !== 'agreement') {
+    return [];
+  }
+  return answers.length < 2 ? answers : [...new Set(answers)];
 }
 
 function decidePerson(
   leads: readonly KnownLead[],
-  request: AudienceRequest,
+  conditions: Conditions,
   { blocked, findLevel, hash }: PersonTools,
 ) {
   const { country, level } = findLevel(leads);
-  const tools = { level, hash };
-  const candidates = leads.map((lead) => toCandidate(lead, request.platform, blocked));
-  const answers = candidates.map((candidate) => decide(candidate, request, tools));
+  const candidates = leads.map((lead) => toCandidate(lead, conditions.platform, blocked));
+  return {
+    country,
+    level,
+    candidates,
+    possible: candidates.map((candidate) => decide(candidate, conditions, { level, hash })),
+  };
+}
+
+type DecidedPerson = ReturnType<typeof decidePerson>;
+
+function confirm(
+  answer: Answer,
+  lead: AdLead | undefined,
+  { confirmed, level, platform }: { confirmed: Confirmed; level: AdLevel; platform: AdPlatform },
+): Answer {
+  if ('reason' in answer || lead === undefined) {
+    return answer;
+  }
+  if (!isLeadConfirmed(confirmed, level, lead)) {
+    return { reason: 'not_confirmed' };
+  }
+  const { agreement } = lead;
+  return platform === 'google_ads' &&
+    agreement !== null &&
+    hasConfirmedAgreement(confirmed, { agreement })
+    ? { details: { ...answer.details, agreedOn: agreement.on } }
+    : answer;
+}
+
+function confirmPerson(
+  { candidates, country, level, possible }: DecidedPerson,
+  platform: AdPlatform,
+  confirmed: Confirmed,
+) {
+  const answers = possible.map((answer, index) =>
+    confirm(answer, candidates[index]?.lead, { confirmed, level, platform }),
+  );
   const reasons = answers.flatMap((answer) => ('reason' in answer ? [answer.reason] : []));
-  const isWaiting = reasons.length === leads.length && reasons.includes('not_confirmed');
-  const assumed = { ...request, confirmed: 'assumed' as const };
-  const possible = isWaiting
-    ? candidates.map((candidate) => decide(candidate, assumed, tools))
-    : answers;
+  const isWaiting = reasons.length === answers.length && reasons.includes('not_confirmed');
   return {
     country,
     level,
     reasons,
-    answers: listAnswers(candidates, possible, level),
+    answers: listAnswers(candidates, isWaiting ? possible : answers, level),
     details: listDetails(answers)[0],
     waiting: isWaiting ? listDetails(possible) : [],
     hasAgreed: candidates.some(({ lead }) => hasAgreed(lead)),
@@ -221,35 +252,38 @@ type PreparedPeople = {
   leadCount: number;
 };
 
-function choose(
+function decidePeople(
   { blocked, hash, leadCount, optedOut, people }: PreparedPeople,
-  request: AudienceRequest,
-): ChosenPeople {
-  const findLevel = createLevelFinder(request);
+  conditions: Conditions,
+): (confirmed: Confirmed) => ChosenPeople {
+  const findLevel = createLevelFinder(conditions);
   const tools = { blocked, findLevel, hash };
-  const groups = createGroups();
-  const chosen = new Map<string, MatchDetails>();
-  const going: GoingPerson[] = [];
-  const unconfirmed: UnconfirmedPerson[] = [];
-  for (const lead of optedOut) {
-    groups.add(findLevel([lead]).country, 'do_not_contact');
-  }
-  for (const [person, leads] of people.entries()) {
-    const { details, ...decided } = decidePerson(leads, request, tools);
-    const { answers, country, level, reasons, waiting } = decided;
-    const key = details && readMemberKey(details);
-    if (details === undefined || key === undefined) {
-      reasons.forEach((reason) => {
-        groups.add(country, reason);
-      });
-      unconfirmed.push(...(waiting.length === 0 ? [] : [{ ...decided, person }]));
-    } else {
-      groups.add(country, 'same_person', leads.length - Number(!chosen.has(key)));
-      chosen.set(key, chosen.get(key) ?? details);
-      going.push({ person, level, answers });
+  const decided = people.map((leads) => decidePerson(leads, conditions, tools));
+  return (confirmed) => {
+    const groups = createGroups();
+    const chosen = new Map<string, MatchDetails>();
+    const going: GoingPerson[] = [];
+    const unconfirmed: UnconfirmedPerson[] = [];
+    for (const lead of optedOut) {
+      groups.add(findLevel([lead]).country, 'do_not_contact');
     }
-  }
-  return { people: [...chosen.values()], going, unconfirmed, leadCount, leftOut: groups.list() };
+    for (const [person, one] of decided.entries()) {
+      const { details, ...asked } = confirmPerson(one, conditions.platform, confirmed);
+      const { answers, country, level, reasons, waiting } = asked;
+      const key = details && readMemberKey(details);
+      if (details === undefined || key === undefined) {
+        reasons.forEach((reason) => {
+          groups.add(country, reason);
+        });
+        unconfirmed.push(...(waiting.length === 0 ? [] : [{ ...asked, person }]));
+      } else {
+        groups.add(country, 'same_person', one.candidates.length - Number(!chosen.has(key)));
+        chosen.set(key, chosen.get(key) ?? details);
+        going.push({ person, level, answers });
+      }
+    }
+    return { people: [...chosen.values()], going, unconfirmed, leadCount, leftOut: groups.list() };
+  };
 }
 
 export function createPeopleChooser(
@@ -274,7 +308,7 @@ export function createPeopleChooser(
       withEmail: count('email'),
       withPhone: count('phone'),
     },
-    choose: (request: AudienceRequest) => choose(prepared, request),
+    decide: (conditions: Conditions) => decidePeople(prepared, conditions),
   };
 }
 
@@ -282,5 +316,5 @@ export function choosePeople(
   leads: readonly AudienceLead[],
   request: AudienceRequest,
 ): ChosenPeople {
-  return createPeopleChooser(leads).choose(request);
+  return createPeopleChooser(leads).decide(request)(request.confirmed);
 }

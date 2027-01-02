@@ -13,8 +13,8 @@ export const leftOutReasons = [
   'closed',
   'no_agreement',
   'found_details',
-  'not_confirmed',
   'no_details',
+  'not_confirmed',
   'same_person',
 ] as const;
 export type LeftOutReason = (typeof leftOutReasons)[number];
@@ -103,7 +103,11 @@ export function hasConfirmedAgreement(
   );
 }
 
-function isConfirmed(confirmed: Confirmed, level: AdLevel, lead: AdLead) {
+export function isLeadConfirmed(
+  confirmed: Confirmed,
+  level: AdLevel,
+  lead: Pick<AdLead, 'agreement'>,
+): boolean {
   if (confirmed === 'assumed') {
     return true;
   }
@@ -167,5 +171,5 @@ export function decideAdLead({
   if (!hasOwn) {
     return { reason: 'no_details' };
   }
-  return isConfirmed(confirmed, level, lead) ? { ways } : { reason: 'not_confirmed' };
+  return isLeadConfirmed(confirmed, level, lead) ? { ways } : { reason: 'not_confirmed' };
 }

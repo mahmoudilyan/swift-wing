@@ -15,6 +15,7 @@ import { roundCreditsUp, roundToTwoDigits } from '@swift-wing/shared';
 import type {
   AdPlatform,
   AudienceMatch,
+  Confirmed,
   Estimate,
   EstimateInput,
   LeftOutGroup,
@@ -128,13 +129,20 @@ export async function estimateAudience(options: Options, request: Request): Prom
     listTicks(database, request),
   ]);
   const companyCountries = storedCountries ?? request.companyCountries ?? [];
-  const { counts, choose } = createPeopleChooser(leads, (text) => text);
+  const { counts, decide } = createPeopleChooser(leads, (text) => text);
   const { reachable, ...shownCounts } = counts;
-  const chosen = request.platforms.map((platform) => ({
+  const decided = request.platforms.map((platform) => ({
     platform,
-    ...choose({ platform, match, companyCountries, confirmed: 'assumed' }),
+    choose: decide({ platform, match, companyCountries }),
   }));
-  const platforms = chosen.map(({ leftOut, people, platform }) => {
+  const chooseFor = (confirmed: Confirmed) =>
+    decided.map(({ choose, platform }) => ({ platform, ...choose(confirmed) }));
+  const chosen = chooseFor('assumed');
+  const needs = describeNeeds({ chosen, match, newest });
+  const offered = new Set(needs.answers.map(({ how }) => how));
+  const reached =
+    needs.otherAnswers === 0 ? chosen : chooseFor({ answers: offered, hasUsNotice: true });
+  const platforms = reached.map(({ leftOut, people, platform }) => {
     const upTo = people.length;
     const nobodyBecause = upTo > 0 ? null : explainNobody(platform, match, leftOut);
     return { platform, upTo, about: estimateMatches(platform, upTo), nobodyBecause, leftOut };
@@ -144,7 +152,7 @@ export async function estimateAudience(options: Options, request: Request): Prom
     leadCount: leads.length,
     ...shownCounts,
     platforms,
-    needs: describeNeeds({ chosen, match, newest }),
+    needs,
     findEmails: await describeSearch(options, request, withoutEmail),
   };
 }

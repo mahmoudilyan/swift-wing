@@ -169,8 +169,8 @@ describe('why a lead is left out', () => {
       ['closed', { level: 'closed', lead: silent }],
       ['no_agreement', { lead: { ...silent, email: found, phone: missing } }],
       ['found_details', { lead: { ...agreed, email: found, phone: missing } }],
-      ['not_confirmed', { lead: agreed }],
       ['no_details', { lead: { ...agreed, email: missing, phone: missing } }],
+      ['not_confirmed', { lead: agreed }],
     ];
     const reasons = steps.map(([, request]) => decide({ ...request, confirmed: nobodyConfirmed }));
     expect(reasons).toEqual(steps.map(([reason]) => ({ reason })));

@@ -14,6 +14,8 @@ import {
   purgeAudiences,
   readGivenTicksOf,
   readTarget,
+  saveRemovalPlan,
+  startRemovalPlan,
 } from '../src/index.ts';
 import type { NewAudience } from '../src/index.ts';
 import {
@@ -37,6 +39,7 @@ const plugin = 'Tick box in our plugin';
 type Change = Partial<Pick<NewAudience, 'match' | 'name' | 'platforms' | 'ticks'>>;
 
 async function open(change: Change = {}) {
+  const requestId = randomUUID();
   const workspaceId = await createWorkspace(database);
   const { sheetId } = await createLeadList(database, { workspaceId, name: 'Buyers', leads: [] });
   for (const platform of platformsSetUp) {
@@ -46,10 +49,12 @@ async function open(change: Change = {}) {
     ...{ workspaceId, name: 'Buyers', platforms: ['meta' as const], match: byEmail, at },
     ...{ person: { userId: 'user_1', userName: 'Ines Falk' }, ticks: none },
   };
-  const created = await createAudience(database, {
-    ...{ ...saved, ...change, companyCountries: ['US'], sheetId },
-    ...{ requestId: randomUUID(), dailyMinute: 360, nextCheckAt: at },
-  });
+  const create = (again: Change = {}) =>
+    createAudience(database, {
+      ...{ ...saved, ...change, ...again, companyCountries: ['US'], sheetId },
+      ...{ requestId, dailyMinute: 360, nextCheckAt: at },
+    });
+  const created = await create();
   if (created.status !== 'created') throw new Error(created.status);
   const { audienceId } = created;
   const listTargets = () =>
@@ -59,7 +64,7 @@ async function open(change: Change = {}) {
       .where(eq(audienceTargets.audienceId, audienceId))
       .orderBy(asc(audienceTargets.id));
   return {
-    ...{ audienceId, sheetId, workspaceId, listTargets },
+    ...{ audienceId, create, sheetId, workspaceId, listTargets },
     save: (next: Change, userName = 'Ines Falk') =>
       changeAudience(database, {
         ...{ ...saved, ...change, ticks: none, ...next, audienceId },
@@ -82,7 +87,7 @@ async function open(change: Change = {}) {
         .update(audienceTargets)
         .set({
           tickNeeds,
-          listReadAt: new Date(),
+          ...{ listReadAt: new Date(), needsCountedAt: new Date() },
           syncedRevision: audienceTargets.requestedRevision,
         })
         .where(
@@ -114,7 +119,7 @@ test('a tick is stored with its words, its answers, platforms, ways, person and 
     },
     { ...stored, kind: 'us_notice', answers: [], wording: describeTick('us_notice', platforms) },
     {
-      ...{ ...stored, kind: 'google_first_party', answers: [] },
+      ...{ ...stored, kind: 'google_first_party', answers: [], platforms: ['google_ads'] },
       wording:
         "These people gave us their details directly, and we accept Google's Customer Match policy",
     },
@@ -201,41 +206,72 @@ test('a tick stays when its audience is deleted and purged', async () => {
   ]);
 });
 
-const agreement = { kind: 'agreement', needed: 5, leftOut: 3, kept: 0 } as const;
-const usNotice = { kind: 'us_notice', needed: 4, leftOut: 0, kept: 4 } as const;
-const google = { kind: 'google_first_party', needed: 9, leftOut: 3, kept: 4 } as const;
-const nobody = { leftOut: 0, kept: 0 };
+test('a tick given between two tries of one request is stored once, for what the person saw', async () => {
+  const platforms: AdPlatform[] = ['meta', 'google_ads'];
+  const audience = await open({ platforms });
+  const ticks = { answers: [plugin], usNotice: true, google: true };
+  const before = await audience.listTargets();
+  const targetIds = before.map(({ id }) => id);
+  const repeated = { status: 'repeated', audienceId: audience.audienceId };
 
-test('the page asks while the last plan left people out, also when paused or without a list', async () => {
+  expect(await audience.create()).toEqual({ ...repeated, targetIds: [] });
+  expect(await audience.create({ ticks })).toEqual({ ...repeated, targetIds });
+  expect((await audience.listTicks()).map(({ kind }) => kind).toSorted()).toEqual([
+    ...['agreement', 'google_first_party', 'us_notice'],
+  ]);
+  expect((await audience.listTargets()).map((target) => target.requestedRevision)).toEqual(
+    before.map((target) => target.requestedRevision + 1),
+  );
+  expect(await audience.create({ ticks })).toEqual({ ...repeated, targetIds: [] });
+  expect(await audience.listTicks()).toHaveLength(3);
+
+  const more = { ...none, answers: [plugin, 'On paper'] };
+  expect(await audience.create({ platforms: ['meta'], ticks: more })).toMatchObject({
+    targetIds: [],
+  });
+  const wider = { match: byBoth, platforms: [...platforms, 'linkedin' as const] };
+  expect(await audience.create({ ...wider, ticks: more })).toMatchObject({ targetIds });
+  expect((await audience.listTicks()).at(-1)).toMatchObject({
+    ...{ kind: 'agreement', answers: more.answers, platforms, matchedBy: ['email'] },
+  });
+});
+
+const nobody = { leftOut: 0, kept: 0, otherAnswers: 0, asks: null };
+const agreement = { kind: 'agreement', needed: 5, leftOut: 3, kept: 0, otherAnswers: 0 } as const;
+const usNotice = { ...agreement, kind: 'us_notice', needed: 4, leftOut: 0, kept: 4 } as const;
+const google = { ...agreement, kind: 'google_first_party', needed: 9, kept: 4 } as const;
+
+test('the page asks while the last plan left people out, also when paused, never without a list', async () => {
   const audience = await open({ platforms: ['meta', 'google_ads'] });
   const { audienceId, sheetId, workspaceId } = audience;
-  expect(await audience.unconfirmed()).toEqual([]);
 
   await audience.plan('meta', [agreement, usNotice]);
   await audience.plan('google_ads', [google, agreement, usNotice]);
   const asked = [
-    { platform: 'meta', leftOut: 3, kept: 4 },
-    { platform: 'google_ads', leftOut: 3, kept: 4 },
+    { platform: 'meta', ...nobody, leftOut: 3, kept: 4 },
+    { platform: 'google_ads', ...nobody, leftOut: 3, kept: 4 },
   ];
   expect(await audience.unconfirmed()).toEqual(asked);
 
   await pauseAudience(database, { workspaceId, audienceId, at });
   expect(await audience.unconfirmed()).toEqual(asked);
-  await database.update(sheets).set({ deletedAt: at }).where(eq(sheets.id, sheetId));
-  await database.update(audiences).set({ sheetId: null }).where(eq(audiences.id, audienceId));
-  expect(await audience.unconfirmed()).toEqual([]);
   const leads = [{ work_email: 'ada@shop.example' }];
   const { rowIds } = await createLeadList(database, { workspaceId, name: 'Others', leads });
   const added = { workspaceId, audienceId, rowId: rowIds[0] ?? '', workflowId: randomUUID() };
   await database.transaction((transaction) => addAudienceMember(transaction, added));
+  const setDeleted = (deletedAt: Date | null) =>
+    database.update(sheets).set({ deletedAt }).where(eq(sheets.id, sheetId));
+  await setDeleted(at);
+  expect(await audience.unconfirmed()).toEqual([]);
+  await setDeleted(null);
   expect(await audience.unconfirmed()).toEqual(asked);
 
   await audience.save({
     ...{ platforms: ['meta', 'google_ads'], ticks: { ...none, answers: [plugin], google: true } },
   });
   expect(await audience.unconfirmed()).toEqual([
-    { platform: 'meta', leftOut: 0, kept: 4 },
-    { platform: 'google_ads', leftOut: 0, kept: 4 },
+    { platform: 'meta', ...nobody, kept: 4 },
+    { platform: 'google_ads', ...nobody, kept: 4 },
   ]);
   await audience.save({
     ...{ platforms: ['meta', 'google_ads'], ticks: { ...none, usNotice: true } },
@@ -243,7 +279,7 @@ test('the page asks while the last plan left people out, also when paused or wit
   expect(await audience.unconfirmed()).toEqual([]);
 
   await audience.plan('meta', [{ ...agreement, leftOut: 1 }]);
-  expect(await audience.unconfirmed()).toEqual([{ platform: 'meta', leftOut: 1, kept: 0 }]);
+  expect(await audience.unconfirmed()).toEqual([{ platform: 'meta', ...nobody, leftOut: 1 }]);
   await deleteAudience(database, { workspaceId, audienceId, at });
   expect((await audience.unconfirmed()) ?? []).toEqual([]);
 });
@@ -256,11 +292,13 @@ test('the page asks at once when the tick does not cover a new platform or way',
   expect(await audience.unconfirmed()).toEqual([]);
 
   await audience.save({ platforms: ['linkedin', 'meta'] });
-  expect(await audience.unconfirmed()).toEqual([{ platform: 'linkedin', ...nobody }]);
+  expect(await audience.unconfirmed()).toEqual([
+    { platform: 'linkedin', ...nobody, asks: 'again' },
+  ]);
   await audience.save({ platforms: ['meta'] });
   expect(await audience.unconfirmed()).toEqual([]);
   await audience.save({ match: byBoth });
-  expect(await audience.unconfirmed()).toEqual([{ platform: 'meta', ...nobody }]);
+  expect(await audience.unconfirmed()).toEqual([{ platform: 'meta', ...nobody, asks: 'again' }]);
   await audience.save({ match: byBoth, ticks });
   expect(await audience.unconfirmed()).toEqual([]);
 });
@@ -270,4 +308,53 @@ test('an older tick that nobody needs any more asks for nothing', async () => {
   await audience.plan('meta', [{ ...usNotice, kept: 0 }]);
   await audience.save({ match: byBoth, ticks: { ...none, usNotice: true } });
   expect(await audience.unconfirmed()).toEqual([]);
+});
+
+test('a new audience without a tick asks before its first sync, without a number', async () => {
+  const audience = await open({ platforms: ['linkedin', 'google_ads'] });
+  expect(await audience.unconfirmed()).toEqual([
+    { platform: 'linkedin', ...nobody, asks: 'first' },
+    { platform: 'google_ads', ...nobody, asks: 'first' },
+  ]);
+  await audience.plan('linkedin', []);
+  await audience.plan('google_ads', []);
+  expect(await audience.unconfirmed()).toEqual([]);
+});
+
+test('a platform that was added asks for a first tick when nobody ever gave one', async () => {
+  const audience = await open();
+  await audience.plan('meta', [usNotice]);
+  await audience.save({ platforms: ['meta', 'google_ads'] });
+  expect(await audience.unconfirmed()).toEqual([
+    { platform: 'meta', ...nobody, kept: 4 },
+    { platform: 'google_ads', ...nobody, asks: 'first' },
+  ]);
+});
+
+test('a check that only takes people out never asks again for a tick that was given', async () => {
+  const audience = await open();
+  const { audienceId, workspaceId } = audience;
+  await audience.plan('meta', [agreement]);
+  await pauseAudience(database, { workspaceId, audienceId, at });
+  await audience.save({ ticks: { ...none, answers: [plugin] } });
+  expect(await audience.unconfirmed()).toEqual([]);
+
+  const [target] = await audience.listTargets();
+  const targetId = target?.id ?? '';
+  const planId = (await startRemovalPlan(database, targetId)) ?? '';
+  const plan = { targetId, planId, leadCount: 5, listReadAt: new Date(Date.now() + 1000) };
+  expect(await saveRemovalPlan(database, plan)).toBe(true);
+  expect(await audience.unconfirmed()).toEqual([]);
+
+  await audience.plan('meta', [{ ...agreement, leftOut: 1 }]);
+  expect(await audience.unconfirmed()).toEqual([{ platform: 'meta', ...nobody, leftOut: 1 }]);
+});
+
+test('people whose answer nobody can confirm are counted alone, also after the tick', async () => {
+  const audience = await open({ ticks: { ...none, answers: [plugin] } });
+  await audience.plan('meta', [{ ...agreement, leftOut: 0, otherAnswers: 7 }]);
+  const counted = [{ platform: 'meta', ...nobody, otherAnswers: 7 }];
+  expect(await audience.unconfirmed()).toEqual(counted);
+  await audience.save({ ticks: { ...none, answers: [plugin] } });
+  expect(await audience.unconfirmed()).toEqual(counted);
 });

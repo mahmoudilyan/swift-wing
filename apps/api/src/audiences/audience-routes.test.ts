@@ -115,7 +115,10 @@ test('makes an audience with its targets, its daily time and the ticks given', a
       ...{ ...given, kind: 'agreement', answers: ['Tick box', 'tick box '] },
       wording: describeTick('agreement', ['linkedin', 'google_ads']),
     },
-    { ...given, kind: 'google_first_party', answers: [], wording: googleTick },
+    {
+      ...{ ...given, platforms: ['google_ads'], kind: 'google_first_party' },
+      ...{ answers: [], wording: googleTick },
+    },
     { ...given, kind: 'us_notice', answers: [], wording: usNoticeTick },
   ]);
 });

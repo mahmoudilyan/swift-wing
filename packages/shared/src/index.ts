@@ -74,6 +74,7 @@ export * from './lead-values.ts';
 export * from './lead-view.ts';
 export * from './list-contract.ts';
 export * from './list-rules.ts';
+export { canBeConfirmed, offerAnswers } from './offer-answers.ts';
 export { chooseAdvice, listRemovals } from './rule-advice.ts';
 export type { RuleRemoval } from './rule-advice.ts';
 export * from './run-contract.ts';

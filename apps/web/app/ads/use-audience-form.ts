@@ -11,6 +11,8 @@ import type {
   DraftContext,
 } from './audience-draft.ts';
 import { keepSeenTicks, listShownTicks, readTicks, seeTick } from './audience-ticks.ts';
+import type { ShownTick } from './audience-ticks.ts';
+import { describeOpenTicks, notCounted } from './describe-ticks.ts';
 import { useEstimate } from './use-estimate.ts';
 
 export type FormAnswer = { error: string; field?: string | undefined } | undefined;
@@ -39,6 +41,17 @@ function readNeeds({ companyCountries }: AudienceValues, estimate: Estimate | un
   return companyCountries?.length === 0 ? undefined : estimate?.needs;
 }
 
+type Counting = { isCounted: boolean; ticks: readonly ShownTick[] };
+
+function describeUnsent(
+  { companyCountries, listId }: AudienceValues,
+  { kept }: Pick<DraftContext, 'kept'>,
+  { isCounted, ticks }: Counting,
+) {
+  const canCount = companyCountries?.length !== 0 && (listId !== null || kept !== null);
+  return isCounted || !canCount ? describeOpenTicks(ticks) : notCounted;
+}
+
 export function useAudienceForm({ answer, audienceId, context, start }: AudienceFormOptions) {
   const [draft, setDraft] = useState(start);
   const [withPhone, setWithPhone] = useState(0);
@@ -54,6 +67,8 @@ export function useAudienceForm({ answer, audienceId, context, start }: Audience
   }
 
   const needs = readNeeds(values, estimate);
+  const ticks = listShownTicks(needs, values, draft.ticks);
+  const isCounted = needs !== undefined && !counting.isCounting;
   const body = JSON.stringify({ ...values, ticks: readTicks(needs, values, draft.ticks) });
   const shown = JSON.stringify({ ...values, companyCountries: draft.companyCountries });
   const isAsked = values.companyCountries !== undefined;
@@ -91,7 +106,8 @@ export function useAudienceForm({ answer, audienceId, context, start }: Audience
     hasNobody: findNobody(estimate),
     matchChoices: draft.match,
     needs,
-    ticks: listShownTicks(needs, values, draft.ticks),
+    ticks,
+    unsentNote: describeUnsent(values, context, { isCounted, ticks }),
     platformChoices: draft.platforms,
     isChanged: JSON.stringify(draft) !== JSON.stringify(start),
     problem: refusal.problem,

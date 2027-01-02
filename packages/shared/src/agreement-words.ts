@@ -6,9 +6,25 @@ export function listWords(words: string) {
   return words.split(' ').map((word) => word.replaceAll('_', ' '));
 }
 
+function matchForms(forms: readonly string[]) {
+  const words = forms.map((form) => form.replaceAll('*', '[^ ]*'));
+  return new RegExp(`(?:^| )(?:${words.join('|')})(?= |$)`, 'u');
+}
+
 export function matchWords(...lists: readonly string[]) {
-  const forms = lists.flatMap(listWords).map((word) => word.replaceAll('*', '[^ ]*'));
-  return new RegExp(`(?:^| )(?:${forms.join('|')})(?= |$)`, 'u');
+  return matchForms(lists.flatMap(listWords));
+}
+
+function isInsideWords(form: string) {
+  return /^\*[\p{L}[\]]+\*$/u.test(form);
+}
+
+export function createWordFinder(...lists: readonly string[]) {
+  const forms = lists.flatMap(listWords);
+  const inside = forms.filter(isInsideWords).map((form) => form.replaceAll('*', ''));
+  const words = matchForms(forms.filter((form) => !isInsideWords(form)));
+  const parts = inside.length === 0 ? undefined : new RegExp(inside.join('|'), 'u');
+  return (text: string) => parts?.test(text) === true || words.test(text);
 }
 
 const adsNames = 'ads advert* *اعلان*';

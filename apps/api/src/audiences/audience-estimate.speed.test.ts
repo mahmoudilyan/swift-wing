@@ -1,33 +1,49 @@
 import { addFoundPeople, addOwnPeople, addSavedSearch } from '@swift-wing/database-testing';
 import { estimateSchema } from '@swift-wing/shared';
-import { beforeAll, expect, test } from 'vitest';
+import { beforeAll, beforeEach, expect, test } from 'vitest';
 import { openAdsApi } from '../../tests/open-ads-api.ts';
 import type { AdsWorkspace } from '../../tests/open-ads-api.ts';
 
 const { openWorkspace, query } = await openAdsApi();
 const platforms = ['linkedin', 'meta', 'google_ads'];
-const lists = { own: '', found: '', saved: '', answers: '' };
+const lists = { own: '', found: '', saved: '' };
+const plugin = 'Tick box in our plugin';
+const arabic = 'وافق على الإعلانات في نموذج على موقعنا عند شراء التطبيق من متجر زد الإلكتروني';
+const mixed = (text: string, form: string) =>
+  `case when position % 10 = 0 then '${text}' else rpad('${form} ' || position || ' ', 300, '${form}') end`;
+const answers = {
+  'English, different': mixed(plugin, 'Form of shop'),
+  'Arabic, different': mixed(arabic, 'نموذج على موقعنا'),
+  'Arabic, the same': `'${arabic}'`,
+};
+const agreed: Record<string, string> = {};
+let clerkOrganizationId = '';
 let workspace: AdsWorkspace;
 
 beforeAll(async () => {
-  workspace = await openWorkspace();
-  const { createList, workspaceId } = workspace;
+  const opened = await openWorkspace();
+  ({ clerkOrganizationId } = opened);
+  const { createList, workspaceId } = opened;
   lists.own = await createList([]);
   await addOwnPeople(query, { sheetId: lists.own });
-  lists.answers = await createList([], 'Agreed');
-  await addOwnPeople(query, { sheetId: lists.answers });
-  await query(
-    `with keys as (select jsonb_object_agg(field, key::text) as of from sheet_columns
-       where sheet_id = $1 and field is not null)
-     update sheet_rows set values = values || jsonb_build_object(of->>'country', 'Germany',
-       of->>'agreed_to_ads_on', '2026-04-03', of->>'ads_agreement',
-       case when position % 10 = 0 then 'Tick box in our plugin'
-         else rpad('Form of shop ' || position || ' ', 300, 'x') end)
-     from keys where sheet_id = $1`,
-    [lists.answers],
-  );
+  for (const [name, answer] of Object.entries(answers)) {
+    agreed[name] = await createList([], name);
+    await query(
+      `with keys as (select jsonb_object_agg(field, key::text) as of from sheet_columns
+         where sheet_id = $1 and field is not null)
+       insert into sheet_rows (sheet_id, position, values)
+       select $1, position, values || jsonb_build_object(of->>'country', 'Germany',
+         of->>'agreed_to_ads_on', '2026-04-03', of->>'ads_agreement', ${answer})
+       from keys, sheet_rows where sheet_id = $2`,
+      [agreed[name], lists.own],
+    );
+  }
   lists.found = await addFoundPeople(query, workspaceId);
   lists.saved = await addSavedSearch(query, { workspaceId, foundSheetId: lists.found });
+}, 300_000);
+
+beforeEach(async () => {
+  workspace = await openWorkspace(clerkOrganizationId);
 });
 
 async function measure(listId: string) {
@@ -55,17 +71,31 @@ test.each(['own', 'saved'] as const)(
   },
 );
 
-test('counts 50,000 leads with 45,000 different answers within two seconds', async () => {
-  const measured = [await measure(lists.answers)];
+async function measureAgreed(name: string) {
+  const measured = [await measure(agreed[name] ?? '')];
   for (let round = 1; round < 5; round += 1) {
-    measured.push(await measure(lists.answers));
+    measured.push(await measure(agreed[name] ?? ''));
   }
-
   expect(Math.min(...measured.map(({ duration }) => duration))).toBeLessThan(2000);
-  const needs = measured[0]?.counted.needs;
+  return measured[0]?.counted;
+}
+
+test.each([
+  ['English, different', plugin],
+  ['Arabic, different', arabic],
+])('counts 50,000 leads with 45,000 answers within two seconds (%s)', async (name, how) => {
+  const counted = await measureAgreed(name);
+  const needs = counted?.needs;
   expect(needs?.answers).toHaveLength(500);
-  expect(needs?.answers[0]).toMatchObject({ how: 'Tick box in our plugin', count: 5000 });
+  expect(needs?.answers[0]).toMatchObject({ how, count: 5000 });
   expect(needs?.otherAnswers).toBe(45_000 - 499);
+  expect(counted?.platforms.map(({ upTo }) => upTo)).toEqual([5499, 5499, 5499]);
+});
+
+test('counts 50,000 leads with one Arabic answer within two seconds', async () => {
+  const counted = await measureAgreed('Arabic, the same');
+  expect(counted?.needs.answers).toMatchObject([{ how: arabic, count: 50_000 }]);
+  expect(counted?.platforms.map(({ upTo }) => upTo)).toEqual([50_000, 50_000, 50_000]);
 });
 
 test('leaves out everybody Swiftwing found the details of', async () => {

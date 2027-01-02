@@ -31,6 +31,7 @@ const { audiences: activities } = collectActivities(areas, {
   readCareers: () => Promise.reject(new Error('No website may be read')),
   ...{ log: () => undefined, now: access.now, signalWithStart: () => Promise.resolve(true) },
 });
+const counted = { platform: 'meta', leftOut: 0, kept: 0, otherAnswers: 0, asks: null };
 const startSchema = z.object({ status: z.literal('sync'), syncId: z.string() });
 const plannedSchema = z.object({ status: z.literal('planned') });
 
@@ -47,14 +48,18 @@ function runActivity(called: string, input: unknown) {
 
 type Shown = { listId: string | null; platforms: AdPlatform[]; match?: typeof byEmail };
 
-async function readNeeds(
+async function readEstimate(
   { send }: AdsWorkspace,
   { match = byEmail, ...shown }: Shown,
   id?: string,
 ) {
   const request = { ...shown, match, ...(id === undefined ? {} : { audienceId: id }) };
   const { body } = await send('POST', '/audiences/estimate', request);
-  return estimateSchema.parse(body).needs;
+  return estimateSchema.parse(body);
+}
+
+async function readNeeds(workspace: AdsWorkspace, shown: Shown, id?: string) {
+  return (await readEstimate(workspace, shown, id)).needs;
 }
 
 function tickEverything({ answers, hasGooglePeople, hasUsPeople }: TickNeeds) {
@@ -135,7 +140,7 @@ test('an answer in an imported file is asked for, ticked, stored, and then its p
 
   await audience.plan();
   expect(await audience.planned()).toEqual([]);
-  expect(await audience.unconfirmed()).toEqual([{ platform: 'meta', leftOut: 4, kept: 0 }]);
+  expect(await audience.unconfirmed()).toEqual([{ ...counted, leftOut: 4 }]);
 
   const needs = await readNeeds(workspace, shown, audience.id);
   expect(needs).toMatchObject({
@@ -226,7 +231,7 @@ test('only the answers that were shown are confirmed when the list changes meanw
   await audience.plan();
 
   expect(await audience.planned()).toEqual([hash(at('bob'))]);
-  expect(await audience.unconfirmed()).toEqual([{ platform: 'meta', leftOut: 1, kept: 0 }]);
+  expect(await audience.unconfirmed()).toEqual([{ ...counted, leftOut: 1 }]);
   expect(await readNeeds(workspace, shown, audience.id)).toMatchObject({
     answers: [
       { how: plugin.replace('Tick box', 'Later'), count: 1, isNew: true },
@@ -262,4 +267,61 @@ test('an audience without a list asks for the leads a workflow added', async () 
   const stranger = await openWorkspace();
   const foreign = { ...nowhere, audienceId: audience.id };
   expect((await stranger.send('POST', '/audiences/estimate', foreign)).status).toBe(404);
+});
+
+test('the form and the sync agree about answers that nobody can confirm', async () => {
+  const workspace = await openWorkspace();
+  const answers = Array.from({ length: 520 }, (_, index) => `${plugin}?order=${1000 + index}`);
+  const leads = [...answers, 'a'.repeat(301)].map((how, index) => ({
+    ...{ ...german, ads_agreement: how, work_email: at(`p${index}`) },
+  }));
+  const american = { work_email: at('ada') };
+  const shown: Shown = {
+    listId: await workspace.createList([...leads, american]),
+    platforms: ['linkedin', 'meta'],
+  };
+  const audience = await openAudience(workspace, shown);
+  const before = await readEstimate(workspace, shown, audience.id);
+  expect(before.needs).toMatchObject({ otherAnswers: 21, agreement: { waiting: 500 } });
+  expect(before.platforms).toMatchObject(
+    shown.platforms.map((platform) => ({
+      ...{ platform, upTo: 501 },
+      leftOut: [{ country: 'DE', reason: 'not_confirmed', count: 21 }],
+    })),
+  );
+  await audience.plan();
+  expect(await audience.unconfirmed()).toEqual(
+    shown.platforms.map((platform) => ({ ...counted, platform, leftOut: 501, otherAnswers: 21 })),
+  );
+
+  await audience.save({ ticks: tickEverything(before.needs) });
+  await audience.plan();
+
+  expect(await audience.planned()).toHaveLength(501 * 2);
+  const after = await readEstimate(workspace, shown, audience.id);
+  expect(after.platforms.map(({ upTo }) => upTo)).toEqual([501, 501]);
+  expect(after.needs).toMatchObject({ otherAnswers: 21, agreement: { waiting: 0 } });
+  expect(await audience.unconfirmed()).toEqual(
+    shown.platforms.map((platform) => ({ ...counted, platform, otherAnswers: 21 })),
+  );
+});
+
+test('a tick given before the same request is sent again is stored', async () => {
+  const workspace = await openWorkspace();
+  const listId = await workspace.createList([{ ...german, work_email: at('bob') }]);
+  await workspace.connect('meta');
+  const request = {
+    ...{ listId, platforms: ['meta'], match: byEmail, name: 'Buyers', requestId: randomUUID() },
+  };
+  const first = await workspace.send('POST', '/audiences', request);
+  const again = await workspace.send('POST', '/audiences', {
+    ...{ ...request, ticks: { answers: [plugin] } },
+  });
+
+  expect([first.status, again.status]).toEqual([201, 200]);
+  expect(again.body).toEqual(first.body);
+  const { id } = createdSchema.parse(again.body);
+  expect(
+    await query('select kind, answers from audience_permissions where audience_id = $1', [id]),
+  ).toEqual([{ kind: 'agreement', answers: [plugin] }]);
 });

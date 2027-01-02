@@ -3,7 +3,6 @@ import type { AdPlatform, AudienceMatch, Platform, TargetState } from '@swift-wi
 import { and, count, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../create-database.ts';
 import {
-  audienceAdditions,
   audienceMembers,
   audiences,
   audienceSyncs,
@@ -357,15 +356,6 @@ export type AudiencePage = ShownAudience & {
   unconfirmed: UnconfirmedPlatform[];
 };
 
-async function hasAdditions(database: Reader, audienceId: string) {
-  const found = await database
-    .select({ rowId: audienceAdditions.rowId })
-    .from(audienceAdditions)
-    .where(eq(audienceAdditions.audienceId, audienceId))
-    .limit(1);
-  return found.length > 0;
-}
-
 export async function findAudience(
   database: PageReader,
   request: AudienceRequest & { audienceId: string },
@@ -379,12 +369,11 @@ export async function findAudience(
   const { sheetId } = audience;
   const hasList = found.shown.list?.isDeleted === false;
   const match = readMatch(audience);
-  const [withoutEmailCount, emailColumnId, companyCountries, newest, canFill] = await Promise.all([
+  const [withoutEmailCount, emailColumnId, companyCountries, newest] = await Promise.all([
     hasList ? countWithoutEmail(database, { workspaceId, audienceId, sheetId }) : 0,
     findEmailColumn(database, hasList ? sheetId : null),
     readCompanyCountries(database, workspaceId),
     listNewestTicks(database, { workspaceId, audienceId }),
-    hasList || hasAdditions(database, audienceId),
   ]);
   return {
     ...found.shown,
@@ -397,7 +386,7 @@ export async function findAudience(
     withoutEmailCount,
     emailColumnId,
     hasCompanyCountries: companyCountries !== null,
-    unconfirmed: canFill ? listUnconfirmed({ newest, match }, found.live) : [],
+    unconfirmed: hasList ? listUnconfirmed({ newest, match }, found.live) : [],
   };
 }
 

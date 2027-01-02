@@ -4,6 +4,8 @@ import {
   findMissingTicks,
   googleTick,
   listNeededTicks,
+  listTickPlatforms,
+  listUsedWays,
   readGivenTicks,
   usNoticeTick,
 } from './ad-ticks.ts';
@@ -51,6 +53,16 @@ test('a person needs the tick of their level, and at Google its own one too', ()
   expect(findMissingTicks(american, 'meta', given)).toEqual(['us_notice']);
   const other = { level: 'agreement', answers: ['on paper', 'On  paper'] } as const;
   expect(findMissingTicks(other, 'meta', given)).toEqual(['agreement']);
+});
+
+test('the tick for Google is about Google only, and only ways that a platform uses count', () => {
+  const both = ['linkedin', 'google_ads'] as const;
+  expect(listTickPlatforms('google_first_party', both)).toEqual(['google_ads']);
+  expect(listTickPlatforms('agreement', both)).toEqual(both);
+  const everyWay = { name: true, email: true, phone: true };
+  expect(listUsedWays(['linkedin'], everyWay)).toEqual(['name', 'email']);
+  expect(listUsedWays(['google_ads'], everyWay)).toEqual(['email', 'phone']);
+  expect(listUsedWays(both, { ...everyWay, email: false })).toEqual(['name', 'phone']);
 });
 
 test('the sentence of a tick names the chosen platforms, Meta first', () => {

@@ -7,23 +7,30 @@ import "design/components/toolbar-button.elyx" as buttons
 import "design/components/notice.elyx" as notices
 
 // Stands under Where does your company work?, in the form of an audience. Each tick is there only when somebody can be sent with it, and goes away when nobody needs it. Saving without a tick is allowed.
-@variants(newPlatform, givenTicks)
+@variants(newPlatform, emptiedTicks, givenTicks)
 export permissionPart = frame {
   left: 0px,
   top: 0px,
   width: 688px,
   layout: {stack: {direction: .column, item-gap: lengths.space.l}},
-  children: [partTitle, agreement, usNotice, googlePolicy, hashedNote],
+  children: [partTitle, news, agreement, usNotice, googlePolicy, hashedNote],
 
   partTitle = text : styles.controlLabel {
     contents: "Permission"
+  }
+
+  // One sentence for every tick under it. It is there only while a box is open that was ticked or given before, and a screen reader says it at once.
+  news = text : styles.denseCell {
+    width: 100%,
+    display: .none,
+    contents: "Confirm again. New: LinkedIn, phone and 2 answers."
   }
 
   // For people who need an agreement. The answers are the text that stands in the list, the most common first.
   agreement = frame {
     width: 100%,
     layout: {stack: {direction: .column, item-gap: lengths.space.s}},
-    children: [answersLabel, answers, moreAnswers, otherAnswers, news, tickRow, waitingNote, givenBy],
+    children: [answersLabel, answers, moreAnswers, otherAnswers, tickRow, waitingNote, givenBy],
 
     answersLabel = text : styles.denseNote {
       contents: "How they agreed"
@@ -79,13 +86,6 @@ export permissionPart = frame {
       width: 100%,
       display: .none,
       contents: "12 people with other answers are left out, because we can confirm at most 500 answers of up to 300 characters each. Use fewer or shorter answers in the list."
-    }
-
-    // Only when a tick was given before and does not cover everything any more.
-    news = text : styles.denseCell {
-      width: 100%,
-      display: .none,
-      contents: "Confirm again. New: LinkedIn, phone and 2 answers."
     }
 
     tickRow = frame {
@@ -186,12 +186,12 @@ export newPlatform = frame : permissionPart {
   left: 0px,
   top: 760px,
 
-  agreement {
-    news {
-      display: .visible,
-      contents: "Confirm again. New: LinkedIn."
-    }
+  news {
+    display: .visible,
+    contents: "Confirm again. New: LinkedIn."
+  }
 
+  agreement {
     tickRow {
       tickWords {
         contents: "They gave us these details themselves and agreed to ads on Meta and LinkedIn. It was their choice, not a condition."
@@ -205,6 +205,29 @@ export newPlatform = frame : permissionPart {
 
   usNotice {
     display: .none
+  }
+
+  googlePolicy {
+    display: .none
+  }
+}
+
+// A new audience, after both boxes were ticked and LinkedIn was added. The boxes are empty again. Another list says: You chose another list. Please tick again.
+export emptiedTicks = frame : permissionPart {
+  left: 760px,
+  top: 760px,
+
+  news {
+    display: .visible,
+    contents: "You added LinkedIn. Please tick again."
+  }
+
+  agreement {
+    tickRow {
+      tickWords {
+        contents: "They gave us these details themselves and agreed to ads on Meta and LinkedIn. It was their choice, not a condition."
+      }
+    }
   }
 
   googlePolicy {
@@ -274,11 +297,27 @@ export countingNote = text : styles.denseNote {
   contents: "What you have to confirm shows here once the leads are counted."
 }
 
-// On the page of an audience, under the notice that it is paused. It is there only while a tick is missing, and the button opens the settings at the ticks.
-@variants(keptNotice, changedNotice)
+// Next to the button that saves, while a tick is open. On a phone it stands in place of the note about credits. Saving is still allowed.
+@variants(uncountedNote)
+export openTicksNote = text : styles.denseNote {
+  left: 760px,
+  top: 620px,
+  width: 420px,
+  contents: "474 people still need a tick under Permission. Nothing new is sent for them without it."
+}
+
+// While the leads are counted, and when the count failed.
+export uncountedNote = text : openTicksNote {
+  left: 760px,
+  top: 680px,
+  contents: "The leads are not counted yet. If you save now, people who need your confirmation are not sent until you give it."
+}
+
+// On the page of an audience, under the notice that it is paused. It is there only while a tick is missing and the list still exists, and the button opens the settings at the ticks.
+@variants(keptNotice, changedNotice, firstNotice, answersNotice)
 export confirmNotice = frame : notices.notice {
   left: 0px,
-  top: 1260px,
+  top: 1460px,
 
   noticeWords {
     noticeTitle {
@@ -301,7 +340,7 @@ export confirmNotice = frame : notices.notice {
 // Everybody was sent before, and only something new waits for the tick.
 export keptNotice = frame : confirmNotice {
   left: 0px,
-  top: 1360px,
+  top: 1560px,
 
   noticeWords {
     noticeText {
@@ -313,11 +352,45 @@ export keptNotice = frame : confirmNotice {
 // The platforms or the ways to match changed after the last tick, and nothing was counted since.
 export changedNotice = frame : confirmNotice {
   left: 0px,
-  top: 1460px,
+  top: 1660px,
 
   noticeWords {
     noticeText {
       contents: "Your last confirmation does not cover every platform and every way to match. People who need a new one are left out until you give it."
+    }
+  }
+}
+
+// Nobody ever gave a tick, and the first sync did not count yet.
+export firstNotice = frame : confirmNotice {
+  left: 0px,
+  top: 1760px,
+
+  noticeWords {
+    noticeText {
+      contents: "Some people may need your confirmation for Meta and LinkedIn. They are left out until you give it."
+    }
+  }
+}
+
+// No tick can help these people, so the button opens the list.
+export answersNotice = frame : confirmNotice {
+  left: 0px,
+  top: 1860px,
+
+  noticeWords {
+    noticeTitle {
+      contents: "Some answers can't be confirmed"
+    }
+
+    noticeText {
+      contents: "20 people with other answers are left out at Meta, because we can confirm at most 500 answers of up to 300 characters each. Use fewer or shorter answers in the list."
+    }
+  }
+
+  noticeAction {
+    buttonLabel {
+      contents: "Open the list"
     }
   }
 }

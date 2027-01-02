@@ -256,6 +256,7 @@ export function savePlan(
       usableCount: Math.min(usable, leadCount),
       leftOut,
       tickNeeds,
+      needsCountedAt: listReadAt,
       listReadAt,
       changeSeenAt: null,
     });

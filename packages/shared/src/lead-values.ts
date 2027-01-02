@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { countries, otherCountryNames } from './countries.ts';
 import type { Country } from './countries.ts';
+import { findTextParts } from './plain-letters.ts';
 
 export const blankMarkers: readonly string[] = ['', '-', 'n/a', 'na', 'none', 'null'];
 const companyForms = new Set(
@@ -22,12 +23,10 @@ export function isBlank(value: string) {
 }
 
 export function foldText(value: string) {
-  return value
-    .normalize('NFKD')
-    .replaceAll(/\p{M}/gu, '')
-    .toLowerCase()
-    .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+  const text = value.normalize('NFKD');
+  const { isUneven, marks, others } = findTextParts(text);
+  const plain = text.replaceAll(marks, '').toLowerCase();
+  return (isUneven.test(plain) ? plain.replaceAll(others, ' ') : plain).trim();
 }
 
 export function foldCompany(value: string) {

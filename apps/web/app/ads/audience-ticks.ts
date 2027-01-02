@@ -1,4 +1,4 @@
-import { coversPlatform, listPlatformWays } from '@swift-wing/shared';
+import { coversPlatform, listTickPlatforms, listUsedWays } from '@swift-wing/shared';
 import type {
   AdPlatform,
   AudienceMatch,
@@ -13,69 +13,113 @@ export type Choices = {
   platforms: readonly AdPlatform[];
   match: AudienceMatch;
 };
-export type SeenTick = Choices & { answers: readonly string[] };
+export type SeenTick = Choices & { answers: readonly string[]; isEmptied: boolean };
 export type SeenTicks = Partial<Record<TickKind, SeenTick | undefined>>;
 export type TickNews = {
   platforms: readonly AdPlatform[];
   ways: readonly (keyof AudienceMatch)[];
   answerCount: number;
+  isOtherList: boolean;
 };
 export type ShownTick = {
   kind: TickKind;
   status: 'given' | 'open' | 'ticked';
   given: TickState['given'];
+  isEmptied: boolean;
   news: TickNews;
   waiting: number;
 };
 
-const ways = ['name', 'email', 'phone'] as const;
+const nothingNew: TickNews = { platforms: [], ways: [], answerCount: 0, isOtherList: false };
 
 export function seeTick(choices: Choices, needs: Pick<TickNeeds, 'answers'>): SeenTick {
-  return { ...choices, answers: needs.answers.map(({ how }) => how) };
+  return { ...choices, answers: needs.answers.map(({ how }) => how), isEmptied: false };
 }
 
-function hasSeen(seen: SeenTick, { listId, match, platforms }: Choices) {
-  return (
-    seen.listId === listId &&
-    platforms.every((platform) => seen.platforms.includes(platform)) &&
-    ways.every((way) => !match[way] || seen.match[way])
-  );
+function findUnseen(seen: SeenTick, { listId, match, platforms }: Choices, kind: TickKind) {
+  const wanted = listTickPlatforms(kind, platforms);
+  const known = wanted.filter((platform) => seen.platforms.includes(platform));
+  const knownWays = listUsedWays(listTickPlatforms(kind, seen.platforms), seen.match);
+  return {
+    platforms: wanted.filter((platform) => !known.includes(platform)),
+    ways: listUsedWays(known, match).filter((way) => !knownWays.includes(way)),
+    isOtherList: seen.listId !== listId,
+  };
+}
+
+function hasSeen(seen: SeenTick, choices: Choices, kind: TickKind) {
+  const { isOtherList, platforms, ways } = findUnseen(seen, choices, kind);
+  return !isOtherList && platforms.length + ways.length === 0;
 }
 
 export function keepSeenTicks(seen: SeenTicks, choices: Choices): SeenTicks {
   const keep = (kind: TickKind) => {
     const tick = seen[kind];
-    return tick !== undefined && hasSeen(tick, choices) ? { [kind]: tick } : {};
+    return tick === undefined || hasSeen(tick, choices, kind)
+      ? { [kind]: tick }
+      : { [kind]: { ...tick, isEmptied: true } };
   };
   return { ...keep('agreement'), ...keep('us_notice'), ...keep('google_first_party') };
 }
 
-function findNews({ answers }: TickNeeds, { match, platforms }: Choices, kind: TickKind) {
-  return (given: NonNullable<TickState['given']>): TickNews => {
-    const used = platforms.flatMap((platform) => listPlatformWays(platform, match));
-    return {
-      platforms: platforms.filter((platform) => !given.platforms.includes(platform)),
-      ways: ways.filter((way) => used.includes(way) && !given.ways.includes(way)),
-      answerCount: kind === 'agreement' ? answers.filter(({ isNew }) => isNew).length : 0,
-    };
+type Shown = Choices & { kind: TickKind; answers: TickNeeds['answers'] };
+
+function findNewsSinceTick(seen: SeenTick, { answers, kind, ...choices }: Shown): TickNews {
+  const unseen = findUnseen(seen, choices, kind);
+  const later = unseen.isOtherList ? [] : answers.filter(({ how }) => !seen.answers.includes(how));
+  return { ...unseen, answerCount: later.length };
+}
+
+function findNewsSinceGiven(
+  given: NonNullable<TickState['given']>,
+  { answers, kind, match, platforms }: Shown,
+): TickNews {
+  const wanted = listTickPlatforms(kind, platforms);
+  return {
+    platforms: wanted.filter((platform) => !given.platforms.includes(platform)),
+    ways: listUsedWays(wanted, match).filter((way) => !given.ways.includes(way)),
+    answerCount: answers.filter(({ isNew }) => isNew).length,
+    isOtherList: false,
   };
 }
 
-function coversChoices(given: TickState['given'], { match, platforms }: Choices) {
+function coversChoices({ platforms, ways }: NonNullable<TickState['given']>, shown: Shown) {
   return (
-    given !== null &&
-    platforms.every((platform) =>
-      coversPlatform({ matchedBy: given.ways, platforms: given.platforms }, platform, match),
-    )
+    listTickPlatforms(shown.kind, shown.platforms).every((platform) =>
+      coversPlatform({ matchedBy: ways, platforms }, platform, shown.match),
+    ) && !shown.answers.some(({ isNew }) => isNew)
   );
 }
 
-function isTicked(seen: SeenTick | undefined, choices: Choices, answers: readonly string[]) {
+function isTicked(seen: SeenTick, { answers, kind, ...choices }: Shown) {
   return (
-    seen !== undefined &&
-    hasSeen(seen, choices) &&
-    answers.every((answer) => seen.answers.includes(answer))
+    !seen.isEmptied &&
+    hasSeen(seen, choices, kind) &&
+    answers.every(({ how }) => seen.answers.includes(how))
   );
+}
+
+function findNews(shown: Shown, given: TickState['given'], seen: SeenTick | undefined) {
+  if (given !== null) {
+    return findNewsSinceGiven(given, shown);
+  }
+  return seen === undefined ? nothingNew : findNewsSinceTick(seen, shown);
+}
+
+function showTick(
+  shown: Shown,
+  { given, waiting }: TickState,
+  seen: SeenTick | undefined,
+): ShownTick {
+  const { kind } = shown;
+  if (given !== null && waiting === 0 && coversChoices(given, shown)) {
+    return { kind, status: 'given', given, isEmptied: false, news: nothingNew, waiting };
+  }
+  if (seen !== undefined && isTicked(seen, shown)) {
+    return { kind, status: 'ticked', given, isEmptied: false, news: nothingNew, waiting };
+  }
+  const news = findNews(shown, given, seen);
+  return { kind, status: 'open', given, isEmptied: seen !== undefined, news, waiting };
 }
 
 export function listShownTicks(
@@ -86,21 +130,12 @@ export function listShownTicks(
   if (needs === undefined) {
     return [];
   }
-  const show = (kind: TickKind, { given, waiting }: TickState): ShownTick => {
-    const answers = kind === 'agreement' ? needs.answers.map(({ how }) => how) : [];
-    const isGiven = waiting === 0 && coversChoices(given, choices);
-    const openStatus = isTicked(seen[kind], choices, answers) ? 'ticked' : 'open';
-    return {
-      kind,
-      status: isGiven ? 'given' : openStatus,
-      given,
-      news:
-        given === null || isGiven
-          ? { platforms: [], ways: [], answerCount: 0 }
-          : findNews(needs, choices, kind)(given),
-      waiting,
-    };
-  };
+  const show = (kind: TickKind, state: TickState) =>
+    showTick(
+      { ...choices, kind, answers: kind === 'agreement' ? needs.answers : [] },
+      state,
+      seen[kind],
+    );
   const isAtGoogle = needs.hasGooglePeople && choices.platforms.includes('google_ads');
   return [
     ...(needs.answers.length > 0 ? [show('agreement', needs.agreement)] : []),

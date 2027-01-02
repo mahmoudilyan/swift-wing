@@ -81,7 +81,9 @@ function FirstAudience() {
   );
 }
 
-function openForm() {
+type Counted = { error: string } | { value: Estimate };
+
+function openForm(count: () => Counted | Promise<Counted> = () => ({ value: estimate })) {
   const sent = vi.fn<(audience: Record<string, unknown>) => void>();
   const Stub = createRoutesStub([
     {
@@ -92,7 +94,7 @@ function openForm() {
         return null;
       },
     },
-    { path: '/ads/estimate', action: () => ({ value: estimate }) },
+    { path: '/ads/estimate', action: count },
   ]);
   render(<Stub initialEntries={['/ads/new']} />);
   const field = screen.getByRole('combobox', { name: 'Where does your company work?' });
@@ -141,8 +143,8 @@ test.each([
   expect(sent).toHaveBeenCalledWith(expect.objectContaining({ companyCountries: ['US'] }));
 });
 
-function openAnswered() {
-  const opened = openForm();
+function openAnswered(count?: () => Counted | Promise<Counted>) {
+  const opened = openForm(count);
   opened.type('united states');
   fireEvent.keyDown(opened.field, { key: 'Enter', code: 'Enter' });
   return opened;
@@ -182,4 +184,61 @@ test('an audience is saved without a tick too', async () => {
   });
   const ticks = { answers: [], usNotice: false, google: false };
   expect(sent).toHaveBeenCalledWith(expect.objectContaining({ ticks }));
+});
+
+const openNote =
+  '93 people still need a tick under Permission. Nothing new is sent for them without it.';
+
+test('a change that empties the ticks says so in a region that was there before', async () => {
+  const { save, sent } = openAnswered();
+  const isOn = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name }).checked;
+  await screen.findByRole('checkbox', { name: agreementWords });
+  const region = screen.getByRole('group', { name: 'Permission' }).querySelector('[role="status"]');
+  expect(region?.textContent).toBe('');
+  const press = (name: string) => {
+    fireEvent.click(screen.getByRole('checkbox', { name }));
+  };
+  press('Name and company');
+  await screen.findAllByText(openNote);
+  press(agreementWords);
+  press(noticeWords);
+  press('Phone');
+  expect([isOn(agreementWords), isOn(noticeWords), region?.textContent]).toEqual([true, true, '']);
+
+  press('Name and company');
+  expect([isOn(agreementWords), isOn(noticeWords)]).toEqual([false, false]);
+  expect(region?.isConnected).toBe(true);
+  expect(region?.textContent).toBe('You added name and company. Please tick again.');
+  const [button] = await screen.findAllByRole('button', {
+    name: 'Create audience',
+    description: openNote,
+  });
+  expect(button).toBeDefined();
+
+  press(agreementWords);
+  press(noticeWords);
+  expect(region?.textContent).toBe('');
+  expect(screen.queryByText(openNote)).toBeNull();
+  save();
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+  expect(sent.mock.calls[0]?.[0]).toMatchObject({ ticks: { usNotice: true } });
+});
+
+test.each([
+  ['failed', () => ({ error: 'We could not count these leads.' })],
+  ['still runs', () => new Promise<Counted>(() => undefined)],
+])('the form says who is not sent when the count %s', async (_, count) => {
+  openForm(count);
+  const note = /^The leads are not counted yet\. If you save now, people who need/;
+  expect(screen.queryByText(note)).toBeNull();
+  cleanup();
+
+  const { save, sent } = openAnswered(count);
+  expect(await screen.findAllByText(note)).toHaveLength(2);
+  save();
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
 });

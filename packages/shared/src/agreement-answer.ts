@@ -1,32 +1,46 @@
 import { foldDigits } from './agreement-date.ts';
-import { endingWords, listWords, matchWords, notWords } from './agreement-words.ts';
-import { foldText, isBlank } from './lead-values.ts';
+import {
+  createWordFinder,
+  endingWords,
+  listWords,
+  matchWords,
+  notWords,
+} from './agreement-words.ts';
+import { blankMarkers, foldText } from './lead-values.ts';
+import { findTextParts } from './plain-letters.ts';
 
 export const yesWords: readonly string[] = listWords('yes y true 1 نعم');
 export const onlyNoWords: readonly string[] = listWords('no n false 0 لا');
-const noes = matchWords(
+const noNames = [
   notWords,
   endingWords,
   'n nope none nothing nobody neither nor nah nay false against wasnt havent cant wont wouldnt couldnt expir* unchecked unticked مش مو ما كلا ابدا *انته*',
-);
+];
+const noes = matchWords(...noNames);
+const hasNo = createWordFinder(...noNames);
 const crosses = /[✗✘✖✕×☒☐⬜❌⛔🚫👎]/u;
+const unevenGap = /[_-]|\s{2}|[^\S ]/;
 const filledBox = '☒';
 const zero = /(?:^|\s|[^\p{N}][:=])([0٠]+)(?![\p{N}.:/-])/u;
 
 export function readCell(value: string) {
-  const text = foldDigits(value)
-    .normalize('NFKD')
-    .replaceAll(/[\p{Cf}\p{M}]/gu, '')
-    .replaceAll(/(\p{L})[\s_-]+/gu, '$1 ')
+  const normalized = foldDigits(value).normalize('NFKD');
+  const { afterLetter, hidden } = findTextParts(normalized);
+  const plain = normalized.replaceAll(hidden, '');
+  const text = (unevenGap.test(plain) ? plain.replaceAll(afterLetter, '$1 ') : plain)
     .trim()
     .toLowerCase();
-  return text !== 'none' && isBlank(text) ? '' : text;
+  return text !== 'none' && blankMarkers.includes(text) ? '' : text;
+}
+
+function isNo(text: string, folded: string) {
+  const isMarked = crosses.test(text) || (text.includes('0') && zero.test(text));
+  return text !== '' && (isMarked || hasNo(folded));
 }
 
 export function saysNo(value: string) {
   const text = readCell(value);
-  const isMarked = crosses.test(text) || zero.test(text);
-  return text !== '' && (isMarked || noes.test(foldText(text)));
+  return isNo(text, foldText(text));
 }
 
 export function isOnlyCross(value: string) {
@@ -47,6 +61,8 @@ export function saysOnlyYesOrNo(value: string) {
 }
 
 export function readAgreementAnswer(value: string) {
-  const text = foldText(readCell(value));
-  return text === '' || yesWords.includes(text) || saysNo(value) ? null : value.trim();
+  const text = readCell(value);
+  const folded = foldText(text);
+  const isAnswer = folded !== '' && !yesWords.includes(folded) && !isNo(text, folded);
+  return isAnswer ? value.trim() : null;
 }

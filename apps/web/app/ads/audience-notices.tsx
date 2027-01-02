@@ -4,27 +4,37 @@ import { Link } from 'react-router';
 import { AccountNotices } from '../connect/account-notices.tsx';
 import type { Moments } from '../describe-time.ts';
 import { listFailureNotices } from './describe-audience.ts';
-import { describeUnconfirmed } from './describe-ticks.ts';
+import { canConfirm, describeUnconfirmed } from './describe-ticks.ts';
 import { permissionId } from './permission-id.ts';
 
 function ConfirmNotice({ audience }: { audience: AudienceDetail }) {
   const { id, isDeleted, list, unconfirmed } = audience;
-  const isListGone = list === null || list.isDeleted;
-  return (
-    unconfirmed.length > 0 &&
-    !isDeleted && (
-      <Notice
-        title="Some people need your confirmation"
-        action={
-          <Button component={Link} to={`/ads/${id}/settings#${permissionId}`}>
-            Confirm
-          </Button>
-        }
-      >
-        {isListGone && 'The list was deleted, so this audience adds nobody. '}
-        {describeUnconfirmed(unconfirmed)}
-      </Notice>
-    )
+  if (unconfirmed.length === 0 || isDeleted || list === null) {
+    return false;
+  }
+  const words = describeUnconfirmed(unconfirmed);
+  return canConfirm(unconfirmed) ? (
+    <Notice
+      title="Some people need your confirmation"
+      action={
+        <Button component={Link} to={`/ads/${id}/settings#${permissionId}`}>
+          Confirm
+        </Button>
+      }
+    >
+      {words}
+    </Notice>
+  ) : (
+    <Notice
+      title="Some answers can't be confirmed"
+      action={
+        <Button component={Link} to={`/lists/${list.id}`}>
+          Open the list
+        </Button>
+      }
+    >
+      {words}
+    </Notice>
   );
 }
 

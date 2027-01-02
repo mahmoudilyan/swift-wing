@@ -77,6 +77,7 @@ export async function addAudience(
       await signalAudienceSyncs(signalWithStart, created.targetIds);
       return { id: created.audienceId, isNew: true };
     case 'repeated':
+      await signalAudienceSyncs(signalWithStart, created.targetIds);
       return { id: created.audienceId, isNew: false };
     case 'list_not_found':
       throw new HttpError(404, noList);

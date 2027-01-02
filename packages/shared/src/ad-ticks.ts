@@ -19,7 +19,22 @@ export type GivenTicks = {
   hasGoogleTick: boolean;
 };
 export type AskedPerson = { level: AdLevel; answers: readonly string[] };
-export type TickNeed = { kind: TickKind; needed: number; leftOut: number; kept: number };
+export type TickNeed = {
+  kind: TickKind;
+  needed: number;
+  leftOut: number;
+  kept: number;
+  otherAnswers: number;
+};
+
+export function listTickPlatforms(kind: TickKind, platforms: readonly AdPlatform[]) {
+  return platforms.filter((platform) => kind !== 'google_first_party' || platform === 'google_ads');
+}
+
+export function listUsedWays(platforms: readonly AdPlatform[], match: AudienceMatch) {
+  const used = platforms.flatMap((platform) => listPlatformWays(platform, match));
+  return (['name', 'email', 'phone'] as const).filter((way) => used.includes(way));
+}
 
 export function coversPlatform(
   { matchedBy, platforms }: Pick<StoredTick, 'matchedBy' | 'platforms'>,

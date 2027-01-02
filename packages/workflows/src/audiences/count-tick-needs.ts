@@ -1,19 +1,21 @@
 import type { ChosenPeople, UnconfirmedPerson } from '@swift-wing/connections';
-import { findMissingTicks, listNeededTicks, tickKinds } from '@swift-wing/shared';
+import { canBeConfirmed, findMissingTicks, listNeededTicks, tickKinds } from '@swift-wing/shared';
 import type { AdPlatform, AskedPerson, GivenTicks, TickNeed } from '@swift-wing/shared';
 
 type AskedPeople = Pick<ChosenPeople, 'going' | 'unconfirmed'> & {
   kept: readonly UnconfirmedPerson[];
+  offered: ReadonlySet<string>;
 };
 
 export function countTickNeeds(
-  { going, kept, unconfirmed }: AskedPeople,
+  { going, kept, offered, unconfirmed }: AskedPeople,
   platform: AdPlatform,
   given: GivenTicks,
 ): TickNeed[] {
   const staying = new Set<AskedPerson>(kept);
-  const needed = [...going, ...unconfirmed].flatMap((person) => listNeededTicks(person, platform));
-  const missing = unconfirmed.flatMap((person) =>
+  const asked = unconfirmed.filter((person) => canBeConfirmed(person, offered));
+  const needed = [...going, ...asked].flatMap((person) => listNeededTicks(person, platform));
+  const missing = asked.flatMap((person) =>
     findMissingTicks(person, platform, given).map((kind) => ({
       kind,
       isKept: staying.has(person),
@@ -28,7 +30,8 @@ export function countTickNeeds(
         needed: needed.filter((one) => one === kind).length,
         leftOut: ofKind.length - stayingCount,
         kept: stayingCount,
+        otherAnswers: kind === 'agreement' ? unconfirmed.length - asked.length : 0,
       };
     })
-    .filter((need) => need.needed > 0);
+    .filter((need) => need.needed + need.otherAnswers > 0);
 }

@@ -5,8 +5,8 @@ import type { Moments } from '../describe-time.ts';
 import { AnswerList } from './answer-list.tsx';
 import type { ShownTick } from './audience-ticks.ts';
 import {
+  describeChange,
   describeGiven,
-  describeNews,
   describeOtherAnswers,
   describeWaiting,
 } from './describe-ticks.ts';
@@ -34,11 +34,9 @@ function GivenTick({ form, moments, tick }: TickProps) {
 
 function OpenTick({ form, tick }: Omit<TickProps, 'moments'>) {
   const noteId = useId();
-  const news = describeNews(tick);
   const waiting = form.counting.isCounting ? undefined : describeWaiting(tick);
   return (
     <div>
-      <div role="status">{news !== undefined && <p className={classes['news']}>{news}</p>}</div>
       <Statement
         label={describeTick(tick.kind, form.values.platforms)}
         checked={tick.status === 'ticked'}
@@ -79,6 +77,9 @@ export function PermissionPart({ form, moments }: Omit<TickProps, 'tick'>) {
   const { needs, ticks, values } = form;
   return (
     <FormPart title="Permission" id={permissionId}>
+      <div role="status" className={classes['news']}>
+        {describeChange(ticks)}
+      </div>
       {needs === undefined ? (
         <FormNote>What you have to confirm shows here once the leads are counted.</FormNote>
       ) : (
