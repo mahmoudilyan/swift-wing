@@ -7,6 +7,7 @@ import type { CsvFile, CsvRow } from './read-csv.ts';
 import { createAgreementReader, findField } from './read-row-agreement.ts';
 
 const longestSummary = 200;
+const mayHaveLeft = 'If they said no or withdrew, their date stays.';
 const disarmedStart = /^'(?=[=@+-])/;
 
 type Reader = { target: ImportTarget; read: (values: readonly string[]) => string };
@@ -68,6 +69,16 @@ function addAnswers(readers: readonly Reader[]): Reader[] {
       });
 }
 
+function findReason(
+  unread: string | null,
+  { problems, takesDates }: { problems: readonly [boolean, string][]; takesDates: boolean },
+) {
+  if (unread !== null) {
+    return takesDates ? `${unread} ${mayHaveLeft}` : unread;
+  }
+  return problems.find(([isProblem]) => isProblem)?.[1] ?? null;
+}
+
 export function prepareRows(
   file: CsvFile,
   columns: readonly ImportColumn[],
@@ -103,19 +114,21 @@ export function prepareRows(
       .slice(0, longestSummary);
     return {
       row: { lineNumber, original, summary, cells, dateProblem, withdrawal },
-      reason: reason ?? problems.find(([isProblem]) => isProblem)?.[1] ?? null,
+      isReadable: reason === null,
+      reason: findReason(reason, { problems, takesDates: agreement.takesDates }),
     };
   }
 
   const accepted: ImportRow[] = [];
   const rejections: ImportRejection[] = [];
   for (const line of file.rows) {
-    const { row, reason } = prepare(line);
+    const { isReadable, row, reason } = prepare(line);
     if (reason === null) {
       accepted.push(row);
     } else {
-      const { lineNumber, original, summary } = row;
-      rejections.push({ lineNumber, original, summary, reason });
+      const { lineNumber, original, summary, withdrawal } = row;
+      const left = isReadable && withdrawal !== undefined ? { row } : {};
+      rejections.push({ lineNumber, original, summary, reason, ...left });
     }
   }
   return { targets, rows: accepted, rejections };

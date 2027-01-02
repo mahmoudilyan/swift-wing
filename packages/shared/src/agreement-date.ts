@@ -35,11 +35,23 @@ const oneWayForms = [
   String.raw`^(?<month>[a-z]+)\.? (?<day>\d{1,2})${ordinal},? (?<year>\d{4})${end}`,
 ].map((form) => new RegExp(form));
 
+export function foldDigits(value: string) {
+  return value.replaceAll(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) =>
+    String(digit.charCodeAt(0) % 16),
+  );
+}
+
+export function findLatestDay(days: readonly (string | null | undefined)[]) {
+  return days.reduce<string | null>(
+    (latest, day) => ((day ?? '') > (latest ?? '') ? (day ?? null) : latest),
+    null,
+  );
+}
+
 function foldDate(value: string) {
-  return value
+  return foldDigits(value)
     .normalize('NFKC')
     .replaceAll(/\p{Cf}/gu, '')
-    .replaceAll(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) % 16))
     .replaceAll(/\s+/g, ' ')
     .trim()
     .toLowerCase();

@@ -1,3 +1,4 @@
+import { foldDigits } from './agreement-date.ts';
 import { endingWords, listWords, matchWords, notWords } from './agreement-words.ts';
 import { foldText, isBlank } from './lead-values.ts';
 
@@ -9,10 +10,11 @@ const noes = matchWords(
   'n nope none nothing nobody neither nor nah nay false against wasnt havent cant wont wouldnt couldnt expir* unchecked unticked مش مو ما كلا ابدا *انته*',
 );
 const crosses = /[✗✘✖✕×☒☐⬜❌⛔🚫👎]/u;
+const filledBox = '☒';
 const zero = /(?:^|\s|[^\p{N}][:=])[0٠]+(?![\p{N}.:/-])/u;
 
 export function readCell(value: string) {
-  const text = value
+  const text = foldDigits(value)
     .normalize('NFKD')
     .replaceAll(/[\p{Cf}\p{M}]/gu, '')
     .replaceAll(/(\p{L})[\s_-]+/gu, '$1 ')
@@ -28,7 +30,8 @@ export function saysNo(value: string) {
 }
 
 export function isOnlyCross(value: string) {
-  return readCell(value).replace(crosses, '').trim() === '' && crosses.test(value);
+  const isCross = crosses.test(value) && !value.includes(filledBox);
+  return isCross && readCell(value).replace(crosses, '').trim() === '';
 }
 
 export function findNo(value: string) {

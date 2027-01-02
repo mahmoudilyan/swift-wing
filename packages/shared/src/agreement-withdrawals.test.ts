@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { AgreementDateOrder } from './agreement-date.ts';
-import { createRefusalReader, readRefusalKinds } from './agreement-refusals.ts';
+import { createRefusalReader, readRefusalKinds, speaksOfConsent } from './agreement-refusals.ts';
 import { createWithdrawalReader } from './agreement-withdrawals.ts';
 
 const now = new Date('2026-12-01T00:00:00Z');
@@ -11,7 +11,7 @@ type Options = { on?: string | null; order?: AgreementDateOrder | null };
 
 function readRow(row: Row, { on = day, order = null }: Options = {}) {
   const columns = Object.entries(row).map(([header, value], index) => ({
-    ...{ index, kinds: readRefusalKinds(header, [value]) },
+    ...{ index, kinds: readRefusalKinds(header, [value]), isNamed: speaksOfConsent(header) },
   }));
   const places = { answerAt: null, dateAt: null, now, order };
   const values = Object.values(row);
@@ -30,16 +30,23 @@ const isClear =
 const left = [
   ...['Unsubscribed', 'UNSUBSCRIBED', 'opted_out', 'Opted out', 'optedout', 'Withdrawn', 'Revoked'],
   ...['Consent withdrawn', 'Withdrew consent', 'Never subscribed', 'NOT_SUBSCRIBED', 'No consent'],
-  ...['Never opted in', 'Not agreed', 'Do not agree', 'Did not agree', 'Declined', 'Refused'],
+  ...['Never opted in', 'Not agreed', 'Do not agree', 'Did not agree'],
   ...['Do not contact', 'DNC', 'Blacklisted', 'No ads', 'No marketing', 'Permission denied'],
   ...['ألغى الاشتراك', 'انسحبت', 'سحب الموافقة', 'غير مشترك', 'غير موافق', 'لا أوافق', 'لم توافق'],
-  ...['رفض', 'مرفوضة', 'عدم التواصل'],
+  ...['عدم التواصل', 'تم إلغاء الاشتراك', 'تم سحب الموافقة', 'تم الانسحاب'],
+  ...['Has unsubscribed', 'Is unsubscribed', 'Has not agreed', 'Has been revoked'],
 ];
-const plainNoes = ['No', ' NO. ', 'n', 'false', '0', 'لا', '❌', '☐'];
+const turnedDown = [
+  ...['Declined', 'Refused', 'Denied', 'Rejected', 'Objected', 'Excluded', 'Has declined'],
+  ...['رفض', 'مرفوضة', 'تم الرفض', 'ملغي', 'ملغية', 'مستبعد'],
+];
+const plainNoes = ['No', ' NO. ', 'n', 'false', '0', '٠', 'لا', '❌', '☐'];
 const unclear = [
   ...['', '-', 'n/a', 'Pending', 'Consent pending', 'unknown', 'Maybe', '?', 'Cleaned', 'Bounced'],
   ...['Not withdrawn', 'Never unsubscribed', 'No, thanks', 'Not yet', 'yes, but no emails'],
   ...['Unsubscribed from Netflix', 'Told us that she unsubscribed', 'Runs no ads', 'Cancelled'],
+  ...['Opted out, opted in', 'Opt-in/Opt-out', 'Opt-out consent', 'Unsubscribed, subscribed'],
+  ...['Was not unsubscribed', '☒', 'تم'],
   ...['Ads rejected by Meta', 'in May', 'Yes', 'Subscribed', day, '30/06/26', '1448-03-15', '2'],
 ];
 
@@ -51,6 +58,18 @@ test.each(['Ads consent', 'Opt-in', 'Consent (1 = yes, 0 = no)', 'Status', 'ال
   },
 );
 
+test('a word that can be about an order is clear only in a column about consent', () => {
+  for (const header of ['Ads consent', 'Opt-in', 'Consent withdrawn on', 'الموافقة']) {
+    expect(turnedDown.filter((value) => !isClear(header)(value))).toEqual([]);
+  }
+  for (const header of ['Payment status', 'Order status', 'Quote', 'Status', 'حالة الطلب']) {
+    expect(turnedDown.filter(isClear(header))).toEqual([]);
+  }
+  const read = createWithdrawalReader([], { answerAt: 0, dateAt: 1, now, order: null });
+  expect(read(['Declined', ''], null)).toEqual({ on: null });
+  expect(read(['', 'Rejected'], null)).toEqual({ on: null });
+});
+
 test('a plain no is clear in a column about a yes', () => {
   expect(plainNoes.filter((value) => !isClear('Ads consent')(value))).toEqual([]);
 });
@@ -58,7 +77,20 @@ test('a plain no is clear in a column about a yes', () => {
 test.each(['Consent withdrawn on', 'Opted out', 'Do not contact', 'إلغاء الاشتراك'])(
   'a yes, a tick or a day that has come is clear under %s',
   (header) => {
-    const yes = ['Yes', 'y', 'TRUE', '1', 'نعم', 'x', '✓', '✅', day, '13/09/2026', 'Withdrawn'];
+    const yes = [
+      'Yes',
+      'y',
+      'TRUE',
+      '1',
+      '١',
+      'نعم',
+      'x',
+      '✓',
+      '✅',
+      day,
+      '13/09/2026',
+      'Withdrawn',
+    ];
     const no = [
       ...[...plainNoes, 'Pending', 'in May', 'Not relevant to me', 'Active', '2026-04-02'],
       ...['2028-09-01', '20260901', '0000-00-00', '24 months', ''],
@@ -108,11 +140,11 @@ test('the day of an expiry counts only when the row has no other day', () => {
   expect(readRow({ ...expiry, Status: 'Unsubscribed' }, { on: null })).toEqual({ on: null });
 });
 
-test('a day that can be read in two ways is clear only when both ways are', () => {
+test('a day that can be read in two ways is clear only when both ways are, and the later one counts', () => {
   const header = 'Consent withdrawn on';
   const read = (value: string, options: Options) => readRow({ [header]: value }, options);
 
-  expect(read('05/06/2026', {})).toEqual({ on: '2026-05-06' });
+  expect(read('05/06/2026', {})).toEqual({ on: '2026-06-05' });
   expect(read('05/06/2026', { order: 'day_first' })).toEqual({ on: '2026-06-05' });
   expect(read('05/03/2026', {})).toBeUndefined();
   expect(read('05/03/2026', { order: 'month_first' })).toEqual({ on: '2026-05-03' });
@@ -120,7 +152,9 @@ test('a day that can be read in two ways is clear only when both ways are', () =
 });
 
 test('the other days of a column decide how to read it, before those of the agreement', () => {
-  const columns = [{ index: 0, kinds: ['ended'] as const, order: 'day_first' as const }];
+  const columns = [
+    { index: 0, kinds: ['ended'] as const, isNamed: true, order: 'day_first' as const },
+  ];
   const places = { answerAt: null, dateAt: null, now };
 
   for (const order of ['month_first', null] as const) {

@@ -12,7 +12,6 @@ import {
   changeAgreements,
   countDateProblems,
   keepDeletedDays,
-  keepsUnclearDate,
   listKnownLeads,
   prepareNewPeople,
   readDeletedDays,
@@ -221,20 +220,15 @@ async function saveImport(
   return created.id;
 }
 
-function rejectKnown(
-  { lead, lines }: KnownLines,
-  { fields, changed }: { fields: readonly (LeadField | null)[]; changed: ChangedLines },
+function describeRejection(
+  { kept, taken }: ChangedLines,
+  { lineNumber }: ImportRow,
+  other: string,
 ) {
-  const isKept = keepsUnclearDate({ lead, lines }, { fields, changed });
-  return lines
-    .filter(({ lineNumber }) => !changed.updated.has(lineNumber))
-    .map((line) => {
-      if (changed.taken.has(line.lineNumber)) {
-        return rejectRow(line, takenDate);
-      }
-      const isReason = isKept && line.dateProblem === 'refused';
-      return rejectRow(line, isReason ? keptDate : 'Already in this list');
-    });
+  if (taken.has(lineNumber)) {
+    return takenDate;
+  }
+  return kept.has(lineNumber) ? keptDate : other;
 }
 
 async function saveLeads(
@@ -283,11 +277,20 @@ async function saveLeads(
   const repeated = accepted.flatMap(({ lines: [first, ...others] }) =>
     others.map((line) => {
       const reason = `Same person as line ${String(first?.lineNumber)}`;
-      return rejectRow(line, usedLines.has(line) ? `${reason}, date used` : reason);
+      const words = usedLines.has(line) ? `${reason}, date used` : reason;
+      return rejectRow(line, describeRejection(changed, line, words));
     }),
   );
-  const inList = known.flatMap((person) => rejectKnown(person, { fields, changed }));
-  const rejections = [...request.rejections, ...repeated, ...inList];
+  const inList = known
+    .flatMap(({ lines }) => lines)
+    .filter(({ lineNumber }) => !changed.updated.has(lineNumber))
+    .map((line) => rejectRow(line, describeRejection(changed, line, 'Already in this list')));
+  const leftOut = request.rejections.map(({ row, ...rejection }) =>
+    row === undefined
+      ? rejection
+      : { ...rejection, reason: describeRejection(changed, row, rejection.reason) },
+  );
+  const rejections = [...leftOut, ...repeated, ...inList];
   const importId = await saveImport(transaction, { listId, request, counts, rejections });
   return { status: 'imported', importId, listId };
 }
@@ -308,7 +311,7 @@ export function importLeads(database: Database, request: LeadImport): Promise<Le
       return { status: 'columns_changed' };
     }
     const fields = readFields(targets, existing);
-    const chosen = chooseImportRows(request.rows, { fields, knownLeads });
+    const chosen = chooseImportRows(request, { fields, knownLeads });
     const room = maximumListLeads - knownLeads.length;
     if (chosen.accepted.length > room) {
       return { status: 'no_room', room: Math.max(0, room) };

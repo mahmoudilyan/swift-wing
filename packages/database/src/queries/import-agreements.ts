@@ -1,9 +1,15 @@
-import { createLeadKeyIndex, leadKeys, readAgreementAnswer } from '@swift-wing/shared';
+import {
+  createLeadKeyIndex,
+  findLatestDay,
+  leadKeys,
+  readAgreementAnswer,
+} from '@swift-wing/shared';
 import type { LeadField, LeadKey } from '@swift-wing/shared';
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import { sheetRows } from '../schema/index.ts';
-import type { ImportRow, PersonLines } from './choose-import-rows.ts';
+import { chooseLastNo, readClearNo } from './choose-import-rows.ts';
+import type { ClearNo, FileLines, ImportRow, PersonLines } from './choose-import-rows.ts';
 import { isOneOf, splitIntoBatches } from './id-lists.ts';
 import { readFieldKeys } from './list-columns.ts';
 import type { ListColumn } from './list-columns.ts';
@@ -19,11 +25,10 @@ export type KnownLead = {
   lastDay: string | null;
 };
 
-export type KnownLines = { lead: KnownLead; lines: readonly ImportRow[] };
+export type KnownLines = FileLines & { lead: KnownLead };
 export type DeletedDays = (keys: readonly LeadKey[]) => string | null;
 type Fields = readonly (LeadField | null)[];
 type Agreement = { day: string; answer: string };
-type ClearNo = { line: ImportRow; on: string | null };
 type Decision = {
   agreement: Agreement | undefined;
   line: ImportRow | undefined;
@@ -31,16 +36,21 @@ type Decision = {
   withdrawal?: ClearNo | undefined;
 };
 type NewPerson = Decision & { cells: readonly string[]; deletedOn: string | null };
-type Change = { lead: KnownLead; lineNumber: number; day: string; answer: string | null };
-export type ChangedLines = Record<'taken' | 'updated', ReadonlySet<number>>;
+type Change = {
+  person: KnownLines;
+  lineNumber: number;
+  kind: 'marked' | 'taken' | 'updated';
+  agreement: Agreement | null;
+  deletedOn: string | null;
+};
+export type ChangedLines = Record<'kept' | 'taken' | 'updated', ReadonlySet<number>> & {
+  keptCount: number;
+};
 
-function findLatest(days: readonly (string | null)[]) {
-  return (
-    days
-      .filter((day) => day !== null)
-      .toSorted()
-      .at(-1) ?? null
-  );
+const listLines = ({ lines, noes }: FileLines) => [...lines, ...noes];
+
+function readLastDay({ on }: ClearNo) {
+  return on ?? new Date().toISOString().slice(0, 10);
 }
 
 export async function readDeletedDays(
@@ -65,7 +75,7 @@ export async function readDeletedDays(
     index.add({ day }, leadKeys(readLeadValues(values, fieldKeys)));
   }
   return (keys) =>
-    findLatest(
+    findLatestDay(
       [...index.findByStrongKey(keys), index.find(keys)].map((found) => found?.day ?? null),
     );
 }
@@ -93,7 +103,7 @@ export async function listKnownLeads(
       keys,
       storedDay: values[dayKey] ?? null,
       agreedOn: lead.agreed_to_ads_on,
-      lastDay: findLatest([lead.agreed_to_ads_on, deletedOn, findDeletedDay(keys)]),
+      lastDay: findLatestDay([lead.agreed_to_ads_on, deletedOn, findDeletedDay(keys)]),
     };
   });
 }
@@ -115,12 +125,10 @@ function findLatestAgreement(lines: readonly ImportRow[], fields: Fields) {
   return latest;
 }
 
-function findClearNo(lines: readonly ImportRow[]): ClearNo | undefined {
-  const noes = lines.flatMap((line) =>
-    line.withdrawal === undefined ? [] : [{ line, on: line.withdrawal.on }],
-  );
-  const latest = findLatest(noes.map(({ on }) => on));
-  return noes.find(({ on }) => on === null) ?? noes.find(({ on }) => on === latest);
+function findClearNo(lines: readonly ImportRow[]) {
+  return lines
+    .map(readClearNo)
+    .reduce<ClearNo | undefined>((last, no) => chooseLastNo(last, no), undefined);
 }
 
 function isAfter(latest: { agreement: Agreement } | undefined, no: ClearNo | undefined) {
@@ -128,27 +136,27 @@ function isAfter(latest: { agreement: Agreement } | undefined, no: ClearNo | und
   return latest !== undefined && withdrawnOn !== null && withdrawnOn < latest.agreement.day;
 }
 
-function decideAgreement(lines: readonly ImportRow[], fields: Fields): Decision {
-  const latest = findLatestAgreement(lines, fields);
-  const no = findClearNo(lines);
-  const hasAgreedAgain = isAfter(latest, no);
-  const withdrawal = hasAgreedAgain ? undefined : no;
+function decideAgreement(person: FileLines, fields: Fields): Decision {
+  const lines = listLines(person);
+  const latest = findLatestAgreement(person.lines, fields);
+  const withdrawal = findClearNo(lines);
+  const hasAgreedAgain = isAfter(latest, withdrawal);
   const refused = lines.find(
     (line) => line.dateProblem === 'refused' && !(hasAgreedAgain && line.withdrawal !== undefined),
   );
-  if (refused !== undefined || withdrawal !== undefined) {
+  if (refused !== undefined || (withdrawal !== undefined && !hasAgreedAgain)) {
     const problem = refused === undefined ? undefined : 'refused';
     return { agreement: undefined, line: refused, problem, withdrawal };
   }
   if (latest !== undefined) {
-    return { ...latest, problem: undefined };
+    return { ...latest, problem: undefined, withdrawal };
   }
   const isUnanswered = lines.some(({ dateProblem }) => dateProblem === 'unanswered');
   const problem = isUnanswered ? 'unanswered' : undefined;
   return { agreement: undefined, line: undefined, problem };
 }
 
-function useAgreement(
+function writeAgreement(
   cells: readonly string[],
   fields: Fields,
   { day, answer }: Record<keyof Agreement, string>,
@@ -161,73 +169,87 @@ function useAgreement(
   });
 }
 
+function emptyAgreement(
+  cells: readonly string[],
+  { agreement, line, problem, withdrawal }: Decision,
+  fields: Fields,
+) {
+  const isRefused = problem === 'refused' || withdrawal !== undefined;
+  if (!fields.includes('agreed_to_ads_on') || (agreement === undefined && !isRefused)) {
+    return cells;
+  }
+  const said = problem === 'refused' ? line?.cells[fields.indexOf('ads_agreement')] : undefined;
+  return writeAgreement(cells, fields, { day: '', answer: said ?? '' });
+}
+
 export function prepareNewPeople(
   people: readonly PersonLines[],
   { fields, findDeletedDay }: { fields: Fields; findDeletedDay: DeletedDays },
 ): NewPerson[] {
-  return people.map(({ keys, lines, row }) => {
-    const decision = decideAgreement(lines, fields);
-    const deletedOn = findDeletedDay(keys);
-    const { agreement, line, problem } = decision;
-    if (agreement !== undefined && (deletedOn === null || deletedOn < agreement.day)) {
-      return { ...decision, deletedOn, cells: useAgreement(row.cells, fields, agreement) };
+  return people.map((person) => {
+    const { keys, row } = person;
+    const decision = decideAgreement(person, fields);
+    const markedOn = findDeletedDay(keys);
+    const { agreement, withdrawal } = decision;
+    if (agreement !== undefined && (markedOn === null || markedOn < agreement.day)) {
+      const cells = writeAgreement(row.cells, fields, agreement);
+      return { ...decision, deletedOn: markedOn, cells };
     }
-    const answer =
-      problem === 'refused' ? (line?.cells[fields.indexOf('ads_agreement')] ?? '') : '';
-    const isEmptied = agreement !== undefined || problem === 'refused';
     return {
-      ...{ agreement: undefined, line, problem, deletedOn },
-      cells: isEmptied ? useAgreement(row.cells, fields, { day: '', answer }) : row.cells,
+      ...{ ...decision, agreement: undefined },
+      deletedOn: findLatestDay([markedOn, withdrawal && readLastDay(withdrawal)]),
+      cells: emptyAgreement(row.cells, decision, fields),
     };
   });
 }
 
-function chooseChange({ lead, lines }: KnownLines, fields: Fields): Change | undefined {
-  const { agreement, line, withdrawal } = decideAgreement(lines, fields);
-  const { agreedOn, lastDay } = lead;
+function chooseTaking(person: KnownLines, no: ClearNo): Change | undefined {
+  const { agreedOn } = person.lead;
+  const isOlder = no.on !== null && agreedOn !== null && no.on < agreedOn;
+  return isOlder
+    ? undefined
+    : {
+        ...{ person, agreement: null, lineNumber: no.line.lineNumber },
+        kind: agreedOn === null ? 'marked' : 'taken',
+        deletedOn: findLatestDay([agreedOn, readLastDay(no)]),
+      };
+}
+
+function chooseChange(person: KnownLines, fields: Fields): Change | undefined {
+  const { agreement, line, withdrawal } = decideAgreement(person, fields);
+  const { lastDay } = person.lead;
   if (agreement !== undefined && line !== undefined) {
-    const isNewer = lastDay === null || lastDay < agreement.day;
-    return isNewer ? { ...agreement, lead, lineNumber: line.lineNumber } : undefined;
+    if (lastDay === null || lastDay < agreement.day) {
+      const { lineNumber } = line;
+      return { person, kind: 'updated', agreement, lineNumber, deletedOn: null };
+    }
   }
-  const isOver =
-    withdrawal !== undefined && (withdrawal.on === null || withdrawal.on >= (agreedOn ?? ''));
-  return isOver && agreedOn !== null
-    ? { lead, lineNumber: withdrawal.line.lineNumber, day: agreedOn, answer: null }
-    : undefined;
+  return withdrawal === undefined ? undefined : chooseTaking(person, withdrawal);
 }
 
 function chooseChanges(people: readonly KnownLines[], fields: Fields) {
   return people
     .flatMap((person) => chooseChange(person, fields) ?? [])
-    .toSorted((left, right) => (left.lead.rowId < right.lead.rowId ? -1 : 1));
-}
-
-export function keepsUnclearDate(
-  { lead, lines }: KnownLines,
-  { fields, changed }: { fields: Fields; changed: ChangedLines },
-) {
-  return (
-    lead.agreedOn !== null &&
-    decideAgreement(lines, fields).problem === 'refused' &&
-    !lines.some(({ lineNumber }) => changed.taken.has(lineNumber))
-  );
+    .toSorted((left, right) => (left.person.lead.rowId < right.person.lead.rowId ? -1 : 1));
 }
 
 export function countDateProblems(
   { accepted, known }: { accepted: readonly PersonLines[]; known: readonly KnownLines[] },
   { fields, changed }: { fields: Fields; changed: ChangedLines },
 ) {
-  const people = [...accepted, ...known.filter(({ lead }) => lead.agreedOn === null)];
-  const problems = [...accepted, ...known].map(({ lines }) => decideAgreement(lines, fields));
+  const people = [...accepted, ...known.filter(({ lines }) => lines.length > 0)].map((person) => ({
+    problem: decideAgreement(person, fields).problem,
+    hasDate: 'lead' in person && person.lead.agreedOn !== null,
+  }));
   const unread = [...accepted, ...known].flatMap(({ lines }) =>
     lines.filter(({ dateProblem }) => dateProblem === 'unread'),
   );
+  const refused = people.filter(({ hasDate, problem }) => problem === 'refused' && !hasDate);
   return {
     unreadDateCount: unread.length,
-    unansweredCount: problems.filter(({ problem }) => problem === 'unanswered').length,
-    refusedCount: people.filter(({ lines }) => decideAgreement(lines, fields).problem === 'refused')
-      .length,
-    keptDateCount: known.filter((person) => keepsUnclearDate(person, { fields, changed })).length,
+    unansweredCount: people.filter(({ problem }) => problem === 'unanswered').length,
+    refusedCount: fields.includes('agreed_to_ads_on') ? refused.length : 0,
+    keptDateCount: changed.keptCount,
     takenDateCount: changed.taken.size,
   };
 }
@@ -254,7 +276,7 @@ export async function keepDeletedDays(
 }
 
 async function lockUnchanged(transaction: Transaction, changes: readonly Change[], dayKey: string) {
-  const rowIds = changes.map(({ lead }) => lead.rowId);
+  const rowIds = changes.map(({ person }) => person.lead.rowId);
   const locked = await transaction
     .select({
       rowId: sheetRows.id,
@@ -266,11 +288,11 @@ async function lockUnchanged(transaction: Transaction, changes: readonly Change[
     .orderBy(asc(sheetRows.id))
     .for('no key update');
   const rows = new Map(locked.map((row) => [row.rowId, row]));
-  return changes.filter(({ answer, day, lead }) => {
+  return changes.filter(({ agreement, person: { lead } }) => {
     const row = rows.get(lead.rowId);
     return (
       row?.storedDay === lead.storedDay &&
-      (answer === null || row.deletedOn === null || row.deletedOn < day)
+      (agreement === null || row.deletedOn === null || row.deletedOn < agreement.day)
     );
   });
 }
@@ -280,27 +302,62 @@ async function saveChanges(
   changes: readonly Change[],
   keys: { day: string; answer: string },
 ) {
-  const rowIds = changes.map(({ lead }) => lead.rowId);
-  const days = changes.map(({ day }) => day);
-  const answers = changes.map(({ answer }) => answer);
-  const isTaken = sql`changed.new_answer is null`;
+  const rowIds = changes.map(({ person }) => person.lead.rowId);
+  const kinds = changes.map(({ kind }) => kind);
+  const days = changes.map(({ agreement }) => agreement?.day ?? null);
+  const answers = changes.map(({ agreement }) => agreement?.answer ?? null);
+  const marks = changes.map(({ deletedOn }) => deletedOn);
   await transaction
     .update(sheetRows)
     .set({
-      values: sql`case when ${isTaken}
-        then ${sheetRows.values} - ${sql.param([keys.day, keys.answer])}::text[]
-        else ${sheetRows.values} || jsonb_build_object(
-          ${keys.day}::text, changed.agreed_on::text, ${keys.answer}::text, changed.new_answer) end`,
-      deletedAgreementOn: sql`case when ${isTaken}
-        then greatest(${sheetRows.deletedAgreementOn}, changed.agreed_on)
-        else ${sheetRows.deletedAgreementOn} end`,
+      values: sql`case changed.kind
+        when 'taken' then ${sheetRows.values} - ${sql.param([keys.day, keys.answer])}::text[]
+        when 'updated' then ${sheetRows.values} || jsonb_build_object(
+          ${keys.day}::text, changed.agreed_on::text, ${keys.answer}::text, changed.new_answer)
+        else ${sheetRows.values} end`,
+      deletedAgreementOn: sql`greatest(${sheetRows.deletedAgreementOn}, changed.deleted_on)`,
       updatedAt: sql`clock_timestamp()`,
     })
     .from(
-      sql`unnest(${sql.param(rowIds)}::uuid[], ${sql.param(days)}::date[], ${sql.param(answers)}::text[])
-        as changed(row_id, agreed_on, new_answer)`,
+      sql`unnest(${sql.param(rowIds)}::uuid[], ${sql.param(kinds)}::text[], ${sql.param(days)}::date[],
+        ${sql.param(answers)}::text[], ${sql.param(marks)}::date[])
+        as changed(row_id, kind, agreed_on, new_answer, deleted_on)`,
     )
     .where(eq(sheetRows.id, sql`changed.row_id`));
+}
+
+function countLines(
+  people: readonly KnownLines[],
+  changes: readonly Change[],
+  fields: Fields,
+): ChangedLines {
+  const updated = changes.filter(({ kind }) => kind === 'updated');
+  const told = new Set(updated.flatMap(({ person }) => listLines(person)));
+  const taken = new Set<number>();
+  for (const { lineNumber, person } of changes.filter(({ kind }) => kind === 'taken')) {
+    const lines = listLines(person);
+    if (!lines.some((line) => told.has(line))) {
+      taken.add(lineNumber);
+    }
+    for (const line of lines) {
+      told.add(line);
+    }
+  }
+  const kept = new Set<number>();
+  let keptCount = 0;
+  for (const person of people.filter(({ lead }) => lead.agreedOn !== null)) {
+    const lines = listLines(person);
+    const isRefused = decideAgreement(person, fields).problem === 'refused';
+    if (isRefused && !lines.some((line) => told.has(line))) {
+      keptCount += 1;
+      for (const line of lines.filter(({ dateProblem }) => dateProblem === 'refused')) {
+        told.add(line);
+        kept.add(line.lineNumber);
+      }
+    }
+  }
+  const numbers = updated.map(({ lineNumber }) => lineNumber);
+  return { kept, keptCount, taken, updated: new Set(numbers) };
 }
 
 export async function changeAgreements(
@@ -310,17 +367,14 @@ export async function changeAgreements(
 ): Promise<ChangedLines> {
   const fieldKeys = readFieldKeys(columns);
   const day = fieldKeys.get('agreed_to_ads_on');
-  const changed = { taken: new Set<number>(), updated: new Set<number>() };
-  if (day === undefined) {
-    return changed;
-  }
-  const keys = { day: String(day), answer: String(fieldKeys.get('ads_agreement')) };
-  for (const { items } of splitIntoBatches(chooseChanges(people, fields), batchSize)) {
-    const unchanged = await lockUnchanged(transaction, items, keys.day);
-    await saveChanges(transaction, unchanged, keys);
-    for (const { answer, lineNumber } of unchanged) {
-      changed[answer === null ? 'taken' : 'updated'].add(lineNumber);
+  const saved: Change[] = [];
+  if (day !== undefined) {
+    const keys = { day: String(day), answer: String(fieldKeys.get('ads_agreement')) };
+    for (const { items } of splitIntoBatches(chooseChanges(people, fields), batchSize)) {
+      const unchanged = await lockUnchanged(transaction, items, keys.day);
+      await saveChanges(transaction, unchanged, keys);
+      saved.push(...unchanged);
     }
   }
-  return changed;
+  return countLines(people, saved, fields);
 }

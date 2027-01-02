@@ -79,6 +79,7 @@ const accepted = matchWords(
 );
 const acceptedOrAds = matchWords(agreementNames, acceptanceNames, adsNames);
 const optsIn = matchWords('opt_in* opted_in* optin* optedin* subscribe subscribed');
+const consentByOptOut = matchWords('opt_out_consent* opted_out_consent* optout_consent*');
 const optsOut = matchWords('opt_out* opted_out* optout* optedout* in_out in_or_out unsub*');
 
 const dates = /date|time|(?:^| )(?:on|at|when|day|since)(?: |$)|تاريخ|يوم|وقت/u;
@@ -183,10 +184,20 @@ function takeOut(text: string, words: RegExp) {
   return { count: text.match(every)?.length ?? 0, rest: text.replaceAll(every, '') };
 }
 
+export function dropHelpers(text: string) {
+  return text.replace(/^(?:(?:has|have|is|was)(?: been)?|تم) /, '');
+}
+
 export function isOnlyRefusal(text: string) {
-  const left = takeOut(text.replace(/^(?:do|does|did) (?=not )/, ''), leavings);
+  const left = takeOut(dropHelpers(text).replace(/^(?:do|does|did) (?=not )/, ''), leavings);
   const not = takeOut(left.rest, nots);
-  return left.count + not.count === 1 && not.rest.replace(agreementsOnly, '').trim() === '';
+  const hasYes = left.count > 0 && [optsIn, accepted].some((words) => words.test(left.rest));
+  return (
+    left.count + not.count === 1 &&
+    !hasYes &&
+    !consentByOptOut.test(text) &&
+    not.rest.replace(agreementsOnly, '').trim() === ''
+  );
 }
 
 function saysNot(text: string) {

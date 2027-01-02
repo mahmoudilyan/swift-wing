@@ -1,13 +1,20 @@
 import { readCell, saysNo } from './agreement-answer.ts';
 import { hasStarted, isEmptyDate, readDateReadings } from './agreement-date.ts';
 import type { AgreementDateOrder } from './agreement-date.ts';
-import { isOnlyRefusal, listWords, mentionsAgreement, readHeaderKinds } from './agreement-words.ts';
+import {
+  dropHelpers,
+  isOnlyRefusal,
+  listWords,
+  mentionsAgreement,
+  readHeaderKinds,
+} from './agreement-words.ts';
 import type { RefusalKind } from './agreement-words.ts';
 import { foldText } from './lead-values.ts';
 
 export type RefusalColumn = {
   index: number;
   kinds: readonly RefusalKind[];
+  isNamed: boolean;
   order?: AgreementDateOrder | null;
 };
 type Agreed = { day: string | null; now: Date };
@@ -28,9 +35,14 @@ const withoutEnd = new Set(
     '0 never none no_expiry no_expiry_date no_expiration no_expiration_date no_end no_end_date no_limit not_applicable never_expires does_not_expire not_expired unlimited indefinite permanent forever غير_محدود غير_محدودة لا_ينتهي لا_تنتهي لا_يوجد ابدا',
   ),
 );
+const turnedDown = new Set(
+  listWords(
+    'declined denied refused rejected objected excluded رفض الرفض رفضت رافض رافضة مرفوض مرفوضة مستبعد مستبعدة ملغي ملغى ملغية ملغاة',
+  ),
+);
 const left = new Set(
   listWords(
-    'declined denied refused rejected objected excluded suppressed blacklisted blocklisted dnc no_ads no_marketing do_not_contact do_not_email do_not_mail do_not_call do_not_send_ads لا_ترسل_اعلانات لا_ترسلوا_اعلانات رفض رفضت رافض رافضة مرفوض مرفوضة مستبعد مستبعدة ملغي ملغى ملغية ملغاة عدم_التواصل عدم_الاتصال عدم_الازعاج',
+    'suppressed blacklisted blocklisted dnc no_ads no_marketing do_not_contact do_not_email do_not_mail do_not_call do_not_send_ads لا_ترسل_اعلانات لا_ترسلوا_اعلانات عدم_التواصل عدم_الاتصال عدم_الازعاج',
   ),
 );
 const longestLeft = 40;
@@ -58,12 +70,20 @@ function saysLeft(value: string) {
     return false;
   }
   const text = foldText(readCell(value));
-  return left.has(text) || (mentionsAgreement(text) && saysNo(value));
+  const isListed = [left, turnedDown].some((words) => words.has(dropHelpers(text)));
+  return isListed || (mentionsAgreement(text) && saysNo(value));
 }
 
-export function saysOnlyLeft(value: string) {
+export function saysOnlyLeft(value: string, { isNamed }: Pick<RefusalColumn, 'isNamed'>) {
   const text = foldText(readCell(value));
-  return saysLeft(value) && (left.has(text) || isOnlyRefusal(text));
+  const word = dropHelpers(text);
+  return turnedDown.has(word)
+    ? isNamed
+    : saysLeft(value) && (left.has(word) || isOnlyRefusal(text));
+}
+
+export function speaksOfConsent(header: string) {
+  return readHeaderKinds(header).length > 0;
 }
 
 export function readRefusalKinds(header: string, values: readonly string[]) {
@@ -79,7 +99,7 @@ export function countRefusals(header: string, values: readonly string[], now: Da
 }
 
 export function createRefusalReader(
-  columns: readonly RefusalColumn[],
+  columns: readonly Pick<RefusalColumn, 'index' | 'kinds'>[],
   { answerAt, now }: { answerAt: number | null; now: Date },
 ) {
   return (values: readonly string[], day: string | null) =>

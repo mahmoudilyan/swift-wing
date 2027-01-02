@@ -9,6 +9,7 @@ import {
   readDateReadings,
   readRefusalKinds,
   saysNo,
+  speaksOfConsent,
 } from '@swift-wing/shared';
 import type {
   AgreementColumns,
@@ -27,6 +28,7 @@ export type RowAgreement = {
   order: AgreementDateOrder | null;
   refuses: (values: readonly string[], day: string | null) => boolean;
   findWithdrawal: (values: readonly string[], day: string | null) => Withdrawal | undefined;
+  takesDates: boolean;
 };
 
 function isDate(value: string) {
@@ -101,7 +103,8 @@ async function findRefusalColumns(
     const values = rows.map((row) => row[index] ?? '');
     const kinds = index === dateAt || index === answerAt ? [] : readRefusalKinds(header, values);
     if (kinds.length > 0) {
-      found.push({ index, kinds, order: readAgreementFacts(values).order });
+      const { order } = readAgreementFacts(values);
+      found.push({ index, kinds, isNamed: speaksOfConsent(header), order });
     }
     await setImmediate();
   }
@@ -117,12 +120,20 @@ async function chooseRefusalColumns(
     purpose,
   }: { hasDates: boolean; ignored: readonly number[]; purpose: AgreementPart['purpose'] | null },
 ) {
-  const isRead = purpose !== 'emails' && hasDates;
-  const known = isRead ? await findRefusalColumns(content, places) : [];
+  const isAsked = purpose !== 'emails' && hasDates;
+  const known = isAsked ? await findRefusalColumns(content, places) : [];
   if (ignored.some((ignoredAt) => !known.some(({ index }) => index === ignoredAt))) {
     throw new HttpError(400, 'The request is not valid.');
   }
   return known.filter(({ index }) => !ignored.includes(index));
+}
+
+function findsNoes(
+  { purpose }: { purpose: AgreementPart['purpose'] | null },
+  refusalColumns: readonly RefusalColumn[],
+  answerAt: number | null,
+) {
+  return purpose !== 'emails' && (refusalColumns.length > 0 || answerAt !== null);
 }
 
 export async function chooseAgreement(
@@ -144,8 +155,8 @@ export async function chooseAgreement(
     isOnlyEmails ? addUnusedColumns(content, columns) : columns,
   );
   const found = findAgreementColumns(described, existingColumns);
-  const hasDates =
-    found.dateAt !== null || existingColumns.some(({ field }) => field === 'agreed_to_ads_on');
+  const isDated = existingColumns.some(({ field }) => field === 'agreed_to_ads_on');
+  const hasDates = found.dateAt !== null || isDated;
   const refusalColumns = await chooseRefusalColumns(content, found, { ...answers, hasDates });
   const problems = Object.values(findAgreementProblems(described, found, answers));
   if (problems.length > 0) {
@@ -162,6 +173,7 @@ export async function chooseAgreement(
     findWithdrawal: isOnlyEmails
       ? () => undefined
       : createWithdrawalReader(refusalColumns, { answerAt, dateAt, now, order }),
+    takesDates: isDated && findsNoes(answers, refusalColumns, answerAt),
     leftOut: isOnlyEmails ? found.about : [],
   };
 }

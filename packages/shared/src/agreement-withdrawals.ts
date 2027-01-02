@@ -1,5 +1,5 @@
 import { isOnlyCross, onlyNoWords, readCell, yesWords } from './agreement-answer.ts';
-import { hasStarted, readDateReadings } from './agreement-date.ts';
+import { findLatestDay, hasStarted, readDateReadings } from './agreement-date.ts';
 import type { AgreementDateOrder } from './agreement-date.ts';
 import { saysOnlyLeft, ticks } from './agreement-refusals.ts';
 import type { RefusalColumn } from './agreement-refusals.ts';
@@ -9,6 +9,7 @@ import { foldText } from './lead-values.ts';
 
 export type Withdrawal = { on: string | null };
 type Agreed = { day: string | null; now: Date; order: AgreementDateOrder | null };
+type Place = Pick<RefusalColumn, 'isNamed' | 'kinds'>;
 type ClearNo = { kind: RefusalKind; on: string | null };
 
 const tickSigns = new Set(listWords(ticks));
@@ -20,16 +21,12 @@ function readDays(value: string, order: AgreementDateOrder | null) {
   return order === null || chosen === undefined ? days : [chosen];
 }
 
-function findLatest(days: readonly (string | null)[]) {
-  return days.reduce((latest, day) => ((day ?? '') > (latest ?? '') ? day : latest), null);
-}
-
 function readEnd(kind: RefusalKind, value: string, { day, now, order }: Agreed) {
   const days = readDays(value, order);
   const hasCome = (reading: string) =>
     kind === 'ended' ? hasStarted(reading, now) : reading < now.toISOString().slice(0, 10);
   const isOver = days.every((reading) => hasCome(reading) && reading >= (day ?? ''));
-  return isOver ? days[0] : undefined;
+  return isOver ? days.at(-1) : undefined;
 }
 
 function isPlain(kind: RefusalKind, value: string) {
@@ -45,15 +42,19 @@ function isPlain(kind: RefusalKind, value: string) {
   }
 }
 
-function readClearNo(kind: RefusalKind, value: string, agreed: Agreed): ClearNo | undefined {
+function readClearNo(
+  { isNamed, kind }: Pick<Place, 'isNamed'> & { kind: RefusalKind },
+  value: string,
+  agreed: Agreed,
+): ClearNo | undefined {
   const end = kind === 'given' ? undefined : readEnd(kind, value, agreed);
-  return end !== undefined || isPlain(kind, value) || saysOnlyLeft(value)
+  return end !== undefined || isPlain(kind, value) || saysOnlyLeft(value, { isNamed })
     ? { kind, on: end ?? null }
     : undefined;
 }
 
-function readCellNo(kinds: readonly RefusalKind[], value: string, agreed: Agreed) {
-  const noes = kinds.flatMap((kind) => readClearNo(kind, value, agreed) ?? []);
+function readCellNo({ isNamed, kinds }: Place, value: string, agreed: Agreed) {
+  const noes = kinds.flatMap((kind) => readClearNo({ isNamed, kind }, value, agreed) ?? []);
   return noes.length === kinds.length ? noes : [];
 }
 
@@ -66,15 +67,15 @@ export function createWithdrawalReader(
     order,
   }: Omit<Agreed, 'day'> & { answerAt: number | null; dateAt: number | null },
 ) {
-  const given = ['given'] as const;
-  const answers = answerAt === null ? [] : [{ index: answerAt, kinds: given }];
+  const given = { kinds: ['given'] as const, isNamed: true };
+  const answers = answerAt === null ? [] : [{ index: answerAt, ...given }];
   const read: readonly RefusalColumn[] = [...columns, ...answers];
   return (values: readonly string[], day: string | null): Withdrawal | undefined => {
     const agreed = { day, now, order };
     const date = dateAt === null ? '' : (values[dateAt] ?? '');
     const noes = [
-      ...read.flatMap(({ index, kinds, order: own }) =>
-        readCellNo(kinds, values[index] ?? '', { ...agreed, order: own ?? order }),
+      ...read.flatMap(({ index, order: own, ...place }) =>
+        readCellNo(place, values[index] ?? '', { ...agreed, order: own ?? order }),
       ),
       ...(/\p{L}/u.test(date) ? readCellNo(given, date, agreed) : []),
     ];
@@ -83,7 +84,7 @@ export function createWithdrawalReader(
     }
     const ends = noes.flatMap(({ kind, on }) => (kind === 'ended' ? [on] : []));
     const hasOnlyExpired = noes.every(({ kind, on }) => kind === 'expires' && on !== null);
-    const latest = findLatest([day, ...ends]);
-    return { on: latest ?? (hasOnlyExpired ? findLatest(noes.map(({ on }) => on)) : null) };
+    const latest = findLatestDay([day, ...ends]);
+    return { on: latest ?? (hasOnlyExpired ? findLatestDay(noes.map(({ on }) => on)) : null) };
   };
 }

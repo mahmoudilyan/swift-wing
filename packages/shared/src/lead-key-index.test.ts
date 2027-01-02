@@ -24,3 +24,14 @@ test('finds every owner of a strong key, and only the one left after a merge', (
   expect(index.findByStrongKey(both)).toEqual(['first']);
   expect(index.find(leadKeys({ work_email: 'ada@acme.com' }))).toBe('first');
 });
+
+test('finds everybody of the same name, but nobody whose strong key is of the same kind', () => {
+  const index = createLeadKeyIndex<string>();
+  index.add('only the name', leadKeys(ada));
+  index.add('other email', leadKeys({ ...ada, work_email: 'ada@birch.com' }));
+
+  const sameName = leadKeys({ ...ada, work_email: 'ada@acme.com' });
+  expect(index.findByWeakKey(sameName)).toEqual(['only the name']);
+  expect(index.findByWeakKey(leadKeys(ada))).toEqual(['only the name', 'other email']);
+  expect(index.findByWeakKey([])).toEqual([]);
+});

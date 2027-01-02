@@ -34,7 +34,8 @@ export function createAgreementReader(
   return (read: readonly string[], values: readonly string[]): AgreementCells => {
     const cells = [...read];
     if (dateAt === -1) {
-      return { cells, dateProblem: undefined, withdrawal: findWithdrawal(values, null) };
+      const dateProblem = refuses(values, null) ? 'refused' : undefined;
+      return { cells, dateProblem, withdrawal: findWithdrawal(values, null) };
     }
     const { answer, day, problem, withdrawal } = readDated(cells, values);
     cells[dateAt] = day ?? '';

@@ -1,3 +1,4 @@
+import type { ImportColumn } from '@swift-wing/shared';
 import { expect, test } from 'vitest';
 import {
   answer,
@@ -117,11 +118,124 @@ test('a file without dates takes the dates of a list away too, unless the column
   expect(await readDated(workspace, listId)).toEqual(people);
 
   const result = await importFile(workspace, lines, { columns, listId });
-  expect(result).toMatchObject({ takenDateCount: 1, refusedCount: 0, keptDateCount: 0 });
+  expect(result).toMatchObject({
+    ...{ takenDateCount: 1, refusedCount: 0, keptDateCount: 1 },
+    rejections: [
+      { reason: 'Said no or withdrew, date taken away' },
+      { reason: 'Already in this list' },
+      { reason: 'No clear yes in the file, still has a date' },
+    ],
+  });
   expect(await readDated(workspace, listId)).toEqual(people.filter((person) => person !== 'Ada'));
 
   const emails = await importFile(workspace, [...lines, 'Bob,Bob shop,Unsubscribed'], {
     ...{ columns, listId, agreement: { purpose: 'emails' } },
   });
   expect(emails).toMatchObject({ takenDateCount: 0 });
+});
+
+const email: ImportColumn = { index: 2, target: { kind: 'field', field: 'work_email' } };
+
+async function openListWithEmails(workspace: TestWorkspace) {
+  const lines = people.slice(0, 3).map((person) => `${person},${person} shop,${person}@x.example`);
+  const dated = lines.map((line) => `${line},2026-04-03`);
+  const { listId } = await importFile(
+    workspace,
+    ['Name,Company,Email,Agreed to ads on', ...dated],
+    {
+      columns: [name, company, email, date(3)],
+      agreement: { how: 'Form' },
+    },
+  );
+  return listId;
+}
+
+test('a row without a name or a company takes the date of its email away', async () => {
+  const workspace = await openWorkspace();
+  const listId = await openListWithEmails(workspace);
+
+  const result = await importFile(
+    workspace,
+    [
+      'Name,Company,Email,Email status',
+      ',,ada@x.example,Unsubscribed',
+      'Bob,,bob@x.example,Unsubscribed',
+      ',,dan@x.example,Unsubscribed',
+      'Cleo,Cleo shop,Unsubscribed',
+    ],
+    { columns: [name, company, email], listId },
+  );
+
+  const taken = 'Said no or withdrew, date taken away';
+  expect(result).toMatchObject({
+    ...{ importedCount: 0, takenDateCount: 2, keptDateCount: 0 },
+    rejections: [
+      ...[{ reason: taken }, { reason: taken }, { reason: 'No name' }],
+      {
+        reason:
+          'It has 3 values, but the header has 4. If they said no or withdrew, their date stays.',
+      },
+    ],
+  });
+  expect(await readDated(workspace, listId)).toEqual(['Cleo']);
+  expect(await readLeads(database, workspace, listId)).toHaveLength(3);
+});
+
+test('a day that can be read in two ways takes the date away when one of them is later', async () => {
+  const workspace = await openWorkspace();
+  const listId = await openDatedList(workspace);
+
+  const result = await importFile(
+    workspace,
+    [
+      'Name,Company,Consent withdrawn on',
+      'Ada,Ada shop,01/06/2026',
+      'Bob,Bob shop,02/03/2026',
+      'Cleo,Cleo shop,Consent was withdrawn',
+    ],
+    { columns: [name, company], listId },
+  );
+
+  expect(result).toMatchObject({ takenDateCount: 1, keptDateCount: 2 });
+  expect(await readDated(workspace, listId)).toEqual(people.filter((person) => person !== 'Ada'));
+});
+
+test('the status of an order or a payment takes no date away', async () => {
+  const workspace = await openWorkspace();
+  const listId = await openDatedList(workspace);
+
+  for (const [header, status] of [
+    ['Payment status', 'Declined'],
+    ['Order status', 'Rejected'],
+    ['حالة الطلب', 'ملغي'],
+  ] as const) {
+    const lines = [`Name,Company,${header}`, `Ada,Ada shop,${status}`];
+    const result = await importFile(workspace, lines, { columns: [name, company], listId });
+    expect(result).toMatchObject({ takenDateCount: 0, keptDateCount: 1 });
+  }
+  expect(await readDated(workspace, listId)).toEqual(people);
+});
+
+test('an older export cannot bring back the agreement that a newer file ended', async () => {
+  const workspace = await openWorkspace();
+  const listId = await openDatedList(workspace);
+  const take = async (...lines: string[]) => {
+    const header = 'Name,Company,Ads consent date,Ads consent,Consent withdrawn on';
+    return importFile(workspace, [header, ...lines], {
+      ...{ columns: [name, company, date(2)], listId, agreement: { how } },
+    });
+  };
+
+  const ended = await take(
+    ...['Ada,Ada shop,2026-05-01,Unsubscribed,', 'Bob,Bob shop,,,2026-06-01'],
+    'Gus,Gus shop,,,2026-06-01',
+  );
+  expect(ended).toMatchObject({ takenDateCount: 2, importedCount: 1 });
+  const older = await take(
+    ...['Ada,Ada shop,2026-05-01,Subscribed,', 'Bob,Bob shop,2026-05-15,Subscribed,'],
+    'Gus,Gus shop,2026-05-15,Subscribed,',
+  );
+
+  expect(older).toMatchObject({ updatedCount: 0, takenDateCount: 0 });
+  expect(await readDated(workspace, listId)).toEqual(['Cleo', 'Dan', 'Eve', 'Fay']);
 });
