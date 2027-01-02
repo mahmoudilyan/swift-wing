@@ -1,0 +1,159 @@
+import "design/tokens/colors.elyx" as colors
+import "design/tokens/lengths.elyx" as lengths
+import "design/components/type.elyx" as styles
+import "design/components/toolbar-button.elyx" as buttons
+
+// Stands last in the numbers of an audience form, under the groups of leads that are left out. It shows when more than half of the leads are left out for a reason that no tick solves, so giving or taking back a tick never moves it. It names the country with the most of these leads.
+@variants(openReach, reachWithoutCountry)
+export reachWithoutList = frame {
+  left: 0px,
+  top: 0px,
+  width: 480px,
+  layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+  children: [reachTitle, reachText, stepsButton],
+
+  reachTitle = text : styles.controlLabel {
+    width: 100%,
+    contents: "Reach them without a list"
+  }
+
+  reachText = text : styles.denseCell {
+    width: 100%,
+    fill[0].color: colors.color.ink-soft,
+    contents: "Make an ad in Meta for people in Saudi Arabia who run a business or a page, and say in the ad what kind of business it is for."
+  }
+
+  stepsButton = frame : buttons.toolbarButton {
+    buttonIcon {
+      display: .none
+    }
+
+    buttonLabel {
+      contents: "Show the steps"
+    }
+  }
+}
+
+// One step. The words wrap beside the number.
+export reachStep = frame {
+  left: 560px,
+  top: 0px,
+  width: 480px,
+  layout: {stack: {item-gap: lengths.space.s}},
+  children: [stepNumber, stepWords],
+
+  stepNumber = text : styles.denseCell {
+    width: 16px,
+    contents: "1."
+  }
+
+  stepWords = text : styles.denseCell {
+    width: 456px,
+    contents: "In Meta Ads Manager, choose where the ad is shown: in Saudi Arabia."
+  }
+}
+
+// The steps are open. They stand under the button, which keeps its place and the focus.
+export openReach = frame : reachWithoutList {
+  left: 0px,
+  top: 200px,
+  children: [reachTitle, reachText, stepsButton, steps, suggestionsNote, visitorsNote],
+
+  stepsButton {
+    fill[0].color: colors.state.pressed,
+
+    buttonLabel {
+      contents: "Hide the steps"
+    }
+  }
+
+  steps = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: lengths.space.s}},
+    children: [step1, step2, step3, step4, step5, step6],
+
+    step1 = frame : reachStep {
+      width: 100%
+    }
+
+    step2 = frame : reachStep {
+      width: 100%,
+
+      stepNumber {
+        contents: "2."
+      }
+
+      stepWords {
+        contents: "Suggest business owners and page admins as the audience."
+      }
+    }
+
+    step3 = frame : reachStep {
+      width: 100%,
+
+      stepNumber {
+        contents: "3."
+      }
+
+      stepWords {
+        contents: "Say in the ad who it is for, for example \"An app for stores on Zid\"."
+      }
+    }
+
+    step4 = frame : reachStep {
+      width: 100%,
+
+      stepNumber {
+        contents: "4."
+      }
+
+      stepWords {
+        contents: "Use no logo of another company, and ask that company before you use its name."
+      }
+    }
+
+    step5 = frame : reachStep {
+      width: 100%,
+
+      stepNumber {
+        contents: "5."
+      }
+
+      stepWords {
+        contents: "Put your own company and contact details in the ad."
+      }
+    }
+
+    step6 = frame : reachStep {
+      width: 100%,
+
+      stepNumber {
+        contents: "6."
+      }
+
+      stepWords {
+        contents: "Later, advertise again to people who reacted to the ad or to your page on Meta."
+      }
+    }
+  }
+
+  suggestionsNote = text : styles.denseNote {
+    width: 100%,
+    contents: "Meta decides which suggestions exist in a country. Such ads also reach other people."
+  }
+
+  visitorsNote = text : styles.denseNote {
+    width: 100%,
+    contents: "Ads to visitors of a website need their consent first where the rule asks for an agreement."
+  }
+}
+
+// The country is not known for most of these leads, or a country of the company closes everything. Then there are no groups, and the box stands under "Why these rules?". The first step says "In Meta Ads Manager, choose the country where the ad is shown."
+export reachWithoutCountry = frame : reachWithoutList {
+  left: 560px,
+  top: 200px,
+
+  reachText {
+    contents: "Make an ad in Meta for people who run a business or a page, and say in the ad what kind of business it is for."
+  }
+}

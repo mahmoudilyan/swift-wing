@@ -351,6 +351,56 @@ test('the settings say that people who were sent before can make the number high
   expect(screen.queryByText(before)).toBeNull();
 });
 
+const reachTitle = 'Reach them without a list';
+
+function countReach(closedCount: number): Estimate {
+  const closed: LeftOutGroup = { ...closedGroup, count: closedCount };
+  const undated: LeftOutGroup = { country: 'DE', reason: 'no_agreement', count: 9 };
+  const twice: LeftOutGroup = { ...undated, reason: 'same_person' };
+  const withoutTicks = [
+    { missing: ['agreement' as const], ...count(closed, german, undated) },
+    { missing: ['us_notice' as const], ...count(closed, twice, american) },
+    { missing: ['agreement' as const, 'us_notice' as const], ...count(closed, german, undated) },
+  ];
+  return {
+    ...estimate,
+    platforms: [{ platform: 'linkedin', ...count(closed, twice), withoutTicks }],
+  };
+}
+
+test('a way without a list is shown when more than half are left out, whatever is ticked', async () => {
+  openAnswered(() => ({ value: countReach(201) }));
+  const box = await screen.findByRole('region', { name: reachTitle });
+  expect(box.textContent).toContain('for people in Saudi Arabia who run');
+  const steps = screen.getByRole('button', { name: 'Show the steps' });
+  fireEvent.click(steps);
+  for (const name of [agreementWords, noticeWords, agreementWords]) {
+    fireEvent.click(screen.getByRole('checkbox', { name }));
+    expect(screen.getByRole('region', { name: reachTitle })).toBe(box);
+    expect(steps.getAttribute('aria-expanded')).toBe('true');
+  }
+});
+
+test('people who wait for a tick never bring the way without a list', async () => {
+  openAnswered(() => ({ value: countReach(200) }));
+  const agreement = await screen.findByRole('checkbox', { name: agreementWords });
+  expect(screen.getByRole('heading', { name: '299 leads are left out' })).toBeDefined();
+  expect(screen.queryByRole('region', { name: reachTitle })).toBeNull();
+  fireEvent.click(agreement);
+  expect(screen.getByRole('heading', { name: '212 leads are left out' })).toBeDefined();
+  expect(screen.queryByRole('region', { name: reachTitle })).toBeNull();
+});
+
+test('a company in a closed country sees the way without a list, without a country', async () => {
+  const { field, type } = openAnswered();
+  await screen.findByRole('checkbox', { name: agreementWords });
+  expect(screen.queryByRole('region', { name: reachTitle })).toBeNull();
+  type('egypt');
+  fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
+  const box = screen.getByRole('region', { name: reachTitle });
+  expect(box.textContent).toContain('Make an ad in Meta for people who run a business');
+});
+
 const openNote =
   '93 people still need a tick under Permission. Nothing new is sent for them without it.';
 

@@ -7,9 +7,11 @@ import {
   describePlatformReach,
   describeReach,
 } from './describe-estimate.ts';
+import { findReach } from './describe-reach.ts';
 import classes from './estimate-panel.module.css';
 import { FormNote } from './form-part.tsx';
 import { LeftOutGroups, RulesLink } from './left-out-groups.tsx';
+import { ReachWithoutList } from './reach-without-list.tsx';
 import type { AudienceForm } from './use-audience-form.ts';
 
 type FormProps = { form: AudienceForm };
@@ -137,6 +139,7 @@ export function EstimatePanel({ form }: FormProps) {
   const { isCounting } = form.counting;
   const missing = describeMissing(form);
   const summary = missing ?? describeNumber(form);
+  const reach = findReach(form);
   return (
     <div className={classes['root']}>
       <div className={classes['summary']}>
@@ -151,6 +154,7 @@ export function EstimatePanel({ form }: FormProps) {
       </div>
       {form.closedLine !== undefined && <RulesLink />}
       {missing === undefined && <Counted form={form} />}
+      {reach !== undefined && <ReachWithoutList country={reach.country} />}
     </div>
   );
 }
