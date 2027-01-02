@@ -5,7 +5,7 @@ import type { AudienceForm } from './use-audience-form.ts';
 export type Reach = { country: string | null };
 
 type CountedForm = Pick<AudienceForm, 'closedLine'> & {
-  counting: Pick<AudienceForm['counting'], 'estimate' | 'isCounting'>;
+  counting: Pick<AudienceForm['counting'], 'estimate' | 'hasAnswer'>;
   values: Pick<AudienceForm['values'], 'companyCountries' | 'listId' | 'platforms'>;
 };
 
@@ -30,11 +30,13 @@ function findCountry(groups: readonly LeftOutGroup[]) {
   return [...leads].find(([, count]) => count === most)?.[0] ?? null;
 }
 
-function findLeftOut({ leadCount, platforms }: Estimate, { values }: CountedForm) {
+function countLeftOut({ platforms }: Estimate, { values }: CountedForm) {
   const leftOut = findWithEveryTick(platforms, values.platforms)?.leftOut ?? [];
   const groups = leftOut.filter(({ reason }) => !solvedReasons.includes(reason));
-  const leads = groups.reduce((total, { count }) => total + count, 0);
-  return leads * 2 > leadCount ? { country: findCountry(groups) } : undefined;
+  return {
+    country: findCountry(groups),
+    leads: groups.reduce((total, { count }) => total + count, 0),
+  };
 }
 
 function isAnswered({ values: { companyCountries, listId, platforms } }: CountedForm) {
@@ -42,14 +44,19 @@ function isAnswered({ values: { companyCountries, listId, platforms } }: Counted
 }
 
 export function findReach(form: CountedForm): Reach | undefined {
-  const { estimate, isCounting } = form.counting;
-  if (!isAnswered(form) || (estimate === undefined && isCounting)) {
+  const { estimate, hasAnswer } = form.counting;
+  const isClosed = form.closedLine !== undefined;
+  if (!isAnswered(form) || !hasAnswer || estimate?.leadCount === 0) {
     return undefined;
   }
-  if (form.closedLine !== undefined) {
-    return estimate?.leadCount === 0 ? undefined : { country: null };
+  if (estimate === undefined) {
+    return isClosed ? { country: null } : undefined;
   }
-  return estimate && findLeftOut(estimate, form);
+  const { country, leads } = countLeftOut(estimate, form);
+  if (isClosed) {
+    return { country: leads === estimate.leadCount ? country : null };
+  }
+  return leads * 2 > estimate.leadCount ? { country } : undefined;
 }
 
 const withArticle =
@@ -72,7 +79,7 @@ export function listReachSteps(country: string | null) {
       : `In Meta Ads Manager, choose where the ad is shown: ${placeIn(country)}.`,
     'Suggest business owners and page admins as the audience.',
     'Say in the ad who it is for, for example "An app for stores on Zid".',
-    'Use no logo of another company, and ask that company before you use its name.',
+    'Use no logo of another company, such as Zid, and ask that company before you use its name.',
     'Put your own company and contact details in the ad.',
     'Later, advertise again to people who reacted to the ad or to your page on Meta.',
   ];
@@ -80,5 +87,5 @@ export function listReachSteps(country: string | null) {
 
 export const reachNotes = [
   'Meta decides which suggestions exist in a country. Such ads also reach other people.',
-  'Ads to visitors of a website need their consent first where the rule asks for an agreement.',
+  'Ads to visitors of a website need their consent first where people have to agree to ads, and also where nobody can be sent for now.',
 ] as const;

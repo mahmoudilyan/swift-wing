@@ -17,6 +17,7 @@ type EstimateRequest = {
 export type EstimateState = {
   error: string | undefined;
   estimate: Estimate | undefined;
+  hasAnswer: boolean;
   isCounting: boolean;
   retry: () => void;
 };
@@ -71,6 +72,7 @@ export function useEstimate(request: EstimateRequest): EstimateState {
   return {
     error: isCounting ? undefined : data?.error,
     estimate: wanted === null ? undefined : data?.value,
+    hasAnswer: data !== undefined,
     isCounting,
     retry: () => {
       if (wanted !== null) {

@@ -36,10 +36,10 @@ type Form = Parameters<typeof findReach>[0];
 type Changes = Partial<Form['values']> & Partial<Form['counting']> & { closedLine?: string };
 
 function find(estimate: Estimate | undefined, changes: Changes = {}) {
-  const { isCounting = false, closedLine: closed, ...values } = changes;
+  const { hasAnswer = true, closedLine: closed, ...values } = changes;
   return findReach({
     closedLine: closed,
-    counting: { estimate, isCounting },
+    counting: { estimate, hasAnswer },
     values: { listId, platforms: ['meta'], ...values },
   });
 }
@@ -56,9 +56,12 @@ test('more than half of the leads have to be left out, exactly half is not enoug
   expect(find({ ...estimateOf(count('meta')), leadCount: 0 })).toBeUndefined();
 });
 
-test.each(['not_confirmed', 'same_person'] as const)(
-  'leads left out as %s do not count, and do not choose the country',
-  (reason) => {
+test.each([
+  ['whose answer is one too many or too long to confirm', 'not_confirmed'],
+  ['of a person who is sent by another lead', 'same_person'],
+] as const)(
+  'leads %s do not count, because cleaning up the list solves it, and do not choose the country',
+  (_, reason) => {
     expect(find(estimateOf(count('meta', group('DE', 90, reason))))).toBeUndefined();
     const half = [group('DE', 50, reason), group('SA', 50)];
     expect(find(estimateOf(count('meta', ...half)))).toBeUndefined();
@@ -109,8 +112,8 @@ test('the groups of Meta decide, and without Meta those of the first chosen plat
 test('while Meta is still counted, the platforms that are counted decide', () => {
   const estimate = estimateOf(count('linkedin', group('SA', 60)));
   const platforms: AdPlatform[] = ['linkedin', 'meta'];
-  expect(find(estimate, { platforms, isCounting: true })).toEqual({ country: 'SA' });
-  expect(find(estimate, { platforms: ['meta'], isCounting: true })).toBeUndefined();
+  expect(find(estimate, { platforms })).toEqual({ country: 'SA' });
+  expect(find(estimate, { platforms: ['meta'] })).toBeUndefined();
 });
 
 test.each([undefined, closedLine])(
@@ -120,7 +123,7 @@ test.each([undefined, closedLine])(
     const changes = closed === undefined ? {} : { closedLine: closed };
     expect(find(estimate, { ...changes, listId: null })).toBeUndefined();
     expect(find(estimate, { ...changes, platforms: [] })).toBeUndefined();
-    expect(find(undefined, { ...changes, isCounting: true })).toBeUndefined();
+    expect(find(undefined, { ...changes, hasAnswer: false })).toBeUndefined();
   },
 );
 
@@ -130,9 +133,19 @@ test('numbers from before the countries of the company were taken away show noth
   expect(find(estimate, { companyCountries: [] })).toBeUndefined();
 });
 
-test('a country of the company that closes everything leaves everybody out, in no country', () => {
-  const estimate = estimateOf(count('meta', group('SA', 10)));
+test('a country of the company that closes everything names the country of the most leads', () => {
+  const everybody = [group('SA', 60), group('DE', 30), group('DE', 10, 'do_not_contact')];
+  const estimate = estimateOf(count('meta', ...everybody), count('linkedin', group('FR', 100)));
+  expect(find(estimate, { closedLine })).toEqual({ country: 'SA' });
+  expect(find(estimate, { closedLine, platforms: ['linkedin'] })).toEqual({ country: 'FR' });
+  const unknown = estimateOf(count('meta', group(null, 60), group('SA', 40)));
+  expect(find(unknown, { closedLine })).toEqual({ country: null });
+});
+
+test('a closed form names no country until a count has left everybody out', () => {
+  const estimate = estimateOf(count('meta', group('SA', 99)));
   expect(find(estimate, { closedLine })).toEqual({ country: null });
+  expect(find(estimateOf(), { closedLine })).toEqual({ country: null });
   expect(find(undefined, { closedLine })).toEqual({ country: null });
   expect(find({ ...estimate, leadCount: 0 }, { closedLine })).toBeUndefined();
   expect(find(undefined)).toBeUndefined();
@@ -170,12 +183,12 @@ test('the steps say everything that has to be done, and promise nothing', () => 
     'In Meta Ads Manager, choose the country where the ad is shown.',
     'Suggest business owners and page admins as the audience.',
     'Say in the ad who it is for, for example "An app for stores on Zid".',
-    'Use no logo of another company, and ask that company before you use its name.',
+    'Use no logo of another company, such as Zid, and ask that company before you use its name.',
     'Put your own company and contact details in the ad.',
     'Later, advertise again to people who reacted to the ad or to your page on Meta.',
   ]);
   expect(reachNotes).toEqual([
     'Meta decides which suggestions exist in a country. Such ads also reach other people.',
-    'Ads to visitors of a website need their consent first where the rule asks for an agreement.',
+    'Ads to visitors of a website need their consent first where people have to agree to ads, and also where nobody can be sent for now.',
   ]);
 });

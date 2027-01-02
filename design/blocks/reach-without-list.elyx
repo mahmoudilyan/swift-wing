@@ -3,7 +3,7 @@ import "design/tokens/lengths.elyx" as lengths
 import "design/components/type.elyx" as styles
 import "design/components/toolbar-button.elyx" as buttons
 
-// Stands last in the numbers of an audience form, under the groups of leads that are left out. It shows when more than half of the leads are left out for a reason that no tick solves, so giving or taking back a tick never moves it. It names the country with the most of these leads.
+// Stands last in the numbers of an audience form, under the groups of leads that are left out. It shows when more than half of the leads are left out for a reason that neither a tick nor cleaning up the list solves, so giving or taking back a tick never moves it. It names the country with the most of these leads.
 @variants(openReach, reachWithoutCountry)
 export reachWithoutList = frame {
   left: 0px,
@@ -108,7 +108,7 @@ export openReach = frame : reachWithoutList {
       }
 
       stepWords {
-        contents: "Use no logo of another company, and ask that company before you use its name."
+        contents: "Use no logo of another company, such as Zid, and ask that company before you use its name."
       }
     }
 
@@ -144,11 +144,11 @@ export openReach = frame : reachWithoutList {
 
   visitorsNote = text : styles.denseNote {
     width: 100%,
-    contents: "Ads to visitors of a website need their consent first where the rule asks for an agreement."
+    contents: "Ads to visitors of a website need their consent first where people have to agree to ads, and also where nobody can be sent for now."
   }
 }
 
-// The country is not known for most of these leads, or a country of the company closes everything. Then there are no groups, and the box stands under "Why these rules?". The first step says "In Meta Ads Manager, choose the country where the ad is shown."
+// The country is not known for most of these leads, or a country of the company closes everything and the leads are not counted for it yet. Once they are counted, the box names the country here too. In a closed country there are no groups, and the box stands under "Why these rules?". Without a country the first step says "In Meta Ads Manager, choose the country where the ad is shown."
 export reachWithoutCountry = frame : reachWithoutList {
   left: 560px,
   top: 200px,

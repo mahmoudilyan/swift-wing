@@ -391,13 +391,46 @@ test('people who wait for a tick never bring the way without a list', async () =
   expect(screen.queryByRole('region', { name: reachTitle })).toBeNull();
 });
 
-test('a company in a closed country sees the way without a list, without a country', async () => {
+test('the way without a list shows at once when a country closes everything', async () => {
   const { field, type } = openAnswered();
   await screen.findByRole('checkbox', { name: agreementWords });
   expect(screen.queryByRole('region', { name: reachTitle })).toBeNull();
   type('egypt');
   fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
   const box = screen.getByRole('region', { name: reachTitle });
+  expect(box.textContent).toContain('Make an ad in Meta for people who run a business');
+});
+
+const inEgypt: Options = { ...first, context: { ...first.context, companyCountries: ['EG'] } };
+
+async function changeWithOpenSteps(answers: Counted[]) {
+  const count = vi.fn(() => answers.shift() ?? new Promise<Counted>(() => undefined));
+  openWith(inEgypt, count);
+  const box = await screen.findByRole('region', { name: reachTitle });
+  const steps = screen.getByRole('button', { name: 'Show the steps' });
+  fireEvent.click(steps);
+  const asked = count.mock.calls.length;
+  fireEvent.click(screen.getByRole('checkbox', { name: /^Name and company/ }));
+  await waitFor(() => {
+    expect(count).toHaveBeenCalledTimes(asked + 1);
+  });
+  expect(screen.getByRole('region', { name: reachTitle })).toBe(box);
+  expect(steps.getAttribute('aria-expanded')).toBe('true');
+  return box;
+}
+
+test('a company in a closed country sees the country of most leads, also while it counts again', async () => {
+  const everybody = count(
+    { ...closedGroup, count: 390 },
+    { ...german, reason: 'closed', count: 10 },
+  );
+  const platforms = [{ platform: 'linkedin' as const, ...everybody, withoutTicks: [] }];
+  const box = await changeWithOpenSteps([{ value: { ...estimate, platforms } }]);
+  expect(box.textContent).toContain('for people in Saudi Arabia who run a business');
+});
+
+test('open steps stay open in a closed country when a failed count starts again', async () => {
+  const box = await changeWithOpenSteps([{ error: 'We could not count the leads.' }]);
   expect(box.textContent).toContain('Make an ad in Meta for people who run a business');
 });
 
