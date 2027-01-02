@@ -190,6 +190,7 @@ export function CountriesPart({ form }: FieldProps) {
         <CompanyCountriesField
           label={companyQuestion}
           values={form.chosenCountries}
+          typed={form.typedCountry}
           error={form.errors.companyCountries}
           onChange={(companyCountries) => {
             form.change({ companyCountries });

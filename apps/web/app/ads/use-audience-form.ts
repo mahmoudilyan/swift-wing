@@ -1,6 +1,7 @@
 import { adPlatforms } from '@swift-wing/shared';
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
+import { useTypedCountry } from '../company/use-typed-country.ts';
 import { checkValues, findNobody, isAudienceField, readValues } from './audience-draft.ts';
 import type { AudienceDraft, AudienceErrors, DraftContext } from './audience-draft.ts';
 import { useEstimate } from './use-estimate.ts';
@@ -31,6 +32,7 @@ export function useAudienceForm({ answer, context, start }: AudienceFormOptions)
   const [withPhone, setWithPhone] = useState(0);
   const [pressCount, setPressCount] = useState(0);
   const [sent, setSent] = useState<string | null>(null);
+  const typedCountry = useTypedCountry();
 
   const values = readValues(draft, { ...context, withPhone });
   const counting = useEstimate(values);
@@ -83,10 +85,13 @@ export function useAudienceForm({ answer, context, start }: AudienceFormOptions)
     platformChoices: draft.platforms,
     isChanged: JSON.stringify(draft) !== JSON.stringify(start),
     problem: refusal.problem,
+    typedCountry,
     values,
     submit: (event: SubmitEvent<HTMLFormElement>) => {
-      if (Object.keys(checkValues(values, context.names)).length > 0) {
+      const isCountryLeft = isAsked && typedCountry.isLeft;
+      if (isCountryLeft || Object.keys(checkValues(values, context.names)).length > 0) {
         event.preventDefault();
+        typedCountry.refuse();
         setPressCount((count) => count + 1);
         return;
       }

@@ -7,14 +7,14 @@ import "design/components/dialog.elyx" as dialogs
 import "design/components/toolbar-button.elyx" as buttons
 import "design/blocks/settings-tabs.elyx" as parts
 
-// Stands under Match people by, in the form of an audience, while the workspace has no answer. It goes away once one is stored. Type a name or a code such as SA to find a country.
+// Stands under Match people by, in the form of an audience, while the workspace has no answer. It goes away once one is stored. Type a name or a code such as SA to find a country. The list closes after each choice, and opens again on typing, a click or arrow down.
 @variants(closedQuestion, missingQuestion)
 export countriesQuestion = frame {
   left: 0px,
   top: 0px,
   width: 688px,
   layout: {stack: {direction: .column, item-gap: lengths.space.s}},
-  children: [countriesLabel, countriesBox, countriesNote, countriesEffect],
+  children: [countriesLabel, countriesBox, countriesError, countriesNote, countriesEffect],
 
   countriesLabel = text : styles.controlLabel {
     contents: "Where does your company work?"
@@ -46,6 +46,14 @@ export countriesQuestion = frame {
     country2 = frame : chips.chip {
       display: .none
     }
+  }
+
+  // Stands right under the field. "Choose one from the list." when text is left that is not a country, and then the note goes away. Nothing is saved until the text is gone, and the focus goes back to the field.
+  countriesError = text : styles.denseNote {
+    width: 100%,
+    display: .none,
+    fill[0].color: colors.status.failed,
+    contents: "Choose at least one country."
   }
 
   countriesNote = text : styles.denseNote {
@@ -95,10 +103,8 @@ export missingQuestion = frame : countriesQuestion {
     }
   }
 
-  countriesEffect {
-    fill[0].color: colors.status.failed,
-    display: .visible,
-    contents: "Choose at least one country."
+  countriesError {
+    display: .visible
   }
 }
 

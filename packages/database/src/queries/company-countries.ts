@@ -102,7 +102,23 @@ export async function saveCompanyCountries(
   return { previous };
 }
 
-export type FirstAnswerProblem = 'countries_missing' | { storedCountries: string[] };
+type OtherAnswer = { storedCountries: string[] };
+export type FirstAnswerProblem = 'countries_missing' | OtherAnswer;
+
+export async function findOtherAnswer(
+  transaction: Transaction,
+  {
+    workspaceId,
+    countries = [],
+  }: { workspaceId: string; countries?: readonly string[] | undefined },
+): Promise<OtherAnswer | undefined> {
+  const stored = await readCompanyCountries(transaction, workspaceId);
+  return stored === null ||
+    countries.length === 0 ||
+    isSameChoice(stored, companyCountriesSchema.parse(countries))
+    ? undefined
+    : { storedCountries: stored };
+}
 
 export async function saveFirstAnswer(
   transaction: Transaction,

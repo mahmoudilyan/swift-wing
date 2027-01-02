@@ -2,7 +2,7 @@ import type { Billing, Settings } from '@swift-wing/shared';
 import { SwiftwingProvider } from '@swift-wing/ui';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { createRoutesStub } from 'react-router';
+import { createRoutesStub, Outlet, redirect, useLoaderData } from 'react-router';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { BillingMessage, BillingProblem } from './billing-messages.tsx';
 import { billingExample } from '../../tests/billing-example.ts';
@@ -233,18 +233,33 @@ test('every member can give the first answer in the settings', () => {
 });
 
 function showCountries(change: Partial<Settings>, error?: string) {
-  return show(
-    <CompanyCountriesDialog
-      error={error}
-      isSaving={false}
-      onClose={() => undefined}
-      settings={{ ...settings, ...change }}
-    />,
-  );
+  const sent = vi.fn<(names: Record<'country' | 'previous', FormDataEntryValue[]>) => void>();
+  const Stub = createRoutesStub([
+    {
+      path: '/settings',
+      Component: () => (
+        <SwiftwingProvider>
+          <CompanyCountriesDialog
+            error={error}
+            isSaving={false}
+            onClose={() => undefined}
+            settings={{ ...settings, ...change }}
+          />
+        </SwiftwingProvider>
+      ),
+      action: async ({ request }) => {
+        const form = await request.formData();
+        sent({ previous: form.getAll('previous'), country: form.getAll('country') });
+        return null;
+      },
+    },
+  ]);
+  render(<Stub initialEntries={['/settings']} />);
+  return sent;
 }
 
 test('the countries are not saved empty', async () => {
-  const action = showCountries({ companyCountries: null });
+  const sent = showCountries({ companyCountries: null });
   const field = screen.getByRole('combobox', { name: 'Countries' });
   fireEvent.click(screen.getByRole('button', { name: 'Save countries' }));
 
@@ -252,11 +267,45 @@ test('the countries are not saved empty', async () => {
     expect(screen.getByText('Choose at least one country.')).toBeDefined();
   });
   expect(document.activeElement).toBe(field);
-  expect(action).not.toHaveBeenCalled();
+  expect(sent).not.toHaveBeenCalled();
+});
+
+test('a country that was only half typed stops the save', async () => {
+  const sent = showCountries({});
+  const field = screen.getByRole('combobox', { name: 'Countries' });
+  const save = screen.getByRole('button', { name: 'Save countries' });
+  fireEvent.change(field, { target: { value: 'Emir' } });
+  fireEvent.blur(field);
+  save.focus();
+  fireEvent.click(save);
+
+  await waitFor(() => {
+    expect(document.activeElement).toBe(field);
+  });
+  expect(screen.getByText('Choose one from the list.')).toBeDefined();
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  expect(sent).not.toHaveBeenCalled();
+});
+
+test('the list of countries closes after a choice and opens again on typing', () => {
+  showCountries({});
+  const field = screen.getByRole('combobox', { name: 'Countries' });
+  const isOpen = () => field.getAttribute('aria-expanded') === 'true';
+  fireEvent.change(field, { target: { value: 'egy' } });
+  expect(isOpen()).toBe(true);
+  fireEvent.click(screen.getByRole('option', { name: 'Egypt' }));
+  expect(isOpen()).toBe(false);
+
+  for (const typed of ['kuwait', 'Egypt']) {
+    fireEvent.change(field, { target: { value: typed } });
+    expect(isOpen()).toBe(true);
+    fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
+    expect(isOpen()).toBe(false);
+  }
 });
 
 test('a change says what happens, and is sent with the answer it replaces', async () => {
-  const action = showCountries({});
+  const sent = showCountries({});
   const dialog = within(screen.getByRole('dialog', { name: 'Where does your company work?' }));
   expect(
     dialog.getByText('We check every audience again, and people may be taken out.'),
@@ -270,8 +319,59 @@ test('a change says what happens, and is sent with the answer it replaces', asyn
   fireEvent.click(dialog.getByRole('button', { name: 'Save countries' }));
 
   await waitFor(() => {
-    expect(action).toHaveBeenCalledTimes(1);
+    expect(sent).toHaveBeenCalledTimes(1);
   });
+  expect(sent).toHaveBeenCalledWith({ previous: ['DE', 'US'], country: ['DE', 'US', 'SA'] });
+});
+
+test('after the first answer of a member the focus goes to what was stored', async () => {
+  let stored: Settings = { ...settings, isAdmin: false, companyCountries: null };
+  const Stub = createRoutesStub([
+    {
+      id: 'settings',
+      path: '/settings',
+      HydrateFallback: () => null,
+      loader: () => stored,
+      Component: () => (
+        <SwiftwingProvider>
+          <SettingsForm id="form" settings={useLoaderData<Settings>()} serverErrors={undefined} />
+          <Outlet />
+        </SwiftwingProvider>
+      ),
+      children: [
+        {
+          path: 'countries',
+          loader: () => stored,
+          action: () => {
+            stored = { ...settings, isAdmin: false };
+            return redirect('/settings');
+          },
+          Component: () => (
+            <CompanyCountriesDialog
+              error={undefined}
+              isSaving={false}
+              onClose={() => undefined}
+              settings={useLoaderData<Settings>()}
+            />
+          ),
+        },
+      ],
+    },
+  ]);
+  render(<Stub initialEntries={['/settings']} />);
+  const link = await screen.findByRole('link', { name: 'Choose countries' });
+  link.focus();
+  fireEvent.click(link);
+  const field = await screen.findByRole('combobox', { name: 'Countries' });
+  fireEvent.change(field, { target: { value: 'Germany' } });
+  fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
+  fireEvent.click(screen.getByRole('button', { name: 'Save countries' }));
+
+  const answer = await screen.findByText('Germany and United States');
+  await waitFor(() => {
+    expect(document.activeElement).toBe(answer);
+  });
+  expect(screen.queryByRole('link', { name: 'Choose countries' })).toBeNull();
 });
 
 test('a member who came second reads what was stored, without a field', () => {

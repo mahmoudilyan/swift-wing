@@ -108,6 +108,24 @@ test('the first audience and the answer are saved together, and the next one nee
   expect(await readStored(list.workspaceId)).toMatchObject({ answers: 1, audiences: 3 });
 });
 
+test('the same request with other countries is told what was stored', async () => {
+  const list = await createList();
+  const first = { requestId: randomUUID(), companyCountries: ['US'] };
+  expect(await make(list, first)).toMatchObject({ status: 'created' });
+
+  expect(await make(list, { ...first, companyCountries: ['SA', 'US'] })).toEqual({
+    status: 'refused',
+    problem: { storedCountries: ['US'] },
+  });
+
+  for (const companyCountries of [undefined, [], ['US']]) {
+    expect(await make(list, { ...first, companyCountries })).toMatchObject({ status: 'repeated' });
+  }
+  expect(await readStored(list.workspaceId)).toEqual({
+    ...{ countries: ['US'], answers: 1, audiences: 1 },
+  });
+});
+
 test('an audience that cannot be saved leaves no answer', async () => {
   const { audienceId, workspaceId, sheetId } = await createLinkedAudience(database);
   const list = { workspaceId, sheetId };

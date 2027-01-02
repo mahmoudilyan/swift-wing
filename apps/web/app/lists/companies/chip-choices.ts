@@ -7,6 +7,8 @@ import {
 } from '@swift-wing/shared';
 import type { TechnologySlug } from '@swift-wing/shared';
 
+export const notListed = 'Choose one from the list.';
+
 export type ChipChoice<Value extends string> = {
   value: Value;
   label: string;

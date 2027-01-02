@@ -63,19 +63,14 @@ test('the form never changes an answer that is stored', async () => {
   const member = await sendAsMember('POST', '/audiences', input(change));
   const admin = await send('POST', '/audiences', input(change));
 
-  expect(member).toMatchObject({
-    status: 403,
-    body: {
-      ...{ code: 'admin_only', field: 'companyCountries' },
-      error: `${words} Look at the numbers again, then save. Only an admin can change the countries, in the settings.`,
-    },
+  expect([member.status, admin.status]).toEqual([403, 409]);
+  expect(member.body).toEqual({
+    code: 'admin_only',
+    error: `${words} Look at the numbers again, then save. Only an admin can change the countries, in the settings.`,
   });
-  expect(admin).toMatchObject({
-    status: 409,
-    body: {
-      ...{ code: 'countries_stored', field: 'companyCountries' },
-      error: `${words} Look at the numbers again, then save. You can change the countries in the settings.`,
-    },
+  expect(admin.body).toEqual({
+    code: 'countries_stored',
+    error: `${words} Look at the numbers again, then save. You can change the countries in the settings.`,
   });
   expect(await countAudiences(send)).toBe(0);
 

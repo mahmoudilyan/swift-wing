@@ -11,7 +11,7 @@ import {
 } from '../schema/index.ts';
 import { raiseRevision } from './audience-targets.ts';
 import { hasAudience } from './audience-view.ts';
-import { saveFirstAnswer } from './company-countries.ts';
+import { findOtherAnswer, saveFirstAnswer } from './company-countries.ts';
 import type { FirstAnswerProblem } from './company-countries.ts';
 import { lockRequest } from './lock-list.ts';
 
@@ -235,7 +235,13 @@ export function createAudience(
     await lockRequest(transaction, requestId);
     const earlier = await findRequest(transaction, { workspaceId, requestId });
     if (earlier !== undefined) {
-      return { status: 'repeated', audienceId: earlier };
+      const problem = await findOtherAnswer(transaction, {
+        workspaceId,
+        countries: request.companyCountries,
+      });
+      return problem === undefined
+        ? { status: 'repeated', audienceId: earlier }
+        : { status: 'refused', problem };
     }
     if (!(await isLiveList(transaction, { workspaceId, sheetId }))) {
       return { status: 'list_not_found' };

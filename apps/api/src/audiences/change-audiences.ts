@@ -34,7 +34,7 @@ function refuseCountries(stored: readonly string[], isAdmin: boolean): never {
   throw new HttpError(
     isAdmin ? 409 : 403,
     `${describeStoredCountries(stored)} Look at the numbers again, then save. ${change}`,
-    { code: isAdmin ? 'countries_stored' : 'admin_only', field: 'companyCountries' },
+    { code: isAdmin ? 'countries_stored' : 'admin_only' },
   );
 }
 

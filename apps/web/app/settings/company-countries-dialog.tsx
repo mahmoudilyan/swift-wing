@@ -4,6 +4,7 @@ import { Button, Dialog } from '@swift-wing/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Form } from 'react-router';
 import { CompanyCountriesField, companyQuestion } from '../company/company-countries-field.tsx';
+import { useTypedCountry } from '../company/use-typed-country.ts';
 import { DialogError } from './dialog-error.tsx';
 import classes from './dialog-parts.module.css';
 import { adminNote } from './settings-page.tsx';
@@ -37,6 +38,7 @@ function ChangeAnswer({ error, isSaving, onClose, settings }: CompanyCountriesDi
   const stored = settings.companyCountries?.countries ?? [];
   const [chosen, setChosen] = useState<readonly string[]>(stored);
   const [pressCount, setPressCount] = useState(0);
+  const typed = useTypedCountry();
   const form = useRef<HTMLFormElement>(null);
   const formId = useId();
 
@@ -73,8 +75,9 @@ function ChangeAnswer({ error, isSaving, onClose, settings }: CompanyCountriesDi
         preventScrollReset
         aria-busy={isSaving}
         onSubmit={(event) => {
-          if (chosen.length === 0) {
+          if (typed.isLeft || chosen.length === 0) {
             event.preventDefault();
+            typed.refuse();
             setPressCount((count) => count + 1);
           }
         }}
@@ -88,6 +91,7 @@ function ChangeAnswer({ error, isSaving, onClose, settings }: CompanyCountriesDi
         <CompanyCountriesField
           label="Countries"
           values={chosen}
+          typed={typed}
           error={pressCount > 0 && chosen.length === 0 ? countriesMissing : undefined}
           onChange={setChosen}
         />

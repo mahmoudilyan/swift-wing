@@ -55,6 +55,13 @@ test('the first audience asks where the company works, and the next one does not
   await chooseCountry(page, 'united states');
   await expect(page.getByRole('heading', { name: 'Up to 400 people' })).toBeVisible();
 
+  await findCountries(page).pressSequentially('Germ');
+  await page.getByRole('button', { name: 'Create audience' }).click();
+  await expect(findCountries(page)).toBeFocused();
+  await expect(findCountries(page)).toHaveAccessibleDescription(/^Choose one from the list\./);
+  await expect(page).toHaveURL(address);
+  await findCountries(page).fill('');
+
   await page.getByRole('button', { name: 'Create audience' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'was made' })).toHaveCount(1);
 
@@ -94,6 +101,7 @@ test('whoever answers second reads what was stored, and looks again', async ({
     ),
   ).toBeVisible();
   await expect(findCountries(other)).toHaveCount(0);
+  await expect(other.getByRole('button', { name: 'Create audience' })).toBeFocused();
   await expect(other.getByRole('heading', { name: 'Up to 400 people' })).toHaveCount(0);
   await expect(other.getByRole('textbox', { name: 'Audience name' })).toHaveValue(
     'For United States',
@@ -158,6 +166,38 @@ test('an admin changes the countries in the settings with the keyboard', async (
   await expect(part.getByText('Egypt', { exact: true })).toBeVisible();
   await expect(change).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Workspace name' })).toHaveValue('Workspace');
+});
+
+test('the settings dialog saves with the mouse right after a choice, and never without a typed country', async ({
+  page,
+  openScenario,
+}) => {
+  await page.setViewportSize(wide);
+  await openScenario({ companyCountries: ['US'] });
+  await page.goto('/settings/countries');
+  const field = findCountries(page, 'Countries');
+  const save = page.getByRole('button', { name: 'Save countries' });
+  await field.pressSequentially('Emir');
+  await field.press('Tab');
+  await save.click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAccessibleDescription(/^Choose one from the list\./);
+  await expect(page).toHaveURL('/settings/countries');
+
+  await field.fill('ger');
+  await page.getByRole('option', { name: 'Germany' }).click();
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await field.press('ArrowDown');
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await field.press('Escape');
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await field.fill('kuw');
+  await page.getByRole('option', { name: 'Kuwait' }).click();
+  await save.click({ timeout: 5000 });
+
+  await expect(page).toHaveURL('/settings');
+  const part = page.getByRole('region', { name: 'Where your company works' });
+  await expect(part.getByText('Germany, Kuwait and United States')).toBeVisible();
 });
 
 test('many countries with long names never scroll sideways', async ({ page, openScenario }) => {

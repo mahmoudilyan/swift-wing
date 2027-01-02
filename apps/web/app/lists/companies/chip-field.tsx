@@ -5,37 +5,51 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { afterPress } from '../builder/after-press.ts';
 import { SilentOption } from '../builder/silent-option.tsx';
 import listClasses from '../builder/rule-values.module.css';
-import { filterChoices, findExactChoice, groupChoices } from './chip-choices.ts';
+import { filterChoices, findExactChoice, groupChoices, notListed } from './chip-choices.ts';
 import type { ChipChoice } from './chip-choices.ts';
 import classes from './company-fields.module.css';
 
 type ChipFieldProps<Value extends string> = {
   children?: ReactNode;
   choices: readonly ChipChoice<Value>[];
+  closesOnChoice?: boolean;
   error?: string | undefined;
   label: string;
   maximum: number;
   note?: string;
   onChange: (values: Value[]) => void;
+  onType?: (text: string) => void;
   placeholder: string;
   values: readonly Value[];
 };
-
-const notListed = 'Choose one from the list.';
 
 function useTyping<Value extends string>({
   choices,
   maximum,
   onChange,
+  onTaken,
+  onType,
   values,
-}: Pick<ChipFieldProps<Value>, 'choices' | 'maximum' | 'onChange' | 'values'>) {
+}: Pick<ChipFieldProps<Value>, 'choices' | 'maximum' | 'onChange' | 'onType' | 'values'> & {
+  onTaken: () => void;
+}) {
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string>();
   const isFull = values.length >= maximum;
   const open = choices.filter(({ value }) => !values.includes(value));
 
+  function changeText(typed: string) {
+    setText(typed);
+    onType?.(typed);
+  }
+
+  function clear() {
+    changeText('');
+    onTaken();
+  }
+
   function add(value: Value) {
-    setText('');
+    clear();
     if (isFull) {
       setProblem(`Choose at most ${String(maximum)}.`);
       return;
@@ -48,14 +62,14 @@ function useTyping<Value extends string>({
     add,
     commit: () => {
       if (text.trim() === '') {
-        setText('');
+        changeText('');
         return;
       }
       const exact = findExactChoice(choices, text);
       if (exact === undefined) {
         setProblem(notListed);
       } else if (values.includes(exact.value)) {
-        setText('');
+        clear();
       } else {
         add(exact.value);
       }
@@ -69,7 +83,7 @@ function useTyping<Value extends string>({
     },
     text,
     type: (typed: string) => {
-      setText(typed);
+      changeText(typed);
       setProblem(undefined);
     },
   };
@@ -87,18 +101,26 @@ function listMessages({ error, id, note, problem }: FieldWords) {
 }
 
 export function ChipField<Value extends string>(props: ChipFieldProps<Value>) {
-  const { children, choices, error, label, maximum, note, placeholder, values } = props;
+  const { children, choices, closesOnChoice, error, label, maximum, note, placeholder, values } =
+    props;
   const id = useId();
   const marker = useRef<HTMLSpanElement>(null);
-  const typing = useTyping(props);
-  const { offered, problem, text } = typing;
-  const isFailed = (problem ?? error) !== undefined;
-  const messages = listMessages({ error, id, note, problem });
   const combobox = useCombobox({
     onDropdownClose: () => {
       combobox.resetSelectedOption();
     },
   });
+  const typing = useTyping({
+    ...props,
+    onTaken: () => {
+      if (closesOnChoice === true) {
+        combobox.closeDropdown();
+      }
+    },
+  });
+  const { offered, problem, text } = typing;
+  const isFailed = (problem ?? error) !== undefined;
+  const messages = listMessages({ error, id, note, problem });
 
   function remove(value: Value) {
     typing.remove(value);

@@ -9,7 +9,7 @@ import {
 } from '@swift-wing/shared';
 import { AmountField, Button, ChoiceRow, SettingPart, TextField } from '@swift-wing/ui';
 import { useEffect, useRef, useState } from 'react';
-import { Form, Link } from 'react-router';
+import { Form, Link, useMatch } from 'react-router';
 import { describeFullDay } from '../describe-time.ts';
 import { useTimeZone } from '../use-time-zone.ts';
 import { readSettingsForm } from './read-settings-form.ts';
@@ -93,11 +93,26 @@ function EmailPart({ emails }: Pick<Settings, 'emails'>) {
   );
 }
 
+function useFocusAfterAnswer() {
+  const answer = useRef<HTMLParagraphElement>(null);
+  const isAnswering = useMatch('/settings/countries') !== null;
+  const wasAnswering = useRef(isAnswering);
+
+  useEffect(() => {
+    if (wasAnswering.current && !isAnswering && document.activeElement === document.body) {
+      answer.current?.focus({ preventScroll: true });
+    }
+    wasAnswering.current = isAnswering;
+  }, [isAnswering]);
+  return answer;
+}
+
 function CountriesPart({
   companyCountries,
   isAdmin,
 }: Pick<Settings, 'companyCountries' | 'isAdmin'>) {
   const timeZone = useTimeZone();
+  const answer = useFocusAfterAnswer();
   return (
     <SettingPart
       title="Where your company works"
@@ -108,7 +123,9 @@ function CountriesPart({
           <p>Nobody has answered yet. Your first audience asks too.</p>
         ) : (
           <>
-            <p>{listCountryNames(companyCountries.countries)}</p>
+            <p ref={answer} tabIndex={-1}>
+              {listCountryNames(companyCountries.countries)}
+            </p>
             <p className={classes['givenBy']}>
               {`Answered by ${companyCountries.givenByName}, ${describeFullDay(new Date(companyCountries.givenAt), timeZone)}`}
             </p>
