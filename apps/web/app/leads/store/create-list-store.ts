@@ -205,12 +205,18 @@ export function createListStore(api: ListApi, loaded: LoadedList) {
 
   async function readLeads(leadIds: readonly string[]) {
     const leads: Lead[] = [];
+    const goneIds: string[] = [];
     for (let start = 0; start < leadIds.length; start += maximumLiveRows) {
       const { signal } = new AbortController();
-      const answer = await api.loadLive(leadIds.slice(start, start + maximumLiveRows), signal);
-      leads.push(...(answer?.leads ?? []));
+      const asked = leadIds.slice(start, start + maximumLiveRows);
+      const answer = await api.loadLive(asked, signal);
+      if (answer !== undefined) {
+        const found = new Set(answer.leads.map(({ id }) => id));
+        leads.push(...answer.leads);
+        goneIds.push(...asked.filter((id) => !found.has(id)));
+      }
     }
-    return leads;
+    return { leads, goneIds };
   }
 
   return {

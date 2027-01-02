@@ -350,7 +350,7 @@ test('lists the leads between two places, also those not loaded', async () => {
   expect(ids).toEqual(Array.from({ length: 204 }, (_, index) => idOf(1, 199 + index)));
 });
 
-test('reads chosen leads again, also those not loaded, a part at a time', async () => {
+test('reads chosen leads again a part at a time, and names those that are gone', async () => {
   const { api, store } = openStore({
     loadLive: vi.fn((ids: readonly string[]) =>
       Promise.resolve(ids.length === 1 ? undefined : makeLive({ leads: [makeLead(300)] })),
@@ -358,7 +358,10 @@ test('reads chosen leads again, also those not loaded, a part at a time', async 
   });
   const ids = Array.from({ length: 81 }, (_, index) => idOf(1, index + 300));
 
-  expect(await store.readLeads(ids)).toEqual([makeLead(300)]);
+  expect(await store.readLeads(ids)).toEqual({
+    leads: [makeLead(300)],
+    goneIds: ids.slice(0, 80).filter((id) => id !== makeLead(300).id),
+  });
   expect(vi.mocked(api.loadLive).mock.calls.map(([asked]) => asked.length)).toEqual([80, 1]);
 });
 

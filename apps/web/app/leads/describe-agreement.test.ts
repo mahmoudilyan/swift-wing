@@ -145,8 +145,19 @@ test('a lead that got its date back in another way leaves the message', () => {
   expect(describe(message, { rows: [back, counted] })).toEqual([oneIsGone, undefined, [2]]);
   const all = [back, counted, leadWith('2026-06-01', 'Form', 1)];
   expect(describe(message, { rows: all })).toBeNull();
-  const fresh = message?.agreement && refreshNotes(message.agreement, all);
+  const fresh = message?.agreement && refreshNotes(message.agreement, { leads: all, goneIds: [] });
   expect(describeAgreementNotes(fresh, { columns, findLead: () => undefined })).toBeNull();
+});
+
+test('a lead the server no longer has leaves, and one it could not read stays', () => {
+  const message = after({ lead: leadWith('2026-04-03', null, 2) }, remove(1, remove(0)));
+  const { agreement = none.agreement } = message ?? {};
+  const [first] = agreement.gone;
+  const goneIds = [first?.id ?? '', leadWith(null, null, 2).id];
+
+  const left = refreshNotes(agreement, { leads: [], goneIds });
+
+  expect(describe({ ...other, agreement: left })).toEqual([oneIsGone, undefined, [2]]);
 });
 
 test('leads that are blocked or deleted leave, and the others stay', () => {

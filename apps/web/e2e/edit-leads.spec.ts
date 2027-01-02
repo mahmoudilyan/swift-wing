@@ -324,6 +324,34 @@ test('another message leaves an open offer, until all of it is answered', async 
   await expect(words).toHaveCount(0);
 });
 
+test('leads deleted with the tick for all are not asked about any more', async ({ page }, {
+  testId,
+}) => {
+  await importLeads(page, { content: dated, name: `All ${testId}` });
+  await cellOf(page, 1, 3).click();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Delete');
+  const words = page.getByRole('status').filter({ hasText: 'The date' });
+  await expect(words).toHaveText(twoGone);
+
+  await page.getByRole('searchbox', { name: 'Search leads' }).fill('Kestrel');
+  await expect(page.getByText('Ben Hart', { exact: true })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Select every lead' }).check();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete lead' }).click();
+  await expect(page.getByText('1 lead deleted')).toBeVisible();
+  await expect(words).toHaveText(oneGone);
+
+  await page.getByRole('button', { name: "Don't contact" }).click();
+  await page
+    .getByRole('dialog', { name: "Don't contact Ben Hart?" })
+    .getByRole('button', { name: "Don't contact" })
+    .click();
+  await expect(page.getByText('Ben Hart will not be contacted')).toBeVisible();
+  await expect(words).toHaveCount(0);
+});
+
 test('a tablet can press a cell and the button of the message', async ({ page }, { testId }) => {
   await page.setViewportSize({ width: 768, height: 900 });
   await importLeads(page, { content: dated, name: `Tablet ${testId}` });

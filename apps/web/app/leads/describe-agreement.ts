@@ -83,15 +83,6 @@ export function describeAgreementNotes(
   return title === undefined ? null : { title, text, gone };
 }
 
-export function refreshNotes(
-  { gone, uncounted }: AgreementNotes,
-  fresh: readonly Lead[],
-): AgreementNotes {
-  const freshLeads = new Map(fresh.map((lead) => [lead.id, lead]));
-  const refresh = (leads: readonly Lead[]) => leads.map((lead) => freshLeads.get(lead.id) ?? lead);
-  return { gone: refresh(gone), uncounted: refresh(uncounted) };
-}
-
 export function forgetLeads(
   notes: AgreementNotes | undefined,
   leadIds: readonly string[],
@@ -99,6 +90,16 @@ export function forgetLeads(
   const { gone, uncounted } = notes ?? noNotes;
   const keep = (leads: readonly Lead[]) => leads.filter(({ id }) => !leadIds.includes(id));
   return { agreement: { gone: keep(gone), uncounted: keep(uncounted) } };
+}
+
+export function refreshNotes(
+  notes: AgreementNotes,
+  { goneIds, leads: fresh }: { goneIds: readonly string[]; leads: readonly Lead[] },
+): AgreementNotes {
+  const { gone, uncounted } = forgetLeads(notes, goneIds).agreement;
+  const freshLeads = new Map(fresh.map((lead) => [lead.id, lead]));
+  const refresh = (leads: readonly Lead[]) => leads.map((lead) => freshLeads.get(lead.id) ?? lead);
+  return { gone: refresh(gone), uncounted: refresh(uncounted) };
 }
 
 export function keepNotes(current: PageMessage | null, next: PageMessage | null) {
