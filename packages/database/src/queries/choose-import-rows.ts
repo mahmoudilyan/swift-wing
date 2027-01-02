@@ -1,4 +1,4 @@
-import { createLeadKeyIndex, isBlank, leadKeys, strongKeyKinds } from '@swift-wing/shared';
+import { createLeadKeyIndex, isBlank, leadKeys, readMailbox } from '@swift-wing/shared';
 import type { LeadField, LeadKey, Withdrawal } from '@swift-wing/shared';
 
 export type ImportRow = {
@@ -18,6 +18,7 @@ export type ClearNo = { line: ImportRow; on: string | null };
 export type FileLines = { lines: ImportRow[]; noes: ImportRow[] };
 export type PersonLines = FileLines & { row: ImportRow; keys: readonly LeadKey[] };
 type Keyed = FileLines & { keys: readonly LeadKey[] };
+type Group = { keys: Map<string, LeadKey>; no: ClearNo | undefined; people: Keyed[] };
 type ReadKeys = (row: ImportRow) => readonly LeadKey[];
 
 function readRowKeys({ cells }: ImportRow, fields: readonly (LeadField | null)[]) {
@@ -42,38 +43,87 @@ export function readClearNo(line: ImportRow): ClearNo | undefined {
   return line.withdrawal === undefined ? undefined : { line, on: line.withdrawal.on };
 }
 
-export function chooseLastNo(one: ClearNo | undefined, other: ClearNo | undefined) {
+function chooseLastNo(one: ClearNo | undefined, other: ClearNo | undefined) {
   if (one === undefined || other === undefined) {
     return one ?? other;
   }
   return one.on !== null && (other.on === null || other.on > one.on) ? other : one;
 }
 
-const toStrongTexts = (keys: readonly LeadKey[]) =>
-  keys.flatMap(({ key, kind }) => (strongKeyKinds.includes(kind) ? [`${kind} ${key}`] : []));
+export function readPersonKeys(keys: readonly LeadKey[]) {
+  return keys.map(({ key, kind }) => ({ kind, key: kind === 'email' ? readMailbox(key) : key }));
+}
 
-function shareNoes(rows: readonly ImportRow[], people: readonly Keyed[], readKeys: ReadKeys) {
-  const lastNoes = new Map<string, ClearNo>();
-  const byName = createLeadKeyIndex<ImportRow>();
-  const all = rows.flatMap((row) => readClearNo(row) ?? []);
-  if (all.length === 0) {
-    return;
+function makeGroup(keys: readonly LeadKey[], no: ClearNo | undefined, person?: Keyed): Group {
+  const own = readPersonKeys(keys).map((key) => [`${key.kind} ${key.key}`, key] as const);
+  return { keys: new Map(own), no, people: person === undefined ? [] : [person] };
+}
+
+function joinGroups(into: Group, { keys, no, people }: Group) {
+  for (const [text, key] of keys) {
+    into.keys.set(text, key);
   }
-  for (const no of all) {
-    const keys = readKeys(no.line);
-    byName.add(no.line, keys);
-    for (const text of toStrongTexts(keys)) {
-      lastNoes.set(text, chooseLastNo(lastNoes.get(text), no) ?? no);
+  for (const person of people) {
+    into.people.push(person);
+  }
+  into.no = chooseLastNo(into.no, no);
+}
+
+function groupByStrongKeys(parts: readonly Group[]) {
+  const index = createLeadKeyIndex<Group>();
+  const groups = new Set<Group>();
+  for (const part of parts) {
+    const [largest, ...others] = index
+      .findByStrongKey([...part.keys.values()])
+      .toSorted((left, right) => right.keys.size - left.keys.size);
+    const group = largest ?? part;
+    groups.add(group);
+    index.add(group, [...part.keys.values()]);
+    if (group !== part) {
+      joinGroups(group, part);
+    }
+    for (const other of others) {
+      index.merge(other, group);
+      joinGroups(group, other);
+      groups.delete(other);
     }
   }
-  for (const { keys, lines, noes } of people) {
-    const strong = toStrongTexts([...keys, ...lines.flatMap(readKeys)]);
-    const found = [
-      ...strong.flatMap((text) => lastNoes.get(text)?.line ?? []),
-      ...byName.findByWeakKey(keys),
-    ];
-    const own = new Set(lines);
-    noes.push(...new Set(found.filter((line) => !own.has(line))));
+  return [...groups];
+}
+
+export function findLastNo(noes: readonly (ClearNo | undefined)[]) {
+  return noes.reduce<ClearNo | undefined>((last, no) => chooseLastNo(last, no), undefined);
+}
+
+function shareNoes(rows: readonly ImportRow[], people: readonly Keyed[], readKeys: ReadKeys) {
+  const noes = rows.flatMap((row) => readClearNo(row) ?? []);
+  if (noes.length === 0) {
+    return;
+  }
+  const byName = createLeadKeyIndex<ClearNo>();
+  for (const no of noes) {
+    byName.add(no, readKeys(no.line));
+  }
+  const groups = groupByStrongKeys([
+    ...people.map((person) => {
+      const { keys, lines } = person;
+      const no = findLastNo([...lines.map(readClearNo), ...byName.findByWeakKey(keys)]);
+      return makeGroup([...keys, ...lines.flatMap(readKeys)], no, person);
+    }),
+    ...rows.map((row) => makeGroup(readKeys(row), readClearNo(row))),
+  ]);
+  const reached = createLeadKeyIndex<Group>();
+  for (const group of groups.filter(({ no }) => no !== undefined)) {
+    reached.add(group, [...group.keys.values()]);
+  }
+  for (const group of groups.filter((one) => one.people.length > 0)) {
+    const namesakes = reached.findByWeakKey([...group.keys.values()]);
+    const last = findLastNo([group.no, ...namesakes.map(({ no }) => no)]);
+    for (const person of group.people) {
+      if (last !== undefined && !person.lines.includes(last.line)) {
+        person.noes.push(last.line);
+      }
+    }
   }
 }
 

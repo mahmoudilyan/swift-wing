@@ -327,6 +327,82 @@ test.each<[string, Details[], Details]>([
   });
 });
 
+const tied = { ...ada, work_email: email, linkedin_url: linkedin, ...old };
+
+test.each<[string, Details[]]>([
+  ['the email', [tied, { name: 'A. L', company: 'Acme Ltd', work_email: email, ...old }]],
+  [
+    'the email, over several leads',
+    [
+      { name: 'A. L', company: 'Acme Ltd', work_email: email, ...old },
+      { name: 'B.', company: 'X', linkedin_url: 'linkedin.com/in/other', ...old },
+      { ...tied, linkedin_url: 'linkedin.com/in/other' },
+      { name: 'C.', company: 'Y', work_email: email, linkedin_url: linkedin, ...old },
+    ],
+  ],
+  [
+    'the mailbox',
+    [
+      { ...tied, work_email: 'ada.l+a@gmail.com' },
+      { work_email: 'adal@gmail.com', ...old },
+    ],
+  ],
+  ['the name and the company', [tied, { ...ada, ...old }]],
+])('a no reaches a lead that only another lead ties to the row: by %s', async (_, people) => {
+  const { days, result } = await importDetails(people, [
+    { linkedin_url: linkedin, on: '2026-09-01' },
+  ]);
+
+  expect(days).toEqual(people.map(() => null));
+  expect(result).toMatchObject({
+    ...{ takenDateCount: 1, keptDateCount: 0, importedCount: 0 },
+    rejections: [{ reason: taken }],
+  });
+});
+
+test('a lead that was tied to the person later is reached by the next import', async () => {
+  const people = [
+    { ...ada, work_email: email, linkedin_url: linkedin },
+    { name: 'A. L', company: 'Acme Ltd', work_email: email, ...old },
+  ];
+
+  const { days, result } = await importDetails(people, [{ linkedin_url: linkedin, on: null }]);
+
+  expect(days).toEqual([null, null]);
+  expect(result).toMatchObject({ takenDateCount: 1, rejections: [{ reason: taken }] });
+});
+
+test('a no does not go on from one namesake to the next one', async () => {
+  const people = [
+    tied,
+    { ...ada, ...old },
+    { ...ada, work_email: 'other@acme.example', ...old },
+    { ...bob, work_email: 'bob@birch.example', ...old },
+  ];
+
+  const { days } = await importDetails(people, [{ linkedin_url: linkedin, on: '2026-09-01' }]);
+
+  expect(days).toEqual([null, null, '2026-04-03', '2026-04-03']);
+});
+
+test('a date that was deleted on one lead does not come back on another lead of the person', async () => {
+  const people = [
+    { ...ada, work_email: email },
+    { name: 'Ada L', company: 'Acme Ltd', work_email: email },
+  ];
+  const workspaceId = await createWorkspace(database);
+  const list = await createLeadList(database, { workspaceId, fields: withDetails, leads: people });
+  await database
+    .update(sheetRows)
+    .set({ deletedAgreementOn: '2026-04-03' })
+    .where(eq(sheetRows.id, list.rowIds[1] ?? ''));
+  const bring = (day: string) =>
+    importLines(list, [{ cells: ['Ada', 'Acme', email, '', day, how] }], withDetails.map(toField));
+
+  expect(await bring('2026-04-03')).toMatchObject({ updatedCount: 0 });
+  expect(await bring('2026-04-04')).toMatchObject({ updatedCount: 1 });
+});
+
 test('a no does not reach a namesake with another email', async () => {
   const people = [email, 'other@acme.example'].map((address) => ({
     ...{ ...ada, work_email: address, ...old },

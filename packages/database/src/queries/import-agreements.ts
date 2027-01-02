@@ -8,7 +8,7 @@ import type { LeadField, LeadKey } from '@swift-wing/shared';
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Transaction } from '../create-database.ts';
 import { sheetRows } from '../schema/index.ts';
-import { chooseLastNo, readClearNo } from './choose-import-rows.ts';
+import { findLastNo, readClearNo, readPersonKeys } from './choose-import-rows.ts';
 import type { ClearNo, FileLines, ImportRow, PersonLines } from './choose-import-rows.ts';
 import { isOneOf, splitIntoBatches } from './id-lists.ts';
 import { readFieldKeys } from './list-columns.ts';
@@ -62,22 +62,17 @@ export async function readDeletedDays(
   const rows = await transaction
     .select({ values: sheetRows.values, day: sheetRows.deletedAgreementOn })
     .from(sheetRows)
-    .where(
-      and(
-        eq(sheetRows.sheetId, sheetId),
-        isNotNull(sheetRows.deletedAt),
-        isNotNull(sheetRows.deletedAgreementOn),
-      ),
-    )
+    .where(and(eq(sheetRows.sheetId, sheetId), isNotNull(sheetRows.deletedAgreementOn)))
     .orderBy(desc(sheetRows.deletedAgreementOn));
   const index = createLeadKeyIndex<{ day: string | null }>();
   for (const { day, values } of rows) {
-    index.add({ day }, leadKeys(readLeadValues(values, fieldKeys)));
+    index.add({ day }, readPersonKeys(leadKeys(readLeadValues(values, fieldKeys))));
   }
-  return (keys) =>
-    findLatestDay(
-      [...index.findByStrongKey(keys), index.find(keys)].map((found) => found?.day ?? null),
-    );
+  return (keys) => {
+    const own = readPersonKeys(keys);
+    const found = [...index.findByStrongKey(own), index.find(own)];
+    return findLatestDay(found.map((mark) => mark?.day ?? null));
+  };
 }
 
 export async function listKnownLeads(
@@ -126,9 +121,7 @@ function findLatestAgreement(lines: readonly ImportRow[], fields: Fields) {
 }
 
 function findClearNo(lines: readonly ImportRow[]) {
-  return lines
-    .map(readClearNo)
-    .reduce<ClearNo | undefined>((last, no) => chooseLastNo(last, no), undefined);
+  return findLastNo(lines.map(readClearNo));
 }
 
 function isAfter(latest: { agreement: Agreement } | undefined, no: ClearNo | undefined) {

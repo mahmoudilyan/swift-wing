@@ -300,6 +300,32 @@ test('a workflow does not bring a deleted date back into its list', async () => 
   expect(await readLiveMark(undated)).toEqual([{ on: '2026-05-06' }]);
 });
 
+test('a workflow does not bring back a date that is gone from another lead of the person', async () => {
+  const people = [{ ...ada, work_email: 'ada@x.example', ...agreed('2026-04-03') }];
+  const workspaceId = await createWorkspace(database);
+  const own = [...fields, 'work_email'] as const;
+  const open = (who = people) => createLeadList(database, { workspaceId, fields: own, leads: who });
+  const copy = async (source: List, target: List) =>
+    database.transaction((transaction) =>
+      addLeadToList(transaction, {
+        ...{ workspaceId, sheetId: source.sheetId, targetSheetId: target.sheetId },
+        rowId: takeFirst(source.rowIds),
+      }),
+    );
+  const target = await open();
+  await type(target, null);
+
+  expect(await copy(await open(), target)).toBe('added');
+  expect(await readDates(target)).toEqual([
+    [null, '2026-04-03'],
+    [null, '2026-04-03'],
+  ]);
+
+  const later = people.map((person) => ({ ...person, ...agreed('2026-04-04') }));
+  expect(await copy(await open(later), target)).toBe('added');
+  expect((await readDates(target))[2]).toEqual(['2026-04-04', '2026-04-03']);
+});
+
 test('a deleted date leaves the index, and the audience reads the list again', async () => {
   const list = await createLinkedAudience(database);
   const { sheetId, workspaceId } = list;
