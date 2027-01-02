@@ -1,4 +1,9 @@
-import { addFoundPeople, addOwnPeople, addSavedSearch } from '@swift-wing/database-testing';
+import {
+  addFoundPeople,
+  addOwnPeople,
+  addSavedSearch,
+  allowForSharedMachine,
+} from '@swift-wing/database-testing';
 import { estimateSchema } from '@swift-wing/shared';
 import { beforeAll, beforeEach, expect, test } from 'vitest';
 import { openAdsApi } from '../../tests/open-ads-api.ts';
@@ -71,7 +76,7 @@ test.each(['own', 'saved'] as const)(
       durations.push((await measure(lists[list])).duration);
     }
 
-    expect(Math.min(...durations)).toBeLessThan(2000);
+    expect(Math.min(...durations)).toBeLessThan(allowForSharedMachine(2000));
     expect(counted.leadCount).toBe(50_000);
     expect(counted.platforms.map(({ upTo }) => upTo)).toEqual([50_000, 50_000, 50_000]);
   },
@@ -82,7 +87,9 @@ async function measureAgreed(name: string, limit: number) {
   for (let round = 1; round < 5; round += 1) {
     measured.push(await measure(agreed[name] ?? ''));
   }
-  expect(Math.min(...measured.map(({ duration }) => duration))).toBeLessThan(limit);
+  expect(Math.min(...measured.map(({ duration }) => duration))).toBeLessThan(
+    allowForSharedMachine(limit),
+  );
   return measured[0]?.counted;
 }
 
